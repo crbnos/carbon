@@ -1,17 +1,8 @@
 # @carbon/checks
 
-The conformance gate: one rule about the code per check, failed on any
-violation the committed baseline does not list. Also clobber detection,
-migration order, guarded-code warnings, SQL invariants and license headers.
-
-This file holds only what the code and the tests cannot say. How a feature
-behaves is in its tests; why a function does what it does is in its doc comment.
-If this file and the code disagree, the code is right: fix this file.
+The conformance gate: one rule about the code per check, failed on any violation the committed baseline does not list. Also clobber detection, migration order, guarded-code warnings, SQL invariants and license headers.
 
 ## The rules are the test titles
-
-Each test title states one rule of the package. List them before you change
-anything:
 
 ```bash
 cd ci/checks && pnpm exec vitest list
@@ -19,100 +10,58 @@ cd ci/checks && pnpm exec vitest list
 cd ci/checks && pnpm exec vitest list src/conformance/ui/no-literal-test-id
 ```
 
-- A check's comment says why it exists: the rule, its exemptions, the
-  incident. This guide does not repeat it.
-- `src/provenance.test.ts` fails a check that does not replay its past fix,
-  and a check a `conformance/` file exports that is not in `CHECKS`.
+- A check's comment says why it exists: the rule, its exemptions, the incident. This guide does not repeat it.
+- `src/provenance.test.ts` fails a check that does not replay its past fix, and a check a `conformance/` file exports that is not in `CHECKS`.
 - `src/checks.test.ts` fails a message that names a path which does not exist.
-- No folder of `e2e/database/` tests this package. The invariants and the
-  workflow event check need a database and no CI job runs them.
+- No folder of `e2e/database/` tests this package. The invariants and the workflow event check need a database and no CI job runs them.
 
-Write a title as the rule ("flags a status write with no lock"), never as the
-mechanism. A test is a fixture string in and the literal violations out, with
-the case that must not match beside it.
+Write a title as the rule ("flags a status write with no lock"), never as the mechanism. A test is a fixture string in and the literal violations out, with the case that must not match beside it.
 
 ## Rules no test proves yet
 
-The code states these. Add the test before you rely on one, then delete its
-line here.
-
-- A check file holds one `defineCheck` and no constant, helper or type at
-  module level. What only one check uses is inside its `rule()`.
+- A check file holds one `defineCheck` and no constant, helper or type at module level. What only one check uses is inside its `rule()`.
 - A file of `src/sources/` does not import a check, and neither does its test.
-- Checks share nothing but their loaders. The gate runs them on worker
-  threads in any order (`collectFindings`).
-- A second occurrence of a baselined snippet in the same file is not reported
-  (`src/baseline.ts` keys by check id, file and snippet).
+- Checks share nothing but their loaders. The gate runs them on worker threads in any order (`collectFindings`).
+- A second occurrence of a baselined snippet in the same file is not reported (`src/baseline.ts` keys by check id, file and snippet).
 - The guarded-code script always exits 0 (`src/scripts/guarded-code.ts`).
 
 ## Where to start reading
 
-- The three forms of a check, first that fits: `defineCheck` in `src/check.ts`
-  (banned patterns as data, `rule()` over `files`, `rule()` over `reads`).
+- The three forms of a check, first that fits: `defineCheck` in `src/check.ts` (banned patterns as data, `rule()` over `files`, `rule()` over `reads`).
 - Registering a check: import it in `src/checks.ts` and add it to `CHECKS`.
 - The gate: `collectFindings` and `newViolations` in `src/run.ts`.
 - Shared inputs: `src/sources/inputs.ts`. Look there before you write a loader.
-- Parsed SQL: the header of `src/sources/sql.ts`. Parsed TypeScript:
-  `parseTypescript` in `src/sources/syntax.ts`.
+- Parsed SQL: the header of `src/sources/sql.ts`. Parsed TypeScript: `parseTypescript` in `src/sources/syntax.ts`.
 - Proof a check must give: `src/provenance.ts`.
-- The agent guide checks (`src/conformance/guides/`): rules (any `.md` under
-  `.claude/rules/`, subfolders included), `AGENTS.md` files and feature docs,
-  all read by `loadGuides` in `src/sources/guides.ts`. `guide-path-exists`,
-  `guide-size-budget`, `rule-glob-matches`, `feature-doc-linked` (a feature
-  doc its nearest `AGENTS.md` names), `no-claude-md` (no tracked `CLAUDE.md`),
-  `rule-in-task-router` (top-level rules and the root Task Router list agree)
-  and `rule-covers-one-feature` (a top-level rule whose globs all sit in one
-  feature's folder moves there).
+- The agent guide checks (`src/conformance/guides/`): rules (any `.md` under `.claude/rules/`, subfolders included), `AGENTS.md` files and feature docs, all read by `loadGuides` in `src/sources/guides.ts`. `guide-path-exists`, `guide-size-budget`, `rule-glob-matches`, `feature-doc-linked` (a feature doc its nearest `AGENTS.md` names), `no-claude-md` (no tracked `CLAUDE.md`), `rule-in-task-router` (top-level rules and the root Task Router list agree) and `rule-covers-one-feature` (a top-level rule whose globs all sit in one feature's folder moves there).
 
 ## Domain terms
 
-- **Baseline** — `src/conformance/baseline.json`, the violations that existed
-  before a check did. It only grandfathers; a new violation is fixed in the
-  code.
-- **Loader** — a function `(root) => T` that reads one input. The repo runs
-  each once and shares the result. The gate groups checks by the first loader
-  each declares, so a check that reads the migrations declares them first.
-- **Input** — anything a rule reads from the repo: a file, a JSON list, a
-  pinned value. It is a loader in `reads`, never a read inside `rule()`, so a
-  test passes its own value to `check.find`.
-- **Incident** — `provenance.incidents`: the commit of the past fix. The test
-  replays the code from before it and expects a finding.
-- **Guard** — `provenance.guards`: the file that states a rule nobody broke
-  yet. A check declares incidents or guards, never both.
-- **Plugin rule** — a rule about TypeScript syntax lives in
-  `oxlint-plugins/carbon.mjs`, enabled at `warn` in the root
-  `oxlint.config.ts`, and a check reads its findings (`src/sources/oxlint.ts`).
-  Report the callee, not the whole call: the baseline key is the matched text.
-- **SQL fixture** — text that is not a whole statement parses to nothing, so
-  its test passes without testing anything. Write `CREATE TABLE t (…)`.
-- **Clobber** — a view or function redefined on the branch and on main since
-  the merge base.
-- **Guarded code** — `guarded-code.json` maps race-protected functions to the
-  database tests that prove them. A warning, not a gate.
-- **Invariant** — a `.sql` file in `src/invariants/` that returns the rows
-  breaking a rule. None means healthy.
+- Baseline — `src/conformance/baseline.json`, the violations that existed before a check did. It only grandfathers; a new violation is fixed in the code.
+- Loader — a function `(root) => T` that reads one input. The repo runs each once and shares the result. The gate groups checks by the first loader each declares, so a check that reads the migrations declares them first.
+- Input — anything a rule reads from the repo: a file, a JSON list, a pinned value. It is a loader in `reads`, never a read inside `rule()`, so a test passes its own value to `check.find`.
+- Incident — `provenance.incidents`: the commit of the past fix. The test replays the code from before it and expects a finding.
+- Guard — `provenance.guards`: the file that states a rule nobody broke yet. A check declares incidents or guards, never both.
+- Plugin rule — a rule about TypeScript syntax lives in `oxlint-plugins/carbon.mjs`, enabled at `warn` in the root `oxlint.config.ts`, and a check reads its findings (`src/sources/oxlint.ts`). Report the callee, not the whole call: the baseline key is the matched text.
+- SQL fixture — text that is not a whole statement parses to nothing, so its test passes without testing anything. Write `CREATE TABLE t (…)`.
+- Clobber — a view or function redefined on the branch and on main since the merge base.
+- Guarded code — `guarded-code.json` maps race-protected functions to the database tests that prove them. A warning, not a gate.
+- Invariant — a `.sql` file in `src/invariants/` that returns the rows breaking a rule. None means healthy.
 
 ## Never
 
-- Regenerate the baseline, or remove a check, to silence a violation. Ask
-  before `pnpm --filter @carbon/checks baseline`.
+- Regenerate the baseline, or remove a check, to silence a violation. Ask before `pnpm --filter @carbon/checks baseline`.
 - Ignore a clobber warning. Rebase first.
 - Write a rule about what SQL does as a regex. Read `sqlFragments`.
-- Change what an existing check reports, or add to `OBJECT_PATTERNS`, without
-  asking: both change the CI gate.
-- Run `oxlint --fix-suggestions` or `--fix-dangerously`. They can change what
-  the code does.
+- Change what an existing check reports, or add to `OBJECT_PATTERNS`, without asking: both change the CI gate.
+- Run `oxlint --fix-suggestions` or `--fix-dangerously`. They can change what the code does.
 
 ## How it connects
 
-- **CI** — `.github/workflows/check.yml` runs `vitest run src/run.test.ts`
-  and the guarded-code script; the database tests job runs `migration-order`.
-- **pre-commit** — `scripts/git-hooks/pre-commit` runs the same gate;
-  `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
-- **harness** — `FLOOR_GATES` in `packages/harness/src/gates.ts` runs the
-  tests and `clobbers`.
-- **Reads, never is read** — this package reads every app and package as
-  text. No app or package imports a check.
+- CI — `.github/workflows/check.yml` runs `vitest run src/run.test.ts` and the guarded-code script; the database tests job runs `migration-order`.
+- pre-commit — `scripts/git-hooks/pre-commit` runs the same gate; `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
+- harness — `FLOOR_GATES` in `packages/harness/src/gates.ts` runs the tests and `clobbers`.
+- Reads, never is read — this package reads every app and package as text. No app or package imports a check.
 
 ## Typecheck
 
@@ -124,7 +73,6 @@ The other tools are the `scripts` of `package.json`.
 
 ## Design records
 
-- Finding a repeated mistake and proving a check on it:
-  `.claude/skills/find-repeated-mistakes/SKILL.md`
+- Finding a repeated mistake and proving a check on it: `.claude/skills/find-repeated-mistakes/SKILL.md`
 - The rules the concurrency checks enforce: `.claude/rules/concurrency.md`
 - Test house style: `.claude/rules/testing.md`

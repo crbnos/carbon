@@ -3,8 +3,7 @@
 Three kinds:
 
 1. **Generic SaaS reflexes** — technically fine, but they make a screen feel un-Carbon.
-2. **Legacy patterns** — Carbon used to do these and deliberately moved away. Some still exist
-   in the code; don't copy them.
+2. **Legacy patterns** — Carbon used to do these and deliberately moved away. Some still exist in the code; don't copy them.
 3. **Carbon's own drift** — places where the codebase is inconsistent today, and what to do.
 
 ---
@@ -13,28 +12,18 @@ Three kinds:
 
 ### Layout and hierarchy
 
-- A hero/page header (title + subtitle + illustration + big CTA) above a list. → The `Table`
-  `title` _is_ the page title; one "Add X".
-- Stacked tables or many widgets on one list page. → One table per list route; dashboards only
-  on module landing pages.
-- Client-side tabs for record sections. → Route tabs (`DetailsTopbar`) / Explorer / header view
-  switcher.
+- A hero/page header (title + subtitle + illustration + big CTA) above a list. → The `Table` `title` _is_ the page title; one "Add X".
+- Stacked tables or many widgets on one list page. → One table per list route; dashboards only on module landing pages.
+- Client-side tabs for record sections. → Route tabs (`DetailsTopbar`) / Explorer / header view switcher.
 - A detail page as one long form. → Header strip + Explorer | content cards | Properties.
-- Metadata mixed into the main form or displayed as a big key/value table in the content. →
-  Properties panel.
+- Metadata mixed into the main form or displayed as a big key/value table in the content. → Properties panel.
 - Line items as a big editable spreadsheet in the content pane. → Explorer + Summary.
 - Wide-screen layouts that stretch forever. → capped `max-w-*`.
-- Everything on the first screen: a tab strip of 8 views, two header rows, a toolbar per
-  concern, every control visible. → open in layers: the module sidebar, the list, the record
-  (sidebar links + a one-line header), the page (one toolbar row), then menus and folded
-  sections (projects rebuild, `.ai/plans/2026-10-12-projects-service-ui-rebuild.md`).
-- A panel inside a panel (a record's detail opening as a right panel inside another
-  workspace). → its own full-screen page with a breadcrumb back (the project element page).
-- A `Subheading` on every section of a page. → a plain `text-sm font-medium` heading; keep
-  `Subheading` for the Properties title and reports.
+- Everything on the first screen: a tab strip of 8 views, two header rows, a toolbar per concern, every control visible. → open in layers: the module sidebar, the list, the record (sidebar links + a one-line header), the page (one toolbar row), then menus and folded sections (projects rebuild, `.ai/plans/2026-10-12-projects-service-ui-rebuild.md`).
+- A panel inside a panel (a record's detail opening as a right panel inside another workspace). → its own full-screen page with a breadcrumb back (the project element page).
+- A `Subheading` on every section of a page. → a plain `text-sm font-medium` heading; keep `Subheading` for the Properties title and reports.
 - Collapsible groups in a module sidebar. → plain, always-open groups (Brad, 2026-10-12).
-- Striped or decorative progress bars. → `Progress` (`h-1.5`, neutral fill, red only when
-  over).
+- Striped or decorative progress bars. → `Progress` (`h-1.5`, neutral fill, red only when over).
 - Nested scroll regions inside cards. → the page scrolls.
 - Center-aligned content blocks / marketing-style sections in app pages.
 
@@ -47,14 +36,12 @@ Three kinds:
 - Bold (`font-bold`/`semibold`) body text for emphasis; `text-lg`+ for card titles.
 - Arbitrary sizes (`text-[13px]`, `h-[37px]`), raw grays (`text-gray-500`), hex colors.
 - Icons from other sets, colored decorative icons, icon-only buttons for actions that need a word.
-- Illustrations other than the shared `Empty` cabinet, large emoji in empty states, dashed
-  empty boxes; confetti; "🎉" toasts.
+- Illustrations other than the shared `Empty` cabinet, large emoji in empty states, dashed empty boxes; confetti; "🎉" toasts.
 - Right-aligned numeric columns in list tables; bold totals.
 
 ### Interaction
 
-- "Edit" button → edit mode → Save/Cancel for a document. → always editable, locked by status;
-  Properties autosave.
+- "Edit" button → edit mode → Save/Cancel for a document. → always editable, locked by status; Properties autosave.
 - Autosave on create forms or multi-field edits. → explicit Save.
 - Multiple primary buttons; a primary Cancel; a destructive action as a visible one-click button.
 - Undo snackbars instead of confirmation. → `ConfirmDelete`; soft delete where reversible.
@@ -71,34 +58,22 @@ Three kinds:
 - Hand-rolled `keydown` listeners, combo string literals at call sites.
 - Drawer opening another drawer; modal for long read-only content.
 - Holding view state in `useState` that should survive refresh (tab, filter, selected record).
-- Records listed as `div` stacks with fixed-width columns inside drawers/modals. → `TableBase`
-  primitives with Hyperlink IDs and the entity's Status.
-- A drawer/popover that opens before its data and shows the empty message or the previous
-  selection's rows while loading. → skeleton, then data or empty.
-- Several submits looped on one fetcher; closing the modal immediately after submit. → one
-  server-side bulk submission; close on success.
+- Records listed as `div` stacks with fixed-width columns inside drawers/modals. → `TableBase` primitives with Hyperlink IDs and the entity's Status.
+- A drawer/popover that opens before its data and shows the empty message or the previous selection's rows while loading. → skeleton, then data or empty.
+- Several submits looped on one fetcher; closing the modal immediately after submit. → one server-side bulk submission; close on success.
 - Trend arrows in green/red text; colored numbers inside sentences. → `Badge green|red`.
 - Continuous rainbow/graded heat ramps. → discrete bands, number in every cell.
-- Comparison matrices with criteria as rows when users need to pick the best row. → items as
-  rows, sortable criteria as columns.
+- Comparison matrices with criteria as rows when users need to pick the best row. → items as rows, sortable criteria as columns.
 - Native `title=` tooltips. → `Tooltip`.
-- Designing against invented APIs (props, route helpers, columns) or restating a sibling's
-  constants from memory. → open the source; import the constant.
+- Designing against invented APIs (props, route helpers, columns) or restating a sibling's constants from memory. → open the source; import the constant.
 
 ### Usability and robustness
 
-- A page that only displays: values the sibling lets users change (quantity, price, dates,
-  customer, terms) shown as text. → line form card, Properties autosave, form cards
-  (`functionality.md`).
-- Disabled "not available" placeholders for actions you didn't wire. → wire the real route,
-  or leave the capability out and say why.
-- Re-implementing a mutation (price resolution, lock checks, status derivation) the record's
-  existing route already does. → post to that route.
-- Text in flex rows without `min-w-0` + `truncate`: names run under trailing quantities and
-  off the panel edge. IDs that wrap ("MTR-" / "9000"). Tables whose last column is clipped
-  inside a card. Tooltip wrappers that break a `w-full` button.
-- Declaring UI done after typecheck/lint without rendering it at desk and phone widths and
-  using it once.
+- A page that only displays: values the sibling lets users change (quantity, price, dates, customer, terms) shown as text. → line form card, Properties autosave, form cards (`functionality.md`).
+- Disabled "not available" placeholders for actions you didn't wire. → wire the real route, or leave the capability out and say why.
+- Re-implementing a mutation (price resolution, lock checks, status derivation) the record's existing route already does. → post to that route.
+- Text in flex rows without `min-w-0` + `truncate`: names run under trailing quantities and off the panel edge. IDs that wrap ("MTR-" / "9000"). Tables whose last column is clipped inside a card. Tooltip wrappers that break a `w-full` button.
+- Declaring UI done after typecheck/lint without rendering it at desk and phone widths and using it once.
 
 ### Copy
 
@@ -162,5 +137,4 @@ Three kinds:
 | Focus ring: Button blue halo vs fields `ring-ring` | reuse the primitive; for new field-like elements use the `ring-ring/50` recipe |
 | `.claude/rules/conventions-ui.md` / `packages/react/AGENTS.md` claims that disagree with code | code wins; note the discrepancy in your summary |
 
-Rule of thumb from `principles.md` §4: majority in code → newest canonical module (Sales Return
-Orders) → written rule — and never copy anything in section 2.
+Rule of thumb from `principles.md` §4: majority in code → newest canonical module (Sales Return Orders) → written rule — and never copy anything in section 2.

@@ -5,73 +5,35 @@ description: 'Use to "translate" or fill missing i18n strings in the Lingui .po 
 
 # translate — fill missing .po translations with a cheap model
 
-Replaces `pnpm translate` (which would run every string through the main model).
-Instead: a deterministic script finds every empty `msgstr`, **attaches the
-approved domain terms for that chunk**, chunks them into jobs, **Haiku
-subagents** translate the chunks (invoked with `model: "haiku"` so the expensive
-main model only orchestrates), and a deterministic merge script writes them back
-— no model in the write path. Input → output: empty `msgstr` in
-`packages/locale/locales/{locale}/{erp,mes}.po` → filled `msgstr`.
+Replaces `pnpm translate` (which would run every string through the main model). Instead: a deterministic script finds every empty `msgstr`, **attaches the approved domain terms for that chunk**, chunks them into jobs, **Haiku subagents** translate the chunks (invoked with `model: "haiku"` so the expensive main model only orchestrates), and a deterministic merge script writes them back — no model in the write path. Input → output: empty `msgstr` in `packages/locale/locales/{locale}/{erp,mes}.po` → filled `msgstr`.
 
 **Announce at start:** "Using the translate skill — filling missing .po translations via Haiku subagents, with the approved glossary attached."
 
-Scope: all target locales at once (supportedLanguages minus source `en`; orphaned
-`nl` is excluded automatically). Never overwrites an existing translation — only
-empty `msgstr` are touched.
+Scope: all target locales at once (supportedLanguages minus source `en`; orphaned `nl` is excluded automatically). Never overwrites an existing translation — only empty `msgstr` are touched.
 
-**One exception, and it overrides the scope above.** Repairing a locale whose
-existing translations disagree with the glossary is a DIFFERENT job: it is
-one locale per run, it skips `lingui:extract`, and repo-wide `linguito check` is
-not a gate for it. That procedure is
-`.ai/plans/2026-08-27-translation-consistency-runbook.md`, and it is
-authoritative wherever it contradicts this file. Follow it end to end rather
-than mixing the two — it calls back into this skill for the refill step only
-(its Phase 3), after `reset-violations.mjs` has emptied the wrong entries.
+**One exception, and it overrides the scope above.** Repairing a locale whose existing translations disagree with the glossary is a DIFFERENT job: it is one locale per run, it skips `lingui:extract`, and repo-wide `linguito check` is not a gate for it. That procedure is `.ai/plans/2026-08-27-translation-consistency-runbook.md`, and it is authoritative wherever it contradicts this file. Follow it end to end rather than mixing the two — it calls back into this skill for the refill step only (its Phase 3), after `reset-violations.mjs` has emptied the wrong entries.
 
 ## What this product is (the domain context every subagent gets)
 
-Carbon is a manufacturing **ERP/MES/QMS** — it runs a machine shop end to end:
-quoting, sales orders, purchasing, inventory and lot traceability, jobs on the
-shop floor, quality records, and accounting. Its users are manufacturing
-professionals, not general software users.
+Carbon is a manufacturing **ERP/MES/QMS** — it runs a machine shop end to end: quoting, sales orders, purchasing, inventory and lot traceability, jobs on the shop floor, quality records, and accounting. Its users are manufacturing professionals, not general software users.
 
-That matters because the everyday English word is usually the WRONG word. A
-"Job" is a shop-floor work order, not employment. A "Receipt" is goods arriving
-from a supplier, not a payment slip. An "Operation" is a routing step, not an
-action. Translating these literally produces text that reads as machine output
-to the customer who has to work in it all day. **Translate the way an ERP is
-translated in that market, not the way a dictionary would.**
+That matters because the everyday English word is usually the WRONG word. A "Job" is a shop-floor work order, not employment. A "Receipt" is goods arriving from a supplier, not a payment slip. An "Operation" is a routing step, not an action. Translating these literally produces text that reads as machine output to the customer who has to work in it all day. **Translate the way an ERP is translated in that market, not the way a dictionary would.**
 
 ## The glossary is the thing that makes this consistent
 
-`packages/locale/locales/glossary.json` — **448 domain terms**, each with its
-English meaning and an approved translation per locale.
+`packages/locale/locales/glossary.json` — **448 domain terms**, each with its English meaning and an approved translation per locale.
 
-The variance problem this exists to fix: the fan-out translates chunks in
-parallel, and every chunk used to decide terminology independently. That is how
-Chinese ended up rendering "Job" six different ways across 165 strings. The
-glossary removes the decision — subagents are handed the word, so they cannot
-disagree.
+The variance problem this exists to fix: the fan-out translates chunks in parallel, and every chunk used to decide terminology independently. That is how Chinese ended up rendering "Job" six different ways across 165 strings. The glossary removes the decision — subagents are handed the word, so they cannot disagree.
 
 Three rules that are easy to get wrong:
 
-- **Blank means NOT YET APPROVED, never "translate freely."** A blank slot is
-  passed to the subagent as `approved: null` alongside the English meaning, so
-  it still gets domain context without being fed a wrong word.
-- **`ambiguity` narrows a term to its domain sense only.** `Part` must not be
-  fixed inside "part of"; `Make`/`Buy` are replenishment settings AND ordinary
-  verbs; `Line` is a document row, never an address line. Violations on these
-  are reported as _advisory_ and never fail the gate.
-- **`englishVariants` are the same word spelled differently** (`Cancelled`/
-  `Canceled`, the three spellings of `Nonconformance`) and MUST share one
-  translation. `seeAlso` is different — it links an abbreviation to its
-  spelled-out form, and those are translated **independently**, because a
-  language may keep `BOM` in Latin while translating "Bill of Materials".
+- **Blank means NOT YET APPROVED, never "translate freely."** A blank slot is passed to the subagent as `approved: null` alongside the English meaning, so it still gets domain context without being fed a wrong word.
+- **`ambiguity` narrows a term to its domain sense only.** `Part` must not be fixed inside "part of"; `Make`/`Buy` are replenishment settings AND ordinary verbs; `Line` is a document row, never an address line. Violations on these are reported as _advisory_ and never fail the gate.
+- **`englishVariants` are the same word spelled differently** (`Cancelled`/ `Canceled`, the three spellings of `Nonconformance`) and MUST share one translation. `seeAlso` is different — it links an abbreviation to its spelled-out form, and those are translated **independently**, because a language may keep `BOM` in Latin while translating "Bill of Materials".
 
 ## Glossary helper — do not write your own script
 
-`glossary-lookup.mjs` answers terminology questions without pulling the 448-term
-file into context:
+`glossary-lookup.mjs` answers terminology questions without pulling the 448-term file into context:
 
 ```bash
 node .claude/skills/translate/scripts/glossary-lookup.mjs --term Job --locale zh
@@ -80,13 +42,9 @@ node .claude/skills/translate/scripts/glossary-lookup.mjs --coverage
 node .claude/skills/translate/scripts/glossary-lookup.mjs --list --locale zh --missing
 ```
 
-Exit 0 = it is a domain term, 1 = it is not (so it can gate a shell step).
-`--coverage` is the first thing to run when the user asks "how consistent are
-we?" — it prints approved-term counts per locale.
+Exit 0 = it is a domain term, 1 = it is not (so it can gate a shell step). `--coverage` is the first thing to run when the user asks "how consistent are we?" — it prints approved-term counts per locale.
 
-Editing the glossary is NOT part of this skill. Filling a language's column is a
-separate, reviewed decision — an unreviewed term list just makes a wrong word
-consistent everywhere. If terms are missing, say so and stop.
+Editing the glossary is NOT part of this skill. Filling a language's column is a separate, reviewed decision — an unreviewed term list just makes a wrong word consistent everywhere. If terms are missing, say so and stop.
 
 ## Step 1 — Extract missing translations into chunked jobs
 
@@ -95,49 +53,30 @@ pnpm run lingui:extract                                   # refresh catalogs fro
 node .claude/skills/translate/scripts/extract-missing.mjs     # scan → chunk jobs
 ```
 
-Read the printed summary. It prints total missing, chunk count, per-locale
-counts, **and the glossary coverage for each locale**, then writes
-`.ai/scratch/translate/manifest.json` plus one input file per chunk under
-`.ai/scratch/translate/in/`. Each chunk file now carries `domain`, `glossary`
-(only the terms appearing in that chunk's strings) and `doNotTranslate`.
+Read the printed summary. It prints total missing, chunk count, per-locale counts, **and the glossary coverage for each locale**, then writes `.ai/scratch/translate/manifest.json` plus one input file per chunk under `.ai/scratch/translate/in/`. Each chunk file now carries `domain`, `glossary` (only the terms appearing in that chunk's strings) and `doNotTranslate`.
 
-- If the output contains `NOTHING_TO_TRANSLATE` → **STOP**, report "no missing
-  translations", skip to nothing. Do not run later steps.
-- If it prints `NO APPROVED TERMS YET` for a locale, that locale will be
-  translated with domain context but no fixed vocabulary. That is allowed, but
-  **tell the user** — those results will not be consistent, and the fix is to
-  fill the glossary, not to re-run this skill.
+- If the output contains `NOTHING_TO_TRANSLATE` → **STOP**, report "no missing translations", skip to nothing. Do not run later steps.
+- If it prints `NO APPROVED TERMS YET` for a locale, that locale will be translated with domain context but no fixed vocabulary. That is allowed, but **tell the user** — those results will not be consistent, and the fix is to fill the glossary, not to re-run this skill.
 
 ## Step 2 — Start the live progress watcher, then fan out subagents
 
-First launch the background watcher **once** — it ticks every 10s independently of
-the main loop (so it keeps reporting even while a batch of subagents is in
-flight). Use the `Bash` tool with `run_in_background: true`:
+First launch the background watcher **once** — it ticks every 10s independently of the main loop (so it keeps reporting even while a batch of subagents is in flight). Use the `Bash` tool with `run_in_background: true`:
 
 ```bash
 node .claude/skills/translate/scripts/progress.mjs --watch
 ```
 
-It reports `chunks done/total · strings done/total (%)` with a per-locale
-breakdown, updating as each subagent writes its `out/` file. (Tune cadence with
-`TRANSLATE_PROGRESS_INTERVAL=5` seconds if the user wants faster ticks.) It stops
-itself when Step 5 writes the `.done` marker.
+It reports `chunks done/total · strings done/total (%)` with a per-locale breakdown, updating as each subagent writes its `out/` file. (Tune cadence with `TRANSLATE_PROGRESS_INTERVAL=5` seconds if the user wants faster ticks.) It stops itself when Step 5 writes the `.done` marker.
 
-Then read `.ai/scratch/translate/manifest.json` — an array of
-`{ chunk, in, out, locale, catalog, langLabel, count }`.
+Then read `.ai/scratch/translate/manifest.json` — an array of `{ chunk, in, out, locale, catalog, langLabel, count }`.
 
-For **every** entry, dispatch an `Agent` with **`model: "haiku"`**. Dispatch in
-batches of **up to 10 Agent calls per message** (multiple tool_use blocks in one
-message) so they run concurrently. **After each batch returns, run a one-shot
-snapshot** so progress is visible inline even if the background watcher output
-isn't surfaced:
+For **every** entry, dispatch an `Agent` with **`model: "haiku"`**. Dispatch in batches of **up to 10 Agent calls per message** (multiple tool_use blocks in one message) so they run concurrently. **After each batch returns, run a one-shot snapshot** so progress is visible inline even if the background watcher output isn't surfaced:
 
 ```bash
 node .claude/skills/translate/scripts/progress.mjs
 ```
 
-Then send the next batch. Use this exact prompt, substituting the entry's `in`
-and `out` absolute paths:
+Then send the next batch. Use this exact prompt, substituting the entry's `in` and `out` absolute paths:
 
 ```text
 You are a professional software-localization translator specializing in
@@ -200,8 +139,7 @@ translation, e.g. { "Add parts": "Ajouter des pièces", "{0} days": "{0} jours" 
 Every input item must be a key. No commentary. Then reply only: DONE.
 ```
 
-Do **NOT** trust the subagent's reply count — a subagent may misreport how many
-it wrote. The merge script in Step 3 is the source of truth for completeness.
+Do **NOT** trust the subagent's reply count — a subagent may misreport how many it wrote. The merge script in Step 3 is the source of truth for completeness.
 
 ## Step 3 — Merge deterministically and verify
 
@@ -211,9 +149,7 @@ node .claude/skills/translate/scripts/merge-translations.mjs
 
 Read its output:
 
-- `Merged: N filled, M unmatched` — `unmatched` means the model returned a key
-  that no longer matches an empty `msgid` (usually the model altered the key);
-  those are skipped safely.
+- `Merged: N filled, M unmatched` — `unmatched` means the model returned a key that no longer matches an empty `msgid` (usually the model altered the key); those are skipped safely.
 - `Remaining empty msgstr in targeted catalogs: R`.
 - `Missing/invalid chunk outputs` — chunks whose `out` file is absent or bad JSON.
 
@@ -225,8 +161,7 @@ Read its output:
 | `Remaining > 0` and rounds so far `< 3` | Re-run Step 1's `extract-missing.mjs` only (NOT `lingui:extract` again) — it regenerates jobs for just the still-empty entries — then redo the **subagent dispatch + snapshot + merge** (Step 2's fan-out and Step 3). Do **not** relaunch the watcher — the one from Step 2 keeps running and re-reads the new manifest. Each round shrinks. |
 | `Remaining > 0` after 3 rounds | **STOP.** Report the residual count and the locales still short; do not loop further. |
 
-If a whole locale keeps failing, lower the chunk size and retry that round:
-`TRANSLATE_CHUNK_SIZE=15 node .claude/skills/translate/scripts/extract-missing.mjs`.
+If a whole locale keeps failing, lower the chunk size and retry that round: `TRANSLATE_CHUNK_SIZE=15 node .claude/skills/translate/scripts/extract-missing.mjs`.
 
 ## Step 5 — Normalize and report
 
@@ -235,8 +170,7 @@ touch .ai/scratch/translate/.done     # stops the background progress watcher
 pnpm run lingui:clean                 # strip POT date + origin churn (same as pnpm translate)
 ```
 
-Do **not** run `lingui:compile` — `.mjs` are gitignored build artifacts, produced
-at build time.
+Do **not** run `lingui:compile` — `.mjs` are gitignored build artifacts, produced at build time.
 
 ## Step 6 — Verify nothing is left
 
@@ -244,8 +178,7 @@ at build time.
 pnpm exec linguito check      # exits 0 = clean; non-zero = still-missing entries
 ```
 
-This is the same missing-translation check `pnpm translate` runs, **without** the
-LLM step — do NOT run `pnpm translate` itself here (it would re-invoke an LLM).
+This is the same missing-translation check `pnpm translate` runs, **without** the LLM step — do NOT run `pnpm translate` itself here (it would re-invoke an LLM).
 
 | Result | Action |
 | --- | --- |
@@ -254,15 +187,13 @@ LLM step — do NOT run `pnpm translate` itself here (it would re-invoke an LLM)
 
 ## Step 7 — Verify terminology AGREES
 
-Step 6 proves nothing is missing. It does not prove anything is consistent — the
-original defect shipped through a green `linguito check`.
+Step 6 proves nothing is missing. It does not prove anything is consistent — the original defect shipped through a green `linguito check`.
 
 ```bash
 node .claude/skills/translate/scripts/check-glossary.mjs
 ```
 
-It reads every translated string whose English contains a glossary term and
-confirms the approved rendering is present. Exit 0 = clean, 1 = violations.
+It reads every translated string whose English contains a glossary term and confirms the approved rendering is present. Exit 0 = clean, 1 = violations.
 
 | Result | Action |
 | --- | --- |
@@ -272,9 +203,7 @@ confirms the approved rendering is present. Exit 0 = clean, 1 = violations.
 
 Use `--locale zh --max 40` to focus, `--json` for the full machine-readable list.
 
-Report: total filled, per-locale counts, glossary coverage per locale, any
-residual, any violations, and that the changed files are
-`packages/locale/locales/*/*.po`.
+Report: total filled, per-locale counts, glossary coverage per locale, any residual, any violations, and that the changed files are `packages/locale/locales/*/*.po`.
 
 ## Step 8 — Clean up scratch (always, even on partial/failed runs)
 
@@ -282,28 +211,20 @@ residual, any violations, and that the changed files are
 rm -rf .ai/scratch/translate
 ```
 
-Leaving `in/`, `out/`, and `manifest.json` behind risks a stale chunk merging on
-the next run. (`extract-missing.mjs` also wipes this dir at the start of every
-run, but clean up here too so the tree is tidy.)
+Leaving `in/`, `out/`, and `manifest.json` behind risks a stale chunk merging on the next run. (`extract-missing.mjs` also wipes this dir at the start of every run, but clean up here too so the tree is tidy.)
 
 ## Output
 
-Filled `msgstr` values in `packages/locale/locales/{locale}/{erp,mes}.po`. Commit
-only if the user asks, via `/check-and-commit` (the `.po` files are the artifact;
-`.mjs` stay gitignored). Scratch under `.ai/scratch/translate/` is disposable.
+Filled `msgstr` values in `packages/locale/locales/{locale}/{erp,mes}.po`. Commit only if the user asks, via `/check-and-commit` (the `.po` files are the artifact; `.mjs` stay gitignored). Scratch under `.ai/scratch/translate/` is disposable.
 
 ## Done when
 
-- [ ] `node .claude/skills/translate/scripts/merge-translations.mjs` reports
-      `Remaining empty msgstr ... : 0` (or the residual is reported after 3 rounds).
+- [ ] `node .claude/skills/translate/scripts/merge-translations.mjs` reports `Remaining empty msgstr ... : 0` (or the residual is reported after 3 rounds).
 - [ ] `pnpm run lingui:clean` has run.
 - [ ] `pnpm exec linguito check` exits 0 (or the residual is reported after 3 rounds).
-- [ ] `node .claude/skills/translate/scripts/check-glossary.mjs` exits 0, OR its
-      "no approved translations yet" state was reported honestly to the user.
-- [ ] Only `msgstr` lines changed in the `.po` diff (no `msgid` touched):
-      `git diff --no-color packages/locale/locales | grep -E '^\+' | grep -vE '^\+msgstr|^\+\+\+'` is empty.
-- [ ] `glossary.json` is UNCHANGED — this skill reads it, never writes it:
-      `git diff --quiet packages/locale/locales/glossary.json`
+- [ ] `node .claude/skills/translate/scripts/check-glossary.mjs` exits 0, OR its "no approved translations yet" state was reported honestly to the user.
+- [ ] Only `msgstr` lines changed in the `.po` diff (no `msgid` touched): `git diff --no-color packages/locale/locales | grep -E '^\+' | grep -vE '^\+msgstr|^\+\+\+'` is empty.
+- [ ] `glossary.json` is UNCHANGED — this skill reads it, never writes it: `git diff --quiet packages/locale/locales/glossary.json`
 - [ ] `.ai/scratch/translate` has been removed.
 
 ## Failure → action

@@ -1,112 +1,60 @@
 # @carbon/utils
 
-Pure helpers shared by every app and package: dates, formatting, errors, the
-rule engine, themes, and the planning, rental and lease math.
-
-This file holds only what the code and the tests cannot say. How a feature
-behaves is in its tests; why a function does what it does is in its doc comment.
-If this file and the code disagree, the code is right: fix this file.
+Pure helpers shared by every app and package: dates, formatting, errors, the rule engine, themes, and the planning, rental and lease math.
 
 ## The rules are the test titles
-
-Each test title states one rule of the package. List them before you change
-anything:
 
 ```bash
 cd packages/utils && pnpm exec vitest list
 ```
 
-- One database test proves a helper against SQL:
-  `e2e/database/planning/planning-sizing-parity.test.ts`. Other database tests
-  import helpers from here but test their own module.
+- One database test proves a helper against SQL: `e2e/database/planning/planning-sizing-parity.test.ts`. Other database tests import helpers from here but test their own module.
 - There are no browser tests of this package.
-
-Write a title as the rule ("an ambiguous 1,234 is refused"), never as the
-mechanism.
 
 ## Rules no test proves yet
 
-The code states these. Add the test before you rely on one, then delete its
-line here.
-
-- A stored theme name that is no theme has no colors and renders the default
-  (`isThemeName`). No test names `isThemeName`.
-- No module here imports `@carbon/database` at runtime outside its pure
-  subpaths. No check or test reads the imports.
+- A stored theme name that is no theme has no colors and renders the default (`isThemeName`). No test names `isThemeName`.
+- No module here imports `@carbon/database` at runtime outside its pure subpaths. No check or test reads the imports.
 
 ## Where to start reading
 
 `src/` paths are in this package. One file is one module; `src/` is the list.
 
-- Is there already a helper: the file names in `src/`, then `src/arrays.ts`,
-  `src/string.ts`, `src/object.ts`.
+- Is there already a helper: the file names in `src/`, then `src/arrays.ts`, `src/string.ts`, `src/object.ts`.
 - Display and input of a number: `src/format.ts`.
 - A date on the server: `src/datetime.ts`. A date anywhere: `src/date.ts`.
 - Why a call failed, as data: `describeCause`.
 - Bounded parallel work and work a request leaves running: `src/async.ts`.
-- The rule engine: `src/rules.ts`, `src/field-registry.ts`,
-  `src/rules-schema.ts`.
+- The rule engine: `src/rules.ts`, `src/field-registry.ts`, `src/rules-schema.ts`.
 
 ## Domain terms
 
-- **No index** — import from the module that defines the helper
-  (`@carbon/utils/date`). With an index, a change to one module reran the
-  tests of every importer of any module.
-- **Pure subpaths** — precision, currency, posting, ledger and lease-month math
-  live in `@carbon/database` (`@carbon/database/precision`,
-  `@carbon/database/ledger`), because its journal builders need them and it
-  cannot import this package. Import them from there.
-- **Kind, not digits** — a call site picks a format kind and never a digit
-  count. Money (`moneyFormatOptions`): the currency's decimals are the floor
-  and the ceiling. A per-unit rate (`rateFormatOptions`): they are the floor
-  only, and the ceiling is `SCALE`. See `.claude/rules/numeric-precision.md`.
-- **`async`** — one object. `all` and `allSettled` take functions, not
-  promises: a promise is already running. `background` is the only way to
-  leave work running after a response; a bare unawaited promise can be cut off
-  by the host.
-- **Client IP** — `getClientIp` reads the last `X-Forwarded-For` entry, the
-  one a caller cannot forge. The request host is caller-influenced: compare
-  with it, never build a link from it.
-- **`redirect`** — goes to a path on this origin only; anything else lands on
-  the home page. `redirectExternal` leaves the origin with a URL the server
-  built. `safePath` is for a destination that is stored, not redirected to.
-- **Stored names** — a theme preset name (`THEME_PRESETS`) and an avatar style
-  (`GENERATED_AVATAR_STYLES`) are stored in browsers and user rows. Only add;
-  a rename or a removal drops what users chose.
-- **`Operator`** — the condition vocabulary of `src/rules.ts`. Storage rules,
-  sales rules and workflows share it, and the evaluator gates real inventory
-  transactions and sales lines.
-- **Planning sizing** — `computePlanningOrders` takes `todayDate` as input and
-  reads no clock. The MRP engine and the item planning tab size an order
-  through it, and it must match the SQL `calculate_quantity_to_order`.
-- **`requireAffected`** — a single-record write that changed no row is an
-  error with `NOT_APPLIED_CODE`, not a silent success.
+- No index — import from the module that defines the helper (`@carbon/utils/date`). With an index, a change to one module reran the tests of every importer of any module.
+- Pure subpaths — precision, currency, posting, ledger and lease-month math live in `@carbon/database` (`@carbon/database/precision`, `@carbon/database/ledger`), because its journal builders need them and it cannot import this package. Import them from there.
+- Kind, not digits — a call site picks a format kind and never a digit count. Money (`moneyFormatOptions`): the currency's decimals are the floor and the ceiling. A per-unit rate (`rateFormatOptions`): they are the floor only, and the ceiling is `SCALE`. See `.claude/rules/numeric-precision.md`.
+- `async` — one object. `all` and `allSettled` take functions, not promises: a promise is already running. `background` is the only way to leave work running after a response; a bare unawaited promise can be cut off by the host.
+- Client IP — `getClientIp` reads the last `X-Forwarded-For` entry, the one a caller cannot forge. The request host is caller-influenced: compare with it, never build a link from it.
+- `redirect` — goes to a path on this origin only; anything else lands on the home page. `redirectExternal` leaves the origin with a URL the server built. `safePath` is for a destination that is stored, not redirected to.
+- Stored names — a theme preset name (`THEME_PRESETS`) and an avatar style (`GENERATED_AVATAR_STYLES`) are stored in browsers and user rows. Only add; a rename or a removal drops what users chose.
+- `Operator` — the condition vocabulary of `src/rules.ts`. Storage rules, sales rules and workflows share it, and the evaluator gates real inventory transactions and sales lines.
+- Planning sizing — `computePlanningOrders` takes `todayDate` as input and reads no clock. The MRP engine and the item planning tab size an order through it, and it must match the SQL `calculate_quantity_to_order`.
+- `requireAffected` — a single-record write that changed no row is an error with `NOT_APPLIED_CODE`, not a silent success.
 
 ## Never
 
 - Add an `index.ts`.
-- Import `@carbon/auth`, `@carbon/kv` or the `@carbon/database` root at
-  runtime. This package runs in the browser. A type-only import is fine.
-- Add IO: no network, file or database call. `src/supabase.ts` only wraps a
-  client the caller passes in. File and image code belongs in `@carbon/files`.
-- Add `node:crypto` or another Node-only import. `src/hash.ts` is the
-  browser-safe hash.
+- Import `@carbon/auth`, `@carbon/kv` or the `@carbon/database` root at runtime. This package runs in the browser. A type-only import is fine.
+- Add IO: no network, file or database call. `src/supabase.ts` only wraps a client the caller passes in. File and image code belongs in `@carbon/files`.
+- Add `node:crypto` or another Node-only import. `src/hash.ts` is the browser-safe hash.
 - Add a dependency without asking. Every app bundles this package.
 
 ## How it connects
 
-- **@carbon/database** — this package depends on it, never the reverse.
-  `src/revenue-schedule.ts`, `src/rental-periods.ts` and `src/lessor-lease.ts`
-  re-export database modules of the same name.
-- **@carbon/env** — depends on this package, so code here reads
-  `process.env` itself when it must (`TRUSTED_PROXIES`).
-- **@carbon/react** — holds the browser half of mode, theme and text size
-  (`useMode`, `useThemeValue`, `useUiScale`). This package holds the cookie
-  and color math.
-- **@carbon/ee** — the workflow definition types import `Operator`.
-- **erp, mes** — register Vercel's `waitUntil` with `onBackground` in
-  `entry.server.tsx`. The checks `no-raw-redirect`, `no-raw-forwarded-headers`
-  and `no-raw-rounding` send app code to the helpers here.
+- @carbon/database — this package depends on it, never the reverse. `src/revenue-schedule.ts`, `src/rental-periods.ts` and `src/lessor-lease.ts` re-export database modules of the same name.
+- @carbon/env — depends on this package, so code here reads `process.env` itself when it must (`TRUSTED_PROXIES`).
+- @carbon/react — holds the browser half of mode, theme and text size (`useMode`, `useThemeValue`, `useUiScale`). This package holds the cookie and color math.
+- @carbon/ee — the workflow definition types import `Operator`.
+- erp, mes — register Vercel's `waitUntil` with `onBackground` in `entry.server.tsx`. The checks `no-raw-redirect`, `no-raw-forwarded-headers` and `no-raw-rounding` send app code to the helpers here.
 
 ## Typecheck
 

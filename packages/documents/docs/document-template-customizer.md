@@ -1,12 +1,6 @@
 # Document template customizer
 
-The block template engine in `@carbon/documents` that drives every page document
-PDF and the tracking label, the company's template editor, and the edits one
-record's document can carry (`documentEdit`).
-
-This file holds only what the code and the tests cannot say. How the subsystem
-behaves is in its tests; why a function does what it does is in its doc comment.
-If this file and the code disagree, the code is right: fix this file.
+The block template engine in `@carbon/documents` that drives every page document PDF and the tracking label, the company's template editor, and the edits one record's document can carry (`documentEdit`).
 
 ## The rules are the test titles
 
@@ -20,95 +14,55 @@ cd apps/erp && pnpm exec vitest list app/modules/settings/settings.utils.documen
 cd e2e && pnpm exec vitest list database/platform/document-edit
 ```
 
-- Who may read an edit, and that no role can write one or a template:
-  `e2e/database/sql/document-edit-authz.test.sql`.
-- Every word each sample document prints:
-  `packages/documents/src/pdf/preview-documents.test.ts` (snapshots).
+- Who may read an edit, and that no role can write one or a template: `e2e/database/sql/document-edit-authz.test.sql`.
+- Every word each sample document prints: `packages/documents/src/pdf/preview-documents.test.ts` (snapshots).
 - The tracking label in ZPL: `packages/documents/src/zpl/productLabelZPL.test.ts`.
-
-Write a title as the rule ("refuses a typed figure in place of an amount"), never
-as the mechanism.
 
 ## Rules no test proves yet
 
-- Italic prints only when the font has an italic face (`fontHasItalic`); asking
-  react-pdf for a missing one fails the document.
-- The Terms block prints its own content when it has some, else the company's
-  terms setting (`resolveTerms`).
-- The approval block prints nothing while the order is unapproved, and its
-  signature comes from the approval's recorded file (`getPurchaseOrderApproval`).
-- The document preview route needs update rights on the record's module and
-  answers 404 for a record of another company (`renderDocumentWithEdit`).
-- A save that changed the notes reloads the page, because each record page's
-  Notes box keeps its own copy.
-- A conversion starts with no edits; only a quote revision copies them
-  (`copyDocumentEdit`).
+- Italic prints only when the font has an italic face (`fontHasItalic`); asking react-pdf for a missing one fails the document.
+- The Terms block prints its own content when it has some, else the company's terms setting (`resolveTerms`).
+- The approval block prints nothing while the order is unapproved, and its signature comes from the approval's recorded file (`getPurchaseOrderApproval`).
+- The document preview route needs update rights on the record's module and answers 404 for a record of another company (`renderDocumentWithEdit`).
+- A save that changed the notes reloads the page, because each record page's Notes box keeps its own copy.
+- A conversion starts with no edits; only a quote revision copies them (`copyDocumentEdit`).
 
 ## Where to start reading
 
-- A template as stored → as printed: `toDocumentTemplate` (the one cast of the
-  JSON columns), then `resolveTemplate` (`packages/documents/src/template/`).
-- A block's words: `makeText` and the document's catalog in `template/texts/`;
-  the guard: `validateTemplateText`.
-- One record's edits: `getPrintedTemplate` (`@carbon/lib/document-edit.server`),
-  `applyDocumentEdit`, `diffDocumentEdit`, `saveDocumentEditRow`.
+- A template as stored → as printed: `toDocumentTemplate` (the one cast of the JSON columns), then `resolveTemplate` (`packages/documents/src/template/`).
+- A block's words: `makeText` and the document's catalog in `template/texts/`; the guard: `validateTemplateText`.
+- One record's edits: `getPrintedTemplate` (`@carbon/lib/document-edit.server`), `applyDocumentEdit`, `diffDocumentEdit`, `saveDocumentEditRow`.
 - Changed values: `documentValues` (`template/values.ts`), `isEditableValue`.
-- The editor: `apps/erp/app/components/DocumentTemplateEditor/`; preview clicks:
-  `resolveClick`, `findPrintedText`, `fillPrintedTexts`.
-- The routes: `apps/erp/app/routes/x+/templates+/`, and
-  `apps/erp/app/routes/api+/document-edit.$type.$id*.ts`.
+- The editor: `apps/erp/app/components/DocumentTemplateEditor/`; preview clicks: `resolveClick`, `findPrintedText`, `fillPrintedTexts`.
+- The routes: `apps/erp/app/routes/x+/templates+/`, and `apps/erp/app/routes/api+/document-edit.$type.$id*.ts`.
 
 ## Domain terms
 
-- **Template** — one per company and document type (`documentTemplate`):
-  ordered blocks, theme, settings, header and footer section ids (soft
-  references; a deleted section is skipped).
-- **Section** — a reusable rich-text header, footer or body (`documentSection`).
-  Editing a built-in one forks it into a row.
-- **Catalog text** — every printed heading, label, column header and fixed
-  sentence. Only changed texts are stored, so a default changed in code reaches
-  every template that never edited it. An empty string prints nothing.
-- **Values are variables** — a value prints from a text (`Date: {order.date}`),
-  not from code. Images, QR codes, barcodes, signatures, rich text, custom field
-  blocks, the tax label, the footer id and registration line stay code.
-- **Figure** — money or a quantity (`amount: true` in `mergeFields.ts`). A text
-  may not drop one or put a number or sign beside one. **Fixed** values (numbers,
-  revisions, units, serials) cannot be retyped by one document either.
-- **Document edit** — only one record's changes (`documentEdit`, one row per
-  record). Words it did not change keep following the template. A locked record
-  prints its saved edit and ignores a posted draft.
-- **Own fields** — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`:
-  Rich Text, Key Value, Field, Custom Field), numbers included.
-- **Label size** — not in the template: a print-time choice (`labelSizes`).
+- Template — one per company and document type (`documentTemplate`): ordered blocks, theme, settings, header and footer section ids (soft references; a deleted section is skipped).
+- Section — a reusable rich-text header, footer or body (`documentSection`). Editing a built-in one forks it into a row.
+- Catalog text — every printed heading, label, column header and fixed sentence. Only changed texts are stored, so a default changed in code reaches every template that never edited it. An empty string prints nothing.
+- Values are variables — a value prints from a text (`Date: {order.date}`), not from code. Images, QR codes, barcodes, signatures, rich text, custom field blocks, the tax label, the footer id and registration line stay code.
+- Figure — money or a quantity (`amount: true` in `mergeFields.ts`). A text may not drop one or put a number or sign beside one. Fixed values (numbers, revisions, units, serials) cannot be retyped by one document either.
+- Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template. A locked record prints its saved edit and ignores a posted draft.
+- Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Rich Text, Key Value, Field, Custom Field), numbers included.
+- Label size — not in the template: a print-time choice (`labelSizes`).
 
 ## Never
 
 - Print a fixed string from a block as a literal: put it in the block's catalog.
 - Read a template's JSON columns without `toDocumentTemplate`.
-- Add a block type without: the key in every document's `registry.tsx`
-  (`() => null` where unused), a `BLOCK_META` entry, and a `DEFAULT_TEMPLATES`
-  entry for a built-in one. This is **adding a block type**; ask first.
-- Add a merge field name without its entry in `MERGE_FIELD_NAMES`: the package
-  renders outside the apps, where Lingui macros do not run.
-- Add a table to a document without wrapping its rows in `data.values.row(…)`:
-  its values could not be changed per document.
-- Add a `{variable}` to an existing catalog key's default while stored `documentTemplate`/`documentEdit` texts may
-  hold that key: migrate them too, or they print no value.
+- Add a block type without: the key in every document's `registry.tsx` (`() => null` where unused), a `BLOCK_META` entry, and a `DEFAULT_TEMPLATES` entry for a built-in one. This is adding a block type; ask first.
+- Add a merge field name without its entry in `MERGE_FIELD_NAMES`: the package renders outside the apps, where Lingui macros do not run.
+- Add a table to a document without wrapping its rows in `data.values.row(…)`: its values could not be changed per document.
+- Add a `{variable}` to an existing catalog key's default while stored `documentTemplate`/`documentEdit` texts may hold that key: migrate them too, or they print no value.
 
 ## How it connects
 
-- **settings** — `saveDocumentTemplate`, `saveDocumentEdit`, `getDocumentEditor`
-  (`settings.server.ts`); the server saves both tables as the system after it
-  validates.
-- **file routes** — every page document's renderer applies the edit, so the PDF,
-  the PDF saved at send time and the email attachment print the same words
-  (`.claude/rules/pdf-generation-patterns.md`).
-- **printing** — the queued `trackingLabel` uses the company template
-  (`renderItemBuiltIn`, `packages/printing/docs/printing-system.md`).
-- **sales** — a quote revision copies the edit in the transaction that makes it
-  (`copyDocumentEdit`) and rewrites its row keys (`rewriteValueEditRowKeys`), as
-  a company restore does.
-- **MES** — reads templates through `apps/mes/app/services/inventory.service.ts`.
+- settings — `saveDocumentTemplate`, `saveDocumentEdit`, `getDocumentEditor` (`settings.server.ts`); the server saves both tables as the system after it validates.
+- file routes — every page document's renderer applies the edit, so the PDF, the PDF saved at send time and the email attachment print the same words (`.claude/rules/pdf-generation-patterns.md`).
+- printing — the queued `trackingLabel` uses the company template (`renderItemBuiltIn`, `packages/printing/docs/printing-system.md`).
+- sales — a quote revision copies the edit in the transaction that makes it (`copyDocumentEdit`) and rewrites its row keys (`rewriteValueEditRowKeys`), as a company restore does.
+- MES — reads templates through `apps/mes/app/services/inventory.service.ts`.
 
 ## Typecheck
 

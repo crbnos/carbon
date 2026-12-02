@@ -1,83 +1,44 @@
 # @carbon/documents
 
-What Carbon prints and sends: PDFs (react-pdf), email templates (react-email),
-ZPL labels, QR codes and barcodes, and the template engine that lets a
-company edit a document's blocks and texts.
-
-This file holds only what the code and the tests cannot say. How a feature
-behaves is in its tests; why a function does what it does is in its doc comment.
-If this file and the code disagree, the code is right: fix this file.
+What Carbon prints and sends: PDFs (react-pdf), email templates (react-email), ZPL labels, QR codes and barcodes, and the template engine that lets a company edit a document's blocks and texts.
 
 ## The rules are the test titles
-
-Each test title states one rule of the package. List them before you change
-anything:
 
 ```bash
 cd packages/documents && pnpm exec vitest list
 ```
 
-- `src/pdf/preview-documents.test.ts` snapshots every word each sample
-  document prints. Update a snapshot only for a change to what a document
-  should print.
-- The template editor's tests are in the ERP:
-  `apps/erp/app/components/DocumentTemplateEditor/`.
-- No folder of `e2e/database/` tests this package. The invoice PDF renders for
-  real in `e2e/database/invoicing/automate-invoice.test.ts`.
-
-Write a title as the rule ("leaves a hidden column out of the table"), never
-as the mechanism.
+- `src/pdf/preview-documents.test.ts` snapshots every word each sample document prints. Update a snapshot only for a change to what a document should print.
+- The template editor's tests are in the ERP: `apps/erp/app/components/DocumentTemplateEditor/`.
+- No folder of `e2e/database/` tests this package. The invoice PDF renders for real in `e2e/database/invoicing/automate-invoice.test.ts`.
 
 ## Rules no test proves yet
 
-The code states these. Add the test before you rely on one, then delete its
-line here.
-
-- `generateQRCode`, `generateQRCodeSVG` and `generateBarcode` have no test.
-  `generateQRCodeSync` throws: there is no synchronous QR code.
-- Only the auth emails and the email theme have tests. The other templates
-  are looked at in the previews, not asserted.
-- Every render path takes its fonts from `getSafeFontFamily`. The function is
-  tested; that every document calls it is not.
+- `generateQRCode`, `generateQRCodeSVG` and `generateBarcode` have no test. `generateQRCodeSync` throws: there is no synchronous QR code.
+- Only the auth emails and the email theme have tests. The other templates are looked at in the previews, not asserted.
+- Every render path takes its fonts from `getSafeFontFamily`. The function is tested; that every document calls it is not.
 - `./utils` pulls in no react-pdf code.
 
 ## Where to start reading
 
-- Which documents exist and their samples: `DOCUMENT_PDFS` in
-  `src/pdf/preview-documents.tsx`. A new block-driven document registers
-  there, or the template preview cannot show it.
-- A block: `({ block, data }) => JSX.Element | null`, keyed in the document's
-  `registry.tsx` under `src/pdf/blocks/`.
-- Texts a template can edit: `makeText` in `src/template/texts/index.ts` and
-  the document's catalog beside it.
-- Values a text can print: `MERGE_FIELDS`, `LINE_MERGE_FIELDS` in
-  `src/template/mergeFields.ts`.
+- Which documents exist and their samples: `DOCUMENT_PDFS` in `src/pdf/preview-documents.tsx`. A new block-driven document registers there, or the template preview cannot show it.
+- A block: `({ block, data }) => JSX.Element | null`, keyed in the document's `registry.tsx` under `src/pdf/blocks/`.
+- Texts a template can edit: `makeText` in `src/template/texts/index.ts` and the document's catalog beside it.
+- Values a text can print: `MERGE_FIELDS`, `LINE_MERGE_FIELDS` in `src/template/mergeFields.ts`.
 - Fonts: `getSafeFontFamily` in `src/pdf/fonts.ts`.
 - Email previews: `src/email/previews/`, served by `pnpm email:previews`.
 
 ## Domain terms
 
-- **Block-driven document** — its layout is a list of blocks a company can
-  reorder, hide and edit. A hand-built document (a label) has a fixed layout.
-- **Catalog text** — a label a block prints, listed in
-  `src/template/texts/` and read with `makeText`, so a company can change or
-  hide it. A literal in a block cannot be edited.
-- **Variable** — a record's value inside a catalog text, written `{name}`.
-  A block does not print a value from code. Images, QR codes, barcodes,
-  signatures and rich text are the exceptions.
-- **Sample** — the data in a `*.samples.ts` file. It must reach every text of
-  the catalog, so the template editor shows each one. A text the test lists as
-  unprinted means a sample lacks data.
-- **Async before render** — the react-pdf tree renders synchronously. QR
-  codes, barcodes, images and fonts are resolved to data URLs first.
-- **Part numbers gain no hyphen** — a line-item title wraps between words, or
-  after the part number's own separator (`breakLongItemWord`).
-- **`./utils`** — the entry for browser code: display helpers with type-only
-  dependencies. `./pdf` pulls the whole react-pdf graph into the bundle.
-- **Revision suffix** — `withRevisionSuffix` is the one place the format of
-  an order number with its revision is written.
-- **Fonts** — bundled as base64 woff in `src/pdf/fonts.data.ts`, which is
-  generated by `pnpm --filter @carbon/documents build` and not committed.
+- Block-driven document — its layout is a list of blocks a company can reorder, hide and edit. A hand-built document (a label) has a fixed layout.
+- Catalog text — a label a block prints, listed in `src/template/texts/` and read with `makeText`, so a company can change or hide it. A literal in a block cannot be edited.
+- Variable — a record's value inside a catalog text, written `{name}`. A block does not print a value from code. Images, QR codes, barcodes, signatures and rich text are the exceptions.
+- Sample — the data in a `*.samples.ts` file. It must reach every text of the catalog, so the template editor shows each one. A text the test lists as unprinted means a sample lacks data.
+- Async before render — the react-pdf tree renders synchronously. QR codes, barcodes, images and fonts are resolved to data URLs first.
+- Part numbers gain no hyphen — a line-item title wraps between words, or after the part number's own separator (`breakLongItemWord`).
+- `./utils` — the entry for browser code: display helpers with type-only dependencies. `./pdf` pulls the whole react-pdf graph into the bundle.
+- Revision suffix — `withRevisionSuffix` is the one place the format of an order number with its revision is written.
+- Fonts — bundled as base64 woff in `src/pdf/fonts.data.ts`, which is generated by `pnpm --filter @carbon/documents build` and not committed.
 
 ## Never
 
@@ -85,22 +46,16 @@ line here.
 - Copy a react-pdf v4 example. Carbon pins v3, a different API.
 - Bundle a woff2 or variable font. react-pdf cannot read them.
 - Import `./pdf` from browser code.
-- Turn `src/utils/index.ts` into `export *`: the per-document files each
-  define their own `getLineDescription`.
+- Turn `src/utils/index.ts` into `export *`: the per-document files each define their own `getLineDescription`.
 
-Ask before adding a block type, or changing the page shell or the font
-bundling.
+Ask before adding a block type, or changing the page shell or the font bundling.
 
 ## How it connects
 
-- **erp** — the `routes/file+/` routes serve the PDFs; the template editor
-  renders `DOCUMENT_PDFS` with its samples.
-- **@carbon/lib, @carbon/jobs** — load a document's data, send its email,
-  and render the label PDFs and ZPL of a print job.
-- **@carbon/notifications** — one email preview per notification event that
-  sends mail.
-- Imports no app code and no server package: a document is a function of its
-  props.
+- erp — the `routes/file+/` routes serve the PDFs; the template editor renders `DOCUMENT_PDFS` with its samples.
+- @carbon/lib, @carbon/jobs — load a document's data, send its email, and render the label PDFs and ZPL of a print job.
+- @carbon/notifications — one email preview per notification event that sends mail.
+- Imports no app code and no server package: a document is a function of its props.
 
 ## Typecheck
 
@@ -111,13 +66,10 @@ pnpm exec turbo run typecheck --filter=@carbon/documents
 ## Design records
 
 - Writing a PDF: `.claude/rules/pdf-generation-patterns.md`
-- The template engine and editable texts:
-  `packages/documents/docs/document-template-customizer.md`
+- The template engine and editable texts: `packages/documents/docs/document-template-customizer.md`
 - The card every email follows: `.claude/rules/email-design.md`
 - The print queue: `packages/printing/docs/printing-system.md`
 
 ## Feature guides
-
-Read the one for the feature you change. Each sits beside its code.
 
 - `packages/documents/docs/document-template-customizer.md`: Document template customizer

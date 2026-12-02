@@ -115,10 +115,10 @@ These business rules are ALWAYS true in manufacturing ERP:
 
 ## Carbon-Specific Terms
 
-| Carbon Term | Industry Term                    | Meaning                               |
-| ----------- | -------------------------------- | ------------------------------------- |
-| Item        | Part / SKU                       | A thing you buy, make, or sell        |
-| Job         | Work Order / Manufacturing Order | Instruction to make something         |
-| Receipt     | Goods Receipt / GRN              | Physical arrival of purchased items   |
-| Shipment    | Dispatch / Delivery              | Physical sending of items to customer |
-| Issue       | NCR / CAPA / ECO / RMA           | Quality/change management documents   |
+| Carbon Term | Industry Term | Meaning |
+| --- | --- | --- |
+| Item | Part / SKU | A thing you buy, make, or sell |
+| Job | Work Order / Manufacturing Order | Instruction to make something |
+| Receipt | Goods Receipt / GRN | Physical arrival of purchased items |
+| Shipment | Dispatch / Delivery | Physical sending of items to customer |
+| Issue | NCR / CAPA / ECO / RMA | Quality/change management documents |

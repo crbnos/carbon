@@ -1,45 +1,25 @@
 # @carbon/files
 
-File handling, one sub-export per file class: storage keys, MIME types, CSV,
-images, CAD formats, rich text as text, and PDF reading. Each question about a
-file has one answer here, shared by the browser and Node.
-
-This file holds only what the code and the tests cannot say. How a feature
-behaves is in its tests; why a function does what it does is in its doc comment.
-If this file and the code disagree, the code is right: fix this file.
+File handling, one sub-export per file class: storage keys, MIME types, CSV, images, CAD formats, rich text as text, and PDF reading. Each question about a file has one answer here, shared by the browser and Node.
 
 ## The rules are the test titles
-
-Each test title states one rule of the package. List them before you change
-anything:
 
 ```bash
 # Unit tests beside the code (one decodes a real HEIC file)
 cd packages/files && pnpm exec vitest list
 ```
 
-- One database test uses the package: `e2e/database/integrations/` (the bucket
-  a model's source file is read from).
+- One database test uses the package: `e2e/database/integrations/` (the bucket a model's source file is read from).
 - No browser flow tests an upload. Uploads are checked by hand.
-
-Write a title as the rule ("refuses a key outside the company prefix and sends
-nothing"), never as the mechanism.
 
 ## Rules no test proves yet
 
-The code states these. Add the test before you rely on one, then delete its
-line here.
-
-- A picked HEIC file is converted to JPEG before upload, and two files that
-  end with the same name are refused (`MediaUploader`).
-- An image the wasm pipeline cannot decode falls back to the browser's own
-  decoder, then to a storage round trip (`prepareImageUpload`).
+- A picked HEIC file is converted to JPEG before upload, and two files that end with the same name are refused (`MediaUploader`).
+- An image the wasm pipeline cannot decode falls back to the browser's own decoder, then to a storage round trip (`prepareImageUpload`).
 - A download whose response failed throws and saves nothing (`downloadUrl`).
 - Closing a PDF destroys its loading task (`closePdf`).
-- In the browser the PDF engine is the one `react-pdf` already loads
-  (`definePDFJSModule` in `packages/files/src/pdf/pdf.ts`).
-- Node codecs load their wasm from the bundle, never from disk
-  (`initNodeImageCodecs`).
+- In the browser the PDF engine is the one `react-pdf` already loads (`definePDFJSModule` in `packages/files/src/pdf/pdf.ts`).
+- Node codecs load their wasm from the bundle, never from disk (`initNodeImageCodecs`).
 
 ## Where to start reading
 
@@ -52,61 +32,32 @@ line here.
 
 ## Domain terms
 
-- **Company bucket** — the private bucket whose id is the company id. Every
-  private file is in it; there is no shared private bucket. Each key starts
-  with the company id.
-- **`private` in a URL** — `PRIVATE_PREVIEW_ALIAS` is a stored URL segment,
-  not a bucket. It is served from the caller's own company bucket.
-- **Document keys and other keys** — `storage` is the contract for document
-  keys. Backups and the audit archive share the bucket under their own keys
-  and use the plain Supabase storage client.
-- **Stored document PDF** — the PDF kept when a document is finalized, sent
-  or posted, named by `storedDocumentPdfName`.
-- **Shape** — what an image becomes (`ImageShapeOptions`): a center-cropped
-  square for avatars, a padded square for item thumbnails, a fixed height for
-  logos, or a format change only for attachments.
-- **HEIC is never stored** — every upload converts first. The preview routes'
-  read-time transform is a safety net for older files, not a reason to skip
-  the conversion. An upload through the API is converted by
-  `insertUploadedDocument` before its row exists.
-- **Formula-safe CSV** — `encodeCsv` strips formula prefixes from every string
-  cell. `formulaSafe: false` is only for CSV a program reads.
-- **One PDF engine per bundle** — the browser uses the `pdfjs-dist` that
-  `react-pdf` imports; the server uses the build inside `unpdf`. Both apps
-  swap `unpdf/pdfjs` for a stub in the client build only (`clientOnlyAlias`).
-  A new app that reads PDFs in the browser needs the same plugin.
-- **`media/node`** — Node only, and usable only from a Vite build, because it
-  imports wasm with `?inline`.
+- Company bucket — the private bucket whose id is the company id. Every private file is in it; there is no shared private bucket. Each key starts with the company id.
+- `private` in a URL — `PRIVATE_PREVIEW_ALIAS` is a stored URL segment, not a bucket. It is served from the caller's own company bucket.
+- Document keys and other keys — `storage` is the contract for document keys. Backups and the audit archive share the bucket under their own keys and use the plain Supabase storage client.
+- Stored document PDF — the PDF kept when a document is finalized, sent or posted, named by `storedDocumentPdfName`.
+- Shape — what an image becomes (`ImageShapeOptions`): a center-cropped square for avatars, a padded square for item thumbnails, a fixed height for logos, or a format change only for attachments.
+- HEIC is never stored — every upload converts first. The preview routes' read-time transform is a safety net for older files, not a reason to skip the conversion. An upload through the API is converted by `insertUploadedDocument` before its row exists.
+- Formula-safe CSV — `encodeCsv` strips formula prefixes from every string cell. `formulaSafe: false` is only for CSV a program reads.
+- One PDF engine per bundle — the browser uses the `pdfjs-dist` that `react-pdf` imports; the server uses the build inside `unpdf`. Both apps swap `unpdf/pdfjs` for a stub in the client build only (`clientOnlyAlias`). A new app that reads PDFs in the browser needs the same plugin.
+- `media/node` — Node only, and usable only from a Vite build, because it imports wasm with `?inline`.
 
 ## Never
 
 - Import `@carbon/files/media/node` from code that can reach the browser.
-- Resolve a codec's wasm from disk, or put the `unpdf/pdfjs` stub in
-  `resolve.alias`. Both work in dev and fail in every deployed build.
-- Upload a picked `File` raw, or store a `.heic` object. In the ERP a
-  document panel uploads through `useFileUpload`.
-- Write a local MIME map, CSV encoder, download anchor or key check. Use
-  `getContentType`, `encodeCsv`, `downloadBlob` and `isUnsafeStoragePath`.
-- Import `pdfjs-dist` at a call site, or set `GlobalWorkerOptions.workerSrc`
-  outside `registerReactPdfWorker`.
+- Resolve a codec's wasm from disk, or put the `unpdf/pdfjs` stub in `resolve.alias`. Both work in dev and fail in every deployed build.
+- Upload a picked `File` raw, or store a `.heic` object. In the ERP a document panel uploads through `useFileUpload`.
+- Write a local MIME map, CSV encoder, download anchor or key check. Use `getContentType`, `encodeCsv`, `downloadBlob` and `isUnsafeStoragePath`.
+- Import `pdfjs-dist` at a call site, or set `GlobalWorkerOptions.workerSrc` outside `registerReactPdfWorker`.
 
 ## How it connects
 
-- **apps** — the file routes serve bytes with `fileResponseHeaders`; every
-  uploader and CSV export goes through this package. A component that renders
-  a PDF calls `registerReactPdfWorker` at module load.
-- **@carbon/react** and **@carbon/viewer** — the dropzones, the rich text
-  view and the model formats.
-- **@carbon/jobs** and **@carbon/ee** — PDF text and image thumbnails on the
-  server. A Node caller of the image pipeline calls `initNodeImageCodecs`
-  first (Paperless Parts does).
-- **@carbon/documents** — generates PDFs and labels. This package only reads
-  PDFs; `renderLabelLogo` is the one label helper here.
-- **Never import** an app, `@carbon/react` or `@carbon/auth`. This package
-  depends only on `@carbon/database` and `@carbon/utils`.
-- **imgproxy** — the storage image transform. It reads the storage volume
-  with no RLS, so it must stay inside the Docker network. Report its failures
-  through `imageTransformErrorMessage`.
+- apps — the file routes serve bytes with `fileResponseHeaders`; every uploader and CSV export goes through this package. A component that renders a PDF calls `registerReactPdfWorker` at module load.
+- @carbon/react and @carbon/viewer — the dropzones, the rich text view and the model formats.
+- @carbon/jobs and @carbon/ee — PDF text and image thumbnails on the server. A Node caller of the image pipeline calls `initNodeImageCodecs` first (Paperless Parts does).
+- @carbon/documents — generates PDFs and labels. This package only reads PDFs; `renderLabelLogo` is the one label helper here.
+- Never import an app, `@carbon/react` or `@carbon/auth`. This package depends only on `@carbon/database` and `@carbon/utils`.
+- imgproxy — the storage image transform. It reads the storage volume with no RLS, so it must stay inside the Docker network. Report its failures through `imageTransformErrorMessage`.
 
 ## Typecheck
 
@@ -116,5 +67,4 @@ pnpm exec turbo run typecheck --filter=@carbon/files
 
 ## Design records
 
-None. To add a file class: a folder under `packages/files/src` with an
-`index.ts`, and its sub-export in `package.json`.
+None. To add a file class: a folder under `packages/files/src` with an `index.ts`, and its sub-export in `package.json`.

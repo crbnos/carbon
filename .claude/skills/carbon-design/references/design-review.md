@@ -1,38 +1,25 @@
 # Design-language review — run before calling any UI work done
 
-This review is **mandatory** for every piece of UI designed or built with this skill. It is a
-self-critique loop, not a formality: find the gaps, fix them, re-run until clean.
+This review is **mandatory** for every piece of UI designed or built with this skill. It is a self-critique loop, not a formality: find the gaps, fix them, re-run until clean.
 
 ## How to run it
 
-1. **Re-read the design brief** you wrote at the start (archetype, sibling exemplar, reuse /
-   extend / create decisions).
-2. **Open the sibling exemplar again** and compare side by side — structure, header, actions,
-   states, copy. Differences must be intentional and justified.
-3. **Walk the checklist below.** For every item answer PASS / FIX / N/A. Every FIX gets changed
-   now, not listed as a follow-up.
+1. **Re-read the design brief** you wrote at the start (archetype, sibling exemplar, reuse / extend / create decisions).
+2. **Open the sibling exemplar again** and compare side by side — structure, header, actions, states, copy. Differences must be intentional and justified.
+3. **Walk the checklist below.** For every item answer PASS / FIX / N/A. Every FIX gets changed now, not listed as a follow-up.
 4. **Grep your diff** for the mechanical red flags (§3).
-5. **Render it and use it in a real browser (§4).** Not optional when a dev server can run.
-   Walk the states: empty, one row, many rows, long text, locked, no permission, error, dark
-   mode, 1440 / 1024 / 390 px (ERP) or tablet (MES). Perform every capability in the brief.
+5. **Render it and use it in a real browser (§4).** Not optional when a dev server can run. Walk the states: empty, one row, many rows, long text, locked, no permission, error, dark mode, 1440 / 1024 / 390 px (ERP) or tablet (MES). Perform every capability in the brief.
 6. Repeat 3–5 until everything is PASS or a justified N/A. Then write the review summary (§5).
 
 ## 1. The eight questions (answer in one line each)
 
-0. **Can a user do their job here?** Walk the capability table from the brief: can each job
-   be done on this screen, the way the sibling page lets them? Anything read-only that the
-   sibling lets them change is a FIX.
-1. **Does this feel like Carbon?** Put it next to the sibling screen: would a user notice a
-   different hand?
-2. **Is the information hierarchy consistent?** Identity first; one primary; metadata recedes;
-   structure / work / metadata in their zones.
-3. **Did we introduce a new pattern unnecessarily?** For each new component or layout: which
-   existing one was rejected, and why?
-4. **Could an existing Carbon pattern solve this better?** (archetype, overlay, list shape,
-   Status, Enumerable, Empty, BarProgress, ConfirmDelete…)
+0. **Can a user do their job here?** Walk the capability table from the brief: can each job be done on this screen, the way the sibling page lets them? Anything read-only that the sibling lets them change is a FIX.
+1. **Does this feel like Carbon?** Put it next to the sibling screen: would a user notice a different hand?
+2. **Is the information hierarchy consistent?** Identity first; one primary; metadata recedes; structure / work / metadata in their zones.
+3. **Did we introduce a new pattern unnecessarily?** For each new component or layout: which existing one was rejected, and why?
+4. **Could an existing Carbon pattern solve this better?** (archetype, overlay, list shape, Status, Enumerable, Empty, BarProgress, ConfirmDelete…)
 5. **Are spacing, typography, icons, controls and states consistent?**
-6. **Does the interaction behave the way a Carbon user expects?** URL state, keyboard, where
-   create opens, where actions live, save model, destructive flow.
+6. **Does the interaction behave the way a Carbon user expects?** URL state, keyboard, where create opens, where actions live, save model, destructive flow.
 7. **Did any generic SaaS reflex slip in?** Check `anti-patterns.md` §1 line by line.
 
 ## 2. Checklist
@@ -151,8 +138,7 @@ grep -nE 'font-headline|size="h[123]"' $FILES                      # serif only 
 grep -nE 'isDisabled(\s|>|$)|isDisabled=\{true\}' $FILES           # hard-disabled controls → wired action or a real lock condition
 ```
 
-(`grep -P` may be needed for the lookahead on some systems; if unavailable, grep
-`react-icons/` and inspect.) Every hit is either fixed or justified in the summary.
+(`grep -P` may be needed for the lookahead on some systems; if unavailable, grep `react-icons/` and inspect.) Every hit is either fixed or justified in the summary.
 
 ## 4. Browser verification (how)
 
@@ -167,12 +153,7 @@ agent-browser set viewport 390 844  && agent-browser screenshot <scratchpad>/390
 agent-browser snapshot -i                          # refs for clicking/filling to exercise capabilities
 ```
 
-To change a number in a react-aria field, `click` it, `press Meta+a`, then `type` — `fill`
-can append to the existing value (3 → "34"). Re-read the field from `snapshot -i` before saving,
-and confirm the saved value in the database or the reloaded page. Revert every test edit.
-Pick records with the longest names, the most lines and a locked status. After each
-capability (edit qty, change a date, add/delete a line, transition), re-screenshot and confirm
-the page reflects it. Fix, re-render, re-look. Include what you exercised in the summary.
+To change a number in a react-aria field, `click` it, `press Meta+a`, then `type` — `fill` can append to the existing value (3 → "34"). Re-read the field from `snapshot -i` before saving, and confirm the saved value in the database or the reloaded page. Revert every test edit. Pick records with the longest names, the most lines and a locked status. After each capability (edit qty, change a date, add/delete a line, transition), re-screenshot and confirm the page reflects it. Fix, re-render, re-look. Include what you exercised in the summary.
 
 ## 5. Review summary (write this at the end)
 

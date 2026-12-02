@@ -1,17 +1,8 @@
 # Accounting Module
 
-Chart of accounts, journals, periods and the close, currencies, dimensions,
-financial reports, fixed assets, tax codes, revenue recognition and lease runs,
-intercompany, and the accounting cutover.
-
-This file holds only what the code and the tests cannot say. How a feature
-behaves is in its tests; why a function does what it does is in its doc comment.
-If this file and the code disagree, the code is right: fix this file.
+Chart of accounts, journals, periods and the close, currencies, dimensions, financial reports, fixed assets, tax codes, revenue recognition and lease runs, intercompany, and the accounting cutover.
 
 ## The rules are the test titles
-
-Each test title states one rule of the module. List them before you change
-anything:
 
 ```bash
 # Database tests: run on every pull request
@@ -20,117 +11,58 @@ cd e2e && pnpm exec vitest list database/accounting
 cd apps/erp && pnpm exec vitest list app/modules/accounting
 ```
 
-- Browser flows: none. The module has no `e2e/ui/` folder and no records.
-  Browser tests are run by hand, not in CI, so add database tests first.
-- SQL rules (balances, cutover guards, eliminations):
-  `e2e/database/sql/accounting-*.test.sql` and
-  `e2e/database/sql/intercompany-elimination.test.sql`.
-- The pure posting, cutover, tax and import planners are tested in
-  `packages/database/src/` (`accounting-cutover.test.ts`,
-  `journal-posting-status.test.ts`, `tax-components.test.ts`,
-  `account-import.test.ts`).
-- Project and contract revenue runs: `e2e/database/projects/`. Invoice and
-  payment postings: `e2e/database/invoicing/`.
-
-Write a title as the rule ("a line of another company is not found"), never as
-the mechanism.
+- Browser flows: none. The module has no `e2e/ui/` folder and no records. Browser tests are run by hand, not in CI, so add database tests first.
+- SQL rules (balances, cutover guards, eliminations): `e2e/database/sql/accounting-*.test.sql` and `e2e/database/sql/intercompany-elimination.test.sql`.
+- The pure posting, cutover, tax and import planners are tested in `packages/database/src/` (`accounting-cutover.test.ts`, `journal-posting-status.test.ts`, `tax-components.test.ts`, `account-import.test.ts`).
+- Project and contract revenue runs: `e2e/database/projects/`. Invoice and payment postings: `e2e/database/invoicing/`.
 
 ## Rules no test proves yet
 
-The code states these. Add the test before you rely on one, then delete its
-line here.
-
-- Journal posting and reversal, period lock and close, and depreciation runs
-  are refused before the cutover (`requireAccountingCutover`); matching and
-  eliminations need every company of the group (`requireGroupAccountingCutover`).
-- A run's journal is reversed only through its run (`reverseJournalEntry`,
-  `RUN_JOURNAL_SOURCES`).
-- Only the latest posted depreciation run can be reversed
-  (`reverseDepreciationRun`).
-- A depreciation run is refused when a later posted run covers its months, or
-  when it has nothing to depreciate (`createDepreciationRun`).
-- The figures of the Net Investment in Leases and Rental Utilization reports
-  (`getLeaseNetInvestment`, `getRentalUtilization`).
+- Journal posting and reversal, period lock and close, and depreciation runs are refused before the cutover (`requireAccountingCutover`); matching and eliminations need every company of the group (`requireGroupAccountingCutover`).
+- A run's journal is reversed only through its run (`reverseJournalEntry`, `RUN_JOURNAL_SOURCES`).
+- Only the latest posted depreciation run can be reversed (`reverseDepreciationRun`).
+- A depreciation run is refused when a later posted run covers its months, or when it has nothing to depreciate (`createDepreciationRun`).
+- The figures of the Net Investment in Leases and Rental Utilization reports (`getLeaseNetInvestment`, `getRentalUtilization`).
 
 ## Where to start reading
 
 - Which account a posting uses, and the stand-in: `resolveDefaultAccount`.
 - The one-way enable, step by step: `activateAccounting`.
-- What a run claims and posts: `proposeRevenueRecognitionRun`,
-  `postRevenueRecognitionRun`.
+- What a run claims and posts: `proposeRevenueRecognitionRun`, `postRevenueRecognitionRun`.
 - Period close and its snapshot: `closeAccountingPeriod`.
 - The tax a written line takes: `decideWrittenLineTax`.
 - Every inventory to asset move: `postAssetTransfer`.
 
 ## Domain terms
 
-- **Natural-signed amount** — `journalLine.amount` is positive on the normal
-  side of its account: a debit for Asset and Expense, a credit for Liability,
-  Equity and Revenue. Write it with `toStoredAmount`. Reports that show one
-  column use `debitSigned`: a credit is negative whatever the class.
-- **Journal status** — a manual entry is Draft, Posted, then Reversed. An
-  automatic posting is Provisional before the cutover and Posted after it.
-  Superseded is a Provisional journal dated before the cutover; it counts
-  nowhere. Readers pick `GL_JOURNAL_STATUSES` (balances, reports),
-  `DOCUMENT_JOURNAL_STATUSES` (one document's chain) or
-  `OPEN_ITEM_JOURNAL_STATUSES` (payment and void lookups).
-- **The accounting cutover** — `companySettings.accountingCutoverDate`. Every
-  company writes journals and sub-ledger rows; the date decides only the
-  journal status (`hasAccountingCutover`). A Provisional journal has no period.
-  The enable posts one `Opening Balance` journal, dated the day before the
-  cutover, against `migrationClearingAccount`, which must then total zero.
-- **Stand-in line** — before the cutover, a line that needs an empty default
-  with no fallback posts to `retainedEarningsAccount` and stores the default it
-  wanted in `accountDefaultRole`. After the cutover the posting is refused.
-- **Revenue recognition** — `revenueRecognitionSchedule` is the one "what to
-  post, when" table. Each row carries its own debit and credit account. A run
-  claims the Planned rows due by its `periodEnd` and posts one journal per
-  month. The table also holds lease rows.
-- **Run types** — one engine, two runs (`runTypeFilter`). A Lease run claims
-  rows of a rental agreement or a lessee lease. A Revenue Recognition run
-  claims the rest: service-dated invoice lines, contracts, projects, service
-  jobs.
-- **Sales-type leases** — a rental line classified `Sale`. Each schedule line
-  spawns an Interest row, DR `netInvestmentInLeasesAccount` / CR
-  `leaseInterestIncomeAccount`, posted by the Lease run.
-- **Lessee leases** — leases the company pays (purchasing module). Each month
-  has an Interest row, CR `leaseLiabilityAccount`, and an Amortization row, CR
-  `accumulatedRightOfUseAmortizationAccount`. An Operating lease debits
-  `operatingLeaseExpenseAccount` for both. A Finance lease debits
-  `leaseInterestExpenseAccount` and `rightOfUseAmortizationExpenseAccount`
-  (`scheduleRowAccounts`).
-- **Lease Liabilities report** — `getLeaseLiabilities`. The figures are the
-  schedule's, not the ledger's, so they tie only when the lease run is posted.
-  The reader needs View on both accounting reports and purchasing leases.
-- **Lessee cutover** — a lessee lease commenced before the cutover opens with
-  three items per asset: liability, right-of-use asset at cost, accumulated
-  amortization (`getLeaseLiabilityItems`).
+- Natural-signed amount — `journalLine.amount` is positive on the normal side of its account: a debit for Asset and Expense, a credit for Liability, Equity and Revenue. Write it with `toStoredAmount`. Reports that show one column use `debitSigned`: a credit is negative whatever the class.
+- Journal status — a manual entry is Draft, Posted, then Reversed. An automatic posting is Provisional before the cutover and Posted after it. Superseded is a Provisional journal dated before the cutover; it counts nowhere. Readers pick `GL_JOURNAL_STATUSES` (balances, reports), `DOCUMENT_JOURNAL_STATUSES` (one document's chain) or `OPEN_ITEM_JOURNAL_STATUSES` (payment and void lookups).
+- The accounting cutover — `companySettings.accountingCutoverDate`. Every company writes journals and sub-ledger rows; the date decides only the journal status (`hasAccountingCutover`). A Provisional journal has no period. The enable posts one `Opening Balance` journal, dated the day before the cutover, against `migrationClearingAccount`, which must then total zero.
+- Stand-in line — before the cutover, a line that needs an empty default with no fallback posts to `retainedEarningsAccount` and stores the default it wanted in `accountDefaultRole`. After the cutover the posting is refused.
+- Revenue recognition — `revenueRecognitionSchedule` is the one "what to post, when" table. Each row carries its own debit and credit account. A run claims the Planned rows due by its `periodEnd` and posts one journal per month. The table also holds lease rows.
+- Run types — one engine, two runs (`runTypeFilter`). A Lease run claims rows of a rental agreement or a lessee lease. A Revenue Recognition run claims the rest: service-dated invoice lines, contracts, projects, service jobs.
+- Sales-type leases — a rental line classified `Sale`. Each schedule line spawns an Interest row, DR `netInvestmentInLeasesAccount` / CR `leaseInterestIncomeAccount`, posted by the Lease run.
+- Lessee leases — leases the company pays (purchasing module). Each month has an Interest row, CR `leaseLiabilityAccount`, and an Amortization row, CR `accumulatedRightOfUseAmortizationAccount`. An Operating lease debits `operatingLeaseExpenseAccount` for both. A Finance lease debits `leaseInterestExpenseAccount` and `rightOfUseAmortizationExpenseAccount` (`scheduleRowAccounts`).
+- Lease Liabilities report — `getLeaseLiabilities`. The figures are the schedule's, not the ledger's, so they tie only when the lease run is posted. The reader needs View on both accounting reports and purchasing leases.
+- Lessee cutover — a lessee lease commenced before the cutover opens with three items per asset: liability, right-of-use asset at cost, accumulated amortization (`getLeaseLiabilityItems`).
 
 ## Never
 
 - Filter journals with `status <> 'Draft'`. Use one of the three status lists.
-- Delete a posted journal, or change one to Posted or Superseded by hand. Use
-  `reverseJournalEntry`; only `activateAccounting` promotes.
+- Delete a posted journal, or change one to Posted or Superseded by hand. Use `reverseJournalEntry`; only `activateAccounting` promotes.
 - Create a Net Income account. It is computed (`NET_INCOME_ACCOUNT_ID`).
 - Find a special account by its number. Read it from `accountDefault`.
-- Scope the chart by company. Accounts belong to the `companyGroupId`;
-  journals belong to the `companyId`.
+- Scope the chart by company. Accounts belong to the `companyGroupId`; journals belong to the `companyId`.
 
 ## How it connects
 
-- **invoicing** — invoices, memos and payments post here and write `taxLedger`
-  and the Deferral rows.
-- **sales** — rental agreements and contracts feed the schedule; a `Sale` line
-  posts `Lease` journals.
-- **purchasing** — lessee leases post `Lease` journals; see its `AGENTS.md`
-  (Leases).
-- **inventory** — movements post through account defaults; the cutover resets
-  cost layers.
-- **production** — a Make to Asset job completes into a fixed asset.
-- **projects** — project revenue synthesizers run first in a revenue run
-  (`runRowSynthesizers`).
-- **settings** — the enable locks the cutover date and the fiscal start month
-  (`check_accounting_config_locked`).
+- invoicing — invoices, memos and payments post here and write `taxLedger` and the Deferral rows.
+- sales — rental agreements and contracts feed the schedule; a `Sale` line posts `Lease` journals.
+- purchasing — lessee leases post `Lease` journals; see its `AGENTS.md` (Leases).
+- inventory — movements post through account defaults; the cutover resets cost layers.
+- production — a Make to Asset job completes into a fixed asset.
+- projects — project revenue synthesizers run first in a revenue run (`runRowSynthesizers`).
+- settings — the enable locks the cutover date and the fiscal start month (`check_accounting_config_locked`).
 
 ## Typecheck
 
@@ -149,7 +81,5 @@ pnpm exec turbo run typecheck --filter=erp
 - Provider sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 
 ## Feature guides
-
-Read the one for the feature you change. Each sits beside its code.
 
 - `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`: Fixed asset lifecycle

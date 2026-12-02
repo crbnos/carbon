@@ -9,14 +9,9 @@ description: 'Use to "fix this bug", a failing test or unexpected behavior: root
 
 # fix — end-to-end bug-fix pipeline
 
-Runs the bug-fix lifecycle: diagnose → (instrument) → implement the minimal fix
-with a red→green proof → (verify) → (commit). This skill orchestrates
-the surrounding phases **and performs the fix itself**. The diagnosis and
-verification phases delegate to their own skills; the fix implementation
-(Phase 3) is done inline here — that is the core of this skill.
+Runs the bug-fix lifecycle: diagnose → (instrument) → implement the minimal fix with a red→green proof → (verify) → (commit). This skill orchestrates the surrounding phases **and performs the fix itself**. The diagnosis and verification phases delegate to their own skills; the fix implementation (Phase 3) is done inline here — that is the core of this skill.
 
-**Announce at start:** "Using the fix skill — {autonomy mode}, phases:
-{selected}."
+**Announce at start:** "Using the fix skill — {autonomy mode}, phases: {selected}."
 
 ## The phases
 
@@ -28,8 +23,7 @@ verification phases delegate to their own skills; the fix implementation
 | 4 | Browser verify | `/test` | pass/fail | optional | user-facing flow must pass |
 | 5 | Commit | `/check-and-commit` | conventional commit | **only on explicit ask** | gates must be green |
 
-Root cause and Fix are non-negotiable — the iron rule is _no fix without a
-proven cause_, and the fix is the point. Everything else is opt-in.
+Root cause and Fix are non-negotiable — the iron rule is _no fix without a proven cause_, and the fix is the point. Everything else is opt-in.
 
 ## Step 0: Choose autonomy mode + phase set — always first
 
@@ -48,31 +42,15 @@ Default when ambiguous: **ask** — one question, the two options above.
 
 ### 0b. Phase set
 
-Root-cause and fix always run **on a fresh start**; a resumed run may begin past
-them when a prior artifact already satisfies the phase (see Entering
-mid-pipeline). The rest are decided as follows — note some branches resolve
-_after_ root-cause, not upfront:
+Root-cause and fix always run **on a fresh start**; a resumed run may begin past them when a prior artifact already satisfies the phase (see Entering mid-pipeline). The rest are decided as follows — note some branches resolve _after_ root-cause, not upfront:
 
-- **Runtime instrument (`/debugging-difficult-bugs`)** — a **runtime branch, decided
-  after phase 1**: run root-cause first, read its Confidence line. Include when
-  root-cause returns **MEDIUM/LOW** _and_ the bug involves runtime state,
-  ordering, caching, concurrency, streaming, or manual/UI reproduction. Skip when
-  root-cause is **HIGH** or a stack trace / deterministic failing test already
-  proves the cause.
-- **Test (`/test`)** — include when the fix is user-facing or the proof is
-  inherently visual (layout, spacing, animation). Skip for a pure-logic fix
-  already covered by the Phase 3 red→green proof — log the skip
-  ("browser test skipped — red→green proof covers it").
-- **Commit (`/check-and-commit`)** — runs **only if the user explicitly asked to
-  commit** (e.g. "fix and commit"). Otherwise the pipeline ends at fix (+ test)
-  with a READY summary and stops; offer to commit, don't do it unprompted.
+- **Runtime instrument (`/debugging-difficult-bugs`)** — a **runtime branch, decided after phase 1**: run root-cause first, read its Confidence line. Include when root-cause returns **MEDIUM/LOW** _and_ the bug involves runtime state, ordering, caching, concurrency, streaming, or manual/UI reproduction. Skip when root-cause is **HIGH** or a stack trace / deterministic failing test already proves the cause.
+- **Test (`/test`)** — include when the fix is user-facing or the proof is inherently visual (layout, spacing, animation). Skip for a pure-logic fix already covered by the Phase 3 red→green proof — log the skip ("browser test skipped — red→green proof covers it").
+- **Commit (`/check-and-commit`)** — runs **only if the user explicitly asked to commit** (e.g. "fix and commit"). Otherwise the pipeline ends at fix (+ test) with a READY summary and stops; offer to commit, don't do it unprompted.
 
 ## Step 0c: Open the run record — the standardization artifact
 
-Create `.ai/runs/{date}-{slug}.md` before the **first selected phase** (phase 1
-on a fresh run; Fix or Test on a resumed run — see Entering mid-pipeline). One
-canonical log of what was diagnosed, decided, and proven — so the same bug
-handled by different engineers produces comparable results.
+Create `.ai/runs/{date}-{slug}.md` before the **first selected phase** (phase 1 on a fresh run; Fix or Test on a resumed run — see Entering mid-pipeline). One canonical log of what was diagnosed, decided, and proven — so the same bug handled by different engineers produces comparable results.
 
 ```markdown
 # Bugfix run: {title}
@@ -96,32 +74,24 @@ handled by different engineers produces comparable results.
 - {READY / committed SHA / PR link / BLOCKED + why}
 ```
 
-Update it at each phase transition, when the instrument branch resolves, and on
-any hard stop. Runtime lives in `.ai/runs/` (gitignored) — never in the product tree.
+Update it at each phase transition, when the instrument branch resolves, and on any hard stop. Runtime lives in `.ai/runs/` (gitignored) — never in the product tree.
 
 ## Running the phases
 
-Run the **selected** phases in order; skip the deselected ones. Announce each
-transition in one line ("Phase 3: fix — cause confirmed HIGH, writing the test").
+Run the **selected** phases in order; skip the deselected ones. Announce each transition in one line ("Phase 3: fix — cause confirmed HIGH, writing the test").
 
 - **Approval mode:** before each phase, pause for the user's go.
-- **Autonomous mode:** proceed between phases and auto-decide the instrument/test
-  branches, recording each. But **stop and surface** at the two 🛑 hard stops —
-  they need human judgment, not an auto-resolution.
+- **Autonomous mode:** proceed between phases and auto-decide the instrument/test branches, recording each. But **stop and surface** at the two 🛑 hard stops — they need human judgment, not an auto-resolution.
 
-The instrument decision is made live: after `/root-cause` outputs its brief, read
-the Confidence line and branch per 0b before continuing.
+The instrument decision is made live: after `/root-cause` outputs its brief, read the Confidence line and branch per 0b before continuing.
 
 ## Phase 3 in detail — implementing the fix
 
-This is the mandatory core. Input: the proven root-cause brief. Output: the
-smallest correct fix plus a red→green proof, all gates green. Execute the brief,
-prove it, and stop.
+This is the mandatory core. Input: the proven root-cause brief. Output: the smallest correct fix plus a red→green proof, all gates green. Execute the brief, prove it, and stop.
 
 ### 3.1 Prerequisites
 
-1. **Read the brief.** No proven cause → you are not in Phase 3 yet; go back to
-   Phase 1 (`/root-cause`). Never fix a guess.
+1. **Read the brief.** No proven cause → you are not in Phase 3 yet; go back to Phase 1 (`/root-cause`). Never fix a guess.
 2. List the affected area's test titles (`vitest list`): they state its rules.
 3. Read the affected module/package `AGENTS.md`.
 4. Read `.claude/rules/write-time-checklist.md`.
@@ -130,15 +100,11 @@ prove it, and stop.
 
 ### 3.2 Plan the change
 
-List before touching code: files to modify (from the brief), files to create
-(tests, migrations), callers to update (if a signature changes — grep for every
-call site). If the brief says 2 files and your list says 8 → STOP and re-scope
-with the human.
+List before touching code: files to modify (from the brief), files to create (tests, migrations), callers to update (if a signature changes — grep for every call site). If the brief says 2 files and your list says 8 → STOP and re-scope with the human.
 
 ### 3.3 Write the failing test FIRST
 
-Mandatory for every fix: a check that reproduces the bug, run and **seen to
-fail** before changing any production code:
+Mandatory for every fix: a check that reproduces the bug, run and **seen to fail** before changing any production code:
 
 ```bash
 pnpm --filter <pkg> exec vitest run <path/to/test>
@@ -147,19 +113,9 @@ pnpm --filter <pkg> exec vitest run <path/to/test>
 
 A check that passes immediately proves nothing — it isn't testing the bug.
 
-Whether that check is **committed** is a separate decision. Commit it only if
-it passes the three questions in `.claude/rules/testing.md` (which bug turns
-it red, what seam, where the expected values come from). A bug in a decision
-or calculation gets a committed test at that seam, in the existing file's
-fixture builder or `it.each` table. A wiring bug (wrong argument between two
-of our modules, a missing `await`, a call that no longer happens) usually has
-no honest committed test: keep the proof in scratch, quote it in the run
-record, and say how it was proven in the commit message. Never mock our own
-modules or regex a migration to manufacture a committable test.
+Whether that check is **committed** is a separate decision. Commit it only if it passes the three questions in `.claude/rules/testing.md` (which bug turns it red, what seam, where the expected values come from). A bug in a decision or calculation gets a committed test at that seam, in the existing file's fixture builder or `it.each` table. A wiring bug (wrong argument between two of our modules, a missing `await`, a call that no longer happens) usually has no honest committed test: keep the proof in scratch, quote it in the run record, and say how it was proven in the commit message. Never mock our own modules or regex a migration to manufacture a committable test.
 
-If the bug is only provable in the browser (layout, visual state), the failing
-proof is a `/test` run + BEFORE screenshot instead — say so explicitly, and make
-sure Phase 4 (Browser verify) is in the phase set.
+If the bug is only provable in the browser (layout, visual state), the failing proof is a `/test` run + BEFORE screenshot instead — say so explicitly, and make sure Phase 4 (Browser verify) is in the phase set.
 
 ### 3.4 Implement
 
@@ -169,8 +125,7 @@ sure Phase 4 (Browser verify) is in the phase set.
 - **companyId scoping** on every new or modified tenant-data query. Never skip.
 - **Module discipline**: one `{module}.service.ts`, one `{module}.models.ts`.
 - **Imports**: `~/*` app code, `@carbon/*` workspace packages.
-- **Schema changes**: follow `.claude/rules/workflow-database-migration.md`; then
-  `pnpm run generate:types` BEFORE typechecking.
+- **Schema changes**: follow `.claude/rules/workflow-database-migration.md`; then `pnpm run generate:types` BEFORE typechecking.
 - **Minimal blast radius**: fewest files, fewest lines, still complete.
 
 ### 3.5 Validate (scoped gates, in order)
@@ -190,10 +145,7 @@ pnpm exec turbo run typecheck --filter=<pkg>
 pnpm --filter <pkg> test
 ```
 
-Gate failed? Read the error. Caused by your change → fix and re-run. Clearly
-pre-existing and unrelated → note it in the output, don't chase it. **Two failed
-fix attempts on the same gate → STOP, report BLOCKED** (🛑 hard stop — surfaces
-to the human even in autonomous mode).
+Gate failed? Read the error. Caused by your change → fix and re-run. Clearly pre-existing and unrelated → note it in the output, don't chase it. **Two failed fix attempts on the same gate → STOP, report BLOCKED** (🛑 hard stop — surfaces to the human even in autonomous mode).
 
 ### 3.6 Self-review
 
@@ -222,8 +174,7 @@ to the human even in autonomous mode).
 **Summary:** <2–3 sentences>
 ```
 
-Then continue to Phase 4/5 per the phase set, or stop at READY and offer to
-commit.
+Then continue to Phase 4/5 per the phase set, or stop at READY and offer to commit.
 
 ## Entering mid-pipeline
 
@@ -237,32 +188,20 @@ Start at the first selected phase whose input is missing:
 
 ## Hard rules
 
-- On a fresh run, root-cause and the fix both run — never skip diagnosis, never
-  fix a guess. A resumed run may start past them only when a prior artifact (a
-  proven brief, an implemented fix) already satisfies that phase (see Entering
-  mid-pipeline).
-- **No commit, no push, no PR from Phase 3 itself.** Committing happens only in
-  Phase 5 via `/check-and-commit`, and only on an explicit commit request;
-  otherwise stop at READY and offer.
-- The two 🛑 hard stops surface to the human **even in autonomous mode** —
-  three-strikes-architectural (root-cause) and BLOCKED (fix). Record them; don't
-  paper over them.
-- Never present a guess as a finding — if root-cause can't reach a confident
-  cause and no runtime path helps, stop and say so.
+- On a fresh run, root-cause and the fix both run — never skip diagnosis, never fix a guess. A resumed run may start past them only when a prior artifact (a proven brief, an implemented fix) already satisfies that phase (see Entering mid-pipeline).
+- **No commit, no push, no PR from Phase 3 itself.** Committing happens only in Phase 5 via `/check-and-commit`, and only on an explicit commit request; otherwise stop at READY and offer.
+- The two 🛑 hard stops surface to the human **even in autonomous mode** — three-strikes-architectural (root-cause) and BLOCKED (fix). Record them; don't paper over them.
+- Never present a guess as a finding — if root-cause can't reach a confident cause and no runtime path helps, stop and say so.
 - **No scope creep** — related bugs get one line in the output, not a fix.
 - Skipping a phase is a logged decision with a reason, not a silent omission.
 
 Red flags — thinking any of these means the process is off the rails; STOP:
 
-- "the fix is obvious, I'll write the test after" (a test written after passes
-  immediately and proves nothing — 3.3 comes first)
+- "the fix is obvious, I'll write the test after" (a test written after passes immediately and proves nothing — 3.3 comes first)
 - "while I'm here, I'll clean this up too"
 - "the test is hard to write, I'll just verify manually" (report BLOCKED instead)
-- "the brief is probably right" (if the code you read doesn't confirm the cause,
-  go back to `/root-cause`)
+- "the brief is probably right" (if the code you read doesn't confirm the cause, go back to `/root-cause`)
 
 ## Alternative: the conductor
 
-For a single tightly-scoped bug with explicit acceptance criteria that you want
-to watch iterate to a gated PR, prefer `/conductor` — a supervised
-doer→gate→judge loop instead of this pipeline.
+For a single tightly-scoped bug with explicit acceptance criteria that you want to watch iterate to a gated PR, prefer `/conductor` — a supervised doer→gate→judge loop instead of this pipeline.

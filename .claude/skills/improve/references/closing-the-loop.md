@@ -24,20 +24,7 @@ The subagent prompt must contain:
 1. **The full plan file text, inlined.** The worktree contains only committed files — if `.ai/plans/improve/` is uncommitted, the executor can't read it. Never assume; always inline.
 2. The executor preamble:
 
-> You are the executor for the implementation plan below. Follow it step by
-> step. Run every verification command and confirm the expected result before
-> moving on. Touch only the files listed as in scope. **Carbon rules: scope
-> every typecheck to a package (`turbo run typecheck --filter=<pkg>`) — never run
-> a whole-repo typecheck; and never run database migrate/seed/rebuild commands
-> (`pnpm db:migrate`, `db:seed`, `db:types`, `crbn migrate`).** If any STOP
-> condition occurs, stop immediately and report. Do not improvise around
-> obstacles. Commit your work in the worktree following the plan's git workflow
-> section. One override: SKIP the plan's instruction to update
-> `.ai/plans/improve/README.md` — your reviewer maintains the index. Before
-> reporting, audit every claim in your report against an actual tool result from
-> this session — only report what you can point to evidence for; if a
-> verification failed or was skipped, say so plainly. When finished, reply with
-> exactly the report format below.
+> You are the executor for the implementation plan below. Follow it step by step. Run every verification command and confirm the expected result before moving on. Touch only the files listed as in scope. **Carbon rules: scope every typecheck to a package (`turbo run typecheck --filter=<pkg>`) — never run a whole-repo typecheck; and never run database migrate/seed/rebuild commands (`pnpm db:migrate`, `db:seed`, `db:types`, `crbn migrate`).** If any STOP condition occurs, stop immediately and report. Do not improvise around obstacles. Commit your work in the worktree following the plan's git workflow section. One override: SKIP the plan's instruction to update `.ai/plans/improve/README.md` — your reviewer maintains the index. Before reporting, audit every claim in your report against an actual tool result from this session — only report what you can point to evidence for; if a verification failed or was skipped, say so plainly. When finished, reply with exactly the report format below.
 
 3. The report format:
 

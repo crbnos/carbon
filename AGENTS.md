@@ -7,6 +7,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Truth is what executes: schema, types, code, tests and checks.
 - A guide or rule holds only what code and tests cannot say, and points at the code for the rest.
 - How a feature behaves is in its test titles. List them with `vitest list` before you change it.
+- A guide's "Rules no test proves yet" are stated by the code only: add the test before you rely on one, then delete its line.
 - If a guide and the code disagree, the code is right: fix the guide.
 - Claude Code 2.1.277+ reads each `AGENTS.md` itself. Never add a `CLAUDE.md` or `CLAUDE.local.md`: one turns that off below it.
 
@@ -70,32 +71,25 @@ pnpm db:check:datasets       # do the demo datasets still apply
 pnpm db:check:backups        # would customer backups still restore
 ```
 
-- The pre-commit hook (`scripts/git-hooks/pre-commit`) runs CI's conformance gate: a new violation blocks the commit. Fix the code,
-  never the baseline. `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
+- The pre-commit hook (`scripts/git-hooks/pre-commit`) runs CI's conformance gate: a new violation blocks the commit. Fix the code, never the baseline. `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
 - Both `db:check:*` commands read the live local schema and run from that hook: run `pnpm db:migrate` first.
 - Turborepo caches by a package's files, workspace dependencies and lockfile; other paths a task reads go in its `turbo.json`.
 
 ## Task Router
 
 - A rule (`.claude/rules/<name>.md`) is a convention for code anywhere. It loads by its `paths:` frontmatter.
-- A guide (`AGENTS.md` beside the code) maps one module, package or feature folder: `apps/erp/app/modules/<module>/AGENTS.md`,
-  `packages/<name>/AGENTS.md`, `packages/ee/src/<feature>/AGENTS.md`.
+- A guide (`AGENTS.md` beside the code) maps one module, package or feature folder: `apps/erp/app/modules/<module>/AGENTS.md`, `packages/<name>/AGENTS.md`, `packages/ee/src/<feature>/AGENTS.md`.
 - A feature guide (`docs/<feature>.md` beside the code) holds one feature. The nearest `AGENTS.md` lists it; read it on demand.
 - A pointer rule (`.claude/rules/feature-guides/<feature>.md`) loads for a feature's files elsewhere and names its guide.
-- Knowledge about one feature never goes in a rule. Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`.
-  Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `e2e/ui/README.md`.
+- Knowledge about one feature never goes in a rule. Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`. Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `e2e/ui/README.md`.
 
 Rules, by area:
 
 - Code and docs: coding-conventions, write-time-checklist, testing, keep-sources-in-sync, writing-ste, commercial-licensing
-- Database: conventions-database, database-patterns, database-migration-patterns, workflow-database-migration, authz-manifest,
-  user-employee-job-relationships
-- Server: conventions-services, module-files, concurrency, authentication-system, environment-configuration, audit-log-system,
-  event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
-- UI: conventions-ui, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns,
-  realtime-system, service-workers
-- Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system,
-  sst-deployment-infrastructure
+- Database: conventions-database, database-patterns, database-migration-patterns, workflow-database-migration, authz-manifest, user-employee-job-relationships
+- Server: conventions-services, module-files, concurrency, authentication-system, environment-configuration, audit-log-system, event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
+- UI: conventions-ui, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers
+- Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system, sst-deployment-infrastructure
 
 Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.
 

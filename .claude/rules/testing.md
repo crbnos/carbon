@@ -13,100 +13,72 @@ Applies when you write, review or delete a test, and when you decide whether a t
 
 ## Before you write one: three questions
 
-1. **Which bug turns it red?** Name a plausible mistake a future change could make. "Someone renames a mock" or
-   "someone edits an applied migration" is not an answer.
-2. **What is the seam?** One of the homes below. Not a private helper, not the call shape between two of our modules.
-3. **Where do the expected values come from?** A worked example, a literal computed by hand, the spec, or an identity
-   that must hold (debits = credits). Never the formula the code uses.
+1. Which bug turns it red? Name a plausible mistake a future change could make. "Someone renames a mock" or "someone edits an applied migration" is not an answer.
+2. What is the seam? One of the homes below. Not a private helper, not the call shape between two of our modules.
+3. Where do the expected values come from? A worked example, a literal computed by hand, the spec, or an identity that must hold (debits = credits). Never the formula the code uses.
 
 If you cannot answer all three, the test is a scratch proof. Keep it in your scratchpad or `.ai/runs/`, not the repo.
 
 ## Where a check lives
 
 - A decision, calculation, parser or plan: a pure core test beside the code (`foo.ts` → `foo.test.ts`).
-- Anything whose truth is in Postgres (posting, RLS, triggers, RPC results, ordering): a database test in
-  `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql`.
+- Anything whose truth is in Postgres (posting, RLS, triggers, RPC results, ordering): a database test in `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql`.
 - A structural rule across many files ("every migration…", "no file imports…"): a conformance check in `ci/checks`.
-- A user flow across pages: a browser test in `e2e/ui/<module>/*.e2e.ts`. Run it by hand with
-  `pnpm --filter @carbon/e2e ui`; CI does not run it.
+- A user flow across pages: a browser test in `e2e/ui/<module>/*.e2e.ts`. Run it by hand with `pnpm --filter @carbon/e2e ui`; CI does not run it.
 - "My change works": scratch, never committed. Driving the app with `/test` is scratch too.
 
 ## Do
 
-- Extract the decision of glue code (load → decide → write) into a pure function that returns plain data, and
-  assert that data. Typecheck and the database test or flow cover the glue.
+- Write a test title as the rule it proves ("a line of another company is not found"), never as the mechanism. The titles of a module are its rule list: `vitest list` prints them.
+- Extract the decision of glue code (load → decide → write) into a pure function that returns plain data, and assert that data. Typecheck and the database test or flow cover the glue.
 - Keep one fixture builder per file with overrides (`base({ ...overrides })`); each test states only what differs.
 - Use `it.each` for inputs that hit one branch, and one `it` per branch.
-- Name a test with a behaviour sentence that matches what it asserts: "closes the open event when the machine goes
-  idle".
+- Name a test with a behaviour sentence that matches what it asserts: "closes the open event when the machine goes idle".
 - Assert the whole result with `toEqual`.
 - Write expected values as literals or identities (`toBe(15)`). For money, start from a worked example in a comment.
 - Test a shared rule once, where it lives, not again in every caller.
 - Assert a string only when it is a contract (an API error code, a file name format, an external payload).
 - Write one comment line on why the rule exists.
 - When a test file grows larger than the code it tests, look for duplicate cases or pasted setup first.
-- Test a component's rule by pulling it into a plain function (a `canSubmit`, say). Put interaction that must keep
-  working in a browser test.
-- Fix a bug red then green: reproduce it first, then ask the three questions. A bug in a decision gets a committed
-  test at that seam. A wiring bug (a wrong argument, a missing `await`) is usually covered by typecheck or a
-  database test.
+- Test a component's rule by pulling it into a plain function (a `canSubmit`, say). Put interaction that must keep working in a browser test.
+- Fix a bug red then green: reproduce it first, then ask the three questions. A bug in a decision gets a committed test at that seam. A wiring bug (a wrong argument, a missing `await`) is usually covered by typecheck or a database test.
 - Put the proof of a fix (the failing run, then the passing one) in the commit message or the PR body's Evidence.
 - When a test breaks on a refactor that did not change behaviour, delete it or move it to the seam.
-- While you work, run `pnpm exec vitest run --sinceLastRun` in the package. Run the suite without it before you
-  finish: it cannot see a file no test loaded.
+- While you work, run `pnpm exec vitest run --sinceLastRun` in the package. Run the suite without it before you finish: it cannot see a file no test loaded.
 
 ## Mocks
 
-- Never mock a first-party module (`vi.mock("./x")`, `vi.mock("~/...")`). Extract the decision into a pure
-  function and test it by value.
-- Stub only what a test process cannot reach: the network (stub global `fetch`), the clock (fake timers or an
-  injected `now`), the filesystem (a temp dir), randomness (an injected seed).
+- Never mock a first-party module (`vi.mock("./x")`, `vi.mock("~/...")`). Extract the decision into a pure function and test it by value.
+- Stub only what a test process cannot reach: the network (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
 - If the code needs the database, a job runner and Redis faked, extract the decision, or let a database test cover it.
-- A stateful in-memory fake at a data boundary is fine when it keeps rows, applies filters, and the test reads the
-  resulting state.
-- A mock that exists only so a module can be imported (`@lingui/core/macro`, `@carbon/env`, `@carbon/logger`) is an
-  import-graph problem. Import the smaller module, or fix the side effect at import time.
+- A stateful in-memory fake at a data boundary is fine when it keeps rows, applies filters, and the test reads the resulting state.
+- A mock that exists only so a module can be imported (`@lingui/core/macro`, `@carbon/env`, `@carbon/logger`) is an import-graph problem. Import the smaller module, or fix the side effect at import time.
 
 ## Database tests
 
-- Import `test` and `expect` from `e2e/helpers/test.ts`. Its fixtures (`db`, `connect`, `transaction`, `pg`,
-  `client`, `company`, `otherCompany`, `as`, `companies`) are documented there.
-- When a case needs a value that may be missing, use `it.skipIf(!client)(…)` or a fixture that skips, or assert
-  the value exists. Never `return` early. The run refuses to start without a database, so no test skips for that.
-- Make everything else by calling a builder in `e2e/helpers` (`createProjectCompany(db)`, `createLease(db, {…})`):
-  a plain function that takes the connection and returns what it made.
+- Import `test` and `expect` from `e2e/helpers/test.ts`. Its fixtures (`db`, `connect`, `transaction`, `pg`, `client`, `company`, `otherCompany`, `as`, `companies`) are documented there.
+- When a case needs a value that may be missing, use `it.skipIf(!client)(…)` or a fixture that skips, or assert the value exists. Never `return` early. The run refuses to start without a database, so no test skips for that.
+- Make everything else by calling a builder in `e2e/helpers` (`createProjectCompany(db)`, `createLease(db, {…})`): a plain function that takes the connection and returns what it made.
 - Start a company of your own from `insertCompany` (`e2e/helpers/company.ts`).
-- Name every row with `testId()` or a company's `prefix`. The run's teardown (`e2e/helpers/setup.ts`) removes the
-  run's rows. Put back what a later test in the file needs (a shared fixture's setting).
+- Name every row with `testId()` or a company's `prefix`. The run's teardown (`e2e/helpers/setup.ts`) removes the run's rows. Put back what a later test in the file needs (a shared fixture's setting).
 - Keep `e2e/helpers/test.ts` and what it imports free of services, or `--changed` runs every database test.
-- Put setup that must skip the interceptors in `seed(company, (trx) => …)`. Reach a state through the real
-  operations where you can.
-- Call the real operation (`postReceipt`, the RPC, an insert as a role) and assert the business outcome (ledger
-  rows, balances, what the role may see).
+- Put setup that must skip the interceptors in `seed(company, (trx) => …)`. Reach a state through the real operations where you can.
+- Call the real operation (`postReceipt`, the RPC, an insert as a role) and assert the business outcome (ledger rows, balances, what the role may see).
 - Build every row a test needs, users and permissions too. CI migrates an empty database with no seed data.
 - To fail a write part-way through an operation, use `withRefusedWrites` (`e2e/helpers/database.ts`).
 - Assert on your own company's rows. Files run in parallel against one database.
-- Give a file its own environment variables in Vitest's comment:
-  `// @vitest-environment-options {"CARBON_EDITION":"enterprise"}` (`e2e/helpers/environment.ts`).
-- Run code that opens its own transaction outside the `transaction` fixture. To run it with foreign keys and
-  triggers off, use `connectWithoutTriggers(connect)`; to insert such rows, `withoutTriggers(db, …)`.
-- A test that changes its session (a temp table, a `SET`, a session advisory lock) opens its own connection with
-  `connect`, or undoes the change.
+- Give a file its own environment variables in Vitest's comment: `// @vitest-environment-options {"CARBON_EDITION":"enterprise"}` (`e2e/helpers/environment.ts`).
+- Run code that opens its own transaction outside the `transaction` fixture. To run it with foreign keys and triggers off, use `connectWithoutTriggers(connect)`; to insert such rows, `withoutTriggers(db, …)`.
+- A test that changes its session (a temp table, a `SET`, a session advisory lock) opens its own connection with `connect`, or undoes the change.
 - Put back what a file stubs (`vi.unstubAllGlobals` in `afterAll`).
-- Wait on the database with `vi.waitUntil`. Wait for one connection to block on another with `waitUntilBlocked`
-  (`e2e/helpers/row-lock-race.ts`).
-- Assert sent Inngest events with `receivedEvents({ companyId })` and a failing send with `refusingEvents`
-  (`e2e/helpers/inngest-receiver.ts`).
-- Import the app as `~/…`. A package file it does not export is `@packages/…`, the MES app `@mes/…`, a shared
-  helper `@e2e/helpers/…`.
+- Wait on the database with `vi.waitUntil`. Wait for one connection to block on another with `waitUntilBlocked` (`e2e/helpers/row-lock-race.ts`).
+- Assert sent Inngest events with `receivedEvents({ companyId })` and a failing send with `refusingEvents` (`e2e/helpers/inngest-receiver.ts`).
+- Import the app as `~/…`. A package file it does not export is `@packages/…`, the MES app `@mes/…`, a shared helper `@e2e/helpers/…`.
 - Put a test of MES code that writes in `e2e/database/mes`.
-- Put a file in the folder of the ERP module it tests (`e2e/database/inventory`), or in `mes`, `planning`,
-  `integrations` or `platform`. A test that touches no database is a unit test beside its code.
+- Put a file in the folder of the ERP module it tests (`e2e/database/inventory`), or in `mes`, `planning`, `integrations` or `platform`. A test that touches no database is a unit test beside its code.
 - Mark a test that creates or drops a trigger or policy `ALONE` in `e2e/vitest.config.ts`.
-- Put what Postgres alone decides, row-level security above all, in `e2e/database/sql/*.test.sql`. A row it looks
-  up belongs in `e2e/database/sql/setup.sql` or in the test.
-- Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the
-  stack reads) to `forceRerunTriggers` in `e2e/vitest.config.ts`.
+- Put what Postgres alone decides, row-level security above all, in `e2e/database/sql/*.test.sql`. A row it looks up belongs in `e2e/database/sql/setup.sql` or in the test.
+- Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the stack reads) to `forceRerunTriggers` in `e2e/vitest.config.ts`.
 - Run one file: `SUPABASE_DB_URL=… pnpm --filter @carbon/e2e exec vitest run <file>`.
 
 ## Never
@@ -141,8 +113,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 ## Copy from
 
 - Decision tested by value: `planMachineTime` in `packages/ee/src/oee/engine.test.ts`.
-- More: `getJournalPostingDecision` (`accounting-sync-operations.test.ts`), `decideJobStep`
-  (`assembler-client.test.ts`), `apps/erp/app/modules/inventory/supersession-pick.test.ts`.
+- More: `getJournalPostingDecision` (`accounting-sync-operations.test.ts`), `decideJobStep` (`assembler-client.test.ts`), `apps/erp/app/modules/inventory/supersession-pick.test.ts`.
 - `it.each` over one branch: `parseVerifiedRampMinorAmount` in `packages/ee/src/ramp/lib/__tests__/money.test.ts`.
 - Worked money example: `apps/erp/app/modules/accounting/lease-liabilities.test.ts`.
 - Stubbed `fetch`: `packages/ee/src/accounting/core/oauth-refresh.test.ts`.

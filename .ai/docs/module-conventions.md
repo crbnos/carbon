@@ -27,14 +27,14 @@ modules/{module}/
 
 ### Required Files
 
-| File                  | Purpose                                         | Always Required? |
-| --------------------- | ----------------------------------------------- | ---------------- |
-| `{module}.server.ts`  | `defineServiceFn` consts only                   | Yes              |
-| `{module}.service.ts` | Queries, writes and helpers the operations call | Yes              |
-| `{module}.models.ts`  | Zod validators + derived TypeScript types       | Yes              |
-| `{module}.utils.ts`   | Pure helpers a component calls                  | When needed      |
-| `types.ts`            | Shared type definitions                         | When needed      |
-| `ui/`                 | React components                                | When there's UI  |
+| File | Purpose | Always Required? |
+| --- | --- | --- |
+| `{module}.server.ts` | `defineServiceFn` consts only | Yes |
+| `{module}.service.ts` | Queries, writes and helpers the operations call | Yes |
+| `{module}.models.ts` | Zod validators + derived TypeScript types | Yes |
+| `{module}.utils.ts` | Pure helpers a component calls | When needed |
+| `types.ts` | Shared type definitions | When needed |
+| `ui/` | React components | When there's UI |
 
 Full rules and the checks that enforce them: `.claude/rules/module-files.md`.
 
@@ -47,18 +47,13 @@ MES is lighter — flat structure:
 
 ## Guides
 
-- `AGENTS.md` maps the module: domain terms, where to start reading, how it
-  connects.
-- One feature that needs more than a few lines gets `docs/<feature>.md` in the module folder, named in the module's
-  `AGENTS.md` under `## Feature guides`. It is read on demand.
+- `AGENTS.md` maps the module: domain terms, where to start reading, how it connects.
+- One feature that needs more than a few lines gets `docs/<feature>.md` in the module folder, named in the module's `AGENTS.md` under `## Feature guides`. It is read on demand.
 - Feature knowledge never goes in `.claude/rules/`: a rule is a convention for code anywhere.
 
 ## Service Functions
 
-An operation is a `defineServiceFn` const in `{module}.server.ts`
-(`.claude/rules/conventions-services.md`). It names its input schema and
-permission, and its `run` calls the building blocks in `{module}.service.ts`.
-A building block:
+An operation is a `defineServiceFn` const in `{module}.server.ts` (`.claude/rules/conventions-services.md`). It names its input schema and permission, and its `run` calls the building blocks in `{module}.service.ts`. A building block:
 
 1. Takes **client as its first argument** (`SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>`)
 2. Returns the raw `{ data, error }` from Supabase — does NOT throw, does NOT unwrap

@@ -69,15 +69,11 @@ mod process {
 }
 ```
 
-> When executing `cargo test` the test output for each option will look like:
-> Option 1: `process_should_return_blob_when_larger_than_b`.
-> Option 2: `process::should_return_blob_when_larger_than_b`.
+> When executing `cargo test` the test output for each option will look like: Option 1: `process_should_return_blob_when_larger_than_b`. Option 2: `process::should_return_blob_when_larger_than_b`.
 
 ### Use modules for organization
 
-Most IDEs can run a single module of tests all together.
-The test name in the output will also contain the name of the module.
-Together, that means you can use the module name to group related tests together:
+Most IDEs can run a single module of tests all together. The test name in the output will also contain the name of the module. Together, that means you can use the module name to group related tests together:
 
 ```rust
 #[cfg(test)]
@@ -111,8 +107,7 @@ mod test { // IDEs will provide a ▶️ button here
 
 ### Only test one behavior per function
 
-To keep tests clear, they should describe _one_ thing that the unit does.
-This makes it easier to understand why a test is failing.
+To keep tests clear, they should describe _one_ thing that the unit does. This makes it easier to understand why a test is failing.
 
 #### ❌ Don't test multiple things in the same test
 
@@ -149,8 +144,7 @@ mod test_thing_parser {
 
 ### Use very few, ideally one, assertion per test
 
-When there are multiple assertions per test, it's both harder to understand the intended behavior and
-often requires many iterations to fix a broken test, as you work through assertions one by one.
+When there are multiple assertions per test, it's both harder to understand the intended behavior and often requires many iterations to fix a broken test, as you work through assertions one by one.
 
 ❌ Don't include many assertions in one test:
 
@@ -164,8 +158,7 @@ fn test_valid_inputs() {
 }
 ```
 
-If you are testing separate behaviors, make multiple tests each with descriptive names.
-To avoid boilerplate, either use a shared setup function or [rstest](https://crates.io/crates/rstest) cases _with descriptive test names_:
+If you are testing separate behaviors, make multiple tests each with descriptive names. To avoid boilerplate, either use a shared setup function or [rstest](https://crates.io/crates/rstest) cases _with descriptive test names_:
 
 ```rust
 #[rstest]

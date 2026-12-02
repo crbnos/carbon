@@ -36,11 +36,11 @@ Check `.ai/specs/` before modifying any module. Create or update specs when the 
 
 ## Directories
 
-| Directory                | Holds                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| `.ai/specs/`             | Live designs (draft / in-progress)                                                       |
-| `.ai/specs/implemented/` | Shipped designs, kept implementation-accurate                                            |
-| `.ai/specs/archived/`    | Superseded-before-implementation designs; history only, never precedent (see its README) |
+| Directory | Holds |
+| --- | --- |
+| `.ai/specs/` | Live designs (draft / in-progress) |
+| `.ai/specs/implemented/` | Shipped designs, kept implementation-accurate |
+| `.ai/specs/archived/` | Superseded-before-implementation designs; history only, never precedent (see its README) |
 
 ## File Naming Convention
 
@@ -67,9 +67,7 @@ Examples:
 
 ## HTML explainers
 
-A spec may have a sibling `{same-name}.html` made by `/explain`. The `.md` is
-the source of truth. After you edit a spec, find the stale pages with the
-loop in `/explain` → "Keeping pages fresh", and regenerate each one.
+A spec may have a sibling `{same-name}.html` made by `/explain`. The `.md` is the source of truth. After you edit a spec, find the stale pages with the loop in `/explain` → "Keeping pages fresh", and regenerate each one.
 
 ## Spec Template
 

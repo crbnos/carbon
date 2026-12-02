@@ -61,11 +61,11 @@ blockquote {
 
 ### When to Use Which
 
-| Scenario                                                           | Use                     |
-| ------------------------------------------------------------------ | ----------------------- |
-| Headings, titles where even distribution matters                   | `text-wrap: balance`    |
-| Short-to-medium text — paragraphs, descriptions, captions, UI text | `text-wrap: pretty`     |
-| Long text (10+ lines), code blocks, pre-formatted text             | Neither — leave default |
+| Scenario | Use |
+| --- | --- |
+| Headings, titles where even distribution matters | `text-wrap: balance` |
+| Short-to-medium text — paragraphs, descriptions, captions, UI text | `text-wrap: pretty` |
+| Long text (10+ lines), code blocks, pre-formatted text | Neither — leave default |
 
 ## Font Smoothing (macOS)
 

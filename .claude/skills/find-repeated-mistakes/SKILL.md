@@ -5,11 +5,7 @@ description: 'Use for "what keeps breaking", "find repeated mistakes" or "turn t
 
 # find-repeated-mistakes — make a mistake the repo keeps fixing impossible to ship again
 
-Input: a time window (default 6 months) and a cause family (default: races,
-retries and status changes). Output: a findings record at
-`.ai/runs/{YYYY-MM-DD}-repeated-mistakes-{slug}.md` and, for each confirmed
-root cause, one guard, proven to fail on the code from before a real fix and
-to pass on the fix.
+Input: a time window (default 6 months) and a cause family (default: races, retries and status changes). Output: a findings record at `.ai/runs/{YYYY-MM-DD}-repeated-mistakes-{slug}.md` and, for each confirmed root cause, one guard, proven to fail on the code from before a real fix and to pass on the fix.
 
 **Announce at start:** "Using the find-repeated-mistakes skill — {cause family}, last {N} months."
 
@@ -24,13 +20,7 @@ git log origin/main --no-merges --since="6 months ago" --abbrev=10 --format='%h 
   | grep -iE '^[0-9a-f]{10} [0-9-]{10} fix'
 ```
 
-`--grep` reads the subject AND the body; the `grep` keeps fix commits only.
-Expect one line per commit, `<sha> <date> fix(<scope>): <subject>`: 137 lines
-for 6 months of this repo on 2026-11-24 with the default pattern, about 80 for
-3 months. The real race fixes are in it (`2c9ef0dd8f` quote replay,
-`bbe8dfd6a9` receipt post, `ca513209d8` double material issue). For another
-cause family, put the part of its line below before the `#`, trimmed, in
-place of the `--grep='…'` pattern (counts are for 3 months on 2026-11-24):
+`--grep` reads the subject AND the body; the `grep` keeps fix commits only. Expect one line per commit, `<sha> <date> fix(<scope>): <subject>`: 137 lines for 6 months of this repo on 2026-11-24 with the default pattern, about 80 for 3 months. The real race fixes are in it (`2c9ef0dd8f` quote replay, `bbe8dfd6a9` receipt post, `ca513209d8` double material issue). For another cause family, put the part of its line below before the `#`, trimmed, in place of the `--grep='…'` pattern (counts are for 3 months on 2026-11-24):
 
 ```text
 unchecked|ignored (the )?error|error (was )?(ignored|dropped|swallowed)|silently|never (checked|read) (the|its) (error|result)    # unchecked or swallowed errors, ~26
@@ -39,8 +29,7 @@ time ?zone|UTC|local (date|time)|off by (one|a) day                             
 round(ing|ed)|precision|toFixed|cents?                                               # rounding and precision, ~33
 ```
 
-The keyword match is broad on purpose. Expect to drop most candidates in
-Step 2: a third or fewer are real fixes of the family.
+The keyword match is broad on purpose. Expect to drop most candidates in Step 2: a third or fewer are real fixes of the family.
 
 | Output | Action |
 | --- | --- |
@@ -49,18 +38,14 @@ Step 2: a third or fewer are real fixes of the family.
 
 ## Step 2: Read every candidate; keep only a clear root cause
 
-Read every line of the Step 1 output, one `git show` per sha (one command per
-call; a shell loop over shas may be refused by the sandbox):
+Read every line of the Step 1 output, one `git show` per sha (one command per call; a shell loop over shas may be refused by the sandbox):
 
 ```bash
 git show --stat --format='%h %s%n%n%b' <sha>
 git show <sha> -- <path>
 ```
 
-`<path>` is the file the message describes. When the message names none, take
-the non-test file with the most changed lines in the `--stat`. The function is
-the name after the second `@@` of the hunk that holds the fix
-(`@@ -11069,13 +11069,16 @@ export async function postSalesInvoice(`).
+`<path>` is the file the message describes. When the message names none, take the non-test file with the most changed lines in the `--stat`. The function is the name after the second `@@` of the hunk that holds the fix (`@@ -11069,13 +11069,16 @@ export async function postSalesInvoice(`).
 
 | The commit… | Keep? |
 | --- | --- |
@@ -72,21 +57,13 @@ the name after the second `@@` of the hunk that holds the fix
 
 ## Step 3: Group by root cause; require 3 independent fixes
 
-Group the kept lines by the sentence that names the cause (for example "the
-status was checked in code and the UPDATE matched on id alone"). A group is
-**confirmed** when it has 3 or more fixes in different functions or different
-incidents, or 2 fixes plus a live instance on `origin/main` today. Find a live
-instance with the shape the fixes removed:
+Group the kept lines by the sentence that names the cause (for example "the status was checked in code and the UPDATE matched on id alone"). A group is **confirmed** when it has 3 or more fixes in different functions or different incidents, or 2 fixes plus a live instance on `origin/main` today. Find a live instance with the shape the fixes removed:
 
 ```bash
 git grep -n -A1 -E '\.selectFrom\("salesInvoice"\)' origin/main -- 'apps/erp/app/modules/**/*.service.ts' | grep -E 'select\("id"\)'
 ```
 
-This example looks for the invoice void race: a lock whose select reads only
-`id`. Each output line, `origin/main:<file>-<line>-  .select("id")`, is a live
-instance; read it to confirm. No output means none: the invoice voids were
-fixed on main in b6ca51d4e1, so this example prints nothing today. Replace the
-table and the second pattern with the shape your group's fixes removed.
+This example looks for the invoice void race: a lock whose select reads only `id`. Each output line, `origin/main:<file>-<line>-  .select("id")`, is a live instance; read it to confirm. No output means none: the invoice voids were fixed on main in b6ca51d4e1, so this example prints nothing today. Replace the table and the second pattern with the shape your group's fixes removed.
 
 | Group | Action |
 | --- | --- |
@@ -95,8 +72,7 @@ table and the second pattern with the shape your group's fixes removed.
 
 ## Step 4: Is there a guard already, and does it have a hole?
 
-Search with the API, column or call the fixes changed (`forUpdate`,
-`quantityIssued`, `companyId`, `.error`), not with the cause's name:
+Search with the API, column or call the fixes changed (`forUpdate`, `quantityIssued`, `companyId`, `.error`), not with the cause's name:
 
 ```bash
 grep -n -i '<api, column or call>' ci/checks/src/conformance/*.ts
@@ -104,18 +80,13 @@ grep -n '^  id: \|_ID = \|^export const [A-Z_]* = "' ci/checks/src/conformance/*
 grep -n -i '<api, column or call>' oxlint.config.ts
 ```
 
-The subject files under `ci/checks/src/conformance/` hold every
-conformance check, with its rule in the comment above it; `oxlint.config.ts` holds
-the lint rules. Read each match and decide
-whether it fails the code from before your group's fixes. When a guard exists,
-date it and look for fixes of the same cause after that date:
+The subject files under `ci/checks/src/conformance/` hold every conformance check, with its rule in the comment above it; `oxlint.config.ts` holds the lint rules. Read each match and decide whether it fails the code from before your group's fixes. When a guard exists, date it and look for fixes of the same cause after that date:
 
 ```bash
 git log --reverse -S'"<id>"' --format='%h %cs' -- ci/checks/src | head -1
 ```
 
-Expect one line, `<sha> <YYYY-MM-DD>`. Re-run the Step 1 command with
-`--since=<that date>`.
+Expect one line, `<sha> <YYYY-MM-DD>`. Re-run the Step 1 command with `--since=<that date>`.
 
 | Finding | Action |
 | --- | --- |
@@ -134,42 +105,24 @@ Take the FIRST row that can express the rule. Do not skip down for less work.
 | 3 | A conformance check in `ci/checks` whose error message names the fix to make | The mistake has a text shape a scan can find |
 | 4 | A database test | Only Postgres shows it: locking, triggers, RLS, ordering |
 
-For races, retries and status changes the fix is always one of: a guarded
-UPDATE (`.eq("status", <from>)`, refuse when no row changed), a row lock taken
-BEFORE the read (`.select("status")…forUpdate()`, then re-check), a relative
-write (`` sql`"quantityIssued" + ${delta}` ``), or an idempotency key on a
-retried external create (`.claude/rules/concurrency.md`). Add a database test
-with TWO connections that holds the lock on one and runs the second writer
-(`e2e/database/accounting/period-close-concurrency.test.ts`: `f.connect()`
-twice). One connection serializes the two writers and passes on the bug. Then
-register the fixed function in `ci/checks/guarded-code.json` with that
-test, so a later change to it warns in CI.
+For races, retries and status changes the fix is always one of: a guarded UPDATE (`.eq("status", <from>)`, refuse when no row changed), a row lock taken BEFORE the read (`.select("status")…forUpdate()`, then re-check), a relative write (`` sql`"quantityIssued" + ${delta}` ``), or an idempotency key on a retried external create (`.claude/rules/concurrency.md`). Add a database test with TWO connections that holds the lock on one and runs the second writer (`e2e/database/accounting/period-close-concurrency.test.ts`: `f.connect()` twice). One connection serializes the two writers and passes on the bug. Then register the fixed function in `ci/checks/guarded-code.json` with that test, so a later change to it warns in CI.
 
-STOP and ask before you change an existing check's rule (it may fail CI for
-other branches) or the database schema of a production table.
+STOP and ask before you change an existing check's rule (it may fail CI for other branches) or the database schema of a production table.
 
 ## Step 6: Prove the guard on the real past bug
 
-A check that never failed on the real bug proves only that it parses its own
-fixtures. In the test file of the check's subject,
-`ci/checks/src/conformance/<subject>.test.ts`:
+A check that never failed on the real bug proves only that it parses its own fixtures. In the test file of the check's subject, `ci/checks/src/conformance/<subject>.test.ts`:
 
-1. Paste the code from before the fix, from `git show <sha>^:<file>` — the
-   exact lines, with a comment giving the line numbers. Add a case that names
-   the sha (`it("flags … from before <sha>")`) and asserts the finding.
+1. Paste the code from before the fix, from `git show <sha>^:<file>` — the exact lines, with a comment giving the line numbers. Add a case that names the sha (`it("flags … from before <sha>")`) and asserts the finding.
 2. Paste the fixed code from `git show <sha>:<file>` and assert no finding.
 3. Put the sha in the check's `provenance.incidents`.
-4. Scan the whole parent file with the check once (a throwaway script under
-   `/tmp`, not committed) and record the flagged line in the commit message.
+4. Scan the whole parent file with the check once (a throwaway script under `/tmp`, not committed) and record the flagged line in the commit message.
 
 ```bash
 pnpm --filter @carbon/checks exec vitest run src/provenance.test.ts src/conformance/<subject>.test.ts
 ```
 
-Expect `Tests  N passed` and no `FAIL`. `src/provenance.test.ts` fails a check
-whose test does not replay each declared sha with a finding, and a sha the
-test cites that `incidents` leaves out. A new check never goes on its
-`UNPROVEN_CHECKS` list.
+Expect `Tests  N passed` and no `FAIL`. `src/provenance.test.ts` fails a check whose test does not replay each declared sha with a finding, and a sha the test cites that `incidents` leaves out. A new check never goes on its `UNPROVEN_CHECKS` list.
 
 | Result | Action |
 | --- | --- |
@@ -182,26 +135,17 @@ test cites that `incidents` leaves out. A new check never goes on its
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts
 ```
 
-It fails with `New conformance violations:` and one line per site,
-`<checkId>  <file>:<line>  <snippet>`. Read every site. Fix the real ones
-you can fix in scope; add the rest to
-`ci/checks/src/conformance/baseline.json` as `"<checkId>::<file>::<snippet>"`,
-one line each, in sorted position. Never run
-`pnpm --filter @carbon/checks baseline` (it rewrites the file and grandfathers
-everything; ask first). Then:
+It fails with `New conformance violations:` and one line per site, `<checkId>  <file>:<line>  <snippet>`. Read every site. Fix the real ones you can fix in scope; add the rest to `ci/checks/src/conformance/baseline.json` as `"<checkId>::<file>::<snippet>"`, one line each, in sorted position. Never run `pnpm --filter @carbon/checks baseline` (it rewrites the file and grandfathers everything; ask first). Then:
 
 ```bash
 git diff --stat ci/checks/src/conformance/baseline.json
 ```
 
-Expect only insertions (`N insertions(+)`, no deletions). Re-run the
-`run.test.ts` command: `Tests  2 passed`. Never baseline a site your branch
-added — fix it.
+Expect only insertions (`N insertions(+)`, no deletions). Re-run the `run.test.ts` command: `Tests  2 passed`. Never baseline a site your branch added — fix it.
 
 ## Output
 
-Write `.ai/runs/{YYYY-MM-DD}-repeated-mistakes-{slug}.md` in STE-80. The file is
-local and gitignored, so put the same record in the PR body of the guards:
+Write `.ai/runs/{YYYY-MM-DD}-repeated-mistakes-{slug}.md` in STE-80. The file is local and gitignored, so put the same record in the PR body of the guards:
 
 ```markdown
 # Repeated mistakes: {cause family}, {window}

@@ -1,12 +1,8 @@
 # Components — what exists, when to use it, how to extend
 
-Primitives: `@carbon/react` (`packages/react/src/`, flat files, barrel `index.tsx`, subpath
-exports `@carbon/react/{Chart,Editor,ErrorBoundary,…}`). Form fields: `~/components/Form`
-(`apps/erp/app/components/Form/index.ts` — `@carbon/form` fields + ~60 domain selectors).
-App-level: `~/components` (`apps/erp/app/components/index.ts`) and `apps/mes/app/components`.
+Primitives: `@carbon/react` (`packages/react/src/`, flat files, barrel `index.tsx`, subpath exports `@carbon/react/{Chart,Editor,ErrorBoundary,…}`). Form fields: `~/components/Form` (`apps/erp/app/components/Form/index.ts` — `@carbon/form` fields + ~60 domain selectors). App-level: `~/components` (`apps/erp/app/components/index.ts`) and `apps/mes/app/components`.
 
-Status legend: **canonical** = default choice · **niche** = right for one job · **don't** =
-dead, legacy or buggy.
+Status legend: **canonical** = default choice · **niche** = right for one job · **don't** = dead, legacy or buggy.
 
 ## Contents
 
@@ -22,15 +18,10 @@ dead, legacy or buggy.
 
 ## 1. Reuse → extend → create
 
-1. **Reuse** an existing component when its _job_ matches (not just its look). Grep
-   `packages/react/src/` and `apps/erp/app/components/` first.
-2. **Extend** it (a new variant, prop or slot) when the job matches but a real, recurring need
-   is missing — and the extension would make sense for other call sites.
-3. **Create** a new component only when the job is genuinely new. Build it from tokens and
-   primitives (§7) so it still looks native.
-4. **Never force** a component into a job it wasn't made for (a `Status` pill for a category,
-   a `Table` for 3 config rows, a `Card` as a list row, `Badge` as a button, `Alert` for
-   routine info). A forced fit reads as "almost Carbon", which is worse than a clean new piece.
+1. **Reuse** an existing component when its _job_ matches (not just its look). Grep `packages/react/src/` and `apps/erp/app/components/` first.
+2. **Extend** it (a new variant, prop or slot) when the job matches but a real, recurring need is missing — and the extension would make sense for other call sites.
+3. **Create** a new component only when the job is genuinely new. Build it from tokens and primitives (§7) so it still looks native.
+4. **Never force** a component into a job it wasn't made for (a `Status` pill for a category, a `Table` for 3 config rows, a `Card` as a list row, `Badge` as a button, `Alert` for routine info). A forced fit reads as "almost Carbon", which is worse than a clean new piece.
 
 ## 2. Catalog by job
 
@@ -94,18 +85,11 @@ dead, legacy or buggy.
 
 ### Feedback and state
 
-`Alert` (in-page banner; destructive/warning/info/success), `toast` (client), `flash()`
-(server), `Spinner` (inline, size via `size={n}` prop), `Loading` (region), `Skeleton`
-(known shape), `CarbonPulse` (full-screen brand wait), `PulsingDot` ("live"), `Empty` (ERP
-in-panel empty), `UpgradeOverlay` (plan gating). Details in `status-and-feedback.md`.
+`Alert` (in-page banner; destructive/warning/info/success), `toast` (client), `flash()` (server), `Spinner` (inline, size via `size={n}` prop), `Loading` (region), `Skeleton` (known shape), `CarbonPulse` (full-screen brand wait), `PulsingDot` ("live"), `Empty` (ERP in-panel empty), `UpgradeOverlay` (plan gating). Details in `status-and-feedback.md`.
 
 ### Inputs (raw `@carbon/react` outside forms; `~/components/Form` inside `ValidatedForm`)
 
-`Input`/`InputGroup`, `NumberField`, `Textarea`, `Checkbox`, `Switch`, `RadioGroup`,
-`RadioGroupButton`, `ChoiceCardGroup`, `ChoiceSelect`, `Select`, `Combobox`,
-`CreatableCombobox`, `MultiSelect`, `CreatableMultiSelect`, `DatePicker`/`DateRangePicker`/
-`DateTimePicker`/`TimePicker`, `Slider`, `InputOTP`, `Label`, `LabelWithHelp`,
-`TrackedEntityPicker`, `ToggleGroup`, `Tabs`, `Editor` (rich text).
+`Input`/`InputGroup`, `NumberField`, `Textarea`, `Checkbox`, `Switch`, `RadioGroup`, `RadioGroupButton`, `ChoiceCardGroup`, `ChoiceSelect`, `Select`, `Combobox`, `CreatableCombobox`, `MultiSelect`, `CreatableMultiSelect`, `DatePicker`/`DateRangePicker`/ `DateTimePicker`/`TimePicker`, `Slider`, `InputOTP`, `Label`, `LabelWithHelp`, `TrackedEntityPicker`, `ToggleGroup`, `Tabs`, `Editor` (rich text).
 
 ## 3. Choosing between overlapping components
 
@@ -162,14 +146,11 @@ in-panel empty), `UpgradeOverlay` (plan gating). Details in `status-and-feedback
 
 ### Loading
 
-`Button isLoading` (actions) · `Skeleton` blocks (known shape) · `Loading` (unknown shape
-region) · `Spinner` (inline) · `CarbonPulse` (full-screen brand) · `PulsingDot` (live, not
-loading).
+`Button isLoading` (actions) · `Skeleton` blocks (known shape) · `Loading` (unknown shape region) · `Spinner` (inline) · `CarbonPulse` (full-screen brand) · `PulsingDot` (live, not loading).
 
 ### Titles
 
-Page title → `Heading` (serif sizes) / `Table title`; record ID → `Heading size="h4"`;
-card title → `CardTitle`; eyebrow → `Subheading`; settings group → `SettingsSectionHeader`.
+Page title → `Heading` (serif sizes) / `Table title`; record ID → `Heading size="h4"`; card title → `CardTitle`; eyebrow → `Subheading`; settings group → `SettingsSectionHeader`.
 
 ## 4. Variant semantics
 
@@ -186,30 +167,22 @@ card title → `CardTitle`; eyebrow → `Subheading`; settings group → `Settin
 | `link` | text links styled as buttons | Edit Shipping |
 | `outline` | rare; MES week nav, topbar utility buttons | — |
 
-Status-driven primary: `variant={status === "Draft" ? "primary" : "secondary"}`.
-Sizes: `md` default in ERP, `sm` in dense rows/panels, `lg` in MES.
+Status-driven primary: `variant={status === "Draft" ? "primary" : "secondary"}`. Sizes: `md` default in ERP, `sm` in dense rows/panels, `lg` in MES.
 
 ### IconButton
 
-Always set `variant`: `ghost` for icons sitting on a surface or row (panel toggles, chevrons,
-close, drag handle, row ⋮); `secondary` for standalone controls that must look like buttons
-(header ⋮, Copy, pagination, refresh); `solid` on tinted surfaces (⋮ in explorer trees).
-Header ⋮ is `size="sm"`. aria-label for ⋮: "More options".
+Always set `variant`: `ghost` for icons sitting on a surface or row (panel toggles, chevrons, close, drag handle, row ⋮); `secondary` for standalone controls that must look like buttons (header ⋮, Copy, pagination, refresh); `solid` on tinted surfaces (⋮ in explorer trees). Header ⋮ is `size="sm"`. aria-label for ⋮: "More options".
 
 ### Badge
 
-`secondary` neutral tags · `outline` identifiers/versions · color names for ad-hoc semantic
-facts. Prefer color names (`red`) over `destructive`; `default` (primary-filled) is almost
-unused.
+`secondary` neutral tags · `outline` identifiers/versions · color names for ad-hoc semantic facts. Prefer color names (`red`) over `destructive`; `default` (primary-filled) is almost unused.
 
 ### Others
 
-- `Alert`: `destructive` (blocking error), `warning` (needs attention), `info` (context).
-  Use inside modals/forms for conditions, not for action results (those are toasts).
+- `Alert`: `destructive` (blocking error), `warning` (needs attention), `info` (context). Use inside modals/forms for conditions, not for action results (those are toasts).
 - `Heading` sizes: `h3` screens/sections, `h4` record header, `h2` via Table.
 - `Subheading`: `heavy` reports, `light` Properties/sidebars.
-- `ModalContent size`: default `medium`; `small` confirm-ish; `large/xlarge/xxlarge` when
-  listing lines. `DrawerContent size`: default `md` (1/3), `lg` (1/2), `xl`, `full`.
+- `ModalContent size`: default `medium`; `small` confirm-ish; `large/xlarge/xxlarge` when listing lines. `DrawerContent size`: default `md` (1/3), `lg` (1/2), `xl`, `full`.
 - `Switch`: `small` in dense lists, default elsewhere.
 - `DateTime variant`: `date` (default for business dates), `absolute`, `relative`, `time`.
 
@@ -233,46 +206,27 @@ unused.
 
 ## 6. Gaps — patterns that are hand-rolled today
 
-Carbon has no shared component yet for these; match the existing hand-rolled shape exactly
-(copy from the named exemplar) rather than inventing a variant:
+Carbon has no shared component yet for these; match the existing hand-rolled shape exactly (copy from the named exemplar) rather than inventing a variant:
 
-- **Record header strip** — ~38 copies of the same container (exemplar
-  `modules/sales/ui/SalesReturnOrders/SalesReturnOrderHeader.tsx`). Posting documents use
-  the shared `DocumentPageHeader` (`components/DocumentPage/`) instead.
+- **Record header strip** — ~38 copies of the same container (exemplar `modules/sales/ui/SalesReturnOrders/SalesReturnOrderHeader.tsx`). Posting documents use the shared `DocumentPageHeader` (`components/DocumentPage/`) instead.
 - **Properties panel** — 24 copies (`modules/quality/ui/Issue/IssueProperties.tsx`).
 - **`*Status.tsx` wrappers** — one per entity (`modules/sales/ui/Quotes/QuoteStatus.tsx`).
 - **Hover-revealed row action** and **dashed "add" row** — raw buttons in trees/lists.
 - **Label/value lists** in panels (CardAttributes exists but is rarely used).
 
-If your feature would create the _third_ copy of a gap pattern, consider proposing the shared
-component — but ask first (`packages/react/AGENTS.md` "Ask First" covers changing the barrel or
-widely used APIs).
+If your feature would create the _third_ copy of a gap pattern, consider proposing the shared component — but ask first (`packages/react/AGENTS.md` "Ask First" covers changing the barrel or widely used APIs).
 
 ## 7. Building a new component the Carbon way
 
 Checklist for anything new:
 
-1. **Place it right.** Generic, domain-free → `packages/react/src/{Name}.tsx` (flat, exported
-   from the barrel — ask first). Knows about Carbon data (items, people, storage, company TZ)
-   → `apps/erp/app/components/` (or the module's `ui/`). MES-only → `apps/mes/app/components/`.
-2. **Compose primitives** (Radix-based parts, `Button`, `Popover`, `Badge`, `Card`) — don't
-   re-implement focus, portals, keyboard handling or loading.
-3. **Variants via `cva`** with _semantic_ names (`secondary`, `destructive`, `heavy`) — not
-   `blue`, `big`. Merge classes with `cn()`. `forwardRef` + `displayName`; `asChild` where a
-   Link may need to be the element. Compound parts (`XHeader/XBody`) over config objects,
-   unless the content is data-driven.
-4. **Tokens only.** Colors from §1 of `foundations.md`; radius `rounded-md` (controls) or
-   `rounded-lg` (boxes); sizes on the control scale (h-6/8/10/11/12); spacing 1/2/4.
-5. **States:** hover `bg-accent` or `bg-muted`; selected `bg-accent/60`; focus
-   `focus-visible:` ring (reuse `focus-visible:border-ring focus-visible:ring-[3px]
-   focus-visible:ring-ring/50` for fields/cards); disabled `opacity-50` +
-   `cursor-not-allowed`/`pointer-events-none`; loading via `isLoading`; invalid
-   `border-destructive`. Pair every hover-reveal with `focus-visible`/`group-focus-within`.
-6. **Motion:** property-scoped transition 150–200ms ease-out; press `active:scale-[0.96]`;
-   `motion-reduce:` fallback; `AnimatePresence initial={false}`.
+1. **Place it right.** Generic, domain-free → `packages/react/src/{Name}.tsx` (flat, exported from the barrel — ask first). Knows about Carbon data (items, people, storage, company TZ) → `apps/erp/app/components/` (or the module's `ui/`). MES-only → `apps/mes/app/components/`.
+2. **Compose primitives** (Radix-based parts, `Button`, `Popover`, `Badge`, `Card`) — don't re-implement focus, portals, keyboard handling or loading.
+3. **Variants via `cva`** with _semantic_ names (`secondary`, `destructive`, `heavy`) — not `blue`, `big`. Merge classes with `cn()`. `forwardRef` + `displayName`; `asChild` where a Link may need to be the element. Compound parts (`XHeader/XBody`) over config objects, unless the content is data-driven.
+4. **Tokens only.** Colors from §1 of `foundations.md`; radius `rounded-md` (controls) or `rounded-lg` (boxes); sizes on the control scale (h-6/8/10/11/12); spacing 1/2/4.
+5. **States:** hover `bg-accent` or `bg-muted`; selected `bg-accent/60`; focus `focus-visible:` ring (reuse `focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50` for fields/cards); disabled `opacity-50` + `cursor-not-allowed`/`pointer-events-none`; loading via `isLoading`; invalid `border-destructive`. Pair every hover-reveal with `focus-visible`/`group-focus-within`.
+6. **Motion:** property-scoped transition 150–200ms ease-out; press `active:scale-[0.96]`; `motion-reduce:` fallback; `AnimatePresence initial={false}`.
 7. **Copy:** all strings via Lingui; aria-labels translated.
 8. **Dark mode + a non-zinc theme** checked.
-9. **MES variant?** If operators will use it, give it a touch size (`lg`, ≥44px) rather than a
-   separate component.
-10. **One concept, one component:** if it replaces ad-hoc markup elsewhere, say so in your
-    summary and offer to sweep the call sites (don't do it unasked).
+9. **MES variant?** If operators will use it, give it a touch size (`lg`, ≥44px) rather than a separate component.
+10. **One concept, one component:** if it replaces ad-hoc markup elsewhere, say so in your summary and offer to sweep the call sites (don't do it unasked).

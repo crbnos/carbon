@@ -5,15 +5,11 @@ description: "Use when a PR is too big to review or mixes refactors with behavio
 
 # pr-splitter — break a big PR into reviewable pieces
 
-The original branch is source material, never a casualty: snapshot it, build
-smaller PRs from it deliberately, and keep a local ledger of what went where.
+The original branch is source material, never a casualty: snapshot it, build smaller PRs from it deliberately, and keep a local ledger of what went where.
 
-**Announce at start:** "Using the pr-splitter skill — splitting {branch} into
-smaller PRs."
+**Announce at start:** "Using the pr-splitter skill — splitting {branch} into smaller PRs."
 
-Never use interactive git commands (`git restore -p`, `git add -i`,
-`git rebase -i`) — they hang in this environment. Every extraction below is
-non-interactive.
+Never use interactive git commands (`git restore -p`, `git add -i`, `git rebase -i`) — they hang in this environment. Every extraction below is non-interactive.
 
 ## Step 1: Snapshot before touching anything
 
@@ -68,15 +64,14 @@ Backup: backup/original-{branch} · Base: {BASE sha}
 
 ## Step 4: Choose the split shape
 
-| Situation                                       | Shape                                                                 |
-| ----------------------------------------------- | --------------------------------------------------------------------- |
-| Later work depends on earlier work              | **Stacked** PRs (each branched off the previous)                      |
-| Changes are truly independent                   | Parallel PRs off main                                                 |
-| One shared prep change unlocks independent work | Foundation PR + parallel follow-ups                                   |
-| Unsure                                          | Stacked — dependency mistakes surface as conflicts, not broken builds |
+| Situation | Shape |
+| --- | --- |
+| Later work depends on earlier work | **Stacked** PRs (each branched off the previous) |
+| Changes are truly independent | Parallel PRs off main |
+| One shared prep change unlocks independent work | Foundation PR + parallel follow-ups |
+| Unsure | Stacked — dependency mistakes surface as conflicts, not broken builds |
 
-Rules: never separate tests from the code they verify; never split one behavior
-across two PRs by file boundary; each PR must build and pass its tests alone.
+Rules: never separate tests from the code they verify; never split one behavior across two PRs by file boundary; each PR must build and pass its tests alone.
 
 ## Step 5: Extract non-interactively
 
@@ -101,12 +96,9 @@ git diff {base} backup/original-{branch} -- path/to/file.ts > .ai/scratch/extrac
 git apply .ai/scratch/extract.patch
 ```
 
-If `git apply` fails (context mismatch), do not fight it: open the file and
-make the wanted changes by hand, using the patch as the reference. Then delete
-the patch file.
+If `git apply` fails (context mismatch), do not fight it: open the file and make the wanted changes by hand, using the patch as the reference. Then delete the patch file.
 
-Commit each extraction with a conventional message and check it off in the
-scratchpad, noting exactly which files/hunks moved.
+Commit each extraction with a conventional message and check it off in the scratchpad, noting exactly which files/hunks moved.
 
 ## Step 6: Verify each PR independently
 
@@ -119,8 +111,7 @@ pnpm exec turbo run typecheck --filter=<pkg>    # per touched package, never who
 pnpm --filter <pkg> test
 ```
 
-A PR that only compiles on top of an unmerged sibling is stacked — say so in
-its description and set its GitHub base branch accordingly.
+A PR that only compiles on top of an unmerged sibling is stacked — say so in its description and set its GitHub base branch accordingly.
 
 ## Step 7: PR descriptions
 
@@ -142,31 +133,22 @@ PR {N} of {M} split from {original branch}.
 - {commands run + results}
 ```
 
-Keep the detailed extraction ledger in `.ai/scratch/pr-split.md`, not in PR
-bodies.
+Keep the detailed extraction ledger in `.ai/scratch/pr-split.md`, not in PR bodies.
 
 ## Step 8: Manage drift as reviews land
 
-- Reviewer-approved changes are the **new source of truth** — when an earlier
-  PR changes, rebase its dependents onto it and resolve conflicts in favor of
-  the reviewed direction, never blindly back toward the original branch.
-- After any rebase/force-push: `git range-diff {old-tip}...{new-tip}` and
-  summarize meaningful differences for reviewers.
-- Periodically diff the stack against the backup to find **remaining intent**
-  (work not yet shipped in any PR) — not to force byte-for-byte equality.
+- Reviewer-approved changes are the **new source of truth** — when an earlier PR changes, rebase its dependents onto it and resolve conflicts in favor of the reviewed direction, never blindly back toward the original branch.
+- After any rebase/force-push: `git range-diff {old-tip}...{new-tip}` and summarize meaningful differences for reviewers.
+- Periodically diff the stack against the backup to find **remaining intent** (work not yet shipped in any PR) — not to force byte-for-byte equality.
 - Record every intentional divergence in the scratchpad's drift notes.
 
 ## Done when
 
-- [ ] Every hunk of `git diff $BASE...backup/original-{branch}` is either shipped
-      in a PR or explicitly listed in the scratchpad as dropped (with a reason)
+- [ ] Every hunk of `git diff $BASE...backup/original-{branch}` is either shipped in a PR or explicitly listed in the scratchpad as dropped (with a reason)
 - [ ] Each PR builds and passes its scoped gates independently
 - [ ] Tests shipped in the same PR as the code they verify
 - [ ] Backup branch still intact
 
 ## Failure modes to avoid
 
-Splitting by file when behavior spans files · extracting tests without their
-code · a follow-up PR that doesn't compile · force-pushing without a range-diff
-summary · deleting the backup early · resolving stack conflicts by reverting
-reviewer feedback.
+Splitting by file when behavior spans files · extracting tests without their code · a follow-up PR that doesn't compile · force-pushing without a range-diff summary · deleting the backup early · resolving stack conflicts by reverting reviewer feedback.

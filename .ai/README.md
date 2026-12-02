@@ -1,7 +1,6 @@
 # .ai
 
-Working files for agents. The code and the schema are the source of truth. These
-files describe them (see `.claude/rules/keep-sources-in-sync.md`).
+Working files for agents. The code and the schema are the source of truth. These files describe them (see `.claude/rules/keep-sources-in-sync.md`).
 
 | Path | Holds | Keep it when |
 | --- | --- | --- |
@@ -18,15 +17,8 @@ files describe them (see `.claude/rules/keep-sources-in-sync.md`).
 
 ## Removing a file
 
-Git keeps the history, so a finished plan or an old run log does not need to stay
-in the tree. Before you remove one:
+Git keeps the history, so a finished plan or an old run log does not need to stay in the tree. Before you remove one:
 
-1. Search the repo for its full path and its bare filename. Do not remove a file
-   that a rule, an `AGENTS.md`, source code, or a kept `.ai` file names. For a
-   playbook, a plan, spec, research file or run log that only says it was written
-   does not count.
-2. Do not trust checkboxes alone. Many plans shipped with their boxes unticked. A
-   plan is finished when every box is ticked or its spec is in `specs/implemented/`.
-3. Before you remove a tracked plan with _Execution notes_, move what still matters
-   into the rule or `AGENTS.md` that names the plan. A new plan's deviations go in
-   the PR body, never in a committed plan.
+1. Search the repo for its full path and its bare filename. Do not remove a file that a rule, an `AGENTS.md`, source code, or a kept `.ai` file names. For a playbook, a plan, spec, research file or run log that only says it was written does not count.
+2. Do not trust checkboxes alone. Many plans shipped with their boxes unticked. A plan is finished when every box is ticked or its spec is in `specs/implemented/`.
+3. Before you remove a tracked plan with _Execution notes_, move what still matters into the rule or `AGENTS.md` that names the plan. A new plan's deviations go in the PR body, never in a committed plan.

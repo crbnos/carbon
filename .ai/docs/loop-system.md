@@ -26,34 +26,13 @@ outer-loop (OpenClaw cron → Claude Code headless)
                     failed attempts exhausted → rescue branch + reset → end (salvage PR)
 ```
 
-**The doer chunks its own work too.** Its prompt tells it its exact session
-caps (turns + budget) and: if the task won't fit in one budgeted session, stop
-early at a coherent, committable slice and report `remaining` — a clean partial
-slice is success; racing the turn/budget cap to a broken finish is failure.
-Gate-green slices are checkpointed and pushed, skip the judge, reset the
-failure counter, and hand the next session the remaining work — so no session
-ever needs to be bigger than what it can finish cleanly.
+**The doer chunks its own work too.** Its prompt tells it its exact session caps (turns + budget) and: if the task won't fit in one budgeted session, stop early at a coherent, committable slice and report `remaining` — a clean partial slice is success; racing the turn/budget cap to a broken finish is failure. Gate-green slices are checkpointed and pushed, skip the judge, reset the failure counter, and hand the next session the remaining work — so no session ever needs to be bigger than what it can finish cleanly.
 
-**A doer session with no verdict never ends the run.** A capped/garbled doer
-session (no JSON handoff) is checkpointed as-is, counted as one failed attempt,
-and the task continues with a fresh session; `blocked` is reserved for the doer
-_explicitly_ reporting a hard impossibility. (#1031's second run died at T4 on
-the old no-verdict → blocked behavior.)
+**A doer session with no verdict never ends the run.** A capped/garbled doer session (no JSON handoff) is checkpointed as-is, counted as one failed attempt, and the task continues with a fresh session; `blocked` is reserved for the doer _explicitly_ reporting a hard impossibility. (#1031's second run died at T4 on the old no-verdict → blocked behavior.)
 
-**Re-dispatch = resume.** The full plan (tasks + statuses) is written into
-`outcome.json`, which is committed with the branch (#1070). Re-dispatching the
-same binding on the same branch resumes deterministically: `done`/`flagged`
-tasks are skipped without spending a session, `pending`/`failed` ones re-run,
-and the prior run's `unverified`/`questions` flags carry into the new PR body.
-A prior `shipped` outcome never resumes — PR-feedback re-entry gets a fresh
-plan. The outer loop needs zero judgment: "run the same dispatch command again"
-is always the right recovery move.
+**Re-dispatch = resume.** The full plan (tasks + statuses) is written into `outcome.json`, which is committed with the branch (#1070). Re-dispatching the same binding on the same branch resumes deterministically: `done`/`flagged` tasks are skipped without spending a session, `pending`/`failed` ones re-run, and the prior run's `unverified`/`questions` flags carry into the new PR body. A prior `shipped` outcome never resumes — PR-feedback re-entry gets a fresh plan. The outer loop needs zero judgment: "run the same dispatch command again" is always the right recovery move.
 
-**Nothing is ever thrown away.** Every doer pass is committed and force-with-lease
-pushed to the loop branch before gates run; failed attempts stay on the branch as
-checkpoints that the next attempt fixes forward; a failed task's attempts are
-pushed to `loop-rescue/<id>/t<k>` before the branch resets to the last green
-checkpoint; a crashed process loses at most one uncommitted edit.
+**Nothing is ever thrown away.** Every doer pass is committed and force-with-lease pushed to the loop branch before gates run; failed attempts stay on the branch as checkpoints that the next attempt fixes forward; a failed task's attempts are pushed to `loop-rescue/<id>/t<k>` before the branch resets to the last green checkpoint; a crashed process loses at most one uncommitted edit.
 
 **Design docs:**
 
@@ -98,15 +77,15 @@ acceptance:
 Freeform notes / context for the loop (optional).
 ```
 
-| Field        | Type     | Values                                                                             |
-| ------------ | -------- | ---------------------------------------------------------------------------------- |
-| `id`         | string   | unique identifier for the run                                                      |
-| `kind`       | enum     | `bug` · `feature` · `usability` · `copy`                                           |
-| `title`      | string   | concise description                                                                |
-| `risk`       | enum     | `low` · `med` · `high` (⚠️ `med`, not `medium`)                                    |
-| `acceptance` | string[] | concrete, testable criteria (contiguous `- item` lines)                            |
-| `issue`      | number?  | GitHub issue number (PR body gets `Closes #<n>`; `Related to #<n>` on partial PRs) |
-| `notes`      | string?  | markdown body — grooming context fed to doer/judge/behavior prompts                |
+| Field | Type | Values |
+| --- | --- | --- |
+| `id` | string | unique identifier for the run |
+| `kind` | enum | `bug` · `feature` · `usability` · `copy` |
+| `title` | string | concise description |
+| `risk` | enum | `low` · `med` · `high` (⚠️ `med`, not `medium`) |
+| `acceptance` | string[] | concrete, testable criteria (contiguous `- item` lines) |
+| `issue` | number? | GitHub issue number (PR body gets `Closes #<n>`; `Related to #<n>` on partial PRs) |
+| `notes` | string? | markdown body — grooming context fed to doer/judge/behavior prompts |
 
 **Validation:** `parseBinding` requires `id` and a valid `kind`. Risk defaults to `"low"` if absent. Acceptance must be inside the frontmatter block as contiguous `- item` lines — a blank line or another key ends the list.
 
@@ -126,32 +105,31 @@ Plus **per-package typecheck** for each package the doer touched.
 
 `DEFAULT_CONFIG` in `runner/types.ts`:
 
-| Setting                | Value | Notes                                                       |
-| ---------------------- | ----- | ----------------------------------------------------------- |
-| `taskMaxAttempts`      | 3     | doer attempts per plan task before rescue+reset             |
-| `maxIterations`        | 16    | hard ceiling on total iterations across all tasks           |
-| `plannerMaxTurns`      | 25    |                                                             |
-| `plannerMaxBudgetUsd`  | $2    |                                                             |
-| `doerMaxTurns`         | 60    |                                                             |
-| `doerMaxBudgetUsd`     | $5    |                                                             |
-| `judgeMaxTurns`        | 30    | per-task judge sessions are small — see #1063 for overrides |
-| `judgeMaxBudgetUsd`    | $5    |                                                             |
-| `behaviorMaxTurns`     | 300   | raised from 40 in #961                                      |
-| `behaviorMaxBudgetUsd` | $15   | raised from $3 in #961                                      |
+| Setting | Value | Notes |
+| --- | --- | --- |
+| `taskMaxAttempts` | 3 | doer attempts per plan task before rescue+reset |
+| `maxIterations` | 16 | hard ceiling on total iterations across all tasks |
+| `plannerMaxTurns` | 25 |  |
+| `plannerMaxBudgetUsd` | $2 |  |
+| `doerMaxTurns` | 60 |  |
+| `doerMaxBudgetUsd` | $5 |  |
+| `judgeMaxTurns` | 30 | per-task judge sessions are small — see #1063 for overrides |
+| `judgeMaxBudgetUsd` | $5 |  |
+| `behaviorMaxTurns` | 300 | raised from 40 in #961 |
+| `behaviorMaxBudgetUsd` | $15 | raised from $3 in #961 |
 
-(`plateauAfter` is gone — progress control is per-task attempts now, not a
-global no-progress counter.)
+(`plateauAfter` is gone — progress control is per-task attempts now, not a global no-progress counter.)
 
 ## Terminal States
 
 `LoopOutcome.state` is one of:
 
-| State     | Meaning                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------- |
-| `shipped` | all plan tasks concluded, PR opened (or updated) — possibly flagged `unverified`              |
-| `blocked` | doer reported a hard blocker, or the judge went silent on 2 consecutive tasks                 |
+| State | Meaning |
+| --- | --- |
+| `shipped` | all plan tasks concluded, PR opened (or updated) — possibly flagged `unverified` |
+| `blocked` | doer reported a hard blocker, or the judge went silent on 2 consecutive tasks |
 | `plateau` | a task failed after `taskMaxAttempts` (attempts on its rescue branch), or `maxIterations` hit |
-| `error`   | unexpected failure (tree checkpointed + pushed first)                                         |
+| `error` | unexpected failure (tree checkpointed + pushed first) |
 
 `LoopOutcome` also carries:
 
@@ -175,8 +153,8 @@ pnpm --filter @carbon/harness run gc -- [--cwd <dir>] [--keep-last <n>] [--max-a
 
 ## Harness Scripts
 
-| Script  | Command                                                                                     | Purpose                    |
-| ------- | ------------------------------------------------------------------------------------------- | -------------------------- |
-| `loop`  | `pnpm --filter @carbon/harness run loop <binding-path> [--cwd <worktree>] [--no-pr]`        | run one loop to a gated PR |
-| `gates` | `pnpm --filter @carbon/harness run gates`                                                   | run floor gates only       |
-| `gc`    | `pnpm --filter @carbon/harness run gc [--cwd <dir>] [--keep-last <n>] [--max-age-days <n>]` | prune finished runs        |
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `loop` | `pnpm --filter @carbon/harness run loop <binding-path> [--cwd <worktree>] [--no-pr]` | run one loop to a gated PR |
+| `gates` | `pnpm --filter @carbon/harness run gates` | run floor gates only |
+| `gc` | `pnpm --filter @carbon/harness run gc [--cwd <dir>] [--keep-last <n>] [--max-age-days <n>]` | prune finished runs |

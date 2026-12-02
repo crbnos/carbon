@@ -5,8 +5,7 @@ description: 'Use to "smoke test" the local Carbon ERP after booting a stack or 
 
 # smoke-test — do the core modules load?
 
-Verify every core module renders. This is breadth, not depth — it catches
-broken routes and crashed loaders, not logic bugs.
+Verify every core module renders. This is breadth, not depth — it catches broken routes and crashed loaders, not logic bugs.
 
 **Announce at start:** "Using the smoke-test skill — sweeping the core modules."
 
@@ -41,10 +40,7 @@ agent-browser open ${ERP_URL}<path> && agent-browser wait --load networkidle && 
 | Production | `/x/production`        |
 | Settings   | `/x/settings/company`  |
 
-A module **passes** if the snapshot shows real content (table, cards, headings)
-and no error text. It **fails** on a blank page, an error message, or a failed
-load. On failure: invoke `/error` to capture diagnostics, then continue to the
-next module — never abort the sweep for one failure.
+A module **passes** if the snapshot shows real content (table, cards, headings) and no error text. It **fails** on a blank page, an error message, or a failed load. On failure: invoke `/error` to capture diagnostics, then continue to the next module — never abort the sweep for one failure.
 
 ### 3. Report
 

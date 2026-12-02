@@ -90,14 +90,14 @@ fn all_animals_greeting(animals: Vec<Box<dyn Animal>>) {
 
 ## 6.4 Trade-off summary
 
-|                   | Static Dispatch (impl Trait)  | Dynamic Dispatch (dyn Trait)       |
-| ----------------- | ----------------------------- | ---------------------------------- |
-| Performance       | ✅ Faster, inlined            | ❌ Slower: vtable indirection      |
-| Compile time      | ❌ Slower: monomorphization   | ✅ Faster: shared code             |
-| Binary size       | ❌ Larger: per-type codegen   | ✅ Smaller                         |
-| Flexibility       | ❌ Rigid, one type at a time  | ✅ Can mix types in collections    |
-| Use in trait fn() | ❌ Traits must be object-safe | ✅ Works with trait objects        |
-| Errors            | ✅ Clearer                    | ❌ Erased types can confuse errors |
+|  | Static Dispatch (impl Trait) | Dynamic Dispatch (dyn Trait) |
+| --- | --- | --- |
+| Performance | ✅ Faster, inlined | ❌ Slower: vtable indirection |
+| Compile time | ❌ Slower: monomorphization | ✅ Faster: shared code |
+| Binary size | ❌ Larger: per-type codegen | ✅ Smaller |
+| Flexibility | ❌ Rigid, one type at a time | ✅ Can mix types in collections |
+| Use in trait fn() | ❌ Traits must be object-safe | ✅ Works with trait objects |
+| Errors | ✅ Clearer | ❌ Erased types can confuse errors |
 
 - Prefer generics/static dispatch when you control the call site and want performance.
 - Use dynamic dispatch when you need abstraction, plugins or mixed types. 🚨 Runtime cost.

@@ -5,8 +5,7 @@ description: 'Use when an agent-browser page shows "Something went wrong", an au
 
 # error — capture browser failure diagnostics
 
-Capture artifacts when the browser shows a failure, then hand control back to
-the calling skill. Never stops the calling run by itself.
+Capture artifacts when the browser shows a failure, then hand control back to the calling skill. Never stops the calling run by itself.
 
 ## When to invoke
 
@@ -21,8 +20,7 @@ Any `agent-browser snapshot` that reveals:
 
 ### 1. Resolve the slug
 
-Use `CARBON_WORKTREE` from `.env.local` if present; otherwise the current
-branch name:
+Use `CARBON_WORKTREE` from `.env.local` if present; otherwise the current branch name:
 
 ```bash
 SLUG=$(grep '^CARBON_WORKTREE' .env.local | cut -d= -f2)
@@ -31,9 +29,7 @@ SLUG=$(grep '^CARBON_WORKTREE' .env.local | cut -d= -f2)
 
 ### 2. Capture both artifacts
 
-Save to `.ai/scratch/e2e/` — it is gitignored (`.ai/scratch/` in `.gitignore`).
-Never save captures under `docs/` (that's the documentation app, and it is
-tracked).
+Save to `.ai/scratch/e2e/` — it is gitignored (`.ai/scratch/` in `.gitignore`). Never save captures under `docs/` (that's the documentation app, and it is tracked).
 
 ```bash
 mkdir -p .ai/scratch/e2e/${SLUG}
@@ -42,13 +38,11 @@ agent-browser screenshot .ai/scratch/e2e/${SLUG}/${module}-${STAMP}.png
 agent-browser snapshot -i > .ai/scratch/e2e/${SLUG}/${module}-${STAMP}.txt
 ```
 
-`${module}` = a short name for the route/feature under test (e.g. `accounting`).
-The `.txt` snapshot lets you debug element structure without reopening a browser.
+`${module}` = a short name for the route/feature under test (e.g. `accounting`). The `.txt` snapshot lets you debug element structure without reopening a browser.
 
 ### 3. Report and return
 
-Log both file paths and **continue** — the caller decides whether to abort.
-Include the paths in the caller's final report so a human can open them.
+Log both file paths and **continue** — the caller decides whether to abort. Include the paths in the caller's final report so a human can open them.
 
 ## Output
 
