@@ -34,6 +34,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Posting and its claim: `postSalesInvoice`, `postPurchaseInvoice` in `invoicing.server.ts`.
 - What a payment may apply to, per payee: `replaceInvoiceSettlements`.
 - The payment journal and its locks: `postPaymentTransaction`.
+- A backdated post's tax point and what its lines may not do: `backdatedIssueDate`.
 - Memo tax legs: `planMemoTax`.
 - A posted line's account: `changeInvoiceLineAccount`.
 - The emergency delete: `decideDocumentForceDelete`.

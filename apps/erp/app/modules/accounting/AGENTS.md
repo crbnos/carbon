@@ -32,6 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Period close and its snapshot: `closeAccountingPeriod`.
 - The tax a written line takes: `decideWrittenLineTax`.
 - Every inventory to asset move: `postAssetTransfer`.
+- Loading open AR/AP before accounting setup (a past `postingDate`), and the date a void reverses on: `backdatedPostingDate`, `voidPostingDate` in `shared.service.ts`; rules in `e2e/database/accounting/backdated-posting-date.test.ts`.
 
 ## Domain terms
 

@@ -4,6 +4,7 @@
 
 import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
+import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
@@ -625,13 +626,16 @@ export const sendSalesInvoice = defineServiceFn({
  * invoice posted, stamps the send error on it and returns `warning`.
  * `locale` formats the PDF.
  *
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ *
  * @mcp
  */
 export const postSalesInvoice = defineServiceFn({
   input: salesInvoicePostValidator.safeExtend({
     invoiceId: z.string(),
     acknowledged: z.boolean().default(false),
-    locale: z.string().default("en-US")
+    locale: z.string().default("en-US"),
+    postingDate: backdatedPostingDateInput
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -780,7 +784,8 @@ export const postSalesInvoice = defineServiceFn({
       ctx,
       "post-sales-invoice",
       {
-        invoiceId
+        invoiceId,
+        postingDate: input.postingDate
       },
       service.postSalesInvoice
     );
@@ -1038,16 +1043,19 @@ export const updatePurchaseInvoiceField = defineServiceFn({
  * are updated next. A failed post returns the invoice to Draft; a failed
  * price update is logged and leaves the posted invoice Open.
  *
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line, lease or project, or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ *
  * @mcp
  */
 export const postPurchaseInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
-    skipReceiptPost: z.boolean().default(false)
+    skipReceiptPost: z.boolean().default(false),
+    postingDate: backdatedPostingDateInput
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
-  async run(ctx, { invoiceId, skipReceiptPost }) {
+  async run(ctx, { invoiceId, skipReceiptPost, postingDate }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1133,7 +1141,8 @@ export const postPurchaseInvoice = defineServiceFn({
         "post-purchase-invoice",
         {
           invoiceId,
-          skipReceiptPost
+          skipReceiptPost,
+          postingDate
         },
         service.postPurchaseInvoice
       );
@@ -1714,15 +1723,21 @@ export const voidPayment = defineServiceFn({
  *
  * @remarks
  * The `post-memo` server function books its journal; its refusal is
- * returned as it is.
+ * returned as it is. A memo already posted on another date than `postingDate`
+ * is refused.
+ *
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open memo before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the memo may not credit a return order, rental or customer contract. The memo keeps its memo date.
  *
  * @mcp
  */
 export const postMemo = defineServiceFn({
-  input: z.object({ memoId: z.string() }),
+  input: z.object({
+    memoId: z.string(),
+    postingDate: backdatedPostingDateInput
+  }),
   permission: rowRule("memo", "Edit", { id: "memoId" }),
 
-  async run(ctx, { memoId }) {
+  async run(ctx, { memoId, postingDate }) {
     const refused = await refuseUnlessOwned(ctx, "memo", { id: memoId });
     if (refused) return refused;
     const posted = await invokePosting(
@@ -1730,7 +1745,8 @@ export const postMemo = defineServiceFn({
       "post-memo",
       {
         type: "post",
-        memoId
+        memoId,
+        postingDate
       },
       service.postMemo
     );

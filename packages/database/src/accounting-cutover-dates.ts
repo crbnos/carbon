@@ -20,3 +20,21 @@ export function isBeforeCutover(
   if (!cutoverDate) return false;
   return parseDate(postingDate).compare(parseDate(cutoverDate)) < 0;
 }
+
+export type BackdatedPostingDateRefusal = "afterToday" | "accountingEnabled";
+
+/**
+ * Why a document may not post on `postingDate`, or null. Only a company with no
+ * cutover posts on a past date: it is loading what it opens accounting with.
+ * Today's own date is always accepted.
+ */
+export function backdatedPostingDateRefusal(
+  postingDate: string,
+  today: string,
+  accountingEnabled: boolean
+): BackdatedPostingDateRefusal | null {
+  const order = parseDate(postingDate).compare(parseDate(today));
+  if (order > 0) return "afterToday";
+  if (order < 0 && accountingEnabled) return "accountingEnabled";
+  return null;
+}
