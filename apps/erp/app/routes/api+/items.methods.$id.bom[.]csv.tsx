@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
-import { pluckUnique } from "@carbon/utils";
+import { pluckUnique } from "@carbon/utils/arrays";
 import type { LoaderFunctionArgs } from "react-router";
 import type { FlatTreeItem } from "~/components/TreeView";
 import { flattenTree } from "~/components/TreeView";

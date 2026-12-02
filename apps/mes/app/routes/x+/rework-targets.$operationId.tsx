@@ -7,7 +7,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import {
   getOperationCorrections,
   getUpstreamOperations
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {});

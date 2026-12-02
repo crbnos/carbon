@@ -18,7 +18,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useEffect } from "react";
@@ -298,7 +298,7 @@ const LeaseProperties = () => {
             <Trans>Payment</Trans>
           </span>
           <span>
-            <Money value={lease.paymentAmount} currencyCode={currencyCode} />
+            <Money value={lease.paymentAmount} currency={currencyCode} />
             {Number(lease.assetCount ?? 0) > 1 && (
               <span className="text-muted-foreground">
                 {" "}

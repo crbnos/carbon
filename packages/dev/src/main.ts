@@ -5,6 +5,7 @@
 import { defineCommand, runMain } from "citty";
 import { copy, envSync } from "./commands/copy.js";
 import { down } from "./commands/down.js";
+import { e2e } from "./commands/e2e.js";
 import { initWorktree } from "./commands/init.js";
 import { listWorktrees } from "./commands/list.js";
 import { migrate } from "./commands/migrate.js";
@@ -19,6 +20,10 @@ import { up } from "./commands/up.js";
 import { mainCheckoutRoot } from "./git.js";
 import { APPS_IDLE_MINUTES, IDLE_MINUTES } from "./services/hibernate.js";
 import { worktreePath } from "./worktree.js";
+
+// Read once, before any command runs: ui.ts sets CI=true for an instant to
+// calm clack's spinner, which a later read would take for a CI runner.
+const runsInCi = Boolean(process.env.CI);
 
 const main = defineCommand({
   meta: {
@@ -182,6 +187,12 @@ const main = defineCommand({
           description:
             "Regenerate db types + swagger after migrations (use --no-regen to skip)"
         },
+        "dump-service-schemas": {
+          type: "boolean",
+          default: false,
+          description:
+            "CI: write packages/dev/docker/service-schemas.sql from the booted services"
+        },
         force: {
           type: "boolean",
           default: false,
@@ -190,7 +201,28 @@ const main = defineCommand({
         }
       },
       run: ({ args }) =>
-        args.force ? reset() : migrate({ regen: args.regen !== false })
+        args.force
+          ? reset()
+          : migrate({
+              regen: args.regen !== false,
+              ci: runsInCi,
+              dumpSchemas: args["dump-service-schemas"] === true
+            })
+    }),
+    e2e: defineCommand({
+      meta: {
+        description:
+          "Build the empty database the e2e database tests run on, and leave it and its API running (Vitest runs the tests)"
+      },
+      args: {
+        "all-triggers": {
+          type: "boolean",
+          default: false,
+          description:
+            "Keep the triggers no test reads: live updates and the search index"
+        }
+      },
+      run: ({ args }) => e2e({ allTriggers: args["all-triggers"] === true })
     }),
     restore: defineCommand({
       meta: {

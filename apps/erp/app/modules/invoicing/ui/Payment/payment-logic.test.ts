@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import {
   allocatePaymentFunding,
   type FundingScope,
-  type FundingSource,
-  toBaseAmount
-} from "@carbon/utils";
+  type FundingSource
+} from "@carbon/utils/payment-funding";
 import { describe, expect, it } from "vitest";
 import {
   type ApplyRow,

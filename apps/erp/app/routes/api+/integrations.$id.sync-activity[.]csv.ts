@@ -13,7 +13,7 @@ import {
 } from "@carbon/ee/accounting";
 import { CSV_CONTENT_TYPE, encodeCsv } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoaderFunctionArgs } from "react-router";
 import { getSyncOperationReadableIds } from "~/modules/settings/settings.service";

@@ -13,7 +13,8 @@ import {
   RecordOutlet,
   VStack
 } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { LuTriangleAlert } from "react-icons/lu";

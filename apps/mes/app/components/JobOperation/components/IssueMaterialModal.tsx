@@ -43,14 +43,10 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
-import {
-  formatDate,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  SCALE_FORMAT,
-  type Violation
-} from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
+import { getItemReadableId } from "@carbon/utils/items";
+import type { Violation } from "@carbon/utils/rules";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
@@ -67,16 +63,16 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import ItemThumbnail from "~/components/ItemThumbnail";
+import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
   getIssueLotsForItem,
   SuggestedAllocationLot
-} from "~/services/inventory.service";
-import { issueValidator } from "~/services/models";
-import type { JobMaterial, TrackedInput } from "~/services/types";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { parseTravelerCode } from "~/utils/traveler";
+} from "#/services/inventory.service";
+import { issueValidator } from "#/services/models";
+import type { JobMaterial, TrackedInput } from "#/services/types";
+import { useItems } from "#/stores";
+import { path } from "#/utils/path";
+import { parseTravelerCode } from "#/utils/traveler";
 import { ShortStockBadge } from "./Materials";
 import { ScrapEntityModal } from "./ScrapEntityModal";
 import type { ScrappableEntity } from "./ScrapTab";
@@ -1112,9 +1108,12 @@ function IssueMaterialBody({
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
         ...(unitNumber !== undefined ? { unitNumber } : {})
       };
+      // The route resolves the unit on this operation, so every unit issue
+      // names the operation, a material line's too.
       const payload = material?.id
         ? {
             materialId: material.id,
+            jobOperationId: operationId,
             parentTrackedEntityId: parentId,
             children: issueSerialNumbers.map((sn) => ({
               trackedEntityId: sn.id,
@@ -1210,6 +1209,7 @@ function IssueMaterialBody({
         : material?.id
           ? {
               materialId: material.id,
+              jobOperationId: operationId,
               parentTrackedEntityId: parentId,
               children: issueBatchNumbers.map((bn) => ({
                 trackedEntityId: bn.id,

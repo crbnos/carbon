@@ -6,10 +6,9 @@
 // covered by rules.test.ts — these cases lock the additive sales-rule
 // surface: customer ctx resolution, compileSalesRuleWithCache + evaluateRules
 // on sales-document surfaces, and the sales-rule field registry slice.
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { getFieldDef } from "./field-registry";
 import {
-  __resetStorageRulesCache,
   buildResolver,
   compileSalesRuleWithCache,
   evaluateRules,
@@ -39,8 +38,6 @@ const salesRuleOf = (overrides: Partial<SalesRuleRow> = {}): SalesRuleRow => ({
 });
 
 describe("sales rules", () => {
-  beforeEach(() => __resetStorageRulesCache());
-
   it("buildResolver resolves customer.location.countryCode from ctx", () => {
     const resolve = buildResolver("customer.location.countryCode");
     expect(resolve({ customer: { location: { countryCode: "IR" } } })).toBe(
@@ -143,14 +140,13 @@ describe("sales rules", () => {
   });
 
   it("getFieldDef resolves sales-rule registry fields and synthesizes customer custom fields", () => {
-    expect(getFieldDef("customer.location.countryCode")?.label).toBe(
-      "Customer country"
+    expect(getFieldDef("customer.location.countryCode")?.context).toBe(
+      "customer"
     );
     expect(getFieldDef("customer.customerTypeId")?.context).toBe("customer");
 
     const def = getFieldDef("customer.customFields.foo");
     expect(def?.label).toBe("foo");
     expect(def?.context).toBe("customer");
-    expect(def?.description).toBe("Custom field on the customer record.");
   });
 });

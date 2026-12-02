@@ -17,7 +17,8 @@ import {
   validateTemplateText,
   withoutDocumentValues
 } from "@carbon/documents/template";
-import { getPreferenceHeaders, labelSizes } from "@carbon/utils";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { labelSizes } from "@carbon/utils/labels";
 import { renderToStream } from "@react-pdf/renderer";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";

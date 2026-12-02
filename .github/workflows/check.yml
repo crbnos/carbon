@@ -13,6 +13,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Each run saves a copy of the cache it restored, so what no run still writes
+  # has to leave it.
+  TURBO_CACHE_MAX_AGE: 7d
+
 # Three jobs that need the workspace installed, started together: a job is a
 # fresh runner, and its setup (about a minute) cost more than most checks.
 # Test is the longest, so nothing waits in front of it.
@@ -22,67 +27,57 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # These jobs run the pull request's code, so the token is not left in
-      # .git/config for it to read. The one later git call (Guarded code's
-      # fetch of the base branch) reads the public repo, so needs no token.
+      # .git/config for it to read.
+      # HEAD is the pull request merged into its base; depth 2 keeps that base
+      # (HEAD^1), which Guarded code diffs against.
       - &checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - &pnpm
-        uses: pnpm/action-setup@v6
-      # No pnpm store cache: it is keyed on the lockfile, as node_modules
-      # below is, so it only ever restored what node_modules already had.
-      - &node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - &node-modules
-        uses: actions/cache@v6
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            docs/node_modules
-            packages/*/node_modules
-          key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
-      # Turborepo's local cache, carried between runs: the postinstall
-      # (fonts), the MCP manifest, typecheck and test restore instead of
-      # re-running for packages whose inputs did not change. Keyed per job so
-      # each job saves its own tasks; it only ever grows, so bump the prefix
-      # to reset it.
-      - &turbo
-        uses: actions/cache@v6
-        with:
-          path: .turbo/cache
-          key: turbo-v1-${{ github.job }}-${{ github.sha }}
-          restore-keys: |
-            turbo-v1-${{ github.job }}-
+          fetch-depth: 2
+      # None of the three reads what another writes.
+      - &setup
+        parallel:
+          - uses: pnpm/action-setup@v6
+          # No cache of the pnpm store or node_modules, here or in the other pull
+          # request workflows: restoring one takes as long as downloading it.
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
+          # Turborepo's local cache, carried between runs: the postinstall
+          # (fonts), the MCP manifest, typecheck and test restore instead of
+          # re-running for packages whose inputs did not change. Keyed per job
+          # so each job saves its own tasks.
+          - uses: actions/cache@v6
+            with:
+              path: .turbo/cache
+              key: turbo-v1-${{ github.job }}-${{ github.sha }}
+              restore-keys: |
+                turbo-v1-${{ github.job }}-
       # Always install so the postinstall generates the gitignored font data.
       - &install
         run: pnpm install --frozen-lockfile
 
+      # One after another: they share the runner's 4 cores, so together they
+      # finish no sooner.
       - run: pnpm exec oxlint
       - run: pnpm exec oxfmt --check
       - name: Conformance checks
-        run: |
-          pnpm --filter @carbon/config build
-          pnpm --filter @carbon/checks exec vitest run src/run.test.ts
+        run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
       # A warning, never a failure: when the pull request changes a
-      # race-protected function (packages/checks/guarded-code.json), it names
-      # the database tests that prove its fix. The checkout is one commit
-      # deep, so the base branch is fetched to diff against.
+      # race-protected function (ci/checks/guarded-code.json), it names
+      # the database tests that prove its fix.
       - name: Guarded code
         if: ${{ !cancelled() }}
         continue-on-error: true
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          git fetch --no-tags --depth=200 origin "$BASE_REF"
-          pnpm --filter @carbon/checks guarded-code "origin/$BASE_REF"
+        run: pnpm --filter @carbon/checks guarded-code HEAD^1
       - name: Lingui
         if: ${{ !cancelled() }}
         run: pnpm run lingui:check
-      # Validate the committed record before Catalog can restore or rewrite it.
+      # Built here, not restored from Turborepo's cache: an input missing
+      # from the task's list (turbo.json) would hide a stale digest.
+      # Catalog reads the manifest this writes, so it is built once.
       - name: Manifest digest
         if: ${{ !cancelled() }}
         run: |
@@ -91,10 +86,15 @@ jobs:
             echo "::error::The API manifest digest must be committed. Run pnpm generate:mcp and commit $digest." >&2
             exit 1
           fi
-          pnpm run check:manifest
+          pnpm run generate:mcp
+          if ! git diff --quiet HEAD -- "$digest"; then
+            git --no-pager diff HEAD -- "$digest" | head -200
+            echo "::error::The committed API manifest digest is stale. Run pnpm generate:mcp and commit $digest." >&2
+            exit 1
+          fi
       - name: Catalog
         if: ${{ !cancelled() }}
-        run: pnpm run check:workflow-catalog
+        run: pnpm exec oxnode scripts/check-workflow-catalog.ts
       - name: Audit
         if: ${{ !cancelled() }}
         run: pnpm audit --audit-level=critical
@@ -104,23 +104,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - *checkout
-      - *pnpm
-      - *node
-      - *node-modules
-      - *turbo
+      - *setup
       - *install
       - run: pnpm run typegen
-      - run: pnpm run typecheck
+      # The docs site is the Docs workflow's (docs.yml).
+      - run: pnpm run typecheck --filter='!docs'
 
   test:
     name: Test
     runs-on: ubuntu-latest
     steps:
       - *checkout
-      - *pnpm
-      - *node
-      - *node-modules
-      - *turbo
+      - *setup
       - *install
       - run: pnpm test
 

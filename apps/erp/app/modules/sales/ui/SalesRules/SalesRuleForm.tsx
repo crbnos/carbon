@@ -27,7 +27,7 @@ import {
   getFieldsForSalesRuleSurfaces,
   SALES_RULE_SURFACES,
   type SalesRuleSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuFileText, LuReceipt, LuShoppingCart } from "react-icons/lu";

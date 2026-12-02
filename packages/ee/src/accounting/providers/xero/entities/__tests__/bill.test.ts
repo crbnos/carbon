@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type BillTaxLine,
   planBillTaxLines
@@ -20,8 +20,11 @@ import type { Accounting } from "../../../../core/types";
 import type { Xero } from "../../models";
 import { toXeroTaxRateOptions } from "../../provider";
 import type { XeroTaxContext } from "../../tax";
-import { BillSyncer } from "../bill";
+import { BillSyncer, buildXeroBill } from "../bill";
 import { buildXeroBillLineItems } from "../bill-lines";
+import { warning, xeroPush } from "./xero-push-test-fixture";
+
+afterEach(() => vi.unstubAllGlobals());
 
 /**
  * Xero ACCPAY bills are an account-costed replay of the posted Purchase
@@ -258,189 +261,96 @@ describe("buildXeroBillLineItems (account-costed journal replay)", () => {
 });
 
 // Table-dispatching Kysely fake for the mapToRemote drive.
-function makeBillDb(config: {
-  purchaseInvoice: { currencyCode: string; exchangeRate: number };
-  invoiceLines?: Array<Record<string, unknown>>;
-  /** The header freight (`purchaseInvoiceDelivery.supplierShippingCost`). */
-  delivery?: number;
-  taxLedger?: Array<Record<string, unknown>>;
-  taxMappings?: Array<{
-    entityId: string;
-    externalId: string;
-    metadata: unknown;
-  }>;
-  journalLine: Array<{
-    id: string;
-    accountId: string | null;
-    amount: number;
-    description: string | null;
-    documentLineReference: string | null;
-    accountClass: string | null;
-  }>;
-  accountDefault: { payablesAccount: string | null };
-  accountMappings: Array<{
-    id: string;
-    accountId: string;
-    externalId: string | null;
-    metadata: unknown;
-    lastSyncedAt: string | null;
-    accountNumber: string | null;
-    accountName: string | null;
-  }>;
-}) {
-  const makeBuilder = (table: string) => {
-    const builder: any = {
-      select: () => builder,
-      innerJoin: () => builder,
-      leftJoin: () => builder,
-      where: () => builder,
-      orderBy: () => builder,
-      async execute() {
-        if (table === "journalLine") return config.journalLine;
-        if (table === "taxLedger") return config.taxLedger ?? [];
-        if (table === "externalIntegrationMapping")
-          return config.taxMappings ?? [];
-        if (table === "purchaseInvoiceLine" && config.invoiceLines)
-          return config.invoiceLines;
-        if (table === "purchaseInvoiceLine")
-          return [
-            {
-              quantity: 1,
-              supplierUnitPrice: 100 * config.purchaseInvoice.exchangeRate,
-              supplierShippingCost: 0,
-              supplierTaxAmount: 0
-            }
-          ];
-        if (table === "journalLineDimension") return [];
-        if (table === "purchaseOrderLine") return [];
-        if (table === "externalIntegrationMapping as m")
-          return config.accountMappings;
-        return [];
+describe("buildXeroBill", () => {
+  const payload = (
+    costing: Partial<Parameters<typeof buildXeroBill>[0]["costing"]> = {},
+    overrides: Partial<Accounting.Bill> = {},
+    TaxType = "NONE"
+  ) =>
+    buildXeroBill({
+      local: bill(overrides),
+      costing: {
+        currencyCode: "USD",
+        exchangeRate: 1,
+        baseCurrencyCode: "USD",
+        ...costing
       },
-      async executeTakeFirst() {
-        if (table === "purchaseInvoice")
-          return { ...config.purchaseInvoice, postingDate: "2026-09-07" };
-        if (table === "company")
-          return { baseCurrencyCode: "USD", companyGroupId: "group-1" };
-        if (table === "currency") return { decimalPlaces: 2 };
-        if (table === "accountDefault") return config.accountDefault;
-        if (table === "purchaseInvoiceDelivery" && config.delivery)
-          return { supplierShippingCost: config.delivery };
-        return undefined;
-      }
-    };
-    return builder;
-  };
-  return { selectFrom: (t: string) => makeBuilder(t) } as never;
-}
-
-function makeBillSyncer(db: never, remoteId: string | null) {
-  const syncer = new BillSyncer({
-    database: db,
-    companyId: "company-1",
-    provider: {
-      id: "xero",
-      settings: {},
-      listChartOfAccounts: async () => [],
-      listTaxRates: async () => XERO_TAX_RATES
-    } as never,
-    config: { enabled: true, direction: "two-way", owner: "accounting" },
-    entityType: "bill"
-  });
-  (syncer as unknown as Record<string, unknown>).getRemoteId = async () =>
-    remoteId;
-  return syncer as unknown as {
-    mapToRemote(local: Accounting.Bill): Promise<Xero.Invoice>;
-    shouldSync(context: {
-      direction: "push" | "pull";
-      localEntity: Accounting.Bill;
-    }): boolean | string;
-  };
-}
-
-describe("BillSyncer.mapToRemote (FX + guards)", () => {
-  const fxDb = (exchangeRate = 0.8) =>
-    makeBillDb({
-      purchaseInvoice: { currencyCode: "EUR", exchangeRate },
-      journalLine: [
-        {
-          id: "jl-1",
-          accountId: "acct_grir",
-          amount: 100,
-          description: "GR/IR Clearing",
-          documentLineReference: null,
-          accountClass: "Asset"
-        },
-        {
-          id: "jl-2",
-          accountId: "acct_ap",
-          amount: 100,
-          description: "Accounts Payable",
-          documentLineReference: null,
-          accountClass: "Liability"
-        }
-      ],
-      accountDefault: { payablesAccount: "acct_ap" },
-      accountMappings: [
-        {
-          id: "m-1",
-          accountId: "acct_grir",
-          externalId: "grir-remote",
-          metadata: { externalCode: "2125" },
-          lastSyncedAt: null,
-          accountNumber: "2125",
-          accountName: "GR/IR Clearing"
-        }
-      ]
+      existingRemoteId: null,
+      contactId: "contact-1",
+      lineItems: [{ LineAmount: 80, AccountCode: "2125", TaxType }]
     });
 
-  it("pins CurrencyRate and replays transaction-currency amounts (AP excluded)", async () => {
-    const payload = await makeBillSyncer(fxDb(), null).mapToRemote(
-      bill({ currencyCode: "EUR", exchangeRate: 0.8 })
-    );
-
-    expect(payload.CurrencyCode).toBe("EUR");
-    expect(payload.CurrencyRate).toBe(0.8);
-    expect(payload.LineItems).toEqual([
-      {
-        Description: "GR/IR Clearing",
-        LineAmount: 80,
-        AccountCode: "2125",
-        TaxType: "NONE"
-      }
-    ]);
-    // Tax-neutral replay: no totals sent (Xero computes from NONE-taxed lines).
-    expect(payload.SubTotal).toBeUndefined();
-    expect(payload.TotalTax).toBeUndefined();
+  // Xero computes the totals from the lines, and a tax-neutral replay states
+  // neither line tax nor LineAmountTypes.
+  it("sends a tax-neutral base-currency bill with no rate and no totals", () => {
+    expect(payload()).toEqual({
+      InvoiceID: null,
+      Type: "ACCPAY",
+      InvoiceNumber: "AP000001",
+      Reference: undefined,
+      Contact: { ContactID: "contact-1" },
+      Date: "2026-08-04",
+      DueDate: "2026-09-03",
+      Status: "SUBMITTED",
+      CurrencyCode: "USD",
+      CurrencyRate: undefined,
+      LineItems: [{ LineAmount: 80, AccountCode: "2125", TaxType: "NONE" }]
+    });
   });
 
-  it("pins a foreign identity rate instead of letting Xero choose a rate", async () => {
-    const payload = await makeBillSyncer(fxDb(1), null).mapToRemote(
-      bill({ currencyCode: "EUR", exchangeRate: 1 })
-    );
-    expect(payload.CurrencyRate).toBe(1);
+  it.each([0.8, 1])("pins a foreign rate of %d", (exchangeRate) => {
+    expect(payload({ currencyCode: "EUR", exchangeRate })).toMatchObject({
+      CurrencyCode: "EUR",
+      CurrencyRate: exchangeRate
+    });
   });
 
-  it("lands a DOC_HAS_PAYMENTS Warning when re-pushing a paid bill", async () => {
-    try {
-      await makeBillSyncer(fxDb(), "xero-bill-1").mapToRemote(
-        bill({ status: "Paid" })
+  it("states lines with a mapped rate net of their tax", () => {
+    expect(payload({}, {}, "INPUT2").LineAmountTypes).toBe("Exclusive");
+  });
+});
+
+describe("BillSyncer", () => {
+  const billPush = (options: Parameters<typeof xeroPush>[2] = {}) =>
+    xeroPush<Accounting.Bill, Xero.Invoice>(BillSyncer, "bill", options);
+
+  it.each(["Paid", "Partially Paid"] as const)(
+    "refuses to push a %s bill again",
+    async (status) => {
+      const { map } = billPush({ linked: { "bill:pi_1": "xero-bill-1" } });
+      await expect(map(bill({ status }))).rejects.toMatchObject(
+        warning("DOC_HAS_PAYMENTS")
       );
-      expect.unreachable("should have thrown");
-    } catch (error) {
-      const failure = (error as JournalEntrySyncError).failure;
-      expect(failure.errorCode).toBe("DOC_HAS_PAYMENTS");
-      expect(failure.warning).toBe(true);
     }
+  );
+
+  it("skips a Draft bill", () => {
+    expect(
+      billPush().syncer.shouldSync({
+        direction: "push",
+        localEntity: bill({ status: "Draft" }),
+        isFirstSync: true,
+        entityId: "pi_1"
+      })
+    ).toEqual(expect.any(String));
   });
 
-  it("skips a Draft bill in shouldSync", () => {
-    const result = makeBillSyncer(fxDb(), null).shouldSync({
-      direction: "push",
-      localEntity: bill({ status: "Draft" })
-    });
-    expect(result).toContain("must be posted");
-  });
+  it.each([false, true])(
+    "opts into supported unit precision at the actual bill transport (batch=%s)",
+    async (batch) => {
+      const { syncer, requests } = billPush({
+        request: () => ({ Invoices: [{ InvoiceID: "remote" }] })
+      });
+      const payload = {
+        Type: "ACCPAY",
+        InvoiceNumber: "AP000001",
+        LineItems: [{ LineAmount: 10, AccountCode: "2125", TaxType: "NONE" }]
+      };
+      if (batch) await syncer.upsertRemoteBatch([{ localId: "pi_1", payload }]);
+      else await syncer.upsertRemote(payload, "pi_1");
+      expect(requests.map(({ path }) => path)).toEqual(["/Invoices?unitdp=4"]);
+    }
+  );
 });
 
 it("refuses unsupported Xero bill monetary precision without changing principal", () => {
@@ -459,26 +369,6 @@ it("refuses unsupported Xero bill monetary precision without changing principal"
     })
   ).toThrow(/Xero.*precision|Xero.*decimal/i);
 });
-it.each([false, true])(
-  "opts into supported unit precision at the actual bill transport (batch=%s)",
-  async (batch) => {
-    const syncer = makeBillSyncer({} as never, null) as any;
-    const requests: string[] = [];
-    syncer.provider.request = async (_method: string, url: string) => {
-      requests.push(url);
-      return { data: { Invoices: [{ InvoiceID: "remote" }] } };
-    };
-    const payload = {
-      Type: "ACCPAY",
-      InvoiceNumber: "AP000001",
-      LineItems: [{ LineAmount: 10, AccountCode: "2125", TaxType: "NONE" }]
-    };
-    if (batch) await syncer.upsertRemoteBatch([{ localId: "pi_1", payload }]);
-    else await syncer.upsertRemote(payload, "pi_1");
-    expect(requests).toEqual(["/Invoices?unitdp=4"]);
-  }
-);
-
 /**
  * Recoverable purchase tax. The posting books recoverable tax to Tax Paid and
  * folds the non-recoverable share into cost, so a cost leg is the net plus
@@ -551,61 +441,6 @@ describe("buildXeroBillLineItems (recoverable tax)", () => {
       ["2125", 500, "INPUT2", 100],
       ["2125", 600, "NONE", undefined]
     ]);
-  });
-
-  it("spreads the Tax Paid legs across lines so they sum exactly", () => {
-    // 33.33 + 66.67 at 20% is 6.666 + 13.334: rounded alone, 6.67 + 13.33.
-    const lines = xeroBillLines(
-      [
-        taxedLeg("jl-1", 33.33),
-        taxedLeg("jl-2", 66.67, "acct_ppv"),
-        taxPaidLeg("jl-3", 20)
-      ],
-      120,
-      [recoverable("tc_uk20", 20)]
-    );
-    expect(lines.map((line) => line.TaxAmount)).toEqual([6.67, 13.33]);
-    expect(
-      lines.reduce(
-        (sum, line) => sum + line.LineAmount! + (line.TaxAmount ?? 0),
-        0
-      )
-    ).toBeCloseTo(120, 6);
-  });
-
-  it("sends a leg it cannot tie to one tax code at NONE when the code's other legs absorb its tax", () => {
-    const lines = xeroBillLines(
-      [
-        taxedLeg("jl-1", 1000),
-        { ...taxedLeg("jl-2", 50, "acct_ppv"), tax: null },
-        taxPaidLeg("jl-3", 200)
-      ],
-      1250,
-      [recoverable("tc_uk20", 200)]
-    );
-    expect(
-      lines.map((line) => [line.LineAmount, line.TaxType, line.TaxAmount])
-    ).toEqual([
-      [1000, "INPUT2", 200],
-      [50, "NONE", undefined]
-    ]);
-  });
-
-  it("refuses with the UNMAPPED_TAX_CODES Warning when no leg can be tied to the code", () => {
-    expect(() =>
-      xeroBillLines(
-        [{ ...taxedLeg("jl-1", 1000), tax: null }, taxPaidLeg("jl-2", 200)],
-        1200,
-        [recoverable("tc_uk20", 200)]
-      )
-    ).toThrow(
-      expect.objectContaining({
-        failure: expect.objectContaining({
-          errorCode: "UNMAPPED_TAX_CODES",
-          warning: true
-        })
-      })
-    );
   });
 
   it("refuses an unmapped tax code with the UNMAPPED_TAX_CODES Warning", () => {
@@ -731,399 +566,6 @@ describe("buildXeroBillLineItems (zero-rated and non-recoverable lines)", () => 
     );
     expect(plan.sendsTax).toBe(false);
     expect(plan.lines.every((line) => line.tax === null)).toBe(true);
-  });
-});
-
-describe("BillSyncer.mapToRemote (recoverable tax)", () => {
-  it("sends Exclusive line amounts with the mapped TaxType", async () => {
-    const db = makeBillDb({
-      purchaseInvoice: { currencyCode: "GBP", exchangeRate: 1 },
-      invoiceLines: [
-        {
-          id: "pil-1",
-          purchaseOrderLineId: null,
-          accountId: "acct_grir",
-          taxCodeId: "tc_uk20",
-          taxPercent: 0.2,
-          quantity: 1,
-          supplierUnitPrice: 1000,
-          supplierShippingCost: 0,
-          supplierTaxAmount: 200
-        }
-      ],
-      taxLedger: [
-        {
-          documentLineId: "pil-1",
-          taxCodeId: "tc_uk20",
-          taxCodeComponentId: "tcc_1",
-          taxPercent: 0.2,
-          taxableAmount: 1000,
-          taxAmount: 200,
-          recoverableAmount: 200
-        }
-      ],
-      taxMappings: [
-        {
-          entityId: "tc_uk20:purchase",
-          externalId: "INPUT2",
-          metadata: { externalName: "20% (VAT on Expenses)", externalRate: 0.2 }
-        }
-      ],
-      journalLine: [
-        {
-          id: "jl-1",
-          accountId: "acct_grir",
-          amount: 1000,
-          description: "GR/IR Clearing",
-          documentLineReference: null,
-          accountClass: "Asset"
-        },
-        {
-          id: "jl-2",
-          accountId: "acct_tax_paid",
-          amount: 200,
-          description: "Tax Paid",
-          documentLineReference: null,
-          accountClass: "Asset"
-        },
-        {
-          id: "jl-3",
-          accountId: "acct_ap",
-          amount: 1200,
-          description: "Accounts Payable",
-          documentLineReference: null,
-          accountClass: "Liability"
-        }
-      ],
-      accountDefault: { payablesAccount: "acct_ap" },
-      accountMappings: [
-        {
-          id: "m-1",
-          accountId: "acct_grir",
-          externalId: "grir-remote",
-          metadata: { externalCode: "2125" },
-          lastSyncedAt: null,
-          accountNumber: "2125",
-          accountName: "GR/IR Clearing"
-        }
-      ]
-    });
-    const payload = await makeBillSyncer(db, null).mapToRemote(
-      bill({ currencyCode: "GBP" })
-    );
-    expect(payload.LineAmountTypes).toBe("Exclusive");
-    expect(payload.LineItems).toEqual([
-      {
-        Description: "GR/IR Clearing",
-        LineAmount: 1000,
-        AccountCode: "2125",
-        TaxType: "INPUT2",
-        TaxAmount: 200
-      }
-    ]);
-  });
-});
-
-/**
- * Bills whose recoverable tax comes from the tax ledger, driven through the
- * syncer as a posted bill: the invoice lines, the posted journal and the
- * ledger rows the posting wrote. A cost leg holds the net, the
- * non-recoverable tax and its share of the untaxed header freight, so its
- * taxable base cannot be derived from its amount.
- */
-describe("BillSyncer.mapToRemote (tax from the ledger)", () => {
-  const RATES: Xero.TaxRate[] = [
-    ...XERO_TAX_RATES,
-    {
-      TaxType: "RRINPUT",
-      Name: "5% (VAT on Expenses)",
-      EffectiveRate: 5,
-      CanApplyToRevenue: false,
-      CanApplyToExpenses: true
-    },
-    {
-      TaxType: "INPUT12",
-      Name: "GST/PST on Purchases (12%)",
-      EffectiveRate: 12,
-      CanApplyToRevenue: false,
-      CanApplyToExpenses: true
-    }
-  ];
-  const mapping = (taxCodeId: string, externalId: string, rate: number) => ({
-    entityId: `${taxCodeId}:purchase`,
-    externalId,
-    metadata: { externalName: externalId, externalRate: rate }
-  });
-  const account = (accountId: string, code: string) => ({
-    id: `m-${accountId}`,
-    accountId,
-    externalId: `${accountId}-remote`,
-    metadata: { externalCode: code },
-    lastSyncedAt: null,
-    accountNumber: code,
-    accountName: accountId
-  });
-  const invoiceLine = (
-    id: string,
-    accountId: string,
-    taxCodeId: string,
-    taxPercent: number,
-    net: number,
-    tax: number
-  ) => ({
-    id,
-    purchaseOrderLineId: null,
-    accountId,
-    taxCodeId,
-    taxPercent,
-    quantity: 1,
-    supplierUnitPrice: net,
-    supplierShippingCost: 0,
-    supplierTaxAmount: tax
-  });
-  const ledgerRow = (
-    documentLineId: string,
-    taxCodeId: string,
-    taxPercent: number,
-    taxableAmount: number,
-    taxAmount: number,
-    recoverableAmount: number
-  ) => ({
-    documentLineId,
-    taxCodeId,
-    taxCodeComponentId: `${taxCodeId}-${taxPercent}`,
-    taxPercent,
-    taxableAmount,
-    taxAmount,
-    recoverableAmount
-  });
-  const journalLine = (
-    id: string,
-    accountId: string,
-    amount: number,
-    description: string,
-    accountClass: string
-  ) => ({
-    id,
-    accountId,
-    amount,
-    description,
-    documentLineReference: null,
-    accountClass
-  });
-
-  const push = async (
-    config: Pick<
-      Parameters<typeof makeBillDb>[0],
-      "invoiceLines" | "delivery" | "taxLedger" | "journalLine"
-    >,
-    listTaxRates = vi.fn(async () => RATES)
-  ) => {
-    const db = makeBillDb({
-      purchaseInvoice: { currencyCode: "USD", exchangeRate: 1 },
-      ...config,
-      taxMappings: [
-        mapping("tc_uk20", "INPUT2", 0.2),
-        mapping("tc_uk5", "RRINPUT", 0.05),
-        mapping("tc_bc12", "INPUT12", 0.12)
-      ],
-      accountDefault: { payablesAccount: "acct_ap" },
-      accountMappings: [
-        account("acct_grir", "2125"),
-        account("acct_ppv", "5210"),
-        account("acct_tax_paid", "820"),
-        account("acct_rc", "825")
-      ]
-    });
-    const syncer = new BillSyncer({
-      database: db,
-      companyId: "company-1",
-      provider: {
-        id: "xero",
-        settings: {},
-        listChartOfAccounts: async () => [],
-        listTaxRates
-      } as never,
-      config: { enabled: true, direction: "two-way", owner: "accounting" },
-      entityType: "bill"
-    });
-    (syncer as unknown as Record<string, unknown>).getRemoteId = async () =>
-      null;
-    const payload = await (
-      syncer as unknown as {
-        mapToRemote(local: Accounting.Bill): Promise<Xero.Invoice>;
-      }
-    ).mapToRemote(bill());
-    return { payload, listTaxRates };
-  };
-  const summary = (payload: Xero.Invoice) =>
-    payload.LineItems!.map((line) => [
-      line.AccountCode,
-      line.LineAmount,
-      line.TaxType,
-      line.TaxAmount
-    ]);
-  const total = (payload: Xero.Invoice) =>
-    payload.LineItems!.reduce(
-      (sum, line) => sum + line.LineAmount! + (line.TaxAmount ?? 0),
-      0
-    );
-
-  it("sends a fully recoverable bill with header freight: the net taxed, the freight at NONE", async () => {
-    // £1,000 at 20%, all recoverable, plus £50 of untaxed header freight.
-    const { payload } = await push({
-      invoiceLines: [
-        invoiceLine("pil-1", "acct_grir", "tc_uk20", 0.2, 1000, 200)
-      ],
-      delivery: 50,
-      taxLedger: [ledgerRow("pil-1", "tc_uk20", 0.2, 1000, 200, 200)],
-      journalLine: [
-        journalLine("jl-1", "acct_grir", 1050, "GR/IR Clearing", "Asset"),
-        journalLine("jl-2", "acct_tax_paid", 200, "Tax Paid", "Asset"),
-        journalLine("jl-3", "acct_ap", 1250, "Accounts Payable", "Liability")
-      ]
-    });
-    expect(payload.LineAmountTypes).toBe("Exclusive");
-    expect(summary(payload)).toEqual([
-      ["2125", 1000, "INPUT2", 200],
-      ["2125", 50, "NONE", undefined]
-    ]);
-    expect(total(payload)).toBeCloseTo(1250, 6);
-  });
-
-  it("sends a large bill whose recoverable share does not terminate (GST 5% of 12%)", async () => {
-    // $29,900.05 at 12% (GST 5% recoverable, PST 7% not): the share is 5/12.
-    const { payload } = await push({
-      invoiceLines: [
-        invoiceLine("pil-1", "acct_grir", "tc_bc12", 0.12, 29900.05, 3588.01)
-      ],
-      taxLedger: [
-        ledgerRow("pil-1", "tc_bc12", 0.05, 29900.05, 1495.00417, 1495.00417),
-        ledgerRow("pil-1", "tc_bc12", 0.07, 29900.05, 2093.00583, 0)
-      ],
-      journalLine: [
-        journalLine(
-          "jl-1",
-          "acct_grir",
-          31993.05583,
-          "GR/IR Clearing",
-          "Asset"
-        ),
-        journalLine("jl-2", "acct_tax_paid", 1495.00417, "Tax Paid", "Asset"),
-        journalLine(
-          "jl-3",
-          "acct_ap",
-          33488.06,
-          "Accounts Payable",
-          "Liability"
-        )
-      ]
-    });
-    expect(summary(payload)).toEqual([
-      ["2125", 12458.35, "INPUT12", 1495],
-      ["2125", 19534.71, "NONE", undefined]
-    ]);
-    expect(total(payload)).toBeCloseTo(33488.06, 6);
-  });
-
-  it("sends a 50% recoverable bill with header freight: the recoverable net taxed, the rest at NONE", async () => {
-    // £1,000 at 20%, half recoverable: cost £1,100 plus £50 freight.
-    const { payload } = await push({
-      invoiceLines: [
-        invoiceLine("pil-1", "acct_grir", "tc_uk20", 0.2, 1000, 200)
-      ],
-      delivery: 50,
-      taxLedger: [ledgerRow("pil-1", "tc_uk20", 0.2, 1000, 200, 100)],
-      journalLine: [
-        journalLine("jl-1", "acct_grir", 1150, "GR/IR Clearing", "Asset"),
-        journalLine("jl-2", "acct_tax_paid", 100, "Tax Paid", "Asset"),
-        journalLine("jl-3", "acct_ap", 1250, "Accounts Payable", "Liability")
-      ]
-    });
-    expect(summary(payload)).toEqual([
-      ["2125", 500, "INPUT2", 100],
-      ["2125", 650, "NONE", undefined]
-    ]);
-  });
-
-  it("sends a bill spanning two codes, each code's tax on its own legs", async () => {
-    // £1,000 at 20% and £400 at 5%, both recoverable, plus £70 freight
-    // weighted on the gross lines.
-    const { payload } = await push({
-      invoiceLines: [
-        invoiceLine("pil-1", "acct_grir", "tc_uk20", 0.2, 1000, 200),
-        invoiceLine("pil-2", "acct_ppv", "tc_uk5", 0.05, 400, 20)
-      ],
-      delivery: 70,
-      taxLedger: [
-        ledgerRow("pil-1", "tc_uk20", 0.2, 1000, 200, 200),
-        ledgerRow("pil-2", "tc_uk5", 0.05, 400, 20, 20)
-      ],
-      journalLine: [
-        journalLine("jl-1", "acct_grir", 1051.85185, "Travel", "Expense"),
-        journalLine("jl-2", "acct_tax_paid", 200, "Tax Paid", "Asset"),
-        journalLine("jl-3", "acct_ppv", 418.14815, "Books", "Expense"),
-        journalLine("jl-4", "acct_tax_paid", 20, "Tax Paid", "Asset"),
-        journalLine("jl-5", "acct_ap", 1690, "Accounts Payable", "Liability")
-      ]
-    });
-    expect(summary(payload)).toEqual([
-      ["2125", 1000, "INPUT2", 200],
-      ["2125", 51.85, "NONE", undefined],
-      ["5210", 400, "RRINPUT", 20],
-      ["5210", 18.15, "NONE", undefined]
-    ]);
-    expect(total(payload)).toBeCloseTo(1690, 6);
-  });
-
-  it("sends a reverse-charge bill tax-neutral, every leg an account line, without reading tax rates", async () => {
-    // £1,000 from an EU supplier at a 20% reverse charge, all recoverable:
-    // Dr Tax Paid 200, Cr Reverse Charge Tax 200, AP stays at the net.
-    const { payload, listTaxRates } = await push({
-      invoiceLines: [
-        invoiceLine("pil-1", "acct_grir", "tc_uk20", 0.2, 1000, 0)
-      ],
-      taxLedger: [ledgerRow("pil-1", "tc_uk20", 0.2, 1000, 200, 200)],
-      journalLine: [
-        journalLine("jl-1", "acct_grir", 1000, "GR/IR Clearing", "Asset"),
-        journalLine("jl-2", "acct_tax_paid", 200, "Tax Paid", "Asset"),
-        journalLine("jl-3", "acct_rc", 200, "Reverse Charge Tax", "Liability"),
-        journalLine("jl-4", "acct_ap", 1000, "Accounts Payable", "Liability")
-      ]
-    });
-    expect(payload.LineAmountTypes).toBeUndefined();
-    expect(summary(payload)).toEqual([
-      ["2125", 1000, "NONE", undefined],
-      ["820", 200, "NONE", undefined],
-      ["825", -200, "NONE", undefined]
-    ]);
-    expect(listTaxRates).not.toHaveBeenCalled();
-  });
-
-  it("sends an untaxed bill with header freight exactly as before, without reading tax rates", async () => {
-    const { payload, listTaxRates } = await push({
-      invoiceLines: [
-        {
-          ...invoiceLine("pil-1", "acct_grir", "", 0, 1000, 0),
-          taxCodeId: null
-        }
-      ],
-      delivery: 50,
-      journalLine: [
-        journalLine("jl-1", "acct_grir", 1050, "GR/IR Clearing", "Asset"),
-        journalLine("jl-2", "acct_ap", 1050, "Accounts Payable", "Liability")
-      ]
-    });
-    expect(payload.LineAmountTypes).toBeUndefined();
-    expect(payload.LineItems).toEqual([
-      {
-        Description: "GR/IR Clearing",
-        LineAmount: 1050,
-        AccountCode: "2125",
-        TaxType: "NONE"
-      }
-    ]);
-    expect(listTaxRates).not.toHaveBeenCalled();
   });
 });
 

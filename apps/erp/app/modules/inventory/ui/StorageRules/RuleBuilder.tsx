@@ -10,16 +10,15 @@ import {
   Subheading,
   VStack
 } from "@carbon/react";
+import { FIELD_REGISTRY, type FieldDef } from "@carbon/utils/field-registry";
 import {
   type Condition,
   type ConditionAst,
-  FIELD_REGISTRY,
-  type FieldDef,
   getFieldsForTargetTypeAndSurfaces,
   type MatchKind,
   type TargetType,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuBan, LuCheckCheck, LuListChecks, LuPlus } from "react-icons/lu";

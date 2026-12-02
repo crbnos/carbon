@@ -3,11 +3,11 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { JIRA_CLIENT_ID } from "@carbon/auth";
-import { Copy, Input, InputGroup, InputRightElement } from "@carbon/react";
-import { isBrowser } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
 import { pieceLogo } from "../integrations/piece-logo";
+import { WebhookUrl } from "../integrations/webhook-url";
 
 export const Jira = defineIntegration({
   name: "Jira",
@@ -67,12 +67,7 @@ function SetupInstructions({ companyId }: { companyId: string }) {
         real-time updates when issues change. Go to your Jira settings, then
         System → WebHooks, and create a new webhook with the URL below.
       </p>
-      <InputGroup className="mb-8">
-        <Input value={webhookUrl} readOnly />
-        <InputRightElement>
-          <Copy text={webhookUrl} />
-        </InputRightElement>
-      </InputGroup>
+      <WebhookUrl className="mb-8" url={webhookUrl} />
       <p className="text-sm text-muted-foreground">
         Select the following events: Issue updated, Issue deleted.
       </p>

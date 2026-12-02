@@ -117,7 +117,7 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
     return loadBillPushSource(this.database, this.companyId, ids);
   }
 
-  protected async shouldSync(context: {
+  protected override async shouldSync(context: {
     entityId: string;
     localEntity?: SpendBillSource;
   }): Promise<boolean | string> {

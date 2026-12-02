@@ -14,7 +14,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { isGeneratedAvatar, newGeneratedAvatar } from "@carbon/utils";
+import { isGeneratedAvatar, newGeneratedAvatar } from "@carbon/utils/avatar";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ChangeEvent } from "react";
 import { useState } from "react";

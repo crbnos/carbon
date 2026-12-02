@@ -7,7 +7,7 @@ import {
   type Section6765Row,
   section6765FilingRows,
   section6765OfficerWages
-} from "@carbon/utils";
+} from "@carbon/utils/rd-tax";
 import { msg } from "@lingui/core/macro";
 import { Plural, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -98,7 +98,7 @@ export default function Section6765ReportRoute() {
       ): ColumnDef<Section6765Row>["cell"] =>
       ({ row }) => (
         <NumberCell bold={row.original.isTotal}>
-          {format.money(value(row.original))}
+          {format.amount(value(row.original))}
         </NumberCell>
       );
     return [

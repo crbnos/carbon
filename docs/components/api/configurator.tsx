@@ -18,9 +18,31 @@ import { HOST_PLACEHOLDER, useApiConfig } from "./config-context";
 
 function ServerIcon({ className }: { className?: string }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className={`shrink-0 ${className ?? ""}`}>
-      <rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" strokeWidth="1.2" />
-      <rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" strokeWidth="1.2" />
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      className={`shrink-0 ${className ?? ""}`}
+    >
+      <rect
+        x="2"
+        y="2.5"
+        width="12"
+        height="4.5"
+        rx="1.2"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
+      <rect
+        x="2"
+        y="9"
+        width="12"
+        height="4.5"
+        rx="1.2"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
       <circle cx="4.6" cy="4.75" r="0.7" fill="currentColor" />
       <circle cx="4.6" cy="11.25" r="0.7" fill="currentColor" />
     </svg>
@@ -29,17 +51,41 @@ function ServerIcon({ className }: { className?: string }) {
 
 function KeyIcon({ className }: { className?: string }) {
   return (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className={`shrink-0 ${className ?? ""}`}>
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      fill="none"
+      className={`shrink-0 ${className ?? ""}`}
+    >
       <circle cx="5.5" cy="5.5" r="3" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M7.6 7.6 13 13M11 11l1.4-1.4M9.6 9.6 11 8.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M7.6 7.6 13 13M11 11l1.4-1.4M9.6 9.6 11 8.2"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
 function Check({ className }: { className?: string }) {
   return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none" className={`shrink-0 ${className ?? ""}`}>
-      <path d="M3 7.2l2.6 2.6L11 4.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 14 14"
+      fill="none"
+      className={`shrink-0 ${className ?? ""}`}
+    >
+      <path
+        d="M3 7.2l2.6 2.6L11 4.4"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -47,9 +93,20 @@ function Check({ className }: { className?: string }) {
 function EyeIcon({ off }: { off: boolean }) {
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path d="M1.5 8S3.8 3.8 8 3.8 14.5 8 14.5 8 12.2 12.2 8 12.2 1.5 8 1.5 8Z" stroke="currentColor" strokeWidth="1.2" />
+      <path
+        d="M1.5 8S3.8 3.8 8 3.8 14.5 8 14.5 8 12.2 12.2 8 12.2 1.5 8 1.5 8Z"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
       <circle cx="8" cy="8" r="1.9" stroke="currentColor" strokeWidth="1.2" />
-      {off && <path d="M2.5 2.5l11 11" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />}
+      {off && (
+        <path
+          d="M2.5 2.5l11 11"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+      )}
     </svg>
   );
 }
@@ -58,7 +115,7 @@ function ModeCard({
   active,
   onClick,
   title,
-  sub,
+  sub
 }: {
   active: boolean;
   onClick: () => void;
@@ -75,13 +132,15 @@ function ModeCard({
           : "border-ed-warm-300 bg-white hover:border-ed-warm-500"
       }`}
     >
-      <span className={`text-ed-13 font-semi ${active ? "text-ed-brand-ink" : "text-ed-ink"}`}>
+      <span
+        className={`text-ed-13 font-semi ${active ? "text-ed-brand-ink" : "text-ed-ink"}`}
+      >
         {title}
       </span>
-      <span className="font-mono text-ed-11 text-ed-ink/50">
-        {sub}
-      </span>
-      {active && <Check className="absolute right-2.5 top-2.5 text-ed-brand-ink" />}
+      <span className="font-mono text-ed-11 text-ed-ink/50">{sub}</span>
+      {active && (
+        <Check className="absolute right-2.5 top-2.5 text-ed-brand-ink" />
+      )}
     </button>
   );
 }
@@ -106,7 +165,7 @@ export function Configurator() {
     isUnknown,
     apiKey,
     setApiKey,
-    openRequest,
+    openRequest
   } = useApiConfig();
   // The sidebar already swaps its tree under /api/data (see ContextualNav); the
   // host control above it follows the same split.
@@ -238,7 +297,13 @@ export function Configurator() {
             viewBox="0 0 12 12"
             fill="none"
           >
-            <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M3 4.5L6 7.5L9 4.5"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
       </Dialog.Trigger>
@@ -249,7 +314,9 @@ export function Configurator() {
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-ed-warm-150 px-5 py-4">
             <div>
-              <Dialog.Title className="m-0 text-ed-16 font-semi text-ink">API configuration</Dialog.Title>
+              <Dialog.Title className="m-0 text-ed-16 font-semi text-ink">
+                API configuration
+              </Dialog.Title>
               <Dialog.Description className="m-0 mt-[3px] text-ed-13 leading-normal text-ed-ink/60">
                 {isDataApi
                   ? "Tune the base URL and key used across the code samples."
@@ -260,8 +327,19 @@ export function Configurator() {
               aria-label="Close"
               className="-mr-[4px] -mt-[2px] shrink-0 rounded-[7px] p-[5px] text-ed-ink/50 transition-colors hover:bg-ed-hairline/70 hover:text-ed-ink"
             >
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
-                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden
+              >
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
               </svg>
             </Dialog.Close>
           </div>
@@ -274,9 +352,24 @@ export function Configurator() {
               </p>
               {isDataApi ? (
                 <div className="grid grid-cols-3 gap-2">
-                  <ModeCard active={mode === "unknown"} onClick={() => setMode("unknown")} title="Not sure" sub="<your-host>" />
-                  <ModeCard active={mode === "cloud"} onClick={() => setMode("cloud")} title="Carbon Cloud" sub="rest.carbon.ms" />
-                  <ModeCard active={mode === "self"} onClick={() => setMode("self")} title="Self-hosted" sub="Your instance" />
+                  <ModeCard
+                    active={mode === "unknown"}
+                    onClick={() => setMode("unknown")}
+                    title="Not sure"
+                    sub="<your-host>"
+                  />
+                  <ModeCard
+                    active={mode === "cloud"}
+                    onClick={() => setMode("cloud")}
+                    title="Carbon Cloud"
+                    sub="rest.carbon.ms"
+                  />
+                  <ModeCard
+                    active={mode === "self"}
+                    onClick={() => setMode("self")}
+                    title="Self-hosted"
+                    sub="Your instance"
+                  />
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
@@ -289,7 +382,12 @@ export function Configurator() {
                       sub={r.origin.replace(/^https?:\/\//, "")}
                     />
                   ))}
-                  <ModeCard active={region === "self"} onClick={() => setRegion("self")} title="Self-hosted" sub="Your instance" />
+                  <ModeCard
+                    active={region === "self"}
+                    onClick={() => setRegion("self")}
+                    title="Self-hosted"
+                    sub="Your instance"
+                  />
                 </div>
               )}
               {(isDataApi ? mode === "self" : region === "self") && (
@@ -311,11 +409,15 @@ export function Configurator() {
                     }
                     aria-invalid={!!urlError}
                     className={`w-full rounded-lg border bg-white px-[11px] py-[9px] font-mono text-ed-12 text-ed-ink outline-none placeholder:text-ed-ink/42 ${
-                      urlError ? "border-ed-red-bright focus:border-ed-red-bright" : "border-ed-warm-300 focus:border-ed-brand"
+                      urlError
+                        ? "border-ed-red-bright focus:border-ed-red-bright"
+                        : "border-ed-warm-300 focus:border-ed-brand"
                     }`}
                   />
                   {urlError && (
-                    <p className="mt-[5px] text-ed-11 leading-[1.3] text-ed-red-bright">{urlError}</p>
+                    <p className="mt-[5px] text-ed-11 leading-[1.3] text-ed-red-bright">
+                      {urlError}
+                    </p>
                   )}
                 </div>
               )}
@@ -350,7 +452,8 @@ export function Configurator() {
                 )}
               </div>
               <p className="m-0 mt-[7px] text-ed-12 leading-normal text-ed-ink/55">
-                Stored in this browser only and dropped into the samples. Never sent to Carbon.{" "}
+                Stored in this browser only and dropped into the samples. Never
+                sent to Carbon.{" "}
                 <a
                   href={`${keyOrigin}/x/settings/api-keys`}
                   target="_blank"
@@ -377,9 +480,17 @@ export function Configurator() {
               onClick={save}
               className="group relative inline-flex h-[38px] items-center justify-center rounded-lg px-[18px]"
             >
-              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg cta-btn-dark" />
-              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg btn-dark-hover opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100" />
-              <span className="text-on-dark relative z-10 text-ed-13 font-book tracking-[0.15px]">Save</span>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-lg cta-btn-dark"
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-lg btn-dark-hover opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
+              />
+              <span className="text-on-dark relative z-10 text-ed-13 font-book tracking-[0.15px]">
+                Save
+              </span>
             </button>
           </div>
         </Dialog.Content>

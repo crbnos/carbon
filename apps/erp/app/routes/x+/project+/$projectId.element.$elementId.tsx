@@ -8,7 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { elementEarnedValueValidator } from "@carbon/ee/project-control";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,

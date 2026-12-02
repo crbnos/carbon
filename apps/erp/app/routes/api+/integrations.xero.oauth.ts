@@ -15,7 +15,7 @@ import {
 } from "@carbon/ee/accounting";
 import { xeroOnInstall } from "@carbon/ee/xero/hooks.server";
 import { getLogger } from "@carbon/logger";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {

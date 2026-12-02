@@ -10,7 +10,7 @@ import type { ActionFunctionArgs } from "react-router";
 import {
   insertManualInventoryAdjustment,
   inventoryAdjustmentValidator
-} from "~/services/inventory.service";
+} from "#/services/inventory.service";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

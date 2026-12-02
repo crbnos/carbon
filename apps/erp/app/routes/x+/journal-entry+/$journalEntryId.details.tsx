@@ -5,7 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { toDisplayCredit, toDisplayDebit } from "@carbon/utils";
+import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import type { ActionFunctionArgs } from "react-router";
 import { useParams } from "react-router";
 import { z } from "zod";

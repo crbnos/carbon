@@ -5,7 +5,7 @@
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
-import { redirect, redirectExternal } from "@carbon/utils";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";

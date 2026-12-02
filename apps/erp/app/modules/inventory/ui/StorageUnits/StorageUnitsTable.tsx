@@ -23,7 +23,7 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { CellContext, ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -46,6 +46,10 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { useStorageTypes } from "~/components/Form/StorageTypes";
 import { IndeterminateCheckbox } from "~/components/Table/components";
+import {
+  clickSelects,
+  useRangeAnchor
+} from "~/components/Table/rangeSelection";
 import { usePermissions, usePrinting, useUrlParams } from "~/hooks";
 import { path } from "~/utils/path";
 
@@ -142,6 +146,7 @@ const StorageUnitsTable = memo(
     );
     const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const { rangeTo, clearAnchor } = useRangeAnchor();
 
     // Reset tree state only when the loader payload MEANINGFULLY changes
     // (location switch, search, pagination). Keying on object identity would
@@ -169,6 +174,7 @@ const StorageUnitsTable = memo(
         setExpandedIds(new Set(initialExpanded));
         setLoadingIds(new Set());
         setSelectedIds(new Set());
+        clearAnchor();
         return;
       }
       if (prevData.current === data) return;
@@ -214,7 +220,13 @@ const StorageUnitsTable = memo(
       return () => {
         stale = true;
       };
-    }, [dataSignature, data, initialChildrenCache, initialExpanded]);
+    }, [
+      dataSignature,
+      data,
+      initialChildrenCache,
+      initialExpanded,
+      clearAnchor
+    ]);
 
     const collectDescendantIds = useCallback((id: string): string[] => {
       const cache = childrenCacheRef.current;
@@ -274,7 +286,7 @@ const StorageUnitsTable = memo(
       (id: string) => {
         setSelectedIds((prev) => {
           const next = new Set(prev);
-          const isSelecting = !next.has(id);
+          const isSelecting = clickSelects([id], (rowId) => prev.has(rowId));
           if (isSelecting) {
             next.add(id);
             for (const descId of collectDescendantIds(id)) next.add(descId);
@@ -318,7 +330,37 @@ const StorageUnitsTable = memo(
           visible.length > 0 && visible.every((id) => prev.has(id));
         return everyVisibleSelected ? new Set() : new Set(visible);
       });
-    }, [displayRows]);
+      clearAnchor();
+    }, [displayRows, clearAnchor]);
+
+    // Shift-click sets every visible row from the anchor to this one (and their
+    // loaded descendants) the way a click on this row would, as the shared Table does.
+    const selectRow = useCallback(
+      (id: string, shiftKey: boolean) => {
+        const range = rangeTo(
+          displayRows.map((r) => r.id),
+          id,
+          shiftKey
+        );
+        if (!range) {
+          toggleSelected(id);
+          return;
+        }
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          // A partly selected parent reports "uncheck"; select it as its own click does.
+          const select = clickSelects([id], (rowId) => prev.has(rowId));
+          for (const rangeId of range) {
+            for (const rowId of [rangeId, ...collectDescendantIds(rangeId)]) {
+              if (select) next.add(rowId);
+              else next.delete(rowId);
+            }
+          }
+          return next;
+        });
+      },
+      [displayRows, collectDescendantIds, toggleSelected, rangeTo]
+    );
 
     const columns = useMemo<ColumnDef<StorageUnit>[]>(() => {
       const renderStorageTypes = (ids: string[]) => (
@@ -428,7 +470,7 @@ const StorageUnitsTable = memo(
               <IndeterminateCheckbox
                 checked={isChecked}
                 indeterminate={isIndeterminate}
-                onChange={() => toggleSelected(id)}
+                onChange={(_checked, shiftKey) => selectRow(id, shiftKey)}
               />
             );
           }
@@ -544,7 +586,7 @@ const StorageUnitsTable = memo(
       allSelected,
       someSelected,
       toggleAllSelected,
-      toggleSelected,
+      selectRow,
       collectDescendantIds
     ]);
 

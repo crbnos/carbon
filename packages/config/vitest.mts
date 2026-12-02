@@ -11,6 +11,20 @@ export default defineConfig({
     passWithNoTests: true,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     exclude: ["node_modules", "dist", "test/__fixtures__", ".turbo"],
+    // Importing @carbon/kv or the auth package's Supabase client reads these.
+    // With them set, a test imports the real modules instead of mocking them;
+    // none of the hosts answers, so nothing a test forgot to stub gets out.
+    env: {
+      SUPABASE_URL: "http://127.0.0.1:9",
+      SUPABASE_API_URL: "http://127.0.0.1:9",
+      SUPABASE_ANON_KEY: "test",
+      SUPABASE_SERVICE_ROLE_KEY: "test",
+      SESSION_SECRET: "test",
+      REDIS_URL: "redis://stub.invalid",
+      INNGEST_EVENT_KEY: "test",
+      INNGEST_SIGNING_KEY: "test",
+      INNGEST_EVENT_API_BASE_URL: "http://127.0.0.1:9",
+    },
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],

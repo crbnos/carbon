@@ -8,7 +8,8 @@ import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
-import { redirect, WBS_TEMPLATES } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { WBS_TEMPLATES } from "@carbon/utils/wbs-templates";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {

@@ -12,13 +12,8 @@ import {
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import {
-  describeCause,
-  type FailureReason,
-  NO_ORIGIN,
-  originOf,
-  type RequestOrigin
-} from "@carbon/utils";
+import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
+import { NO_ORIGIN, originOf, type RequestOrigin } from "@carbon/utils/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
@@ -66,7 +61,7 @@ export class CarbonError<
   C extends ErrorCategory = ErrorCategory
 > extends Error {
   readonly category: C;
-  readonly cause?: unknown;
+  override readonly cause?: unknown;
   readonly title?: string;
   readonly reason?: FailureReason;
 

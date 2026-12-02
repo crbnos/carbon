@@ -15,8 +15,10 @@ import {
   Switch,
   VStack
 } from "@carbon/react";
-import { forwardRef, useEffect } from "react";
-import { useControlField, useField } from "../hooks";
+import { getTestId } from "@carbon/testing";
+import { forwardRef } from "react";
+import { useField } from "../hooks";
+import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 
 type FormBooleanProps = {
@@ -61,19 +63,21 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
     const formState = useFormStateContext();
     const isDisabled =
       formState.isDisabled || formState.isReadOnly || isDisabledProp;
-    const [value, setValue] = useControlField<boolean>(name);
+    const [value, setValue] = useControlFieldWithValue<boolean>(
+      name,
+      controlledValue
+    );
     // A switch shown with only a description (a day of the week) is named by it.
     const accessibleName =
       label ?? (typeof description === "string" ? description : undefined);
 
-    useEffect(() => {
-      if (controlledValue !== null && controlledValue !== undefined)
-        setValue(controlledValue);
-    }, [controlledValue, setValue]);
-
     if (bordered) {
       return (
-        <FormControl isInvalid={!!error} className={className}>
+        <FormControl
+          data-testid={getTestId("field", name)}
+          isInvalid={!!error}
+          className={className}
+        >
           <HStack className="justify-between items-center gap-4 border border-border rounded-lg p-4">
             <VStack spacing={1}>
               {label && (
@@ -112,7 +116,11 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
     }
 
     return (
-      <FormControl isInvalid={!!error} className={cn("pt-2", className)}>
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        className={cn("pt-2", className)}
+      >
         {label && (
           <FormLabel
             htmlFor={name}

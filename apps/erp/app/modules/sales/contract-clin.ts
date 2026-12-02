@@ -10,7 +10,8 @@
 // Used by `createProjectBillingInvoices` (sales.service.ts).
 
 import { round } from "@carbon/database/precision";
-import { allocateToAcrns, moneyFormatOptions } from "@carbon/utils";
+import { allocateToAcrns } from "@carbon/utils/contract-funding";
+import { moneyFormatOptions } from "@carbon/utils/format";
 
 /** One ACRN of a contract line: what it funds and what it has billed. */
 export type AcrnPosition = {

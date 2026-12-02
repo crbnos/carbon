@@ -22,7 +22,9 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import { getFileSizeLimit, INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { getFileSizeLimit } from "@carbon/utils/const";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -244,6 +246,7 @@ const PartForm = ({
           <ValidatedForm
             action={isEditing ? undefined : path.to.newPart}
             method="post"
+            data-testid={getTestId("form", "part")}
             validator={partValidator}
             defaultValues={initialValues}
             fetcher={fetcher}
@@ -297,7 +300,7 @@ const PartForm = ({
                     }
                     value={id}
                     onChange={onIdChange}
-                    isDisabled={loading}
+                    isReadOnly={loading}
                     isUppercase={!allowLowercaseItemIds}
                     autoFocus
                   />

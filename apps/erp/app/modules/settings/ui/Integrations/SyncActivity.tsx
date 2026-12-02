@@ -44,10 +44,16 @@ import {
   LuTriangleAlert
 } from "react-icons/lu";
 import { Link } from "react-router";
+import Money from "~/components/Money";
 import { InfiniteStatus } from "~/components/Table/components/InfiniteStatus";
 import { useInfiniteRows } from "~/components/Table/useInfiniteRows";
 import { useInfiniteScroll } from "~/components/Table/useInfiniteScroll";
-import { useDateFormatter, usePermissions, useUrlParams } from "~/hooks";
+import {
+  useBaseCurrency,
+  useDateFormatter,
+  usePermissions,
+  useUrlParams
+} from "~/hooks";
 import type { KeysetSort } from "~/utils/cursor";
 import { path } from "~/utils/path";
 
@@ -683,11 +689,6 @@ export function SyncActivity({
   );
 }
 
-const driftAmountFormatter = new Intl.NumberFormat(undefined, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-});
-
 /**
  * Warning banner + compact drift table for the latest weekly
  * reconciliation. Rendered above the operations table only when the stored
@@ -760,6 +761,8 @@ function ReconciliationDrift({
   lastReconciliation?: SyncReconciliationReport | null;
 }) {
   const { formatDateTime } = useDateFormatter();
+  // Journals post in the base currency, and so do the provider's totals.
+  const baseCurrency = useBaseCurrency();
 
   const drift = lastReconciliation?.drift ?? [];
   if (!lastReconciliation || drift.length === 0) return null;
@@ -830,10 +833,12 @@ function ReconciliationDrift({
                       </span>
                     </div>
                   </Td>
-                  <Td className="px-4 text-right text-sm tabular-nums">
-                    {entry.amount != null
-                      ? driftAmountFormatter.format(entry.amount)
-                      : "–"}
+                  <Td className="px-4 text-right text-sm">
+                    {entry.amount != null ? (
+                      <Money value={entry.amount} currency={baseCurrency} />
+                    ) : (
+                      "–"
+                    )}
                   </Td>
                   <Td className="px-4 text-right text-sm text-muted-foreground">
                     –
@@ -847,11 +852,14 @@ function ReconciliationDrift({
                     </Status>
                   </Td>
                   <Td className="px-4 text-sm">{entry.month}</Td>
-                  <Td className="px-4 text-right text-sm tabular-nums">
-                    {driftAmountFormatter.format(entry.carbonTotal)}
+                  <Td className="px-4 text-right text-sm">
+                    <Money value={entry.carbonTotal} currency={baseCurrency} />
                   </Td>
-                  <Td className="px-4 text-right text-sm tabular-nums">
-                    {driftAmountFormatter.format(entry.providerTotal)}
+                  <Td className="px-4 text-right text-sm">
+                    <Money
+                      value={entry.providerTotal}
+                      currency={baseCurrency}
+                    />
                   </Td>
                 </Tr>
               )

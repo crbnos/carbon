@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
   Card,
@@ -20,14 +21,13 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import type { TaxPair } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import type { TaxPair } from "@carbon/utils/tax";
 import {
-  INPUT_FORMAT,
-  round,
   taxableBase,
   taxPairFromAmount,
   taxPairFromPercent
-} from "@carbon/utils";
+} from "@carbon/utils/tax";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router";
@@ -39,9 +39,9 @@ import {
 } from "~/components/Form/RecoverableTax";
 import { useTaxCodes } from "~/components/Form/TaxCode";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePermissions,
   useRouteData,
   useUser
@@ -113,15 +113,6 @@ const SupplierQuoteLinePricing = ({
   const configuredDecimals = useCurrencyDecimals(quoteCurrency);
   const currencyDecimals =
     routeData?.presentationCurrency?.decimalPlaces ?? configuredDecimals;
-
-  const formatter = useCurrencyFormatter();
-  // The inventory-unit price (unitPrice / conversionFactor) is a RATE, not a
-  // settlement amount — `formatter` above is also used for an extended total
-  // (unitPrice*qty + shipping + tax), so it can't just take rate:true.
-  const inventoryPriceFormatter = useCurrencyFormatter({ rate: true });
-  const presentationCurrencyFormatter = useCurrencyFormatter({
-    currency: quoteCurrency
-  });
 
   /** One writer for every price-break field. The optimistic patch, the
    *  insert-or-update branch and the rollback are identical whichever field
@@ -408,9 +399,11 @@ const SupplierQuoteLinePricing = ({
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
                       <span>
-                        {inventoryPriceFormatter.format(
-                          price / (line.conversionFactor ?? 1)
-                        )}
+                        <Money
+                          value={price / (line.conversionFactor ?? 1)}
+                          currency={baseCurrency}
+                          rate
+                        />
                       </span>
                     </VStack>
                   </Td>
@@ -568,7 +561,9 @@ const SupplierQuoteLinePricing = ({
                 return (
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
-                      <span>{presentationCurrencyFormatter.format(price)}</span>
+                      <span>
+                        <Money value={price} currency={quoteCurrency} />
+                      </span>
                     </VStack>
                   </Td>
                 );
@@ -619,7 +614,9 @@ const SupplierQuoteLinePricing = ({
                     return (
                       <Td key={index} className="group-hover:bg-muted/50">
                         <VStack spacing={0}>
-                          <span>{formatter.format(price)}</span>
+                          <span>
+                            <Money value={price} currency={baseCurrency} />
+                          </span>
                         </VStack>
                       </Td>
                     );

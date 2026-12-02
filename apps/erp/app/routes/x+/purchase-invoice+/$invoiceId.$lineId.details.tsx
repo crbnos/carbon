@@ -8,7 +8,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { type JSONContent, RecordOutlet } from "@carbon/react";
-import { getItemReadableId, redirect } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import {
   type ActionFunctionArgs,

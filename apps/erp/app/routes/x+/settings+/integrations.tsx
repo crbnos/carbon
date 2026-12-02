@@ -12,7 +12,7 @@ import {
 } from "@carbon/ee";
 import { hasIntegrationEarlyAccess } from "@carbon/ee/plan.server";
 import { RecordOutlet, toast } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import type { LoaderFunctionArgs } from "react-router";

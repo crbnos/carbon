@@ -12,6 +12,7 @@ import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { anyOf, type PageId, writersOf } from "@carbon/database/access";
 import * as materialRequests from "@carbon/database/material-request";
+import { EPSILON, round } from "@carbon/database/precision";
 import { syncReceiptBatchQuantities } from "@carbon/database/receipt-batch-numbers";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
 import {
@@ -24,16 +25,11 @@ import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { runLocationSchedule } from "@carbon/planning";
-import {
-  datetime,
-  EPSILON,
-  getErrorMessage,
-  getOverReceiptViolations,
-  isUniqueViolation,
-  requireAffected,
-  round,
-  type Violation
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import { getOverReceiptViolations } from "@carbon/utils/receiving";
+import { requireAffected } from "@carbon/utils/require-affected";
+import type { Violation } from "@carbon/utils/rules";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { getItemReplenishment, itemRule } from "~/modules/items/items.service";
@@ -4653,6 +4649,7 @@ export const scanKanban = defineServiceFn({
       if (!purchaseOrderId) {
         const created = await insertPurchaseOrder(client, {
           supplierId: card.supplierId!,
+          defaultSupplierParty: true,
           status: "Draft",
           purchaseOrderType: "Purchase",
           companyId,

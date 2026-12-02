@@ -18,8 +18,8 @@ there too. `project-charges.ts` (plain, server-only) is the purchase invoice's p
 their receipt already charged to a project (the invoice then writes only the price
 variance).
 
-`invoicing.reports.ts` holds pure report helpers (`previousPeriod`, `aggregateSpend`,
-`agingCsvTable`, `daysPastDue`); the aging CSV and Excel routes use its export helper.
+`invoicing.reports.ts` holds pure report helpers (`agingCsvTable`,
+`daysPastDue`); the aging CSV and Excel routes use its export helper.
 `ui/SalesInvoice/` has no `index.ts` and is NOT
 in `ui/index.ts`; `x+/sales-invoice+/` deep-imports it. Every other `ui/` folder (`Charge`,
 `Dashboard`, `Memo`, `Payment`, `PurchaseInvoice`, `Reimbursement`, `Workbench`) is barrel-exported.
@@ -353,6 +353,13 @@ tagged `@mcp` (all below except the two `*LinePostedAccount` reads) as `invoicin
 
 How they behave:
 
+- On a backdated `postSalesInvoice` or `postPurchaseInvoice`, `backdatedIssueDate` uses
+  the stored `dateIssued` as the tax point, falling back to `postingDate` if missing or
+  later. The invoice keeps its supplied due date. Backdated lines cannot move stock,
+  change fixed assets, bill an order line, lease, rental, service job, project or customer
+  contract, or defer revenue. A backdated `postMemo` keeps `memoDate` and cannot credit
+  a return order, rental or customer contract. Posting an already-posted memo on a
+  different date returns 409.
 - `postSalesInvoice` runs, in order: the party-contact gate, the sales-rule gate (blocked
   returns `{ violations, ruleNames }` as data, which the route returns to
   `useRuleViolations`), the Stripe customer preflight, the Draft→Pending claim, then

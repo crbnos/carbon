@@ -16,6 +16,7 @@ import {
   useDebounce,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGooglePlaces } from "~/hooks/useGooglePlaces";
@@ -157,7 +158,10 @@ const AddressAutocomplete = ({
   );
 
   const addressAutocompleteField = (
-    <FormControl isInvalid={!!error}>
+    <FormControl
+      data-testid={getTestId("field", address1Field)}
+      isInvalid={!!error}
+    >
       <FormLabel htmlFor={address1Field} isOptional={isAddressLine1Optional}>
         <Trans>Address Line 1</Trans>
       </FormLabel>

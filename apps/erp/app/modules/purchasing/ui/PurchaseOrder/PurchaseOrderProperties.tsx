@@ -18,7 +18,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import {

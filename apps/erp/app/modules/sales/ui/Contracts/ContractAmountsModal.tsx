@@ -14,7 +14,8 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, monthStart } from "@carbon/utils";
+import { monthStart } from "@carbon/utils/contract-revenue";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";

@@ -21,6 +21,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
@@ -198,7 +199,7 @@ const CustomerContact = ({
   }, [value, customerContactFetcher.data?.data]);
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <FormLabel htmlFor={name} isOptional={isCustomerContactOptional}>
         <LabelWithHelp termId="create-customer-account-contact">
           <Trans>Customer Contact</Trans>

@@ -7,7 +7,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { findStorageObjectBuckets } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, TEMP_STAGING_BUCKET } from "@carbon/files";
 import type { LoaderFunctionArgs } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
+import { getDatabaseClient } from "#/services/database.server";
 
 // Resolves a model's optimised / preview artifact storage paths for the
 // progressive ModelPreview (parity with the ERP api+/model.artifacts route).

@@ -2,6 +2,11 @@
 paths:
   - "apps/mes/app/components/JobOperation/**"
   - "apps/mes/app/routes/x+/operation.$operationId.tsx"
+  - "apps/mes/app/routes/x+/assembly.$operationId.tsx"
+  - "apps/mes/app/routes/x+/inspection.$operationId.tsx"
+  - "apps/mes/app/components/AssemblyView.tsx"
+  - "apps/mes/app/components/Inspection/InspectionView.tsx"
+  - "apps/mes/app/components/MaintenanceBlockWarning.tsx"
   - "apps/mes/app/routes/x+/batch.$batchId.tsx"
   - "packages/react/src/hooks/useKeyboardWedge.ts"
   - "apps/mes/app/routes/x+/traveler.*"
@@ -12,7 +17,11 @@ paths:
   - "apps/mes/app/services/work-unit.server.ts"
   - "apps/mes/app/services/unit-hold.server.ts"
   - "apps/mes/app/utils/unitHold.ts"
+  - "apps/mes/app/utils/eventTime.ts"
+  - "apps/mes/app/hooks/useEventTotals.ts"
   - "apps/mes/app/services/kanban-scan.server.ts"
+  - "apps/mes/app/services/production-event.server.ts"
+  - "packages/lib/src/production/**"
 ---
 
 # MES Job Operation UI
@@ -103,7 +112,8 @@ redirects kinds it does not serve (no loops).
 ## Ability gate
 
 When the operation's process has `requiresAbility` on and the operator has no
-current `employeeAbility` row, `getAbilityShortfall` (`operations.service.ts`)
+current `employeeAbility` row, `getAbilityShortfall` (`@carbon/lib/production/ability`,
+re-exported by `operations.service.ts`)
 returns what is missing: the process's `abilityPolicy`, the process name, the
 expiry date and an Active training whose `grantsAbilityId` is the ability. It
 fails open on any read error. The operation, assembly and inspection loaders
@@ -127,6 +137,92 @@ banner.
 before the page hydrates) back to the referrer with the flash, so the operator never
 lands on the bare resource route.
 
+## Timer Start and End: one body for the MES and the API
+
+`productionEventAction` (`services/production-event.server.ts`, behind
+`event.tsx`) parses the form and flashes the result. The checks and the writes
+are `startOperationTimer` / `endOperationTimer` in
+`packages/lib/src/production/timer.ts` (`@carbon/lib/production/timer`), which
+the ERP's `production_startOperationTimer` / `production_endOperationTimer`
+run too (see the production module's `AGENTS.md`). The MES calls them in
+process; no MES→ERP call. They take clients and plain input and return
+`{ ok: true, … }` or a `TimerRefusal` (`category`, `message`); they never read
+a request or write a flash. The caller passes `postEnded` (the MES:
+`postEndedProductionEvents`) and `numberUnit` (`numberUnitOnFirstTouch`,
+`@carbon/lib/production/serial-numbering`).
+
+`packages/lib/src/production/` by concern:
+
+| Module | Holds |
+|---|---|
+| `timer.ts` | `startOperationTimer`, `endOperationTimer`, `TimerDeps`, `TimerRefusal` |
+| `event-writes.ts` | `startProductionEvent`, `startMachineProductionEvent`, `endProductionEvent`, `endMachineProductionEvent`, `notFoundResponse` |
+| `floor.ts` | `floorRule` (on statuses already read; a batched operation whose batch status is missing is refused, "could not be checked"), `floorRuleRefusal`, `floorCheck` (the same, plus the batch status it read), `workCenterRefusal`, `maintenanceBlock`, `maintenanceRefusal` |
+| `ability.ts` | `getAbilityShortfall`, `abilityBlockRefusal` |
+| `serial-numbering.ts` | `numberUnitOnFirstTouch` |
+
+Start, in order: the operation read; the timer's work center is the one
+sent, else the operation's. Then the Machine permission (`production.jobs`
+Create) for a Machine press, Outside Processing, then four independent reads
+in one `Promise.all`, refused in this order: the floor rule
+(`floorCheck`), the work center (`workCenterRefusal`: the operation's
+own, or one whose `workCenterProcess` runs the operation's process, so an API
+caller cannot press another machine and end its time), the maintenance block
+(`maintenanceBlock`), the ability block. Then `resolveWorkUnit` (`optional`);
+a Start on a unit needs `production.jobs` Create too, because its write skips
+RLS. Then `exclusive`: ONE update, as the service role (ending an event needs Edit),
+ends the caller's other open types on the operation (scoped by operation,
+employee, company, `endTime IS NULL`) and posts them; it is not in the Start's transaction, because a Start with no unit
+inserts through the caller's PostgREST client. Then the write: a Start on a
+unit inserts the event, its `trackedActivity` and the output in ONE Kysely
+transaction (`deps.db`, as the Machine press does), so a failed activity
+leaves no event; a Start with no unit is one PostgREST insert. The event
+insert's rule (`sync_set_job_operation_in_progress`) sets the operation, and
+its job when Ready, In Progress. A batch member can start while its job is
+Draft or Planned (the batch is released); after the Start commits the service
+role sets that job In Progress (`markUnreleasedJobInProgress`), since a caller
+with Create but not Edit would update nothing through RLS. When an exclusive
+Start ended the operator's other timers and then fails, they stay ended and
+the refusal says so. The event is tagged with the operation's own
+`jobOperationBatchId` when `floorCheck` read its batch as `Active` or
+`Completing`, whoever starts it (the MES, the API, or the kanban Start,
+`startOperationByScan`, which applies the same rule to its own `floorCheck`);
+a `Completed` batch's member, or an unbatched one, starts untagged. The caller
+sends no batch id.
+End is never gated by the floor rule. A Setup or Labor event ends only for
+the operator it belongs to (`employeeId`; "This timer belongs to another
+operator", `forbidden`), so neither the MES nor the API ends a colleague's
+labor. A Machine event ends for anyone: machine time is the machine's.
+
+**The screens agree with Start.** The operation, assembly and inspection
+loaders apply the same floor rule and redirect with its text: the operation
+loader runs `floorRule` on the job and batch it already read, the assembly
+and inspection loaders `floorRuleRefusal`. A work center under a maintenance
+block disables Start on all three (the timer buttons' `startDisabled`) and
+shows `MaintenanceBlockWarning` ("Down for maintenance · <dispatch>"); the
+assembly and inspection views skip their automatic starts (`AutoTimer`, and
+the assembly view's Labor start on the first recorded step). Pausing a
+running timer stays enabled. `AutoTimer` stays mounted whatever the blocks and
+decides once, when the view opens (the views are keyed by operation id): a
+block that clears later never starts a timer. It also skips while the
+operator is already clocked in (`clockedInEvent`, `#/utils/eventTime`: any
+open event of their own, Machine included, or the open event of the type it
+starts); a colleague's clock does not stop it. The assembly view's auto-end on the last
+recorded step ends only the operator's own Labor (`ownOpenEvent`). The inspection loader reads
+`maintenanceBlock` for the operation's work center; the operation and
+assembly loaders read the work center once (`getWorkCenter`, the same view)
+and take the block, the work center name and the Maintenance button from it.
+All three follow `maintenanceDispatch` on the operation's work center
+(`operationMaintenanceRealtime`, `#/utils/handle`), so a dispatch that starts
+or ends turns Start off or on without a reload.
+
+The ability gate and the unit reads are in `@carbon/lib`;
+`services/operations.service.ts` re-exports the ability gate, so MES routes
+import it where they did. The kanban Start imports the timer writes from
+`@carbon/lib/production/event-writes`. `isSerialEntityIncompleteForOperation` is
+imported from `@carbon/lib/production/shop-floor` directly: a re-export in a
+MES service would count as a server pick in `mes-unit-write-resolves-unit`.
+
 ## Quality hold
 
 With `companySettings.holdUnitsWithOpenIssues` on (Settings → Quality, default
@@ -135,8 +231,9 @@ in `nonConformanceTrackedEntity`. The hold follows the issue and its per-serial 
 is the one on the operator's screen. Spec:
 `.ai/specs/implemented/2026-11-23-unit-quality-hold.md`.
 
-- **One reader:** `readUnitHolds` (`services/unit-hold.server.ts`) returns
-  `UnitHolds` (`~/utils/unitHold`): the blocking issues and dispositions per unit, oldest first. With
+- **One reader:** `readUnitHolds` (`services/unit-hold.server.ts`, a re-export
+  of `@carbon/lib/production/unit-hold-read`) returns
+  `UnitHolds` (`#/utils/unitHold`, a re-export of `@carbon/lib/production/unit-hold`): the blocking issues and dispositions per unit, oldest first. With
   the setting off it reads the settings row and nothing else.
 - **The server:** `resolveWorkUnit` reads the holds of the units still to do
   (not in `member` mode, never for a lot) and `decideWorkUnit` treats a unit on
@@ -180,10 +277,14 @@ is the one on the operator's screen. Spec:
 floor-visible iff — in a batch → the batch is Released (`Active`/`Completing`),
 even when its job is Draft/Planned; in no batch → its job is in
 `activeJobStatuses` (the pre-batching rule). The operation loader
-(`operation.$operationId.tsx`) redirects with a flash for a `Planned`-batch
+(`operation.$operationId.tsx`, `floorRule`) and the assembly and inspection
+loaders (`floorRuleRefusal`) redirect with a flash for a `Planned`-batch
 member ("part of a batch that has not been released") and for an unbatched op
-on an unreleased job; `start.$operationId.tsx` runs the same two checks BEFORE
-its timer-reopen update. `end.$operationId.tsx` is deliberately ungated —
+on an unreleased job. The kanban Start (`start.$operationId.tsx`,
+`startOperationByScan`) runs `floorCheck` before it touches a timer (its
+timer re-open update still runs before its maintenance, ability and rule
+checks), and the timer Start (`event.tsx`, the API) runs `floorCheck` too
+(`@carbon/lib/production/floor`). `end.$operationId.tsx` is deliberately ungated —
 closing a timer is never blocked. `getOpenJobs` widens with Released-batch
 member jobs via a two-step `.or(status.in…, id.in…)` (quoted statuses — "In
 Progress" has a space). List visibility alone was the leak: nothing else gated
@@ -192,9 +293,9 @@ a direct operation URL.
 **Outside Processing never runs on the floor.** Subcontracted work runs at the
 supplier: `get_active_job_operations_by_location` filters it by type (not by a
 null `workCenterId`, which a stale value defeats), and the operation loader, the
-`start.$operationId.tsx` loader (before its timer re-open) and `event.tsx`'s
-Start branch all refuse it with `OUTSIDE_PROCESSING_REFUSAL`
-(`utils/operationView.ts`). `resolveOperationView` still maps it to the Operation
+`start.$operationId.tsx` loader (before its timer re-open) and the timer Start
+(`startOperationTimer`) all refuse it with `OUTSIDE_PROCESSING_REFUSAL`
+(`@carbon/lib/production/shop-floor`, re-exported by `utils/operationView.ts`). `resolveOperationView` still maps it to the Operation
 view so the resolver stays total; the refusal is the routes' job.
 
 
@@ -218,7 +319,7 @@ single job: Details (`BatchOverview view="details"`: stats, a load list only whe
 kept apart (the jobs make different items, or each job gets its own output lot)
 — each job's quantity to run with due date/customer and a total — materials grouped "To pick" / "Used automatically at completion",
 and files) and Instructions
-(`view="instructions"`: the batch's steps and process parameters); Chat is
+(`view="instructions"`: the batch's steps and process parameters); Notes is
 disabled on the batch because notes (`jobOperationNote`) belong to one job
 operation. The job scope
 opens with a banner saying the job runs in the batch — timer and completion are
@@ -248,8 +349,8 @@ In batch mode `JobOperation` derives `isBatched = !!batch`,
 `isCompleting = batch.status === "Completing"`, and:
 - **Shared timer** — `useOperation({ batchId })` subscribes the `productionEvent`
   realtime filter to `jobOperationBatchId=eq.<id>` (all members' timers), and
-  `StartStopButton` renders `<Hidden name="jobOperationBatchId">` so the event is
-  tagged. `event.tsx`'s End branch **skips `post-production-event`** for a
+  every Start (the shared Start and the kanban Start) tags the event with the
+  operation's batch (see "Timer Start and End"). `event.tsx`'s End branch **skips `post-production-event`** for a
   batch-tagged event — cost posts once at batch completion when the aggregate
   events are sliced per member. A timer started on any member is the same shared
   timer on every member's page.
@@ -330,17 +431,17 @@ Enter or Tab ends after 700 ms of quiet. Ending sooner acted on the first half
 of a paused URL, which is itself a valid link.
 
 - The MES layout opens MES/ERP links. A kanban Create, Start or Link label
-  (`kanbanScanPath`, `~/utils/kanban`) opens its path on this deployment's
+  (`kanbanScanPath`, `#/utils/kanban`) opens its path on this deployment's
   `ERP_URL`, whatever origin it was printed from; matching the whole origin
   sent a label printed from another address to the traveler lookup ("Nothing on
   this page uses that barcode"). On an operation or assembly page
   (`/x/operation/`, `/x/assembly/`) it leaves a traveler link to the page's own
   `useTravelerScan` (see Traveler scan below). `JobOperation` and `AssemblyView`
-  complete the kanban (`isKanbanCompleteScan`, `~/utils/kanban`). That check
+  complete the kanban (`isKanbanCompleteScan`, `#/utils/kanban`). That check
   compares the label's PATH, because a label holds the origin it was printed
   from. It accepts the completed barcode override and the printed label.
 - An ERP item link (`/x/part/<id>`, also material, tool, consumable;
-  `parseItemCode`, `~/utils/itemScan`) scanned on the operation page is issued
+  `parseItemCode`, `#/utils/itemScan`) scanned on the operation page is issued
   to the job, and the operator stays on the page (`useItemScan` →
   `x+/issue-scan.tsx` → `issueScannedItem`, `services/issue.server.ts`). The
   server decides (`planItemScanIssue`, tested). A part or tool is counted: ONE
@@ -356,7 +457,7 @@ of a paused URL, which is itself a valid link.
   suggests at the job's location. The action returns numbers (`quantity`,
   `issued`, `required` over every line of the item a scan can fill,
   `itemScanTotals`), and the hook words the toast with `formatQuantity`.
-- **The scan queue** (`useItemScan`, `~/utils/itemScanQueue`, tested). No scan
+- **The scan queue** (`useItemScan`, `#/utils/itemScanQueue`, tested). No scan
   may be lost, so a scan made while an issue is in flight waits; scans of one
   item for one unit are sent together as `pieces`, into that unit. A loading toast shows how many wait.
   The wedge callback returns no promise and sets `whilePending`
@@ -377,7 +478,7 @@ of a paused URL, which is itself a valid link.
   after EVERY action on the page, and acting on each reload reopened the last
   scanned unit's traveler page after each issue.
 - A kanban Complete scan on a serial part completes the unit the operator
-  holds: `kanbanCompleteTarget` (`~/utils/kanban`, tested) sends the held unit
+  holds: `kanbanCompleteTarget` (`#/utils/kanban`, tested) sends the held unit
   (`useWorkUnit`) to `end.$operationId` when it is still open here. With none,
   the first operation lets the route take the next unit in order; a later
   operation asks for the unit instead. The route decides the same way with
@@ -404,7 +505,7 @@ of a paused URL, which is itself a valid link.
   A scan no handler takes stays in the field.
 - A scan outside a field that no handler takes is kept from the page, and
   the layout's `onUnrecognized` handles it. A traveler link
-  (`parseTravelerCode`, `~/utils/traveler`) opens `path.to.traveler(id)`. Any
+  (`parseTravelerCode`, `#/utils/traveler`) opens `path.to.traveler(id)`. Any
   other code goes to `x+/traveler.resolve.tsx`. It finds a unit by id, then by
   `readableId` (`findTrackedEntityByCode`). So the raw id on an old label still
   opens its traveler. A code that matches 2 units, or none, shows a toast.
@@ -420,8 +521,10 @@ of a paused URL, which is itself a valid link.
 The rule: on a later operation of a serial part, every write names a unit
 the operator picked or scanned. It has two owners, one on each side.
 
-**The server: `resolveWorkUnit`** (`services/work-unit.server.ts`, tested by
-value and over an in-memory client). It reads, company-scoped and in one
+**The server: `resolveWorkUnit`** (`packages/lib/src/production/work-unit-resolve.ts`,
+re-exported by `services/work-unit.server.ts`, which MES code imports; tested by
+value and over an in-memory client in the MES). It lives in `@carbon/lib` because the ERP's
+timer Start runs it too. It reads, company-scoped and in one
 query with embeds, whether the operation's make method is serial and whether
 the operation is the first of its make method (no dependency on an operation
 of the same make method; a failed read refuses). It reads the units with their
@@ -446,7 +549,7 @@ whole axis.
 | `complete.tsx` (`completeOperationQuantity`), `scrap.tsx` (`scrapOperationQuantity`), `rework.tsx`, `issue-tracked-entity.tsx`, `issueScannedItem` (item scan) | `require` |
 | `record.tsx` (`recordStep`): the server keys the record by the unit's axis index, not the client's `index`. A request with no `trackedEntityId` (an older page) names the unit at its `index` on a first operation only (`legacyUnitIndex`) | `require` |
 | `start.$operationId`, `end.$operationId` (kanban scans) | `advance` |
-| `event.tsx` Start (`productionEventAction`, `services/production-event.server.ts`): a timer names a unit only when one is held open; when the server drops the named unit, the toast says the timer runs on the next open unit or on none. Not serial, the id passes through as `lotId` | `optional` |
+| `event.tsx` Start and the API's `production_startOperationTimer` (`startOperationTimer`, `@carbon/lib/production/timer`): a timer names a unit only when one is held open; when the server drops the named unit, the toast says the timer runs on the next open unit or on none. Not serial, the id passes through as `lotId` | `optional` |
 | `steps.complete-all.tsx` (`completeAllSteps`, `step-record.server.ts`): the manager override (Production delete permission) records every step left for the held unit, keyed by its axis index like `record.tsx` | `require` |
 | `quality-issue.new.tsx`, `trigger-correction.tsx`, `entity+/…scrap.tsx` (with `?operationId`) | `member` |
 | `unconsume.tsx` (`unconsumeFromUnit`, `issue.server.ts`): the parent, at the material's operation; then `childrenConsumedInto` (one read) refuses parts whose newest Consume did not output that parent | `member` |
@@ -461,7 +564,7 @@ calling the resolver or being listed; its test lists every unit writer, so a
 new one has to be reviewed.
 
 **The screen: `useWorkUnit`** (`JobOperation/hooks/useWorkUnit.ts`) over the
-pure `serialUnitSelection` and `workUnitReducer` (`~/utils/workUnit`, tested),
+pure `serialUnitSelection` and `workUnitReducer` (`#/utils/workUnit`, tested),
 the same for `JobOperation` and `AssemblyView`.
 
 - **The units** are `operationUnits`. Completed serials consume operation capacity.
@@ -496,7 +599,7 @@ the same for `JobOperation` and `AssemblyView`.
   stays disabled while the held unit is done here. Paging to a unit in
   `AssemblyView` picks it.
 - On a later serial operation with no unit on screen, neither view shows any
-  unit's records (`shownRecordIndex`, `~/utils/workUnit`): steps read "not
+  unit's records (`shownRecordIndex`, `#/utils/workUnit`): steps read "not
   recorded", the steps bar shows none, and the unit counter reads "No unit
   selected".
 - A finished unit looked back at still takes the `member` writes, which name
@@ -517,7 +620,7 @@ the same for `JobOperation` and `AssemblyView`.
   (each queue entry keeps it). When the held unit changes, the scans waiting
   for the old one are dropped with the "not issued" toast. The Issue dialog
   opens only on the unit the scan was made for, never while no unit is held
-  (`keepScansForUnit`, `canChooseInDialog`, `~/utils/itemScanQueue`, tested).
+  (`keepScansForUnit`, `canChooseInDialog`, `#/utils/itemScanQueue`, tested).
 - **Inspection view.** A lot decides its units through Reject / Partial, which
   name each one. Its action-sheet Scrap and Quality Issue name a serial unit
   only when one is left open; Scrap is disabled for a serial lot with more.
@@ -563,7 +666,7 @@ was printed from.
      asks for the unit.
   3. Anything else navigates to the traveler route.
 - **Later operations of a serial part** (`decideTravelerClaim`,
-  `~/utils/traveler`, tested). Each claim option carries `laterSerial`: its
+  `#/utils/traveler`, tested). Each claim option carries `laterSerial`: its
   make method is serial and it is not the first operation of it
   (`readOperationUnitFacts`, `services/work-unit.server.ts`: the rule
   `resolveWorkUnit` uses, read once for all candidates in `getClaimOptions`;
@@ -580,7 +683,7 @@ was printed from.
   `jobOperationTrackedEntity` rows applies only to the units in those rows.
   An operation with no rows applies to every unit. `getOperationScopes`
   (`services/traveler.server.ts`) reads the rows of a set of operations in
-  one paged read. `isUnitInOperationScope` (`~/utils/traveler`) does the
+  one paged read. `isUnitInOperationScope` (`#/utils/traveler`) does the
   check. The traveler route reads the rows once for all of its active
   operations. It uses them for the open operations of the unit and for the
   next unit of each issue candidate. `isUnitInProduction` reads them for the
@@ -606,7 +709,7 @@ was printed from.
   the rows, and switching back fills Select again. A scanned lot takes the
   quantity needed, up to what it holds, and the scanner's Enter submits it.
   The header shows the part's photo and number.
-- **What still needs the item** (`pickTravelerMaterial`, `~/utils/traveler`,
+- **What still needs the item** (`pickTravelerMaterial`, `#/utils/traveler`,
   tested). Only a material on this operation, then one with no operation, can
   take the unit (each group in id order). A serial parent
   (`jobMakeMethod.requiresSerialTracking`) takes a material while its
@@ -637,7 +740,7 @@ was printed from.
 `companySettings.requireTrackedMaterialsIssued` refuses to complete a unit
 while its serial or batch materials are not scanned in.
 
-- **The rule.** `unissuedTrackedMaterials` (`~/utils/trackedMaterials`, tested)
+- **The rule.** `unissuedTrackedMaterials` (`#/utils/trackedMaterials`, tested)
   lists the tracked materials of the make method that the operation consumes:
   its own materials, plus the materials with no operation when it is the
   first open operation of its make method (lowest `order`, then id: where
@@ -835,7 +938,7 @@ while its serial or batch materials are not scanned in.
 - **Short stock.** `getJobMaterialsByOperationId` sets `stockShortage`
   (`{ available, needed }`) on a Pull from Inventory material when the stock in
   its `liveStorageUnits` is less than what the job's materials of that item still
-  need (`materialStockShortages`, `~/utils/materialStock`, tested; job-wide, set
+  need (`materialStockShortages`, `#/utils/materialStock`, tested; job-wide, set
   before `quantityIssued` is narrowed to one unit). `ShortStockBadge` shows it in
   the materials table and list, the assembly parts list and the Issue dialog
   header. No shortage is shown when the bin read failed.
@@ -844,13 +947,20 @@ while its serial or batch materials are not scanned in.
   `ScrapReason`, `Chat.tsx` (`OperationChat`), `TableSkeleton`.
 - `NeedMaterialModal` (Need material, see above).
 - **Hooks:** `hooks/useTravelerScan.ts` (see Traveler scan), `hooks/useWorkUnit.ts` (see Serial unit selection), `hooks/useOperation.tsx` (modal disclosures, live progress via
-  `useInterval` + realtime (`@carbon/query`, see `realtime-system.md`), active-event detection),
+  `useInterval` + realtime (`@carbon/query`, see `realtime-system.md`), active-event detection;
+  its totals come from `getEventTotals` (`#/utils/eventTime`): logged time for the work type,
+  every operator, plus the running time. The assembly and inspection timer buttons use the same
+  sum through `useWorkTypeElapsed` (`#/hooks/useEventTotals`), filtered by `employeeId` to the
+  signed-in operator's own logged and running time (Setup and Labor; Machine time is the
+  machine's and is not filtered), and they Start or Pause the event `ownOpenEvent`
+  (`#/utils/eventTime`) picks: the operator's own open Setup or Labor event, any open Machine
+  event. The Progress panel and the status bar meters still show the whole team's),
   `hooks/useFiles.tsx` (`downloadFile`/`downloadModel` via `path.to.file.previewFile`).
 
 ## Tabs
 
 `useOperation`'s `activeTab` drives a `Tabs`; exact values: `"details"`, `"model"`,
-`"procedure"`, `"chat"`. The Procedure tab has nested tabs `"attributes"` (Steps) and
+`"procedure"`, `"chat"` (labelled **Notes**, with a `Count` of the operation's notes; `useOperationNotes` in `Chat.tsx` loads them and the tab and `OperationChat` share them; `jobOperationNote.jobOperationId` has no foreign key, so realtime messages carry no operation id and the hook re-reads every note insert and keeps only this operation's). The Procedure tab has nested tabs `"attributes"` (Steps) and
 `"parameters"`. Details renders Steps, Process Parameters, Materials, Files, and (only
 when `parentIsSerial`) Serial Numbers.
 
@@ -859,7 +969,7 @@ when `parentIsSerial`) Serial Numbers.
 `useOperation` subscribes on topic `job-operations:${operation.id}` to postgres changes
 on `job`, `productionEvent` (filtered by `jobOperationId`), and `jobOperation`. Event
 inserts/updates/deletes patch local state; a job update revalidates through
-`useRealtimeRevalidator` (`~/hooks`), which skips while any fetcher is
+`useRealtimeRevalidator` (`#/hooks`), which skips while any fetcher is
 submitting — a submission's own writes echo back mid-action, and a revalidation
 started then makes React Router drop the action's redirect. `AssemblyView`'s
 live sync uses the same hook. A
@@ -878,7 +988,7 @@ deleted operation toasts and redirects to `path.to.operations`.
 
 ## Printing (serials)
 
-Serial Numbers section uses shared `~/components` `PrintButton` with
+Serial Numbers section uses shared `#/components` `PrintButton` with
 `context="workCenter"` and `workCenterId={operation.workCenterId}`: per-operation
 (`sourceDocument="Operation"`, routes `operationLabelsPdf`/`operationLabelsZpl`) and
 per-entity (`sourceDocument="Entity"`, `trackedEntityLabel*`). See

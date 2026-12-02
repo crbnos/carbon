@@ -99,19 +99,19 @@ Search with the API, column or call the fixes changed (`forUpdate`,
 `quantityIssued`, `companyId`, `.error`), not with the cause's name:
 
 ```bash
-grep -n -i '<api, column or call>' packages/checks/src/conformance/*.ts
-grep -n '^  id: \|_ID = \|^export const [A-Z_]* = "' packages/checks/src/conformance/*.ts
+grep -n -i '<api, column or call>' ci/checks/src/conformance/*.ts
+grep -n '^  id: \|_ID = \|^export const [A-Z_]* = "' ci/checks/src/conformance/*.ts
 grep -n -i '<api, column or call>' oxlint.config.ts
 ```
 
-The subject files under `packages/checks/src/conformance/` hold every
+The subject files under `ci/checks/src/conformance/` hold every
 conformance check, with its rule in the comment above it; `oxlint.config.ts` holds
 the lint rules. Read each match and decide
 whether it fails the code from before your group's fixes. When a guard exists,
 date it and look for fixes of the same cause after that date:
 
 ```bash
-git log --reverse -S'"<id>"' --format='%h %cs' -- packages/checks/src | head -1
+git log --reverse -S'"<id>"' --format='%h %cs' -- ci/checks/src | head -1
 ```
 
 Expect one line, `<sha> <YYYY-MM-DD>`. Re-run the Step 1 command with
@@ -131,7 +131,7 @@ Take the FIRST row that can express the rule. Do not skip down for less work.
 |---|---|---|
 | 1 | Architecture: make the mistake unwritable (one helper is the only way to write the row; the unsafe API is not exported) | The mistake happens through a call site you can remove |
 | 2 | Types: the compiler refuses it (a branded type, a required argument) | The mistake is a wrong value or a missing argument |
-| 3 | A conformance check in `packages/checks` whose error message names the fix to make | The mistake has a text shape a scan can find |
+| 3 | A conformance check in `ci/checks` whose error message names the fix to make | The mistake has a text shape a scan can find |
 | 4 | A database test | Only Postgres shows it: locking, triggers, RLS, ordering |
 
 For races, retries and status changes the fix is always one of: a guarded
@@ -140,9 +140,9 @@ BEFORE the read (`.select("status")…forUpdate()`, then re-check), a relative
 write (`` sql`"quantityIssued" + ${delta}` ``), or an idempotency key on a
 retried external create (`.claude/rules/concurrency.md`). Add a database test
 with TWO connections that holds the lock on one and runs the second writer
-(`apps/erp/test/database/period-close-concurrency.test.ts`: `f.connect()`
+(`e2e/database/accounting/period-close-concurrency.test.ts`: `f.connect()`
 twice). One connection serializes the two writers and passes on the bug. Then
-register the fixed function in `packages/checks/guarded-code.json` with that
+register the fixed function in `ci/checks/guarded-code.json` with that
 test, so a later change to it warns in CI.
 
 STOP and ask before you change an existing check's rule (it may fail CI for
@@ -152,7 +152,7 @@ other branches) or the database schema of a production table.
 
 A check that never failed on the real bug proves only that it parses its own
 fixtures. In the test file of the check's subject,
-`packages/checks/src/conformance/<subject>.test.ts`:
+`ci/checks/src/conformance/<subject>.test.ts`:
 
 1. Paste the code from before the fix, from `git show <sha>^:<file>` — the
    exact lines, with a comment giving the line numbers. Add a case that names
@@ -185,13 +185,13 @@ pnpm --filter @carbon/checks exec vitest run src/run.test.ts
 It fails with `New conformance violations:` and one line per site,
 `<checkId>  <file>:<line>  <snippet>`. Read every site. Fix the real ones
 you can fix in scope; add the rest to
-`packages/checks/src/conformance/baseline.json` as `"<checkId>::<file>::<snippet>"`,
+`ci/checks/src/conformance/baseline.json` as `"<checkId>::<file>::<snippet>"`,
 one line each, in sorted position. Never run
 `pnpm --filter @carbon/checks baseline` (it rewrites the file and grandfathers
 everything; ask first). Then:
 
 ```bash
-git diff --stat packages/checks/src/conformance/baseline.json
+git diff --stat ci/checks/src/conformance/baseline.json
 ```
 
 Expect only insertions (`N insertions(+)`, no deletions). Re-run the
@@ -224,7 +224,7 @@ Candidates: {n} (Step 1 command, pattern: `{pattern}`). Kept: {n}.
 - [ ] The run file exists at the path above and every section is filled.
 - [ ] Each confirmed cause has a guard, or a STOP reason in the run file.
 - [ ] `pnpm --filter @carbon/checks test` passes.
-- [ ] `git diff --stat packages/checks/src/conformance/baseline.json` shows insertions only.
+- [ ] `git diff --stat ci/checks/src/conformance/baseline.json` shows insertions only.
 
 ## Failure → action
 

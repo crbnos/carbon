@@ -47,6 +47,7 @@ import { fetchAll } from "@carbon/database/fetch-all";
 import { journalPostingStatus } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import { planReturnToDrawnBins } from "@carbon/database/picked-consumption";
+import { equals, round, SCALE } from "@carbon/database/precision";
 import { completedAtForGroup } from "@carbon/database/project-plan";
 import { inOrder, rpcRows, single } from "@carbon/database/rows";
 import { getStrictBackflushSettings } from "@carbon/database/strict-backflush";
@@ -63,36 +64,34 @@ import {
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { accountTypeFromClass, credit, debit } from "@carbon/utils/accounting";
+import { datetime } from "@carbon/utils/datetime";
+import { settleQuantity } from "@carbon/utils/entity-drain";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
+import { BILLABLE_REASON_NO_BILL_RATE } from "@carbon/utils/project-billing";
+import { taxYearBounds } from "@carbon/utils/rd-tax";
 import {
-  accountTypeFromClass,
-  BILLABLE_REASON_NO_BILL_RATE,
-  buildJournalLineDimensionInserts,
-  certificationTextFor,
-  computeWbsCodes,
-  credit,
-  datetime,
-  debit,
-  dilutionFactor,
-  equals,
   groupServiceTimeRows,
+  isServiceJobLocked
+} from "@carbon/utils/service-job";
+import { searchFilter } from "@carbon/utils/supabase";
+import {
+  certificationTextFor,
+  dilutionFactor,
   heldProjectRefusal,
   isEntryDateAllowed,
-  isServiceJobLocked,
-  isUniqueViolation,
-  isValidWbsCode,
   nextEntryStatus,
-  round,
-  SCALE,
-  searchFilter,
-  settleQuantity,
   TIMESHEET_REFUSAL_NOT_DRAFT,
   type TimesheetEntryStatus,
-  taxYearBounds,
   timecardShortfall,
-  timesheetWeek,
+  timesheetWeek
+} from "@carbon/utils/timekeeping";
+import { computeWbsCodes, isValidWbsCode } from "@carbon/utils/wbs";
+import {
   wbsTemplate,
   wbsTemplateParentCode
-} from "@carbon/utils";
+} from "@carbon/utils/wbs-templates";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Selectable, sql, type Transaction } from "kysely";
@@ -266,6 +265,7 @@ import {
   wbsTemplateElementType,
   weekStartOf
 } from "./projects.models";
+import { timesheetCellLockKey } from "./projects.utils";
 import { paybackVariance, planBorrowMatching } from "./stock-transfer-plan";
 import {
   type DilutionPostedEntry,
@@ -3225,7 +3225,7 @@ export async function getProjectContracts(
     client
       .from("customerContract")
       .select(
-        "id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
+        "id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3233,7 +3233,7 @@ export async function getProjectContracts(
     client
       .from("customerContractLine")
       .select(
-        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
+        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3257,6 +3257,8 @@ export async function getProjectContracts(
 export type ProjectContractRevenue = {
   /** Σ the line's months recognized in Carbon or externally. */
   recognizedToDate: number;
+  /** The part of it recognized outside Carbon: no schedule row posted it. */
+  recognizedExternallyToDate: number;
   /** The latest month's progress (0–1); null for Right to Invoice. */
   percentComplete: number | null;
   estimateAtCompletion: number | null;
@@ -3290,12 +3292,16 @@ export async function getProjectContractRevenue(
   for (const month of months.data ?? []) {
     const line = byLine[month.customerContractLineId] ?? {
       recognizedToDate: 0,
+      recognizedExternallyToDate: 0,
       percentComplete: null,
       estimateAtCompletion: null,
       transactionPrice: null
     };
     if (month.status !== "Planned") {
       line.recognizedToDate += Number(month.amount);
+    }
+    if (month.status === "Recognized Externally") {
+      line.recognizedExternallyToDate += Number(month.amount);
     }
     // Ordered by month, so the last month seen is the latest.
     line.percentComplete =
@@ -5561,7 +5567,7 @@ class TimesheetRefusal extends ServerFnError {
 }
 
 /** "Your entries account for X h of Y h on your timecards". */
-export function timecardShortfallMessage(
+function timecardShortfallMessage(
   entryHours: number,
   timecardHours: number
 ): string {
@@ -5569,7 +5575,7 @@ export function timecardShortfallMessage(
 }
 
 /** The SHA-256 hex of a certification text, as `timesheetCertification.textHash`. */
-export function certificationTextHash(text: string): string {
+function certificationTextHash(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
@@ -5921,6 +5927,13 @@ async function save(
     await assertProjectTakesTime(trx, input);
     return addEntry(trx, input, settings, actorIsOwner);
   }
+
+  // The lock below takes nothing on an empty cell, so two saves of it at once
+  // (overlapping MES drags, ERP and MES) both inserted an entry. The cell is
+  // serialized first: the second save finds the first's entry.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${timesheetCellLockKey(input)}, 0))`.execute(
+    trx
+  );
 
   let existingQuery = trx
     .selectFrom("timesheetEntry")
@@ -14557,6 +14570,7 @@ export async function openProjectPurchaseOrder(
     const created = await insertPurchaseOrder(client, {
       status: "Draft",
       supplierId: supplier.id,
+      defaultSupplierParty: true,
       purchaseOrderType: "Purchase",
       currencyCode,
       locationId: args.locationId,

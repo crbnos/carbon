@@ -5,6 +5,7 @@
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
 import { useLoaderQuery } from "@carbon/query";
 import {
   Badge,
@@ -32,7 +33,8 @@ import {
   Th,
   Thead,
   Tr,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import type { ChartConfig } from "@carbon/react/Chart";
 import {
@@ -41,7 +43,6 @@ import {
   ChartTooltipContent
 } from "@carbon/react/Chart";
 import { FunnelChart } from "@carbon/react/FunnelChart";
-import { round } from "@carbon/utils";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useDateFormatter, useNumberFormatter } from "@react-aria/i18n";
@@ -361,12 +362,13 @@ export default function SalesDashboard() {
         : 0
       : ((total - previousTotal) / previousTotal) * 100;
 
-  const formatValue = (value: number) => {
-    if (["salesOrderRevenue", "salesFunnel"].includes(selectedKpiData.key)) {
-      return currencyFormatter.format(value);
-    }
-    return numberFormatter.format(value);
-  };
+  const isMoneyKpi = ["salesOrderRevenue", "salesFunnel"].includes(
+    selectedKpiData.key
+  );
+  const formatValue = (value: number) =>
+    isMoneyKpi
+      ? currencyFormatter.format(value)
+      : numberFormatter.format(value);
 
   const formattedTotal = formatValue(total);
   const kpiLabel = kpiLabels[selectedKpiData.key];
@@ -546,7 +548,11 @@ export default function SalesDashboard() {
               ) : (
                 <>
                   <p className="text-3xl font-medium tracking-tighter">
-                    {formatValue(total)}
+                    {isMoneyKpi ? (
+                      <MoneyText value={total} formatter={currencyFormatter} />
+                    ) : (
+                      numberFormatter.format(total)
+                    )}
                   </p>
                   {percentageChange >= 0 ? (
                     <Badge variant="green">

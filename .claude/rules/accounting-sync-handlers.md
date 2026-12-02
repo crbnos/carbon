@@ -781,9 +781,9 @@ Provider specifics that are easy to get wrong:
 
 - **Xero `Reference` is ACCREC-ONLY.** On an ACCPAY the value the UI shows as "Reference"
   is `InvoiceNumber`, and a `Reference` sent on an ACCPAY is silently dropped. So the
-  deterministic create-recovery key rides `InvoiceNumber` and recovery reads back
-  `Type=="ACCPAY" AND InvoiceNumber==…` — the same shape the credit-note syncer uses for
-  `CreditNoteNumber`. Using `Reference` looks right and passes unit tests while recovering
+  reimbursement syncer's deterministic create-recovery key rides `InvoiceNumber` and its
+  recovery reads back `Type=="ACCPAY" AND InvoiceNumber==…` — the same shape the
+  credit-note syncer uses for `CreditNoteNumber`. Using `Reference` looks right and passes unit tests while recovering
   nothing after a lost create response, which duplicates the document on retry.
 - **Xero cannot segregate the payable.** Its AP control account is an org-level system
   account with no per-document override, so `validateReimbursementAccountMapping` takes
@@ -1064,7 +1064,7 @@ Three things that are easy to get wrong, all of them shipped wrong once:
 `post-sales-invoice` posts NO `"Sales Account"` line for a `Fixed Asset` invoice line
 (`sales-posting-amounts.ts`, `if (!isAsset)`) — the proceeds go to the asset's disposal
 gain/loss accounts. `SalesDocumentComponent` therefore carries `invoiceLineType`, and
-`isRevenueComponent` / `hasRevenueComponent` / `assertNoAssetDisposalComponents`
+`isRevenueComponent` / `assertNoAssetDisposalComponents`
 (`core/sales-document-components.ts`) are the one place that decides.
 
 All three invoice mappers call `assertNoAssetDisposalComponents` and refuse a document

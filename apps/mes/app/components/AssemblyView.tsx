@@ -18,6 +18,7 @@ import {
   BottomSheetContent,
   Button,
   ClientOnly,
+  Count,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -49,11 +50,9 @@ import {
   useShortcutKeys,
   useViewport
 } from "@carbon/react";
-import {
-  distinctItemText,
-  documentHasImages,
-  formatDurationMilliseconds
-} from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
+import { documentHasImages } from "@carbon/utils/tiptap";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
 import {
   AssemblyPlayer,
@@ -98,52 +97,59 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher, useSearchParams } from "react-router";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { TrackingTypeIcon } from "~/components/Icons";
-import { OperationChat } from "~/components/JobOperation/components/Chat";
-import { IssueMaterialModal } from "~/components/JobOperation/components/IssueMaterialModal";
-import { MaintenanceDispatch } from "~/components/JobOperation/components/MaintenanceDispatch";
+import { AbilityWarning } from "#/components/AbilityWarning";
+import { TrackingTypeIcon } from "#/components/Icons";
+import {
+  OperationChat,
+  useOperationNotes
+} from "#/components/JobOperation/components/Chat";
+import { IssueMaterialModal } from "#/components/JobOperation/components/IssueMaterialModal";
+import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import {
   compareMaterialsByLocation,
   MaterialSource,
   ShortStockBadge
-} from "~/components/JobOperation/components/Materials";
-import { NeedMaterialModal } from "~/components/JobOperation/components/NeedMaterialModal";
-import { QualityIssueModal } from "~/components/JobOperation/components/QualityIssueModal";
-import { QuantityModal } from "~/components/JobOperation/components/QuantityModal";
-import { ReworkModal } from "~/components/JobOperation/components/ReworkModal";
-import { useScrapParts } from "~/components/JobOperation/components/ScrapPartsModal";
-import { SerialSelectorModal } from "~/components/JobOperation/components/SerialSelectorModal";
-import { RecordModal } from "~/components/JobOperation/components/Step";
-import { useTravelerScan } from "~/components/JobOperation/hooks/useTravelerScan";
-import { useWorkUnit } from "~/components/JobOperation/hooks/useWorkUnit";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import { UnitHoldBanner } from "~/components/UnitHoldBanner";
-import { useRealtime, useUser } from "~/hooks";
-import {
-  type AbilityShortfall,
-  isSerialEntityIncompleteForOperation
-} from "~/services/operations.service";
-import { ownsLooseMaterial } from "~/services/step-backflush";
+} from "#/components/JobOperation/components/Materials";
+import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
+import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
+import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
+import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
+import { SerialSelectorModal } from "#/components/JobOperation/components/SerialSelectorModal";
+import { RecordModal } from "#/components/JobOperation/components/Step";
+import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
+import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
+import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { UnitHoldBanner } from "#/components/UnitHoldBanner";
+import { useRealtime, useUser } from "#/hooks";
+import { useEventTotals, useWorkTypeElapsed } from "#/hooks/useEventTotals";
+import type { AbilityShortfall } from "#/services/operations.service";
+import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
   ProductionEvent as ProductionEventType
-} from "~/services/types";
-import { parseItemCode } from "~/utils/itemScan";
+} from "#/services/types";
+import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
   soleUnitId
-} from "~/utils/kanban";
-import { ORIGIN_PARAM, readOrigin, useOrigin } from "~/utils/origin";
-import { getPrivateUrl, path } from "~/utils/path";
-import { holdingIssues, isUnitOnHold, type UnitHolds } from "~/utils/unitHold";
-import { deriveUnits } from "~/utils/units";
-import { operationUnits, shownRecordIndex } from "~/utils/workUnit";
+} from "#/utils/kanban";
+import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
+import { getPrivateUrl, path } from "#/utils/path";
+import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { deriveUnits } from "#/utils/units";
+import {
+  operationUnits,
+  shownRecordIndex,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 
 const log = getLogger("mes", "assembly-view");
 
@@ -410,30 +416,6 @@ function richTextToPlainText(doc: unknown): string {
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
-function formatElapsed(s: number) {
-  const h = Math.floor(s / 3600)
-    .toString()
-    .padStart(2, "0");
-  const m = Math.floor((s % 3600) / 60)
-    .toString()
-    .padStart(2, "0");
-  const sec = (s % 60).toString().padStart(2, "0");
-  return `${h}:${m}:${sec}`;
-}
-
-// Live elapsed seconds from an open production event's startTime (survives reload).
-function useElapsed(openEvent: { startTime: string } | null) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!openEvent) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [openEvent]);
-  if (!openEvent) return 0;
-  const start = new Date(openEvent.startTime).getTime();
-  return Math.max(0, Math.floor((Date.now() - start) / 1000));
-}
-
 // Numbered pins overlaid on a reference image for the operator. Absolutely positioned by
 // fraction of the box, so the parent must be sized to the rendered image (an inline wrapper
 // around <img>). Tapping a pin that carries a note/tool reveals it in a bar along the bottom
@@ -589,6 +571,7 @@ export function AssemblyView({
   const { isPhone } = useViewport();
   // Which main panel is shown: the assembly details, the 3D model, or chat.
   const [tab, setTab] = useState<"details" | "model" | "chat">("details");
+  const notes = useOperationNotes(operation?.id);
 
   const issueModal = useDisclosure();
   const qualityModal = useDisclosure();
@@ -677,7 +660,7 @@ export function AssemblyView({
   // Labor event may not be in `events` yet (the realtime channel keeps the
   // `openEvent` prop fresher), so fall back to it for Labor.
   const openEventForWorkType = (type: "Setup" | "Labor" | "Machine") =>
-    events.find((e) => e.type === type && !e.endTime) ??
+    ownOpenEvent(events, type, user.id) ??
     (type === "Labor" ? openEvent : null);
 
   const isTracked = requiresSerialTracking || requiresBatchTracking;
@@ -1405,7 +1388,8 @@ export function AssemblyView({
   // next step and kick off the labor clock. Gated on the step index being
   // unchanged so navigating BACK to an already-done step never bounces forward.
   const laborFetcher = useFetcher();
-  const openLaborEvent = openByType("Labor");
+  // Only the operator's own Labor ends when every step is recorded.
+  const openLaborEvent = ownOpenEvent(events, "Labor", user.id);
   const currentStepDone = step ? isStepDone(step) : false;
   const currentStepRecord = step?.jobOperationStepRecord?.find(
     (r) => r.index === shownIndex
@@ -1414,6 +1398,11 @@ export function AssemblyView({
     step && currentStepRecord
       ? recordedStepValue(step, currentStepRecord)
       : null;
+  // The timer Start refuses a work center blocked for maintenance: no
+  // automatic start, and Start is disabled. Pausing still works.
+  const maintenanceBlock = workCenter?.isBlocked
+    ? { dispatchReadableId: workCenter.blockingDispatchReadableId }
+    : null;
   const stepDoneRef = useRef({ step: currentStep, done: currentStepDone });
   useEffect(() => {
     const prev = stepDoneRef.current;
@@ -1429,6 +1418,7 @@ export function AssemblyView({
       operation &&
       !openLaborEvent &&
       !allStepsRecorded &&
+      !maintenanceBlock &&
       laborFetcher.state === "idle"
     ) {
       const fd = new FormData();
@@ -2008,11 +1998,12 @@ export function AssemblyView({
             <TimerControl
               key={wt}
               operation={operation}
+              events={events}
               openEvent={openEventForWorkType(wt)}
               workType={wt}
               trackedEntityId={isTracked ? workEntity?.id : undefined}
               unitIndex={activeIndex}
-              startDisabled={abilityBlocked}
+              startDisabled={abilityBlocked || !!maintenanceBlock}
             />
           ))
         : null}
@@ -2097,6 +2088,11 @@ export function AssemblyView({
       {abilityWarning && (
         <div className="shrink-0 px-4 pt-3">
           <AbilityWarning warning={abilityWarning} />
+        </div>
+      )}
+      {maintenanceBlock && (
+        <div className="shrink-0 px-4 pt-3">
+          <MaintenanceBlockWarning block={maintenanceBlock} />
         </div>
       )}
       {shownUnitHolds.length > 0 && (
@@ -2349,18 +2345,23 @@ export function AssemblyView({
               active={tab === "details"}
               onClick={() => setTab("details")}
             >
-              Details
+              <Trans>Details</Trans>
             </TabButton>
             {modelPath ? (
               <TabButton
                 active={tab === "model"}
                 onClick={() => setTab("model")}
               >
-                Model
+                <Trans>Model</Trans>
               </TabButton>
             ) : null}
             <TabButton active={tab === "chat"} onClick={() => setTab("chat")}>
-              Chat
+              <span className="flex items-center gap-1.5">
+                <Trans>Notes</Trans>
+                {notes.messages.length > 0 && (
+                  <Count count={notes.messages.length} />
+                )}
+              </span>
             </TabButton>
           </div>
 
@@ -2378,6 +2379,7 @@ export function AssemblyView({
             <div className="min-h-0 flex-1 overflow-hidden">
               <OperationChat
                 operation={operation as unknown as OperationWithDetails}
+                notes={notes}
               />
             </div>
           ) : (
@@ -3162,21 +3164,24 @@ export function AssemblyView({
 
       {/* Only auto-start when the operation actually has a timer to track (a configured
           Setup/Labor/Machine duration). With no work types there's nothing to time, so we
-          don't start a stray Labor event. */}
-      {operation &&
-        autoStartOperationTimer &&
-        !abilityBlocked &&
-        workTypes.length > 0 && (
-          <AutoTimer
-            operationId={operationId}
-            enabled={autoStartOperationTimer}
-            workType={headerWorkTypes[0]}
-            workCenterId={operation.workCenterId ?? undefined}
-            openEvent={openEventForWorkType(headerWorkTypes[0])}
-            trackedEntityId={isTracked ? workEntity?.id : undefined}
-            unitIndex={activeIndex}
-          />
-        )}
+          don't start a stray Labor event. Mounted whatever the blocks, so a block that
+          clears later never starts a timer. */}
+      {operation && workTypes.length > 0 && (
+        <AutoTimer
+          operationId={operationId}
+          enabled={
+            autoStartOperationTimer && !abilityBlocked && !maintenanceBlock
+          }
+          workType={headerWorkTypes[0]}
+          workCenterId={operation.workCenterId ?? undefined}
+          openEvent={
+            clockedInEvent(events, headerWorkTypes[0], user.id) ??
+            openEventForWorkType(headerWorkTypes[0])
+          }
+          trackedEntityId={isTracked ? workEntity?.id : undefined}
+          unitIndex={activeIndex}
+        />
+      )}
     </div>
   );
 }
@@ -3208,11 +3213,11 @@ function AutoTimer({
   const busy = fetcher.state !== "idle";
   const running = !!openEvent;
 
-  // Auto-start once when the view opens and nothing is running yet.
+  // Decided once, when the view opens: a later change of `enabled` never starts it.
   useEffect(() => {
-    if (!enabled || startedRef.current) return;
+    if (startedRef.current) return;
     startedRef.current = true;
-    if (running || busy) return;
+    if (!enabled || running || busy) return;
     const fd = new FormData();
     fd.set("jobOperationId", operationId);
     fd.set("type", workType);
@@ -3223,7 +3228,7 @@ function AutoTimer({
     if (typeof unitIndex === "number") fd.set("unitIndex", String(unitIndex));
     fetcher.submit(fd, { method: "post", action: path.to.productionEvent });
     // oxlint-disable-next-line react/exhaustive-deps -- one-shot on open
-  }, [enabled]);
+  }, []);
 
   return null;
 }
@@ -3254,6 +3259,7 @@ function ActionSheetButton({
 
 function TimerControl({
   operation,
+  events,
   openEvent,
   workType,
   trackedEntityId,
@@ -3261,6 +3267,7 @@ function TimerControl({
   startDisabled = false
 }: {
   operation: Operation;
+  events: ProductionEvent[];
   openEvent: { id: string; startTime: string } | null;
   workType: "Setup" | "Labor" | "Machine";
   trackedEntityId?: string;
@@ -3271,6 +3278,7 @@ function TimerControl({
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher();
+  const user = useUser();
   const workTypeLabels = {
     Setup: t`Setup`,
     Labor: t`Labor`,
@@ -3303,9 +3311,14 @@ function TimerControl({
     }
   }, [isTimerBusy]);
 
-  // Freeze the clock while a stop is in flight; otherwise tick live.
-  const liveElapsed = useElapsed(pendingAction === "End" ? null : openEvent);
-  const elapsed = pendingAction === "End" ? 0 : liveElapsed;
+  // Freeze the clock while a stop is in flight; otherwise tick live. The button shows this operator's own time.
+  const elapsed = useWorkTypeElapsed({
+    events,
+    workType,
+    openEvent,
+    employeeId: user.id,
+    frozen: pendingAction === "End"
+  });
 
   return (
     // The entire time display is the start/stop trigger — a big, obvious tap
@@ -3359,8 +3372,8 @@ function TimerControl({
           <span id={elapsedId} className="text-sm font-medium tabular-nums">
             {/* The clock moves between the server render and hydration, so the
                 elapsed time is only rendered in the browser. */}
-            <ClientOnly fallback={formatElapsed(0)}>
-              {() => formatElapsed(elapsed)}
+            <ClientOnly fallback={formatClock(0)}>
+              {() => formatClock(elapsed)}
             </ClientOnly>
             {/* The running state, read with the elapsed time. */}
             <span className="sr-only">
@@ -4031,40 +4044,8 @@ function StatusRow({
 
 // ── Cumulative production event timer ───────────────────────────────────────
 
-function useCumulativeProgress(events: ProductionEvent[]) {
-  const [, setTick] = useState(0);
-
-  useEffect(() => {
-    const hasOpen = events.some((e) => !e.endTime);
-    if (!hasOpen) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [events]);
-
-  const totals = { setup: 0, labor: 0, machine: 0 };
-  const now = Date.now();
-
-  for (const ev of events) {
-    const rawKey = (ev.type ?? "labor").toLowerCase();
-    const key = rawKey as keyof typeof totals;
-    if (!(key in totals)) continue;
-    if (ev.endTime) {
-      // Completed event — use stored duration (ms) if present, else calculate
-      totals[key] +=
-        ev.duration != null
-          ? ev.duration * 1000
-          : new Date(ev.endTime).getTime() - new Date(ev.startTime).getTime();
-    } else {
-      // Open event — live elapsed
-      totals[key] += Math.max(0, now - new Date(ev.startTime).getTime());
-    }
-  }
-
-  return totals;
-}
-
 // The Setup/Labor/Machine timer rows. Isolated into its own component so the
-// per-second `useCumulativeProgress` tick re-renders ONLY these rows — not the
+// per-second `useEventTotals` tick re-renders ONLY these rows — not the
 // entire AssemblyView. A whole-view re-render every second was resetting an open
 // RecordModal's react-aria number input back to its default while the operator
 // was mid-edit (the "measurement keeps going to 0" bug).
@@ -4079,7 +4060,7 @@ function TimeRows({
   laborDuration: number;
   machineDuration: number;
 }) {
-  const progress = useCumulativeProgress(events);
+  const progress = useEventTotals(events);
   // A work type is "running" when it has an open (un-ended) event. Control lives
   // in the header clock buttons now; these rows are a live read-out.
   const isRunning = (type: "Setup" | "Labor" | "Machine") =>

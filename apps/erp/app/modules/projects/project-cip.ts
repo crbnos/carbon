@@ -11,7 +11,7 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase as DB } from "@carbon/database/client";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { sql, type Transaction } from "kysely";
 import type { ResolvedProjectPostingAccount } from "./project-posting";
 

@@ -7,7 +7,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
-import { getRequestOrigin, redirect } from "@carbon/utils";
+import { getRequestOrigin } from "@carbon/utils/headers";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { requestReferrer } from "~/utils/path";
 

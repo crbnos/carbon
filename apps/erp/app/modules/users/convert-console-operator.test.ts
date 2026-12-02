@@ -4,7 +4,7 @@
 
 // The write itself (user row and type move in one transaction, refused as a
 // whole) is `writeAccessGrants`' `{ keep: true }`, covered by
-// test/database/ee/access-grants.ee.test.ts.
+// e2e/database/users/access-grants.ee.test.ts.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
@@ -50,24 +50,10 @@ describe("convertConsoleOperator", () => {
   // Converting creates a sign-in account and picks its employee type: that is
   // the Accounts page's power, not the Operators page's.
   it("refuses Operators Edit without Accounts Edit, before touching anything", async () => {
-    const ctx = createServiceContext({
-      actor: {
-        type: "user",
-        userId: "usr_actor",
-        role: "employee",
-        permissions: edit("users.operators") as ExpandedClaims
-      },
-      company: { id: COMPANY, groupId: "grp_1" },
-      caller: unavailable("caller client"),
-      system: () => unavailable("service-role client"),
-      pg: () => unavailable("database"),
-      kv: () => unavailable("kv")
-    });
-    const result = await convertConsoleOperator(ctx, {
-      operatorId: "usr_operator",
-      email: "new.user@example.com",
-      employeeType: "et_prod"
-    });
+    const result = await convertConsoleOperator(
+      contextHolding(["users.operators"]),
+      input
+    );
     expect(result.error?.category).toBe("forbidden");
   });
 

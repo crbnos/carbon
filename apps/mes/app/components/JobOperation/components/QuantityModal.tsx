@@ -24,6 +24,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { type RefObject, useRef, useState } from "react";
@@ -32,16 +33,16 @@ import {
   finishValidator,
   nonScrapQuantityValidator,
   scrapQuantityValidator
-} from "~/services/models";
+} from "#/services/models";
 import type {
   JobMaterial,
   OperationWithDetails,
   ProductionEvent,
   ProductionQuantity
-} from "~/services/types";
-import { OriginInput } from "~/utils/origin";
-import { path } from "~/utils/path";
-import { unissuedTrackedMaterials } from "~/utils/trackedMaterials";
+} from "#/services/types";
+import { OriginInput } from "#/utils/origin";
+import { path } from "#/utils/path";
+import { unissuedTrackedMaterials } from "#/utils/trackedMaterials";
 import ScrapReason from "./ScrapReason";
 
 // Fractional quantities for weight/length UoMs, capped at the 2 decimals
@@ -213,6 +214,7 @@ export function QuantityModal({
         }}
       >
         <ValidatedForm
+          data-testid={getTestId("form", "operation.quantity")}
           action={actionMap[type]}
           method="post"
           validator={validatorMap[type]}
@@ -439,6 +441,7 @@ export function QuantityModal({
                   : "primary"
               }
               type="submit"
+              data-testid={getTestId("action", "submit")}
               isLoading={isSubmitting}
               disabled={
                 isSubmitting ||

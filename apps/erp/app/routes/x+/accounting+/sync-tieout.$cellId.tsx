@@ -21,7 +21,8 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { formatDate, redirect } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -29,7 +30,8 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useNavigate } from "react-router";
 import { Hyperlink } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -88,8 +90,7 @@ export default function SyncTieOutCellRoute() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const navigate = useNavigate();
-  const currencyFormatter = useCurrencyFormatter();
-
+  const baseCurrency = useBaseCurrency();
   const period = cell.accountingPeriod;
   const periodLabel = period
     ? period.fiscalYear != null && period.periodNumber != null
@@ -150,9 +151,11 @@ export default function SyncTieOutCellRoute() {
                       nonzeroDelta && "font-semibold text-destructive"
                     )}
                   >
-                    {amount.value == null
-                      ? "—"
-                      : currencyFormatter.format(amount.value)}
+                    {amount.value == null ? (
+                      "—"
+                    ) : (
+                      <Money value={amount.value} currency={baseCurrency} />
+                    )}
                   </span>
                 </div>
               );
@@ -202,7 +205,10 @@ export default function SyncTieOutCellRoute() {
                         <Enumerable value={journal.sourceType} />
                       </Td>
                       <Td className="px-4 text-right text-sm tabular-nums">
-                        {currencyFormatter.format(journal.accountAmount)}
+                        <Money
+                          value={journal.accountAmount}
+                          currency={baseCurrency}
+                        />
                       </Td>
                       <Td className="px-4">
                         {journal.syncStatus ? (

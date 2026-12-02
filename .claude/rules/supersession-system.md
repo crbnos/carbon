@@ -133,7 +133,8 @@ provisional; the settle pass is what applies the per-line rule.
 The job materials **Order Status** column (`getJobMaterialShortfallByItem`)
 nets a Consume First shortfall against the successor's on-hand and incoming
 supply in a second pass; `ItemOrderStatus.substituteItemId` tells the badge to
-say "In stock, the remainder as NEW" or "Order N × NEW for this job". The
+say "In stock, the remainder as NEW" or "Order N × NEW for this job"
+("Make N × NEW" when NEW is a Make item). The
 successor's own supply also drives the badge: `getJobMaterialsOrderStatus`
 loads PO lines and supply jobs for every substitute item that is not itself a
 material of the job, and `getJobOrderStatusByMaterial` reads a line's own item
@@ -428,4 +429,4 @@ re-derives it when the stored value is NULL — which a NOT NULL column never is
 - `jobBuildDate` falls back to **UTC today** when a job has neither start nor due
   date — which is the default creation path (`No Deadline` renders no due-date
   field). MRP uses the company timezone; this is where the shared-map guarantee
-  breaks. Baselined in `packages/checks/src/conformance/baseline.json`.
+  breaks. Baselined in `ci/checks/src/conformance/baseline.json`.

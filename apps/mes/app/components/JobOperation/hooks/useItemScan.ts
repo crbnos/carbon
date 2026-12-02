@@ -4,12 +4,12 @@
 
 import { useAction } from "@carbon/query";
 import { toast, useKeyboardWedge } from "@carbon/react";
-import { formatQuantity } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useRef } from "react";
-import type { action } from "~/routes/x+/issue-scan";
-import { parseItemCode } from "~/utils/itemScan";
+import type { action } from "#/routes/x+/issue-scan";
+import { parseItemCode } from "#/utils/itemScan";
 import {
   afterItemScanRefusal,
   canChooseInDialog,
@@ -17,8 +17,8 @@ import {
   keepScansForUnit,
   type QueuedItemScan,
   queuedPieces
-} from "~/utils/itemScanQueue";
-import { path } from "~/utils/path";
+} from "#/utils/itemScanQueue";
+import { path } from "#/utils/path";
 
 /** One toast for the scans still on their way, updated in place. */
 const PROGRESS_TOAST = "item-scan-progress";
@@ -30,7 +30,7 @@ const PROGRESS_TOAST = "item-scan-progress";
  * material and `onChoose` opens the Issue dialog on it.
  *
  * One scan of a part is one piece, so no scan may be lost. A scan made while
- * an issue is in flight waits in a queue (`~/utils/itemScanQueue`): scans of
+ * an issue is in flight waits in a queue (`#/utils/itemScanQueue`): scans of
  * one item are sent together as a count, and a toast shows how many wait, so
  * the operator sees each scan land without scanning again. The wedge callback
  * returns no promise, and takes scans while another is pending, for the same

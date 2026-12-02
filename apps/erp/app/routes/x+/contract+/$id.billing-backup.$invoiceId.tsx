@@ -6,7 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { LabelWithHelp } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";
@@ -14,16 +14,17 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { EmployeeAvatar, Empty, Table } from "~/components";
 import { useLaborCategories } from "~/components/Form";
+import Money from "~/components/Money";
 import {
   useDateFormatter,
   usePercentFormatter,
   useQuantityFormatter,
-  useRouteData
+  useRouteData,
+  useBaseCurrency
 } from "~/hooks";
 import type { ProjectCostType } from "~/modules/projects/projects.models";
 import { CONTRACT_READ_GATE } from "~/modules/sales/sales.models";
 import type { ContractRouteData } from "~/modules/sales/ui/Contracts";
-import { ContractMoney } from "~/modules/sales/ui/Contracts";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 
@@ -68,6 +69,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 type BackupRow = Awaited<ReturnType<typeof loader>>["items"][number];
 
 export default function ContractBillingBackupRoute() {
+  const baseCurrency = useBaseCurrency();
   const { invoice, items } = useLoaderData<typeof loader>();
   const { t } = useLingui();
   const { formatDate } = useDateFormatter();
@@ -193,9 +195,9 @@ export default function ContractBillingBackupRoute() {
           return pool.baseType === "Direct Labor Hours" ? (
             formatQuantity(Number(burdenBase))
           ) : (
-            <ContractMoney
+            <Money
               value={Number(burdenBase)}
-              currencyCode={currencyCode}
+              currency={currencyCode ?? baseCurrency}
             />
           );
         },
@@ -262,9 +264,9 @@ export default function ContractBillingBackupRoute() {
         accessorKey: "unitPrice",
         header: t`Unit Price`,
         cell: ({ row }) => (
-          <ContractMoney
+          <Money
             value={row.original.unitPrice}
-            currencyCode={currencyCode}
+            currency={currencyCode ?? baseCurrency}
             rate
           />
         )
@@ -273,9 +275,9 @@ export default function ContractBillingBackupRoute() {
         accessorKey: "amount",
         header: t`Amount`,
         cell: ({ row }) => (
-          <ContractMoney
+          <Money
             value={row.original.amount}
-            currencyCode={currencyCode}
+            currency={currencyCode ?? baseCurrency}
           />
         )
       },
@@ -306,7 +308,8 @@ export default function ContractBillingBackupRoute() {
     currencyCode,
     formatDate,
     percentFormatter,
-    formatQuantity
+    formatQuantity,
+    baseCurrency
   ]);
 
   return (

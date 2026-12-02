@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { EPSILON } from "@carbon/database/precision";
 import { Status } from "@carbon/react";
-import { EPSILON } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuPlus } from "react-icons/lu";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
 import type { DimensionWithValues } from "~/modules/accounting/ui/JournalEntries/types";
 import DocumentLineRow from "./DocumentLineRow";
 import type { ClientDocumentLine } from "./types";
@@ -69,8 +69,6 @@ const DocumentLineEditor = ({
   showChargeNumber = false
 }: DocumentLineEditorProps) => {
   const { t } = useLingui();
-  const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
-
   const [lines, setLines] = useState<ClientDocumentLine[]>(() =>
     initialLines.length === 0 ? [createEmptyLine()] : initialLines
   );
@@ -234,7 +232,7 @@ const DocumentLineEditor = ({
           )}
         </div>
         <div className="text-right font-mono text-sm tabular-nums">
-          {currencyFormatter.format(total)}
+          <Money value={total} currency={currencyCode} />
         </div>
         <div />
       </div>

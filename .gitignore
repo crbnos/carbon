@@ -102,3 +102,7 @@ llm/
 # Produced by `pnpm generate:mcp` (postinstall + turbo). The committed record of
 # the published contract is its small companion, tool-manifest.digest.json.
 apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json
+.vitest/
+
+# What a run of the browser tests leaves, with the signed-in session (e2e/ui/README.md)
+e2e/ui/.e2e/

@@ -24,7 +24,7 @@ import {
   useDisclosure,
   useViewport
 } from "@carbon/react";
-import { filterEmpty } from "@carbon/utils";
+import { filterEmpty } from "@carbon/utils/arrays";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useRef, useState } from "react";

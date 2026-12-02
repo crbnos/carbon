@@ -15,6 +15,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuArrowRightLeft,
@@ -283,6 +284,7 @@ const ReceiptHeader = () => {
                   <span tabIndex={postDisabled ? 0 : undefined}>
                     <Button
                       variant="primary"
+                      data-testid={getTestId("action", "receipt.post")}
                       onClick={postModal.onOpen}
                       isDisabled={postDisabled}
                       leftIcon={<LuCheckCheck />}
@@ -314,7 +316,7 @@ const ReceiptHeader = () => {
         }
       />
 
-      <putAwayRules.ViolationModal />
+      {putAwayRules.violationModal}
       <ReceiptPostModal open={postModal.isOpen} onClose={postModal.onClose} />
       <ReceiptVoidModal
         open={voidModal.isOpen}

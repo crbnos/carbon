@@ -7,11 +7,9 @@
 // validates with the same schemas.
 
 import type { PageGate } from "@carbon/database/access";
-import {
-  type RdActivityRole,
-  round,
-  type TimesheetEntryStatus
-} from "@carbon/utils";
+import { round } from "@carbon/database/precision";
+import type { RdActivityRole } from "@carbon/utils/rd-tax";
+import type { TimesheetEntryStatus } from "@carbon/utils/timekeeping";
 import { z } from "zod";
 
 /** Each `type` adds its own fields (`newTrackedEntityId`, `readableId`, …). */
@@ -357,6 +355,9 @@ export const postPickingInput = z.discriminatedUnion("type", [
     jobId: z.string()
   })
 ]);
+
+/** Optional posting date for an invoice or memo loaded before accounting setup. */
+export const backdatedPostingDateInput = z.iso.date().optional();
 
 export const postInventoryAdjustmentInput = z
   .object({

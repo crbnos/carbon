@@ -3,9 +3,10 @@ paths:
   - "packages/database/src/authz/**"
   - "packages/database/src/event-system/**"
   - "packages/database/supabase/migrations/**"
-  - "packages/database/supabase/tests/authz-*.test.sql"
-  - "packages/database/supabase/tests/item-child-write-policies.test.sql"
-  - "packages/checks/src/conformance/authz.ts"
+  - "e2e/database/sql/authz-*.test.sql"
+  - "e2e/database/sql/item-child-write-policies.test.sql"
+  - "ci/checks/src/conformance/authz/**"
+  - "ci/checks/src/sources/managed-functions.ts"
   - "packages/dev/src/services/migrations.ts"
 ---
 
@@ -128,7 +129,7 @@ which page owns a table, so a rule names only what differs from the default.
   refused as infinite recursion. Its last hop reads the branch column through a SECURITY
   DEFINER lookup (`get_item_type`, the caller's companies only) instead. `rules.test.ts`
   fails on a write policy that reads a table whose SELECT reaches back to the written table;
-  `supabase/tests/item-child-write-policies.test.sql` asks Postgres the same of every table.
+  `e2e/database/sql/item-child-write-policies.test.sql` asks Postgres the same of every table.
 - `rowRule` / `itemRule` take a child's path from the registry when `from` is a child of the
   shared table and no `path` is given.
 - A bare action on a table no page owns throws: name a page key.
@@ -136,12 +137,12 @@ which page owns a table, so a rule names only what differs from the default.
 `util.access_level` resolves a page key: person page, person module, role page, role module,
 key page, key module (the module is the text before the first dot), Admin is Full, and the
 result is at most the page's `maxLevel` (`util.page_max_level`). Its TS twin is `levelOf`;
-both pass `access/cases.json` (`supabase/tests/access-resolver.test.sql`). `registry.test.ts`
+both pass `access/cases.json` (`e2e/database/sql/access-resolver.test.sql`). `registry.test.ts`
 fails when a policy checks a key that is not a page id, a read names a module with no pages,
 a page lists a reader in its own module, or a `where` spells a boolean as a string. A managed
 function file or a hand-written migration names page keys too: `no-module-permission-key`
 (`@carbon/checks`) fails a `<module>_<action>` token there (every migration not in the frozen
-list `packages/checks/src/conformance/module-key-migrations.json`, the migrations that existed
+list `ci/checks/src/conformance/authz/module-key-migrations.json`, the migrations that existed
 at the cutoff `20261110050010` — so a late-landing migration dated earlier is checked too);
 portal keys (`get_customer_ids_with_customer_permission('parts_view')`, in the manifest
 `portal.customer(column, "parts_view")`) are exempt. The portal helpers ignore their key today:
@@ -266,7 +267,7 @@ pnpm --filter @carbon/database exec vitest run src/authz
 ```
 
 Behaviour tests (run against a local database, each rolls back):
-`supabase/tests/authz-pieces.test.sql` (one case per piece),
+`e2e/database/sql/authz-pieces.test.sql` (one case per piece),
 `authz-fixes.test.sql`, `journal-update-tenant-check.test.sql`,
 `item-child-write-policies.test.sql` (no policy recurses; item children by item type).
 

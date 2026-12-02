@@ -49,19 +49,18 @@ import {
   useViewport
 } from "@carbon/react";
 import { getStripeCustomerByCompanyId } from "@carbon/stripe/stripe.server";
+import { requiresItarEntityCertification } from "@carbon/utils/const";
+import { formatDate } from "@carbon/utils/date";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import {
   deferRootActionPost,
-  Edition,
-  formatDate,
-  redirect,
-  redirectExternal,
-  requiresItarEntityCertification,
   SHELL_MAX_AGE_MS
-} from "@carbon/utils";
+} from "@carbon/utils/revalidate";
+import { Edition } from "@carbon/utils/types";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import posthog from "posthog-js";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Suspense, useEffect } from "react";
 import type {
   LoaderFunctionArgs,
@@ -434,24 +433,11 @@ export default function AuthenticatedRoute() {
   } = loaderData;
   // During render, not in an effect: clientLoaders and the first child read it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
-  const { t } = useLingui();
   // Not data a save or a realtime change touches, so it refreshes on its own.
   const systemStatus = useLoaderQuery<typeof systemStatusLoader>(
     path.to.api.systemStatus,
     { invalidate: false, refetchInterval: RefreshRate.Low }
   );
-  const { locale } = useLocale();
-  const moveDate = systemStatus.data?.accountMoveDate;
-  // The account move outranks the deployment-wide announcement, and cannot
-  // be dismissed: it stays until the date is cleared on the company.
-  const announcement = moveDate
-    ? {
-        id: `account-move:${moveDate}`,
-        severity: "warning" as const,
-        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
-        dismissible: false
-      }
-    : systemStatus.data?.announcement;
   useEffect(() => {
     shellLoadedAt = Date.now();
   }, [loaderData]);
@@ -608,11 +594,10 @@ export default function AuthenticatedRoute() {
                           module sidebar from any page, not only from a table. */}
                       <CollapsibleSidebarProvider>
                         <Topbar />
-                        <AnnouncementBar
-                          announcement={announcement}
+                        <ShellAnnouncement
+                          moveDate={systemStatus.data?.accountMoveDate}
+                          announcement={systemStatus.data?.announcement}
                           userId={user?.id ?? ""}
-                          dismissLabel={t`Dismiss`}
-                          defaultLinkLabel={t`Learn more`}
                         />
                         <main className="flex-1 overflow-y-auto scrollbar-hide relative">
                           <ModuleSidebarLayout>
@@ -678,5 +663,41 @@ export default function AuthenticatedRoute() {
         </CarbonProvider>
       )}
     </div>
+  );
+}
+
+// Its own component, not part of the layout: react-aria's useLocale reads
+// useIsSSR, which re-renders synchronously right after hydration. In the layout
+// that re-render reached every Suspense boundary still hydrating below it and
+// threw "This Suspense boundary received an update before it finished
+// hydrating" on every page load.
+function ShellAnnouncement({
+  moveDate,
+  announcement,
+  userId
+}: {
+  moveDate: string | null | undefined;
+  announcement: ComponentProps<typeof AnnouncementBar>["announcement"];
+  userId: string;
+}) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  // The account move outranks the deployment-wide announcement, and cannot
+  // be dismissed: it stays until the date is cleared on the company.
+  const shown = moveDate
+    ? {
+        id: `account-move:${moveDate}`,
+        severity: "warning" as const,
+        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
+        dismissible: false
+      }
+    : announcement;
+  return (
+    <AnnouncementBar
+      announcement={shown}
+      userId={userId}
+      dismissLabel={t`Dismiss`}
+      defaultLinkLabel={t`Learn more`}
+    />
   );
 }

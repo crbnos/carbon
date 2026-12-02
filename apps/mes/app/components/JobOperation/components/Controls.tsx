@@ -15,6 +15,7 @@ import {
   TooltipTrigger,
   useShortcutKeys
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion } from "motion/react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
@@ -37,16 +38,16 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import type { productionEventType } from "~/services/models";
-import { productionEventValidator } from "~/services/models";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import type { productionEventType } from "#/services/models";
+import { productionEventValidator } from "#/services/models";
 import type {
   Job,
   OperationWithDetails,
   ProductionEvent
-} from "~/services/types";
-import { START_STOP_SHORTCUT } from "~/shortcuts";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { START_STOP_SHORTCUT } from "#/shortcuts";
+import { path } from "#/utils/path";
 
 // The operation's action panel. One mounted instance, laid out by CSS: a
 // full-height dock column from lg (collapsible to an icon rail), a pinned
@@ -280,7 +281,6 @@ export function StartStopButton({
   machineProductionEvent,
   isTrackedActivity,
   trackedEntityId,
-  batchId,
   startDisabled = false,
   ...props
 }: ComponentProps<"button"> & {
@@ -292,9 +292,6 @@ export function StartStopButton({
   machineProductionEvent: ProductionEvent | undefined;
   isTrackedActivity: boolean;
   trackedEntityId: string | undefined;
-  // When set, the start/stop event is tagged as part of this batch — sliced per
-  // member at batch completion, and cost posting is deferred until then.
-  batchId?: string;
   // Starting is refused (ability policy 'block'); a running timer can still
   // be paused.
   startDisabled?: boolean;
@@ -408,7 +405,6 @@ export function StartStopButton({
       {isTrackedActivity && (
         <Hidden name="trackedEntityId" value={trackedEntityId} />
       )}
-      {batchId && <Hidden name="jobOperationBatchId" value={batchId} />}
       <Hidden name="jobOperationId" value={operation.id} />
 
       <Hidden name="action" value={isActive ? "End" : "Start"} />
@@ -424,6 +420,7 @@ export function StartStopButton({
         />
       ) : (
         <PlayButton
+          data-testid={getTestId("action", "operation.start")}
           ref={startStopRef}
           workType={workTypeLabel}
           disabled={startDisabled || fetcher.state !== "idle"}

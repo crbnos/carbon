@@ -1,32 +1,24 @@
 {
+  "extends": "@carbon/config/tsconfig/app.json",
   "include": [
     "env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    "app/modules/documents/documents.service.ts",
-    "app/types/global.d.ts"
+    // They import the app, so a typecheck of their own would be a second of it.
+    "../../e2e/*.ts",
+    "../../e2e/database/**/*.ts",
+    "../../e2e/helpers/**/*.ts",
+    "../../e2e/ui/**/*.ts"
   ],
+  "exclude": ["node_modules"],
   "compilerOptions": {
-    "lib": ["dom", "dom.iterable", "ESNext"],
-    "esModuleInterop": true,
-    "jsx": "react-jsx",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "allowImportingTsExtensions": true,
-    "resolveJsonModule": true,
-    "target": "ES2019",
-    "strict": true,
-    "forceConsistentCasingInFileNames": true,
-    "allowJs": true,
-    "paths": {
-      "~/*": ["./app/*"]
-    },
-    "rootDirs": [".", ".react-router/types"],
-    "noEmit": true,
     "incremental": true,
     "tsBuildInfoFile": ".cache/typecheck.tsbuildinfo",
-    "isolatedModules": true,
-    "skipLibCheck": true,
-    "noErrorTruncation": true
+    "paths": {
+      "~/*": ["./app/*"],
+      "@mes/*": ["../mes/app/*"],
+      "@packages/*": ["../../packages/*"],
+      "@e2e/*": ["../../e2e/*"]
+    }
   }
 }

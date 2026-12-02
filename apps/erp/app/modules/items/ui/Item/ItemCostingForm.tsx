@@ -13,7 +13,8 @@ import {
   CardTitle,
   useDisclosure
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import {
@@ -51,6 +52,7 @@ const ItemCostingForm = ({ initialValues }: ItemCostingFormProps) => {
     <Card>
       <ValidatedForm
         method="post"
+        data-testid={getTestId("form", "part.costing")}
         validator={itemCostValidator}
         defaultValues={initialValues}
         key={`${initialValues.itemId}-${initialValues.unitCost}`}

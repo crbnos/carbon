@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
-import { unchecked } from "@carbon/utils";
+import { unchecked } from "@carbon/utils/object";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   missingPartyFacts,

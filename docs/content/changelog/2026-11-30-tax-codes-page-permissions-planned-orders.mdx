@@ -1,0 +1,154 @@
+---
+title: "Tax codes, page-level permissions, planned orders, and part numbers on documents"
+description: "Tax codes per jurisdiction, page-level permissions, and planned orders you can firm. Plus part numbers on documents."
+date: "2026-11-30"
+tags: ["accounting", "planning", "settings", "sales", "quality", "mcp"]
+image: "/changelog/2026-11-30-tax-codes-page-permissions-planned-orders.svg"
+---
+
+Selling into more than one jurisdiction needs tax per authority, and a planner needs MRP to leave settled orders alone. This release adds tax codes built from dated components, access set page by page, and planned orders that MRP keeps between runs.
+
+<Callout type="warn" title="Changes to know">
+New invoice and packing slip lines now print the customer part number after the Carbon one. Change this under **Part Numbers on Documents** in `Settings → Sales`. The default accounts Sales Tax Payable and Purchase Tax Payable are renamed Tax Received and Tax Paid. The `production_*` maintenance MCP tools are removed. Use the `resources_*` tools of the same name.
+</Callout>
+
+## Tax codes per jurisdiction
+
+[Tax codes](/docs/reference/accounting#tax-codes) in `Accounting → Tax` are made of dated components. Each component has a rate, an authority, a recoverable percent and a compound flag. Customers, suppliers and ship-to locations take a code, and new quote, order, invoice and purchase order lines take their rate from it. Recoverable purchase tax posts to Tax Paid instead of cost.
+
+The [Tax Liability](/docs/reference/financial-reports#tax-liability) report shows collected, self-assessed and recoverable tax per authority. Sales PDFs print a tax summary per component and your tax ID.
+
+## Page-level permissions
+
+Set access per page, not per module, at one of five [levels](/docs/reference/permissions#levels): None, View, Create, Edit or Full. Set it on an employee type in `Users → Employee Types`, on one person as an override, or on an API key. The editor lists who can reach each page. Available on the Business plan.
+
+Each existing grant converts to the lowest level that covers it. If a level had to grow to cover a grant, the page is marked so an admin can lower it.
+
+## Planned orders you can firm
+
+MRP now keeps its suggestions as [planned orders](/docs/reference/planning#planned-orders) between runs. It also plans their components before any job exists. **Firm** an order in the order drawer of `Production → Planning → Material Planning`, and MRP stops changing it. MRP then only suggests Expedite, Defer, Increase, Decrease or Cancel. A [planning time fence](/docs/reference/planning#the-planning-time-fence) on a location or item holds near-term orders in place.
+
+## Part numbers on documents
+
+Lines can print the Carbon part number, the customer's or supplier's part number, or both in either order. Set a default under **Part Numbers on Documents** in `Settings → Sales` and `Settings → Purchasing`. Override it per [customer or supplier](/docs/reference/suppliers-and-customers#part-numbers-on-documents), per document in **Edit document**, or per purchase order line.
+
+## Change the base currency
+
+You can now change the **Base Currency** in `Settings → Company` until the first transaction. The field lists anything that blocks the change, and it [previews](/docs/reference/company-settings#base-currency) what moves before you save. No amounts are converted. Customers, suppliers, supplier parts and bank accounts in the old currency move to the new one unless you keep them.
+
+## Invoice a rental early
+
+**Invoice** on an active [rental agreement](/docs/reference/rental-agreements#invoicing-ahead) drafts one invoice for the number of periods you choose. The draft is never posted or emailed until you do it yourself. In the new **Manual** invoicing mode, the daily run bills only the units treated as a sale. The [Next Invoice](/docs/reference/rental-agreements#next-invoice) card shows the next invoice's date, lines, tax and total. **Preview PDF** opens it without saving anything.
+
+## Hold serial units for a quality issue
+
+Turn on **Issues: Hold Units** in `Settings → Quality` to hold a serial unit while it has an open quality issue. The MES refuses to complete, scrap, rework, record steps for or issue material to a [held unit](/docs/reference/mes#units-on-hold-for-a-quality-issue). Job **Complete** receives only the units that are not held. After Quality accepts a unit, reopen the job to receive it.
+
+## Every app write over MCP
+
+Every write that a form makes is now also an MCP tool and an API call. Each one has the same permission check and the same refusals as in the app. New tools cover sales rules, demand projections, custom fields, contract lines, invites, groups, indirect rates and kanban scans. [MCP and the API](/docs/building/api-keys#what-the-key-unlocks) are on the Business plan.
+
+<Accordion title="Improvements">
+
+- Post Invoice, Finalize Quote, the quote's Won drawer and Confirm Sales Order offer the [customer's contacts](/docs/reference/suppliers-and-customers#what-they-share) in CC.
+- The Send Via chosen at Finalize carries to the Won drawer, and Confirm on a sales order starts on None.
+- A sales order's Ship To is in its Shipping card, with **Recalculate taxes**, and the sales order PDF prints it.
+- Payment Terms and Tax Percent can change on an active rental agreement, for invoices drafted afterwards.
+- Rental Site stays editable while a rental agreement is Active.
+- Service contracts show tax on Review and Confirm, and the Services step has a Tax column.
+- Contract revenue screens say that revenue is counted per calendar month.
+- Duplicating a purchase order keeps each line's part number choice.
+- On PDFs, a long part number wraps only after its own `-`, `/`, `_` or `.`, and never gains a hyphen.
+- Credit and debit memos carry tax: enter Net and a Tax Code.
+- **Assign Tax Code** sets codes in bulk on the Customers and Suppliers lists, and their CSV imports accept a Tax Code column.
+- The Xero and QuickBooks Online integrations map tax codes in a **Tax Rates** tab, with **Match by rate**.
+- Items have a **Taxable** switch.
+- MRP dates bought components from the parent's lead time and counts job supply in good units only.
+- MRP no longer suggests buying a phased-out part for Project Material.
+- The [scheduler](/docs/reference/scheduling#placement-against-real-capacity) flags an operation that no work center can run as **No work center**, and the operations after it wait.
+- A running operation keeps its machine ahead of higher-priority work that has not started.
+- A pinned outside processing operation counts toward the job's projected completion.
+- Changing an operation's process clears a work center that cannot run the new process.
+- With **Digital Quotes** off, shared quote links close and the quote's Share button is hidden.
+- In **Prints as**, Shift+Enter adds a new line, and pasted text keeps its line breaks.
+- Clicking a line of a multi-line text in the template preview opens that text.
+- The Notes block in the template editor says to edit notes on the document itself.
+- The Quote › Order bar shows the RFQ, quote and order numbers.
+- The quote line Lead Time icon has a tooltip.
+- Make parts pulled from stock for a job say "Make N for this job", and the filter is now "Needs ordering or making".
+- Buy and Make parts show Recalculate on the costing card.
+- The no-cost error on Issue to Project says where to set Unit Cost.
+- The shop floor Chat tab is now **Notes**, with a live count, and note emails show the posted note.
+- The Issue Trend legend shows and hides each series, and the target line shows its value.
+- Maintenance dashboard badges turn red when breakdowns or repair times rise, and the open counts cover all locations.
+- New inspection plan rows scroll into view.
+- When a pick fills other fields, such as an item on a purchase order line, a field you changed during the lookup keeps your value. The picker shows it is busy until the lookup ends.
+- Company backups and purges read the list of company tables in milliseconds, not about 45 seconds, on a large database.
+
+</Accordion>
+
+<Accordion title="Fixes">
+
+- A closed period stays closed, even when it is locked or unlocked while the close runs.
+- Only the company owner can open Billing and the billing portal.
+- The issue details page returns only issues from your own company.
+- A receipt, shipment or purchase invoice posts once and voids once, even on a double click.
+- A second void of an invoice is refused, and a purchase invoice left Pending can no longer be posted.
+- Strict backflush, MES step backflush and FIFO and LIFO cost layers issue a material once.
+- Completing an operation no longer issues material that the backflush already issued.
+- Two documents posted into the same order line at once both count.
+- Only one make method version of an item can be Active, and an Onshape sync no longer writes into a version activated meanwhile.
+- An edit made while the schedule runs is no longer lost.
+- A receipt preview that has gone stale must be reopened before Submit.
+- Scrapping or returning a serial unit that never entered stock moves no finished stock.
+- An issue with no storage unit chosen takes stock from the bins that hold it.
+- A shipment is refused if a serial moves while it posts, and two Project Issue Returns no longer go to the same bin.
+- A stock transfer from a bin that no longer holds the quantity is refused, and so is a Project Issue quantity that rounds to zero.
+- The job Materials page opens again, and Change Notice pages with many items load faster.
+- Saving supplier parts and customer part numbers works again.
+- A sales order no longer prints the customer part number twice.
+- A quote no longer prints a stray space when the revision is blank.
+- The shared quote page no longer shows the Carbon part number on a "Customer part number only" line.
+- A parameter added to a configuration group lands in that group, not in Ungrouped.
+- Voided invoices show a zero balance, and Open Purchase Invoices counts Open and Overdue bills.
+- The income statement ledger drawer's totals match the report row.
+- Splitting a shift across two stations on the People board saves.
+- Clicking the selected time type no longer crashes the MES operation page.
+- Enter in a grid number cell saves the cell instead of submitting the form.
+- The supplier process, API key and webhook dialogs open once.
+- Saving an item's details through the API or MCP keeps its Active setting.
+- Charge cost is disabled, with the reason, on a capitalized project.
+- Leaving an RMA line with no customer asset no longer warns of unsaved changes.
+- Issue Properties shows MRB as soon as it is added.
+- Filter value lists scroll inside drawers.
+- Live lists retry a failed catch-up within seconds.
+- Long toast text no longer runs under the close button.
+- API keys and MCP can read countries, currencies and exchange rates, so foreign-currency writes work.
+- Audit entries are no longer lost when a company's first entries are written at once.
+- Applying demo data adds back a missing settings list name instead of failing.
+
+</Accordion>
+
+<Accordion title="Under the hood">
+
+- Every form runs on RVF 8 instead of Carbon's own fork of remix-validated-form. The `@carbon/form` API does not change.
+- The new `@carbon/testing` package holds the registry of test ids that end-to-end tests use.
+- oxfmt formats the code and sorts imports, and oxlint lints it. Both replace Biome.
+- The conformance checks run on real parsers across worker threads, with one file per check.
+- A new check fails a supabase-js result read without its error.
+- A new check fails a foreign key to `account` that is not `ON DELETE RESTRICT`.
+- A new check fails a migration statement that errors when the migration is re-run.
+- A new check fails a test case that passes without running.
+- New checks fail a status write with no guard, and a running total written from a stale read.
+- Each check replays the past fix it encodes, and a pull request that changes race-protected code gets a warning.
+- Three checks now catch the real bugs they were written for.
+- A commit that stages TypeScript or SQL under `apps/` or `packages/` runs the conformance check. Agents follow a write-time checklist.
+- The ERP database tests run on pull requests, and the 23 that failed on main pass again.
+- Stress tests run the fixed races on real database connections.
+- Database tests replace unit tests that checked how the code was written instead of what it does.
+- Database tests use Vitest's own fixtures and commands, run at the same time, and need no cleanup.
+- CI starts only the services each runner needs, and main saves the dependency cache.
+- The repo is on Vitest 5 and `@types/node` 24.
+- `e2e/` holds the database and browser tests, and unit tests sit beside their code. 50 SQL tests that nothing ran now run in CI.
+
+</Accordion>

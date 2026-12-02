@@ -4,15 +4,16 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
-import { redirect, requiresItarEntityCertification } from "@carbon/utils";
+import { requiresItarEntityCertification } from "@carbon/utils/const";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import {
   getRequestMeta,
   itarEntityCertificationValidator,
   itarUserCertificationValidator,
   recordItarCertification
-} from "~/services/itar.service";
-import { path } from "~/utils/path";
+} from "#/services/itar.service";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "acknowledge");
 

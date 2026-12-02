@@ -9,7 +9,7 @@ import {
   BALLOON_H_NORM,
   BALLOON_W_NORM,
   clippedBalloonToAnchorLine
-} from "@carbon/utils";
+} from "@carbon/utils/balloons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { Circle, Group, Layer, Line, Stage, Text } from "react-konva";

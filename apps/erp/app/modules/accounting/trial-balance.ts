@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { debitSigned, isAccountClass } from "@carbon/database/ledger";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 // The account fields a trial balance row is built from. Balances arrive
 // natural-signed (positive = the account's normal side), as the balance RPC

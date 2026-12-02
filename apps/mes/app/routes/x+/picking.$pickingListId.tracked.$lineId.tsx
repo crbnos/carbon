@@ -7,14 +7,14 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { userContext } from "~/context";
+import { userContext } from "#/context";
 import {
   getAvailableTrackedEntities,
   getCompanySettings,
   getPickOrder
-} from "~/services/inventory.service";
-import { setPickingListLineTrackedEntity } from "~/services/picking.service";
-import { printTravelersOnStart } from "~/services/printing.server";
+} from "#/services/inventory.service";
+import { setPickingListLineTrackedEntity } from "#/services/picking.service";
+import { printTravelersOnStart } from "#/services/printing.server";
 
 const logger = getLogger("mes", "picking-tracked-line");
 

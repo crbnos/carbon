@@ -32,19 +32,19 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import { OperationsList } from "~/components";
-import type { Column, DisplaySettings, Item } from "~/components/Kanban";
-import { Kanban } from "~/components/Kanban";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { userContext } from "~/context";
+import { OperationsList } from "#/components";
+import type { Column, DisplaySettings, Item } from "#/components/Kanban";
+import { Kanban } from "#/components/Kanban";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { userContext } from "#/context";
 import {
   getJobOperationsAssignedToEmployee,
   getJobProjects,
   getWorkCentersByCompany
-} from "~/services/operations.service";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
+} from "#/services/operations.service";
+import { makeDurations } from "#/utils/durations";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
 
 export const handle: Handle = {
   realtime: ["jobOperation", "productionEvent"]

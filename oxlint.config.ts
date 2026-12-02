@@ -22,14 +22,19 @@ export default defineConfig({
     // Suppress with oxlint-disable comments; eslint-disable ones are not read.
     respectEslintDisableDirectives: false
   },
-  // Lints only the apps' app/ and the packages' src/ TypeScript, the Deno edge
-  // functions and the contrib examples. Everything else is ignored, even when
+  // Lints only the apps' app/ and test/ and ci/checks' and the packages' src/
+  // TypeScript, the docs site, the Deno edge functions and the contrib examples. Everything else is ignored, even when
   // named on the command line.
   ignorePatterns: [
     "*",
     "!*/",
     "!apps/**/app/**/*.ts",
     "!apps/**/app/**/*.tsx",
+    "!docs/**/*.mjs",
+    "!docs/**/*.ts",
+    "!docs/**/*.tsx",
+    "!e2e/**/*.ts",
+    "!ci/checks/src/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
     "!packages/database/supabase/functions/**/*.ts",
@@ -37,6 +42,8 @@ export default defineConfig({
     "!contrib/building/examples/**/*.mjs",
     "!contrib/building/examples/**/*.ts",
     "!contrib/building/examples/**/*.tsx",
+    "docs/lib/*.generated.ts",
+    "docs/.source/",
     "packages/database/src/types.ts",
     "packages/database/src/constants.ts",
     "packages/database/src/swagger-docs-schema.ts",
@@ -133,6 +140,12 @@ export default defineConfig({
     // Suspicious
     "no-ex-assign": "warn",
     "react/jsx-no-comment-textnodes": "warn",
+    // The aliases for what a package does not export are the ERP tests' own
+    // (apps/erp/tsconfig.json). The app imports a package by its exports.
+    "no-restricted-imports": [
+      "error",
+      { patterns: ["@packages/**", "@mes/**", "@e2e/**"] }
+    ],
     // Use @carbon/logger (getLogger), never console.*: a console.error with an
     // Error prints a multi-line stack, and the log collector stores each line
     // as its own entry with no level. The logger writes one JSON record per
@@ -160,13 +173,21 @@ export default defineConfig({
   },
   overrides: [
     {
-      // route-action-shape (packages/checks/oxlint-plugins). It warns, so the
+      // route-action-shape (ci/checks/oxlint-plugins). It warns, so the
       // editor shows it and oxlint still passes; @carbon/checks reads the same
       // diagnostics and fails on any that its baseline does not grandfather.
       files: ["**/erp/app/routes/**"],
       excludeFiles: ["**/*.test.ts", "**/*.test.tsx"],
-      jsPlugins: ["./packages/checks/oxlint-plugins/carbon.mjs"],
+      jsPlugins: ["./ci/checks/oxlint-plugins/carbon.mjs"],
       rules: { "carbon/route-action-shape": "warn" }
+    },
+    {
+      // no-currency-string-in-jsx (ci/checks/oxlint-plugins): an amount
+      // on screen renders with <Money>. It warns, like the rule above.
+      files: ["apps/*/app/**/*.tsx", "packages/*/src/**/*.tsx"],
+      excludeFiles: ["**/*.test.tsx", "**/*.spec.tsx"],
+      jsPlugins: ["./ci/checks/oxlint-plugins/carbon.mjs"],
+      rules: { "carbon/no-currency-string-in-jsx": "warn" }
     },
     {
       files: [
@@ -175,7 +196,35 @@ export default defineConfig({
         "**/tests/**/*.ts",
         "**/__tests__/**/*.ts"
       ],
+      rules: {
+        "no-console": "off",
+        // A unit test may share the end-to-end tests' helpers.
+        "no-restricted-imports": [
+          "error",
+          { patterns: ["@packages/**", "@mes/**"] }
+        ]
+      }
+    },
+    {
+      files: ["docs/scripts/**"],
       rules: { "no-console": "off" }
+    },
+    {
+      files: ["e2e/**"],
+      rules: {
+        "no-console": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex: "^(\\.\\./)+helpers/",
+                message: "Import a helper as @e2e/helpers/…"
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       // Terminal tools, whose output IS the console: every package's

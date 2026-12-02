@@ -2,8 +2,11 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import {
+  assertExchangeRate,
+  toBaseAmount
+} from "@carbon/database/accounting-currency";
 import type { KyselyTx } from "@carbon/database/client";
-import { assertExchangeRate, toBaseAmount } from "@carbon/utils";
 import { sql } from "kysely";
 import { billSendsTax } from "../../../core/bill-tax-plan";
 import {
@@ -120,6 +123,51 @@ const SYNCABLE_STATUSES: Accounting.Bill["status"][] = [
   "Overdue"
 ];
 
+/** Every bill field but the lines and tax. Pure — exported for tests. */
+export function buildQboBillHeader(args: {
+  local: Accounting.Bill;
+  costing: Pick<
+    BillCostingResult,
+    "currencyCode" | "exchangeRate" | "baseCurrencyCode"
+  >;
+  vendorRemoteId: string;
+}) {
+  const { local, vendorRemoteId } = args;
+  const { currencyCode, exchangeRate, baseCurrencyCode } = args.costing;
+  // Due date: use dateDue if provided, otherwise default to Net 30
+  // (Xero-syncer parity)
+  let dueDate = local.dateDue;
+  if (!dueDate && local.dateIssued) {
+    const issued = new Date(local.dateIssued);
+    issued.setDate(issued.getDate() + 30);
+    dueDate = issued.toISOString().split("T")[0];
+  } else if (!dueDate) {
+    const now = new Date();
+    now.setDate(now.getDate() + 30);
+    dueDate = now.toISOString().split("T")[0];
+  }
+
+  const docNumber = buildQboDocNumberFields(
+    local.invoiceId,
+    local.supplierReference ? `Ref ${local.supplierReference}` : undefined
+  );
+
+  return {
+    DocNumber: docNumber.DocNumber,
+    PrivateNote: docNumber.PrivateNote,
+    TxnDate: local.dateIssued ?? undefined,
+    DueDate: dueDate,
+    VendorRef: { value: vendorRemoteId },
+    // QBO quotes company base per document currency, reciprocal to Carbon.
+    ...(currencyCode !== baseCurrencyCode
+      ? {
+          CurrencyRef: { value: currencyCode },
+          ExchangeRate: 1 / exchangeRate
+        }
+      : {})
+  };
+}
+
 export class QboBillSyncer extends BaseEntitySyncer<
   Accounting.Bill,
   Qbo.Bill,
@@ -168,7 +216,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
   //    SyncToken/LastUpdatedTime recorded on the mapping (Xero pattern)
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -369,7 +417,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
   // 5. SHOULD SYNC (posted-bill gate on push)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.Bill, Qbo.Bill>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {
@@ -396,7 +444,6 @@ export class QboBillSyncer extends BaseEntitySyncer<
       companyId: this.companyId,
       billId: local.id
     });
-    const { currencyCode, exchangeRate, baseCurrencyCode } = costing;
     // Lines and tax resolve before the vendor is pushed, so a refused bill
     // writes nothing to QuickBooks.
     const lines = await this.buildLines(local, costing, accountRefsById);
@@ -416,37 +463,8 @@ export class QboBillSyncer extends BaseEntitySyncer<
       );
     }
 
-    // Due date: use dateDue if provided, otherwise default to Net 30
-    // (Xero-syncer parity)
-    let dueDate = local.dateDue;
-    if (!dueDate && local.dateIssued) {
-      const issued = new Date(local.dateIssued);
-      issued.setDate(issued.getDate() + 30);
-      dueDate = issued.toISOString().split("T")[0];
-    } else if (!dueDate) {
-      const now = new Date();
-      now.setDate(now.getDate() + 30);
-      dueDate = now.toISOString().split("T")[0];
-    }
-
-    const docNumber = buildQboDocNumberFields(
-      local.invoiceId,
-      local.supplierReference ? `Ref ${local.supplierReference}` : undefined
-    );
-
     return {
-      DocNumber: docNumber.DocNumber,
-      PrivateNote: docNumber.PrivateNote,
-      TxnDate: local.dateIssued ?? undefined,
-      DueDate: dueDate,
-      VendorRef: { value: vendorRemoteId },
-      // QBO quotes company base per document currency, reciprocal to Carbon.
-      ...(currencyCode !== baseCurrencyCode
-        ? {
-            CurrencyRef: { value: currencyCode },
-            ExchangeRate: 1 / exchangeRate
-          }
-        : {}),
+      ...buildQboBillHeader({ local, costing, vendorRemoteId }),
       ...lines
     };
   }

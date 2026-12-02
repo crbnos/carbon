@@ -17,7 +17,7 @@ import {
   useMode,
   useViewport
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { AssemblyGraph, AssemblyPlayerHandle } from "@carbon/viewer";
 import {
   AssemblyPlayer,

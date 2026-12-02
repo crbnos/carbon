@@ -6,7 +6,8 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { getCompanyTimeZone } from "@carbon/database";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -150,7 +151,7 @@ export default function LaborDistributionReportRoute() {
       (value: (row: Row) => number | null): ColumnDef<Row>["cell"] =>
       ({ row }) => (
         <NumberCell bold={row.original.isTotal}>
-          {format.money(value(row.original))}
+          {format.amount(value(row.original))}
         </NumberCell>
       );
     return [

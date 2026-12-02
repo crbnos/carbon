@@ -44,7 +44,7 @@ import {
   type LabelDpi,
   labelDpis,
   labelSizes
-} from "@carbon/utils";
+} from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import {

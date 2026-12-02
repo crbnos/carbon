@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { TiptapText } from "@carbon/files/markdown";
 import {
   DatePicker,
@@ -19,7 +20,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";

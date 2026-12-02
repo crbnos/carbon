@@ -19,13 +19,13 @@ import {
   VStack
 } from "@carbon/react";
 import { getCheckoutUrl, hasUsedFreeTrial } from "@carbon/stripe/stripe.server";
-import { Edition, redirect, redirectExternal } from "@carbon/utils";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
-import { useMemo } from "react";
 import { LuMoveLeft, LuPhoneCall } from "react-icons/lu";
 import type { ActionFunctionArgs } from "react-router";
 import { Form, useFetcher, useLoaderData } from "react-router";
+import Money from "~/components/Money";
 import { getCompany } from "~/modules/settings/settings.service";
 import { path } from "~/utils/path";
 
@@ -154,17 +154,6 @@ export default function OnboardingPlan() {
   const { t } = useLingui();
   const PLANS = usePlans();
   const { plans, companyId } = useLoaderData<typeof loader>();
-  const { locale } = useLocale();
-  const formatter = useMemo(
-    () =>
-      new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0
-      }),
-    [locale]
-  );
 
   logger.info("Showing the plans", { companyId });
   const fetcher = useFetcher<typeof action>();
@@ -236,7 +225,7 @@ export default function OnboardingPlan() {
                       ) : (
                         <>
                           <span className="text-5xl font-bold tracking-tighter">
-                            {formatter.format(price)}
+                            <Money value={price} currency="USD" wholeUnits />
                           </span>
                           <span className="ml-1 text-sm text-muted-foreground tracking-tighter">
                             <Trans>/month/user</Trans>

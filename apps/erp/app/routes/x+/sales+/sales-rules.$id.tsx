@@ -7,7 +7,7 @@ import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
-import type { SalesRuleSurface } from "@carbon/utils";
+import type { SalesRuleSurface } from "@carbon/utils/rules";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import type { z } from "zod";

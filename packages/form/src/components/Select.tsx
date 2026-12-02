@@ -20,6 +20,7 @@ import {
   SelectValue,
   Spinner
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { forwardRef } from "react";
@@ -100,6 +101,7 @@ const Select = ({
 
   return (
     <FormControl
+      data-testid={getTestId("field", name)}
       isInvalid={!!error}
       isRequired={isRequired}
       className={props.className}
@@ -223,7 +225,12 @@ export const SelectBase = forwardRef<HTMLButtonElement, SelectBaseProps>(
       >
         <CarbonSelect
           value={value}
-          onValueChange={(value) => onChange(value)}
+          // Radix allows no "" option, so an empty change is never a pick: it
+          // is Radix's hidden native <select> reporting a value it has no
+          // option for yet. The clear button below empties the field itself.
+          onValueChange={(value) => {
+            if (value !== "") onChange(value);
+          }}
           disabled={isNonInteractive}
         >
           <SelectTrigger

@@ -17,23 +17,18 @@
     "@types/lodash.template": "4.5.3",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "dompurify": "catalog:",
     "nanoid": "catalog:",
     "react": "catalog:",
     "sst": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./favicon": "./src/favicon.ts",
-    "./status-colors": "./src/status-colors.ts"
+    "./*": "./src/*.ts"
   },
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "dev": "tsup src/index.ts --format esm,cjs --watch --dts --external react",
     "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

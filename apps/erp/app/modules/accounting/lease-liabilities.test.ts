@@ -8,7 +8,7 @@ import {
   leaseMonthEnds,
   paymentMonthIndex,
   presentValueOfPayments
-} from "@carbon/utils";
+} from "@carbon/utils/lease-math";
 import { describe, expect, it } from "vitest";
 import {
   type LeaseLiabilityLease,

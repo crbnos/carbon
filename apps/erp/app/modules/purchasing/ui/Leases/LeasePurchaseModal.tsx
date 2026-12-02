@@ -15,7 +15,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher } from "react-router";
@@ -195,7 +195,7 @@ const LeasePurchaseModal = ({
                     <span className="text-xs font-medium text-muted-foreground">
                       <Trans>Purchase Price</Trans>
                     </span>
-                    <Money value={0} currencyCode={currencyCode} />
+                    <Money value={0} currency={currencyCode} />
                   </VStack>
                 </>
               ) : (

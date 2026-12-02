@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ExpandedPermission } from "@carbon/database/access";
-import type { FailureReason } from "@carbon/utils";
+import type { FailureReason } from "@carbon/utils/error-reason";
 import type { getCompanies } from "./services/users";
 
 export interface AuthSession {

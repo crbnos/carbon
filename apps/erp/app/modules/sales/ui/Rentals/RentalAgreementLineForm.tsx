@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Button,
   HStack,
@@ -15,11 +15,13 @@ import {
   ModalCardHeader,
   ModalCardProvider,
   ModalCardTitle,
-  toastError,
   VStack
 } from "@carbon/react";
-import type { DefaultRentalRates, RateUnit } from "@carbon/utils";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import type {
+  DefaultRentalRates,
+  RateUnit
+} from "@carbon/utils/rental-periods";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
@@ -138,28 +140,34 @@ const RentalAgreementLineForm = ({
 
   // A unit of another item starts at that item's rate for the frequency;
   // another unit of the same item keeps whatever was typed.
-  const onAssetChange = async (assetId: string | undefined) => {
+  const onAssetChange = (assetId: string | undefined) => {
     if (isLocked) return;
     const itemId =
       rentableAssets.find((asset) => asset.id === assetId)?.itemId ??
       (currentAsset?.id === assetId ? currentAsset?.itemId : null);
-    if (!itemId || !carbon || itemId === rateItemId) return;
-    setRateItemId(itemId);
-    const { data, error } = await getDefaultRentalRates(carbon, {
-      companyId: company.id,
-      customerId,
-      currencyCode,
-      asOf: startDate,
-      itemIds: [itemId]
-    });
-    if (error) {
-      toastError(t`Failed to load the rental rates`, error);
-      return;
-    }
-    const defaults = data[itemId] ?? null;
-    setDefaultRates(defaults);
-    setRate(defaults?.[rateUnit]?.rate ?? null);
+    if (itemId) setRateItemId(itemId);
   };
+  const ratesAutofill = useAutofillQuery({
+    key: ["rental-line-rates", rateItemId],
+    enabled: Boolean(rateItemId),
+    query: async () => {
+      const { data, error } = await getDefaultRentalRates(carbon, {
+        companyId: company.id,
+        customerId,
+        currencyCode,
+        asOf: startDate,
+        itemIds: [rateItemId ?? ""]
+      });
+      if (error) throw error;
+      return data[rateItemId ?? ""] ?? null;
+    },
+    values: { rate },
+    fields: (defaults) => ({ rate: defaults?.[rateUnit]?.rate ?? null }),
+    onFill: (patch, defaults) => {
+      setDefaultRates(defaults);
+      if (patch.rate !== undefined) setRate(patch.rate);
+    }
+  });
 
   // A rate belongs to its frequency, so a new frequency starts from its own
   // rate on file rather than keeping a figure meant for another one.
@@ -246,6 +254,7 @@ const RentalAgreementLineForm = ({
                     label={t`Fleet Unit`}
                     termId="fleet-unit"
                     options={assetOptions}
+                    isLoading={ratesAutofill.isFetching}
                     isReadOnly={isLocked}
                     onChange={(value) => onAssetChange(value?.value)}
                   />

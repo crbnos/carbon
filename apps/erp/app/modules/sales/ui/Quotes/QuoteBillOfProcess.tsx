@@ -4,7 +4,13 @@
 
 "use client";
 import { useCarbon } from "@carbon/auth";
-import { Array as ArrayInput, Input, ValidatedForm } from "@carbon/form";
+import {
+  Array as ArrayInput,
+  Input,
+  useAutofillQuery,
+  usePick,
+  ValidatedForm
+} from "@carbon/form";
 import { useAction } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -41,7 +47,8 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { distinctItemText, INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
@@ -115,6 +122,10 @@ import {
 } from "~/hooks";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
+  AddStepActions,
+  AddStepPanel
+} from "~/modules/items/ui/Item/AddStepPanel";
+import {
   OperationRowDetails,
   OperationRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
@@ -136,6 +147,7 @@ import type { action as newQuoteOperationAction } from "~/routes/x+/quote+/metho
 import type { action as editQuoteOperationParameterAction } from "~/routes/x+/quote+/methods+/operation.parameter.$id";
 import type { action as newQuoteOperationParameterAction } from "~/routes/x+/quote+/methods+/operation.parameter.new";
 import type { action as editQuoteOperationStepAction } from "~/routes/x+/quote+/methods+/operation.step.$id";
+import type { action as newQuoteOperationStepAction } from "~/routes/x+/quote+/methods+/operation.step.new";
 import type { action as editQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.$id";
 import type { action as newQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.new";
 import { useItems, useTools } from "~/stores";
@@ -836,7 +848,13 @@ function AttributesForm({
   itemMentions: { id: string; label: string }[];
 }) {
   const { t } = useLingui();
-  const fetcher = useFetcher<typeof newQuoteOperationParameterAction>();
+  const addStepDisclosure = useDisclosure();
+  // Closes once the step exists; a refused save keeps the form open.
+  const fetcher = useAction<typeof newQuoteOperationStepAction>({
+    onSuccess: (data) => {
+      if (data.id) addStepDisclosure.onClose();
+    }
+  });
   const sortOrderFetcher = useFetcher<{ success: boolean }>();
   const [type, setType] = useState<OperationStep["type"]>("Task");
   const [numericControls, setNumericControls] = useState<string[]>([]);
@@ -901,6 +919,13 @@ function AttributesForm({
     []
   );
 
+  const onCancelAddStep = () => {
+    setType("Task");
+    setDescription({});
+    setNumericControls([]);
+    addStepDisclosure.onClose();
+  };
+
   if (isDisabled && temporaryItems[operationId]) {
     return (
       <Alert className="max-w-[420px] mx-auto my-8">
@@ -921,7 +946,11 @@ function AttributesForm({
       isLoading={fetcher.state !== "idle"}
       // this is a hack to re-render the editor component when the form is submitted with the default values
     >
-      <div className="p-6 border rounded-lg bg-card mb-6">
+      <AddStepPanel
+        isOpen={addStepDisclosure.isOpen}
+        isDisabled={isDisabled}
+        onOpen={addStepDisclosure.onOpen}
+      >
         <ValidatedForm
           action={path.to.newQuoteOperationStep}
           method="post"
@@ -942,8 +971,8 @@ function AttributesForm({
             operationId
           }}
           onSubmit={() => {
-            setType("Value");
-            setDescription([]);
+            setType("Task");
+            setDescription({});
           }}
           className="w-full"
         >
@@ -970,7 +999,9 @@ function AttributesForm({
               spacing={2}
               className="w-full col-span-2 max-md:col-span-full"
             >
-              <Label>Description</Label>
+              <Label>
+                <Trans>Description</Trans>
+              </Label>
               <Editor
                 label={t`Description`}
                 initialValue={description}
@@ -998,11 +1029,11 @@ function AttributesForm({
                 >
                   <ToggleGroupItem size="sm" value="min">
                     <LuMinimize2 className="mr-2" />
-                    Minimum
+                    <Trans>Minimum</Trans>
                   </ToggleGroupItem>
                   <ToggleGroupItem size="sm" value="max">
                     <LuMaximize2 className="mr-2" />
-                    Maximum
+                    <Trans>Maximum</Trans>
                   </ToggleGroupItem>
                 </ToggleGroup>
 
@@ -1036,16 +1067,14 @@ function AttributesForm({
               />
             )}
 
-            <Submit
-              leftIcon={<LuCirclePlus />}
-              isDisabled={isDisabled || fetcher.state !== "idle"}
-              isLoading={fetcher.state !== "idle"}
-            >
-              Save Step
-            </Submit>
+            <AddStepActions
+              onCancel={onCancelAddStep}
+              isDisabled={isDisabled}
+              isSubmitting={fetcher.state !== "idle"}
+            />
           </VStack>
         </ValidatedForm>
-      </div>
+      </AddStepPanel>
 
       {steps.length > 0 && (
         <div className="border rounded-lg">
@@ -1224,7 +1253,9 @@ function AttributesListItem({
               spacing={2}
               className="w-full col-span-2 max-md:col-span-full"
             >
-              <Label>Description</Label>
+              <Label>
+                <Trans>Description</Trans>
+              </Label>
               <Editor
                 label={t`Description`}
                 initialValue={description}
@@ -1252,11 +1283,11 @@ function AttributesListItem({
                 >
                   <ToggleGroupItem size="sm" value="min">
                     <LuMinimize2 className="mr-2" />
-                    Minimum
+                    <Trans>Minimum</Trans>
                   </ToggleGroupItem>
                   <ToggleGroupItem size="sm" value="max">
                     <LuMaximize2 className="mr-2" />
-                    Maximum
+                    <Trans>Maximum</Trans>
                   </ToggleGroupItem>
                 </ToggleGroup>
 
@@ -1748,123 +1779,130 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  const onProcessChange = async (processId: string) => {
-    if (!carbon || !processId) return;
-    const [process, workCenters, supplierProcesses] = await Promise.all([
-      carbon.from("process").select("*").eq("id", processId).single(),
-      carbon
-        .from("workCenterProcess")
-        .select("workCenter(*)")
-        .eq("processId", processId)
-        .eq("workCenter.active", true),
-      carbon.from("supplierProcess").select("*").eq("processId", processId)
-    ]);
-
-    if (process.error) throw new Error(process.error.message);
-    // A failed read would leave no work centers, and clear a valid one.
-    if (workCenters.error) throw new Error(workCenters.error.message);
-
-    const activeWorkCenters = workCenters.data.filter((wc) =>
-      Boolean(wc.workCenter)
-    );
-
-    keepForProcess(
-      activeWorkCenters.flatMap((wc) => (wc.workCenter ? [wc.workCenter] : []))
-    );
-
-    setProcessData((p) => ({
-      ...p,
-      processId,
-      procedureId: "",
-      description: process.data?.name ?? "",
-      laborUnit: process.data?.defaultStandardFactor ?? "Hours/Piece",
-      laborUnitHint: getUnitHint(process.data?.defaultStandardFactor),
-      laborRate:
-        // get the average labor rate from the work centers
-        activeWorkCenters.length
-          ? activeWorkCenters.reduce((acc, workCenter) => {
-              return (acc += workCenter.workCenter?.laborRate ?? 0);
-            }, 0) / activeWorkCenters.length
-          : p.laborRate,
-      machineUnit: process.data?.defaultStandardFactor ?? "Hours/Piece",
-      machineUnitHint: getUnitHint(process.data?.defaultStandardFactor),
-      machineRate:
-        // get the average labor rate from the work centers
-        activeWorkCenters.length
-          ? activeWorkCenters.reduce((acc, workCenter) => {
-              return (acc += workCenter.workCenter?.machineRate ?? 0);
-            }, 0) / activeWorkCenters.length
-          : p.machineRate,
-      // get the average quoting rate from the work centers
-      overheadRate: activeWorkCenters.length
-        ? activeWorkCenters?.reduce((acc, workCenter) => {
-            return (acc += workCenter.workCenter?.overheadRate ?? 0);
-          }, 0) / activeWorkCenters.length
-        : p.overheadRate,
-      operationMinimumCost:
-        supplierProcesses.data && supplierProcesses.data.length > 0
-          ? supplierProcesses.data.reduce((acc, sp) => {
-              return (acc += sp.minimumCost ?? 0);
-            }, 0) / supplierProcesses.data.length
-          : p.operationMinimumCost,
-      operationUnitCost: item.data.operationUnitCost ?? 0,
-      operationLeadTime:
-        supplierProcesses.data && supplierProcesses.data.length > 0
-          ? supplierProcesses.data.reduce((acc, sp) => {
-              return (acc += sp.leadTime ?? 0);
-            }, 0) / supplierProcesses.data.length
-          : p.operationLeadTime,
-      // processType and operationType share one enum — the process's type is the
-      // default operation type.
-      operationType: process.data?.processType ?? "Process"
-    }));
-  };
-
-  const onWorkCenterChange = async (workCenterId: string | null) => {
-    if (!carbon) return;
-    if (!workCenterId) {
-      // get the average costs
-      await onProcessChange(processData.processId);
-      return;
+  // Picking a process fills its name, units and type, and the averages of its
+  // work centers' rates and its suppliers' costs. A cost with nothing to
+  // average keeps its value. The work center stays if it runs the new
+  // process, else the process's own.
+  const processAutofill = useAutofillQuery({
+    key: ["quote-operation-process", processData.processId],
+    enabled: Boolean(processData.processId),
+    query: async () => {
+      const [process, workCenters, supplierProcesses] = await Promise.all([
+        carbon
+          .from("process")
+          .select("*")
+          .eq("id", processData.processId)
+          .single(),
+        carbon
+          .from("workCenterProcess")
+          .select("workCenter(*)")
+          .eq("processId", processData.processId)
+          .eq("workCenter.active", true),
+        carbon
+          .from("supplierProcess")
+          .select("*")
+          .eq("processId", processData.processId)
+      ]);
+      if (process.error) throw process.error;
+      // A failed read would leave no work centers, and clear a valid one.
+      if (workCenters.error) throw workCenters.error;
+      return {
+        process: process.data,
+        workCenters: workCenters.data.flatMap((wc) =>
+          wc.workCenter ? [wc.workCenter] : []
+        ),
+        supplierProcesses: supplierProcesses.data ?? []
+      };
+    },
+    values: processData,
+    fields: ({ process, workCenters, supplierProcesses }) => {
+      const average = (values: number[]) =>
+        values.length
+          ? values.reduce((acc, value) => acc + value, 0) / values.length
+          : undefined;
+      return {
+        procedureId: "",
+        description: process.name ?? "",
+        laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
+        laborUnitHint: getUnitHint(process.defaultStandardFactor),
+        laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),
+        machineUnit: process.defaultStandardFactor ?? "Hours/Piece",
+        machineUnitHint: getUnitHint(process.defaultStandardFactor),
+        machineRate: average(workCenters.map((wc) => wc.machineRate ?? 0)),
+        overheadRate: average(workCenters.map((wc) => wc.overheadRate ?? 0)),
+        operationMinimumCost: average(
+          supplierProcesses.map((sp) => sp.minimumCost ?? 0)
+        ),
+        operationUnitCost: item.data.operationUnitCost ?? 0,
+        operationLeadTime: average(
+          supplierProcesses.map((sp) => sp.leadTime ?? 0)
+        ),
+        // processType and operationType share one enum — the process's type is
+        // the default operation type.
+        operationType: process.processType ?? "Process"
+      };
+    },
+    onFill: (patch, { workCenters }) => {
+      keepForProcess(workCenters);
+      setProcessData((d) => ({ ...d, ...patch }));
     }
+  });
 
-    const { data, error } = await carbon
-      .from("workCenter")
-      .select("*")
-      .eq("id", workCenterId)
-      .single();
+  // Picking a work center fills its rates and units.
+  const [workCenter, pickWorkCenter] = usePick(item.data.workCenterId ?? "");
+  const workCenterAutofill = useAutofillQuery({
+    key: ["quote-operation-work-center", workCenter.value, workCenter.count],
+    enabled: Boolean(workCenter.value),
+    query: async () => {
+      const picked = await carbon
+        .from("workCenter")
+        .select("*")
+        .eq("id", workCenter.value)
+        .single();
+      if (picked.error) throw picked.error;
+      return picked.data;
+    },
+    values: processData,
+    fields: (workCenter) => ({
+      laborRate: workCenter.laborRate ?? 0,
+      laborUnit: workCenter.defaultStandardFactor ?? "Hours/Piece",
+      laborUnitHint: getUnitHint(workCenter.defaultStandardFactor),
+      machineRate: workCenter.machineRate ?? 0,
+      machineUnit: workCenter.defaultStandardFactor ?? "Hours/Piece",
+      machineUnitHint: getUnitHint(workCenter.defaultStandardFactor),
+      overheadRate: workCenter.overheadRate ?? 0
+    }),
+    onFill: (patch) => setProcessData((d) => ({ ...d, ...patch }))
+  });
 
-    if (error) throw new Error(error.message);
-
-    setProcessData((d) => ({
-      ...d,
-      laborRate: data?.laborRate ?? 0,
-      laborUnit: data?.defaultStandardFactor ?? "Hours/Piece",
-      laborUnitHint: getUnitHint(data?.defaultStandardFactor),
-      machineRate: data?.machineRate ?? 0,
-      machineUnit: data?.defaultStandardFactor ?? "Hours/Piece",
-      machineUnitHint: getUnitHint(data?.defaultStandardFactor),
-      overheadRate: data?.overheadRate ?? 0
-    }));
-  };
-
-  const onSupplierProcessChange = async (supplierProcessId: string) => {
-    if (!carbon) return;
-    const { data, error } = await carbon
-      .from("supplierProcess")
-      .select("*")
-      .eq("id", supplierProcessId)
-      .single();
-
-    if (error) throw new Error(error.message);
-
-    setProcessData((d) => ({
-      ...d,
-      operationMinimumCost: data?.minimumCost ?? 0,
+  // Picking a supplier process fills its minimum cost and lead time.
+  const [supplierProcess, pickSupplierProcess] = usePick(
+    item.data.operationSupplierProcessId ?? ""
+  );
+  const supplierProcessAutofill = useAutofillQuery({
+    key: [
+      "quote-operation-supplier-process",
+      supplierProcess.value,
+      supplierProcess.count
+    ],
+    enabled: Boolean(supplierProcess.value),
+    query: async () => {
+      const picked = await carbon
+        .from("supplierProcess")
+        .select("*")
+        .eq("id", supplierProcess.value)
+        .single();
+      if (picked.error) throw picked.error;
+      return picked.data;
+    },
+    values: processData,
+    fields: (supplierProcess) => ({
+      operationMinimumCost: supplierProcess.minimumCost ?? 0,
       operationUnitCost: 0, // TODO: get the unit cost from the purchase order history
-      operationLeadTime: data?.leadTime ?? 0
-    }));
-  };
+      operationLeadTime: supplierProcess.leadTime ?? 0
+    }),
+    onFill: (patch) => setProcessData((d) => ({ ...d, ...patch }))
+  });
 
   return (
     <ValidatedForm
@@ -1889,8 +1927,10 @@ function OperationForm({
         <Process
           name="processId"
           label={t`Process`}
+          isLoading={processAutofill.isFetching}
           onChange={(value) => {
-            onProcessChange(value?.value as string);
+            const processId = value?.value as string;
+            if (processId) setProcessData((d) => ({ ...d, processId }));
           }}
         />
         <SelectControlled
@@ -1942,9 +1982,10 @@ function OperationForm({
               label={t`Supplier`}
               processId={processData.processId}
               isOptional
+              isLoading={supplierProcessAutofill.isFetching}
               onChange={(value) => {
                 if (value) {
-                  onSupplierProcessChange(value?.value as string);
+                  pickSupplierProcess(value?.value as string);
                 }
               }}
             />
@@ -1993,9 +2034,10 @@ function OperationForm({
             label={t`Work Center`}
             isOptional
             processId={processData.processId}
+            isLoading={workCenterAutofill.isFetching}
             onChange={(value) => {
               if (value) {
-                onWorkCenterChange(value?.value as string);
+                pickWorkCenter(value?.value as string);
               }
             }}
             termId="work-center"

@@ -14,7 +14,7 @@ import { anyOf } from "@carbon/database/access";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { resolveLanguage } from "@carbon/locale";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { parseDate } from "@internationalized/date";
 import { setupI18n } from "@lingui/core";
 import ExcelJS from "exceljs";

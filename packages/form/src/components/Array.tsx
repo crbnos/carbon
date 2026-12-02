@@ -16,6 +16,7 @@ import {
   useFormControl,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithoutRef } from "react";
 import { forwardRef, useId, useRef } from "react";
@@ -66,7 +67,11 @@ const Array = forwardRef<HTMLInputElement, FormArrayProps>(
     };
 
     return (
-      <FormControl isInvalid={!!error} isRequired={isRequired}>
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        isRequired={isRequired}
+      >
         {label && (
           <FormLabel
             id={labelId}
@@ -84,7 +89,7 @@ const Array = forwardRef<HTMLInputElement, FormArrayProps>(
         >
           {items.map((item, index) => (
             <ArrayInput
-              key={`${item}-${index}`}
+              key={item.key}
               id={`${name}[${index}]`}
               name={`${name}[${index}]`}
               ref={index === 0 ? ref : undefined}
@@ -146,7 +151,11 @@ const ArrayInput = forwardRef<HTMLInputElement, ArrayInputProps>(
     const { getInputProps, error } = useField(name);
 
     return (
-      <FormControl isInvalid={!!error} isRequired>
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        isRequired
+      >
         <HStack className="w-full content-between">
           <InputBase
             ref={ref}

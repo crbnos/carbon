@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { ONSHAPE_PROPERTIES, onshapePropertyField } from "@carbon/ee";
 import { getOnshapeClient } from "@carbon/ee/onshape";
 import { getLogger } from "@carbon/logger";
-import { getReadableIdWithRevision } from "@carbon/utils";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
 import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction

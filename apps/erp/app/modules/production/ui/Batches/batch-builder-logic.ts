@@ -6,16 +6,18 @@
 // duration math, and suggestion scoring. No JSX and no lingui.
 
 import {
-  batchPlanBreakdown as aggregateBatchPlan,
   BATCH_RULE_DIMENSIONS,
-  type BatchPlanBreakdown,
   type BatchRuleDimension,
   type BatchRules,
-  type BatchType,
   type MemberValueSets,
   mustViolations,
   resolveBatchRules
-} from "@carbon/utils";
+} from "@carbon/utils/batch-compatibility";
+import {
+  batchPlanBreakdown as aggregateBatchPlan,
+  type BatchPlanBreakdown,
+  type BatchType
+} from "@carbon/utils/batch-duration";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import { makeDurations } from "~/utils/duration";
 import type { BatchCandidate, BatchMaterial } from "../../types";

@@ -25,7 +25,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 import { Link } from "react-router";
-import { useCurrencyFormatter, usePermissions } from "~/hooks";
+import Money from "~/components/Money";
+import { usePermissions, useBaseCurrency } from "~/hooks";
 import { path } from "~/utils/path";
 import { accountingActivationGate } from "../../accounting.models";
 import {
@@ -72,7 +73,7 @@ export default function MigrationClearingTable({
   ignoredItems: MigrationClearingItem[];
 }) {
   const { t } = useLingui();
-  const formatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const accountsById = useAccountsById();
   const permissions = usePermissions();
   const canEdit = permissions.has(accountingActivationGate("Edit"));
@@ -169,10 +170,10 @@ export default function MigrationClearingTable({
                     </div>
                   </Td>
                   <Td className="text-right tabular-nums">
-                    {formatter.format(row.trialBalance)}
+                    <Money value={row.trialBalance} currency={baseCurrency} />
                   </Td>
                   <Td className="text-right tabular-nums">
-                    {formatter.format(row.carbon)}
+                    <Money value={row.carbon} currency={baseCurrency} />
                   </Td>
                   <Td
                     className={cn(
@@ -181,7 +182,7 @@ export default function MigrationClearingTable({
                         "text-destructive"
                     )}
                   >
-                    {formatter.format(row.difference)}
+                    <Money value={row.difference} currency={baseCurrency} />
                   </Td>
                 </Tr>,
                 ...(isOpen
@@ -194,7 +195,7 @@ export default function MigrationClearingTable({
                           </div>
                         </Td>
                         <Td className="text-right tabular-nums">
-                          {formatter.format(item.amount)}
+                          <Money value={item.amount} currency={baseCurrency} />
                         </Td>
                         <Td className="text-right">
                           {item.ignorable && item.documentId && (
@@ -226,7 +227,7 @@ export default function MigrationClearingTable({
                 !isMigrationClearingZero(total) && "text-destructive"
               )}
             >
-              {formatter.format(total)}
+              <Money value={total} currency={baseCurrency} />
             </Th>
           </Tr>
         </Tfoot>
@@ -274,7 +275,7 @@ export default function MigrationClearingTable({
                   </Td>
                   <Td>{accountLabel(accountsById, item.accountId)}</Td>
                   <Td className="text-right tabular-nums">
-                    {formatter.format(item.amount)}
+                    <Money value={item.amount} currency={baseCurrency} />
                   </Td>
                   <Td className="text-right">
                     {item.documentId && (

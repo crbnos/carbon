@@ -4,7 +4,8 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { useRouteData } from "~/hooks";

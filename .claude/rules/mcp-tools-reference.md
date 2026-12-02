@@ -38,7 +38,7 @@ module sources, the app's `types`, `utils` and `services`, the generated DB
 types, the migrations (the id lookups read view SQL), `scripts/lib` and the
 package sources the modules' types reach (`@carbon/ee` included: published
 inputs use its validators).
-`apps/erp/test/mcp-manifest-cache-inputs.test.ts` fails when a models file or a
+`ci/checks/src/manifest-cache-inputs.test.ts` fails when a models file or a
 module's `<module>.server.ts` imports something those inputs do not cover.
 
 The committed record is `tool-manifest.digest.json`: one line per operation
@@ -98,13 +98,13 @@ decides it after the entries are built:
   listed in one warning and skipped.
 
 A field it cannot place gets no lookup. Pinned by
-`packages/checks/src/id-lookups.test.ts`.
+`ci/checks/src/id-lookups.test.ts`.
 
 ## How the generator reads a service function
 
 `buildManifest()` (`scripts/lib/build-manifest.ts`) runs
 `buildServiceFnTools` (`scripts/lib/service-fn-metadata.ts`), which walks
-`apps/erp/app/modules/router.server.ts` with ts-morph. Each module is a namespace
+`apps/erp/app/modules/router.server.ts` with the TypeScript 7 API. Each module is a namespace
 import of its server file, and each exported `defineServiceFn` const is a leaf;
 any other value export in a server file fails generation.
 
@@ -154,9 +154,9 @@ any other value export in a server file fails generation.
   is published as its rows with `paginates: true`; rows that are not a list
   fail generation.
 
-Pinned by `apps/erp/test/mcp-service-fn-metadata.test.ts`. Permissions and
+Pinned by `apps/erp/app/routes/api+/mcp+/lib/service-fn-metadata.test.ts`. Permissions and
 classifications across the whole manifest are pinned by
-`apps/erp/test/mcp-tool-permissions.test.ts`. The workflow catalog names tools
+`apps/erp/app/routes/api+/mcp+/lib/tool-permissions.test.ts`. The workflow catalog names tools
 by these names; `scripts/check-workflow-catalog.ts` fails on a name that no
 longer exists.
 
@@ -382,29 +382,6 @@ callers get the exact data.
     (`pageMcpListResult`). `describe_tool` says so and names a paginating
     sibling when one exists (`paginatingSibling`).
 
-## The read-tool sweep
-
-`pnpm sweep:tools` (`apps/erp/test/sweep/`) runs every READ tool for real
-through `callOperation` (`authKind: "oauth"`, the user's own scopes) against a
-seeded company on a running local stack. Arguments are sampled from the
-company's rows: `publishedParamFilters` (`scripts/lib/service-ast.ts`) reads each
-published leaf's `run`, and the building block it hands its input to
-(`service.getJob(client, input.id)`), for the column each input field is
-compared to, as a path into the tool's input; the few nothing can answer are in
-`read-tools.inputs.ts`. A `notFound` refusal counts as not-found, not a failure.
-It gates on `read-tools.baseline.json`, which stays empty unless a failure is
-knowingly accepted. Seed first (`pnpm db:seed:dev`). Not part of `pnpm test`.
-
-## The agent evaluation
-
-`apps/erp/test/mcp-eval/satellite.xml`: ten read-only, multi-hop questions in
-the mcp-builder skill's format, answered only through the meta-tools,
-each with one answer checked by string comparison. The answers come from the
-satellite demo dataset (no dates or sequence ids), so they hold for any company
-seeded with it; the file's header names the traps it sets on purpose. Run it
-with that skill's `scripts/evaluation.py` and a `crbn_` key holding the view
-scopes. Not part of `pnpm test`.
-
 ## The 16 modules
 
 `accounting` · `documents` · `inventory` · `invoicing` · `items` · `people` ·
@@ -476,7 +453,7 @@ of the model and the dispatch, as on upload.
   role, because an API key is not a storage user (see uploads). The app's own
   file route (`file+/preview+/$bucket.$.tsx`) streams to a session and has no
   link to expire; the hour copies the supplier quote share page (`signItemFile`).
-- Pinned by `apps/erp/test/document-download-links.test.ts` and
+- Pinned by `apps/erp/app/modules/documents/documents.download-links.test.ts` and
   `packages/auth/src/lib/download-token.server.test.ts`.
 
 ## Rich text is Markdown
@@ -516,6 +493,16 @@ Markdown markers.
   what a key needs in `@remarks` (`users_inviteEmployee`: `users.accounts` at
   Edit and `people.employees` at Create; `users_inviteCustomerContact` /
   `inviteSupplierContact`: `sales.customers` / `purchasing.suppliers` at Edit).
+- **A write recorded against a person refuses API keys.** A key acts as its
+  creator, so a key would record the wrong person. Such a write runs only for
+  a user actor (the OAuth connector, a session) and takes the person from
+  `ctx.actor.userId`, never from an input: `run` starts with
+  `if (ctx.actor.type !== "user") return ctx.error("forbidden", …)`. The MES
+  timer Start and End (`production_startOperationTimer`,
+  `production_endOperationTimer`) are the precedent. A workflow runs as its
+  owner (a user actor), so a workflow step that called them would record time
+  against the owner; no workflow step can call them today, so refuse workflow
+  callers before adding one.
 - A write that runs as a job answers before its effect lands:
   `users_deactivateUsers` and `users_resendInvites` queue a job for several
   users (`queued: true`).
@@ -526,6 +513,6 @@ Markdown markers.
   `baseQuoteOperationValidator`, a create filled by `withOperationStandards`
   (`shared.service.ts`, as the bill of process form fills it), an update
   leaving out what it was not sent; only the inspection plan stays required
-  (`inspectionPlanRequired`). Pinned by `apps/erp/test/operation-api-input.test.ts`.
+  (`inspectionPlanRequired`). Pinned by `apps/erp/app/modules/production/production.operation-api-input.test.ts`.
 - "Shelf" was renamed to **storage unit** (`inventory_*StorageUnit*`). "Shelf
   life" (`*ShelfLife*`) is a different, current concept.

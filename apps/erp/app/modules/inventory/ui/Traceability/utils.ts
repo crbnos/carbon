@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { EPSILON } from "@carbon/utils";
+import { EPSILON } from "@carbon/database/precision";
 import type { Edge, Node } from "@xyflow/react";
 import type {
   Activity,

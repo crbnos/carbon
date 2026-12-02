@@ -1,0 +1,41 @@
+# Browser tests
+
+These drive the built ERP and the built MES in a browser, in production mode, and check what they saved through Carbon's API. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui` and `defineRecord`.
+
+| File | What it holds |
+| --- | --- |
+| `<module>/*.e2e.ts` | The tests, by module; one can cross from the ERP to the MES |
+| `records/<module>/*.ts` | What a test can make, do and ask: a part, a job, a purchase order |
+| `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
+| `sign-in.setup.e2e.ts` | Signs in once, through the login page, and saves the session the tests use in both apps |
+| `e2e.config.ts` | What a run starts and where: free ports, this checkout's stack (`.env.local`: its API and the user) |
+| `serve.ts` | Starts `apps/erp/build` and `apps/mes/build` |
+| `.e2e/` | What a run leaves, with the saved session and the two apps' log, `app.log` (ignored) |
+
+With the stack's services up (`crbn up`; its dev servers are not used). The script builds both apps first, which takes no time when nothing changed, and the first run installs the browser:
+
+```bash
+pnpm --filter @carbon/e2e ui                    # every test
+pnpm --filter @carbon/e2e ui purchasing         # one folder
+pnpm --filter @carbon/e2e ui:watch purchasing   # in a browser you can watch, one test at a time
+pnpm --filter @carbon/e2e ui:watch purchasing --step   # and one step at a time, when you press a key
+```
+
+Run it through that script: it turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).
+
+The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut). In a production build that needs `CARBON_TEST_SIGN_IN=1`, which the run sets, and works only where the apps and the database API are all on this machine.
+
+What a test does not check, the records make up with faker. A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
+
+To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, `CARBON_TEST_API_URL`, `CARBON_TEST_SERVICE_ROLE_KEY` and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
+
+```ts
+import { expect, test } from "../test.ts";
+
+test("a new part keeps its name", { session: "user" }, async ({ carbon }) => {
+  const part = await carbon.part.create({ name: "Bracket" });
+  expect((await part.item()).name).toBe("Bracket");
+});
+```
+
+How to write one: `packages/testing/AGENTS.md`. A fork adds its tests and records beside these.

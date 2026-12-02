@@ -18,12 +18,9 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyTx } from "@carbon/database/client";
-import {
-  BILLABLE_REASON_FUNDING_LIMIT,
-  formatIsoDate,
-  parseIsoDate,
-  round
-} from "@carbon/utils";
+import { round } from "@carbon/database/precision";
+import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
+import { formatIsoDate, parseIsoDate } from "@carbon/utils/revenue-schedule";
 import { type RawBuilder, sql } from "kysely";
 import { onInventoryAccount } from "~/modules/projects/project-posting";
 import {

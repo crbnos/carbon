@@ -2,15 +2,14 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import {
   assertCurrencyDecimals,
   assertExchangeRate,
-  classifyAccountingPostingRole,
-  round,
-  SCALE,
   toDocumentAmount
-} from "@carbon/utils";
+} from "@carbon/database/accounting-currency";
+import { classifyAccountingPostingRole } from "@carbon/database/accounting-posting";
+import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { round, SCALE } from "@carbon/database/precision";
 import { loadJournalLineDimensions } from "./dimension-mapping";
 import {
   JournalEntrySyncError,
@@ -115,6 +114,149 @@ export type BillCostingResult = {
   taxLedger?: BillTaxLedgerRow[];
 };
 
+/** A line of the bill's posted journal, as the loader reads it. */
+export type PostedBillRow = {
+  id: string;
+  accountId: string | null;
+  amount: number | string;
+  description: string | null;
+  documentLineReference: string | null;
+  accountClass: string | null;
+};
+
+type BillInvoiceLine = {
+  id: string;
+  purchaseOrderLineId: string | null;
+  accountId: string | null;
+  taxCodeId: string | null;
+  taxPercent: number | string | null;
+};
+
+/** The supplier's total: the lines with their shipping and tax, and the
+ *  delivery charge once. */
+export function billDocumentTotal(
+  invoiceLines: readonly {
+    quantity: number | string | null;
+    supplierUnitPrice: number | string | null;
+    supplierShippingCost: number | string | null;
+    supplierTaxAmount: number | string | null;
+  }[],
+  delivery: { supplierShippingCost: number | string | null } | undefined,
+  decimalPlaces: number
+): number {
+  return round(
+    invoiceLines.reduce(
+      (total, line) =>
+        total +
+        Number(line.quantity) * Number(line.supplierUnitPrice) +
+        Number(line.supplierShippingCost) +
+        Number(line.supplierTaxAmount),
+      Number(delivery?.supplierShippingCost ?? 0)
+    ),
+    decimalPlaces
+  );
+}
+
+/**
+ * The posting's AP control lines, and the rest: what the bill cost. A posting
+ * that names no control, or a cost with no account, is the retryable Warning.
+ */
+export function splitBillPosting<Row extends PostedBillRow>(
+  billId: string,
+  rows: Row[]
+): { controls: Row[]; costingRows: Row[] } {
+  const controls = rows.filter(
+    (row) => classifyAccountingPostingRole(row.description) === "Payables"
+  );
+  if (
+    !rows.length ||
+    !controls.length ||
+    controls.some((row) => !row.accountId)
+  ) {
+    throw new JournalEntrySyncError({
+      errorCode: "UNMAPPED_ACCOUNTS",
+      warning: true,
+      message: !rows.length
+        ? noPostedJournalMessage({
+            subject: "bill",
+            journal: "Purchase Invoice",
+            document: "invoice"
+          })
+        : "Cannot sync bill: its original posted payables control account is missing. Correct the posting, then retry.",
+      metadata: {
+        billId,
+        controlLineIds: controls.map((row) => row.id)
+      }
+    });
+  }
+  // The provider creates its own AP control. Exclude the original role rows,
+  // preserving explicit costing even when it happens to use the same account.
+  const costingRows = rows.filter(
+    (row) => classifyAccountingPostingRole(row.description) !== "Payables"
+  );
+  const missingAccountLines = costingRows.filter((row) => !row.accountId);
+  if (missingAccountLines.length)
+    throw new JournalEntrySyncError({
+      errorCode: "UNMAPPED_ACCOUNTS",
+      warning: true,
+      message:
+        "Cannot sync bill: posted costing lines have no account. Correct the posting, then retry.",
+      metadata: {
+        billId,
+        lineIdsWithoutAccount: missingAccountLines.map((row) => row.id)
+      }
+    });
+  return { controls, costingRows };
+}
+
+/** The costing lines of a bill's posted rows, base currency, debit-signed. */
+export function costingFromRows(args: {
+  costingRows: readonly PostedBillRow[];
+  invoiceLines: readonly BillInvoiceLine[];
+  dimensionsByLine: ReadonlyMap<string, JournalLineDimensionRef[]>;
+  sourceItemByPoLine: ReadonlyMap<string, CostingLineSourceItem>;
+}): CostingLine[] {
+  const { costingRows, invoiceLines, dimensionsByLine, sourceItemByPoLine } =
+    args;
+  const taxOf = resolveCostingLineTax(
+    invoiceLines.map((line) => ({
+      id: line.id,
+      purchaseOrderLineId: line.purchaseOrderLineId,
+      accountId: line.accountId,
+      taxCodeId: line.taxCodeId,
+      taxPercent: Number(line.taxPercent ?? 0)
+    }))
+  );
+
+  return costingRows.map((row) => {
+    const dimensions = dimensionsByLine.get(row.id);
+    const poLineId = parsePurchaseInvoiceLineReference(
+      row.documentLineReference
+    );
+    const sourceItem = poLineId ? sourceItemByPoLine.get(poLineId) : undefined;
+    const role = classifyAccountingPostingRole(row.description);
+
+    return {
+      id: row.id,
+      accountId: row.accountId ?? null,
+      amount: toDebitSignedAmount(row.accountClass, Number(row.amount)),
+      description: row.description ?? null,
+      ...(sourceItem ? { sourceItem } : {}),
+      ...(dimensions ? { dimensions } : {}),
+      ...(role === "TaxPaid"
+        ? { taxLeg: true, tax: null }
+        : role === "ReverseChargeTax"
+          ? { reverseChargeLeg: true, tax: null }
+          : {
+              tax: taxOf({
+                purchaseOrderLineId: poLineId,
+                accountId: row.accountId ?? null
+              })
+            })
+    };
+  });
+}
+
 /**
  * Load a bill's account-costed replay lines from its posted "Purchase
  * Invoice" journal: the journal's lines minus the AP control line ARE the
@@ -195,15 +337,9 @@ export async function loadBillCostingLines(
       .where("companyId", "=", args.companyId)
       .executeTakeFirst()
   ]);
-  const documentTotal = round(
-    invoiceLines.reduce(
-      (total, line) =>
-        total +
-        Number(line.quantity) * Number(line.supplierUnitPrice) +
-        Number(line.supplierShippingCost) +
-        Number(line.supplierTaxAmount),
-      Number(delivery?.supplierShippingCost ?? 0)
-    ),
+  const documentTotal = billDocumentTotal(
+    invoiceLines,
+    delivery,
     decimalPlaces
   );
   if (!Number.isFinite(documentTotal))
@@ -235,47 +371,7 @@ export async function loadBillCostingLines(
     .orderBy("journalLine.journalLineReference", "asc")
     .execute();
 
-  const controls = rows.filter(
-    (row) => classifyAccountingPostingRole(row.description) === "Payables"
-  );
-  if (
-    !rows.length ||
-    !controls.length ||
-    controls.some((row) => !row.accountId)
-  ) {
-    throw new JournalEntrySyncError({
-      errorCode: "UNMAPPED_ACCOUNTS",
-      warning: true,
-      message: !rows.length
-        ? noPostedJournalMessage({
-            subject: "bill",
-            journal: "Purchase Invoice",
-            document: "invoice"
-          })
-        : "Cannot sync bill: its original posted payables control account is missing. Correct the posting, then retry.",
-      metadata: {
-        billId: args.billId,
-        controlLineIds: controls.map((row) => row.id)
-      }
-    });
-  }
-  // The provider creates its own AP control. Exclude the original role rows,
-  // preserving explicit costing even when it happens to use the same account.
-  const costingRows = rows.filter(
-    (row) => classifyAccountingPostingRole(row.description) !== "Payables"
-  );
-  const missingAccountLines = costingRows.filter((row) => !row.accountId);
-  if (missingAccountLines.length)
-    throw new JournalEntrySyncError({
-      errorCode: "UNMAPPED_ACCOUNTS",
-      warning: true,
-      message:
-        "Cannot sync bill: posted costing lines have no account. Correct the posting, then retry.",
-      metadata: {
-        billId: args.billId,
-        lineIdsWithoutAccount: missingAccountLines.map((row) => row.id)
-      }
-    });
+  const { controls, costingRows } = splitBillPosting(args.billId, rows);
 
   const dimensionsByLine = await loadJournalLineDimensions(db, {
     companyId: args.companyId,
@@ -344,42 +440,11 @@ export async function loadBillCostingLines(
     taxAmount: Number(row.taxAmount),
     recoverableAmount: Number(row.recoverableAmount)
   }));
-  const taxOf = resolveCostingLineTax(
-    invoiceLines.map((line) => ({
-      id: line.id,
-      purchaseOrderLineId: line.purchaseOrderLineId,
-      accountId: line.accountId,
-      taxCodeId: line.taxCodeId,
-      taxPercent: Number(line.taxPercent ?? 0)
-    }))
-  );
-
-  const lines: CostingLine[] = costingRows.map((row) => {
-    const dimensions = dimensionsByLine.get(row.id);
-    const poLineId = parsePurchaseInvoiceLineReference(
-      row.documentLineReference
-    );
-    const sourceItem = poLineId ? sourceItemByPoLine.get(poLineId) : undefined;
-    const role = classifyAccountingPostingRole(row.description);
-
-    return {
-      id: row.id,
-      accountId: row.accountId ?? null,
-      amount: toDebitSignedAmount(row.accountClass, Number(row.amount)),
-      description: row.description ?? null,
-      ...(sourceItem ? { sourceItem } : {}),
-      ...(dimensions ? { dimensions } : {}),
-      ...(role === "TaxPaid"
-        ? { taxLeg: true, tax: null }
-        : role === "ReverseChargeTax"
-          ? { reverseChargeLeg: true, tax: null }
-          : {
-              tax: taxOf({
-                purchaseOrderLineId: poLineId,
-                accountId: row.accountId ?? null
-              })
-            })
-    };
+  const lines = costingFromRows({
+    costingRows,
+    invoiceLines,
+    dimensionsByLine,
+    sourceItemByPoLine
   });
 
   return {

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { badRequest } from "@carbon/auth";
-import { searchFilter } from "@carbon/utils";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestFilterBuilder } from "@supabase/postgrest-js";
 import type { Cursor, DefaultSort, KeysetSort, Paging, Sort } from "./cursor";
 import {

@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { BarProgress, MenuIcon, MenuItem, useDisclosure } from "@carbon/react";
-import type { ContractBillingBasis } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo, useState } from "react";
@@ -22,11 +22,13 @@ import {
 import { useNavigate } from "react-router";
 import { CustomerAvatar, Hyperlink, New, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
   useCurrencyFormatter,
   useDateFormatter,
-  usePermissions
+  usePermissions,
+  useBaseCurrency
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useCustomers } from "~/stores";
@@ -35,7 +37,6 @@ import {
   customerContractStatuses,
   customerContractTypes
 } from "../../sales.models";
-import ContractMoney from "./ContractMoney";
 import ContractStatus from "./ContractStatus";
 import type { ContractListItem } from "./types";
 
@@ -57,6 +58,7 @@ const scheduleOnlyColumns = new Set([
 ]);
 
 const ContractsTable = memo((props: ContractsTableProps) => {
+  const baseCurrency = useBaseCurrency();
   const { data, count, billingBasis, infinite } = props;
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -169,9 +171,9 @@ const ContractsTable = memo((props: ContractsTableProps) => {
           !Number(row.original.contractValue) ? (
             <span>—</span>
           ) : (
-            <ContractMoney
+            <Money
               value={row.original.contractValue}
-              currencyCode={row.original.currencyCode}
+              currency={row.original.currencyCode ?? baseCurrency}
             />
           ),
         meta: {
@@ -233,7 +235,7 @@ const ContractsTable = memo((props: ContractsTableProps) => {
         : defaultColumns;
 
     return [...basisColumns, ...customColumns];
-  }, [billingBasis, customers, customColumns, formatDate, t]);
+  }, [billingBasis, customers, customColumns, formatDate, t, baseCurrency]);
 
   const isProject = billingBasis === "Project";
 
@@ -321,16 +323,17 @@ const InvoicedProgress = ({
   total: number;
   currencyCode?: string | null;
 }) => {
-  const formatter = useCurrencyFormatter({
-    currency: currencyCode ?? undefined
-  });
+  const baseCurrency = useBaseCurrency();
+  const currency = currencyCode ?? baseCurrency;
+  const formatter = useCurrencyFormatter({ currency });
   if (total <= 0) return <span>—</span>;
   return (
     <BarProgress
       className="min-w-32"
       progress={invoiced}
       max={total}
-      value={formatter.format(invoiced)}
+      value={<Money value={invoiced} currency={currency} />}
+      valueText={formatter.format(invoiced)}
     />
   );
 };

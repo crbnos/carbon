@@ -346,21 +346,6 @@ export function coversInstant(windows: CalendarWindow[], at: number): boolean {
   return false;
 }
 
-/** Count reservations overlapping [start, end). */
-export function countOverlaps(
-  reservations: { startAt: number; endAt: number }[],
-  start: number,
-  end: number
-): number {
-  let count = 0;
-  for (const r of reservations) {
-    if (r.startAt < end && r.endAt > start) {
-      count++;
-    }
-  }
-  return count;
-}
-
 export type SlotResult = { start: number; end: number } | null;
 
 /**

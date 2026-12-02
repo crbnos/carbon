@@ -310,6 +310,12 @@ export const schema = define({
     description: "Login bot check: botid, turnstile or none",
     type: z.enum(["botid", "turnstile", "none"])
   },
+  CARBON_TEST_SIGN_IN: {
+    group: "auth",
+    description:
+      "Browser tests only: 1 lets a production build on this machine take the DEV_BYPASS_EMAIL sign-in",
+    type: z.enum(["1"])
+  },
   CLOUDFLARE_TURNSTILE_SITE_KEY: {
     group: "auth",
     description: "Turnstile site key"

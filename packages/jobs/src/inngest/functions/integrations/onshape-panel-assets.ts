@@ -21,7 +21,7 @@ import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-i
 import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape/integration-id";
 import type { Events } from "@carbon/lib/events";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError, RetryAfterError } from "inngest";
 import { sql } from "kysely";

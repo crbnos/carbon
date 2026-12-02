@@ -61,7 +61,8 @@ import {
   applyWorkCenterSelections,
   type FiniteSchedulingContext,
   projectedFinishMs,
-  WorkCenterSelector
+  WorkCenterSelector,
+  workCenterPools
 } from "./work-center-selector.ts";
 
 export { SCHEDULING_HORIZON_DAYS } from "./finite-context.ts";
@@ -206,10 +207,11 @@ export class SchedulingEngine {
     // Initialize work center selector with location
     if (job.locationId) {
       this.workCenterSelector = new WorkCenterSelector(
-        this.provider,
-        job.locationId
+        workCenterPools(
+          await this.provider.getProcessesWithWorkCenters(),
+          await this.provider.getActiveWorkCenters(job.locationId)
+        )
       );
-      await this.workCenterSelector.initialize();
     }
 
     // Load operations

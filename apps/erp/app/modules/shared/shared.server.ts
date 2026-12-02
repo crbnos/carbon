@@ -47,7 +47,7 @@ import {
   getOrCreateConnectAccount,
   isStaleConnectAccountError
 } from "@carbon/stripe/connect.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import { storageTypesGate } from "~/modules/inventory/inventory.models";
 import { nonConformancePriority } from "~/modules/quality/quality.models";
@@ -1303,7 +1303,8 @@ export const upsertSavedView = defineServiceFn({
     filters: z.array(z.string()).optional(),
     sorts: z.array(z.string()).optional(),
     columnPinning: z.record(z.string(), z.unknown()).optional(),
-    columnVisibility: z.record(z.string(), z.unknown()).optional(),
+    // Stored as sent (not through payload), so only booleans.
+    columnVisibility: z.record(z.string(), z.boolean()).optional(),
     columnOrder: z.array(z.string()).optional()
   }),
   permission: "employee",
@@ -1313,9 +1314,13 @@ export const upsertSavedView = defineServiceFn({
       await service.upsertSavedView(
         ctx.asCaller.supabase,
         // The view keeps its creator: an update stamps only who changed it.
-        payload(ctx, input)
-          .withUser()
-          .for(input.id ? "update" : "create") as never
+        {
+          ...payload(ctx, input)
+            .withUser()
+            .for(input.id ? "update" : "create"),
+          // Column ids, not audit fields: payload would stamp the createdBy/updatedBy columns.
+          columnVisibility: input.columnVisibility
+        } as never
       )
     );
   }

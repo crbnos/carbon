@@ -29,7 +29,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
@@ -107,6 +107,7 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
     "requireTrackedMaterialsIssued"
   ),
   settingsToggle("autoPickingListOnReleaseToggle", "autoPickingListOnRelease"),
+  settingsToggle("pickMadePartsOnReleaseToggle", "pickMadePartsOnRelease"),
   serialNumberTimingValidator.extend({
     intent: z.literal("serialNumberTiming")
   }),
@@ -173,6 +174,11 @@ export default function ProductionSettingsRoute() {
         ? t`Picking lists on release enabled`
         : t`Picking lists on release disabled`;
     }
+    if (data.pickMadePartsOnRelease !== undefined) {
+      return data.pickMadePartsOnRelease
+        ? t`Made parts are picked from stock`
+        : t`Made parts are left off picking lists`;
+    }
     if (data.travelerLabels !== undefined) {
       return data.travelerLabels
         ? t`Traveler labels enabled`
@@ -216,6 +222,8 @@ export default function ProductionSettingsRoute() {
     companySettings.requireTrackedMaterialsIssued ?? false;
   const autoPickingListOnRelease =
     companySettings.autoPickingListOnRelease ?? false;
+  const pickMadePartsOnRelease =
+    companySettings.pickMadePartsOnRelease ?? false;
 
   const handleTravelerMaterialsToggle = useCallback(
     (checked: boolean) => {
@@ -287,6 +295,16 @@ export default function ProductionSettingsRoute() {
     (checked: boolean) => {
       fetcher.submit(
         { intent: "autoPickingListOnReleaseToggle", enabled: String(checked) },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handlePickMadePartsOnReleaseToggle = useCallback(
+    (checked: boolean) => {
+      fetcher.submit(
+        { intent: "pickMadePartsOnReleaseToggle", enabled: String(checked) },
         { method: "POST" }
       );
     },
@@ -515,6 +533,40 @@ export default function ProductionSettingsRoute() {
                   checked={autoPickingListOnRelease}
                   aria-label={t`Create picking lists on release`}
                   onCheckedChange={handleAutoPickingListOnReleaseToggle}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
+                    {pickMadePartsOnRelease ? (
+                      <Trans>Made parts are picked from stock</Trans>
+                    ) : (
+                      <Trans>Made parts are left off picking lists</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {pickMadePartsOnRelease ? (
+                      <Trans>
+                        Sub-assemblies and other made parts are picked from the
+                        shelf with the rest of the job's parts.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Made parts come from their own line, so the picking list
+                        made on release leaves them out. Turn on when finished
+                        sub-assemblies are kept on the shelf.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <Switch
+                  checked={pickMadePartsOnRelease}
+                  aria-label={t`Pick made parts on release`}
+                  onCheckedChange={handlePickMadePartsOnReleaseToggle}
                   disabled={isToggling}
                 />
               </HStack>

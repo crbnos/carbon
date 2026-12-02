@@ -50,16 +50,13 @@ import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
-import {
-  datetime,
-  getReadableIdWithRevision,
-  isUniqueViolation,
-  pick,
-  pluckUnique,
-  requireAffected,
-  searchFilter,
-  withPathIds
-} from "@carbon/utils";
+import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
+import { pick } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
@@ -431,9 +428,10 @@ async function copyItemPlanningAndPurchasing(
   // A reorder policy is only meaningful with its parameters (Maximum
   // Quantity needs a reorder point and a maximum, and so on), so the policy
   // and its sizing parameters are copied together, location by location.
-  // The planning horizon and the responsible employee are not copied: a new
-  // revision inherits the company defaults for both. A location the source
-  // has no planning row for keeps the defaults.
+  // The planning horizon, the planning time fence and the responsible
+  // employee are not copied: a new revision inherits the company defaults for
+  // the first and last, and the location's fence. A location the source has
+  // no planning row for keeps the defaults.
   await trx
     .updateTable("itemPlanning as target")
     .from("itemPlanning as source")
@@ -869,28 +867,14 @@ export async function deleteConfigurationParameterGroup(
   }
 }
 
-// An item delete cascades to its supplier parts, and a price break restricts
-// the delete of its supplier part, so the price breaks go first. Runs in the
-// caller's transaction: when the item delete is refused (inventory history,
-// tracked entities) the price breaks stay.
-async function deleteItemsWithPriceBreaks(
+// Runs in the caller's transaction: when the item delete is refused (inventory
+// history, tracked entities) the inspection plans stay.
+async function deleteItems(
   trx: KyselyTx,
   args: { itemIds: string[]; companyId: string }
 ) {
   const { itemIds, companyId } = args;
   if (itemIds.length === 0) return;
-
-  await trx
-    .deleteFrom("supplierPartPrice")
-    .where("companyId", "=", companyId)
-    .where("supplierPartId", "in", (eb) =>
-      eb
-        .selectFrom("supplierPart")
-        .select("id")
-        .where("itemId", "in", itemIds)
-        .where("companyId", "=", companyId)
-    )
-    .execute();
 
   // Plans made from the items' model PMI must not block the delete.
   await deleteUnusedPmiInspectionPlans(trx, { companyId, itemIds });
@@ -920,9 +904,7 @@ export async function deleteItem(
   try {
     await db
       .transaction()
-      .execute((trx) =>
-        deleteItemsWithPriceBreaks(trx, { itemIds: [id], companyId })
-      );
+      .execute((trx) => deleteItems(trx, { itemIds: [id], companyId }));
   } catch (error) {
     logger.error("Failed to delete item", { companyId, itemId: id, error });
     return { data: null, error: writeError(error) };
@@ -8159,8 +8141,7 @@ async function discardChangeNoticeDrafts(
 
   try {
     await db.transaction().execute(async (trx) => {
-      // A Revision draft inherits its source's price breaks.
-      await deleteItemsWithPriceBreaks(trx, { itemIds, companyId });
+      await deleteItems(trx, { itemIds, companyId });
       if (makeMethodIds.length > 0) {
         await trx
           .deleteFrom("makeMethod")

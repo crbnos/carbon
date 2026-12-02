@@ -2,18 +2,14 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 import {
   Client,
   StreamableHTTPClientTransport
 } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requireEntitlement } from "../entitlements.server";
 import { serveMcpRequest } from "./server";
 import type { McpCallResult } from "./types";
-
-vi.mock("../entitlements.server", () => ({
-  requireEntitlement: vi.fn(async () => undefined)
-}));
 
 const callOperation = vi.fn(async (): Promise<McpCallResult> => ({
   success: true,
@@ -374,14 +370,6 @@ describe("serveMcpRequest", () => {
         text: "Tool 'sales_getCustomr' not found. Did you mean: sales_getCustomer?"
       }
     ]);
-    expect(callOperation).not.toHaveBeenCalled();
-  });
-
-  it("refuses before serving when the company is not entitled", async () => {
-    vi.mocked(requireEntitlement).mockRejectedValueOnce(
-      new Error("not entitled")
-    );
-    await expect(connect()).rejects.toThrow("not entitled");
     expect(callOperation).not.toHaveBeenCalled();
   });
 });

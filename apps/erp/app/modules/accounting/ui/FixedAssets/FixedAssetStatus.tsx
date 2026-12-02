@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { FIXED_ASSET_STATUS_COLOR_MAP } from "@carbon/utils";
+import { FIXED_ASSET_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import type { fixedAssetStatuses } from "../../accounting.models";
 

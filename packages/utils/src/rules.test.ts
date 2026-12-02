@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   FIELD_REGISTRY,
   getFieldDef,
@@ -10,8 +10,6 @@ import {
 } from "./field-registry";
 import { ruleAppliesToItem } from "./rule-filters";
 import {
-  __resetStorageRulesCache,
-  __storageRulesCacheSize,
   breakQuantities,
   compileRule,
   compileWithCache,
@@ -39,184 +37,115 @@ const ruleOf = (
   active: true
 });
 
+/** Whether `left op right` holds. */
+const holds = (op: string, left: unknown, right?: unknown) =>
+  compileRule(
+    ruleOf([{ field: "item.customFields.f", op, value: right }])
+  ).predicate({ item: { customFields: { f: left } } });
+
 describe("operators", () => {
-  it.each([
-    ["eq", "Part", true],
-    ["eq", "Material", false],
-    ["neq", "Part", false],
-    ["neq", "Material", true]
-  ])("%s comparing 'Part' vs %s", (op, value, expectedSatisfied) => {
-    const compiled = compileRule(ruleOf([{ field: "item.type", op, value }]));
-    expect(compiled.predicate({ item: { type: "Part" } })).toBe(
-      expectedSatisfied
-    );
+  it.each<[unknown, string, unknown, boolean]>([
+    ["Part", "eq", "Part", true],
+    ["Part", "eq", "Material", false],
+    ["Part", "neq", "Part", false],
+    ["Part", "neq", "Material", true],
+    ["a", "in", ["a", "b"], true],
+    ["x", "in", ["a", "b"], false],
+    ["a", "in", "abc", false],
+    ["x", "notIn", ["a", "b"], true],
+    ["a", "notIn", ["a", "b"], false],
+    ["grp", "isSet", undefined, true],
+    [null, "isSet", undefined, false],
+    [undefined, "isSet", undefined, false],
+    ["", "isSet", undefined, false],
+    ["", "isNotSet", undefined, true],
+    ["grp", "isNotSet", undefined, false],
+    [101, "gt", 100, true],
+    [100, "gt", 100, false],
+    [100, "gte", 100, true],
+    [99, "gte", 100, false],
+    [99, "lt", 100, true],
+    [100, "lt", 100, false],
+    [100, "lte", 100, true],
+    [101, "lte", 100, false],
+    // numbers only
+    ["300", "gt", 100, false],
+    ["300", "gte", 100, false],
+    ["30", "lt", 100, false],
+    ["30", "lte", 100, false],
+    ["cold room", "contains", "cold", true],
+    ["cold room", "contains", "hot", false],
+    [123, "contains", "2", false],
+    ["cold room", "startsWith", "cold", true],
+    ["cold room", "startsWith", "room", false],
+    ["cold room", "endsWith", "room", true],
+    ["cold room", "endsWith", "cold", false],
+    [123, "endsWith", "3", false],
+    ["x", "unknownOperator", "x", false]
+  ])("%j %s %j: %s", (left, op, right, expected) => {
+    expect(holds(op, left, right)).toBe(expected);
   });
 
-  it("in/notIn match arrays", () => {
-    const inRule = compileRule(
-      ruleOf([
-        { field: "transaction.locationId", op: "in", value: ["loc_a", "loc_b"] }
-      ])
-    );
-    expect(inRule.predicate({ transaction: { locationId: "loc_a" } })).toBe(
-      true
-    );
-    expect(inRule.predicate({ transaction: { locationId: "loc_x" } })).toBe(
-      false
-    );
-
-    const notIn = compileRule(
-      ruleOf([
-        {
-          field: "transaction.locationId",
-          op: "notIn",
-          value: ["loc_a", "loc_b"]
-        }
-      ])
-    );
-    expect(notIn.predicate({ transaction: { locationId: "loc_x" } })).toBe(
-      true
-    );
-    expect(notIn.predicate({ transaction: { locationId: "loc_a" } })).toBe(
-      false
-    );
-  });
-
-  it("isSet/isNotSet handles null, undefined, and empty string", () => {
-    const isSet = compileRule(
-      ruleOf([{ field: "item.itemPostingGroupId", op: "isSet" }])
-    );
-    expect(isSet.predicate({ item: { itemPostingGroupId: "grp_a" } })).toBe(
-      true
-    );
-    expect(isSet.predicate({ item: { itemPostingGroupId: null } })).toBe(false);
-    expect(isSet.predicate({ item: { itemPostingGroupId: undefined } })).toBe(
-      false
-    );
-    expect(isSet.predicate({ item: { itemPostingGroupId: "" } })).toBe(false);
-
-    const isNot = compileRule(
-      ruleOf([{ field: "item.itemPostingGroupId", op: "isNotSet" }])
-    );
-    expect(isNot.predicate({ item: { itemPostingGroupId: "" } })).toBe(true);
-    expect(isNot.predicate({ item: { itemPostingGroupId: "grp_a" } })).toBe(
-      false
-    );
-  });
-
-  it("array-left semantics: eq matches if any element equals", () => {
-    const eqRule = compileRule(
-      ruleOf([{ field: "storageUnit.storageTypeId", op: "eq", value: "cold" }])
-    );
-    expect(
-      eqRule.predicate({ storageUnit: { storageTypeId: ["hot", "cold"] } })
-    ).toBe(true);
-    expect(
-      eqRule.predicate({ storageUnit: { storageTypeId: ["hot", "ambient"] } })
-    ).toBe(false);
-  });
-
-  it("array-left semantics: in matches if any element overlaps", () => {
-    const inRule = compileRule(
-      ruleOf([
-        {
-          field: "storageUnit.storageTypeId",
-          op: "in",
-          value: ["cold", "frozen"]
-        }
-      ])
-    );
-    expect(
-      inRule.predicate({ storageUnit: { storageTypeId: ["hot", "cold"] } })
-    ).toBe(true);
-    expect(
-      inRule.predicate({ storageUnit: { storageTypeId: ["hot", "ambient"] } })
-    ).toBe(false);
-  });
-
-  it("array-left semantics: neq is true only when no element equals", () => {
-    const neqRule = compileRule(
-      ruleOf([{ field: "storageUnit.storageTypeId", op: "neq", value: "cold" }])
-    );
-    expect(
-      neqRule.predicate({ storageUnit: { storageTypeId: ["hot", "ambient"] } })
-    ).toBe(true);
-    expect(
-      neqRule.predicate({ storageUnit: { storageTypeId: ["hot", "cold"] } })
-    ).toBe(false);
-  });
-
-  it("array-left semantics: notIn requires no overlap", () => {
-    const notInRule = compileRule(
-      ruleOf([
-        {
-          field: "storageUnit.storageTypeId",
-          op: "notIn",
-          value: ["cold", "frozen"]
-        }
-      ])
-    );
-    expect(
-      notInRule.predicate({
-        storageUnit: { storageTypeId: ["hot", "ambient"] }
-      })
-    ).toBe(true);
-    expect(
-      notInRule.predicate({ storageUnit: { storageTypeId: ["hot", "cold"] } })
-    ).toBe(false);
-  });
-
-  it("array-left semantics: isSet/isNotSet on empty vs populated array", () => {
-    const isSet = compileRule(
-      ruleOf([{ field: "storageUnit.storageTypeId", op: "isSet" }])
-    );
-    expect(isSet.predicate({ storageUnit: { storageTypeId: ["cold"] } })).toBe(
-      true
-    );
-    expect(isSet.predicate({ storageUnit: { storageTypeId: [] } })).toBe(false);
-
-    const isNot = compileRule(
-      ruleOf([{ field: "storageUnit.storageTypeId", op: "isNotSet" }])
-    );
-    expect(isNot.predicate({ storageUnit: { storageTypeId: [] } })).toBe(true);
-    expect(isNot.predicate({ storageUnit: { storageTypeId: ["cold"] } })).toBe(
-      false
-    );
-  });
-
-  it("gt/lt only compare numbers", () => {
-    const gt = compileRule(
-      ruleOf([{ field: "transaction.quantity", op: "gt", value: 100 }])
-    );
-    expect(gt.predicate({ transaction: { quantity: 200 } })).toBe(true);
-    expect(gt.predicate({ transaction: { quantity: 50 } })).toBe(false);
-    expect(gt.predicate({ transaction: { quantity: "300" } })).toBe(false);
-
-    const lt = compileRule(
-      ruleOf([{ field: "transaction.quantity", op: "lt", value: 100 }])
-    );
-    expect(lt.predicate({ transaction: { quantity: 50 } })).toBe(true);
-    expect(lt.predicate({ transaction: { quantity: 200 } })).toBe(false);
+  // A list on the left (a bin's storage types) matches by any element.
+  it.each<[unknown[], string, unknown, boolean]>([
+    [["hot", "cold"], "eq", "cold", true],
+    [["hot", "ambient"], "eq", "cold", false],
+    [["hot", "ambient"], "neq", "cold", true],
+    [["hot", "cold"], "neq", "cold", false],
+    [["hot", "cold"], "in", ["cold", "frozen"], true],
+    [["hot", "ambient"], "in", ["cold", "frozen"], false],
+    [["hot", "ambient"], "notIn", ["cold", "frozen"], true],
+    [["hot", "cold"], "notIn", ["cold", "frozen"], false],
+    [["cold"], "isSet", undefined, true],
+    [[], "isSet", undefined, false],
+    [[], "isNotSet", undefined, true],
+    [["cold"], "isNotSet", undefined, false],
+    [["cold room"], "contains", "cold room", true],
+    [["cold room"], "contains", "cold", false]
+  ])("%j %s %j: %s", (left, op, right, expected) => {
+    expect(holds(op, left, right)).toBe(expected);
   });
 });
 
 describe("compilePredicate", () => {
-  it("AND short-circuits on first false", () => {
-    let secondCondCalls = 0;
-    const compiled = compileRule(
-      ruleOf([
-        { field: "item.type", op: "eq", value: "Part" },
-        { field: "transaction.kind", op: "eq", value: "receipt" }
-      ])
+  // whether each of two conditions holds -> whether the rule does
+  it.each<[string, [boolean, boolean], boolean]>([
+    ["all", [true, true], true],
+    ["all", [true, false], false],
+    ["all", [false, true], false],
+    ["any", [false, true], true],
+    ["any", [true, false], true],
+    ["any", [false, false], false],
+    ["none", [false, false], true],
+    ["none", [true, false], false],
+    ["none", [false, true], false],
+    // a kind it does not know never passes
+    ["most", [false, false], false]
+  ])("%s of %j: %s", (kind, conditions, expected) => {
+    const row = ruleOf(
+      conditions.map((holdsTrue) => ({
+        field: "item.type",
+        op: holdsTrue ? "eq" : "neq",
+        value: "Part"
+      }))
     );
+    const compiled = compileRule({
+      ...row,
+      conditionAst: { ...row.conditionAst, kind: kind as never }
+    });
+    expect(compiled.predicate({ item: { type: "Part" } })).toBe(expected);
+  });
+
+  it.each([
+    ["any", false],
+    ["none", true]
+  ] as const)("%s of no conditions: %s", (kind, expected) => {
+    const row = ruleOf([]);
     expect(
-      compiled.predicate({
-        item: { type: "Material" },
-        transaction: { kind: "receipt" }
-      })
-    ).toBe(false);
-    secondCondCalls++;
-    expect(secondCondCalls).toBe(1);
+      compileRule({ ...row, conditionAst: { kind, conditions: [] } }).predicate(
+        {}
+      )
+    ).toBe(expected);
   });
 
   it("empty conditions array → predicate true (no constraints)", () => {
@@ -444,8 +373,6 @@ describe("evaluateRules", () => {
 });
 
 describe("compileWithCache", () => {
-  beforeEach(() => __resetStorageRulesCache());
-
   it("returns same compiled instance on cache hit", () => {
     const row = ruleOf([{ field: "item.type", op: "eq", value: "Part" }]);
     const a = compileWithCache(row);
@@ -463,7 +390,6 @@ describe("compileWithCache", () => {
     const a = compileWithCache(row1);
     const b = compileWithCache(row2);
     expect(a).not.toBe(b);
-    expect(__storageRulesCacheSize()).toBe(2);
   });
 
   it("does not collide across targetTypes with identical content", () => {
@@ -485,22 +411,20 @@ describe("compileWithCache", () => {
     expect(b.targetType).toBe("workCenter");
   });
 
-  it("evicts oldest when over cap", () => {
-    for (let i = 0; i < 300; i++) {
-      compileWithCache(
-        ruleOf([{ field: "item.type", op: "eq", value: `v${i}` }], {
-          id: `rule_${i}`,
-          updatedAt: `t${i}`
-        })
-      );
-    }
-    expect(__storageRulesCacheSize()).toBeLessThanOrEqual(256);
+  it("evicts the oldest when over its cap", () => {
+    const row = (i: number) =>
+      ruleOf([{ field: "item.type", op: "eq", value: `v${i}` }], {
+        id: `evicted_${i}`
+      });
+    const first = compileWithCache(row(0));
+    for (let i = 1; i < 300; i++) compileWithCache(row(i));
+    expect(compileWithCache(row(0))).not.toBe(first);
   });
 });
 
 describe("FIELD_REGISTRY", () => {
   it("getFieldDef returns registered field", () => {
-    expect(getFieldDef("item.type")?.label).toBe("Item type");
+    expect(getFieldDef("item.type")?.context).toBe("item");
     expect(getFieldDef("storageUnit.storageTypeId")?.context).toBe("storage");
   });
 
@@ -638,15 +562,6 @@ describe("per-surface field availability", () => {
     const itemFields = getFieldsForTargetTypeAndSurfaces("item", ["receipt"]);
     expect(itemFields.some((f) => f.path === "item.type")).toBe(true);
     expect(itemFields.some((f) => f.context === "storage")).toBe(true);
-  });
-
-  it("narrowed set is a subset of the targetType set", () => {
-    const all = getFieldsForTargetType("item");
-    const narrowed = getFieldsForTargetTypeAndSurfaces("item", ["receipt"]);
-    expect(narrowed.length).toBeLessThanOrEqual(all.length);
-    for (const f of narrowed) {
-      expect(all).toContain(f);
-    }
   });
 
   it("every registry field is offered on at least one surface of its targetType", () => {

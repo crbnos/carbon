@@ -31,7 +31,10 @@ import {
   calculateDurationHours,
   remainingWorkHours
 } from "./duration-calculator.ts";
-import type { MasterDataProvider } from "./master-data-provider.ts";
+import type {
+  ActiveWorkCenter,
+  ProcessWorkCenters
+} from "./master-data-provider.ts";
 import {
   clipToQualification,
   isEligibleOperator,
@@ -261,6 +264,44 @@ function topologicalPlacementOrder<T extends { id: string; order?: number }>(
   return result;
 }
 
+/** Which of a location's active work centers can run each process. */
+export type WorkCenterPools = {
+  workCentersByProcess: Map<string, string[]>;
+  processNames: Map<string, string>;
+  activeWorkCenters: Set<string>;
+};
+
+/** `workCenters` are the active ones at the location: a process's work
+ *  centers anywhere else are left out. */
+export function workCenterPools(
+  processes: ProcessWorkCenters[],
+  workCenters: Pick<ActiveWorkCenter, "id">[]
+): WorkCenterPools {
+  const workCentersByProcess = new Map<string, string[]>();
+  const processNames = new Map<string, string>();
+  const activeWorkCenters = new Set<string>();
+
+  for (const wc of workCenters) {
+    if (wc.id) {
+      activeWorkCenters.add(wc.id);
+    }
+  }
+
+  for (const process of processes) {
+    if (process.id && process.name) {
+      processNames.set(process.id, process.name);
+    }
+    if (process.workCenters && process.id) {
+      const validWorkCenters = process.workCenters.filter((wcId) =>
+        activeWorkCenters.has(wcId)
+      );
+      workCentersByProcess.set(process.id, validWorkCenters);
+    }
+  }
+
+  return { workCentersByProcess, processNames, activeWorkCenters };
+}
+
 /**
  * Work Center Selector — placement. Two finite resources gate every
  * placement: the work center itself (capacity 1 — one operation at a time,
@@ -270,17 +311,16 @@ function topologicalPlacementOrder<T extends { id: string; order?: number }>(
  * runs lights-out on calendar time.
  */
 export class WorkCenterSelector {
-  private provider: MasterDataProvider;
-  private locationId: string;
-  private workCentersByProcess: Map<string, string[]> = new Map();
-  private processNames: Map<string, string> = new Map();
-  private activeWorkCenters: Set<string> = new Set();
+  private workCentersByProcess: Map<string, string[]>;
+  private processNames: Map<string, string>;
+  private activeWorkCenters: Set<string>;
   private finiteContext: FiniteSchedulingContext | null = null;
   private plannedReservations: PlannedReservation[] = [];
 
-  constructor(provider: MasterDataProvider, locationId: string) {
-    this.provider = provider;
-    this.locationId = locationId;
+  constructor(pools: WorkCenterPools) {
+    this.workCentersByProcess = pools.workCentersByProcess;
+    this.processNames = pools.processNames;
+    this.activeWorkCenters = pools.activeWorkCenters;
   }
 
   setFiniteContext(context: FiniteSchedulingContext): void {
@@ -301,39 +341,6 @@ export class WorkCenterSelector {
       }
     }
     return Array.from(ids);
-  }
-
-  /**
-   * Initialize work center data
-   */
-  async initialize(): Promise<void> {
-    // Get processes and their work centers
-    const processes = await this.provider.getProcessesWithWorkCenters();
-
-    // Get active work centers at this location
-    const workCenters = await this.provider.getActiveWorkCenters(
-      this.locationId
-    );
-
-    // Build set of active work center IDs
-    for (const wc of workCenters) {
-      if (wc.id) {
-        this.activeWorkCenters.add(wc.id);
-      }
-    }
-
-    // Build process to work centers map (only include active work centers at this location)
-    for (const process of processes) {
-      if (process.id && process.name) {
-        this.processNames.set(process.id, process.name);
-      }
-      if (process.workCenters && process.id) {
-        const validWorkCenters = process.workCenters.filter((wcId) =>
-          this.activeWorkCenters.has(wcId)
-        );
-        this.workCentersByProcess.set(process.id, validWorkCenters);
-      }
-    }
   }
 
   /**

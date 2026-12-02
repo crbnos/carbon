@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals, round } from "@carbon/database/precision";
 import {
   Badge,
   Button,
@@ -11,7 +12,7 @@ import {
   MenuItem,
   useDisclosure
 } from "@carbon/react";
-import { equals, INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo } from "react";
@@ -20,6 +21,7 @@ import { useFetcher } from "react-router";
 import { Table } from "~/components";
 import { EditableDate, EditableNumber } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -35,7 +37,6 @@ import {
 import { path } from "~/utils/path";
 import ContractAmountsModal from "./ContractAmountsModal";
 import { contractLineName, lineColumnKey } from "./contractGrid";
-import ContractMoney from "./ContractMoney";
 import type { ContractRouteData } from "./types";
 
 type ContractInvoiceGridProps = Pick<
@@ -216,7 +217,7 @@ const ContractInvoiceGrid = ({
         cell: ({ row }) => {
           const value = row.original[lineColumnKey(index)];
           return typeof value === "number" ? (
-            <ContractMoney value={value} currencyCode={currencyCode} />
+            <Money value={value} currency={currencyCode} />
           ) : (
             <span className="text-muted-foreground">—</span>
           );
@@ -233,10 +234,7 @@ const ContractInvoiceGrid = ({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
-              value={row.original.total}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.total} currency={currencyCode} />
           </span>
         ),
         footer: () => (
@@ -443,7 +441,7 @@ export const Remaining = ({
     <span className="text-muted-foreground">—</span>
   ) : (
     <span className="font-medium text-red-500">
-      <ContractMoney value={value} currencyCode={currencyCode} />
+      <Money value={value} currency={currencyCode} />
     </span>
   );
 

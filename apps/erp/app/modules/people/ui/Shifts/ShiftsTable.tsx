@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Badge, MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
-import { formatTimeOfDay } from "@carbon/utils";
+import { formatTimeOfDay } from "@carbon/utils/date";
 import {
   parseTime,
   toCalendarDateTime,

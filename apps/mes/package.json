@@ -2,7 +2,8 @@
   "name": "mes",
   "type": "module",
   "dependencies": {
-    "@carbon/serve": "workspace:*"
+    "@carbon/serve": "workspace:*",
+    "@carbon/testing": "workspace:*"
   },
   "devDependencies": {
     "@carbon/account": "workspace:*",
@@ -74,17 +75,13 @@
     "@xyflow/react": "12.10.2",
     "class-variance-authority": "catalog:",
     "cookie": "catalog:",
-    "cross-env": "catalog:",
-    "dompurify": "catalog:",
     "isbot": "catalog:",
     "konva": "^9.3.22",
     "kysely": "catalog:",
     "localforage": "1.10.0",
     "motion": "catalog:",
     "nanoid": "catalog:",
-    "nodemon": "catalog:",
     "non.geist": "catalog:",
-    "npm-run-all": "catalog:",
     "pdfjs-dist": "5.4.296",
     "posthog-js": "catalog:",
     "react": "catalog:",
@@ -105,11 +102,9 @@
     "tailwind-scrollbar-hide": "catalog:",
     "tailwindcss": "catalog:",
     "tailwindcss-animate": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
-    "wait-on": "catalog:",
     "zod": "catalog:",
     "zod-form-data": "catalog:"
   },
@@ -127,5 +122,14 @@
   },
   "sideEffects": [
     "./app/zod.client.ts"
-  ]
+  ],
+  "imports": {
+    "#/*": [
+      "./app/*",
+      "./app/*.ts",
+      "./app/*.tsx",
+      "./app/*/index.ts",
+      "./app/*/index.tsx"
+    ]
+  }
 }

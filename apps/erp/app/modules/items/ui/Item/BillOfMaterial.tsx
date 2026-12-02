@@ -9,7 +9,7 @@ import {
   missingPullFromLocations,
   needsPullFrom
 } from "@carbon/database/strict-backflush";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
   Badge,
@@ -32,12 +32,11 @@ import {
   TooltipContent,
   TooltipTrigger,
   toast,
-  toastError,
   useDisclosure,
   useThrottle,
   useViewport
 } from "@carbon/react";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -799,68 +798,61 @@ function MaterialForm({
     });
   };
 
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) return;
-    if (itemId === parentItemId) {
-      toast.error(t`An item cannot be added to itself.`);
-      return;
-    }
-
-    const item = await carbon
-      .from("item")
-      .select(
-        "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, sourcingType, replenishmentSystem, itemTrackingType"
-      )
-      .eq("id", itemId)
-      .eq("companyId", company.id)
-      .single();
-
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
-    }
-
-    // Method type and sourcing are item-level properties; mirror them here so
-    // the read-only display matches the item the moment it's selected.
-    setItemData((d) => ({
-      ...d,
-      itemId,
-      description: item.data?.name ?? "",
-      unitOfMeasureCode: item.data?.unitOfMeasureCode ?? "EA",
-      methodType: item.data?.defaultMethodType ?? "Pull from Inventory",
-      sourcingType: item.data?.sourcingType ?? "Specified",
+  // Picking an item mirrors its description, unit, method, sourcing and
+  // tracking, and writes them to an unsaved row's draft.
+  const itemAutofill = useAutofillQuery({
+    key: ["item-bom-material", itemData.itemId],
+    enabled: !!itemData.itemId,
+    query: async () => {
+      const itemId = itemData.itemId;
+      const picked = await carbon
+        .from("item")
+        .select(
+          "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, sourcingType, replenishmentSystem, itemTrackingType"
+        )
+        .eq("id", itemId)
+        .eq("companyId", company.id)
+        .single();
+      if (picked.error) throw picked.error;
+      return { itemId, item: picked.data };
+    },
+    values: itemData,
+    fields: ({ item: picked }): Partial<typeof itemData> => ({
+      description: picked.name ?? "",
+      unitOfMeasureCode: picked.unitOfMeasureCode ?? "EA",
+      methodType: picked.defaultMethodType ?? "Pull from Inventory",
+      sourcingType: picked.sourcingType ?? "Specified",
       kit: false,
-      requiresBatchTracking: item.data?.itemTrackingType === "Batch",
-      requiresSerialTracking: item.data?.itemTrackingType === "Serial",
-      itemReplenishmentSystem: item.data?.replenishmentSystem ?? "Buy"
-    }));
-    setChangedItemTracking({
-      itemId,
-      itemTrackingType: item.data?.itemTrackingType ?? null
-    });
-    if (item.data?.type) {
-      setItemType(item.data.type as MethodItemType);
+      requiresBatchTracking: picked.itemTrackingType === "Batch",
+      requiresSerialTracking: picked.itemTrackingType === "Serial",
+      itemReplenishmentSystem: picked.replenishmentSystem ?? "Buy"
+    }),
+    onFill: (patch, { itemId, item: picked }) => {
+      const filled = { ...itemData, ...patch };
+      setItemData((d) => ({ ...d, ...patch }));
+      setChangedItemTracking({
+        itemId,
+        itemTrackingType: picked.itemTrackingType ?? null
+      });
+      if (picked.type) setItemType(picked.type as MethodItemType);
+      saveDraft({
+        itemId,
+        ...(picked.type ? { itemType: picked.type as MethodItemType } : {}),
+        description: filled.description,
+        unitOfMeasureCode: filled.unitOfMeasureCode,
+        methodType: filled.methodType,
+        sourcingType: filled.sourcingType,
+        kit: filled.kit,
+        item: {
+          name: picked.name ?? "",
+          itemTrackingType: picked.itemTrackingType ?? "Inventory",
+          replenishmentSystem: picked.replenishmentSystem ?? null,
+          defaultMethodType: picked.defaultMethodType ?? "Pull from Inventory",
+          sourcingType: picked.sourcingType ?? "Specified"
+        }
+      });
     }
-    saveDraft({
-      itemId,
-      ...(item.data?.type
-        ? { itemType: item.data.type as MethodItemType }
-        : {}),
-      description: item.data?.name ?? "",
-      unitOfMeasureCode: item.data?.unitOfMeasureCode ?? "EA",
-      methodType: item.data?.defaultMethodType ?? "Pull from Inventory",
-      sourcingType: item.data?.sourcingType ?? "Specified",
-      kit: false,
-      item: {
-        name: item.data?.name ?? "",
-        itemTrackingType: item.data?.itemTrackingType ?? "Inventory",
-        replenishmentSystem: item.data?.replenishmentSystem ?? null,
-        defaultMethodType:
-          item.data?.defaultMethodType ?? "Pull from Inventory",
-        sourcingType: item.data?.sourcingType ?? "Specified"
-      }
-    });
-  };
+  });
 
   const key = (field: string) => getFieldKey(field, item.id);
 
@@ -937,8 +929,14 @@ function MaterialForm({
           type={itemType}
           validItemTypes={["Consumable", "Material", "Part"]}
           isConfigured={rulesByField.has(key("itemId"))}
+          isLoading={itemAutofill.isFetching}
           onChange={(value) => {
-            onItemChange(value?.value as string);
+            const itemId = value?.value as string;
+            if (itemId && itemId === parentItemId) {
+              toast.error(t`An item cannot be added to itself.`);
+              return;
+            }
+            setItemData((d) => ({ ...d, itemId: itemId ?? "" }));
           }}
           onConfigure={
             configurable && !temporaryItems[item.id]

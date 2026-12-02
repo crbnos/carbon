@@ -707,9 +707,6 @@ msgstr "Graphique"
 msgid "Chart of {series}"
 msgstr "Graphique de {series}"
 
-msgid "Chat"
-msgstr "Discussion"
-
 msgid "Check your email"
 msgstr "Vérifiez votre e-mail"
 
@@ -912,6 +909,9 @@ msgstr "Impossible de charger l'alimentation de ligne"
 msgid "Could not look up this label. Try again."
 msgstr "Impossible de rechercher cette étiquette. Réessayez."
 
+msgid "Couldn't load the details"
+msgstr "Impossible de charger les détails"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Comptez les pièces rebutées. Les remplacements proviennent de l'étagère."
 
@@ -1039,6 +1039,7 @@ msgstr "En panne"
 msgid "Down for maintenance"
 msgstr "Arrêt pour maintenance"
 
+#. placeholder {0}: block.dispatchReadableId
 #. placeholder {0}: workCenter.blockingDispatchReadableId
 msgid "Down for maintenance · {0}"
 msgstr "Arrêt pour maintenance · {0}"

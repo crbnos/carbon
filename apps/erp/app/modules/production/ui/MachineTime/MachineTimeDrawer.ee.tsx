@@ -20,7 +20,7 @@ import {
   useShortcutKeys,
   VStack
 } from "@carbon/react";
-import { formatDateTimeInZone } from "@carbon/utils";
+import { formatDateTimeInZone } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";

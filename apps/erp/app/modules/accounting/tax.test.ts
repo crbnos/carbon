@@ -6,7 +6,7 @@ import {
   chargedTaxPercent,
   type TaxCodeInput,
   type TaxComponentInput
-} from "@carbon/utils";
+} from "@carbon/database/tax-components";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {

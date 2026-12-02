@@ -34,7 +34,7 @@ import {
   Tr,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -53,7 +53,8 @@ import {
   StorageUnit,
   Submit
 } from "~/components/Form";
-import { useCurrencyFormatter, usePermissions, useUser } from "~/hooks";
+import Money from "~/components/Money";
+import { usePermissions, useUser, useBaseCurrency } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
 import { useItems } from "~/stores";
@@ -304,7 +305,7 @@ export default function ProjectStockTransferLines({
   const permissions = usePermissions();
   const [items] = useItems();
   const formatQuantity = useQuantityFormatter();
-  const formatCost = useCurrencyFormatter({ rate: true });
+  const baseCurrency = useBaseCurrency();
   const deleteFetcher = useFetcher<{}>();
   const editing = useDrawerItem<EditingLine>();
 
@@ -395,9 +396,15 @@ export default function ProjectStockTransferLines({
                       </Td>
                       {isPosted && (
                         <Td className="tabular-nums">
-                          {line.unitCost === null
-                            ? ""
-                            : formatCost.format(Number(line.unitCost))}
+                          {line.unitCost === null ? (
+                            ""
+                          ) : (
+                            <Money
+                              value={Number(line.unitCost)}
+                              currency={baseCurrency}
+                              rate
+                            />
+                          )}
                         </Td>
                       )}
                       <Td>

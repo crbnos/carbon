@@ -2,11 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { drawingRecordsOf } from "./onshape-drawing-source";
-
-// Import stub: the package opens Redis and Supabase clients at import.
-vi.mock("@carbon/ee/onshape", () => ({ selectInBatches: vi.fn() }));
 
 describe("drawingRecordsOf", () => {
   it("reads each drawing's file name, source key and size flag", () => {

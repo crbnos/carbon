@@ -328,6 +328,33 @@ instead of a raw `Combobox` when the entity matches. Current set
 `SupplierType`, `Tags`, `Tool`, `UnitHint`, `UnitOfMeasure`, `User`, `Users`,
 `WorkCenter`, `WorkCenters`.
 
+### Test ids
+
+The whole scheme (actions, dialogs, forms) is in `conventions-ui.md`, Test ids.
+The shared `Submit` carries `getTestId("action", "submit")` (`action:submit`).
+
+Every field's group (its `FormControl`) carries `data-testid="field:<name>"`,
+where `<name>` is the field's key in the validator. A test fills it through
+`@carbon/testing`, by the role of what the group holds: a `textbox`, a `switch`
+or a `combobox`. A field with none of those cannot be filled, by a test or with a
+screen reader.
+
+```ts
+type PartInput = TestFormInput<typeof partValidator>;
+const newPart = form<PartInput>("part"); // its ValidatedForm has getTestId("form", "part")
+await ui.save(newPart, { name: "Bracket", unitCost: 4.5 });
+```
+
+- A test never finds a field by its label or placeholder: both change with
+  the copy and with the language.
+- A field component that renders its own `FormControl` gives it
+  `data-testid={getTestId("field", name)}` (`@carbon/testing`). Never write the id as a
+  string: the helper is the one place that names it.
+- A `FormControl` that only wraps another field (a label over a `Process`
+  select) gets no id; the inner field has its own.
+- An item of `Array` / `ArrayNumeric` is `field:<name>[<index>]` /
+  `field:<name>.<index>`, the same as the input's name.
+
 ## Common Patterns
 
 ### Dependent fields

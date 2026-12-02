@@ -4,7 +4,7 @@
 
 import { posting } from "@carbon/api/postings.server";
 import type { KyselyTx } from "@carbon/database/client";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { sql } from "kysely";
 import { createMappingService } from "./external-mapping";
 import { ProviderID } from "./models";
@@ -162,7 +162,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
    * When ANY payment mapping already carries this remote id, refresh its sync
    * timestamps and leave the row alone; only a genuinely new pull links.
    */
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -186,12 +186,14 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     await super.linkEntities(tx, localId, remoteId, remoteUpdatedAt);
   }
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     const result = await super.pullFromAccounting(remoteId);
     return this.applyPostPayment(remoteId, result);
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const batch = await super.pullBatchFromAccounting(remoteIds);
 
     const results: SyncResult[] = [];
@@ -413,7 +415,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     throw new Error(PAYMENT_PULL_ONLY_MESSAGE);
   }
 
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.supportsPaymentPush) {
       return {
         status: "error",
@@ -490,85 +492,11 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         };
       }
 
-      // A Carbon-born payment: push it — ONE provider payment per settled
-      // document (a multi-document payment fans out to N provider
-      // payments, each for its settlement's appliedAmount). Discounted and
-      // FX payments remain parked as Skipped (documented follow-ups).
-      const settlements = [...payment.settlements].sort((a, b) => {
-        const aTarget = resolveSettlementTarget(a, family)?.id ?? "";
-        const bTarget = resolveSettlementTarget(b, family)?.id ?? "";
-        return aTarget.localeCompare(bTarget);
-      });
-      if (settlements.length === 0) {
-        return skipped(
-          entityId,
-          `Payment ${entityId} has no settlements — nothing to push`
-        );
-      }
-      if (
-        settlements.some(
-          (settlement) =>
-            settlement.discountAmount !== 0 || settlement.writeOffAmount !== 0
-        )
-      ) {
-        return skipped(
-          entityId,
-          `Payment ${entityId} carries a discount or write-off — outbound push of adjusted payments is not supported in v1`
-        );
-      }
-      if (settlements.some((s) => s.sourcePaymentId !== null)) {
-        return skipped(
-          entityId,
-          `Payment ${entityId} uses prior credit funding — outbound credit-funded payments are not supported`
-        );
-      }
-      if (
-        settlements.some(
-          (s) =>
-            !Number.isFinite(s.sourceAmount) ||
-            s.sourceAmount <= 0 ||
-            s.fxGainLossAmount !== 0 ||
-            s.targetExchangeRate !== 1 ||
-            s.sourceAmount !== s.appliedAmount
-        )
-      ) {
-        return skipped(
-          entityId,
-          `Payment ${entityId} has unsupported FX or non-cash principal — outbound FX payment push is not supported`
-        );
-      }
-      if (
-        !Number.isFinite(payment.totalAmount) ||
-        round(settlements.reduce((sum, s) => sum + s.sourceAmount, 0)) >
-          payment.totalAmount
-      ) {
-        return skipped(
-          entityId,
-          `Payment ${entityId} settlement principal exceeds its cash total`
-        );
-      }
-      if (payment.exchangeRate !== 1) {
-        return skipped(
-          entityId,
-          `Payment ${entityId} is foreign-currency (rate ${payment.exchangeRate}) — outbound FX payment push is not supported in v1`
-        );
-      }
-
-      // One mapping row per settlement makes the fan-out RESUMABLE: each
-      // pushed provider payment is linked immediately, so a failure on
-      // settlement k (e.g. its document not yet synced) leaves 1..k-1
-      // durable, and the retry pushes only what is still uncovered.
-      // Mapping entity keys: the bare payment id for single-settlement
-      // (back-compat with every existing v1 mapping) and
-      // `<paymentId>:<targetDocumentId>` per settlement otherwise.
-      const settlementKey = (targetDocumentId: string): string =>
-        settlements.length === 1
-          ? entityId
-          : `${entityId}${SETTLEMENT_KEY_SEPARATOR}${targetDocumentId}`;
+      const plan = planPaymentPush(entityId, payment, family);
+      if ("skip" in plan) return skipped(entityId, plan.skip);
 
       let firstRemoteId: string | null = null;
-      for (const settlement of settlements) {
-        const target = resolveSettlementTarget(settlement, family);
+      for (const { key, target, amount } of plan.settlements) {
         if (!target) {
           return skipped(
             entityId,
@@ -583,7 +511,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
 
         const covered = await this.mappingService.getByEntity(
           "payment",
-          settlementKey(targetDocumentId),
+          key,
           this.provider.id
         );
         if (covered?.externalId) {
@@ -597,7 +525,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
           targetEntityType: target.entityType,
           targetDocumentId,
           bankAccountId: payment.bankAccount,
-          amount: settlement.sourceAmount,
+          amount,
           currencyCode: payment.currencyCode,
           paidDate: payment.paidDate,
           reference: payment.reference
@@ -613,7 +541,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         await withTriggersDisabled(this.database, async (tx) => {
           await createMappingService(tx, this.companyId).link(
             "payment",
-            settlementKey(targetDocumentId),
+            key,
             this.provider.id,
             compositeEntityId,
             { metadata: { origin: "carbon" } }
@@ -721,7 +649,9 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     };
   }
 
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
     for (const entityId of entityIds) {
       results.push(await this.pushToAccounting(entityId));
@@ -880,7 +810,7 @@ export interface PaymentPushContext {
   reference: string | null;
 }
 
-type LocalPaymentForPush = {
+export type LocalPaymentForPush = {
   status: "Draft" | "Posted" | "Voided";
   paymentType: "Receipt" | "Disbursement";
   bankAccount: string;
@@ -902,6 +832,106 @@ type LocalPaymentForPush = {
     writeOffAmount: number;
   }>;
 };
+
+/** The settlements to push, or why the payment is parked as Skipped. */
+export type PaymentPushPlan =
+  | { skip: string }
+  | {
+      settlements: {
+        /** The mapping key of the provider payment this settlement creates. */
+        key: string;
+        target: { id: string; entityType: PaymentTargetEntityType } | null;
+        amount: number;
+      }[];
+    };
+
+/**
+ * Plan the push of a Carbon-born payment: ONE provider payment per settled
+ * document (a multi-document payment fans out to N provider payments, each for
+ * its settlement's appliedAmount). Discounted, credit-funded and FX payments
+ * remain parked as Skipped (documented follow-ups).
+ *
+ * One mapping row per settlement makes the fan-out RESUMABLE: each
+ * pushed provider payment is linked immediately, so a failure on
+ * settlement k (e.g. its document not yet synced) leaves 1..k-1
+ * durable, and the retry pushes only what is still uncovered.
+ * Mapping entity keys: the bare payment id for single-settlement
+ * (back-compat with every existing v1 mapping) and
+ * `<paymentId>:<targetDocumentId>` per settlement otherwise.
+ */
+export function planPaymentPush(
+  paymentId: string,
+  payment: LocalPaymentForPush,
+  family: "ar" | "ap"
+): PaymentPushPlan {
+  const settlements = [...payment.settlements].sort((a, b) => {
+    const aTarget = resolveSettlementTarget(a, family)?.id ?? "";
+    const bTarget = resolveSettlementTarget(b, family)?.id ?? "";
+    return aTarget.localeCompare(bTarget);
+  });
+  if (settlements.length === 0) {
+    return {
+      skip: `Payment ${paymentId} has no settlements — nothing to push`
+    };
+  }
+  if (
+    settlements.some(
+      (settlement) =>
+        settlement.discountAmount !== 0 || settlement.writeOffAmount !== 0
+    )
+  ) {
+    return {
+      skip: `Payment ${paymentId} carries a discount or write-off — outbound push of adjusted payments is not supported in v1`
+    };
+  }
+  if (settlements.some((s) => s.sourcePaymentId !== null)) {
+    return {
+      skip: `Payment ${paymentId} uses prior credit funding — outbound credit-funded payments are not supported`
+    };
+  }
+  if (
+    settlements.some(
+      (s) =>
+        !Number.isFinite(s.sourceAmount) ||
+        s.sourceAmount <= 0 ||
+        s.fxGainLossAmount !== 0 ||
+        s.targetExchangeRate !== 1 ||
+        s.sourceAmount !== s.appliedAmount
+    )
+  ) {
+    return {
+      skip: `Payment ${paymentId} has unsupported FX or non-cash principal — outbound FX payment push is not supported`
+    };
+  }
+  if (
+    !Number.isFinite(payment.totalAmount) ||
+    round(settlements.reduce((sum, s) => sum + s.sourceAmount, 0)) >
+      payment.totalAmount
+  ) {
+    return {
+      skip: `Payment ${paymentId} settlement principal exceeds its cash total`
+    };
+  }
+  if (payment.exchangeRate !== 1) {
+    return {
+      skip: `Payment ${paymentId} is foreign-currency (rate ${payment.exchangeRate}) — outbound FX payment push is not supported in v1`
+    };
+  }
+
+  return {
+    settlements: settlements.map((settlement) => {
+      const target = resolveSettlementTarget(settlement, family);
+      return {
+        key:
+          settlements.length === 1
+            ? paymentId
+            : `${paymentId}${SETTLEMENT_KEY_SEPARATOR}${target?.id}`,
+        target,
+        amount: settlement.sourceAmount
+      };
+    })
+  };
+}
 
 /**
  * Which document a settlement row settles, and the mapping entityType its

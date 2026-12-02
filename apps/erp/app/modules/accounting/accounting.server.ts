@@ -11,6 +11,8 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
+import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
+import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { burdenSettingsValidator } from "@carbon/ee/indirect-rates";
@@ -21,7 +23,7 @@ import {
 import { closeEarnedValuePeriod } from "@carbon/ee/project-control.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
-import { datetime, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import {
   insertPurchaseOrder,
@@ -1569,6 +1571,7 @@ export const purchaseFixedAsset = defineServiceFn({
 
     const order = await insertPurchaseOrder(client, {
       supplierId,
+      defaultSupplierParty: true,
       locationId,
       status: "Draft",
       purchaseOrderType: "Purchase",
@@ -2224,6 +2227,34 @@ export const enableAccountingCutover = defineServiceFn({
     return { cutoverDate: input.cutoverDate };
   }
 });
+
+/**
+ * Set the opening unit cost of a FIFO or LIFO item.
+ *
+ * @remarks
+ * Wizard state for the enable: the item opens at this cost instead of the
+ * value of its cost layers. A null unit cost clears it. Refused after the
+ * cutover, and for an item that is not FIFO or LIFO. Never changes the item's
+ * own unit cost. Not published: the activation wizard is its only caller.
+ */
+export const setCutoverItemCost = defineServiceFn({
+  input: z.object({
+    itemId: z.string(),
+    unitCost: z.number().min(0).nullable()
+  }),
+  permission: { anyOf: accountingActivationGate("Edit") },
+  async run(ctx, input) {
+    const refusal = await saveCutoverItemCost(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      itemId: input.itemId,
+      unitCost: input.unitCost
+    });
+    if (refusal) return ctx.error("rule", refusal);
+    return { itemId: input.itemId };
+  }
+});
+
 /**
  * Get account ledger
  *
@@ -4267,12 +4298,16 @@ export const reverseJournalEntry = defineServiceFn({
     id: z.string(),
     data: z.looseObject({ journalEntryId: z.string().optional() })
   }),
+  // The reversal writes as the system, so this gate stands in for the RLS it
+  // skips: inserting the journal and its lines (create) and marking the
+  // original Reversed (update). Edit is the lowest level that holds both.
   permission: { "accounting.journalEntries": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.reverseJournalEntry(
         ctx.asCaller.supabase,
+        ctx.asSystem.pg,
         input.id as never,
         payload(ctx, input.data).withUser().build() as never
       )

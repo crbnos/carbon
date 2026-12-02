@@ -10,9 +10,9 @@ import { upsertInspectionMeasurement } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { inspectionMeasurementValidator } from "~/services/models";
-import { abilityBlockRefusal } from "~/services/operations.service";
+import { getDatabaseClient } from "#/services/database.server";
+import { inspectionMeasurementValidator } from "#/services/models";
+import { abilityBlockRefusal } from "#/services/operations.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);

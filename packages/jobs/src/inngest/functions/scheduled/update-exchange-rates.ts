@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { round } from "@carbon/database/precision";
 import { EXCHANGE_RATES_API_KEY } from "@carbon/env";
-import { datetime, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { inngest } from "../../client";
 
 type CurrencyCode = string;

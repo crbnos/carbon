@@ -141,7 +141,7 @@ Letters Serif (`font-headline`, **page titles only via `Heading` display/h1/h2/h
 | Micro meta | `text-xxs` (10.8px token) | only when `text-xs` truly won't fit |
 | IDs, codes, JSON, serials | `font-mono text-xs` (often `text-muted-foreground`) | |
 | Any number that changes or aligns | `tabular-nums` | |
-| KPI value | `MetricCard` (`text-4xl tabular-nums`) | |
+| KPI value | `MetricCard` (`text-4xl tabular-nums`); a money figure is `HeadlineMoney` (`text-2xl`, `max-md:text-xl`, whole units, opens the exact amount) | never truncate a figure |
 
 Rules:
 - Weight: `font-medium` is the emphasis weight (71%). `font-semibold` for totals rows and KPI

@@ -16,7 +16,7 @@ import {
   toast,
   toastError
 } from "@carbon/react";
-import { isEoriCountry } from "@carbon/utils";
+import { isEoriCountry } from "@carbon/utils/country";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useCallback, useState } from "react";

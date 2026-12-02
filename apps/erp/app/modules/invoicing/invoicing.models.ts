@@ -6,7 +6,7 @@ import type { Database } from "@carbon/database";
 import { type PageId, pageOfTable } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { round } from "@carbon/database/precision";
-import { moneyFormatOptions } from "@carbon/utils";
+import { moneyFormatOptions } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";

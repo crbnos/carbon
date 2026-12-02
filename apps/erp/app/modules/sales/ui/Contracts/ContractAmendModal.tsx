@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals, round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -30,7 +31,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { equals, INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -63,6 +64,7 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { rowMenuColumn, setupGridHeight } from "~/components/Setup";
 import {
   useCompanyToday,
@@ -97,7 +99,6 @@ import {
   ProjectRevenueUpgrade,
   useBillingMethodLabels
 } from "./ContractLineBillingFields";
-import ContractMoney from "./ContractMoney";
 import ContractProject from "./ContractProject";
 import type {
   Contract,
@@ -547,7 +548,7 @@ const ContractAmendBody = ({
         isBillingRow(row) ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <ContractMoney value={row.rate} currencyCode={currencyCode} rate />
+          <Money value={row.rate} currency={currencyCode} rate />
         ),
       rateUnit: (row) =>
         !isBillingRow(row) &&
@@ -1373,10 +1374,7 @@ function AmendmentPreview({
                     {period(row.periodStart, row.periodEnd)}
                   </Td>
                   <Td className="text-right">
-                    <ContractMoney
-                      value={row.amount}
-                      currencyCode={currencyCode}
-                    />
+                    <Money value={row.amount} currency={currencyCode} />
                   </Td>
                 </Tr>
               ))}
@@ -1398,10 +1396,7 @@ function AmendmentPreview({
                       <Trans>Invoice {invoiceDate}</Trans>
                     </Td>
                     <Td className="text-right font-medium">
-                      <ContractMoney
-                        value={invoice.total}
-                        currencyCode={currencyCode}
-                      />
+                      <Money value={invoice.total} currency={currencyCode} />
                     </Td>
                   </Tr>
                   {invoice.rows.map((row, index) => (
@@ -1420,10 +1415,7 @@ function AmendmentPreview({
                         {period(row.periodStart, row.periodEnd)}
                       </Td>
                       <Td className="text-right">
-                        <ContractMoney
-                          value={row.amount}
-                          currencyCode={currencyCode}
-                        />
+                        <Money value={row.amount} currency={currencyCode} />
                       </Td>
                     </Tr>
                   ))}
