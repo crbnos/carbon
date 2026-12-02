@@ -1711,23 +1711,6 @@ export const voidPayment = defineServiceFn({
     if (voided.error) {
       return fromServerFn(ctx, voided.error, "Failed to void payment");
     }
-    // The requests this payment settled are unpaid again.
-    try {
-      await paymentRequests.releasePaymentRequestsOfPayment(ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        paymentId
-      });
-    } catch (err) {
-      logger.error(
-        "Failed to release the payment requests of a voided payment",
-        {
-          companyId: ctx.company.id,
-          paymentId,
-          error: err
-        }
-      );
-    }
     return { paymentId };
   }
 });
@@ -4888,9 +4871,10 @@ export const markPaymentRequestPlanned = defineServiceFn({
  * Cancel a payment request
  *
  * @remarks
- * Planned, Ready or Sent to Cancelled. For a Sent request `warning` says to
- * discard its draft bill in Ramp by hand; a payment Ramp still makes on it is
- * applied all the same.
+ * Planned, Ready or Sent to Cancelled. When Ramp holds the request's draft bill
+ * (always once Sent, and for a request changed while it was being sent)
+ * `warning` says to discard it in Ramp by hand; a payment Ramp still makes on
+ * it is applied all the same.
  *
  * @mcp destructive
  */
@@ -4913,12 +4897,16 @@ export const cancelPaymentRequest = defineServiceFn({
         from: [before.status],
         to: "Cancelled"
       });
+      const handedOff = await paymentRequests.isPaymentRequestHandedOff(
+        db,
+        ctx.company.id,
+        id
+      );
       return {
         ...request,
-        warning:
-          before?.status === "Sent"
-            ? "Ramp still has this request's draft bill. Discard it in Ramp."
-            : null
+        warning: handedOff
+          ? "Ramp still has this request's draft bill. Discard it in Ramp."
+          : null
       };
     });
   }

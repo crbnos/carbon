@@ -20,12 +20,17 @@
  * A run that stops between 3 and 4 finds its bill at step 2 next time, and
  * Ramp itself refuses a second draft with the same `remote_id`
  * (`409 DEVELOPER_7153`, verified live 2026-09-27).
+ *
+ * A request can still be edited, cancelled or moved back to Planned while its
+ * draft is being created: nothing maps it until step 4. So the mapping keeps
+ * the amount and due date the draft holds, and step 4 locks the request and
+ * marks it Sent only while it is Ready and still asks for exactly those.
+ * Otherwise it reports the difference, every run, until someone acts on it.
  */
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
   PAYMENT_REQUEST_MAPPING_ENTITY,
-  PaymentRequestRefusal,
   transitionPaymentRequest
 } from "@carbon/database/payment-requests";
 import { sql } from "kysely";
@@ -61,7 +66,38 @@ export type ReadyPaymentRequest = {
   purchaseOrderReadableIds: string[];
   accountId: string | null;
   draftBillId: string | null;
+  /** What the mapped draft asks Ramp to pay, as recorded when it was mapped. */
+  draftTerms: DraftTerms | null;
 };
+
+/** The amount and due date a Ramp draft bill holds. */
+type DraftTerms = { amount: string; dueDate: string };
+
+function draftTermsOf(metadata: unknown): DraftTerms | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const { amount, dueDate } = metadata as Record<string, unknown>;
+  return amount != null && typeof dueDate === "string"
+    ? { amount: String(amount), dueDate }
+    : null;
+}
+
+/**
+ * Why the request no longer matches the draft Ramp holds, or null when it can
+ * be marked Sent.
+ */
+function draftMismatch(
+  terms: DraftTerms,
+  current: { status: string; amount: unknown; dueDate: unknown } | undefined
+): string | null {
+  if (!current) return "the request no longer exists";
+  if (current.status !== "Ready") return `the request is ${current.status}`;
+  if (Number(current.amount) !== Number(terms.amount)) {
+    return `the request now asks for ${Number(current.amount)}`;
+  }
+  const dueDate = String(current.dueDate).slice(0, 10);
+  if (dueDate !== terms.dueDate) return `the request is now due ${dueDate}`;
+  return null;
+}
 
 /** Ramp's `invoice_number` must differ per bill: the supplier's (or Carbon's) number plus `-R{n}`. */
 export function paymentRequestInvoiceNumber(r: {
@@ -137,7 +173,8 @@ export async function loadReadyPaymentRequests(
         JOIN "purchaseOrder" o ON o."id" = l."purchaseOrderId"
         WHERE l."invoiceId" = r."purchaseInvoiceId"
       )`.as("invoiceOrderIds"),
-      "m.externalId as draftBillId"
+      "m.externalId as draftBillId",
+      "m.metadata as draftMetadata"
     ])
     .where("r.companyId", "=", companyId)
     .where("r.status", "=", "Ready")
@@ -173,7 +210,8 @@ export async function loadReadyPaymentRequests(
           ? [row.orderReadableId]
           : [],
       accountId: row.accountId,
-      draftBillId: row.draftBillId
+      draftBillId: row.draftBillId,
+      draftTerms: row.draftBillId ? draftTermsOf(row.draftMetadata) : null
     };
   });
 }
@@ -226,28 +264,48 @@ export async function pushReadyPaymentRequests(args: {
         request.draftBillId ??
         (await ramp.findBillIdByRemoteId(request.id)) ??
         (await createDraft(request));
-      await db.transaction().execute(async (tx) => {
+      // A draft this run created or found holds the request as this run read
+      // it. One found in Ramp but never mapped was made by a run that stopped
+      // before step 4; Carbon has no record of its terms but these.
+      const terms = request.draftTerms ?? {
+        amount: request.amount,
+        dueDate: request.dueDate
+      };
+      const mismatch = await db.transaction().execute(async (tx) => {
         await createMappingService(tx, companyId).link(
           RAMP_PAYMENT_REQUEST_ENTITY,
           request.id,
           "ramp",
           draftBillId,
-          { createdBy: args.userId }
+          { createdBy: args.userId, metadata: terms }
         );
-        try {
-          await transitionPaymentRequest(tx, {
-            companyId,
-            userId: args.userId,
-            requestId: request.id,
-            from: ["Ready"],
-            to: "Sent"
-          });
-        } catch (err) {
-          // Cancelled or moved back while the draft was being made: the
-          // mapping still records the draft Ramp now holds.
-          if (!(err instanceof PaymentRequestRefusal)) throw err;
-        }
+        // An edit that committed first shows here. One that comes later
+        // waits for this lock, then finds the request Sent and mapped.
+        const current = await tx
+          .selectFrom("paymentRequest")
+          .select(["status", "amount", "dueDate"])
+          .where("id", "=", request.id)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        const mismatch = draftMismatch(terms, current);
+        if (mismatch) return mismatch;
+        await transitionPaymentRequest(tx, {
+          companyId,
+          userId: args.userId,
+          requestId: request.id,
+          from: ["Ready"],
+          to: "Sent"
+        });
+        return null;
       });
+      if (mismatch) {
+        result.failed.push({
+          id: request.id,
+          message: `Ramp holds draft bill ${draftBillId} for ${Number(terms.amount)} ${request.currencyCode} due ${terms.dueDate}, but ${mismatch}. Carbon did not mark the request Sent. Discard the draft in Ramp unless it should be paid as it is.`
+        });
+        continue;
+      }
       result.sent.push({ id: request.id, draftBillId });
     } catch (err) {
       result.failed.push({

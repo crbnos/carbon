@@ -9,7 +9,9 @@
 import type { Database } from "@carbon/database";
 import {
   createPaymentRequest,
-  type PaymentRequestTarget
+  type PaymentRequestTarget,
+  transitionPaymentRequest,
+  updatePaymentRequest
 } from "@carbon/database/payment-requests";
 import {
   pushReadyPaymentRequests,
@@ -25,6 +27,7 @@ import {
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, vi } from "vitest";
+import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
 
 let api: ReturnType<typeof rampApi>;
 beforeEach(() => {
@@ -198,6 +201,17 @@ const draftsCreated = () =>
     (r) => r.method === "POST" && r.path === "/developer/v1/bills/drafts"
   );
 
+/** Runs `change` while Ramp creates a draft, as a person working meanwhile. */
+function whileCreatingDraft(change: () => Promise<unknown>) {
+  vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (init?.method === "POST" && url.endsWith("/developer/v1/bills/drafts")) {
+      await change();
+    }
+    return api.fetch(input, init);
+  });
+}
+
 describe("pushing Ready requests", () => {
   test("sends one AP-coded draft per request, marks it Sent, and sends nothing twice", async ({
     db,
@@ -267,6 +281,74 @@ describe("pushing Ready requests", () => {
     expect(draftsCreated()).toEqual([]);
     expect((await f.status(request.id)).status).toBe("Ready");
   });
+
+  test("does not mark Sent a request edited while its draft was created", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 200);
+    whileCreatingDraft(() =>
+      f.db.transaction().execute((tx) =>
+        updatePaymentRequest(tx, {
+          companyId: f.companyId,
+          userId: USER,
+          requestId: request.id,
+          amount: 150,
+          status: "Ready"
+        })
+      )
+    );
+
+    const first = await f.push();
+    // The next run reads the request as edited; Ramp's draft still asks for 200.
+    const second = await f.push();
+
+    for (const result of [first, second]) {
+      expect(result.sent).toEqual([]);
+      expect(result.failed).toEqual([
+        {
+          id: request.id,
+          message: expect.stringContaining(
+            "for 200 USD due 2026-12-15, but the request now asks for 150"
+          )
+        }
+      ]);
+    }
+    expect(draftsCreated()).toHaveLength(1);
+    expect((await f.status(request.id)).status).toBe("Ready");
+    expect(
+      await f.mapping.getExternalId("paymentRequest", request.id, "ramp")
+    ).toBe("draft-1");
+  });
+
+  test("reports the draft of a request cancelled while it was created", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseOrderId: f.orderId }, 500);
+    whileCreatingDraft(() =>
+      transitionPaymentRequest(f.db, {
+        companyId: f.companyId,
+        userId: USER,
+        requestId: request.id,
+        from: ["Ready"],
+        to: "Cancelled"
+      })
+    );
+
+    const result = await f.push();
+
+    expect(result.sent).toEqual([]);
+    expect(result.failed).toEqual([
+      {
+        id: request.id,
+        message: expect.stringContaining("but the request is Cancelled")
+      }
+    ]);
+    expect((await f.status(request.id)).status).toBe("Cancelled");
+  });
 });
 
 describe("what Ramp sends back", () => {
@@ -325,6 +407,30 @@ describe("what Ramp sends back", () => {
       .where("id", "=", f.invoiceId)
       .executeTakeFirstOrThrow();
     expect(Number(invoice.balance)).toBe(750);
+  });
+
+  test("returns the request to Planned when its payment is voided", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 250);
+    api.bills = [f.paidBill(request.id, 25000)];
+    await syncRampBillPayments(f.ctx, f.ramp, undefined);
+    const { paymentId } = await f.status(request.id);
+
+    await postPaymentTransaction(f.db, {
+      type: "void",
+      paymentId: paymentId!,
+      companyId: f.companyId,
+      userId: USER,
+      today: f.today
+    });
+
+    expect(await f.status(request.id)).toEqual({
+      status: "Planned",
+      paymentId: null
+    });
   });
 
   test("records a deposit's payment as a prepayment on its order", async ({

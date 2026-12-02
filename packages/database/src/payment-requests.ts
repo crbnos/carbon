@@ -217,7 +217,12 @@ function refuseOverAllowance(
 /** The request Carbon already handed to a spend platform (it holds the bill). */
 export const PAYMENT_REQUEST_MAPPING_ENTITY = "paymentRequest";
 
-async function refuseIfHandedOff(db: Db, companyId: string, requestId: string) {
+/** Whether a spend platform holds a bill for the request, whatever its status. */
+export async function isPaymentRequestHandedOff(
+  db: Db,
+  companyId: string,
+  requestId: string
+) {
   const mapped = await db
     .selectFrom("externalIntegrationMapping")
     .select("id")
@@ -225,7 +230,11 @@ async function refuseIfHandedOff(db: Db, companyId: string, requestId: string) {
     .where("entityType", "=", PAYMENT_REQUEST_MAPPING_ENTITY)
     .where("entityId", "=", requestId)
     .executeTakeFirst();
-  if (mapped) {
+  return mapped !== undefined;
+}
+
+async function refuseIfHandedOff(db: Db, companyId: string, requestId: string) {
+  if (await isPaymentRequestHandedOff(db, companyId, requestId)) {
     throw new PaymentRequestRefusal(
       "Ramp already has this request's bill. Cancel the request and add a new one instead."
     );
@@ -556,7 +565,9 @@ const SETTLEABLE: readonly PaymentRequestStatus[] = [
 /**
  * The only writer of Paid. Links the payment and sets Paid. A request that is
  * already Paid by this payment returns null, so a repeated sync is a no-op.
- * The caller runs it in the transaction that writes the payment.
+ * The payment must already be Posted. The Ramp sync settles in a transaction
+ * after the post, and runs again until the request is Paid by it
+ * (`finishedRampBillPayment`).
  */
 export async function settlePaymentRequest(
   db: Db,

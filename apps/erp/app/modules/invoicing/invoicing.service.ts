@@ -15153,6 +15153,12 @@ export function postPaymentTransaction(
         .where("id", "=", paymentId)
         .where("companyId", "=", companyId)
         .execute();
+      // The requests it settled are unpaid again, with the void or not at all.
+      await releasePaymentRequestsOfPayment(trx, {
+        companyId,
+        userId,
+        paymentId
+      });
       return { journalId: reversalId };
     }
 
