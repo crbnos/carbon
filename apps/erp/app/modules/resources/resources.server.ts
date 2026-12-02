@@ -996,19 +996,13 @@ export const updateMaintenanceDispatchField = defineServiceFn({
     }
 
     if (scheduleAffectingFields.has(field)) {
-      const workCenterIds = new Set(
-        dispatches.data.flatMap((d) =>
-          d.takesWorkCenterOffline && d.workCenterId ? [d.workCenterId] : []
-        )
+      // A dispatch moved to another work center takes that one down now too.
+      await service.notifyDispatchDowntimeChanged(
+        client,
+        companyId,
+        dispatches.data,
+        field === "workCenterId" && fieldValue ? [fieldValue] : []
       );
-      for (const workCenterId of workCenterIds) {
-        await notifyScheduleInputsChanged(
-          companyId,
-          "work-center",
-          "Machine downtime changed",
-          workCenterId
-        );
-      }
     }
 
     let warning: string | null = null;
@@ -1031,7 +1025,9 @@ export const updateMaintenanceDispatchField = defineServiceFn({
  * @remarks
  * Any status, so a Completed or Cancelled dispatch can be reopened. In
  * Progress stamps the actual start; Completed and Cancelled clear the
- * assignee. Completing closes every open timecard, so their labor is posted;
+ * assignee; any other status clears the actual end, since the work has not
+ * ended (a stale end would let the scheduler book the machine of a reopened
+ * dispatch). Completing closes every open timecard, so their labor is posted;
  * when that fails, the status is still set and `warning` says so.
  *
  * @mcp
@@ -1053,11 +1049,14 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
           : undefined,
         actualStartTime:
           status === "In Progress" ? datetime.timestamp() : undefined,
+        actualEndTime: ["Completed", "Cancelled"].includes(status)
+          ? undefined
+          : null,
         updatedBy: ctx.auditUserId
       })
       .eq("id", dispatchId)
       .eq("companyId", ctx.company.id)
-      .select("id");
+      .select("id, takesWorkCenterOffline, workCenterId");
     if (update.error) {
       return ctx.error(
         "internal",
@@ -1068,6 +1067,13 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
     if (update.data.length === 0) {
       return ctx.error("notFound", "Dispatch not found");
     }
+
+    // The status decides whether an offline dispatch still holds its machine.
+    await service.notifyDispatchDowntimeChanged(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      update.data
+    );
 
     const postingError =
       status === "Completed"
