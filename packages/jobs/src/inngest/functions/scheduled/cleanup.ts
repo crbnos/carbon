@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { NotificationEvent } from "@carbon/notifications";
 import { filterEmpty } from "@carbon/utils/arrays";
@@ -23,6 +24,12 @@ const STAGED_RAW_TTL_DAYS = 7;
 // crash can leak them) and staged signed-URL uploads an MCP agent PUT but
 // never registered. One day is generous — both are seconds-to-minutes lived.
 const TMP_STAGING_TTL_HOURS = 24;
+
+// An Inspection photo is uploaded before its step is recorded, and a retake,
+// a removed photo or an undone record leaves its object behind. Nothing else
+// deletes them: this sweep removes the ones no step file names. A day leaves a
+// photo whose record window is still open.
+const UNUSED_INSPECTION_PHOTO_TTL_HOURS = 24;
 
 async function listStorageObjects(where: ReturnType<typeof sql>) {
   try {
@@ -536,6 +543,32 @@ export const cleanupFunction = inngest.createFunction(
       if (!failed) {
         logger.info("Pruned stale tmp staging objects", {
           count: toRemoveCount
+        });
+      }
+    });
+
+    await step.run("prune-unused-inspection-photos", async () => {
+      const unused = await findUnusedInspectionPhotos(getJobDatabaseClient(), {
+        minAgeHours: UNUSED_INSPECTION_PHOTO_TTL_HOURS,
+        limit: 1000
+      });
+      const byBucket = Map.groupBy(unused, (object) => object.bucket);
+      let failed = false;
+      for (const [bucket, objects] of byBucket) {
+        const removed = await serviceRole.storage
+          .from(bucket)
+          .remove(objects.map((object) => object.name));
+        if (removed.error) {
+          failed = true;
+          logger.error("Error pruning unused inspection photos", {
+            bucket,
+            error: removed.error
+          });
+        }
+      }
+      if (!failed) {
+        logger.info("Pruned unused inspection photos", {
+          count: unused.length
         });
       }
     });
