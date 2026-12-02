@@ -117,7 +117,10 @@ export default {
   // 2 workers took 10m 39s, 3 took 15m 37s and 4 took 12m 46s, with more
   // tests timing out at each step; on 14 cores, 7 was slower than 4.
   workers: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
-  timeout: 120_000,
+  // The longest test (a picking list: a supplier, three parts, an invoice, a
+  // job and its release) takes 68 s on a laptop and ran out of 120 s on CI's
+  // machine, which is about twice as slow, with every step passing.
+  timeout: 240_000,
   // A list can take seconds to load while other tests post.
   assertionTimeout: 15_000
 } satisfies E2EConfig;

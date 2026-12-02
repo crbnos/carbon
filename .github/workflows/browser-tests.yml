@@ -24,8 +24,8 @@ name: "E2E: browser"
 # Every commit on main is tested when its images are built; no pull request
 # is, unless someone asks.
 #
-# A pull request that changes this workflow runs it too, to prove it. A comment
-# runs the workflow as it is on main.
+# A pull request that changes this workflow or the suite's settings runs it
+# too, to prove it. A comment runs the workflow as it is on main.
 on:
   issue_comment:
     types: [created]
@@ -37,6 +37,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/browser-tests.yml"
+      # The suite's settings (workers, timeouts) are this workflow's too.
+      - "e2e/ui/e2e.config.ts"
   workflow_dispatch:
     inputs:
       folders:
