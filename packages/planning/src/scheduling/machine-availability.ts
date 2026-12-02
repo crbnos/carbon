@@ -201,19 +201,32 @@ export function closeHolidays(args: {
 type Instant = Date | string;
 
 /**
+ * Whether an open offline dispatch keeps its machine down past its planned
+ * end: nobody has recorded the end, and the work is In Progress or the machine
+ * is reported Down. Planned maintenance that was never started does not: the
+ * machine runs, and one missed service must not take it off the schedule
+ * until someone closes the dispatch.
+ */
+export function staysDownPastPlannedEnd(dispatch: {
+  status: Database["public"]["Enums"]["maintenanceDispatchStatus"];
+  oeeImpact: Database["public"]["Enums"]["oeeImpact"];
+  actualEndTime: Instant | null;
+}): boolean {
+  return (
+    !dispatch.actualEndTime &&
+    (dispatch.status === "In Progress" || dispatch.oeeImpact === "Down")
+  );
+}
+
+/**
  * Outage windows per work center from open maintenance dispatches flagged
  * `takesWorkCenterOffline`. A dispatch is down from (actualStartTime ??
  * plannedStartTime ?? createdAt) to its end, on its own work center and every
  * work center joined to it. The end is actualEndTime ?? plannedEndTime; with no
- * end, or with a planned end that has passed while the machine is still down,
- * it is `rangeEnd`: down until further notice. Only `workCenterIds` are
- * returned. An `alwaysOn` station is not exempt: a broken lights-out machine
- * is still down.
- *
- * Still down, past its planned end: the work is In Progress, or the machine is
- * reported Down and nobody has started on it. Planned maintenance that was
- * never started keeps its window: the machine runs, and one missed service must
- * not take it off the schedule until someone closes the dispatch.
+ * end, or with a planned end that has passed while the machine is still down
+ * (`staysDownPastPlannedEnd`), it is `rangeEnd`: down until further notice.
+ * Only `workCenterIds` are returned. An `alwaysOn` station is not exempt: a
+ * broken lights-out machine is still down.
  */
 export function downtimeOutages(args: {
   dispatches: {
@@ -251,11 +264,10 @@ export function downtimeOutages(args: {
     );
     const endAt = dispatch.actualEndTime ?? dispatch.plannedEndTime;
     const estimatedEnd = endAt ? toInstantMs(endAt) : args.rangeEnd;
-    const stillDown =
-      !dispatch.actualEndTime &&
-      (dispatch.status === "In Progress" || dispatch.oeeImpact === "Down");
     const end =
-      stillDown && estimatedEnd <= args.now ? args.rangeEnd : estimatedEnd;
+      staysDownPastPlannedEnd(dispatch) && estimatedEnd <= args.now
+        ? args.rangeEnd
+        : estimatedEnd;
     const affected = new Set(
       [dispatch.workCenterId, ...(joined.get(dispatch.id) ?? [])].filter(
         (id): id is string => id !== null && wanted.has(id)

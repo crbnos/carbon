@@ -4,6 +4,7 @@ paths:
   - "apps/erp/app/routes/x+/priority+/**"
   - "apps/mes/app/routes/x+/operations.tsx"
   - "packages/database/supabase/migrations/*schedul*.sql"
+  - "packages/jobs/src/inngest/functions/scheduled/downtime-rechecks.ts"
 ---
 
 # Production Scheduling: data structures + flow
@@ -236,7 +237,20 @@ Two Inngest functions listen on that event
   another location sends kind `location` instead, so the stations it left re-plan too.
   Changing a location's staffing requirement (`updateProductionSettings`) or its
   timezone (`updateLocation`, shifts are local times) also sends kind `location`,
-  only when the value actually changed. Recomputes nothing.
+  only when the value actually changed. Recomputes nothing. A `work-center`
+  event with an id also books a delayed copy of itself (`downtimeRecheckEvents`,
+  `downtime-rechecks.ts`; the event's `ts` is the planned end) for each open
+  offline dispatch on that work center, its own or joined, whose planned end is
+  still ahead and that `staysDownPastPlannedEnd`: past that instant the engine
+  keeps the machine down to the horizon, but no write happens then, so without
+  the recheck the stored schedule kept booking the machine until the next input
+  change or the nightly backstop. The id is per dispatch, work center and
+  planned end, so repeated notices book one recheck and a moved end books a new
+  one (the old one re-plans for nothing). Every dispatch write that can move the
+  window notifies each work center the dispatch takes down
+  (`notifyDispatchDowntimeChanged`, `resources.service.ts`): its own, the joined
+  ones, and the new one when the dispatch is moved; `setMaintenanceDispatchStatus`
+  (the dispatch header's Start, Complete and Reopen) notifies too.
 - **WAVE** (`scheduleReplanWaveFunction`, **debounce 30s / timeout 10m**,
   concurrency 1 per company): loads the company's stale jobs, groups them by
   **LOCATION**, and calls `runLocationSchedule({ db: getJobDatabaseClient(),
@@ -422,10 +436,13 @@ only; its output is read by nothing in the placement path (spec
   Completed/Cancelled; outage `[actualStartTime ?? plannedStartTime ?? createdAt,
   actualEndTime ?? plannedEndTime ?? horizon)` on the dispatch's `workCenterId` + its
   `maintenanceDispatchWorkCenter` rows). A `plannedEndTime` that has passed counts as
-  the horizon while the machine is still down: no `actualEndTime`, and the dispatch is
-  In Progress or its `oeeImpact` is Down. Planned maintenance that was never started
-  keeps its window, so one missed service does not close the machine until someone
-  closes the dispatch. No separate downtime table; completing the
+  the horizon while the machine is still down (`staysDownPastPlannedEnd`): no
+  `actualEndTime`, and the dispatch is In Progress or its `oeeImpact` is Down. Planned
+  maintenance that was never started keeps its window, so one missed service does not
+  close the machine until someone closes the dispatch. Reopening a dispatch
+  (`setMaintenanceDispatchStatus` to any status but Completed or Cancelled) clears its
+  `actualEndTime`: the end the MES or a completion stamped would otherwise end the
+  outage before its new start, and the machine would be booked while In Progress. No separate downtime table; completing the
   dispatch restores the hours at the next regen. People with no `employeeShift` rows now
   default to the job LOCATION's calendar (rung 3/4 via `getLocationCalendarWindows`),
   not 24×7. A person's shifts are expanded over the horizon once per run

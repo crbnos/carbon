@@ -38,7 +38,9 @@ import type { DependencyGraph, ScheduledOperation } from "./types.ts";
 /**
  * Defensive termination for the working-day walk: a calendar that yields no
  * working day for a full year is treated as always-open from there. No calendar
- * the ladder resolves is like that (its last rung is the stock week).
+ * the ladder resolves is like that: a shift with no weekdays gives no rows, so
+ * the work center falls to the next rung, whose last is the stock week, and a
+ * shift that ends when it starts runs 24 hours.
  */
 const MAX_CONSECUTIVE_CLOSED_DAYS = 366;
 
