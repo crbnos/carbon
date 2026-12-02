@@ -184,6 +184,11 @@
       "file": "packages/planning/src/mrp/planning-action-write.ts",
       "functions": ["writePlanningActions"],
       "tests": ["e2e/database/planning/planned-order-run-race.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/shared/shared.service.ts",
+      "functions": ["resolveAccountingPeriod"],
+      "tests": ["e2e/database/accounting/period-posting-concurrency.test.ts"]
     }
   ]
 }

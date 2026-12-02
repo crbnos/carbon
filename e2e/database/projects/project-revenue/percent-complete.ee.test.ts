@@ -806,6 +806,36 @@ test("Cost Plus bills no row posted before the line starts", async ({ db }) => {
   ).toEqual([[september.id, 2160]]);
 });
 
+test("Cost Plus never bills an unallowable row", async ({ db }) => {
+  const company = await createCompany(db);
+  const { project } = await costPlusLine(company, "cpuna", "CPU", {
+    startDate: "2026-09-01",
+    endDate: null
+  });
+  const cost = (amount: number, unallowable: boolean) => ({
+    projectId: project.projectId,
+    projectElementId: project.childId,
+    costType: "Material" as const,
+    amount,
+    postingDate: "2026-09-10",
+    unallowable
+  });
+  const [allowable] = await company.post([cost(1000, false), cost(3000, true)]);
+
+  const result = await generateCostPlusItems(company.db, {
+    companyId: company.companyId,
+    userId: company.userId,
+    through: "2026-09-30"
+  });
+
+  expect(result).toEqual({ generated: 1, gated: false });
+  const items = await company.items(project.projectId);
+  // 1,000 of cost plus the line's 8% fee.
+  expect(
+    items.map((item) => [item.projectLedgerId, Number(item.amount)])
+  ).toEqual([[allowable!.id, 1080]]);
+});
+
 test("an ended Cost Plus line still bills a row of its own dates generated after it ends", async ({
   db
 }) => {

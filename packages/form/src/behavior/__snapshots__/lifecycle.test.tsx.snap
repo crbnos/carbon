@@ -132,7 +132,7 @@ exports[`default values > Password posts its default right after the first rende
 exports[`default values > PhoneInput posts its default right after the first render 1`] = `
 {
   "field": [
-    "+1 415 555 0100",
+    "+14155550100",
   ],
 }
 `;

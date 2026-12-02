@@ -17,18 +17,18 @@ user-facing change that hasn't passed this (or an equivalent test) is not done.
 - GitHub issue: `/test #1234`
 - Nothing: infer targets from the branch diff
 
-## Step 1: See what is already known
+## Step 1: See what a test already does
 
 ```bash
-ls e2e/ui/*/*.e2e.ts e2e/ui/records/*/*.ts   # what a test already does
-ls .ai/playbooks/                            # hints on reaching a page
+ls e2e/ui/*/*.e2e.ts e2e/ui/records/*/*.ts
 ```
 
-- A **browser test** covers the flow → run it (`pnpm --filter @carbon/e2e ui
-  <module>`). Drive by hand only what it does not check.
-- A **playbook** matches (e.g. `create-sales-order.md`) → use its route, setup
-  and selector notes. It is old: believe the page, not the playbook, and never
-  report a step as passed because a playbook says so.
+A browser test covers the flow → run it (`pnpm --filter @carbon/e2e ui
+<module>`), and drive by hand only what it does not check. Its record shows how
+the page is reached.
+
+A flow with no test may have notes in `.ai/playbooks/`. They are old: believe the
+page, not the notes, and never report a step as passed because they say so.
 
 ## Step 2: Decide what to test
 
@@ -57,6 +57,19 @@ the user sees what you intend to do.
 Invoke `/auth`. If it fails, STOP and report.
 
 ## Step 5: Execute each test
+
+Before the first step:
+
+- **Mail is really sent** when `.env.local` has `RESEND_API_KEY` and no `SMTP_*`.
+  Use records with no contact email, or the action that posts without emailing.
+- Set `AGENT_BROWSER_SESSION` to a name of your own: the default session is
+  shared, and another agent can move its page under you.
+- A button that does nothing on a page opened by URL: the page may not be
+  hydrated (no `__react*` key on the button). Reload and wait.
+- `agent-browser eval` takes no top-level `await`: return the promise.
+  `agent-browser screenshot` needs an absolute path.
+- The demo data's "ITAR spacecraft" rule opens a "Rule Violation" dialog on sales
+  lines and invoices until the customer has a US ship-to location.
 
 Read `ERP_URL` from `.env.local`, then per workflow:
 
@@ -134,8 +147,8 @@ the remaining tests.
 2. **Anything worth knowing about the page** (the data it needs, a field that
    behaves oddly, why a step is there) → a comment in that test or its record,
    where a change to the page makes it fail.
-3. **Nothing else is kept.** Never write or update a playbook: the folder is
-   being emptied. The evidence of this run goes in the run log and the PR.
+3. **Nothing else is kept.** Never write the steps down in a file of their own.
+   The evidence of this run goes in the run log and the PR.
 
 A bug you meet is fixed or filed, never written down as a known failure.
 

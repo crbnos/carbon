@@ -493,6 +493,11 @@ export async function ensureSmokeTestUser(
     }
   );
 
+  // A database loaded a moment ago has no statistics until autovacuum reaches
+  // it, and the planner guesses: the picking schedule took over 8 s on a new
+  // CI database (the statement timeout) and 130 ms on an analyzed one.
+  if (!hasUser) await withClient(db, (client) => client.query("ANALYZE"));
+
   return { seeded: hasUser ? "second admin" : "company" };
 }
 

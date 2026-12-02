@@ -8,15 +8,13 @@ import type { CompanyBucket } from "@carbon/files";
 import {
   effectiveExtension,
   fileResponseHeaders,
-  getCompanyPrivateBucket,
   getContentType,
   imageTransformErrorMessage,
   isStorageNotFound,
   isUnsafeStoragePath,
-  PRIVATE_PREVIEW_ALIAS,
+  previewFileAccess,
   storage,
-  storageErrorStatus,
-  TEMP_STAGING_BUCKET
+  storageErrorStatus
 } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
@@ -63,39 +61,18 @@ export let loader = async ({ request, params }: LoaderFunctionArgs) => {
   const isHeicFile = effectiveType === "heic" || effectiveType === "heif";
   let contentType = getContentType(effectiveType);
 
-  // Authorize against the companyId as a full path segment (prefix or
-  // slash-bounded), not a loose substring — `.includes(companyId)` lets
-  // `<otherCo>/.../<yourCompanyId>.pdf` serve another company's private file.
-  const decodedPath = decodeURIComponent(path);
-  const ownsPath =
-    decodedPath.startsWith(`${companyId}/`) ||
-    decodedPath.includes(`/${companyId}/`);
-  if (!ownsPath) {
-    return new Response(null, { status: 403 });
-  }
-
-  // `public` and `temp-staging` are shared buckets legitimately served through
-  // this route (DocumentPreview, staged CAD raw downloads); any other bucket id
-  // that isn't the caller's own company bucket (or the stored-link alias
-  // `private`) would be another tenant's private bucket — refuse it. The ownsPath check alone is
-  // not enough: a slash-bounded match allows `<otherCo>/x/<yourCo>/file`.
-  const isPrivateBucket =
-    bucket === getCompanyPrivateBucket(companyId) ||
-    bucket === PRIVATE_PREVIEW_ALIAS;
-  if (
-    !isPrivateBucket &&
-    bucket !== "public" &&
-    bucket !== TEMP_STAGING_BUCKET
-  ) {
+  const access = previewFileAccess({ companyId, bucket, path });
+  if (access === "foreignPath" || access === "foreignBucket") {
     return new Response(null, { status: 403 });
   }
 
   const serviceRole = await getCarbonServiceRole();
   // A company-private request reads the caller's company bucket; any other
   // bucket is read as-is.
-  const source: Pick<CompanyBucket, "download"> = isPrivateBucket
-    ? storage(serviceRole).company(companyId)
-    : storage(serviceRole).from(bucket);
+  const source: Pick<CompanyBucket, "download"> =
+    access === "company"
+      ? storage(serviceRole).company(companyId)
+      : storage(serviceRole).from(bucket);
 
   async function downloadFile() {
     if (!path) throw new Error("Path not found");

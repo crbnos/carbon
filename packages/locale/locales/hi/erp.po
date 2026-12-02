@@ -16348,6 +16348,9 @@ msgstr "में"
 msgid "Into {0}"
 msgstr "में {0}"
 
+msgid "Introduction"
+msgstr ""
+
 msgid "inv"
 msgstr "इन्व"
 
@@ -17788,6 +17791,9 @@ msgstr "पंक्ति {line} के पास कोई खाता सं
 
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "पंक्ति {line}: खाता {accountNumber} पहले से ही पंक्ति {firstLine} पर है। प्रत्येक खाता को एक पंक्ति पर रखें।"
+
+msgid "Line {lineNumber}"
+msgstr ""
 
 msgid "line {position}"
 msgstr "पंक्ति {position}"

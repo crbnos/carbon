@@ -38,14 +38,15 @@ regression guard.
 | A decision, calculation, parser, plan | **Pure core** test next to the code (`foo.ts` → `foo.test.ts`) | every `pnpm test` |
 | Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql` | CI's Database tests job (`database-tests.yml`) and a local database |
 | A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `ci/checks` | `pnpm test` (`@carbon/checks`) |
-| A user flow across pages that must keep working | **Browser test**: `e2e/ui/<module>/*.e2e.ts` | by hand, `pnpm --filter @carbon/e2e ui`; CI does not run it yet |
+| A user flow across pages that must keep working | **Browser test**: `e2e/ui/<module>/*.e2e.ts` | by hand before a pull request, `pnpm --filter @carbon/e2e ui`. CI runs them for every commit on main once its images are built, and for a pull request only when someone comments `/e2e` (`.github/workflows/browser-tests.yml`) |
 | "My change works" | **Scratch** | never committed |
 
 Driving the app with `/test` proves the change in front of you and nothing
 after it: that is scratch. How a feature behaves is written in its tests and
 their comments, which fail when it changes; a note beside them goes stale and
-nothing says so. `.ai/playbooks/` holds such notes: it is being emptied, so add
-none, and never count one as proof.
+nothing says so. `.ai/playbooks/` holds such notes, one for each flow no test
+covers whole yet: add none, never count one as proof, and delete one with the
+test that replaces it.
 
 `ci/checks` is the only place a test may read source or migration text.
 Anywhere else, a regex over a `.sql` or `.ts` file is a change detector: an
@@ -242,7 +243,7 @@ Interaction that must keep working belongs in a browser test (`e2e/ui`).
   `e2e/vitest.config.ts`): Supabase's hook on those locks
   `storage.buckets` and `realtime.messages` until the transaction ends.
 - Run: `SUPABASE_DB_URL=… pnpm --filter @carbon/e2e exec vitest run <file>`.
-- CI: the Database tests workflow (`.github/workflows/database-tests.yml`)
+- CI: the "E2E: database" workflow (`.github/workflows/database-tests.yml`)
   runs on every pull request that changes `apps/erp` or a package, on one
   runner. A pull request runs only
   the test files its change affects (`vitest --changed`, against the base it
