@@ -15,6 +15,7 @@ import type {
   supplierLocationValidator,
   supplierValidator
 } from "~/modules/purchasing/purchasing.models";
+import type { Context } from "../../context.ts";
 import {
   address,
   addressLines,
@@ -35,12 +36,14 @@ export const supplier = defineRecord({
   name: "supplier",
 
   /** With one location, and one contact there. */
-  async create({ app, ui }, input: SupplierInput = {}) {
+  async create({ app, ui, setup }: Context, input: SupplierInput = {}) {
+    // Made first: it opens a page of its own.
+    const supplierTypeId = await setup.supplierType();
     await app.open("/x/supplier/new");
     const entered = await ui.save(newSupplier, {
       name: unique(faker.company.name()),
       supplierStageId: any,
-      supplierTypeId: any,
+      supplierTypeId,
       accountManagerId: any,
       website: website(),
       ...input

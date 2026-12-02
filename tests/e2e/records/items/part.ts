@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  any,
   defineRecord,
   faker,
   form,
@@ -17,6 +16,7 @@ import type {
   itemPurchasingValidator,
   partValidator
 } from "~/modules/items/items.models";
+import type { Context } from "../../context.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
@@ -34,16 +34,18 @@ const purchasing =
 export const part = defineRecord({
   name: "part",
 
-  async create({ app, ui }, input: PartInput = {}) {
+  async create({ app, ui, setup }: Context, input: PartInput = {}) {
     const replenishmentSystem = input.replenishmentSystem ?? "Buy";
+    const postingGroupId = await setup.itemPostingGroup();
+    // A bin to keep it in, at the user's location.
+    const defaultStorageUnitId = await setup.storageUnit();
     await app.open("/x/part/new");
     const entered = await ui.save(newPart, {
       id: unique("T").replace(" ", "-"),
       name: faker.commerce.productName(),
       replenishmentSystem,
-      postingGroupId: any,
-      // A bin at the plant: the demo company's rules want stock in one.
-      defaultStorageUnitId: "A1-L1",
+      postingGroupId,
+      defaultStorageUnitId,
       // A made part's cost comes from its method, and only it has a lot size.
       ...(replenishmentSystem === "Buy"
         ? { unitCost: Number(faker.commerce.price()) }

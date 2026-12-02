@@ -59,9 +59,11 @@ export const TestRegistry = {
     "customer",
     "customer.contact",
     "customer.location",
+    "customerType",
     "fixedAsset",
     "fixedAsset.capitalize",
     "fixedAsset.register",
+    "itemPostingGroup",
     "job",
     "job.bulk",
     "job.complete",
@@ -69,6 +71,7 @@ export const TestRegistry = {
     "job.operation",
     "lease",
     "lease.asset",
+    "location",
     "login",
     "memo",
     "onboarding.company",
@@ -79,6 +82,7 @@ export const TestRegistry = {
     "part.planning",
     "part.purchasing",
     "payment",
+    "process",
     "purchaseInvoice",
     "purchaseInvoice.line",
     "purchaseOrder",
@@ -88,13 +92,16 @@ export const TestRegistry = {
     "rentalAgreement",
     "salesOrder",
     "salesOrder.line",
+    "storageUnit",
     "supplier",
     "supplier.contact",
     "supplier.location",
     "supplierQuote",
     "supplierQuote.line",
+    "supplierType",
     "warehouseTransfer",
-    "warehouseTransfer.line"
+    "warehouseTransfer.line",
+    "workCenter"
   ]
 } as const;
 

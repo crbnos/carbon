@@ -15,6 +15,7 @@ import type {
   customerLocationValidator,
   customerValidator
 } from "~/modules/sales/sales.models";
+import type { Context } from "../../context.ts";
 import {
   address,
   addressLines,
@@ -35,12 +36,14 @@ export const customer = defineRecord({
   name: "customer",
 
   /** With one location, and one contact there. */
-  async create({ app, ui }, input: CustomerInput = {}) {
+  async create({ app, ui, setup }: Context, input: CustomerInput = {}) {
+    // Made first: it opens a page of its own.
+    const customerTypeId = await setup.customerType();
     await app.open("/x/customer/new");
     const entered = await ui.save(newCustomer, {
       name: unique(faker.company.name()),
       customerStatusId: "Active",
-      customerTypeId: any,
+      customerTypeId,
       accountManagerId: any,
       website: website(),
       ...input
