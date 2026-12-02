@@ -15,9 +15,11 @@ test.describe("inventory.warehouse-transfer", { session: "user" }, () => {
     await invoice.addLine({ part, quantity: 10, supplierUnitPrice: 4.5 });
     await invoice.post();
 
+    // The invoice received it at the user's location, which onboarding made.
+    const branch = await carbon.location.create();
     const transfer = await carbon.warehouseTransfer.create({
-      from: "Manufacturing Plant",
-      to: "Headquarters"
+      from: "Headquarters",
+      to: branch.name
     });
     await transfer.assert.matchesEntered();
     await transfer.addLine({ part, quantity: 4 });
@@ -31,8 +33,6 @@ test.describe("inventory.warehouse-transfer", { session: "user" }, () => {
 
     const receipt = await transfer.receive();
     await receipt.post();
-    // The demo company's rule: flight electronics stay at the plant.
-    await receipt.acknowledgeWarning();
     await transfer.assert.hasStatus("Completed");
   });
 });

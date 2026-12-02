@@ -26,7 +26,10 @@ test.describe("inventory.picking-list", { session: "user" }, () => {
     await invoice.post();
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
-    await carbon.operation.create({ job, process: "PCB Assembly" });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
     await job.addMaterial({ part: board, quantity: 1 });
     await job.addMaterial({ part: screw, quantity: 2 });
     await job.release();

@@ -8,10 +8,7 @@ test.describe("sales.quote", { session: "user" }, () => {
   test("a quote the customer accepts becomes a sales order at its price", async ({
     carbon
   }) => {
-    // The demo company's rules ask for a sign-off on a research customer's order.
-    const customer = await carbon.customer.create({
-      customerTypeId: "Commercial"
-    });
+    const customer = await carbon.customer.create();
     const part = await carbon.part.create({ unitCost: 4.5 });
     const quote = await carbon.quote.create({ customer });
     await quote.assert.matchesEntered();

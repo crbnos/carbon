@@ -32,7 +32,7 @@ export const lease = defineRecord({
       supplierId: supplier.name,
       supplierLocationId: supplier.location,
       supplierContactId: supplier.contact,
-      locationId: "Manufacturing Plant",
+      locationId: "Headquarters",
       // Before today in every time zone, so a payment is due.
       commencementDate: inDays(-2),
       assignee: any,

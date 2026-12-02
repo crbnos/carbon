@@ -8,11 +8,9 @@ test.describe("production.operation", { session: "user" }, () => {
   test("a job released in the ERP is made in the MES", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
-    // One work center does this in the demo company, and it is running: the
-    // scheduler may place Machining on one that is down for maintenance.
     const operation = await carbon.operation.create({
       job,
-      process: "PCB Assembly"
+      workCenter: await carbon.setup.workCenter()
     });
     await job.release();
 

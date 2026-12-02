@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  any,
   defineRecord,
   faker,
   form,
@@ -19,8 +18,9 @@ const completed =
 
 export interface OperationInput {
   job: { id: string };
-  /** The process's name, as the process picker lists it. */
-  process: string;
+  /** Where it is done, and the process done there, as their pickers list them
+   *  (`carbon.setup.workCenter()`). */
+  workCenter: { name: string; process: string };
 }
 
 /** A job's operation: planned in the ERP, worked in the MES. */
@@ -33,9 +33,8 @@ export const operation = defineRecord({
     await ui.action("job.addOperation").tap();
     await ui.action("operation.showLabor").tap();
     const entered = await ui.save(newOperation, {
-      processId: input.process,
-      // Whichever: once the job is released, the scheduler places it itself.
-      workCenterId: any,
+      processId: input.workCenter.process,
+      workCenterId: input.workCenter.name,
       description: faker.commerce.productDescription(),
       laborTime: faker.number.int({ min: 1, max: 60 })
     });

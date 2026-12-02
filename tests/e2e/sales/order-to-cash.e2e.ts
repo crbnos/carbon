@@ -12,10 +12,7 @@ test.describe("sales.order-to-cash", { session: "user" }, () => {
       timeout: 300_000
     },
     async ({ carbon }) => {
-      // The demo company's rules ask for a sign-off on a research customer's order.
-      const customer = await carbon.customer.create({
-        customerTypeId: "Commercial"
-      });
+      const customer = await carbon.customer.create();
       const supplier = await carbon.approvedSupplier();
       const part = await carbon.part.create({ unitCost: 4.5 });
       // Something to ship: 10 bought at 4.50.

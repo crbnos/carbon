@@ -24,9 +24,7 @@ test.describe("sales.rental-agreement", { session: "user" }, () => {
     await receipt.post();
     const unit = await part.capitalize({ serialNumber });
 
-    const customer = await carbon.customer.create({
-      customerTypeId: "Commercial"
-    });
+    const customer = await carbon.customer.create();
     const agreement = await carbon.rentalAgreement.create({ customer });
     await agreement.assert.matchesEntered();
     await agreement.addUnit(unit);

@@ -11,13 +11,14 @@ import {
 } from "@carbon/testing/helpers";
 import { activateAccounting } from "./records/accounting/activation.ts";
 import { onboard } from "./records/onboarding.ts";
+import { requireSupplierApproval } from "./records/settings/approval-rule.ee.ts";
 
 const signIn = form<TestFormInput<typeof magicLinkValidator>>("login");
 
 // The email alone signs in: the app takes the local sign-in shortcut
 // (DEV_BYPASS_EMAIL). The user has no company yet, so the app sends it
 // through onboarding, and every test starts from the company it makes,
-// with accounting on.
+// with accounting on and supplier approval required, as a company sets them up.
 // The session is the MES's too.
 test.setup(
   "sign in and onboard",
@@ -33,6 +34,7 @@ test.setup(
       })
       .toMatch(/^\/x(\/|$)/);
     await activateAccounting({ app, ui }, company.name ?? "");
+    await requireSupplierApproval({ app, ui });
     await session.save("user");
   }
 );

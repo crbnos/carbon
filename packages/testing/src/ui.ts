@@ -336,11 +336,30 @@ export function createUi(
         .or(scope.getByRole("tab", read))
         .or(scope.getByRole("radio", read))
         .or(scope.getByRole("checkbox", read))
+        // A field that opens a list, and an item of a tree list (the people pickers).
+        .or(scope.getByRole("combobox", read))
+        .or(scope.getByRole("treeitem", read))
         // Two that read the same are the same to a reader, such as an empty
         // list's "Add Line Item" and the one below every list.
         .first();
+      // A link that leads to another page: the next step waits until this
+      // one is left, or it could press the same control again on it. The
+      // link's own address can lag a step behind as the page redraws.
+      const leaving = new URL(await page.url()).pathname;
+      const href = await control.getAttribute("href");
+      const leaves =
+        href !== null && new URL(href, await page.url()).pathname !== leaving;
       if (saves) await answered(name, control);
       else await control.tap();
+      if (leaves) {
+        await expect
+          .poll(async () => new URL(await page.url()).pathname, {
+            message: `${name} did not leave ${leaving}`,
+            timeout: ANSWER_TIMEOUT
+          })
+          .not.toBe(leaving);
+        await idle();
+      }
     },
     async type(label, value) {
       await idle();
@@ -582,6 +601,16 @@ async function pick(
   const popover = page.locator(`[id="${popoverId}"]`);
   const search = popover.getByRole("combobox");
   const options = popover.getByRole("option");
+  // Some lists show nothing until searched (the people pickers): a person
+  // types the name they are after first.
+  await expect
+    .poll(async () => (await options.count()) + (await search.count()), {
+      message: `${label} lists nothing`
+    })
+    .toBeGreaterThan(0);
+  if (value !== any && (await search.count()) > 0) {
+    await search.fill(String(value));
+  }
   await expect
     .poll(() => options.count(), { message: `${label} lists nothing` })
     .toBeGreaterThan(0);

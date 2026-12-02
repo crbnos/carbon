@@ -10,7 +10,10 @@ test.describe("production.job", { session: "user" }, () => {
     const job = await carbon.job.create({ part, quantity: 5 });
     await job.assert.hasStatus("Draft");
 
-    await carbon.operation.create({ job, process: "Machining" });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
     await job.release();
 
     await job.assert.hasStatus("Released");
@@ -23,7 +26,7 @@ test.describe("production.job", { session: "user" }, () => {
     const job = await carbon.job.create({ part, quantity: 5 });
     const operation = await carbon.operation.create({
       job,
-      process: "Machining"
+      workCenter: await carbon.setup.workCenter()
     });
 
     await job.assert.matchesEntered();
@@ -33,7 +36,10 @@ test.describe("production.job", { session: "user" }, () => {
   test("completing a job puts what was made in stock", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
-    await carbon.operation.create({ job, process: "Machining" });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
     await job.release();
 
     await job.complete(5);
@@ -57,7 +63,10 @@ test.describe("production.job", { session: "user" }, () => {
     await invoice.post();
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
-    await carbon.operation.create({ job, process: "Machining" });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
     await job.addMaterial({ part: material, quantity: 2 });
     await job.release();
 
@@ -71,7 +80,10 @@ test.describe("production.job", { session: "user" }, () => {
   test("a cancelled job puts nothing in stock", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
-    await carbon.operation.create({ job, process: "Machining" });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
     await job.release();
 
     await job.cancel();

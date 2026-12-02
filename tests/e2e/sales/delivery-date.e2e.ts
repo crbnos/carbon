@@ -9,9 +9,7 @@ test.describe("sales.delivery-date", { session: "user" }, () => {
   test("a promise inside the lead time is warned about until the earliest date is used", async ({
     carbon
   }) => {
-    const customer = await carbon.customer.create({
-      customerTypeId: "Commercial"
-    });
+    const customer = await carbon.customer.create();
     const part = await carbon.part.create();
     await part.setLeadTime(28);
     await part.checkDeliveryDatesBy("Lead Time");

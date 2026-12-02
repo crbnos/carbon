@@ -5,13 +5,16 @@
 import type { Carbon } from "../test.ts";
 import { test } from "../test.ts";
 
-/** A job with one operation, on the demo company's batchable process. */
-async function assemblyJob(carbon: Carbon) {
+/** A job with one operation at `workCenter`. */
+async function assemblyJob(
+  carbon: Carbon,
+  workCenter: { name: string; process: string }
+) {
   const part = await carbon.part.create({ replenishmentSystem: "Make" });
   const job = await carbon.job.create({ part, quantity: 5 });
   const operation = await carbon.operation.create({
     job,
-    process: "PCB Assembly"
+    workCenter
   });
   await job.release();
   return { part, job, operation };
@@ -21,10 +24,14 @@ test.describe("production.operation-batch", { session: "user" }, () => {
   test("two jobs' operations are run as one batch, and each job's parts are put in stock", async ({
     carbon
   }) => {
-    const first = await assemblyJob(carbon);
-    const second = await assemblyJob(carbon);
+    const process = await carbon.process.create({ batchable: true });
+    const workCenter = await carbon.workCenter.create({
+      process: process.name
+    });
+    const first = await assemblyJob(carbon, workCenter);
+    const second = await assemblyJob(carbon, workCenter);
     const batch = await carbon.operationBatch.create({
-      process: "PCB Assembly",
+      process: process.name,
       jobs: [first.job, second.job]
     });
     await batch.assert.hasStatus("Planned");

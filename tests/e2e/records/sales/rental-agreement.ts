@@ -25,7 +25,7 @@ export const rentalAgreement = defineRecord({
     const entered = await ui.save(details, {
       customerId: customer.name,
       customerLocationId: customer.location,
-      locationId: "Manufacturing Plant",
+      locationId: "Headquarters",
       salesPersonId: any,
       notes: faker.lorem.sentence()
     });
