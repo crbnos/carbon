@@ -33,14 +33,16 @@ const ALONE = [
 // The auth package's clients and the posting gate read the API's URL and key
 // from `@carbon/env`, so the database tests get the local stack's, and its Redis,
 // which CI boots too. Without a stack the stubs below stand.
+// A run of `crbn test` sets them; they win over the checkout's `.env.local`.
 const localStackEnv = (): Record<string, string> => {
   const file = ["../apps/erp/.env.local", "../.env.local"]
     .map((path) => resolve(import.meta.dirname, path))
     .find(existsSync);
-  if (!file) return {};
-  const { PORT_API, REDIS_URL, SUPABASE_SERVICE_ROLE_KEY } = parseEnv(
-    readFileSync(file, "utf8")
-  );
+  const fromFile = file ? parseEnv(readFileSync(file, "utf8")) : {};
+  const PORT_API = process.env.PORT_API || fromFile.PORT_API;
+  const REDIS_URL = process.env.REDIS_URL || fromFile.REDIS_URL;
+  const SUPABASE_SERVICE_ROLE_KEY =
+    process.env.SUPABASE_SERVICE_ROLE_KEY || fromFile.SUPABASE_SERVICE_ROLE_KEY;
   if (!PORT_API || !SUPABASE_SERVICE_ROLE_KEY) return {};
   const url = `http://127.0.0.1:${PORT_API}`;
   return {
