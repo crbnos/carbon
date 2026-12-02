@@ -3527,8 +3527,8 @@ msgstr "Aggiungi tariffa"
 msgid "Add Receipt"
 msgstr "Aggiungi Ricevuta"
 
-msgid "Add reference image"
-msgstr "Aggiungi immagine di riferimento"
+msgid "Add reference image: {label}"
+msgstr "Aggiungi immagine di riferimento: {label}"
 
 msgid "Add request"
 msgstr "Aggiungi richiesta"
@@ -23445,6 +23445,9 @@ msgstr "Telefono"
 msgid "Phone Number"
 msgstr "Numero di telefono"
 
+msgid "Photo {number}"
+msgstr "Foto {number}"
+
 msgid "Photo {number} label"
 msgstr "Etichetta foto {number}"
 
@@ -25775,6 +25778,9 @@ msgstr "Riferimento"
 msgid "Reference image"
 msgstr "Immagine di riferimento"
 
+msgid "Reference image: {label}"
+msgstr "Immagine di riferimento: {label}"
+
 msgid "Refresh"
 msgstr "Aggiorna"
 
@@ -26162,8 +26168,8 @@ msgstr "Rimuovi PDF"
 msgid "Remove photo {number}"
 msgstr "Rimuovi foto {number}"
 
-msgid "Remove reference image"
-msgstr "Rimuovi immagine di riferimento"
+msgid "Remove reference"
+msgstr "Rimuovi riferimento"
 
 msgid "Remove row"
 msgstr "Rimuovi riga"
@@ -35686,9 +35692,6 @@ msgstr "Visualizza Ricevuta"
 msgid "View Receivables"
 msgstr "Visualizza crediti"
 
-msgid "View reference image"
-msgstr "Visualizza immagine di riferimento"
-
 msgid "View replacement purchase order"
 msgstr "Visualizza ordine di acquisto sostitutivo"
 
@@ -36153,6 +36156,9 @@ msgstr "Cosa significa questa attività"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Cosa conta questa registrazione di tempo — Manodopera (tempo operatore), Macchina (tempo di lavorazione), o Attrezzaggio (tempo di cambio); ognuna si accumula sotto un tariffario diverso."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "Cosa fotografare, ad es. vista dall'alto"
 
 msgid "What to set up"
 msgstr "Cosa configurare"

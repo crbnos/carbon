@@ -3527,8 +3527,8 @@ msgstr "添加费率"
 msgid "Add Receipt"
 msgstr "添加收据"
 
-msgid "Add reference image"
-msgstr "添加参考图片"
+msgid "Add reference image: {label}"
+msgstr "添加参考图片：{label}"
 
 msgid "Add request"
 msgstr "添加请求"
@@ -17809,6 +17809,7 @@ msgstr "行 {line}：账户 {accountNumber} 已在行 {firstLine} 上。请将�
 
 msgid "Line {lineNumber}"
 msgstr "第 {lineNumber} 行"
+msgstr "行 {lineNumber}"
 
 msgid "line {position}"
 msgstr "第{position}行"
@@ -23445,6 +23446,9 @@ msgstr "电话"
 msgid "Phone Number"
 msgstr "电话号码"
 
+msgid "Photo {number}"
+msgstr "照片 {number}"
+
 msgid "Photo {number} label"
 msgstr "照片 {number} 标签"
 
@@ -25775,6 +25779,9 @@ msgstr "参考"
 msgid "Reference image"
 msgstr "参考图像"
 
+msgid "Reference image: {label}"
+msgstr "参考图片：{label}"
+
 msgid "Refresh"
 msgstr "刷新"
 
@@ -26162,7 +26169,7 @@ msgstr "移除 PDF"
 msgid "Remove photo {number}"
 msgstr "移除照片 {number}"
 
-msgid "Remove reference image"
+msgid "Remove reference"
 msgstr "移除参考图片"
 
 msgid "Remove row"
@@ -35686,9 +35693,6 @@ msgstr "查看收据"
 msgid "View Receivables"
 msgstr "查看应收款项"
 
-msgid "View reference image"
-msgstr "查看参考图片"
-
 msgid "View replacement purchase order"
 msgstr "查看替换采购订单"
 
@@ -36153,6 +36157,9 @@ msgstr "此任务的含义"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "这个时间记录计为——人工(操作员时间)、机器(加工时间)或换型(换型时间)；每个都按不同费率累积。"
+
+msgid "What to photograph, e.g. Top view"
+msgstr "拍摄内容，例如俯视图"
 
 msgid "What to set up"
 msgstr "要设置什么"

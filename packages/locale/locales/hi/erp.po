@@ -3527,8 +3527,8 @@ msgstr "दर जोड़ें"
 msgid "Add Receipt"
 msgstr "रसीद जोड़ें"
 
-msgid "Add reference image"
-msgstr "संदर्भ छवि जोड़ें"
+msgid "Add reference image: {label}"
+msgstr "संदर्भ छवि जोड़ें: {label}"
 
 msgid "Add request"
 msgstr "अनुरोध जोड़ें"
@@ -23445,6 +23445,9 @@ msgstr "फोन"
 msgid "Phone Number"
 msgstr "फोन नंबर"
 
+msgid "Photo {number}"
+msgstr "फ़ोटो {number}"
+
 msgid "Photo {number} label"
 msgstr "फ़ोटो {number} का लेबल"
 
@@ -25775,6 +25778,9 @@ msgstr "संदर्भ"
 msgid "Reference image"
 msgstr "संदर्भ छवि"
 
+msgid "Reference image: {label}"
+msgstr "संदर्भ छवि: {label}"
+
 msgid "Refresh"
 msgstr "ताज़ा करें"
 
@@ -26162,8 +26168,8 @@ msgstr "PDF निकालें"
 msgid "Remove photo {number}"
 msgstr "फ़ोटो {number} निकालें"
 
-msgid "Remove reference image"
-msgstr "संदर्भ छवि निकालें"
+msgid "Remove reference"
+msgstr "संदर्भ निकालें"
 
 msgid "Remove row"
 msgstr "पंक्ति निकालें"
@@ -35686,9 +35692,6 @@ msgstr "रसीद देखें"
 msgid "View Receivables"
 msgstr "प्राप्य राशि देखें"
 
-msgid "View reference image"
-msgstr "संदर्भ छवि देखें"
-
 msgid "View replacement purchase order"
 msgstr "प्रतिस्थापन क्रय आदेश देखें"
 
@@ -36153,6 +36156,9 @@ msgstr "इस कार्य का मतलब क्या है"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "यह समय प्रविष्टि कितनी गिनती करती है — श्रम (ऑपरेटर समय), मशीन (रन समय) या सेटअप (परिवर्तन समय); प्रत्येक एक अलग दर के तहत समेकित होता है।"
+
+msgid "What to photograph, e.g. Top view"
+msgstr "किसकी फ़ोटो लेनी है, जैसे ऊपरी दृश्य"
 
 msgid "What to set up"
 msgstr "सेटअप करने के लिए क्या"

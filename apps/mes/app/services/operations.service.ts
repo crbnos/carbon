@@ -3067,6 +3067,10 @@ async function writeStepRecords(
         ) {
           throw new StepRecordRefusal("Enter the measurement");
         }
+        // The operator chooses the result; a missing one is never a fail.
+        if (step.type === "Inspection" && record.booleanValue === undefined) {
+          throw new StepRecordRefusal("Choose Pass or Fail");
+        }
         return { record, step, files: check.files };
       });
 

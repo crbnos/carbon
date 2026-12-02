@@ -3527,8 +3527,8 @@ msgstr "Добавить ставку"
 msgid "Add Receipt"
 msgstr "Добавить приходную накладную"
 
-msgid "Add reference image"
-msgstr "Добавить эталонное изображение"
+msgid "Add reference image: {label}"
+msgstr "Добавить эталонное изображение: {label}"
 
 msgid "Add request"
 msgstr "Добавить запрос"
@@ -23445,6 +23445,9 @@ msgstr "Телефон"
 msgid "Phone Number"
 msgstr "Номер телефона"
 
+msgid "Photo {number}"
+msgstr "Фото {number}"
+
 msgid "Photo {number} label"
 msgstr "Подпись фото {number}"
 
@@ -25775,6 +25778,9 @@ msgstr "Ссылка"
 msgid "Reference image"
 msgstr "Справочное изображение"
 
+msgid "Reference image: {label}"
+msgstr "Эталонное изображение: {label}"
+
 msgid "Refresh"
 msgstr "Обновить"
 
@@ -26162,8 +26168,8 @@ msgstr "Убрать PDF"
 msgid "Remove photo {number}"
 msgstr "Убрать фото {number}"
 
-msgid "Remove reference image"
-msgstr "Убрать эталонное изображение"
+msgid "Remove reference"
+msgstr "Убрать эталон"
 
 msgid "Remove row"
 msgstr "Убрать строку"
@@ -35686,9 +35692,6 @@ msgstr "Просмотр квитанции"
 msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
 
-msgid "View reference image"
-msgstr "Просмотр эталонного изображения"
-
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
 
@@ -36153,6 +36156,9 @@ msgstr "Что означает эта задача"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Что считает эта запись времени — Труд (время оператора), Станок (время обработки) или Наладка (время переналадки); каждое значение накапливается с другой ставкой."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "Что фотографировать, например: вид сверху"
 
 msgid "What to set up"
 msgstr "Что настроить"

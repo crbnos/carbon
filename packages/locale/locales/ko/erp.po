@@ -3527,8 +3527,8 @@ msgstr "요율 추가"
 msgid "Add Receipt"
 msgstr "입고 추가"
 
-msgid "Add reference image"
-msgstr "참조 이미지 추가"
+msgid "Add reference image: {label}"
+msgstr "참조 이미지 추가: {label}"
 
 msgid "Add request"
 msgstr "요청 추가"
@@ -23445,6 +23445,9 @@ msgstr "전화번호"
 msgid "Phone Number"
 msgstr "전화번호"
 
+msgid "Photo {number}"
+msgstr "사진 {number}"
+
 msgid "Photo {number} label"
 msgstr "사진 {number} 라벨"
 
@@ -25775,6 +25778,9 @@ msgstr "참조"
 msgid "Reference image"
 msgstr "참조 이미지"
 
+msgid "Reference image: {label}"
+msgstr "참조 이미지: {label}"
+
 msgid "Refresh"
 msgstr "새로고침"
 
@@ -26162,8 +26168,8 @@ msgstr "PDF 제거"
 msgid "Remove photo {number}"
 msgstr "사진 {number} 제거"
 
-msgid "Remove reference image"
-msgstr "참조 이미지 제거"
+msgid "Remove reference"
+msgstr "참조 제거"
 
 msgid "Remove row"
 msgstr "행 제거"
@@ -35686,9 +35692,6 @@ msgstr "입고 보기"
 msgid "View Receivables"
 msgstr "매출채권 보기"
 
-msgid "View reference image"
-msgstr "참조 이미지 보기"
-
 msgid "View replacement purchase order"
 msgstr "대체 발주서 보기"
 
@@ -36153,6 +36156,9 @@ msgstr "이 작업의 의미"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "이 시간 항목이 다음 중 무엇으로 계산되는지 — 노무 (작업자 시간), 기계 (가공 시간), 또는 셋업 (교환 시간); 각각은 다른 요율로 누적됩니다."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "촬영할 대상, 예: 위에서 본 모습"
 
 msgid "What to set up"
 msgstr "설정할 항목"

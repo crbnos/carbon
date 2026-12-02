@@ -3527,8 +3527,8 @@ msgstr "率を追加"
 msgid "Add Receipt"
 msgstr "領収書を追加"
 
-msgid "Add reference image"
-msgstr "参照画像を追加"
+msgid "Add reference image: {label}"
+msgstr "参照画像を追加: {label}"
 
 msgid "Add request"
 msgstr "依頼を追加"
@@ -23445,6 +23445,9 @@ msgstr "電話"
 msgid "Phone Number"
 msgstr "電話番号"
 
+msgid "Photo {number}"
+msgstr "写真 {number}"
+
 msgid "Photo {number} label"
 msgstr "写真{number}のラベル"
 
@@ -25775,6 +25778,9 @@ msgstr "参照"
 msgid "Reference image"
 msgstr "参照画像"
 
+msgid "Reference image: {label}"
+msgstr "参照画像: {label}"
+
 msgid "Refresh"
 msgstr "更新"
 
@@ -26162,8 +26168,8 @@ msgstr "PDFを除去"
 msgid "Remove photo {number}"
 msgstr "写真{number}を除去"
 
-msgid "Remove reference image"
-msgstr "参照画像を除去"
+msgid "Remove reference"
+msgstr "参照を除去"
 
 msgid "Remove row"
 msgstr "行を除去"
@@ -35686,9 +35692,6 @@ msgstr "領収書を表示"
 msgid "View Receivables"
 msgstr "売掛金を表示"
 
-msgid "View reference image"
-msgstr "参照画像を表示"
-
 msgid "View replacement purchase order"
 msgstr "交換発注書を表示"
 
@@ -36153,6 +36156,9 @@ msgstr "このタスクの意味"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "このタイムエントリが計算される対象 — 労務（作業者時間）、機械（加工時間）、または段取り（段取り時間）。各々は異なるレート下にロールアップされます。"
+
+msgid "What to photograph, e.g. Top view"
+msgstr "撮影する内容（例: 上面図）"
 
 msgid "What to set up"
 msgstr "セットアップする内容"

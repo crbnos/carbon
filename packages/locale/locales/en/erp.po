@@ -3527,8 +3527,8 @@ msgstr "Add Rate"
 msgid "Add Receipt"
 msgstr "Add Receipt"
 
-msgid "Add reference image"
-msgstr "Add reference image"
+msgid "Add reference image: {label}"
+msgstr "Add reference image: {label}"
 
 msgid "Add request"
 msgstr "Add request"
@@ -23445,6 +23445,9 @@ msgstr "Phone"
 msgid "Phone Number"
 msgstr "Phone Number"
 
+msgid "Photo {number}"
+msgstr "Photo {number}"
+
 msgid "Photo {number} label"
 msgstr "Photo {number} label"
 
@@ -25775,6 +25778,9 @@ msgstr "Reference"
 msgid "Reference image"
 msgstr "Reference image"
 
+msgid "Reference image: {label}"
+msgstr "Reference image: {label}"
+
 msgid "Refresh"
 msgstr "Refresh"
 
@@ -26162,8 +26168,8 @@ msgstr "Remove PDF"
 msgid "Remove photo {number}"
 msgstr "Remove photo {number}"
 
-msgid "Remove reference image"
-msgstr "Remove reference image"
+msgid "Remove reference"
+msgstr "Remove reference"
 
 msgid "Remove row"
 msgstr "Remove row"
@@ -35686,9 +35692,6 @@ msgstr "View Receipt"
 msgid "View Receivables"
 msgstr "View Receivables"
 
-msgid "View reference image"
-msgstr "View reference image"
-
 msgid "View replacement purchase order"
 msgstr "View replacement purchase order"
 
@@ -36153,6 +36156,9 @@ msgstr "What this task means"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "What to photograph, e.g. Top view"
 
 msgid "What to set up"
 msgstr "What to set up"
