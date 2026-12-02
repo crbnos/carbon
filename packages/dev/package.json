@@ -27,7 +27,8 @@
     "execa": "^8.0.1",
     "pathe": "^2.0.3",
     "pg": "8.20.0",
-    "picocolors": "^1.1.1"
+    "picocolors": "^1.1.1",
+    "testcontainers": "12.2.2"
   },
   "peerDependencies": {
     "@lingui/conf": "*",
