@@ -48,8 +48,13 @@ on:
 
 permissions: {}
 
+# One run per pull request: a new one cancels the one in progress. Every
+# comment on a pull request starts a run of this workflow, and only a `/e2e`
+# from someone who may ask starts the tests (the `start` job's condition,
+# which the group repeats). Any other comment gets a group of its own, so it
+# cannot cancel the tests; its run then does nothing.
 concurrency:
-  group: browser-tests-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}
+  group: browser-tests-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}${{ github.event_name == 'issue_comment' && !(github.event.issue.pull_request && (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)) && format('-comment-{0}', github.event.comment.id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -375,7 +380,8 @@ jobs:
   result:
     name: Result
     needs: [start, test]
-    if: ${{ !cancelled() }}
+    # A run that started no tests (a comment that is not /e2e) has no result.
+    if: ${{ !cancelled() && needs.start.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
