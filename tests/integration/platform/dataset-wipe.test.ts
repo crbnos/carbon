@@ -144,7 +144,15 @@ const insertSupplier = (
 
 const count = async (
   db: Db,
-  table: "reimbursement" | "charge" | "customer" | "supplier" | "taxLedger",
+  table:
+    | "reimbursement"
+    | "charge"
+    | "customer"
+    | "supplier"
+    | "taxLedger"
+    | "paymentRequest"
+    | "purchaseInvoice"
+    | "payment",
   companyId: string
 ) => {
   const row = await db
@@ -220,6 +228,86 @@ test("wipes Draft documents and partners of its own, and nothing of another comp
     suppliers: 1
   });
 });
+
+// A Paid request's CHECK keeps its paymentId and its FK keeps the payment, so
+// the wipe deletes requests before payments.
+for (const status of ["Planned", "Paid"] as const) {
+  test(`wipes ${status} payment requests with their invoices and payments`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    const { companyId } = company;
+    const supplier = await db
+      .insertInto("supplier")
+      .values({ name: "Wipe supplier", currencyCode: "USD", companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const interaction = await db
+      .insertInto("supplierInteraction")
+      .values({ supplierId: supplier.id, companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const invoice = await db
+      .insertInto("purchaseInvoice")
+      .values({
+        invoiceId: "AP-WIPE",
+        supplierId: supplier.id,
+        supplierInteractionId: interaction.id,
+        currencyCode: "USD",
+        companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    let paymentId: string | null = null;
+    if (status === "Paid") {
+      const bank = await db
+        .selectFrom("account")
+        .select("id")
+        .where("companyGroupId", "=", company.companyGroupId)
+        .where("number", "=", "1010")
+        .executeTakeFirstOrThrow();
+      const payment = await db
+        .insertInto("payment")
+        .values({
+          paymentId: "PAY-WIPE",
+          paymentType: "Disbursement",
+          status: "Posted",
+          supplierId: supplier.id,
+          paymentDate: DATE,
+          currencyCode: "USD",
+          totalAmount: 100,
+          bankAccount: bank.id,
+          companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      paymentId = payment.id;
+    }
+    await db
+      .insertInto("paymentRequest")
+      .values({
+        purchaseInvoiceId: invoice.id,
+        requestNumber: 1,
+        status,
+        amount: status === "Paid" ? 100 : null,
+        dueDate: status === "Paid" ? DATE : null,
+        currencyCode: "USD",
+        paymentId,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+
+    await wipe();
+
+    expect({
+      requests: await count(db, "paymentRequest", companyId),
+      invoices: await count(db, "purchaseInvoice", companyId),
+      payments: await count(db, "payment", companyId)
+    }).toEqual({ requests: 0, invoices: 0, payments: 0 });
+  });
+}
 
 test("reverses the documents' posted journals and deletes their tax ledger rows", async ({
   demo: { db, company, other, wipe, apply }

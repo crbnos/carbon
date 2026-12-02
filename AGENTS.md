@@ -23,7 +23,8 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Use existing components: search `packages/react/src/` and `apps/erp/app/components/` before writing UI.
 - A new record type copies, file for file, the routes and UI of its closest sibling (sales order ↔ purchase order). Name it in spec and plan; ask before deviating.
 - Enter plan mode for a non-trivial task (3+ steps or an architectural decision). If something goes wrong, stop and re-plan.
-- Plans (`.ai/plans/`) and run logs (`.ai/runs/*.md`) are gitignored: never commit one, write it in the executing worktree, open it by path.
+- Commit a plan (`.ai/plans/`), run log (`.ai/runs/*.md`) or review on its branch, and delete it before the PR is ready: CI fails a ready PR that adds one. The repo is public: write nothing private in one.
+- Send independent searches and reads in one message. Go in sequence only when a call needs another's result; never guess a parameter.
 - Use subagents to keep the main context clean: one task each.
 - Prove a change with the check that covers it, before you call it done:
   - A new or changed operation: `pnpm run generate:mcp` (about 12 seconds, any agent). It fails when a tool's contract is wrong.
@@ -34,7 +35,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
-- Before you open a PR that changes app or package code, run the e2e tests: `pnpm --filter @carbon/tests e2e`, which brings its own stack (about 3 minutes), or pass the paths the change reaches (`sales/`). Put the result in the PR's Evidence. CI runs them on main, and on a PR only when someone comments `/e2e`.
+- Before you open a PR that changes app or package code, run the e2e tests: `pnpm --filter @carbon/tests e2e`, which brings its own stack (about 3 minutes), or pass the paths the change reaches (`sales/`). Put the result in the PR's Evidence. CI runs them only when someone comments `/e2e` on the PR.
 - Never claim work is done before running the verification and reading its output.
 - After a correction, make the mistake impossible: a check in `@carbon/checks`, a test, or a comment saying why.
 - Knowledge no check can see goes beside the code: the `AGENTS.md` or a feature guide. A convention for all code is a rule.

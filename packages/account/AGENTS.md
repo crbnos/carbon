@@ -21,7 +21,7 @@ This package has no tests, and no folder of `tests/integration/` tests it. The r
 - What a host app passes in: `AccountSettingsConfig` in `src/ui/context.tsx`.
 - Opening it from anywhere: `useAccountSettings` in `src/store.ts`.
 - The ERP's mount, the one with every option: `apps/erp/app/modules/users/ui/AccountSettings.tsx`.
-- The theme section: `ThemeSettings`. The signature dialog: `SignatureForm`.
+- The theme section: `ThemeSettings` (`packages/account/src/ui/ThemeSettings.tsx`). The signature dialog: `SignatureForm`.
 
 ## Domain terms
 

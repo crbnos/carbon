@@ -26,11 +26,11 @@ cd apps/erp && pnpm exec vitest list app/modules/people
 
 ## Where to start reading
 
-- A person's job and the reschedule it triggers: `updatePersonJob`.
-- Shifts and the scheduler: `updateShift`.
-- Clocking in and out: `clockIn`, `clockOut`, and how a refusal is told from a database error, `timeCardError`.
-- Weekly hours: `getWeeklyHoursForEmployees`.
-- The people directory with its attributes: `getPeople`.
+- A person's job and the reschedule it triggers: `updatePersonJob` (`people.server.ts`).
+- Shifts and the scheduler: `updateShift` (`people.server.ts`).
+- Clocking in and out: `clockIn`, `clockOut`, and how a refusal is told from a database error, `timeCardError` (`people.service.ts`).
+- Weekly hours: `getWeeklyHoursForEmployees` (`people.service.ts`).
+- The people directory with its attributes: `getPeople` (`people.server.ts`).
 
 ## Domain terms
 

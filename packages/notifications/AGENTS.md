@@ -18,10 +18,10 @@ No test in `tests/integration/` covers this package.
 
 ## Where to start reading
 
-- Event to topic: `getNotificationTopic`.
-- What the settings page lists and offers: `USER_FACING_NOTIFICATION_TOPICS`, `getNotificationTopicChannels`, `isNotificationTopicEnabledByDefault`.
-- Where a preference row is stored: `getNotificationTopicScope`, `notificationPreferenceCompanyId`.
-- A message body as links and text: `renderInlineLinks`, `renderSlackMrkdwn`.
+- Event to topic: `getNotificationTopic` (`packages/notifications/src/index.ts`).
+- What the settings page lists and offers: `USER_FACING_NOTIFICATION_TOPICS`, `getNotificationTopicChannels`, `isNotificationTopicEnabledByDefault` (`packages/notifications/src/index.ts`).
+- Where a preference row is stored: `getNotificationTopicScope`, `notificationPreferenceCompanyId` (`packages/notifications/src/index.ts`).
+- A message body as links and text: `renderInlineLinks`, `renderSlackMrkdwn` (`packages/notifications/src/index.ts`).
 
 ## Domain terms
 

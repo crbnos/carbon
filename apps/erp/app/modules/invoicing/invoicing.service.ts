@@ -84,6 +84,11 @@ import {
   isAccountClass
 } from "@carbon/database/ledger";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
+import {
+  createAutomaticPaymentRequest,
+  PaymentRequestRefusal,
+  releasePaymentRequestsOfPayment
+} from "@carbon/database/payment-requests";
 import type { MemoJournalLine } from "@carbon/database/posting";
 import {
   type BuildPaymentJournalInput,
@@ -15509,6 +15514,12 @@ export function postPaymentTransaction(
         .where("id", "=", paymentId)
         .where("companyId", "=", companyId)
         .execute();
+      // The requests it settled are unpaid again, with the void or not at all.
+      await releasePaymentRequestsOfPayment(trx, {
+        companyId,
+        userId,
+        paymentId
+      });
       return { journalId: reversalId };
     }
 
@@ -20818,6 +20829,17 @@ export async function postPurchaseInvoice(
         .where("id", "=", invoiceId)
         .where("companyId", "=", companyId)
         .execute();
+
+      // In this transaction, after the invoice is Open: a failed post leaves
+      // no request behind. The Ramp sweep picks a Ready request up after
+      // commit; nothing here calls Ramp.
+      await createAutomaticPaymentRequest(trx, {
+        companyId,
+        userId,
+        invoiceId,
+        dueDate: purchaseInvoice.data?.dateDue ?? dateDue ?? null,
+        purchaseOrderIds: [...new Set(invoicePurchaseOrderIds)]
+      });
     });
 
     return {
@@ -21386,6 +21408,12 @@ export async function deleteForceDeleteDocument(
           ])
         )
         .execute();
+      // A payment request it settled is unpaid again (and its FK released).
+      await releasePaymentRequestsOfPayment(trx, {
+        companyId,
+        userId,
+        paymentId: document.id
+      });
       await trx
         .deleteFrom("payment")
         .where("id", "=", document.id)
@@ -24222,4 +24250,88 @@ async function postPurchaseInvoiceRoundingJournal(
   }
 
   return { journalId: journal.id, journalEntryId };
+}
+
+// --- Payment requests (operation helpers) ---------------------------------
+
+export function asPaymentRequestTarget(t: {
+  purchaseInvoiceId?: string;
+  purchaseOrderId?: string;
+}) {
+  return t.purchaseInvoiceId
+    ? { purchaseInvoiceId: t.purchaseInvoiceId }
+    : { purchaseOrderId: t.purchaseOrderId! };
+}
+
+/** Runs `fn` in one transaction; a refusal rolls back and returns as a rule error. */
+export async function inPaymentRequestTx<R>(
+  ctx: ServiceContext,
+  fn: (db: ServiceContext["asSystem"]["pg"]) => Promise<R>
+) {
+  const settled = await ctx.transaction(async (tx) => {
+    try {
+      return await fn(tx.asSystem.pg);
+    } catch (err) {
+      if (err instanceof PaymentRequestRefusal) {
+        return ctx.error("rule", err.message);
+      }
+      throw err;
+    }
+  });
+  return settled.error ? settled.error : settled.data;
+}
+
+/**
+ * After a request becomes Ready, start the Ramp sync instead of waiting for
+ * the hourly sweep. Best effort: the sweep selects Ready requests anyway, so a
+ * lost trigger delays a bill and loses nothing.
+ */
+export async function queueRampPaymentRequestPush(
+  ctx: ServiceContext,
+  /** Queue only when this invoice now holds a Ready request. */
+  only?: { purchaseInvoiceId: string }
+) {
+  try {
+    let query = ctx.asSystem.pg
+      .selectFrom("companyIntegration as ci")
+      .select("ci.id")
+      .where("ci.id", "=", "ramp")
+      .where("ci.companyId", "=", ctx.company.id)
+      .where("ci.active", "=", true);
+    if (only) {
+      query = query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("paymentRequest as r")
+            .select("r.id")
+            .where("r.companyId", "=", ctx.company.id)
+            .where("r.purchaseInvoiceId", "=", only.purchaseInvoiceId)
+            .where("r.status", "=", "Ready")
+        )
+      );
+    }
+    const ramp = await query.executeTakeFirst();
+    if (ramp) {
+      await trigger("ramp-sync", {
+        companyId: ctx.company.id,
+        reason: "payment-request"
+      });
+    }
+  } catch (err) {
+    logger.warning("Failed to queue the Ramp sync for a payment request", {
+      companyId: ctx.company.id,
+      error: err
+    });
+  }
+}
+
+/** Queues the Ramp push when `result` is a Ready request (not a refusal). */
+export async function afterPaymentRequestWrite<R>(
+  ctx: ServiceContext,
+  result: R
+) {
+  if ((result as { status?: string } | null)?.status === "Ready") {
+    await queueRampPaymentRequestPush(ctx);
+  }
+  return result;
 }

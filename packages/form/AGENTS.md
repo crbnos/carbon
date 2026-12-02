@@ -22,8 +22,8 @@ cd packages/form && pnpm exec vitest list
 - The form itself: `ValidatedForm` in `src/ValidatedForm.tsx`.
 - Checking an action's request: `validator` in `src/zod.ts`.
 - The fields: `src/components/index.ts`.
-- Filling other fields from a lookup after a pick: `useAutofillQuery`.
-- Whether a field shows as optional: `isFieldOptional`.
+- Filling other fields from a lookup after a pick: `useAutofillQuery` (`packages/form/src/useAutofillQuery.ts`).
+- Whether a field shows as optional: `isFieldOptional` (`packages/form/src/internal/isFieldOptional.ts`).
 - A test's rendered form: `src/behavior/renderForm.tsx`.
 
 ## Domain terms

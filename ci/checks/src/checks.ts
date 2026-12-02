@@ -35,6 +35,7 @@ import { featureDocLinked } from "./conformance/guides/feature-doc-linked";
 import { fileLoadBudget } from "./conformance/guides/file-load-budget";
 import { guidePathExists } from "./conformance/guides/guide-path-exists";
 import { guideSizeBudget } from "./conformance/guides/guide-size-budget";
+import { guideSymbolExists } from "./conformance/guides/guide-symbol-exists";
 import { noClaudeMd } from "./conformance/guides/no-claude-md";
 import { ruleCoversOneFeature } from "./conformance/guides/rule-covers-one-feature";
 import { ruleGlobMatches } from "./conformance/guides/rule-glob-matches";
@@ -118,6 +119,7 @@ export const CHECKS: Check[] = [
   ruleGlobMatches,
   noClaudeMd,
   guideSizeBudget,
+  guideSymbolExists,
   fileLoadBudget,
   featureDocLinked,
   ruleInTaskRouter,

@@ -2351,6 +2351,9 @@ msgstr "Eine lesbare Lieferanten-ID wird in Listen, Formularen und Dropdown-Men�
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "Eine Bereitschaftsprüfung schlägt fehl. <0>Zur Bereitschaftsprüfung</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "Eine als Bereit markierte Anforderung geht als eigene Rechnung an Ramp."
+
 msgid "A receipt is created"
 msgstr "Ein Wareneingang wird erstellt"
 
@@ -2566,6 +2569,12 @@ msgstr "Eine Unterschrift ist optional zum Genehmigen"
 
 msgid "A signature is required to approve"
 msgstr "Eine Unterschrift ist erforderlich zum Genehmigen"
+
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "Ein Schritt kann höchstens {MAX_PHOTO_CAPTURES} Fotos haben"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "Ein Schritt kann bis zu {MAX_PHOTO_CAPTURES} Fotos enthalten."
 
 msgid "A step needs a name."
 msgstr "Ein Schritt benötigt einen Namen."
@@ -3482,8 +3491,14 @@ msgstr "Pfad hinzufügen"
 msgid "Add Payment"
 msgstr "Zahlung hinzufügen"
 
+msgid "Add payment request"
+msgstr "Zahlungsanforderung hinzufügen"
+
 msgid "Add Permissions"
 msgstr "Berechtigungen hinzufügen"
+
+msgid "Add photo"
+msgstr "Foto hinzufügen"
 
 msgid "Add Predecessor"
 msgstr "Vorgänger hinzufügen"
@@ -3511,6 +3526,12 @@ msgstr "Satz hinzufügen"
 
 msgid "Add Receipt"
 msgstr "Beleg hinzufügen"
+
+msgid "Add reference image"
+msgstr "Referenzbild hinzufügen"
+
+msgid "Add request"
+msgstr "Anforderung hinzufügen"
 
 msgid "Add Requirement"
 msgstr "Anforderung hinzufügen"
@@ -6550,7 +6571,7 @@ msgid "Calculate from BOM"
 msgstr "Aus BOM berechnen"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Berechnet <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Berechnete Verfallsdatum für Fertigprodukte"
@@ -6696,6 +6717,9 @@ msgstr "Bestellung stornieren"
 
 msgid "Cancel purchase order {target}"
 msgstr "Bestellung {target} abbrechen"
+
+msgid "Cancel request"
+msgstr "Anforderung abbrechen"
 
 msgid "Cancel Request"
 msgstr "Anfrage abbrechen"
@@ -7397,6 +7421,9 @@ msgstr "Wählen Sie zuerst den Artikel"
 
 msgid "Choose the new parent"
 msgstr "Wählen Sie das neue übergeordnete Element"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "Wählen Sie die gebuchte Zahlung, mit der diese Anforderung beglichen wurde."
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "Wählen Sie die Dienstleistungen, die dieser Vertrag fakturiert. Jede wird als wiederkehrende Position hinzugefügt, die Sie im Raster preisen können."
@@ -11071,11 +11098,17 @@ msgstr "Kaution für"
 msgid "Deposit for {document} (its invoices only)"
 msgstr "Anzahlung für {document} (nur deren Rechnungen)"
 
+msgid "Deposit requests"
+msgstr "Anzahlungsanforderungen"
+
 msgid "Deposit:"
 msgstr "Kaution:"
 
 msgid "Deposits"
 msgstr "Anzahlungen"
+
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "Anzahlungen an den Lieferanten, bevor eine Rechnung existiert."
 
 msgid "Depot"
 msgstr "Depot"
@@ -11924,6 +11957,12 @@ msgstr "Jede Periode wird am letzten Tag fakturiert, nachdem die Einheiten verwe
 msgid "Each period is one month, for the month rate."
 msgstr "Jeder Zeitraum ist ein Monat zum Monatssatz."
 
+msgid "Each photo needs a different id"
+msgstr "Jedes Foto benötigt eine andere ID"
+
+msgid "Each photo needs a different label"
+msgstr "Jedes Foto benötigt eine andere Bezeichnung"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "Jede physische Einheit erhält ihre eigene verfolgte Einheit und eine eindeutige Nummer – eine verfolgte Einheit, ein Stück."
 
@@ -12327,6 +12366,10 @@ msgstr "Grund bearbeiten"
 
 msgid "Edit Receipt"
 msgstr "Beleg bearbeiten"
+
+#. placeholder {0}: request.requestNumber
+msgid "Edit request {0}"
+msgstr "Anforderung {0} bearbeiten"
 
 msgid "Edit Revision"
 msgstr "Revision bearbeiten"
@@ -12791,6 +12834,9 @@ msgstr "Registrieren"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "Geben Sie eine Losnummer ein, bevor Sie das Verfallsdatum festlegen"
+
+msgid "Enter a label"
+msgstr "Bezeichnung eingeben"
 
 msgid "Enter a quantity"
 msgstr "Menge eingeben"
@@ -16142,9 +16188,6 @@ msgstr "Prüfung fehlgeschlagen"
 msgid "Inspection Failed"
 msgstr "Prüfung fehlgeschlagen"
 
-msgid "Inspection file"
-msgstr "Prüfdatei"
-
 msgid "Inspection In Progress"
 msgstr "Prüfung in Bearbeitung"
 
@@ -17091,6 +17134,9 @@ msgstr "Weiter bearbeiten"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "Behalte bestehende Preise, nur neue Artikel hinzufügen"
+
+msgid "Keep full resolution"
+msgstr "Volle Auflösung beibehalten"
 
 msgid "Keep Job"
 msgstr "Fertigungsauftrag beibehalten"
@@ -18251,13 +18297,13 @@ msgid "Made"
 msgstr "Gefertigt"
 
 msgid "Made parts are left off picking lists"
-msgstr ""
+msgstr "Gefertigte Teile werden nicht in Kommissionierlisten aufgeführt"
 
 msgid "Made parts are picked from stock"
-msgstr ""
+msgstr "Gefertigte Teile werden aus dem Bestand kommissioniert"
 
 msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr ""
+msgstr "Gefertigte Teile stammen aus einer eigenen Position, daher lässt die bei der Freigabe erzeugte Kommissionierliste sie aus. Einschalten, wenn fertige Unterbaugruppen im Regal gelagert werden."
 
 msgid "Magic link"
 msgstr "Magic Link"
@@ -18545,8 +18591,18 @@ msgstr "Marke Hellmodus"
 msgid "Mark not done"
 msgstr "Als nicht erledigt markieren"
 
+msgid "Mark paid"
+msgstr "Als bezahlt markieren"
+
 msgid "Mark Partial"
 msgstr "Teilweise annehmen"
+
+msgid "Mark Ready"
+msgstr "Als bereit markieren"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "Anforderung {0} als bezahlt markieren"
 
 msgid "Mark reviewed"
 msgstr "Als überprüft markieren"
@@ -19247,6 +19303,9 @@ msgstr "{itemName} nach oben verschieben"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{itemName} in {listLabel} nach oben verschieben"
+
+msgid "Move back to Planned"
+msgstr "Zurück auf Geplant setzen"
 
 msgid "Move batch"
 msgstr "Batch verschieben"
@@ -20221,6 +20280,9 @@ msgstr "Keine Behörde"
 msgid "No authorization code was returned"
 msgstr "Es wurde kein Autorisierungscode zurückgegeben"
 
+msgid "No automatic request: this invoice already has {requestCount} payment requests."
+msgstr "Keine automatische Anforderung: Diese Rechnung hat bereits {requestCount} Zahlungsanforderungen."
+
 msgid "No available filters"
 msgstr "Keine verfügbaren Filter"
 
@@ -20895,6 +20957,9 @@ msgstr "Keine gebuchten Buchungssätze in diesem Zeitraum für dieses Konto"
 
 msgid "No posted opening balance"
 msgstr "Keine gebuchte Eröffnungsbilanz"
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "Noch keine gebuchte Zahlung zum Verknüpfen vorhanden. Buchen Sie zuerst die Zahlung an den Lieferanten zu diesem Dokument."
 
 msgid "No posted reimbursement lines"
 msgstr "Keine gebuchten Erstattungspositionen"
@@ -21700,6 +21765,9 @@ msgstr "Aus — außerhalb der Synchronisierung behandelt"
 msgid "Off — released revisions stay editable"
 msgstr "Aus — ausgegebene Revisionen bleiben bearbeitbar"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "Aus: Fotos werden auf 3000 px verkleinert, damit das Hochladen schneller geht."
+
 msgid "Officer"
 msgstr "Beamter"
 
@@ -22110,6 +22178,9 @@ msgstr "Offene Debitoren"
 msgid "Open Audit Log"
 msgstr "Änderungsprotokoll öffnen"
 
+msgid "Open balance"
+msgstr "Offener Betrag"
+
 msgid "Open batch"
 msgstr "Los öffnen"
 
@@ -22127,6 +22198,10 @@ msgstr "Öffnungsdatum"
 
 msgid "Open Dispatches"
 msgstr "Instandhaltungsaufträge öffnen"
+
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Datei öffnen: {0}"
 
 msgid "Open in Carbon"
 msgstr "In Carbon öffnen"
@@ -22208,6 +22283,10 @@ msgstr "Offene Verbindlichkeiten nach Lieferant und Fälligkeitsdauer"
 
 msgid "Open Person"
 msgstr "Person öffnen"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Foto öffnen: {0}"
 
 msgid "Open Project"
 msgstr "Offenes Projekt"
@@ -22425,6 +22504,9 @@ msgstr "Werker"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Werker können gemeinsame Arbeitsplätze mit PIN-Authentifizierung verwenden."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "Werker müssen jedes Pflichtfoto aufnehmen, bevor sie den Schritt erfassen können."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Werker sehen eine Warnung zu nicht ausgegebenen Teilen mit Seriennummer und Los und können trotzdem abschließen."
@@ -22804,6 +22886,9 @@ msgstr "Seite"
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "Seite {pdfViewPage} von {documentPageCount}"
 
+msgid "Paid"
+msgstr "Bezahlt"
+
 msgid "Paid Amount:"
 msgstr "Bezahlter Betrag:"
 
@@ -22975,6 +23060,9 @@ msgstr "Teile"
 msgid "Parts & items"
 msgstr "Teile & Artikel"
 
+msgid "Parts of the open balance to pay by a date."
+msgstr "Teilbeträge des offenen Betrags, die bis zu einem Stichtag zu zahlen sind."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Teile laufen nacheinander — z. B. Säge oder Lasertisch."
 
@@ -23109,6 +23197,12 @@ msgstr "Zahlungs-ID"
 
 msgid "Payment Rate"
 msgstr "Wechselkurs der Zahlung"
+
+msgid "Payment requests"
+msgstr "Zahlungsanforderungen"
+
+msgid "Payment Requests"
+msgstr "Zahlungsanforderungen"
 
 msgid "Payment Rows"
 msgstr "Zahlungszeilen"
@@ -23333,8 +23427,14 @@ msgstr "Telefon"
 msgid "Phone Number"
 msgstr "Telefonnummer"
 
+msgid "Photo {number} label"
+msgstr "Bezeichnung von Foto {number}"
+
 msgid "Photo uploaded successfully"
 msgstr "Foto erfolgreich hochgeladen"
+
+msgid "Photos"
+msgstr "Fotos"
 
 msgid "Physical printers available for assignment."
 msgstr "Physische Drucker verfügbar zur Zuweisung."
@@ -23409,7 +23509,7 @@ msgid "Pick List"
 msgstr "Pickliste"
 
 msgid "Pick made parts on release"
-msgstr ""
+msgstr "Gefertigte Teile bei Freigabe kommissionieren"
 
 msgid "Pick one of its fields"
 msgstr "Wählen Sie eines seiner Felder."
@@ -23619,6 +23719,9 @@ msgstr "Geplanter Wert"
 
 msgid "Planned value (BCWS)"
 msgstr "Planwert (BCWS)"
+
+msgid "Planned: expected, not yet due"
+msgstr "Geplant: erwartet, noch nicht fällig"
 
 msgid "Planning"
 msgstr "Planung"
@@ -25247,6 +25350,12 @@ msgstr "Bereit zum Abschließen"
 msgid "ready to keep or revert"
 msgstr "bereit zum Behalten oder Zurücksetzen"
 
+msgid "Ready: due to pay"
+msgstr "Bereit: zur Zahlung fällig"
+
+msgid "Ready: due, send to Ramp"
+msgstr "Bereit: fällig, an Ramp senden"
+
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "Kundenaufträge verbrauchen zunächst die Bedarfsprognose ihrer Woche, dann frühere und spätere Wochen im Fenster des Unternehmens. Daher werden Prognose- und tatsächlicher Bedarf nie beide für dieselben Einheiten eingeplant."
 
@@ -25880,6 +25989,12 @@ msgstr "Verbleibend"
 msgid "Remaining after split stays on the original row."
 msgstr "Verbleibende Menge bleibt in der ursprünglichen Zeile."
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr "Offene Restsalden bei Lieferanten, nach frühestem Fälligkeitsdatum sortiert. Geplante Anfragen sind Erinnerungen, bereite Anfragen sind zur Zahlung fällig."
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr "Offene Restsalden bei Lieferanten, nach frühestem Fälligkeitsdatum sortiert. Geplante Anfragen sind Erinnerungen, bereite Anfragen gehen an Ramp."
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Neubewertungsbuchungssatz (Stichtagsdatum und Klassifizierung werden bei Bestätigung überprüft):"
 
@@ -26022,6 +26137,12 @@ msgstr "Pfad entfernen"
 
 msgid "Remove PDF"
 msgstr "PDF entfernen"
+
+msgid "Remove photo {number}"
+msgstr "Foto {number} entfernen"
+
+msgid "Remove reference image"
+msgstr "Referenzbild entfernen"
 
 msgid "Remove row"
 msgstr "Zeile entfernen"
@@ -26355,6 +26476,12 @@ msgstr "Anfrage {0}"
 msgid "Request a new invite"
 msgstr "Neue Einladung anfordern"
 
+msgid "Request actions"
+msgstr "Anforderungsaktionen"
+
+msgid "Request added"
+msgstr "Anforderung hinzugefügt"
+
 msgid "Request Approval"
 msgstr "Genehmigung anfordern"
 
@@ -26364,8 +26491,14 @@ msgstr "Anfragedatum"
 msgid "Request Force Delete"
 msgstr "Anfrage zwangsweise löschen"
 
+msgid "Request marked paid"
+msgstr "Anforderung als bezahlt markiert"
+
 msgid "Request Quote"
 msgstr "Angebot anfordern"
+
+msgid "Request updated"
+msgstr "Anforderung aktualisiert"
 
 msgid "Requested"
 msgstr "Angefordert"
@@ -29356,6 +29489,9 @@ msgstr "Anzeige in {parentCurrency}"
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Die ersten {limit} Zeilen werden angezeigt. Suchen Sie oder filtern Sie die Liste, um den Rest zu sehen."
 
+msgid "Showing the first {PAGE}. Narrow the filter to see more."
+msgstr "Die ersten {PAGE} werden angezeigt. Filtern Sie genauer, um mehr zu sehen."
+
 msgid "Showing the first 500 lines"
 msgstr "Die ersten 500 Zeilen werden angezeigt"
 
@@ -30008,6 +30144,9 @@ msgstr "Noch geschuldet"
 msgid "Still Owed"
 msgstr "Noch geschuldet"
 
+msgid "Still to request"
+msgstr "Noch anzufordern"
+
 msgid "Stock"
 msgstr "Bestand"
 
@@ -30233,7 +30372,7 @@ msgid "Style of kanban output to show in the Kanban table"
 msgstr "Stil der Kanban-Ausgabe, die in der Kanban-Tabelle angezeigt werden soll"
 
 msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr ""
+msgstr "Unterbaugruppen und andere gefertigte Teile werden zusammen mit den übrigen Teilen des Fertigungsauftrags aus dem Regal kommissioniert."
 
 msgid "Sub-assembly"
 msgstr "Baugruppe"
@@ -33753,6 +33892,9 @@ msgstr "Zielort"
 msgid "To next week"
 msgstr "In die nächste Woche"
 
+msgid "To pay"
+msgstr "Zu zahlen"
+
 msgid "To pick"
 msgstr "Kommissionieren"
 
@@ -34671,6 +34813,9 @@ msgstr "Nicht zugeordnete Werte"
 msgid "Unmatched"
 msgstr "Nicht abgestimmt"
 
+msgid "Unpaid order total"
+msgstr "Unbezahlter Gesamtbetrag der Bestellung"
+
 msgid "Unpick"
 msgstr "Entfernen"
 
@@ -34759,6 +34904,10 @@ msgstr "UoM"
 #. placeholder {0}: formatQuantity(quantityOnHand)
 msgid "Up to {0} {unitOfMeasure}"
 msgstr "Bis zu {0} {unitOfMeasure}"
+
+#. placeholder {0}: formatter.format(allowance)
+msgid "Up to {0} can still be requested."
+msgstr "Bis zu {0} können noch angefordert werden."
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35054,7 +35203,7 @@ msgstr "Die Stückliste verwenden"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Berechnete Kosten für {0} verwenden"
 
 msgid "Use the record's value"
 msgstr "Wert des Datensatzes verwenden"
@@ -35515,6 +35664,9 @@ msgstr "Beleg anzeigen"
 
 msgid "View Receivables"
 msgstr "Forderungen anzeigen"
+
+msgid "View reference image"
+msgstr "Referenzbild anzeigen"
 
 msgid "View replacement purchase order"
 msgstr "Ersatz-Bestellung anzeigen"
@@ -36434,6 +36586,9 @@ msgstr "mit {0} Rückstellung"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "Mit {week} und ohne {month} oder {day} ist das Jahr das Jahr, zu dem die Woche gehört: 1. Januar 2027 liegt in Woche 53 des Jahres 2026."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "Sind keine Fotos festgelegt, kann der Werker ein optionales Foto anhängen."
 
 msgid "With Previous"
 msgstr "Mit Vorgänger"

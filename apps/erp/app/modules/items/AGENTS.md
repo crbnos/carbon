@@ -28,12 +28,12 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 
 ## Where to start reading
 
-- Creating an item: `insertTypedItem`; a material: `planNewMaterial`, then `insertMaterial`.
-- Any change of a material's substance, form, grade or size: `updateMaterialProperties`.
-- A new method version: `createMakeMethodVersion`.
-- May this bill of materials or process row change: `checkRevisionLock`.
-- Change notice stages and release: `setChangeNoticeStatus`, then `applyChangeNotice`.
-- What a change notice changes: `diffMethod`.
+- Creating an item: `insertTypedItem`; a material: `planNewMaterial`, then `insertMaterial` (`items.service.ts`).
+- Any change of a material's substance, form, grade or size: `updateMaterialProperties` (`items.service.ts`).
+- A new method version: `createMakeMethodVersion` (`items.service.ts`).
+- May this bill of materials or process row change: `checkRevisionLock` (`items.service.ts`).
+- Change notice stages and release: `setChangeNoticeStatus` (`items.server.ts`), then `applyChangeNotice` (`items.service.ts`).
+- What a change notice changes: `diffMethod` (`items.service.ts`).
 
 ## Domain terms
 

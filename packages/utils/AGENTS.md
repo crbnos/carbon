@@ -23,7 +23,7 @@ cd packages/utils && pnpm exec vitest list
 - Is there already a helper: the file names in `src/`, then `src/arrays.ts`, `src/string.ts`, `src/object.ts`.
 - Display and input of a number: `src/format.ts`.
 - A date on the server: `src/datetime.ts`. A date anywhere: `src/date.ts`.
-- Why a call failed, as data: `describeCause`.
+- Why a call failed, as data: `describeCause` (`packages/utils/src/error-reason.ts`).
 - Bounded parallel work and work a request leaves running: `src/async.ts`.
 - The rule engine: `src/rules.ts`, `src/field-registry.ts`, `src/rules-schema.ts`.
 
@@ -66,6 +66,7 @@ pnpm exec turbo run typecheck --filter=@carbon/utils
 
 - Numeric precision: `.claude/rules/numeric-precision.md`
 - Dates: `.claude/rules/date-handling.md`
+- Inspection photos: `.ai/specs/2026-12-01-inspection-photo-capture.md`
 - Theme colors: `.ai/specs/2026-11-03-theme-colors.md`
 - Themes and seasons: Theme system, below.
 

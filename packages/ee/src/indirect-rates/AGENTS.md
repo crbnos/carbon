@@ -27,10 +27,10 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.periods.t
 
 - One period's run, in order (rates, burden, billing): `runIndirectRatePeriod`; the year's Final rerun: `runFinalTrueUp` (both in `projects.server.ts`).
 - Rates and the cascade: `computePoolRates` (`packages/ee/src/indirect-rates/compute.ts`).
-- Burden: `projectBurdenTargets`, `burdenCatchUp`, and what counts as already posted: `loadPostedBurden`.
+- Burden: `projectBurdenTargets` (`compute.ts`), `burdenCatchUp` (`compute.ts`), and what counts as already posted: `loadPostedBurden` (`loaders.server.ts`).
 - Billing by difference: `computeBurdenBilling` (`packages/ee/src/indirect-rates/service.server.ts`).
 - The posting: `postProjectBurden` (`apps/erp/app/modules/projects/projects.service.ts`).
-- The ICE schedules: `buildIceSchedule`.
+- The ICE schedules: `buildIceSchedule` (`ice.server.ts`).
 
 ## Domain terms
 

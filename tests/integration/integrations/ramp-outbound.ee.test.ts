@@ -435,10 +435,14 @@ describe("pushing a bill to Ramp", () => {
       expect(f.ramp.requests).toBe(0);
     }));
 
-  test("goes to Ramp with one it does not have", ({ db }) =>
+  // Every new Ramp bill comes from a payment request: an invoice Ramp does not
+  // have goes there through its requests, never whole.
+  test("leaves one it does not have to its payment requests", ({ db }) =>
     withRamp(db, async (f) => {
-      await bill(f, {});
-      expect(f.ramp.requests).toBeGreaterThan(0);
+      const result = await bill(f, {});
+      expect(result.status).toBe("skipped");
+      expect(result.error).toContain("payment requests");
+      expect(f.ramp.requests).toBe(0);
     }));
 
   // Whoever reads the sync needs the reason it is ineligible, not that Ramp

@@ -11311,6 +11311,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperationStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -11421,6 +11424,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperationStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -11483,6 +11489,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quoteOperationStep.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.photoCaptures"
           },
           {
             $ref: "#/parameters/body.quoteOperationStep"
@@ -50441,6 +50450,213 @@ export default {
         tags: ["salesInvoiceFundingAllocation"]
       }
     },
+    "/jobOperationStepRecordFile": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.stepRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.photoCaptureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobOperationStepRecordFile"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.jobOperationStepRecordFile"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.stepRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.photoCaptureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.stepRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.photoCaptureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.jobOperationStepRecordFile"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
+      }
+    },
     "/workflowStepRun": {
       get: {
         parameters: [
@@ -54963,6 +55179,9 @@ export default {
             $ref: "#/parameters/rowFilter.procedureStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.procedureStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -55073,6 +55292,9 @@ export default {
             $ref: "#/parameters/rowFilter.procedureStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.procedureStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -55135,6 +55357,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.procedureStep.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.photoCaptures"
           },
           {
             $ref: "#/parameters/body.procedureStep"
@@ -71919,6 +72144,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -72038,6 +72266,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -72109,6 +72340,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobOperationStep.assemblyInstructionStepId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStep.photoCaptures"
           },
           {
             $ref: "#/parameters/body.jobOperationStep"
@@ -72351,6 +72585,9 @@ export default {
             $ref: "#/parameters/rowFilter.assemblyInstructionStep.orientation"
           },
           {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -72515,6 +72752,9 @@ export default {
             $ref: "#/parameters/rowFilter.assemblyInstructionStep.orientation"
           },
           {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -72631,6 +72871,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.assemblyInstructionStep.orientation"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.photoCaptures"
           },
           {
             $ref: "#/parameters/body.assemblyInstructionStep"
@@ -99198,6 +99441,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -99311,6 +99557,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationStep.photoCaptures"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -99376,6 +99625,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodOperationStep.assemblyInstructionStepId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.photoCaptures"
           },
           {
             $ref: "#/parameters/body.methodOperationStep"
@@ -123273,6 +123525,267 @@ export default {
           }
         },
         tags: ["part"]
+      }
+    },
+    "/paymentRequest": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseInvoiceId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.requestNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.documentPath"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.isAutomatic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.paymentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.customFields"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/paymentRequest"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["paymentRequest"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.paymentRequest"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["paymentRequest"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseInvoiceId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.requestNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.documentPath"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.isAutomatic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.paymentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.customFields"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["paymentRequest"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseInvoiceId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.requestNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.documentPath"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.isAutomatic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.paymentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.customFields"
+          },
+          {
+            $ref: "#/parameters/body.paymentRequest"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["paymentRequest"]
       }
     },
     "/jobCorrectionTrigger": {
@@ -149811,6 +150324,9 @@ export default {
         },
         description: {
           format: "json"
+        },
+        photoCaptures: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -168142,6 +168658,86 @@ export default {
       },
       type: "object"
     },
+    jobOperationStepRecordFile: {
+      required: [
+        "id",
+        "companyId",
+        "stepRecordId",
+        "label",
+        "path",
+        "fileName",
+        "sortOrder",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('srf'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        stepRecordId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperationStepRecord.id`.<fk table='jobOperationStepRecord' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        photoCaptureId: {
+          format: "text",
+          type: "string"
+        },
+        label: {
+          format: "text",
+          type: "string"
+        },
+        path: {
+          format: "text",
+          type: "string"
+        },
+        fileName: {
+          format: "text",
+          type: "string"
+        },
+        contentType: {
+          format: "text",
+          type: "string"
+        },
+        sortOrder: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     workflowStepRun: {
       required: [
         "id",
@@ -170519,6 +171115,9 @@ export default {
         },
         description: {
           format: "json"
+        },
+        photoCaptures: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -178580,6 +179179,9 @@ export default {
             "Note:\nThis is a Foreign Key to `assemblyInstructionStep.id`.<fk table='assemblyInstructionStep' column='id'/>",
           format: "text",
           type: "string"
+        },
+        photoCaptures: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -178802,6 +179404,9 @@ export default {
           type: "boolean"
         },
         orientation: {
+          format: "jsonb"
+        },
+        photoCaptures: {
           format: "jsonb"
         }
       },
@@ -191476,6 +192081,9 @@ export default {
             "Note:\nThis is a Foreign Key to `assemblyInstructionStep.id`.<fk table='assemblyInstructionStep' column='id'/>",
           format: "text",
           type: "string"
+        },
+        photoCaptures: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -203260,6 +203868,108 @@ export default {
       },
       type: "object"
     },
+    paymentRequest: {
+      required: [
+        "id",
+        "companyId",
+        "requestNumber",
+        "status",
+        "currencyCode",
+        "isAutomatic",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('preq'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        purchaseInvoiceId: {
+          format: "text",
+          type: "string"
+        },
+        purchaseOrderId: {
+          format: "text",
+          type: "string"
+        },
+        requestNumber: {
+          format: "integer",
+          type: "integer"
+        },
+        status: {
+          default: "Planned",
+          enum: ["Planned", "Ready", "Sent", "Paid", "Cancelled"],
+          format: 'public."paymentRequestStatus"',
+          type: "string"
+        },
+        amount: {
+          format: "numeric",
+          type: "number"
+        },
+        currencyCode: {
+          format: "text",
+          type: "string"
+        },
+        dueDate: {
+          format: "date",
+          type: "string"
+        },
+        description: {
+          format: "text",
+          type: "string"
+        },
+        documentPath: {
+          format: "text",
+          type: "string"
+        },
+        isAutomatic: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        paymentId: {
+          format: "text",
+          type: "string"
+        },
+        idempotencyKey: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        customFields: {
+          format: "jsonb"
+        }
+      },
+      type: "object"
+    },
     jobCorrectionTrigger: {
       required: [
         "id",
@@ -209877,6 +210587,12 @@ export default {
     },
     "rowFilter.quoteOperationStep.description": {
       name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteOperationStep.photoCaptures": {
+      name: "photoCaptures",
       required: false,
       in: "query",
       type: "string"
@@ -230315,6 +231031,93 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.jobOperationStepRecordFile": {
+      name: "jobOperationStepRecordFile",
+      description: "jobOperationStepRecordFile",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobOperationStepRecordFile"
+      }
+    },
+    "rowFilter.jobOperationStepRecordFile.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.stepRecordId": {
+      name: "stepRecordId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.photoCaptureId": {
+      name: "photoCaptureId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.label": {
+      name: "label",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.path": {
+      name: "path",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.fileName": {
+      name: "fileName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.contentType": {
+      name: "contentType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.sortOrder": {
+      name: "sortOrder",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.workflowStepRun": {
       name: "workflowStepRun",
       description: "workflowStepRun",
@@ -232933,6 +233736,12 @@ export default {
     },
     "rowFilter.procedureStep.description": {
       name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.procedureStep.photoCaptures": {
+      name: "photoCaptures",
       required: false,
       in: "query",
       type: "string"
@@ -241958,6 +242767,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.jobOperationStep.photoCaptures": {
+      name: "photoCaptures",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.purchasingRfqToSupplierQuote": {
       name: "purchasingRfqToSupplierQuote",
       description: "purchasingRfqToSupplierQuote",
@@ -242200,6 +243015,12 @@ export default {
     },
     "rowFilter.assemblyInstructionStep.orientation": {
       name: "orientation",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.assemblyInstructionStep.photoCaptures": {
+      name: "photoCaptures",
       required: false,
       in: "query",
       type: "string"
@@ -256309,6 +257130,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.methodOperationStep.photoCaptures": {
+      name: "photoCaptures",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.enforcementRule": {
       name: "enforcementRule",
       description: "enforcementRule",
@@ -269375,6 +270202,129 @@ export default {
     },
     "rowFilter.part.tags": {
       name: "tags",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.paymentRequest": {
+      name: "paymentRequest",
+      description: "paymentRequest",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/paymentRequest"
+      }
+    },
+    "rowFilter.paymentRequest.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.purchaseInvoiceId": {
+      name: "purchaseInvoiceId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.purchaseOrderId": {
+      name: "purchaseOrderId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.requestNumber": {
+      name: "requestNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.amount": {
+      name: "amount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.currencyCode": {
+      name: "currencyCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.dueDate": {
+      name: "dueDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.description": {
+      name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.documentPath": {
+      name: "documentPath",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.isAutomatic": {
+      name: "isAutomatic",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.paymentId": {
+      name: "paymentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.idempotencyKey": {
+      name: "idempotencyKey",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.customFields": {
+      name: "customFields",
       required: false,
       in: "query",
       type: "string"

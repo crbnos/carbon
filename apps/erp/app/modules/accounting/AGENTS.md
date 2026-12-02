@@ -26,12 +26,12 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 
 ## Where to start reading
 
-- Which account a posting uses, and the stand-in: `resolveDefaultAccount`.
-- The one-way enable, step by step: `activateAccounting`.
-- What a run claims and posts: `proposeRevenueRecognitionRun`, `postRevenueRecognitionRun`.
-- Period close and its snapshot: `closeAccountingPeriod`.
-- The tax a written line takes: `decideWrittenLineTax`.
-- Every inventory to asset move: `postAssetTransfer`.
+- Which account a posting uses, and the stand-in: `resolveDefaultAccount` (`packages/database/src/journal-posting-status.ts`).
+- The one-way enable, step by step: `activateAccounting` (`accounting.service.ts`).
+- What a run claims and posts: `proposeRevenueRecognitionRun` (`accounting.service.ts`), `postRevenueRecognitionRun` (`accounting.server.ts`).
+- Period close and its snapshot: `closeAccountingPeriod` (`accounting.service.ts`).
+- The tax a written line takes: `decideWrittenLineTax` (`accounting.utils.ts`).
+- Every inventory to asset move: `postAssetTransfer` (`accounting.service.ts`).
 - Loading open AR/AP before accounting setup (a past `postingDate`), and the date a void reverses on: `backdatedPostingDate`, `voidPostingDate` in `shared.service.ts`; rules in `tests/integration/accounting/backdated-posting-date.test.ts`.
 
 ## Domain terms

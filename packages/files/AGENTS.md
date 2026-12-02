@@ -24,11 +24,11 @@ cd packages/files && pnpm exec vitest list
 ## Where to start reading
 
 - Every read and write of a company's files: `storage`.
-- May this key be used: `isUnsafeStoragePath`.
-- Any picked file on its way to storage: `MediaUploader`.
-- One image through the codecs: `processImage`.
-- Serving stored bytes: `getContentType`, `fileResponseHeaders`.
-- Rich text to and from text: `TiptapText`.
+- May this key be used: `isUnsafeStoragePath` (`packages/files/src/storage.ts`).
+- Any picked file on its way to storage: `MediaUploader` (`packages/files/src/media/uploader.ts`).
+- One image through the codecs: `processImage` (`packages/files/src/media/image-pipeline.ts`).
+- Serving stored bytes: `getContentType`, `fileResponseHeaders` (`packages/files/src/media/media.ts`).
+- Rich text to and from text: `TiptapText` (`packages/files/src/markdown/markdown.ts`).
 
 ## Domain terms
 

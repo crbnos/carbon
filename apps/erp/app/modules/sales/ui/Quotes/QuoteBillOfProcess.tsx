@@ -98,6 +98,7 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
@@ -856,6 +857,7 @@ function AttributesForm({
     }
   });
   const sortOrderFetcher = useFetcher<{ success: boolean }>();
+  const { company } = useUser();
   const [type, setType] = useState<OperationStep["type"]>("Task");
   const [numericControls, setNumericControls] = useState<string[]>([]);
 
@@ -1066,6 +1068,14 @@ function AttributesForm({
                 isRequired
               />
             )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={null}
+                companyId={company.id}
+                isDisabled={isDisabled}
+              />
+            )}
 
             <AddStepActions
               onCancel={onCancelAddStep}
@@ -1182,6 +1192,7 @@ function AttributesListItem({
       }
     }
   });
+  const { company } = useUser();
 
   const [type, setType] = useState<OperationStep["type"]>(attribute.type);
 
@@ -1223,8 +1234,6 @@ function AttributesListItem({
           resetAfterSubmit
           onSubmit={() => {
             disclosure.onClose();
-            setType("Task");
-            setDescription({});
           }}
           defaultValues={{
             ...attribute,
@@ -1318,6 +1327,14 @@ function AttributesListItem({
                 name="listValues"
                 label={t`List Options`}
                 isRequired
+              />
+            )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={attribute.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
               />
             )}
             <HStack className="w-full justify-end" spacing={2}>

@@ -21,7 +21,7 @@ This folder has no tests of its own. Two neighbours test what it writes:
 ## Where to start reading
 
 - Recording a payment: `recordStripeConnectPayment` in `packages/ee/src/stripe-connect/payment.server.ts`.
-- Reversing one: `voidStripeConnectPayment`.
+- Reversing one: `voidStripeConnectPayment` (`payment.server.ts`).
 - The webhook that calls both: `apps/erp/app/routes/api+/webhook.stripe-connect.ts`.
 - The sweep for missed webhooks: `packages/jobs/src/inngest/functions/integrations/stripe-connect-pull-sweep.ts`.
 

@@ -725,7 +725,13 @@ export const PROCEDURES: ProcedureSpec[] = [
             type: "Inspection",
             instruction:
               "Inspect harness dress points, cover seams and gearbox output seals for heat or vibration damage. Photograph any finding.",
-            required: false
+            required: false,
+            // Optional: the seeded records of finished jobs carry no photos.
+            photoCaptures: [
+              { label: "Harness dress points", required: false },
+              { label: "Cover seams", required: false },
+              { label: "Gearbox output seal", required: false }
+            ]
           }
         ]
       }

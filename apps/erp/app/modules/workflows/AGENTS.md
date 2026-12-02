@@ -27,12 +27,12 @@ cd apps/erp && pnpm exec vitest list app/modules/workflows
 
 ## Where to start reading
 
-- Publish and unpublish: `publishWorkflowVersion`, `unpublishWorkflow`.
-- What makes a workflow able to fire: `syncWorkflowTriggers`.
-- The published-version lock: `checkWorkflowVersionLock`.
+- Publish and unpublish: `publishWorkflowVersion`, `unpublishWorkflow` (`workflows.service.ts`).
+- What makes a workflow able to fire: `syncWorkflowTriggers` (`packages/ee/src/workflows/sync.ts`).
+- The published-version lock: `checkWorkflowVersionLock` (`workflows.service.ts`).
 - The builder's state and its two read-only reasons: `canChangeDefinition` and `canMoveNodes` in `apps/erp/app/modules/workflows/ui/Builder/store.ts`.
-- Which control a value renders in: `pickControl`.
-- What a step can read from the steps before it: `availableVariables`.
+- Which control a value renders in: `pickControl` (`apps/erp/app/modules/workflows/ui/Builder/fields/control.ts`).
+- What a step can read from the steps before it: `availableVariables` (`packages/ee/src/workflows/definition/variables.ts`).
 
 ## Domain terms
 

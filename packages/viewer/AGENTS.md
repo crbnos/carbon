@@ -25,11 +25,11 @@ cd packages/viewer && pnpm exec vitest list
 ## Where to start reading
 
 - The contract with the geometry service: `packages/viewer/src/types.ts`.
-- A plan becomes steps: `buildAssemblyStepGroups`.
-- One step's animation: `buildStepClip`, timed by `stepClipTiming`.
-- Which units fly, glide or ride a step: `buildCarryPlans`.
-- What a component looks like at a step: `visualForComponent`.
-- The camera for a step: `frameStepPose`.
+- A plan becomes steps: `buildAssemblyStepGroups` (`packages/viewer/src/plan.ts`).
+- One step's animation: `buildStepClip` (`packages/viewer/src/clip.ts`), timed by `stepClipTiming` (`packages/viewer/src/timing.ts`).
+- Which units fly, glide or ride a step: `buildCarryPlans` (`packages/viewer/src/subassembly.ts`).
+- What a component looks like at a step: `visualForComponent` (`packages/viewer/src/visibility.ts`).
+- The camera for a step: `frameStepPose` (`packages/viewer/src/camera.ts`).
 
 ## Domain terms
 

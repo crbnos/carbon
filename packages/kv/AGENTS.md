@@ -20,9 +20,9 @@ No test in `tests/integration/` covers this package. Tests there use `redis` to 
 
 - Why a command never throws: `withResilience` in `src/resilient.ts`.
 - Rate limits: `Ratelimit` and its three algorithms.
-- Locking an account after failed sign-ins: `AccountLockout`.
+- Locking an account after failed sign-ins: `AccountLockout` (`packages/kv/src/lockout/lockout.ts`).
 - One worker at a time: `withLease` in `src/lease.ts`.
-- The flags store: `redisFlagsStore`.
+- The flags store: `redisFlagsStore` (`packages/kv/src/flags-store.ts`).
 
 ## Domain terms
 

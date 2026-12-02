@@ -27,11 +27,11 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 
 ## Where to start reading
 
-- Open an issue: `createIssue`. Close it and post its dispositions: `completeIssue`, which calls `closeIssue`.
+- Open an issue: `createIssue` (`quality.server.ts`). Close it and post its dispositions: `completeIssue` (`quality.server.ts`), which calls `closeIssue` (`quality.service.ts`).
 - Decide a receipt or manual lot: `acceptInspection`, `rejectInspection`, `partialInspection`. The engine under them: `dispositionInspection` in `packages/database/src/quality.ts`.
-- Save an inspection plan: `saveInspectionDocument`. Its versions: `createInspectionDocumentVersion`, `activateInspectionDocumentVersion`.
-- Save a calibration record and its gauge together: `saveGaugeCalibrationRecord`.
-- The lock every disposition writer takes first: `lockIssueDispositions`.
+- Save an inspection plan: `saveInspectionDocument`. Its versions: `createInspectionDocumentVersion`, `activateInspectionDocumentVersion` (`quality.server.ts`).
+- Save a calibration record and its gauge together: `saveGaugeCalibrationRecord` (`quality.service.ts`).
+- The lock every disposition writer takes first: `lockIssueDispositions` (`packages/database/src/quality.ts`).
 
 ## Domain terms
 

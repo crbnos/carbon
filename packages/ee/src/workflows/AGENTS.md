@@ -23,10 +23,10 @@ cd e2e && pnpm exec vitest list database/workflows
 ## Where to start reading
 
 - The definition schema: `packages/ee/src/workflows/definition/schema.ts`.
-- A stored row to a typed definition: `readWorkflowVersion`.
-- May this workflow be activated: `validateDefinition`. An empty list means yes.
+- A stored row to a typed definition: `readWorkflowVersion` (`packages/ee/src/workflows/definition/normalize.ts`).
+- May this workflow be activated: `validateDefinition`. An empty list means yes (`packages/ee/src/workflows/definition/validate.ts`).
 - What a node type declares about itself: `NODE_KINDS`.
-- The catalogs: `createWorkflowCatalog`, built by `buildCatalog` from the hand-written files in `packages/ee/src/workflows/catalog/`.
+- The catalogs: `createWorkflowCatalog` (`packages/ee/src/workflows/catalog/catalog.ts`), built by `buildCatalog` (`packages/ee/src/workflows/catalog/build.ts`) from the hand-written files in `packages/ee/src/workflows/catalog/`.
 - The engine's pure half: `EXECUTORS` in `packages/ee/src/workflows/runtime/executors.ts`. The half that runs is in `packages/jobs/src/workflows/`.
 
 ## Domain terms

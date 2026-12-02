@@ -28,12 +28,12 @@ cd apps/erp && pnpm exec vitest list app/modules/resources
 
 ## Where to start reading
 
-- Hard deletes and their reference lists: `deleteWorkCenter`, `deleteProcess`.
-- A process and the ability that gates it: `ensureProcessAbility`.
-- Every training completion, quiz or manager: `recordTrainingCompletion`.
-- A dispatch's status and the labor it posts: `setMaintenanceDispatchStatus`.
-- Spare parts and their stock: `issueMaintenancePart`.
-- A location save and the re-plan it triggers: `updateLocation`.
+- Hard deletes and their reference lists: `deleteWorkCenter`, `deleteProcess` (`resources.server.ts`).
+- A process and the ability that gates it: `ensureProcessAbility` (`resources.service.ts`).
+- Every training completion, quiz or manager: `recordTrainingCompletion` (`resources.service.ts`).
+- A dispatch's status and the labor it posts: `setMaintenanceDispatchStatus` (`resources.server.ts`).
+- Spare parts and their stock: `issueMaintenancePart` (`resources.server.ts`).
+- A location save and the re-plan it triggers: `updateLocation` (`resources.server.ts`).
 
 ## Domain terms
 

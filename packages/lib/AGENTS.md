@@ -22,9 +22,9 @@ cd packages/lib && pnpm exec vitest list
 
 - Dispatching a job: `trigger` in `src/trigger.ts`; the payload of every event: `Events` in `src/events.ts`.
 - Timer Start and End: `startOperationTimer`, `endOperationTimer` in `src/production/timer.ts`; what the floor allows: `floorRule` in `src/production/floor.ts`.
-- One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument`.
+- One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
-- A business moment for workflows: `raiseMoment`.
+- A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).
 
 ## Domain terms
 

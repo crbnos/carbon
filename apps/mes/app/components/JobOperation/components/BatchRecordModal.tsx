@@ -6,6 +6,8 @@ import { useCarbon } from "@carbon/auth";
 import { storage } from "@carbon/files";
 import { useAction } from "@carbon/query";
 import {
+  Alert,
+  AlertTitle,
   Button,
   Checkbox,
   cn,
@@ -20,11 +22,12 @@ import {
   toastError
 } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
+import { parsePhotoCaptures } from "@carbon/utils/photo-captures";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useState } from "react";
-import { LuCircleCheck, LuFile } from "react-icons/lu";
+import { LuCircleCheck, LuFile, LuTriangleAlert } from "react-icons/lu";
 import { useUser } from "#/hooks";
 import type { BatchStep } from "#/services/operations.service";
 import { usePeople } from "#/stores";
@@ -130,6 +133,10 @@ function BatchRecordBody({
   });
   const kind = kindOf(step.type);
   const ticked = kind === "tick" || kind === "file";
+  // The batch view takes a single photo; named photos are taken in each job.
+  const photosPerJob =
+    step.type === "Inspection" &&
+    parsePhotoCaptures(step.photoCaptures).items.length > 0;
 
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(members.map((m) => [m.stepId, initialValue(kind, m)]))
@@ -323,6 +330,14 @@ function BatchRecordBody({
         </ModalDescription>
       </ModalHeader>
       <ModalBody>
+        {photosPerJob && (
+          <Alert variant="warning" className="mb-4">
+            <LuTriangleAlert />
+            <AlertTitle>
+              <Trans>Record this step from each job</Trans>
+            </AlertTitle>
+          </Alert>
+        )}
         {kind === "file" && (
           <div className="mb-4 flex flex-col gap-3">
             {file ? (
@@ -428,7 +443,10 @@ function BatchRecordBody({
           rightIcon={<LuCircleCheck />}
           isLoading={busy}
           isDisabled={
-            busy || changed.length === 0 || (kind === "file" && !file)
+            photosPerJob ||
+            busy ||
+            changed.length === 0 ||
+            (kind === "file" && !file)
           }
           onClick={submit}
         >

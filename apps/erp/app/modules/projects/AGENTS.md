@@ -31,12 +31,12 @@ cd apps/erp && pnpm exec vitest list app/modules/projects
 
 ## Where to start reading
 
-- Which account a charge posts to: `resolveProjectPostingAccount`.
-- May this charge number take a charge: `assertChargeable` at posting, `chargeNumberError` when a document is saved.
-- Every ledger row and its billable item: `insertProjectLedgerRows`.
-- Time: `saveTimesheetEntry`, `postTimesheet`, `createTimesheetCorrection`.
-- Project stock moves: `postProjectStockTransfer`.
-- Close and its WIP relief: `closeProject`.
+- Which account a charge posts to: `resolveProjectPostingAccount` (`project-posting.ts`).
+- May this charge number take a charge: `assertChargeable` (`project-posting.ts`) at posting, `chargeNumberError` (`projects.service.ts`) when a document is saved.
+- Every ledger row and its billable item: `insertProjectLedgerRows` (`project-posting.ts`).
+- Time: `saveTimesheetEntry`, `postTimesheet`, `createTimesheetCorrection` (`projects.server.ts`).
+- Project stock moves: `postProjectStockTransfer` (`projects.server.ts`).
+- Close and its WIP relief: `closeProject` (`projects.service.ts`).
 
 ## Domain terms
 

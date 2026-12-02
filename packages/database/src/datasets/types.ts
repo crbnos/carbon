@@ -33,6 +33,8 @@ export type ProcedureStepSpec = {
   maxValue?: number;
   listValues?: string[];
   fileTypes?: string[];
+  /** An Inspection step's named photos, in the order the operator takes them. */
+  photoCaptures?: { label: string; required: boolean }[];
 };
 
 export type ProcedureSpec = {

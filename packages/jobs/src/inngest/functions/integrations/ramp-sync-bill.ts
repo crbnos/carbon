@@ -3,6 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { posting } from "@carbon/api/postings.server";
+import {
+  findPaymentRequests,
+  PAYMENT_REQUEST_ID_PREFIX,
+  type PaymentRequestRow
+} from "@carbon/database/payment-requests";
 import { round } from "@carbon/database/precision";
 import {
   codeSelections,
@@ -20,9 +25,13 @@ import {
 } from "./ramp-sync-bill-stage";
 import { recordRampFamilyError } from "./ramp-sync-observability";
 import {
+  finishedRampBillPayment,
+  loadRampBillPaymentPageState,
+  type RampBillPaymentDependencies,
   type RampCardPaymentAccount,
   rampBillPaymentRoute,
-  syncRampBillPayment
+  syncRampBillPayment,
+  syncRampRequestPayment
 } from "./ramp-sync-payment";
 import {
   isRampEntityInScope,
@@ -36,6 +45,7 @@ import {
   getRampExchangeRate,
   invoiceDeepLinkUrl,
   normalizeVerifiedMinorAmount,
+  purchaseOrderDeepLinkUrl,
   type RampSyncContext,
   recordRampSyncFailures,
   resolveRampSyncOperations,
@@ -313,6 +323,19 @@ async function attachBillDocuments(
 }
 
 /**
+ * The payment requests a page of Ramp bills was made from, by `remote_id`, in
+ * one query. A page is at most Ramp's page size, so the id list is bounded.
+ */
+function findBillPaymentRequests(ctx: RampSyncContext, bills: RampBill[]) {
+  const ids = bills.flatMap((bill) =>
+    bill.remote_id?.startsWith(PAYMENT_REQUEST_ID_PREFIX)
+      ? [bill.remote_id]
+      : []
+  );
+  return findPaymentRequests(ctx.db, ctx.companyId, ids);
+}
+
+/**
  * Sync one Ramp bill into Carbon as a posted purchase invoice. Returns `ok` when
  * a new invoice was created + posted, `skip` when an existing invoice was linked
  * (Carbon-born / duplicate — nothing created), or `fail`.
@@ -320,14 +343,28 @@ async function attachBillDocuments(
 async function syncBill(
   ctx: RampSyncContext,
   ramp: RampClient,
-  bill: RampBill
+  bill: RampBill,
+  request: PaymentRequestRow | undefined
 ): Promise<{ ok: SyncItem } | { skip: SyncItem } | { fail: FailItem }> {
   try {
     const vendorCredits = bill.applied_vendor_credits;
     if (Array.isArray(vendorCredits) && vendorCredits.length > 0) {
       throw new Error(
-        "Bill applies vendor credits — vendor credits not supported yet"
+        "Bill applies vendor credits, which Carbon does not sync. Add payment requests in Carbon instead."
       );
+    }
+    // A bill Carbon made from a payment request: its invoice (or order)
+    // already holds the amount. Confirm it and create nothing.
+    if (request) {
+      return {
+        skip: {
+          id: bill.id,
+          referenceId: request.id,
+          deepLinkUrl: request.purchaseInvoiceId
+            ? invoiceDeepLinkUrl(request.purchaseInvoiceId)
+            : purchaseOrderDeepLinkUrl(request.purchaseOrderId!)
+        }
+      };
     }
     const vendor = extractRampVendor(bill);
     if (!vendor.name)
@@ -481,9 +518,17 @@ export async function syncRampBills(
       sync_ready: true,
       sync_status: "NOT_SYNCED"
     })) {
-      for (const bill of page as RampBill[]) {
-        if (!isRampEntityInScope(entityId, bill.entity_id)) continue;
-        const outcome = await syncBill(ctx, ramp, bill);
+      const bills = (page as RampBill[]).filter((bill) =>
+        isRampEntityInScope(entityId, bill.entity_id)
+      );
+      const requests = await findBillPaymentRequests(ctx, bills);
+      for (const bill of bills) {
+        const outcome = await syncBill(
+          ctx,
+          ramp,
+          bill,
+          bill.remote_id ? requests.get(bill.remote_id) : undefined
+        );
         if ("ok" in outcome) {
           successful.push(outcome.ok);
         } else if ("skip" in outcome) {
@@ -592,6 +637,21 @@ export async function syncRampBillPayments(
   const failed: FailItem[] = [];
   let reconfirmed = 0;
   const unconfigured = new Set<"bank" | "card">();
+  const requestWarnings: FailItem[] = [];
+  const baseDeps: Omit<RampBillPaymentDependencies, "getMappedInvoiceId"> = {
+    companyId: ctx.companyId,
+    baseCurrency: ctx.baseCurrency,
+    statementBankAccountId: metadata.statementBankAccountId ?? null,
+    card,
+    db: ctx.db,
+    client: ctx.client,
+    normalizeAmount: (value: unknown, currencyCode: string, label: string) =>
+      normalizeVerifiedMinorAmount(ctx, value, currencyCode, label),
+    getExchangeRate: (currencyCode: string) =>
+      getRampExchangeRate(ctx, currencyCode),
+    invoiceDeepLinkUrl,
+    purchaseOrderDeepLinkUrl
+  };
 
   try {
     for await (const page of ramp.listBills({
@@ -599,8 +659,28 @@ export async function syncRampBillPayments(
       // TODO(task-1): confirm the BILL_SYNCED sync_status string.
       sync_status: "BILL_SYNCED"
     })) {
-      for (const bill of page as RampBill[]) {
-        if (!isRampEntityInScope(entityId, bill.entity_id)) continue;
+      const bills = (page as RampBill[]).filter((bill) =>
+        isRampEntityInScope(entityId, bill.entity_id)
+      );
+      const paid = bills.filter(
+        (bill) => bill.status === BILL_PAID_STATUS && bill.payment
+      );
+      const [requests, pageState] = await Promise.all([
+        findBillPaymentRequests(ctx, paid),
+        loadRampBillPaymentPageState(ctx.db, ctx.companyId, {
+          billIds: paid.map((bill) => bill.id),
+          paymentIds: paid.flatMap((bill) =>
+            bill.payment?.id ? [bill.payment.id] : []
+          )
+        })
+      ]);
+      // The page's bills were all looked up above, so a miss means unmapped.
+      const deps: RampBillPaymentDependencies = {
+        ...baseDeps,
+        getMappedInvoiceId: async (billRemoteId) =>
+          pageState.invoiceIds.get(billRemoteId) ?? null
+      };
+      for (const bill of bills) {
         if (rampBillPaymentRoute(bill.payment?.payment_method) === "card") {
           for (const id of bill.payment?.details?.transaction_ids ?? []) {
             cardTransactionIds.add(id);
@@ -621,25 +701,30 @@ export async function syncRampBillPayments(
           continue;
         }
 
-        const outcome = await syncRampBillPayment(
-          {
-            companyId: ctx.companyId,
-            baseCurrency: ctx.baseCurrency,
-            statementBankAccountId: metadata.statementBankAccountId ?? null,
-            card,
-            db: ctx.db,
-            client: ctx.client,
-            getMappedInvoiceId: (billRemoteId) =>
-              ctx.mapping.getEntityId("ramp", billRemoteId, "bill"),
-            normalizeAmount: (value, currencyCode, label) =>
-              normalizeVerifiedMinorAmount(ctx, value, currencyCode, label),
-            getExchangeRate: (currencyCode) =>
-              getRampExchangeRate(ctx, currencyCode),
-            invoiceDeepLinkUrl
-          },
-          bill,
-          payment
-        );
+        // A bill made from a payment request pays that request; bills
+        // pushed before requests existed keep their invoice mapping.
+        const request = bill.remote_id
+          ? requests.get(bill.remote_id)
+          : undefined;
+        // Already in Carbon: confirm again without staging or posting.
+        const finished = finishedRampBillPayment(deps, {
+          paymentRampId: payment.id,
+          postedPaymentId: payment.id
+            ? pageState.postedPaymentIds.get(payment.id)
+            : undefined,
+          invoiceId: pageState.invoiceIds.get(bill.id),
+          request
+        });
+        if (finished) {
+          successful.push(finished);
+          reconfirmed += 1;
+          continue;
+        }
+        const outcome = request
+          ? await syncRampRequestPayment(deps, bill, payment, request)
+          : await syncRampBillPayment(deps, bill, payment);
+        const warning = (outcome as { warning?: FailItem }).warning;
+        if (warning) requestWarnings.push(warning);
         if ("ok" in outcome) {
           successful.push(outcome.ok);
         } else if ("skip" in outcome) {
@@ -693,6 +778,12 @@ export async function syncRampBillPayments(
     entityType: "billPayment",
     direction: "pull-from-accounting",
     failures: failed
+  });
+  // Ramp paid a different amount than a request asked for.
+  await recordRampSyncFailures(ctx, {
+    entityType: "paymentRequest",
+    direction: "pull-from-accounting",
+    failures: requestWarnings
   });
   await resolveRampSyncOperations(ctx, {
     entityType: "billPayment",

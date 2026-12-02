@@ -23,11 +23,11 @@ cd packages/query && pnpm exec vitest list
 ## Where to start reading
 
 - Caching a loader: `cachedClientLoader` in `src/cache.ts`.
-- Reading an `api+` URL in a component: `useLoaderQuery`; from an event handler: `cachedApiQuery`.
-- What a mutation invalidates: `createInvalidationMiddleware`.
+- Reading an `api+` URL in a component: `useLoaderQuery` (`packages/query/src/useLoaderQuery.ts`); from an event handler: `cachedApiQuery` (`packages/query/src/cache.ts`).
+- What a mutation invalidates: `createInvalidationMiddleware` (`packages/query/src/invalidation.ts`).
 - A route's tables: `RouteRealtime` in `src/useRealtime.tsx`.
 - Whole lists kept current: `planSync` in `src/liveList.ts`, then `useLiveList`.
-- A mutation with callbacks and the error toast: `useAction`, `toastServiceError`.
+- A mutation with callbacks and the error toast: `useAction` (`packages/query/src/useAction.ts`), `toastServiceError` (`packages/query/src/toastServiceError.ts`).
 
 ## Domain terms
 

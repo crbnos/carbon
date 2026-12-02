@@ -24,6 +24,7 @@ export const PAGES = [
       "jobOperationParameter",
       "jobOperationStep",
       "jobOperationStepRecord",
+      "jobOperationStepRecordFile",
       "jobOperationStepSlide",
       "jobOperationTool",
       "jobOperationToolStep",

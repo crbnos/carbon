@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The purchase orders and invoices Ramp's hourly sweep looks at, through
-// PostgREST as the service role.
+// The purchase orders Ramp's hourly sweep looks at, through PostgREST as the
+// service role. Invoices are not swept: they reach Ramp through their payment
+// requests, selected by status in the ramp-payment-requests step.
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -84,7 +85,7 @@ async function documents(company: Company) {
   });
 }
 
-test("finds our released orders and posted invoices of the last week, and nothing of another's", async ({
+test("finds our released orders of the last week, never invoices, and nothing of another's", async ({
   client,
   company,
   otherCompany
@@ -108,9 +109,7 @@ test("finds our released orders and posted invoices of the last week, and nothin
 
   expect(await sweep()).toEqual([
     ["purchaseOrder", "po-closed"],
-    ["purchaseOrder", "po-released"],
-    ["bill", "pi-open"],
-    ["bill", "pi-paid"]
+    ["purchaseOrder", "po-released"]
   ]);
   // The company's own start of the sync narrows the week.
   expect(await sweep("2026-09-25")).toEqual([]);

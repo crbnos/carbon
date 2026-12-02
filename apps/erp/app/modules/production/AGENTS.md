@@ -32,11 +32,11 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 
 ## Where to start reading
 
-- Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs`.
-- Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory`.
-- Copying an item's method onto a job (Get Method): `getMethod`.
-- A batch run from timers to GL: `completeBatch`.
-- Planning's Apply and Order: `applyPlanningActions`, `settleNewSupplyPlanningActions`.
+- Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
+- Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory` (`production.server.ts`).
+- Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
+- A batch run from timers to GL: `completeBatch` (`production.service.ts`).
+- Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
 
 ## Domain terms

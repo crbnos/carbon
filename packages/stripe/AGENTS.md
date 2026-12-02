@@ -30,7 +30,7 @@ Write a title as the rule ("sends the net unit price unrounded"), never as the m
 - Sending a posted sales invoice: `sendPostedSalesInvoiceViaStripe` (`src/send-sales-invoice.server.ts`).
 - What a Carbon invoice is worth to Stripe: the header of `src/connect-invoice.ts`, then `toStripeInvoiceLines`.
 - The Stripe calls of a send: `createAndSendConnectInvoice` (`src/connect.server.ts`).
-- Connect customers: `upsertConnectCustomer`, `findConnectCustomersByEmail`.
+- Connect customers: `upsertConnectCustomer`, `findConnectCustomersByEmail` (`packages/stripe/src/connect.server.ts`).
 
 ## Domain terms
 
