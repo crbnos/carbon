@@ -179,6 +179,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # To see whether Build images is building this commit.
+      actions: read
     strategy:
       matrix:
         app: [erp, mes]
@@ -215,15 +217,28 @@ jobs:
         run: .trusted/.github/scripts/build-images.sh ${{ matrix.app }}
         env:
           REGISTRY: ${{ steps.registry.outputs.name }}
-      # Main built these files already: its image is the one to test.
+      # Main built these files already: its image is the one to test. While
+      # Build images is still building this commit (a run started right after
+      # a merge), its image is waited for, and not built a second time here.
       - id: published
         env:
           SRC: ${{ steps.plan.outputs.src }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           image="$PUBLISHED/carbon/${{ matrix.app }}:$SRC"
-          if [ -n "$PUBLISHED" ] && docker buildx imagetools inspect "$image" > /dev/null 2>&1; then
-            echo "image=$image" >> "$GITHUB_OUTPUT"
-          fi
+          published() { [ -n "$PUBLISHED" ] && docker buildx imagetools inspect "$image" > /dev/null 2>&1; }
+          building() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-images.yml/runs?head_sha=$SHA&per_page=10" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2> /dev/null | grep -qx '[1-9][0-9]*'
+          }
+          # At most 15 minutes: Build images takes about 5 for an app.
+          for try in $(seq 1 60); do
+            published && break
+            building || break
+            [ "$try" = 1 ] && echo "Build images is building $SHA: waiting for $image"
+            sleep 15
+          done
+          if published; then echo "image=$image" >> "$GITHUB_OUTPUT"; fi
       - if: steps.published.outputs.image == '' && steps.plan.outputs.action == 'retag'
         run: docker buildx imagetools create --tag "$IMAGE:$SHA" --tag "$IMAGE:$SRC" "$IMAGE:$FROM"
         env:
@@ -309,10 +324,19 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.sha }}
           persist-credentials: false
-          # The base's branch and the merge base, for --changed-since; no
-          # file contents but the commit's.
-          fetch-depth: 0
-          filter: blob:none
+      # For --changed-since: the commit's history and the base branch's, with
+      # no file contents and no other branch (the repository has over 1,600
+      # refs). A run of every test, or of named folders, needs neither.
+      - name: Fetch the base branch's history
+        if: needs.start.outputs.since != ''
+        env:
+          SINCE: ${{ needs.start.outputs.since }}
+          TOKEN: ${{ github.token }}
+        run: |
+          base="${SINCE#origin/}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
+            --filter=blob:none --unshallow origin "+refs/heads/$base:refs/remotes/origin/$base"
       # The migrated database's snapshot image, as main's runs saved it for these
       # migrations: loading it takes seconds, building it about a minute. Only
       # main saves it (database-tests.yml), so a pull request's code never

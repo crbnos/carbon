@@ -33,6 +33,9 @@ export type TestOptions = {
   unit: boolean;
   integration: boolean;
   e2e: boolean;
+  /** Run no suite: build the snapshot image if it is missing, and start a
+   *  stack from it. CI saves the image for the runs after it. */
+  snapshot?: boolean;
   /** Keep the broadcast and search-index triggers on (the nightly run). */
   allTriggers: boolean;
   /** Write the database types and swagger from the test stack first. */
@@ -74,7 +77,7 @@ export async function test(options: TestOptions): Promise<void> {
   const chosen = [options.unit, options.integration, options.e2e].filter(
     Boolean
   ).length;
-  const all = chosen === 0;
+  const all = chosen === 0 && !options.snapshot;
   const suites = {
     unit: all || options.unit,
     integration: all || options.integration,
@@ -118,7 +121,17 @@ export async function test(options: TestOptions): Promise<void> {
     if (suites.unit) {
       await suite("unit", () => runInherit("pnpm", ["run", "test"], root));
     }
-    if (suites.integration || suites.e2e) await ensureDockerRunning();
+    if (suites.integration || suites.e2e || options.snapshot) {
+      await ensureDockerRunning();
+    }
+    if (options.snapshot) {
+      await suite("snapshot", async () => {
+        running.stacks.push(
+          await startTestStack({ root, services: "integration", log })
+        );
+        return true;
+      });
+    }
     if (suites.integration) {
       await suite("integration", () =>
         integrationSuite(root, options, running)

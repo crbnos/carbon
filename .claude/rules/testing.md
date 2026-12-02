@@ -79,7 +79,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Mark a test that creates or drops a trigger or policy `ALONE` in `tests/vitest.config.ts`.
 - Put what Postgres alone decides, row-level security above all, in `tests/integration/sql/*.test.sql`. A row it looks up belongs in `tests/integration/sql/setup.sql` or in the test.
 - Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the stack reads) to `forceRerunTriggers` in `tests/vitest.config.ts`.
-- Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack.
+- Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack. The stack's Postgres starts from a snapshot image of the migrated database, built when a migration, the authz rules or `init.sql` change; CI saves it from main (`.github/workflows/test-snapshot.yml`) and `crbn test --snapshot` builds it alone.
 - Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS it needs host networking (Docker Desktop, or OrbStack). Two e2e runs in one checkout share `apps/*/build` and `tests/e2e/.e2e`: run one at a time.
 
 ## Never

@@ -2,12 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "pathe";
+import { join, resolve } from "pathe";
 import { describe, expect, it } from "vitest";
 import {
   appEnv,
+  SNAPSHOT_INPUTS,
   snapshotKey,
   snapshotsToRemove,
   suiteEnv
@@ -62,6 +70,44 @@ describe("snapshotKey", () => {
     expect(snapshotKey(root, { ...images, gotrue: "gotrue:2" })).not.toBe(
       before
     );
+  });
+});
+
+describe("CI's cache of the snapshot image", () => {
+  const root = resolve(import.meta.dirname, "../../../..");
+  const workflows = join(root, ".github/workflows");
+  const keys = readdirSync(workflows).flatMap((file) =>
+    [
+      ...readFileSync(join(workflows, file), "utf8").matchAll(
+        /key: (crbn-test-db-\$\{\{ hashFiles\((.*?)\) \}\})/g
+      )
+    ].map((match) => ({ file, key: match[1], paths: match[2] }))
+  );
+  // A folder is hashed by every file under it. The compose files hold the
+  // tags of the images snapshotKey takes.
+  const hashed = [
+    ...SNAPSHOT_INPUTS.map((input) =>
+      statSync(join(root, input)).isDirectory() ? `${input}/**` : input
+    ),
+    "packages/dev/docker/docker-compose.*.yml"
+  ];
+
+  it("is keyed by what snapshotKey hashes, in every workflow that restores or saves it", () => {
+    expect(new Set(keys.map(({ file }) => file))).toEqual(
+      new Set(["browser-tests.yml", "database-tests.yml", "test-snapshot.yml"])
+    );
+    for (const { file, paths } of keys) {
+      const listed = [...(paths ?? "").matchAll(/'([^']+)'/g)].map(
+        (match) => match[1]
+      );
+      expect(listed.toSorted(), file).toEqual(hashed.toSorted());
+    }
+    expect(new Set(keys.map(({ key }) => key)).size).toBe(1);
+  });
+
+  it("is saved when a push to main changes one of those paths", () => {
+    const saved = readFileSync(join(workflows, "test-snapshot.yml"), "utf8");
+    for (const path of hashed) expect(saved).toContain(`- "${path}"`);
   });
 });
 
