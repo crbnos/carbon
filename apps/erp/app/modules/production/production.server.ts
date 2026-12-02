@@ -965,7 +965,8 @@ export const closeJob = defineServiceFn({
  * the same function, so a refused completion spends no numbers. A
  * paired pack-out job requires the selected `expectedSerials` from the job receipt
  * snapshot and stays open on a partial receipt. An explicit alternate location
- * for a paired receipt also requires the current `expectedReceiptPreview`.
+ * for a paired receipt also requires the snapshot’s `receiptPreview` as
+ * `expectedReceiptPreview`.
  * Once the job finishes, picked material the job did not consume is returned
  * to the warehouse; a failure there leaves the job completed and is returned
  * as `warning`.
@@ -8338,7 +8339,13 @@ export const getTrackedEntitiesByJobId = defineServiceFn({
 });
 
 /**
- * What a job has already received to inventory: its received quantity, the tracked entities its receipts posted, and its Consumed units booked out of stock (issued or shipped), which a completion still receives unless the job already received them
+ * Read a job’s inventory receipts and its current receipt preview.
+ *
+ * @remarks
+ * Returns the quantity and units already received and the issued units still
+ * eligible for receipt. For a paired job, pass the selected `pairedSerials`
+ * and `receiptPreview` to `completeJob` as `expectedSerials` and
+ * `expectedReceiptPreview`.
  *
  * @mcp read
  */

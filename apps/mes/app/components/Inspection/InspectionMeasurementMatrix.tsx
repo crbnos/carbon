@@ -34,6 +34,7 @@ import {
   formatSpecLabel,
   formatToleranceLimits,
   INSPECTION_GRID_LAYOUT_STORAGE_KEY,
+  inspectionSampleEditKey,
   isInspectionGridLayout,
   isMultiCellPaste,
   parseAttributeToken,
@@ -329,11 +330,20 @@ const InspectionMeasurementMatrix = ({
     },
     [sampleIdByColumn, sampleById]
   );
+  const editKeyAt = useCallback(
+    (index: number) =>
+      isSerial ? inspectionSampleEditKey(sampleAt(index), pairings) : undefined,
+    [isSerial, sampleAt, pairings]
+  );
+  const currentEditKeyAt = useRef(editKeyAt);
+  currentEditKeyAt.current = editKeyAt;
   // Cell state is keyed by sample, so it follows the sample, not the position.
   const positionKey = useCallback(
     (sampleIndex: number) =>
-      sampleIdByColumn[sampleIndex] ?? newSampleKey(sampleIndex),
-    [sampleIdByColumn]
+      editKeyAt(sampleIndex) ??
+      sampleIdByColumn[sampleIndex] ??
+      newSampleKey(sampleIndex),
+    [editKeyAt, sampleIdByColumn]
   );
 
   const knownSampleCount = Math.max(
@@ -469,11 +479,22 @@ const InspectionMeasurementMatrix = ({
     ): Promise<MeasurementSaveResult | null> => {
       const formData = new FormData();
       formData.set("inspectionId", inspectionId);
-      const sampleId = sampleIdRef.current[sampleIndex];
+      const sampleId = isSerial
+        ? sampleAt(sampleIndex)?.id
+        : sampleIdRef.current[sampleIndex];
       if (sampleId) {
         formData.set("sampleId", sampleId);
-        const unit = sampleById.get(sampleId)?.trackedEntity;
-        if (unit) formData.set("expectedSerial", unit.readableId ?? "");
+        const sample = sampleById.get(sampleId);
+        if (sample?.trackedEntityId) {
+          formData.set(
+            "expectedSerial",
+            sample.trackedEntity?.readableId ?? ""
+          );
+          formData.set(
+            "expectedPairingId",
+            pairings?.[sample.trackedEntityId] ?? ""
+          );
+        }
       } else formData.set("position", String(sampleIndex));
       formData.set("inspectionFeatureId", characteristic.featureId);
       if (payload.value !== undefined) formData.set("value", payload.value);
@@ -518,7 +539,7 @@ const InspectionMeasurementMatrix = ({
         passed: payload.passed !== undefined ? payload.passed === "true" : null
       };
     },
-    [inspectionId, sampleById, sampleIdRef, t]
+    [inspectionId, isSerial, pairings, sampleAt, sampleById, sampleIdRef, t]
   );
 
   // No-document cell: set the sample's Pass/Fail status directly. Serial
@@ -539,7 +560,9 @@ const InspectionMeasurementMatrix = ({
       formData.set("inspectionId", inspectionId);
       formData.set("status", status);
       formData.set("quiet", "true");
-      const sampleId = sampleIdRef.current[sampleIndex];
+      const sampleId = isSerial
+        ? sampleAt(sampleIndex)?.id
+        : sampleIdRef.current[sampleIndex];
       if (sampleId) formData.set("sampleId", sampleId);
       else formData.set("position", String(sampleIndex));
       const trackedEntityId = sampleId
@@ -547,6 +570,7 @@ const InspectionMeasurementMatrix = ({
         : undefined;
       if (trackedEntityId) {
         formData.set("trackedEntityId", trackedEntityId);
+        formData.set("expectedPairingId", pairings?.[trackedEntityId] ?? "");
         formData.set(
           "expectedSerial",
           sampleById.get(sampleId!)?.trackedEntity?.readableId ?? ""
@@ -581,7 +605,7 @@ const InspectionMeasurementMatrix = ({
         passed: status === "Pending" ? null : status === "Passed"
       };
     },
-    [inspectionId, sampleById, sampleIdRef, t]
+    [inspectionId, isSerial, pairings, sampleAt, sampleById, sampleIdRef, t]
   );
 
   // Saves of one sample run one at a time: the first save of an anonymous
@@ -605,15 +629,19 @@ const InspectionMeasurementMatrix = ({
     ): Promise<MeasurementSaveResult | null> => {
       // A serial position whose sample was deleted takes no reading: the
       // save would make an anonymous sample on a lot of scanned parts.
-      if (isSerial && !sampleIdRef.current[sampleIndex]) {
+      if (isSerial && !sampleAt(sampleIndex)) {
         toast.error(t`This sample was removed`);
         return Promise.resolve(null);
       }
+      const editKey = editKeyAt(sampleIndex);
+      const stillCurrent = () =>
+        currentEditKeyAt.current(sampleIndex) === editKey;
+      if (!stillCurrent()) return Promise.resolve(null);
       const featureId = characteristic.featureId;
       const cellId = `${sampleIndex}:${featureId}`;
       // The cell's state key now: the anonymous key until the sample exists.
       const keyNow = () =>
-        `${sampleIdRef.current[sampleIndex] ?? newSampleKey(sampleIndex)}:${featureId}`;
+        `${editKey ?? sampleIdRef.current[sampleIndex] ?? newSampleKey(sampleIndex)}:${featureId}`;
       const key = keyNow();
       const token = ++requestSeq.current;
       latestRequestByCell.current[cellId] = token;
@@ -640,10 +668,12 @@ const InspectionMeasurementMatrix = ({
 
       const run = async () => {
         try {
+          if (!stillCurrent()) return null;
           const result =
             characteristic.featureId === OVERALL_ROW_ID
               ? await persistOverall(sampleIndex, payload)
               : await persistMeasurement(characteristic, sampleIndex, payload);
+          if (!stillCurrent()) return null;
           const isLatest = latestRequestByCell.current[cellId] === token;
 
           if (!result) {
@@ -669,7 +699,7 @@ const InspectionMeasurementMatrix = ({
           // From here the cell is keyed by the sample the server saved it on.
           // The first save of a new sample moves every pending entry of that
           // position (other characteristics saved meanwhile) to the sample id.
-          const savedKey = `${result.sampleId}:${featureId}`;
+          const savedKey = `${editKey ?? result.sampleId}:${featureId}`;
           const anonymousPrefix = `${newSampleKey(sampleIndex)}:`;
           const adopt = <T,>(prev: Record<string, T>) => {
             let changed = false;
@@ -726,7 +756,7 @@ const InspectionMeasurementMatrix = ({
           }));
           setSampleStatusById((prev) => ({
             ...prev,
-            [result.sampleId]: result.sampleStatus
+            [editKey ?? result.sampleId]: result.sampleStatus
           }));
           onMeasurementSaved(result);
           return result;
@@ -745,6 +775,8 @@ const InspectionMeasurementMatrix = ({
     },
     [
       isSerial,
+      sampleAt,
+      editKeyAt,
       persistMeasurement,
       persistOverall,
       onMeasurementSaved,
@@ -757,18 +789,19 @@ const InspectionMeasurementMatrix = ({
   // inspector's edit included), drop the local copy, unless that cell still
   // has a save in flight.
   useEffect(() => {
-    const positionOf = (sampleId: string) => {
-      for (const [position, id] of Object.entries(sampleIdRef.current)) {
-        if (id === sampleId) return position;
-      }
-      return undefined;
-    };
     const settled = (entry: string) => {
-      if (!measurementIndex.has(entry)) return false;
-      const separator = entry.indexOf(":");
-      const position = positionOf(entry.slice(0, separator));
-      const cellId = `${position}:${entry.slice(separator + 1)}`;
-      return (inFlightByCell.current[cellId] ?? 0) === 0;
+      const separator = entry.lastIndexOf(":");
+      const sampleKey = entry.slice(0, separator);
+      const featureId = entry.slice(separator + 1);
+      const slot = Object.entries(sampleIdRef.current).find(
+        ([position, id]) => (editKeyAt(Number(position)) ?? id) === sampleKey
+      );
+      if (!slot) return isSerial;
+      const [position, id] = slot;
+      return (
+        measurementIndex.has(`${id}:${featureId}`) &&
+        (inFlightByCell.current[`${position}:${featureId}`] ?? 0) === 0
+      );
     };
     const prune = <T,>(prev: Record<string, T>) => {
       const stale = Object.keys(prev).filter(settled);
@@ -782,7 +815,7 @@ const InspectionMeasurementMatrix = ({
     };
     setValueByCell(prune);
     setStatusByCell(prune);
-  }, [measurementIndex, sampleIdRef]);
+  }, [editKeyAt, isSerial, measurementIndex, sampleIdRef]);
 
   const [bulkProgress, setBulkProgress] = useState<{
     done: number;
@@ -1287,7 +1320,8 @@ const InspectionMeasurementMatrix = ({
       );
     }
     const status = cellStatus(sampleIndex, characteristic.featureId);
-    const unitId = sampleAt(sampleIndex)?.trackedEntityId;
+    const sample = sampleAt(sampleIndex);
+    const unitId = sample?.trackedEntityId;
     const canClear =
       unitId &&
       pairings?.[unitId] &&
@@ -1312,6 +1346,7 @@ const InspectionMeasurementMatrix = ({
       >
         {characteristic.isNumeric ? (
           <NumericCell
+            key={editKeyAt(sampleIndex)}
             ariaLabel={cellLabel}
             disabled={isReadOnly}
             status={status}
@@ -1546,7 +1581,7 @@ const InspectionMeasurementMatrix = ({
               {sampleLabels.map((label, sampleIndex) => {
                 const sampleId = sampleIdByColumn[sampleIndex];
                 const status = sampleId
-                  ? (sampleStatusById[sampleId] ??
+                  ? (sampleStatusById[editKeyAt(sampleIndex) ?? sampleId] ??
                     sampleById.get(sampleId)?.status)
                   : undefined;
                 return (

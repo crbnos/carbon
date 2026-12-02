@@ -4,6 +4,7 @@
 
 import {
   dispositionInspection,
+  upsertInspectionMeasurement,
   upsertInspectionSample
 } from "@carbon/database/quality";
 import { receiveProductionPair } from "@e2e/database/fixtures/packout-production";
@@ -15,6 +16,8 @@ import { stockSerials } from "@e2e/database/fixtures/serialized-sale";
 import { type Company, USER } from "@e2e/helpers/company";
 import { handlesOf } from "@e2e/helpers/handles";
 import { expect, test } from "@e2e/helpers/test";
+import { getInspectionOutcomeState } from "@mes/services/quality.server";
+import { getPostableInspectionUnits } from "@mes/utils/inspectionOutcome";
 import { sql } from "kysely";
 import {
   issueMaterial,
@@ -178,6 +181,29 @@ test("a scan binds one exact source to the selected piece of a multi-piece job",
   ]);
 });
 
+async function packoutInspection(f: Company, job: Job, lotSize: number) {
+  return f.db
+    .insertInto("inspection")
+    .values({
+      inspectionId: "INS-PACKOUT",
+      companyId: f.companyId,
+      createdBy: USER,
+      sourceDocument: "Job Operation",
+      sourceDocumentId: job.jobId,
+      sourceDocumentLineId: job.operationId,
+      itemId: job.salesItemId,
+      lotSize,
+      sampleSize: 1,
+      samplingStandard: "ANSI_Z1_4",
+      samplingPlanType: "All",
+      acceptanceNumber: 0,
+      rejectionNumber: 1,
+      status: "In Progress"
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
 test("an inspected component stays fitted and Accept requires a fitted component for every selected output", async ({
   company: f
 }) => {
@@ -191,26 +217,7 @@ test("an inspected component stays fitted and Accept requires a fitted component
     .where("itemId", "=", job.salesItemId)
     .execute();
   const blankId = units.find((unit) => unit.id !== job.unitId)!.id!;
-  const lot = await f.db
-    .insertInto("inspection")
-    .values({
-      inspectionId: "INS-PACKOUT",
-      companyId: f.companyId,
-      createdBy: USER,
-      sourceDocument: "Job Operation",
-      sourceDocumentId: job.jobId,
-      sourceDocumentLineId: job.operationId,
-      itemId: job.salesItemId,
-      lotSize: 2,
-      sampleSize: 1,
-      samplingStandard: "ANSI_Z1_4",
-      samplingPlanType: "All",
-      acceptanceNumber: 0,
-      rejectionNumber: 1,
-      status: "In Progress"
-    })
-    .returning("id")
-    .executeTakeFirstOrThrow();
+  const lot = await packoutInspection(f, job, 2);
   const binding = (outputId: string) =>
     f.db
       .selectFrom("jobUnitPairing")
@@ -220,13 +227,14 @@ test("an inspected component stays fitted and Accept requires a fitted component
       .where("releasedAt", "is", null)
       .executeTakeFirstOrThrow();
   const original = await binding(job.unitId);
-  const record = (status: "Pending" | "Passed", expectedSerial: string) =>
+  const record = (status: "Pending" | "Passed", seen: typeof original) =>
     upsertInspectionSample(f.db, {
       companyId: f.companyId,
       inspectedBy: USER,
       inspectionId: lot.id,
       trackedEntityId: job.unitId,
-      expectedSerial,
+      expectedSerial: seen.serial,
+      expectedPairingId: seen.id,
       status
     });
   const giveBack = () =>
@@ -255,7 +263,7 @@ test("an inspected component stays fitted and Accept requires a fitted component
         pairings
       }
     });
-  const passed = await record("Passed", original.serial);
+  const passed = await record("Passed", original);
   expect(passed.error).toBeNull();
   expect(
     (
@@ -264,6 +272,7 @@ test("an inspected component stays fitted and Accept requires a fitted component
         inspectedBy: USER,
         inspectionId: lot.id,
         sampleId: passed.data!.id,
+        expectedPairingId: original.id,
         expectedSerial: original.serial,
         status: "Passed"
       })
@@ -293,11 +302,11 @@ test("an inspected component stays fitted and Accept requires a fitted component
 
   // Quality clears the result before the exchange. A delayed pass for the
   // returned component cannot pass its replacement.
-  expect((await record("Pending", original.serial)).error).toBeNull();
+  expect((await record("Pending", original)).error).toBeNull();
   expect((await giveBack()).error).toBeNull();
   expect((await issue(f, job, second!.id)).error).toBeNull();
   const replacement = await binding(job.unitId);
-  expect((await record("Passed", original.serial)).error?.message).toContain(
+  expect((await record("Passed", original)).error?.message).toContain(
     "fitted component"
   );
   // Historical data may already contain the exchange. Reopening Complete
@@ -332,7 +341,7 @@ test("an inspected component stays fitted and Accept requires a fitted component
       .where("inspectionSampleId", "=", oldSample.id)
       .execute()
   ).toEqual([]);
-  expect((await record("Passed", replacement.serial)).error).toBeNull();
+  expect((await record("Passed", replacement)).error).toBeNull();
   expect((await issue(f, job, first!.id, blankId)).error).toBeNull();
   const sibling = await binding(blankId);
   expect(
@@ -361,6 +370,171 @@ test("an inspected component stays fitted and Accept requires a fitted component
   expect(returnUnsampled.error?.message).toContain(
     "Quality has recorded an inspection"
   );
+});
+
+test("sample and measurement saves for a returned component cannot pass a replacement with the same label", async ({
+  company: f,
+  client
+}) => {
+  const [first, second] = await stockSerials(f, [40, 22]);
+  const job = await createPairedJob(f, f.assemblyId, 1);
+  const lot = await packoutInspection(f, job, 1);
+  const activePair = () =>
+    f.db
+      .selectFrom("jobUnitPairing")
+      .select(["id", "serial", "sourceId"])
+      .where("companyId", "=", f.companyId)
+      .where("outputId", "=", job.unitId)
+      .where("releasedAt", "is", null)
+      .executeTakeFirstOrThrow();
+  expect((await issue(f, job, first!.id)).error).toBeNull();
+  const original = await activePair();
+  const common = {
+    inspectionId: lot.id,
+    companyId: f.companyId,
+    expectedSerial: original.serial
+  };
+  const sample = await upsertInspectionSample(f.db, {
+    ...common,
+    status: "Pending",
+    inspectedBy: USER,
+    trackedEntityId: job.unitId,
+    expectedPairingId: original.id
+  });
+  expect(sample.error).toBeNull();
+  const sampleId = sample.data!.id;
+  const giveBack = await invokePosting(
+    handlesOf(f.ctx),
+    "issue",
+    {
+      type: "unconsumeTrackedEntities",
+      materialId: job.materialId,
+      parentTrackedEntityId: job.unitId,
+      children: [{ trackedEntityId: first!.id, quantity: 1 }],
+      pairingId: original.id
+    },
+    issueMaterial
+  );
+  expect(giveBack.error).toBeNull();
+  // Correct the source labels while both are loose, then scan a different
+  // component with the same label as the old inspection screen.
+  await f.db
+    .updateTable("trackedEntity")
+    .set({ readableId: "RELABELLED" })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", first!.id)
+    .execute();
+  await f.db
+    .updateTable("trackedEntity")
+    .set({ readableId: original.serial })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", second!.id)
+    .execute();
+  expect((await issue(f, job, second!.id)).error).toBeNull();
+  const replacement = await activePair();
+  expect(replacement).toEqual({
+    id: expect.any(String),
+    sourceId: second!.id,
+    serial: original.serial
+  });
+  expect(replacement.id).not.toBe(original.id);
+
+  const document = await f.db
+    .insertInto("inspectionDocument")
+    .values({
+      companyId: f.companyId,
+      name: "Pack-out checks",
+      partId: job.salesItemId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const feature = await f.db
+    .insertInto("inspectionFeature")
+    .values({
+      companyId: f.companyId,
+      inspectionDocumentId: document.id,
+      label: "1",
+      pageNumber: 1,
+      nominalValue: "10",
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const verdict = (status: "Pending" | "Passed", expectedPairingId?: string) =>
+    upsertInspectionSample(f.db, {
+      ...common,
+      sampleId,
+      expectedPairingId,
+      status,
+      inspectedBy: USER
+    });
+  const measure = (value: string, expectedPairingId?: string) =>
+    upsertInspectionMeasurement(f.db, {
+      ...common,
+      sampleId,
+      expectedPairingId,
+      inspectionFeatureId: feature.id,
+      value,
+      userId: USER
+    });
+  for (const stale of [original.id, undefined]) {
+    expect((await verdict("Passed", stale)).error?.message).toContain(
+      "fitted component"
+    );
+    expect((await measure("10", stale)).error?.message).toContain(
+      "fitted component"
+    );
+  }
+  const completionCandidates = async () => {
+    const { data, message } = await getInspectionOutcomeState(client as never, {
+      inspectionId: lot.id,
+      companyId: f.companyId
+    });
+    if (!data) throw new Error(message);
+    return getPostableInspectionUnits(data, data.inspection);
+  };
+  expect(await completionCandidates()).toEqual([]);
+  const readSample = () =>
+    f.db
+      .selectFrom("inspectionSample")
+      .select(["status", "trackedEntityId"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", sampleId)
+      .executeTakeFirstOrThrow();
+  expect(await readSample()).toEqual({
+    status: "Pending",
+    trackedEntityId: job.unitId
+  });
+  expect(
+    await f.db
+      .selectFrom("inspectionMeasurement")
+      .select("id")
+      .where("inspectionSampleId", "=", sampleId)
+      .execute()
+  ).toEqual([]);
+  expect((await measure("10", replacement.id)).error).toBeNull();
+  expect((await verdict("Passed", replacement.id)).error).toBeNull();
+  expect((await verdict("Pending", original.id)).error?.message).toContain(
+    "fitted component"
+  );
+  expect((await measure("", original.id)).error?.message).toContain(
+    "fitted component"
+  );
+  expect(
+    await f.db
+      .selectFrom("inspectionMeasurement")
+      .select(["status", "value"])
+      .where("inspectionSampleId", "=", sampleId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Passed", value: 10 });
+  expect(await completionCandidates()).toEqual([
+    { trackedEntityId: job.unitId, inspectionSampleId: sampleId }
+  ]);
+  expect(await readSample()).toEqual({
+    status: "Passed",
+    trackedEntityId: job.unitId
+  });
 });
 
 test("giving back a component averages its original issue cost into the remaining stock", async ({

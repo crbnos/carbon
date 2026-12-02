@@ -35329,6 +35329,7 @@ export type Database = {
           jobId: string
           jobMaterialId: string | null
           outputId: string
+          receiptConfirmation: Json | null
           releasedAt: string | null
           serial: string
           sourceId: string
@@ -35344,6 +35345,7 @@ export type Database = {
           jobId: string
           jobMaterialId?: string | null
           outputId: string
+          receiptConfirmation?: Json | null
           releasedAt?: string | null
           serial: string
           sourceId: string
@@ -35359,6 +35361,7 @@ export type Database = {
           jobId?: string
           jobMaterialId?: string | null
           outputId?: string
+          receiptConfirmation?: Json | null
           releasedAt?: string | null
           serial?: string
           sourceId?: string

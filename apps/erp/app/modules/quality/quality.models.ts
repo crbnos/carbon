@@ -502,6 +502,7 @@ export const inspectionValidator = z.object({
 });
 
 export const inspectionSampleValidator = z.object({
+  expectedPairingId: z.string().optional(),
   expectedSerial: z.string().optional(),
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   // Optional: update an existing sample in place (the grid's "Overall result"
@@ -561,6 +562,7 @@ export const itemInspectionDocumentAssignmentValidator = z.object({
 });
 
 export const inspectionMeasurementValidator = z.object({
+  expectedPairingId: z.string().optional(),
   expectedSerial: z.string().optional(),
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   // Absent = create an anonymous sample (non-serial grid columns).

@@ -3573,6 +3573,11 @@ export async function getJobReceiptSnapshot(
     .select([
       "job.quantityReceivedToInventory",
       sql<
+        string | null
+      >`md5(util.job_receipt_preview_state("job".id, "job"."companyId")::text)`.as(
+        "receiptPreview"
+      ),
+      sql<
         string[] | null
       >`CASE WHEN job_requires_serial_pairing("job".id, "job"."companyId")
         THEN ARRAY(

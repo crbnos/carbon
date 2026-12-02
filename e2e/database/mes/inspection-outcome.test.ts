@@ -223,6 +223,7 @@ test("Accept leaves a one-sample lot open until its second, held output is packe
         inspectionId: lot.lotId,
         trackedEntityId: lot.unit(1),
         status: "Passed",
+        expectedPairingId: first.binding.id,
         expectedSerial: "SN-001",
         inspectedBy: USER,
         companyId: company.companyId

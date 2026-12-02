@@ -100,6 +100,7 @@ export type InspectionSampleInput = {
   notes?: string;
   companyId: string;
   inspectedBy: string;
+  expectedPairingId?: string;
   expectedSerial?: string;
 };
 
@@ -111,6 +112,7 @@ function holdsLotEntities(sourceDocument: InspectionSource): boolean {
 }
 
 export type InspectionMeasurementInput = {
+  expectedPairingId?: string;
   expectedSerial?: string;
   inspectionId: string;
   // Absent = create an anonymous sample (non-serial grid columns).
@@ -378,15 +380,17 @@ export async function upsertInspectionSample(
       const trackedEntityId =
         sample.trackedEntityId || existing?.trackedEntityId || null;
       if (trackedEntityId) {
-        if (sample.status !== "Pending" || sample.expectedSerial) {
-          await assertInspectionPairings(
-            trx,
-            sample.companyId,
-            inspection,
-            [trackedEntityId],
-            { expectedSerial: sample.expectedSerial }
-          );
-        }
+        await assertInspectionPairings(
+          trx,
+          sample.companyId,
+          inspection,
+          [trackedEntityId],
+          {
+            expected: { [trackedEntityId]: sample.expectedPairingId ?? "" },
+            expectedSerial: sample.expectedSerial,
+            identifyOnly: sample.status === "Pending"
+          }
+        );
         await assertSampleEntityInLot(
           trx,
           sample.companyId,
@@ -592,16 +596,19 @@ export async function upsertInspectionMeasurement(
         passed
       );
 
-      if (
-        sample.trackedEntityId &&
-        (measurementStatus !== "Pending" || args.expectedSerial)
-      ) {
+      if (sample.trackedEntityId) {
         await assertInspectionPairings(
           trx,
           args.companyId,
           inspection,
           [sample.trackedEntityId],
-          { expectedSerial: args.expectedSerial }
+          {
+            expected: {
+              [sample.trackedEntityId]: args.expectedPairingId ?? ""
+            },
+            expectedSerial: args.expectedSerial,
+            identifyOnly: measurementStatus === "Pending"
+          }
         );
       }
       const existingMeasurement = await trx

@@ -643,6 +643,7 @@ export function InspectionView({
 
       {/* ── MODALS ── */}
       <ScanInspectionSample
+        pairings={pairings}
         open={scannerDisclosure.isOpen}
         inspectionId={inspection.id}
         isSerial={isSerial}

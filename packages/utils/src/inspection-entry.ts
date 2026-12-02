@@ -22,6 +22,26 @@ export const INSPECTION_GRID_LAYOUT_STORAGE_KEY =
 export const INSPECTION_DRAWING_HIDDEN_STORAGE_KEY =
   "carbon:inspection-drawing-hidden";
 
+/** An output keeps its sample and may keep its label when the packed component changes. */
+export function inspectionSampleEditKey(
+  sample:
+    | {
+        id: string;
+        trackedEntityId: string | null;
+        trackedEntity: { readableId: string | null } | null;
+      }
+    | undefined,
+  pairings?: Record<string, string>
+) {
+  if (!sample) return undefined;
+  return JSON.stringify([
+    sample.id,
+    sample.trackedEntityId,
+    sample.trackedEntity?.readableId,
+    sample.trackedEntityId && pairings?.[sample.trackedEntityId]
+  ]);
+}
+
 export function isInspectionGridLayout(
   value: unknown
 ): value is InspectionGridLayout {

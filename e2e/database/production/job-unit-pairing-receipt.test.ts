@@ -22,7 +22,10 @@ import { operationContext } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { completeJob } from "~/modules/production/production.server";
+import {
+  completeJob,
+  getJobReceiptSnapshot as readReceiptSnapshot
+} from "~/modules/production/production.server";
 import {
   getJobReceiptPreview,
   getJobReceiptSnapshot
@@ -249,11 +252,16 @@ test.for(["job", "alternate"] as const)(
       quantity: 1
     });
     const preview = () => getJobReceiptPreview(f.db, job.jobId, f.companyId);
-    const submit = (locationId: string, expectedReceiptPreview?: string) =>
-      completeJob(operationContext(f, client, USER), {
+    const ctx = operationContext(f, client, USER);
+    const submit = (
+      locationId: string,
+      expectedReceiptPreview?: string,
+      expectedSerials = [source!.readableId]
+    ) =>
+      completeJob(ctx, {
         jobId: job.jobId,
         quantityComplete: 1,
-        expectedSerials: [source!.readableId],
+        expectedSerials,
         locationId,
         expectedReceiptPreview
       });
@@ -284,15 +292,154 @@ test.for(["job", "alternate"] as const)(
     ).toMatch(/reopen/i);
     expect((await submit(f.locationId)).error?.message).toMatch(/reopen/i);
     expect(await receipts()).toEqual([]);
+    const snapshot = unwrap(
+      await readReceiptSnapshot(ctx, { jobId: job.jobId })
+    );
+    expect(snapshot?.pairedSerials).toEqual([source!.readableId]);
+    expect(snapshot?.receiptPreview).toBe(refreshed!.receiptPreview);
     const locationId = destination === "job" ? f.otherLocationId : f.locationId;
     expect(
-      (await submit(locationId, refreshed!.receiptPreview)).error
+      (
+        await submit(
+          locationId,
+          snapshot!.receiptPreview!,
+          snapshot!.pairedSerials!
+        )
+      ).error
     ).toBeNull();
     expect(await receipts()).toEqual([
       { trackedEntityId: job.unitId, locationId, quantity: 1 }
     ]);
   }
 );
+
+test("retrying a confirmed partial receipt returns the original result exactly once", async ({
+  company: f,
+  client
+}) => {
+  const [source, other, last] = await stockSerials(f, [40, 22, 15]);
+  const job = await createPairedJob(f, f.assemblyId, 3);
+  const pack = async (unit: { id: string }) => {
+    const output = await f.db
+      .selectFrom("trackedEntity")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", job.salesItemId)
+      .where(sql<boolean>`attributes->>'Job' = ${job.jobId}`)
+      .where("readableId", "is", null)
+      .executeTakeFirstOrThrow();
+    await post(f, {
+      type: "trackedEntitiesToOperation",
+      materialId: job.materialId,
+      jobOperationId: job.operationId,
+      parentTrackedEntityId: output.id!,
+      children: [{ trackedEntityId: unit.id, quantity: 1 }]
+    });
+    await post(f, {
+      type: "jobOperationSerialComplete",
+      jobOperationId: job.operationId,
+      trackedEntityId: output.id!,
+      quantity: 1
+    });
+  };
+  await pack(source!);
+  await pack(other!);
+  const ctx = operationContext(f, client, USER);
+  const snapshot = async () =>
+    unwrap(await readReceiptSnapshot(ctx, { jobId: job.jobId }))!;
+  const preview = await snapshot();
+  const receipt = {
+    jobId: job.jobId,
+    quantityComplete: 1,
+    locationId: f.locationId,
+    expectedSerials: [source!.readableId],
+    expectedReceiptPreview: preview.receiptPreview!
+  };
+  const submit = (args: Parameters<typeof completeJob>[1] = receipt) =>
+    completeJob(ctx, args);
+  const postings = () =>
+    Promise.all([
+      f.db
+        .selectFrom("itemLedger")
+        .select(["id", "trackedEntityId", "quantity", "locationId"])
+        .where("companyId", "=", f.companyId)
+        .where("documentId", "=", job.jobId)
+        .where("documentType", "=", "Job Receipt")
+        .orderBy("id")
+        .execute(),
+      f.db
+        .selectFrom("costLedger")
+        .select(["id", "trackedEntityId", "quantity", "cost"])
+        .where("companyId", "=", f.companyId)
+        .where("documentId", "=", job.jobId)
+        .where("documentType", "=", "Job Receipt")
+        .orderBy("id")
+        .execute(),
+      f.db
+        .selectFrom("journalLine")
+        .select(["id", "amount"])
+        .where("companyId", "=", f.companyId)
+        .where("documentId", "=", job.jobId)
+        .where("documentType", "=", "Job Receipt")
+        .orderBy("id")
+        .execute()
+    ] as const);
+  expect(await submit()).toMatchObject({
+    data: { completed: false },
+    error: null
+  });
+  const booked = await postings();
+  expect(booked[0]).toMatchObject([
+    { trackedEntityId: job.unitId, quantity: 1, locationId: f.locationId }
+  ]);
+  expect(booked[1]).toMatchObject([
+    { trackedEntityId: job.unitId, quantity: 1, cost: 40 }
+  ]);
+  expect(booked[2].length).toBeGreaterThan(0);
+  expect(await submit()).toMatchObject({
+    data: { completed: false },
+    error: null
+  });
+  for (const changed of [
+    { expectedSerials: [other!.readableId] },
+    { expectedSerials: [source!.readableId, other!.readableId] },
+    { quantityComplete: 2 },
+    { locationId: f.otherLocationId },
+    { storageUnitId: f.prefix + "-different-bin" },
+    { expectedReceiptPreview: "different-preview" }
+  ]) {
+    expect((await submit({ ...receipt, ...changed })).error?.message).toMatch(
+      /reopen/i
+    );
+  }
+  expect(await postings()).toEqual(booked);
+
+  // A cumulative confirmation may include the first serial again. Completing
+  // the job must preserve the result of its earlier partial receipt.
+  const fresh = await snapshot();
+  const secondReceipt = {
+    ...receipt,
+    quantityComplete: 2,
+    expectedSerials: [source!.readableId, other!.readableId],
+    expectedReceiptPreview: fresh.receiptPreview!
+  };
+  expect(await submit(secondReceipt)).toMatchObject({
+    data: { completed: false },
+    error: null
+  });
+  await pack(last!);
+  const finished = await postings();
+  expect(finished[0]).toHaveLength(3);
+  expect(await submit()).toMatchObject({
+    data: { completed: false },
+    error: null
+  });
+  expect(await submit(secondReceipt)).toMatchObject({
+    data: { completed: false },
+    error: null
+  });
+  expect(await postings()).toEqual(finished);
+});
 
 test("ERP validates after a competing MES completion releases the job lock", async ({
   company: f,

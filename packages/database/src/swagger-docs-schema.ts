@@ -89814,6 +89814,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobUnitPairing.updatedBy"
           },
           {
+            $ref: "#/parameters/rowFilter.jobUnitPairing.receiptConfirmation"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -89912,6 +89915,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobUnitPairing.updatedBy"
           },
           {
+            $ref: "#/parameters/rowFilter.jobUnitPairing.receiptConfirmation"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -89962,6 +89968,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobUnitPairing.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobUnitPairing.receiptConfirmation"
           },
           {
             $ref: "#/parameters/body.jobUnitPairing"
@@ -187325,6 +187334,9 @@ export default {
             "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
           format: "text",
           type: "string"
+        },
+        receiptConfirmation: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -251679,6 +251691,12 @@ export default {
     },
     "rowFilter.jobUnitPairing.updatedBy": {
       name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobUnitPairing.receiptConfirmation": {
+      name: "receiptConfirmation",
       required: false,
       in: "query",
       type: "string"

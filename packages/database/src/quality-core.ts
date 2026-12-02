@@ -104,6 +104,7 @@ export async function operationPairingError(
   options: {
     expected?: Record<string, string>;
     expectedSerial?: string;
+    identifyOnly?: boolean;
     inspectionId?: string;
     allowHeld?: boolean;
     quantity?: number;
@@ -133,7 +134,7 @@ export async function operationPairingError(
       AND p."companyId" = ${companyId} AND p."releasedAt" IS NULL
     LEFT JOIN "trackedEntity" output ON output.id = selected.id AND output."companyId" = ${companyId}
     LEFT JOIN "trackedEntity" source ON source.id = p."sourceId" AND source."companyId" = p."companyId"
-    WHERE (${job.materialId !== null} AND NOT coalesce((
+    WHERE (${job.materialId !== null && !options.identifyOnly} AND NOT coalesce((
       p."jobMaterialId" = ${job.materialId} AND ${options.quantity ?? 1}::numeric = 1
       AND source.status = 'Consumed' AND source.quantity = 1 AND source."readableId" = p.serial
       AND coalesce(source."itemId", CASE WHEN source."sourceDocument" = 'Item' THEN source."sourceDocumentId" END) = ${job.itemId}
@@ -176,6 +177,7 @@ export async function assertInspectionPairings(
   options: {
     expected?: Record<string, string>;
     expectedSerial?: string;
+    identifyOnly?: boolean;
     inspectionId?: string;
   }
 ) {

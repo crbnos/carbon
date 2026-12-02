@@ -166,6 +166,7 @@ export type InspectionViewProps = {
   pdfUrl: string | null;
   /** A plan made from a model's PMI: the drawing pane shows the model. */
   model: { modelUploadId: string; modelPath: string | null } | null;
+  pairings: Record<string, string>;
   lotEntities: InspectionTrackedEntity[];
   issueTypes: IssueTypeListItem[];
   /** The issues linked to this lot (a rejected lot's NCR, or a manual link). */
@@ -180,6 +181,7 @@ export type InspectionViewProps = {
 // features. Serial lots build their sample columns by scanning tracked entities.
 // Reusable as a data-prop component (AssemblyView pattern) so MES can consume it.
 const InspectionView = ({
+  pairings,
   inspection,
   sourceDocumentReadableId,
   receiverId,
@@ -967,6 +969,7 @@ const InspectionView = ({
                 }
               >
                 <InspectionMeasurementGrid
+                  pairings={pairings}
                   parameters={
                     inspection.inspectionDocumentId ? parameters : undefined
                   }
@@ -1034,6 +1037,7 @@ const InspectionView = ({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card">
             <div className="min-h-0 flex-1 overflow-auto">
               <InspectionMeasurementGrid
+                pairings={pairings}
                 parameters={
                   inspection.inspectionDocumentId ? parameters : undefined
                 }
