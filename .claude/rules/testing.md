@@ -38,7 +38,7 @@ regression guard.
 | A decision, calculation, parser, plan | **Pure core** test next to the code (`foo.ts` → `foo.test.ts`) | every `pnpm test` |
 | Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql` | CI's Database tests job (`database-tests.yml`) and a local database |
 | A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `ci/checks` | `pnpm test` (`@carbon/checks`) |
-| A user flow across pages that must keep working | **Browser test**: `e2e/ui/<module>/*.e2e.ts` | by hand before a pull request, `pnpm --filter @carbon/e2e ui`. CI runs them for every commit on main once its images are built, and for a pull request only when someone comments `/e2e` (`.github/workflows/browser-tests.yml`) |
+| A user flow across pages that must keep working | **Browser test**: `e2e/ui/<module>/*.e2e.ts` | by hand before a pull request, `pnpm --filter @carbon/e2e ui`. CI runs them only when asked: a `/e2e` comment on a pull request, or Run workflow for main (`.github/workflows/browser-tests.yml`) |
 | "My change works" | **Scratch** | never committed |
 
 Driving the app with `/test` proves the change in front of you and nothing

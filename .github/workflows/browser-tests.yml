@@ -21,18 +21,14 @@ name: "E2E: browser"
 # the `images` job builds them once into this repository's packages
 # (ghcr.io), or takes main's when the apps' files are the same.
 #
-# Every commit on main is tested when its images are built; no pull request
-# is, unless someone asks.
+# Nothing is tested unless someone asks: a `/e2e` comment on a pull request,
+# or Run workflow (Actions) for a commit of main.
 #
 # A pull request that changes this workflow or the suite's settings runs it
 # too, to prove it. A comment runs the workflow as it is on main.
 on:
   issue_comment:
     types: [created]
-  workflow_run:
-    workflows: ["Build images"]
-    types: [completed]
-    branches: [main]
   pull_request:
     branches: [main]
     paths:
@@ -60,8 +56,7 @@ jobs:
   start:
     name: Start
     if: >-
-      (github.event_name != 'issue_comment' && github.event_name != 'workflow_run') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (
+      github.event_name != 'issue_comment' || (
         github.event.issue.pull_request &&
         (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) &&
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
@@ -105,12 +100,6 @@ jobs:
               sha="${{ github.event.pull_request.head.sha }}"
               folders=""
               since="origin/${{ github.base_ref }}"
-              ;;
-            workflow_run)
-              pr=""
-              sha="${{ github.event.workflow_run.head_sha }}"
-              folders=""
-              since=""
               ;;
             *)
               pr=""
