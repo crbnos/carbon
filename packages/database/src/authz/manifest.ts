@@ -891,6 +891,7 @@ export const manifest = {
   jobOperationParameter: company({ read: "employee" }),
   jobOperationStep: company({ read: "employee" }),
   jobOperationStepRecord: company({ read: "employee", create: "employee" }),
+  jobOperationStepRecordFile: company({ read: "employee", create: "employee" }),
   jobOperationStepSlide: company({ read: "employee" }),
   jobOperationTool: company({ read: "employee" }),
   // Written by the trigger-rework posting only (system connection).

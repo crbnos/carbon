@@ -426,7 +426,12 @@ export function buildRowTransforms(
     }
     if (col.name === "companyId") return () => ctx.companyId;
     if (col.name === "companyGroupId") return () => ctx.targetGroupId;
-    if (STORAGE_PATH_COLUMNS.has(col.name)) {
+    // A step photo's `path` is matched by table: STORAGE_PATH_COLUMNS is keyed
+    // by column name, and "path" there would rewrite every table's `path`.
+    if (
+      STORAGE_PATH_COLUMNS.has(col.name) ||
+      (table.name === "jobOperationStepRecordFile" && col.name === "path")
+    ) {
       const { sourceCompanyId, companyId, idRewrite, templateIndustryId } = ctx;
       return (v) => {
         if (typeof v !== "string") return v;
@@ -434,6 +439,19 @@ export function buildRowTransforms(
           ? rewriteToTemplateAssetPath(v, sourceCompanyId, templateIndustryId)
           : rewriteStoragePath(v, sourceCompanyId, companyId, idRewrite);
       };
+    }
+    if (col.name === "photoCaptures") {
+      const { sourceCompanyId, companyId, idRewrite, templateIndustryId } = ctx;
+      return (v) =>
+        rewritePhotoCaptureImages(v, (path) =>
+          templateIndustryId
+            ? rewriteToTemplateAssetPath(
+                path,
+                sourceCompanyId,
+                templateIndustryId
+              )
+            : rewriteStoragePath(path, sourceCompanyId, companyId, idRewrite)
+        );
     }
     if (table.name === "documentEdit" && col.name === "settings") {
       return (v) => rewriteDocumentEditRowKeys(v, ctx.idRewrite);
@@ -698,6 +716,32 @@ export function rewriteTrackedEntityReceiptRefs(
   }
   if (!changed) return attributes;
   return typeof attributes === "string" ? JSON.stringify(next) : next;
+}
+
+/**
+ * An Inspection step's `photoCaptures` (`{ items: [{ referenceImagePath }] }`)
+ * names storage paths inside JSON, which no column rule reaches. Each
+ * reference image moves with the company, as a storage path column does.
+ */
+export function rewritePhotoCaptureImages(
+  photoCaptures: unknown,
+  rewritePath: (path: string) => string
+): unknown {
+  const parsed =
+    typeof photoCaptures === "string"
+      ? JSON.parse(photoCaptures)
+      : photoCaptures;
+  const items = (parsed as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return photoCaptures;
+  const next = {
+    ...(parsed as object),
+    items: items.map((item) =>
+      item && typeof item.referenceImagePath === "string"
+        ? { ...item, referenceImagePath: rewritePath(item.referenceImagePath) }
+        : item
+    )
+  };
+  return typeof photoCaptures === "string" ? JSON.stringify(next) : next;
 }
 
 /** A document's changed row values are keyed by record ids that a restore changes. */

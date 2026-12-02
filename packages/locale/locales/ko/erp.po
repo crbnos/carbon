@@ -2567,6 +2567,12 @@ msgstr "승인하려면 서명이 선택사항입니다"
 msgid "A signature is required to approve"
 msgstr "승인하려면 서명이 필수입니다"
 
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "단계당 사진은 최대 {MAX_PHOTO_CAPTURES}장까지 가능합니다"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "한 단계에는 사진을 최대 {MAX_PHOTO_CAPTURES}장까지 추가할 수 있습니다."
+
 msgid "A step needs a name."
 msgstr "단계에 이름이 필요합니다."
 
@@ -3485,6 +3491,9 @@ msgstr "지불 추가"
 msgid "Add Permissions"
 msgstr "권한 추가"
 
+msgid "Add photo"
+msgstr "사진 추가"
+
 msgid "Add Predecessor"
 msgstr "선행 품목 추가"
 
@@ -3511,6 +3520,9 @@ msgstr "요율 추가"
 
 msgid "Add Receipt"
 msgstr "입고 추가"
+
+msgid "Add reference image"
+msgstr "참조 이미지 추가"
 
 msgid "Add Requirement"
 msgstr "요구사항 추가"
@@ -6550,7 +6562,7 @@ msgid "Calculate from BOM"
 msgstr "BOM에서 계산"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "계산된 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "계산된 완성품 유통기한"
@@ -11924,6 +11936,12 @@ msgstr "각 기간은 마지막 날에 송장이 발행되며, 단위를 사용�
 msgid "Each period is one month, for the month rate."
 msgstr "각 기간은 1개월이며, 월별 요금으로 청구됩니다."
 
+msgid "Each photo needs a different id"
+msgstr "각 사진에는 서로 다른 ID가 필요합니다"
+
+msgid "Each photo needs a different label"
+msgstr "각 사진에는 서로 다른 레이블이 필요합니다"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "각 물리적 개는 자신의 추적 대상과 고유 번호를 받습니다 — 하나의 추적 대상, 하나의 개."
 
@@ -12791,6 +12809,9 @@ msgstr "등록"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "만료일을 설정하기 전에 배치 번호를 입력하세요."
+
+msgid "Enter a label"
+msgstr "라벨 입력"
 
 msgid "Enter a quantity"
 msgstr "수량을 입력하세요"
@@ -16142,9 +16163,6 @@ msgstr "검사 실패"
 msgid "Inspection Failed"
 msgstr "검사 실패"
 
-msgid "Inspection file"
-msgstr "검사 파일"
-
 msgid "Inspection In Progress"
 msgstr "검사 진행 중"
 
@@ -17088,6 +17106,9 @@ msgstr "계속 편집"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "기존 가격 책정을 유지하고 새 품목만 추가합니다."
+
+msgid "Keep full resolution"
+msgstr "원본 해상도 유지"
 
 msgid "Keep Job"
 msgstr "작업 지시 유지"
@@ -21694,6 +21715,9 @@ msgstr "끔 — 동기화 외부에서 처리됨"
 msgid "Off — released revisions stay editable"
 msgstr "꺼짐 — 릴리스된 리비전은 편집 가능한 상태로 유지됨"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "끄기: 더 빠르게 업로드하도록 사진 크기를 3000 px로 줄입니다."
+
 msgid "Officer"
 msgstr "담당자"
 
@@ -22122,6 +22146,10 @@ msgstr "개설일"
 msgid "Open Dispatches"
 msgstr "미결 유지보수 지시"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "파일 열기: {0}"
+
 msgid "Open in Carbon"
 msgstr "Carbon에서 열기"
 
@@ -22202,6 +22230,10 @@ msgstr "공급업체 및 기간별 미결 매입채무"
 
 msgid "Open Person"
 msgstr "개인 열기"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "사진 열기: {0}"
 
 msgid "Open Project"
 msgstr "미결 프로젝트"
@@ -22419,6 +22451,9 @@ msgstr "작업자"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "작업자는 PIN 인증을 통해 공유 워크스테이션을 사용할 수 있습니다."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "작업자는 단계를 기록하기 전에 필수 사진을 모두 촬영해야 합니다."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "작업자에게 미출고 시리얼 및 배치 부품에 대한 경고가 표시되며, 그래도 완료 처리할 수 있습니다."
@@ -23327,8 +23362,14 @@ msgstr "전화번호"
 msgid "Phone Number"
 msgstr "전화번호"
 
+msgid "Photo {number} label"
+msgstr "사진 {number} 라벨"
+
 msgid "Photo uploaded successfully"
 msgstr "사진이 업로드되었습니다"
+
+msgid "Photos"
+msgstr "사진"
 
 msgid "Physical printers available for assignment."
 msgstr "할당 가능한 물리적 프린터입니다."
@@ -26016,6 +26057,12 @@ msgstr "경로 제거"
 
 msgid "Remove PDF"
 msgstr "PDF 제거"
+
+msgid "Remove photo {number}"
+msgstr "사진 {number} 제거"
+
+msgid "Remove reference image"
+msgstr "참조 이미지 제거"
 
 msgid "Remove row"
 msgstr "행 제거"
@@ -35048,7 +35095,7 @@ msgstr "자재 명세서 사용"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0}에 계산된 원가 사용"
 
 msgid "Use the record's value"
 msgstr "레코드 값 사용"
@@ -35509,6 +35556,9 @@ msgstr "입고 보기"
 
 msgid "View Receivables"
 msgstr "매출채권 보기"
+
+msgid "View reference image"
+msgstr "참조 이미지 보기"
 
 msgid "View replacement purchase order"
 msgstr "대체 발주서 보기"
@@ -36428,6 +36478,9 @@ msgstr "{0} 예비비 포함"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "{week}만 사용하고 {month}이나 {day}가 없으면, 연도는 해당 주가 속한 연도입니다. 예: 2027년 1월 1일은 2026년 53주차에 속합니다."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "지정된 사진이 없으면 작업자가 선택 사항으로 사진 한 장을 첨부할 수 있습니다."
 
 msgid "With Previous"
 msgstr "이전 공정과 함께"
