@@ -885,14 +885,24 @@ A Carbon tax code maps to one provider tax rate per direction: a Xero
   codes with exactly one rate in the direction's list, no tax groups. A US
   company returns every sales tax code as a group (`TaxGroup: true`, even one
   rate), so in the US every active sales code whose rates are each on the
-  amount (`qboUsSalesRates`) is offered at the sum of its rates, and no
-  purchase code: QuickBooks US has no purchase tax, and its bills, purchase
+  amount (`qboUsSalesRates`) is offered at the sum of its rates, plus the
+  `NON` marker as the 0% option for an exempt code (`QBO_US_NON_TAXABLE`: a
+  line mapped to it goes out as `NON` with no tax line), and no purchase code: QuickBooks US has no purchase tax, and its bills, purchase
   orders and vendor credits read no mapping. `qboTaxDirections(country)` says
   which directions a company maps (sales only in the US); the Tax Rates tab
   shows the purchase rate as "Not needed" and the sync gate requires sales
   mappings only (`getProviderTaxDirections`, read from the company profile
   when sync is turned on).
-  <!-- UNVERIFIED: no US sandbox has accepted an invoice with a mapped tax group yet, nor one with Automated Sales Tax on -->
+  Live on a US sandbox with classic sales tax (no Automated Sales Tax),
+  2026-12-03: the options listed the two groups and `NON`; an invoice with a
+  line mapped to a two-rate group (7.1% + 2%) was created with the group as
+  `TxnTaxCodeRef`, the line as `TAX` and one `TaxLine` per rate. QuickBooks
+  recomputes those lines from the code, rounding each rate on its own, and
+  ignores the amounts and `TotalTax` sent (a sparse update with `TotalTax`
+  alone did not change it): 1,234.57 booked 87.65 + 24.69 = 112.34 where
+  Carbon's rounded tax is 112.35. A multi-rate group can therefore differ from
+  Carbon by a cent; a one-rate group cannot.
+  <!-- UNVERIFIED: a company with Automated Sales Tax on -->
 - **Used-but-unmapped** (`loadTaxCodeUsage` + `computeUnmappedTaxCodes`,
   wrapped by `getUnmappedTaxCodes`): one statement with an EXISTS per source
   table per code (each on the table's `taxCodeId` index). A code, retired

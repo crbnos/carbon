@@ -673,8 +673,10 @@ describe("QuickBooks US tax groups", () => {
     expect(qboTaxDirections("GB")).toEqual(["sales", "purchase"]);
   });
 
-  it("offers each simple US sales group at the sum of its rates, and no purchase codes", () => {
+  it("offers NON and each simple US sales group at the sum of its rates, and no purchase codes", () => {
     expect(qboTaxOptions(usGroupCatalog(), "sales")).toEqual([
+      // The NON marker is the 0% option, listed or not.
+      { id: "NON", name: "NON", rate: 0, direction: "sales" },
       { id: "ca", name: "California", rate: 0.0725, direction: "sales" },
       { id: "five", name: "Five", rate: 0.05, direction: "sales" }
     ]);
@@ -770,6 +772,35 @@ describe("QuickBooks US tax groups", () => {
       TotalTax: 5.8
     });
     expect(result.txnTaxDetail?.TaxLine).toHaveLength(2);
+  });
+
+  it("sends an exempt code mapped to NON as the NON marker with no tax line", () => {
+    const source = usGroupDocument("tc_exempt");
+    source.components[0] = {
+      ...source.components[0]!,
+      taxPercent: 0,
+      taxAmount: 0
+    };
+    source.totalTax = 0;
+    const result = resolveQboInvoiceTax({
+      document: source,
+      catalog: usGroupCatalog(),
+      mappings: buildTaxCodeMappingLookup([
+        {
+          taxCodeId: "tc_exempt",
+          direction: "sales",
+          externalId: "NON",
+          externalName: "NON",
+          externalRate: 0
+        }
+      ])
+    });
+    expect(Object.fromEntries(result.lineTaxCodeRefs)).toEqual({
+      merch: { value: "NON" },
+      nontax: { value: "NON" },
+      header: { value: "NON" }
+    });
+    expect(result.txnTaxDetail).toBeUndefined();
   });
 
   it("refuses a mapped code QuickBooks charges on another tax", () => {

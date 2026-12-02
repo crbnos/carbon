@@ -181,6 +181,14 @@ export function qboUsSalesRates(
   return rates;
 }
 
+/**
+ * The marker a US line with no tax goes out with. Intuit documents TAX and
+ * NON as protocol values, not catalog rows, so NON is offered as the 0% sales
+ * option whether or not the company's catalog lists it: an exempt Carbon code
+ * maps to it.
+ */
+export const QBO_US_NON_TAXABLE = "NON";
+
 /** A US code's charged percentage: the sum of its component rates. */
 function usSalesPercent(rates: readonly Qbo.TaxRate[]): number {
   return round(rates.reduce((sum, rate) => sum + rate.RateValue!, 0));
@@ -200,7 +208,11 @@ export function qboTaxOptions(
 ): TaxRateOption[] {
   if (isQboUsCompany(catalog)) {
     if (direction !== "sales") return [];
-    return catalog.taxCodes.flatMap((code) => {
+    const nonTaxable = catalog.taxCodes.find(
+      (code) => code.Id === QBO_US_NON_TAXABLE
+    );
+    const groups = catalog.taxCodes.flatMap((code) => {
+      if (code.Id === QBO_US_NON_TAXABLE) return [];
       const rates = qboUsSalesRates(catalog, code);
       if (!rates) return [];
       return [
@@ -212,6 +224,15 @@ export function qboTaxOptions(
         }
       ];
     });
+    return [
+      {
+        id: QBO_US_NON_TAXABLE,
+        name: nonTaxable?.Name ?? QBO_US_NON_TAXABLE,
+        rate: 0,
+        direction
+      },
+      ...groups
+    ];
   }
   const rates = new Map(catalog.taxRates.map((rate) => [rate.Id, rate]));
   return catalog.taxCodes.flatMap((code) => {
@@ -376,6 +397,11 @@ function resolveQboSalesLineTax(
     mappings: args.mappings,
     options: qboTaxOptions(args.catalog, "sales")
   });
+  // An exempt code goes out at the NON marker, with no rate
+  // (`resolveProviderTaxRate` has checked the line charges no tax).
+  if (resolved.externalId === QBO_US_NON_TAXABLE) {
+    return { code: { Id: QBO_US_NON_TAXABLE }, rates: [] };
+  }
   const code = args.catalog.taxCodes.find(
     (candidate) => candidate.Id === resolved.externalId
   );
@@ -612,7 +638,7 @@ export function resolveQboInvoiceTax(args: {
   // Intuit's SDK quickstart documents TAX/NON; transaction rates still come
   // from the actual catalog resolved above.
   const marker = (taxable: boolean): Qbo.Ref => ({
-    value: taxable ? "TAX" : "NON"
+    value: taxable ? "TAX" : QBO_US_NON_TAXABLE
   });
   const lineTaxCodeRefs = new Map<string, Qbo.Ref>();
   const taxLines: Array<{
