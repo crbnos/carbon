@@ -77,6 +77,6 @@ After the last task:
 **Ready for:** PR
 ```
 
-The plan file is local and gitignored, so it does not outlive the worktree. Copy every deviation and its reason into the PR body (or this report when there is no PR): that is the only record that lasts.
+The plan file is committed on the branch while the PR is a draft, and deleted before the PR is ready (CI fails a ready PR that adds one). Before you delete it, copy every deviation and its reason into the PR body (or this report when there is no PR): that is the record that lasts.
 
 Open a PR only if the user asked for one.

@@ -90,12 +90,6 @@ skills-lock.json
 # Daily notes — runtime scratch, not source
 memory/daily-notes/
 
-# Plans, run logs and reviews are local working files: what a reviewer needs goes
-# in the PR body. Files tracked before this rule stay until they are removed.
-.ai/plans/
-.ai/reviews/
-.ai/runs/*.md
-
 # Loop run artifacts (@carbon/harness RUNS_DIR).
 # Volatile files (screenshots, raw event log) are excluded; durable run records
 # (binding, ledger, outcome) are committed back to main after each build so any
