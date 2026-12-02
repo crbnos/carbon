@@ -33,7 +33,6 @@ import {
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { sql } from "kysely";
 import type { z } from "zod";
 import { erpPosting } from "#/services/erp";
 import { materialStockShortages } from "#/utils/materialStock";
@@ -874,15 +873,21 @@ async function writeStepFiles(
   if (renumbered.length > 0) {
     await trx
       .updateTable("jobOperationStepRecordFile")
-      .set({
-        sortOrder: sql<number>`case "id" ${sql.join(
-          renumbered.map(
-            (file) => sql`when ${file.id} then ${file.sortOrder}::integer`
-          ),
-          sql` `
-        )} end`,
-        updatedBy: args.userId,
-        updatedAt: sql`now()`
+      .set((eb) => {
+        const [first, ...rest] = renumbered;
+        const sortOrder = rest
+          .reduce(
+            (cases, file) =>
+              cases.when("id", "=", file.id).then(file.sortOrder),
+            eb.case().when("id", "=", first.id).then(first.sortOrder)
+          )
+          .else(eb.ref("sortOrder"))
+          .end();
+        return {
+          sortOrder,
+          updatedBy: args.userId,
+          updatedAt: datetime.timestamp()
+        };
       })
       .where(
         "id",
@@ -3020,7 +3025,7 @@ async function writeStepRecords(
             ),
             createdBy: eb.ref("excluded.createdBy"),
             updatedBy: eb.ref("excluded.createdBy"),
-            updatedAt: sql`now()`
+            updatedAt: datetime.timestamp()
           }))
         )
         .returning(["id", "jobOperationStepId"])

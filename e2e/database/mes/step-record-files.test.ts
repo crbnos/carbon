@@ -11,9 +11,10 @@ import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { mesFloor } from "@e2e/helpers/mes-floor";
 import { expect, test } from "@e2e/helpers/test";
+import { now } from "@internationalized/date";
 import { deleteAttributeRecord } from "@mes/services/operations.service";
 import { recordStep } from "@mes/services/step-record.server";
-import { sql } from "kysely";
+import type { Kysely } from "kysely";
 
 type Client = Parameters<typeof recordStep>[0]["client"];
 
@@ -53,21 +54,36 @@ async function inspectionStep(client: Client, company: Company) {
     paths: string[],
     { type = "image/jpeg", ageHours = 0 } = {}
   ) => {
-    await sql`
-      INSERT INTO storage.buckets (id, name)
-      VALUES (${company.companyId}, ${company.companyId})
-      ON CONFLICT DO NOTHING
-    `.execute(company.db);
-    for (const path of paths) {
-      await sql`
-        INSERT INTO storage.objects (bucket_id, name, metadata, created_at)
-        VALUES (
-          ${company.companyId}, ${path}, ${JSON.stringify({ mimetype: type })}::jsonb,
-          now() - make_interval(hours => ${ageHours})
-        )
-        ON CONFLICT DO NOTHING
-      `.execute(company.db);
-    }
+    const storage = company.db.withSchema("storage") as unknown as Kysely<{
+      buckets: { id: string; name: string };
+      objects: {
+        bucket_id: string;
+        name: string;
+        metadata: string;
+        created_at: string;
+      };
+    }>;
+    await storage
+      .insertInto("buckets")
+      .values({ id: company.companyId, name: company.companyId })
+      .onConflict((oc) => oc.column("id").doNothing())
+      .execute();
+    if (paths.length === 0) return;
+    const createdAt = now("UTC")
+      .subtract({ hours: ageHours })
+      .toAbsoluteString();
+    await storage
+      .insertInto("objects")
+      .values(
+        paths.map((path) => ({
+          bucket_id: company.companyId,
+          name: path,
+          metadata: JSON.stringify({ mimetype: type }),
+          created_at: createdAt
+        }))
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
   };
 
   /** Records the step as the MES does. The photos are uploaded first unless told otherwise. */
