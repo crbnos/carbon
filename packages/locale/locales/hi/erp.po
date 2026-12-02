@@ -18244,6 +18244,15 @@ msgstr "MACRS संपत्ति वर्ग"
 msgid "Made"
 msgstr "बनाया गया"
 
+msgid "Made parts are left off picking lists"
+msgstr ""
+
+msgid "Made parts are picked from stock"
+msgstr ""
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr ""
+
 msgid "Magic link"
 msgstr "मैजिक लिंक"
 
@@ -23392,6 +23401,9 @@ msgstr "इस आइटम पर जांच लागू करना शु
 
 msgid "Pick List"
 msgstr "पिक लिस्ट"
+
+msgid "Pick made parts on release"
+msgstr ""
 
 msgid "Pick one of its fields"
 msgstr "इसके एक फील्ड को चुनें"
@@ -30213,6 +30225,9 @@ msgstr "शैली का डिफ़ॉल्ट"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "कानबान तालिका में दिखाने के लिए कानबान आउटपुट की शैली"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr ""
 
 msgid "Sub-assembly"
 msgstr "उप-असेंबली"

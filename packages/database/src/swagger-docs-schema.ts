@@ -122358,6 +122358,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -122729,6 +122732,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -123052,6 +123058,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -202616,7 +202625,8 @@ export default {
         "sequenceWeekNumbering",
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
-        "holdUnitsWithOpenIssues"
+        "holdUnitsWithOpenIssues",
+        "pickMadePartsOnRelease"
       ],
       properties: {
         id: {
@@ -203173,6 +203183,11 @@ export default {
             "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
           format: "timestamp with time zone",
           type: "string"
+        },
+        pickMadePartsOnRelease: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -269273,6 +269288,12 @@ export default {
       name: "lastMrpRunStartedAt",
       description:
         "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.pickMadePartsOnRelease": {
+      name: "pickMadePartsOnRelease",
       required: false,
       in: "query",
       type: "string"
