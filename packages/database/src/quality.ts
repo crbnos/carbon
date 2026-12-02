@@ -359,7 +359,24 @@ export async function upsertInspectionSample(
       // no entity: the caller passes the column's sampleId to update it in place
       // (idempotent re-toggle of the "Overall result" cell), otherwise each call
       // is a fresh anonymous sample.
-      const trackedEntityId = sample.trackedEntityId || null;
+      let existing: { id: string; trackedEntityId: string | null } | undefined;
+      if (sample.trackedEntityId || sample.sampleId) {
+        const samples = trx
+          .selectFrom("inspectionSample")
+          .select(["id", "trackedEntityId"])
+          .where("inspectionId", "=", sample.inspectionId)
+          .where("companyId", "=", sample.companyId);
+        existing = await (
+          sample.trackedEntityId
+            ? samples.where("trackedEntityId", "=", sample.trackedEntityId)
+            : samples.where("id", "=", sample.sampleId!)
+        ).executeTakeFirst();
+        if (sample.sampleId && !sample.trackedEntityId && !existing) {
+          throw new Error("Sample not found");
+        }
+      }
+      const trackedEntityId =
+        sample.trackedEntityId || existing?.trackedEntityId || null;
       if (trackedEntityId) {
         if (sample.status !== "Pending" || sample.expectedSerial) {
           await assertInspectionPairings(
@@ -377,26 +394,6 @@ export async function upsertInspectionSample(
           trackedEntityId
         );
       }
-      let existing: { id: string } | undefined;
-      if (trackedEntityId) {
-        existing = await trx
-          .selectFrom("inspectionSample")
-          .select(["id"])
-          .where("trackedEntityId", "=", trackedEntityId)
-          .where("inspectionId", "=", sample.inspectionId)
-          .where("companyId", "=", sample.companyId)
-          .executeTakeFirst();
-      } else if (sample.sampleId) {
-        existing = await trx
-          .selectFrom("inspectionSample")
-          .select(["id"])
-          .where("id", "=", sample.sampleId)
-          .where("inspectionId", "=", sample.inspectionId)
-          .where("companyId", "=", sample.companyId)
-          .executeTakeFirst();
-        if (!existing) throw new Error("Sample not found");
-      }
-
       const samplePayload = {
         inspectionId: sample.inspectionId,
         trackedEntityId,

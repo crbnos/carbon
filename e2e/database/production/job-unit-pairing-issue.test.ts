@@ -255,7 +255,20 @@ test("an inspected component stays fitted and Accept requires a fitted component
         pairings
       }
     });
-  expect((await record("Passed", original.serial)).error).toBeNull();
+  const passed = await record("Passed", original.serial);
+  expect(passed.error).toBeNull();
+  expect(
+    (
+      await upsertInspectionSample(f.db, {
+        companyId: f.companyId,
+        inspectedBy: USER,
+        inspectionId: lot.id,
+        sampleId: passed.data!.id,
+        expectedSerial: original.serial,
+        status: "Passed"
+      })
+    ).error
+  ).toBeNull();
   expect((await giveBack()).error?.message).toContain(
     "Quality has recorded an inspection"
   );
