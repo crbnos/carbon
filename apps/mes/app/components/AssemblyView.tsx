@@ -111,6 +111,7 @@ import {
   ShortStockBadge
 } from "#/components/JobOperation/components/Materials";
 import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import { usePhotoCountLabel } from "#/components/JobOperation/components/PhotoSequence";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
 import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
 import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
@@ -161,6 +162,7 @@ type StepRecord = {
   booleanValue?: boolean | null;
   userValue?: string | null;
   createdBy?: string | null;
+  jobOperationStepRecordFile?: { path: string }[] | null;
 };
 
 type SlideAnnotation = {
@@ -233,8 +235,15 @@ type Step = {
 };
 
 // What a step's record holds, as the operator reads it. Null for a step that
-// records no value (a Task).
-function recordedStepValue(step: Step, record: StepRecord): string | null {
+// records no value (a Task). An Inspection's photos are its step files.
+function recordedStepValue(
+  step: Step,
+  record: StepRecord,
+  photoCountLabel: (count: number) => string
+): string | null {
+  const photoCount = record.jobOperationStepRecordFile?.length ?? 0;
+  if (step.type === "Inspection" && photoCount > 0)
+    return photoCountLabel(photoCount);
   if (record.numericValue != null)
     return `${record.numericValue}${step.unitOfMeasureCode ? ` ${step.unitOfMeasureCode}` : ""}`;
   if (record.booleanValue != null) return record.booleanValue ? "Yes" : "No";
@@ -567,6 +576,7 @@ export function AssemblyView({
   const mode = useMode();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useLingui();
+  const photoCountLabel = usePhotoCountLabel();
   const origin = useOrigin();
   const { isPhone } = useViewport();
   // Which main panel is shown: the assembly details, the 3D model, or chat.
@@ -1396,7 +1406,7 @@ export function AssemblyView({
   );
   const currentStepValue =
     step && currentStepRecord
-      ? recordedStepValue(step, currentStepRecord)
+      ? recordedStepValue(step, currentStepRecord, photoCountLabel)
       : null;
   // The timer Start refuses a work center blocked for maintenance: no
   // automatic start, and Start is disabled. Pausing still works.
@@ -3682,6 +3692,7 @@ function StepCompleteAction({
   const user = useUser();
   const busy = fetcher.state !== "idle";
   const recordModal = useDisclosure();
+  const photoCountLabel = usePhotoCountLabel();
 
   const record = (step.jobOperationStepRecord ?? []).find(
     (r) => r.index === activeIndex
@@ -3735,7 +3746,9 @@ function StepCompleteAction({
       <div className="flex h-full items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
         <LuCheck className="size-4 shrink-0 text-emerald-500" />
         <span className="min-w-0 flex-1 truncate text-sm text-emerald-600 dark:text-emerald-400">
-          {recordedStepValue(step, record) ? "Recorded" : "Completed"}
+          {recordedStepValue(step, record, photoCountLabel)
+            ? "Recorded"
+            : "Completed"}
         </span>
         <Button
           variant="ghost"

@@ -4286,6 +4286,7 @@ export type Database = {
           notes: Json | null
           orientation: Json | null
           parentStepId: string | null
+          photoCaptures: Json | null
           planConfidence: string
           required: boolean | null
           rootStepId: string | null
@@ -4323,6 +4324,7 @@ export type Database = {
           notes?: Json | null
           orientation?: Json | null
           parentStepId?: string | null
+          photoCaptures?: Json | null
           planConfidence?: string
           required?: boolean | null
           rootStepId?: string | null
@@ -4360,6 +4362,7 @@ export type Database = {
           notes?: Json | null
           orientation?: Json | null
           parentStepId?: string | null
+          photoCaptures?: Json | null
           planConfidence?: string
           required?: boolean | null
           rootStepId?: string | null
@@ -34376,6 +34379,7 @@ export type Database = {
           nonConformanceActionId: string | null
           nonConformanceInvestigationId: string | null
           operationId: string
+          photoCaptures: Json | null
           required: boolean | null
           sortOrder: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -34398,6 +34402,7 @@ export type Database = {
           nonConformanceActionId?: string | null
           nonConformanceInvestigationId?: string | null
           operationId: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -34420,6 +34425,7 @@ export type Database = {
           nonConformanceActionId?: string | null
           nonConformanceInvestigationId?: string | null
           operationId?: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type?: Database["public"]["Enums"]["procedureStepType"]
@@ -34732,6 +34738,160 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "jobOperationStep"
             referencedColumns: ["id"]
+          }
+        ]
+      }
+      jobOperationStepRecordFile: {
+        Row: {
+          companyId: string
+          contentType: string | null
+          createdAt: string
+          createdBy: string
+          fileName: string
+          id: string
+          label: string
+          path: string
+          photoCaptureId: string | null
+          sortOrder: number
+          stepRecordId: string
+          updatedAt: string | null
+          updatedBy: string | null
+        }
+        Insert: {
+          companyId: string
+          contentType?: string | null
+          createdAt?: string
+          createdBy: string
+          fileName: string
+          id?: string
+          label: string
+          path: string
+          photoCaptureId?: string | null
+          sortOrder?: number
+          stepRecordId: string
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Update: {
+          companyId?: string
+          contentType?: string | null
+          createdAt?: string
+          createdBy?: string
+          fileName?: string
+          id?: string
+          label?: string
+          path?: string
+          photoCaptureId?: string | null
+          sortOrder?: number
+          stepRecordId?: string
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "customFieldTables"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_stepRecordId_fkey"
+            columns: ["stepRecordId"]
+            isOneToOne: false
+            referencedRelation: "jobOperationStepRecord"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
           }
         ]
       }
@@ -42684,6 +42844,7 @@ export type Database = {
           minValue: number | null
           name: string
           operationId: string
+          photoCaptures: Json | null
           required: boolean | null
           sortOrder: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -42704,6 +42865,7 @@ export type Database = {
           minValue?: number | null
           name: string
           operationId: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -42724,6 +42886,7 @@ export type Database = {
           minValue?: number | null
           name?: string
           operationId?: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type?: Database["public"]["Enums"]["procedureStepType"]
@@ -53139,6 +53302,7 @@ export type Database = {
           maxValue: number | null
           minValue: number | null
           name: string
+          photoCaptures: Json | null
           procedureId: string
           required: boolean | null
           sortOrder: number
@@ -53158,6 +53322,7 @@ export type Database = {
           maxValue?: number | null
           minValue?: number | null
           name: string
+          photoCaptures?: Json | null
           procedureId: string
           required?: boolean | null
           sortOrder?: number
@@ -53177,6 +53342,7 @@ export type Database = {
           maxValue?: number | null
           minValue?: number | null
           name?: string
+          photoCaptures?: Json | null
           procedureId?: string
           required?: boolean | null
           sortOrder?: number
@@ -67034,6 +67200,7 @@ export type Database = {
           minValue: number | null
           name: string
           operationId: string
+          photoCaptures: Json | null
           required: boolean | null
           sortOrder: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -67053,6 +67220,7 @@ export type Database = {
           minValue?: number | null
           name: string
           operationId: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -67072,6 +67240,7 @@ export type Database = {
           minValue?: number | null
           name?: string
           operationId?: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type?: Database["public"]["Enums"]["procedureStepType"]

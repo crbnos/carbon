@@ -2567,6 +2567,12 @@ msgstr "अनुमोदित करने के लिए एक हस्�
 msgid "A signature is required to approve"
 msgstr "अनुमोदित करने के लिए एक हस्ताक्षर आवश्यक है"
 
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "एक चरण में अधिकतम {MAX_PHOTO_CAPTURES} फ़ोटो हो सकती हैं"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "एक चरण में अधिकतम {MAX_PHOTO_CAPTURES} फ़ोटो हो सकती हैं।"
+
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
 
@@ -3485,6 +3491,9 @@ msgstr "भुगतान जोड़ें"
 msgid "Add Permissions"
 msgstr "अनुमतियां जोड़ें"
 
+msgid "Add photo"
+msgstr "फ़ोटो जोड़ें"
+
 msgid "Add Predecessor"
 msgstr "पूर्ववर्ती जोड़ें"
 
@@ -3511,6 +3520,9 @@ msgstr "दर जोड़ें"
 
 msgid "Add Receipt"
 msgstr "रसीद जोड़ें"
+
+msgid "Add reference image"
+msgstr "संदर्भ छवि जोड़ें"
 
 msgid "Add Requirement"
 msgstr "आवश्यकता जोड़ें"
@@ -6550,7 +6562,7 @@ msgid "Calculate from BOM"
 msgstr "BOM से गणना करें"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "परिकलित <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "गणना की गई तैयार-माल की समाप्ति"
@@ -11924,6 +11936,12 @@ msgstr "प्रत्येक अवधि को इसके अंति�
 msgid "Each period is one month, for the month rate."
 msgstr "प्रत्येक अवधि एक महीना है, मासिक दर के लिए।"
 
+msgid "Each photo needs a different id"
+msgstr "प्रत्येक फ़ोटो की ID अलग होनी चाहिए"
+
+msgid "Each photo needs a different label"
+msgstr "प्रत्येक फ़ोटो का लेबल अलग होना चाहिए"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "प्रत्येक भौतिक इकाई को अपनी खुद की ट्रैक की गई इकाई और अद्वितीय संख्या मिलती है — एक इकाई, एक इकाई।"
 
@@ -12791,6 +12809,9 @@ msgstr "नामांकन करें"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "समाप्ति तिथि सेट करने से पहले बैच संख्या दर्ज करें"
+
+msgid "Enter a label"
+msgstr "लेबल दर्ज करें"
 
 msgid "Enter a quantity"
 msgstr "मात्रा दर्ज करें"
@@ -16142,9 +16163,6 @@ msgstr "निरीक्षण विफल"
 msgid "Inspection Failed"
 msgstr "निरीक्षण विफल"
 
-msgid "Inspection file"
-msgstr "निरीक्षण फ़ाइल"
-
 msgid "Inspection In Progress"
 msgstr "निरीक्षण प्रगति में"
 
@@ -17091,6 +17109,9 @@ msgstr "संपादन जारी रखें"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "मौजूदा मूल्य निर्धारण रखें, केवल नई वस्तुएं जोड़ें"
+
+msgid "Keep full resolution"
+msgstr "पूर्ण रिज़ॉल्यूशन रखें"
 
 msgid "Keep Job"
 msgstr "जॉब रखें"
@@ -21700,6 +21721,9 @@ msgstr "बंद — सिंक के बाहर संभाला गय
 msgid "Off — released revisions stay editable"
 msgstr "बंद — जारी किए गए रिवीजन संपादन योग्य रहते हैं"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "बंद: तेज़ी से अपलोड करने के लिए फ़ोटो का आकार 3000 px कर दिया जाता है।"
+
 msgid "Officer"
 msgstr "अधिकारी"
 
@@ -22128,6 +22152,10 @@ msgstr "खुली तारीख"
 msgid "Open Dispatches"
 msgstr "खुले रखरखाव कार्य"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "फ़ाइल खोलें: {0}"
+
 msgid "Open in Carbon"
 msgstr "Carbon में खोलें"
 
@@ -22208,6 +22236,10 @@ msgstr "आपूर्तिकर्ता और आयु के अनु�
 
 msgid "Open Person"
 msgstr "खुला व्यक्ति"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "फ़ोटो खोलें: {0}"
 
 msgid "Open Project"
 msgstr "खुली परियोजना"
@@ -22425,6 +22457,9 @@ msgstr "ऑपरेटर"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "ऑपरेटर PIN प्रमाणीकरण के साथ साझा वर्कस्टेशन का उपयोग कर सकते हैं।"
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "चरण दर्ज करने से पहले ऑपरेटर को हर आवश्यक फ़ोटो लेनी होगी।"
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "ऑपरेटर को बिना जारी किए गए सीरियल और बैच पार्ट्स की चेतावनी दिखती है, और वे फिर भी पूर्ण कर सकते हैं।"
@@ -23333,8 +23368,14 @@ msgstr "फोन"
 msgid "Phone Number"
 msgstr "फोन नंबर"
 
+msgid "Photo {number} label"
+msgstr "फ़ोटो {number} का लेबल"
+
 msgid "Photo uploaded successfully"
 msgstr "फ़ोटो सफलतापूर्वक अपलोड हो गई"
+
+msgid "Photos"
+msgstr "फ़ोटो"
 
 msgid "Physical printers available for assignment."
 msgstr "असाइनमेंट के लिए उपलब्ध भौतिक प्रिंटर।"
@@ -26022,6 +26063,12 @@ msgstr "पथ निकालें"
 
 msgid "Remove PDF"
 msgstr "PDF निकालें"
+
+msgid "Remove photo {number}"
+msgstr "फ़ोटो {number} निकालें"
+
+msgid "Remove reference image"
+msgstr "संदर्भ छवि निकालें"
 
 msgid "Remove row"
 msgstr "पंक्ति निकालें"
@@ -35054,7 +35101,7 @@ msgstr "सामग्री सूची का उपयोग करें"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0} के लिए परिकलित लागत का उपयोग करें"
 
 msgid "Use the record's value"
 msgstr "रिकॉर्ड का मान उपयोग करें"
@@ -35515,6 +35562,9 @@ msgstr "रसीद देखें"
 
 msgid "View Receivables"
 msgstr "प्राप्य राशि देखें"
+
+msgid "View reference image"
+msgstr "संदर्भ छवि देखें"
 
 msgid "View replacement purchase order"
 msgstr "प्रतिस्थापन क्रय आदेश देखें"
@@ -36434,6 +36484,9 @@ msgstr "के साथ {0} आकस्मिकता"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "{week} के साथ, और {month} या {day} के बिना, वर्ष वही होता है जिसमें वह सप्ताह आता है: 1 जनवरी 2027 वर्ष 2026 के सप्ताह 53 में आता है।"
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "कोई फ़ोटो सूचीबद्ध न होने पर, ऑपरेटर एक वैकल्पिक फ़ोटो संलग्न कर सकता है।"
 
 msgid "With Previous"
 msgstr "पिछले के साथ"

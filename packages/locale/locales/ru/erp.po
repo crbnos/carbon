@@ -2567,6 +2567,12 @@ msgstr "Подпись необязательна для утверждения"
 msgid "A signature is required to approve"
 msgstr "Подпись необходима для утверждения"
 
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "Шаг может содержать не более {MAX_PHOTO_CAPTURES} фото"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "Шаг может содержать до {MAX_PHOTO_CAPTURES} фото."
+
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
 
@@ -3485,6 +3491,9 @@ msgstr "Добавить платеж"
 msgid "Add Permissions"
 msgstr "Добавить права доступа"
 
+msgid "Add photo"
+msgstr "Добавить фото"
+
 msgid "Add Predecessor"
 msgstr "Добавить предшественника"
 
@@ -3511,6 +3520,9 @@ msgstr "Добавить ставку"
 
 msgid "Add Receipt"
 msgstr "Добавить приходную накладную"
+
+msgid "Add reference image"
+msgstr "Добавить эталонное изображение"
 
 msgid "Add Requirement"
 msgstr "Добавить требование"
@@ -6550,7 +6562,7 @@ msgid "Calculate from BOM"
 msgstr "Рассчитать из BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Расчётная <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Рассчитанный срок годности готовой продукции"
@@ -11924,6 +11936,12 @@ msgstr "На каждый период выставляется счет в ег
 msgid "Each period is one month, for the month rate."
 msgstr "Каждый период — один месяц, по месячной ставке."
 
+msgid "Each photo needs a different id"
+msgstr "У каждого фото должен быть свой ID"
+
+msgid "Each photo needs a different label"
+msgstr "У каждого фото должна быть своя метка"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "Каждая физическая единица получает свой отслеживаемый объект и уникальный номер — один объект, одна единица."
 
@@ -12791,6 +12809,9 @@ msgstr "Зарегистрировать"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "Введите номер серии перед установкой даты истечения срока"
+
+msgid "Enter a label"
+msgstr "Введите подпись"
 
 msgid "Enter a quantity"
 msgstr "Введите количество"
@@ -16142,9 +16163,6 @@ msgstr "Контроль не пройден"
 msgid "Inspection Failed"
 msgstr "Контроль не пройден"
 
-msgid "Inspection file"
-msgstr "Файл контроля"
-
 msgid "Inspection In Progress"
 msgstr "Контроль в работе"
 
@@ -17091,6 +17109,9 @@ msgstr "Продолжить редактирование"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "Сохранить существующее ценообразование, добавить только новую номенклатуру"
+
+msgid "Keep full resolution"
+msgstr "Сохранять полное разрешение"
 
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
@@ -21700,6 +21721,9 @@ msgstr "Отключено — обработано вне синхрониза�
 msgid "Off — released revisions stay editable"
 msgstr "Отключено — выпущенные ревизии остаются редактируемыми"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "Выкл.: фото уменьшаются до 3000 px для более быстрой загрузки."
+
 msgid "Officer"
 msgstr "Офицер"
 
@@ -22128,6 +22152,10 @@ msgstr "Дата открытия"
 msgid "Open Dispatches"
 msgstr "Открыть Заявки на техобслуживание"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Открыть файл: {0}"
+
 msgid "Open in Carbon"
 msgstr "Открыть в Carbon"
 
@@ -22208,6 +22236,10 @@ msgstr "Открытая кредиторская задолженность п�
 
 msgid "Open Person"
 msgstr "Открытое физическое лицо"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Открыть фото: {0}"
 
 msgid "Open Project"
 msgstr "Открытый проект"
@@ -22425,6 +22457,9 @@ msgstr "Операторы"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Операторы могут использовать общие рабочие станции с аутентификацией по PIN."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "Операторы должны сделать каждое обязательное фото, прежде чем смогут зафиксировать шаг."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Операторы видят предупреждение о невыданных деталях с серийными номерами и сериями, но всё равно могут завершить."
@@ -23333,8 +23368,14 @@ msgstr "Телефон"
 msgid "Phone Number"
 msgstr "Номер телефона"
 
+msgid "Photo {number} label"
+msgstr "Подпись фото {number}"
+
 msgid "Photo uploaded successfully"
 msgstr "Фото успешно загружено"
+
+msgid "Photos"
+msgstr "Фото"
 
 msgid "Physical printers available for assignment."
 msgstr "Физические принтеры, доступные для назначения."
@@ -26022,6 +26063,12 @@ msgstr "Убрать путь"
 
 msgid "Remove PDF"
 msgstr "Убрать PDF"
+
+msgid "Remove photo {number}"
+msgstr "Убрать фото {number}"
+
+msgid "Remove reference image"
+msgstr "Убрать эталонное изображение"
 
 msgid "Remove row"
 msgstr "Убрать строку"
@@ -35054,7 +35101,7 @@ msgstr "Использовать спецификацию"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Использовать расчётную себестоимость для {0}"
 
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
@@ -35515,6 +35562,9 @@ msgstr "Просмотр квитанции"
 
 msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
+
+msgid "View reference image"
+msgstr "Просмотр эталонного изображения"
 
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
@@ -36434,6 +36484,9 @@ msgstr "с {0} резервом"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "Если в формате есть {week}, но нет {month} и {day}, год — это год, к которому относится неделя: 1 января 2027 года входит в 53-ю неделю 2026 года."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "Если фото не указаны, оператор может прикрепить одно необязательное фото."
 
 msgid "With Previous"
 msgstr "С предыдущим"

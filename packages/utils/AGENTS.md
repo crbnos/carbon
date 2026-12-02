@@ -66,6 +66,7 @@ pnpm exec turbo run typecheck --filter=@carbon/utils
 
 - Numeric precision: `.claude/rules/numeric-precision.md`
 - Dates: `.claude/rules/date-handling.md`
+- Inspection photos: `.ai/specs/2026-12-01-inspection-photo-capture.md`
 - Theme colors: `.ai/specs/2026-11-03-theme-colors.md`
 - Themes and seasons: Theme system, below.
 
