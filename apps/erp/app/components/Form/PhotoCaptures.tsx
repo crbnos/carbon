@@ -8,10 +8,17 @@ import { convertHeicToJpeg, downscalePhoto, isHeic } from "@carbon/files/media";
 import { Hidden, useFormContext, useFormStateContext } from "@carbon/form";
 import {
   Button,
+  Checkbox,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   IconButton,
   ImageZoomViewer,
   Input,
   Label,
+  Spinner,
   Switch,
   toast,
   toastError,
@@ -30,7 +37,15 @@ import { Reorder, useDragControls } from "motion/react";
 import { nanoid } from "nanoid";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
-import { LuCirclePlus, LuGripVertical, LuImagePlus, LuX } from "react-icons/lu";
+import {
+  LuCirclePlus,
+  LuGripVertical,
+  LuImageOff,
+  LuImagePlus,
+  LuMaximize2,
+  LuRefreshCw,
+  LuX
+} from "react-icons/lu";
 import { getPrivateUrl } from "~/utils/path";
 
 type PhotoCapturesProps = {
@@ -320,103 +335,125 @@ function PhotoCaptureRow({
 }) {
   const { t } = useLingui();
   const requiredId = `photo-capture-${item.id}-required`;
+  const label = item.label || t`Photo ${number}`;
 
   return (
-    <div className="flex w-full flex-col gap-1 rounded-lg border bg-card p-2">
-      <div className="flex w-full items-center gap-2">
-        <IconButton
-          aria-label={t`Drag to reorder`}
-          icon={<LuGripVertical />}
-          variant="ghost"
-          size="sm"
-          isDisabled={isDisabled}
-          className="shrink-0 cursor-grab active:cursor-grabbing"
-          onPointerDown={(e) => {
-            if (!isDisabled) dragControls.start(e);
-          }}
-          style={{ touchAction: "none" }}
-        />
-        <span className="w-5 shrink-0 text-center text-xs font-medium tabular-nums text-muted-foreground">
-          {number}
-        </span>
-        <div className="min-w-0 flex-1">
-          <Input
-            size="sm"
-            aria-label={t`Photo ${number} label`}
-            placeholder={t`Label`}
-            value={item.label}
-            isInvalid={!!error}
-            isDisabled={isDisabled}
-            onChange={(e) => onChange({ label: e.target.value })}
-          />
+    <div className="@container flex w-full items-start gap-2 rounded-lg border bg-card p-2">
+      <IconButton
+        aria-label={t`Drag to reorder`}
+        icon={<LuGripVertical />}
+        variant="ghost"
+        size="sm"
+        isDisabled={isDisabled}
+        className="mt-3 shrink-0 cursor-grab active:cursor-grabbing @sm:mt-5"
+        onPointerDown={(e) => {
+          if (!isDisabled) dragControls.start(e);
+        }}
+        style={{ touchAction: "none" }}
+      />
+
+      {/* The reference leads the row: it is what the operator matches. */}
+      {item.referenceImagePath ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={t`Reference image: ${label}`}
+              className="size-12 shrink-0 overflow-hidden rounded-md border bg-muted @sm:size-16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <img
+                src={getPrivateUrl(item.referenceImagePath)}
+                alt=""
+                className="size-full object-cover"
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onClick={onViewImage}>
+              <DropdownMenuIcon icon={<LuMaximize2 />} />
+              <Trans>View</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={isDisabled || isUploadBlocked}
+              onClick={onChooseImage}
+            >
+              <DropdownMenuIcon icon={<LuRefreshCw />} />
+              <Trans>Replace</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={isDisabled}
+              onClick={() => onChange({ referenceImagePath: null })}
+            >
+              <DropdownMenuIcon icon={<LuImageOff />} />
+              <Trans>Remove reference</Trans>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <button
+          type="button"
+          aria-label={t`Add reference image: ${label}`}
+          disabled={isDisabled || isUploadBlocked}
+          onClick={onChooseImage}
+          className="flex size-12 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed @sm:size-16 text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isUploading ? (
+            <Spinner size={16} aria-hidden />
+          ) : (
+            <>
+              <LuImagePlus className="size-4" aria-hidden />
+              <span className="hidden text-xs leading-none @sm:block">
+                <Trans>Reference</Trans>
+              </span>
+            </>
+          )}
+        </button>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="w-4 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
+            {number}
+          </span>
+          <div className="min-w-0 flex-1">
+            <Input
+              size="sm"
+              aria-label={t`Photo ${number} label`}
+              placeholder={t`What to photograph, e.g. Top view`}
+              value={item.label}
+              isInvalid={!!error}
+              isDisabled={isDisabled}
+              onChange={(e) => onChange({ label: e.target.value })}
+            />
+          </div>
         </div>
-        <IconButton
-          aria-label={t`Remove photo ${number}`}
-          icon={<LuX />}
-          variant="ghost"
-          size="sm"
-          isDisabled={isDisabled}
-          className="shrink-0"
-          onClick={onRemove}
-        />
-      </div>
-      {/* Its own line: the step form's column is narrow, and on one line the
-          label input lost all its width. */}
-      <div className="flex w-full items-center justify-between gap-2 pl-14">
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Switch
+        <div className="flex items-center gap-2 pl-6">
+          <Checkbox
             id={requiredId}
-            variant="small"
             checked={item.required}
             disabled={isDisabled}
-            onCheckedChange={(checked) => onChange({ required: checked })}
+            onCheckedChange={(checked) =>
+              onChange({ required: checked === true })
+            }
           />
           <Label htmlFor={requiredId} className="text-xs font-normal">
             <Trans>Required</Trans>
           </Label>
         </div>
-        <div className="flex shrink-0 items-center">
-          {item.referenceImagePath ? (
-            <>
-              <button
-                type="button"
-                aria-label={t`View reference image`}
-                title={t`View reference image`}
-                className="block size-8 cursor-zoom-in overflow-hidden rounded-md border bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={onViewImage}
-              >
-                <img
-                  src={getPrivateUrl(item.referenceImagePath)}
-                  alt={item.label}
-                  className="size-full object-cover"
-                />
-              </button>
-              {!isDisabled && (
-                <IconButton
-                  aria-label={t`Remove reference image`}
-                  icon={<LuX />}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onChange({ referenceImagePath: null })}
-                />
-              )}
-            </>
-          ) : (
-            <IconButton
-              aria-label={t`Add reference image`}
-              icon={<LuImagePlus />}
-              variant="secondary"
-              size="sm"
-              isLoading={isUploading}
-              isDisabled={isDisabled || isUploadBlocked}
-              onClick={onChooseImage}
-            />
-          )}
-        </div>
+        {error && (
+          <p className="pl-6 text-xs text-destructive">{t`Enter a label`}</p>
+        )}
       </div>
-      {error && (
-        <p className="pl-14 text-xs text-destructive">{t`Enter a label`}</p>
-      )}
+
+      <IconButton
+        aria-label={t`Remove photo ${number}`}
+        icon={<LuX />}
+        variant="ghost"
+        size="sm"
+        isDisabled={isDisabled}
+        className="shrink-0"
+        onClick={onRemove}
+      />
     </div>
   );
 }

@@ -48,8 +48,8 @@ msgstr "(Nieaktywny)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - Zestaw {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · Zestaw {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {# zdjęcie} other {Zdjęcia: #}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Opóźnione o # dzień} few {Opóźnione o # dni} many {Opóźnione o # dni} other {Opóźnione o # dnia}}"
 
+msgid "{done} of {total}"
+msgstr "{done} z {total}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} niezgodnych"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} i {moreParts} więcej"
 
-msgid "{number} of {total} · {label}"
-msgstr "{number} z {total} · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} z {denominator}"
 
@@ -258,9 +258,6 @@ msgstr "{quantity} zużyte w tej operacji"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} zleceń produkcyjnych"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "Wymagane zdjęcia: {requiredDone} z {requiredTotal}"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} zezłomowano"
@@ -736,6 +733,9 @@ msgstr "Wybierz plik"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Wybierz, jak Carbon się z tobą komunikuje."
+
+msgid "Choose Pass or Fail"
+msgstr "Wybierz Zgodny lub Niezgodny"
 
 msgid "Choose the operation to open for this unit"
 msgstr "Wybierz operację do otwarcia dla tej sztuki"
@@ -2442,9 +2442,6 @@ msgstr "Zaliczony"
 msgid "Passed inspection"
 msgstr "Zaliczono kontrolę"
 
-msgid "Passed Inspection"
-msgstr "Zaliczona kontrola"
-
 msgid "Passkey name"
 msgstr "Nazwa klucza dostępu"
 
@@ -2484,6 +2481,9 @@ msgstr "Telefon"
 
 msgid "Photo"
 msgstr "Zdjęcie"
+
+msgid "Photo (optional)"
+msgstr "Zdjęcie (opcjonalnie)"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Zdjęcie {tileNumber}: {tileLabel}, {tileState}"
@@ -2603,9 +2603,6 @@ msgstr "Poprzedni"
 
 msgid "Preventive"
 msgstr "Zapobiegawcze"
-
-msgid "Previous"
-msgstr "Poprzednie"
 
 msgid "Previous step"
 msgstr "Poprzedni krok"
@@ -3498,6 +3495,9 @@ msgstr "Zrób zdjęcie"
 
 msgid "taken"
 msgstr "wykonano"
+
+msgid "Taken"
+msgstr "Wykonano"
 
 msgid "Takes the work center offline"
 msgstr "Wyłącza stanowisko robocze"

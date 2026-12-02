@@ -3527,8 +3527,8 @@ msgstr "Adicionar taxa"
 msgid "Add Receipt"
 msgstr "Adicionar Recebimento"
 
-msgid "Add reference image"
-msgstr "Adicionar imagem de referência"
+msgid "Add reference image: {label}"
+msgstr "Adicionar imagem de referência: {label}"
 
 msgid "Add request"
 msgstr "Adicionar solicitação"
@@ -16349,7 +16349,7 @@ msgid "Into {0}"
 msgstr "Para {0}"
 
 msgid "Introduction"
-msgstr ""
+msgstr "Introdução"
 
 msgid "inv"
 msgstr "inv"
@@ -17793,7 +17793,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "Linha {line}: a conta {accountNumber} já está na linha {firstLine}. Coloque cada conta em uma linha."
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "Linha {lineNumber}"
 
 msgid "line {position}"
 msgstr "linha {position}"
@@ -23427,6 +23427,9 @@ msgstr "Telefone"
 msgid "Phone Number"
 msgstr "Número de Telefone"
 
+msgid "Photo {number}"
+msgstr "Foto {number}"
+
 msgid "Photo {number} label"
 msgstr "Rótulo da foto {number}"
 
@@ -25754,6 +25757,9 @@ msgstr "Referência"
 msgid "Reference image"
 msgstr "Imagem de referência"
 
+msgid "Reference image: {label}"
+msgstr "Imagem de referência: {label}"
+
 msgid "Refresh"
 msgstr "Atualizar"
 
@@ -26141,8 +26147,8 @@ msgstr "Remover PDF"
 msgid "Remove photo {number}"
 msgstr "Remover foto {number}"
 
-msgid "Remove reference image"
-msgstr "Remover imagem de referência"
+msgid "Remove reference"
+msgstr "Remover referência"
 
 msgid "Remove row"
 msgstr "Remover linha"
@@ -35665,9 +35671,6 @@ msgstr "Ver Recebimento"
 msgid "View Receivables"
 msgstr "Ver Contas a Receber"
 
-msgid "View reference image"
-msgstr "Visualizar imagem de referência"
-
 msgid "View replacement purchase order"
 msgstr "Visualizar pedido de compra de reposição"
 
@@ -36132,6 +36135,9 @@ msgstr "O que esta tarefa significa"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "O que esta entrada de tempo conta como — Mão de obra (tempo do operador), Máquina (tempo de execução) ou Setup (tempo de troca); cada uma é totalizada sob uma taxa diferente."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "O que fotografar, ex.: vista superior"
 
 msgid "What to set up"
 msgstr "O que configurar"
