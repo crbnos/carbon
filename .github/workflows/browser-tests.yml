@@ -1,7 +1,8 @@
-name: Browser tests
+name: "E2E: browser"
 
-# The browser tests (e2e/ui) on demand: comment `/e2e` on a pull request, or
-# `/e2e sales purchasing` for some folders. A comment from anyone who is not
+# The browser tests (e2e/ui) on demand: comment `/e2e` on a pull request to
+# run the tests its change reaches (`areasFilter` in @carbon/testing), `/e2e
+# all` for every test, or `/e2e sales purchasing` for some folders. A comment from anyone who is not
 # an owner, member or collaborator of the repository does nothing. The result
 # comes back as one comment on the pull request, edited on each run, and as a
 # commit status on the commit tested.
@@ -54,6 +55,7 @@ jobs:
       sha: ${{ steps.target.outputs.sha }}
       pr: ${{ steps.target.outputs.pr }}
       folders: ${{ steps.target.outputs.folders }}
+      since: ${{ steps.target.outputs.since }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -70,19 +72,25 @@ jobs:
               pr="${{ github.event.issue.number }}"
               sha=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .head.sha)
               folders="${COMMENT#/e2e}"
+              since="origin/${{ github.event.repository.default_branch }}"
               ;;
             pull_request)
               pr="${{ github.event.pull_request.number }}"
               sha="${{ github.event.pull_request.head.sha }}"
               folders=""
+              since="origin/${{ github.base_ref }}"
               ;;
             *)
               pr=""
               sha="$GITHUB_SHA"
               folders="$INPUT_FOLDERS"
+              since=""
               ;;
           esac
           folders=$(echo "$folders" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+          # Folders, or every test, take no change: what is named runs.
+          if [ "$folders" = "all" ]; then folders=""; since=""; fi
+          [ -n "$folders" ] && since=""
           for folder in $folders; do
             if ! [[ "$folder" =~ ^[a-z0-9][a-z0-9/._-]*$ ]] || [[ "$folder" == *..* ]]; then
               echo "::error::\"$folder\" is not a folder of e2e/ui" >&2
@@ -92,6 +100,7 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
 
       - name: React to the comment
         if: github.event_name == 'issue_comment'
@@ -105,13 +114,15 @@ jobs:
           SHA: ${{ steps.target.outputs.sha }}
           PR: ${{ steps.target.outputs.pr }}
           FOLDERS: ${{ steps.target.outputs.folders }}
+          SINCE: ${{ steps.target.outputs.since }}
         run: |
           run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
           gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
-            -f state=pending -f context="Browser tests" \
+            -f state=pending -f context="E2E: browser" \
             -f description="Running" -f target_url="$run_url" > /dev/null
           [ -n "$PR" ] || exit 0
           scope="every test"
+          [ -n "$SINCE" ] && scope="the tests the change reaches"
           [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
           body=$(printf '<!-- browser-tests -->\n### ⏳ Browser tests running\nOn %s, for %s. [Follow the run](%s).\n' \
             "${SHA:0:10}" "$scope" "$run_url")
@@ -131,16 +142,30 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    # MEASURING: a pull request that changes this workflow runs the suite with
+    # 2, 3 and 4 workers side by side, to choose the number below by its time.
+    # Remove the matrix once it is chosen.
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: ${{ fromJSON(github.event_name == 'pull_request' && '[2, 3, 4]' || '[2]') }}
     env:
       FOLDERS: ${{ needs.start.outputs.folders }}
+      # The tests this change reaches, by the files it changed since the
+      # base's branch; empty runs every test.
+      CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0} --pass-with-no-tests', needs.start.outputs.since) || '' }}
       # The runner's four cores also serve the ERP, the MES and the database.
-      WORKERS: 2
+      WORKERS: ${{ matrix.workers }}
     steps:
       # The pull request's code: the token is not left in .git/config for it.
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.start.outputs.sha }}
           persist-credentials: false
+          # The base's branch and the merge base, for --changed-since; no
+          # file contents but the commit's.
+          fetch-depth: 0
+          filter: blob:none
       - parallel:
           - uses: pnpm/action-setup@v6
           - uses: actions/setup-node@v7
@@ -149,36 +174,72 @@ jobs:
               package-manager-cache: false
       - run: pnpm install --frozen-lockfile
 
-      # Every service the apps use, migrated, with the demo company and the
-      # test user seeded. No dev server: the tests build and start the apps.
       # crbn makes every key of the stack but the session's, which it and the
       # built apps read from .env. The tests cover the enterprise edition's
       # features (approvals, rules, accounting), which a local stack runs
       # without a licence.
-      - name: Start the stack
+      - name: Write the stack's settings
         run: |
           {
             echo "SESSION_SECRET=$(openssl rand -hex 32)"
             echo "CARBON_EDITION=enterprise"
           } > .env
-          packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate
 
-      - name: Install the browser
-        working-directory: e2e/ui
-        run: pnpm exec e2e-web install chromium --with-deps
+      # Turborepo's cache and the tests' timings (the slowest start first),
+      # kept for the next run. A run writes them in the scope of what it ran
+      # on; they hold builds and durations, nothing a later job runs as code
+      # it did not build itself.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .turbo/cache
+            e2e/ui/.e2e/timings.json
+          key: browser-tests-${{ github.sha }}-${{ github.run_id }}-${{ matrix.workers }}
+          restore-keys: browser-tests-
 
-      # Builds the ERP and the MES, then runs the tests. A failed test fails
-      # the step; the summary is written either way.
+      # None of the three waits for another: the stack is mostly pulling and
+      # migrating, the build mostly compiling.
+      - parallel:
+          # Every service the apps use, migrated, with the demo company and
+          # the test user seeded. No dev server: the tests start the built apps.
+          # The committed database types are not written again under the
+          # build (the database tests check they match the migrations).
+          - name: Start the stack
+            run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
+          # Both at once: one after the other took 3m 44s here. (The script
+          # builds them in turn, for a laptop's memory.)
+          - name: Build the apps
+            run: pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
+          - name: Install the browser
+            working-directory: e2e/ui
+            run: pnpm exec e2e-web install chromium --with-deps
+
+      # The apps are built: the script's build answers from the cache. A failed
+      # test fails the step; the summary is written either way.
       - name: Run the tests
         id: run
-        run: pnpm --filter @carbon/e2e ui $FOLDERS --workers "$WORKERS" --reporter list,markdown
+        # No retry: a test that fails once has failed, and a second try of one
+        # that cannot pass doubles its time.
+        env:
+          # Where the result's table links a failed line.
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
+        run: pnpm --filter @carbon/e2e ui $FOLDERS $CHANGED --workers "$WORKERS" --retries 0
+
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: |
+            .turbo/cache
+            e2e/ui/.e2e/timings.json
+          key: browser-tests-${{ github.sha }}-${{ github.run_id }}-${{ matrix.workers }}
 
       - name: Keep the summary and the traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: browser-tests
+          name: browser-tests-${{ matrix.workers }}
           path: |
+            e2e/ui/.e2e/results.md
             e2e/ui/.e2e/summary.md
             e2e/ui/.e2e/report.json
             e2e/ui/.e2e/results
@@ -202,13 +263,14 @@ jobs:
       SHA: ${{ needs.start.outputs.sha }}
       PR: ${{ needs.start.outputs.pr }}
       FOLDERS: ${{ needs.start.outputs.folders }}
+      SINCE: ${{ needs.start.outputs.since }}
       RESULT: ${{ needs.test.result }}
     steps:
       # The summary the tests wrote: posted as text, never run.
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: browser-tests
+          name: browser-tests-2
           path: report
 
       - name: Post the result
@@ -219,19 +281,21 @@ jobs:
             *) state=failure; description="Failed" ;;
           esac
           gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
-            -f state="$state" -f context="Browser tests" \
+            -f state="$state" -f context="E2E: browser" \
             -f description="$description" -f target_url="$run_url" > /dev/null
 
+          # The comment is the table; the run's page has every failure in full.
           summary=report/summary.md
-          if [ -s "$summary" ]; then
-            result=$(cat "$summary")
+          if [ -s report/results.md ]; then
+            result=$(cat report/results.md)
           else
             result="### 🔴 Browser tests did not run
           The run ended before the tests: [read its log]($run_url)."
           fi
           scope="every test"
+          [ -n "$SINCE" ] && scope="the tests the change reaches"
           [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
-          body=$(printf '<!-- browser-tests -->\n%s\n\n<sub>On %s, for %s · [the run, its traces and the apps'"'"' log](%s#artifacts) · comment `/e2e` to run again</sub>\n' \
+          body=$(printf '<!-- browser-tests -->\n%s\n\n<sub>On %s, for %s · [each failure in full, the traces and the apps'"'"' log](%s) · comment `/e2e` to run again, `/e2e all` for every test</sub>\n' \
             "$result" "${SHA:0:10}" "$scope" "$run_url")
           cat "$summary" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           [ -n "$PR" ] || exit 0

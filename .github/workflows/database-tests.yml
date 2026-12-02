@@ -1,4 +1,4 @@
-name: Database tests
+name: "E2E: database"
 
 # The database tests (e2e/database) need a local database, so Checks' Test
 # job, which has none, never runs them. This boots a
@@ -59,10 +59,18 @@ concurrency:
 
 jobs:
   database-tests:
-    name: Database tests
+    name: Shard ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Four databases, each with a quarter of the test files (`vitest --shard`).
+    # What is checked once (the migrations' order, the generated files, the
+    # SQL tests) is checked by the first.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
+      SHARD: --shard=${{ matrix.shard }}/4
       # What the migrations and the generators below write.
       GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
@@ -94,12 +102,13 @@ jobs:
       # A deploy applies a migration dated before main's newest after it, and a
       # new database before it, so the two can differ.
       - name: Migrations come after main's
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.shard == 1
         run: pnpm --silent --filter @carbon/checks migration-order HEAD^1
 
       # A pull request that changes no migration, and nothing that writes or
       # reads the files, cannot change them.
       - name: Choose whether the generated files are checked
+        if: matrix.shard == 1
         run: |
           if [ -z "$CHANGED" ] || ! git diff --quiet HEAD^1 -- \
             packages/database/supabase/migrations packages/dev pnpm-lock.yaml \
@@ -112,7 +121,7 @@ jobs:
       - name: Choose the test files
         working-directory: e2e
         run: |
-          pnpm exec vitest list --filesOnly $CHANGED > "$RUNNER_TEMP/test-files"
+          pnpm exec vitest list --filesOnly $CHANGED $SHARD > "$RUNNER_TEMP/test-files"
           cat "$RUNNER_TEMP/test-files"
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
@@ -139,16 +148,63 @@ jobs:
       - name: Database tests
         if: env.TEST_FILES != '0'
         working-directory: e2e
-        run: pnpm exec vitest run $CHANGED
+        run: pnpm exec vitest run $CHANGED $SHARD --reporter=default --reporter=blob
+
+      # This shard's results, for the one report the last job makes of all four.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && env.TEST_FILES != '0' }}
+        with:
+          name: database-tests-${{ matrix.shard }}
+          path: e2e/.vitest/blob
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 1
 
       # What Postgres decides alone: row-level security, triggers, functions. Each
       # rolls its own transaction back, and all of them take seconds. They alter
       # what the migrations made, so they run as its owner.
       - name: SQL tests
-        if: env.TEST_FILES != '0'
+        if: env.TEST_FILES != '0' && matrix.shard == 1
         run: |
           owner="${SUPABASE_DB_URL/postgres:/supabase_admin:}"
           for file in e2e/database/sql/setup.sql e2e/database/sql/*.test.sql; do
             echo "$file"
             psql "$owner" -X -q -v ON_ERROR_STOP=1 -f "$file" > /dev/null
           done
+
+  # One report of the four shards: the failures as annotations on the pull
+  # request's lines and one summary on the run's page (Vitest's own
+  # github-actions reporter, on by default here). It fails if a test failed.
+  report:
+    name: Result
+    needs: database-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - parallel:
+          - uses: pnpm/action-setup@v6
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: database-tests-*
+          path: e2e/.vitest/blob
+          merge-multiple: true
+      # No shard had a test file to run: nothing to merge.
+      - name: Merge the shards' results
+        working-directory: e2e
+        run: |
+          if [ -z "$(ls -A .vitest/blob 2>/dev/null)" ]; then
+            [ "${{ needs.database-tests.result }}" = success ] || exit 1
+            echo "No test file ran."; exit 0
+          fi
+          pnpm exec vitest run --merge-reports
+          [ "${{ needs.database-tests.result }}" = success ]
+

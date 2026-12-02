@@ -243,7 +243,7 @@ Interaction that must keep working belongs in a browser test (`e2e/ui`).
   `e2e/vitest.config.ts`): Supabase's hook on those locks
   `storage.buckets` and `realtime.messages` until the transaction ends.
 - Run: `SUPABASE_DB_URL=… pnpm --filter @carbon/e2e exec vitest run <file>`.
-- CI: the Database tests workflow (`.github/workflows/database-tests.yml`)
+- CI: the "E2E: database" workflow (`.github/workflows/database-tests.yml`)
   runs on every pull request that changes `apps/erp` or a package, on one
   runner. A pull request runs only
   the test files its change affects (`vitest --changed`, against the base it
