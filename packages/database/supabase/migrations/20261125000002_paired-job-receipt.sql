@@ -921,6 +921,15 @@ BEGIN
       AND sol."companyId" = p_company_id;
   END IF;
 
+  -- A sale relieves Average stock under a shared per-item advisory lock and
+  -- reads the rate without locking the row below. Take that lock exclusively,
+  -- as returns do, so no sale reads the rate this receipt is about to replace.
+  PERFORM pg_advisory_xact_lock(k) FROM (
+    SELECT DISTINCT hashtextextended('sales-return-average:' || "companyId" || ':' || "itemId", 0) AS k
+    FROM "itemCost"
+    WHERE "itemId" = v_item_id AND "companyId" = p_company_id AND "costingMethod" = 'Average'
+  ) AS locks;
+
   -- Take the same item-cost lock as purchase receipts and shipment voids
   -- before this receipt adds its stock. Other receipts then see this value
   -- and its quantity together when they calculate the next moving average.

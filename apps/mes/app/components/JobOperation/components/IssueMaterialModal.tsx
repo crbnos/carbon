@@ -530,6 +530,7 @@ function IssueMaterialBody({
   const [scrapEntityTarget, setScrapEntityTarget] = useState<{
     id: string;
     readableId?: string | null;
+    pairingId?: string;
   } | null>(null);
   const [isScrapEntityOpen, setIsScrapEntityOpen] = useState(false);
   const [scrapEntityKey, setScrapEntityKey] = useState(0);
@@ -1768,7 +1769,10 @@ function IssueMaterialBody({
                         onScrap={(entity) => {
                           setScrapEntityTarget({
                             id: entity.id,
-                            readableId: entity.readableId
+                            readableId: entity.readableId,
+                            pairingId: trackedInputs.find(
+                              (input) => input.id === entity.id
+                            )?.pairingId
                           });
                           setIsScrapEntityOpen(true);
                           setScrapEntityKey((key) => key + 1);
@@ -2043,7 +2047,10 @@ function IssueMaterialBody({
                         onScrap={(entity) => {
                           setScrapEntityTarget({
                             id: entity.id,
-                            readableId: entity.readableId
+                            readableId: entity.readableId,
+                            pairingId: trackedInputs.find(
+                              (input) => input.id === entity.id
+                            )?.pairingId
                           });
                           setIsScrapEntityOpen(true);
                           setScrapEntityKey((key) => key + 1);
@@ -2484,6 +2491,7 @@ function IssueMaterialBody({
           parentId={parentId}
           operationId={operationId}
           isMakeToOrder={material?.methodType === "Make to Order"}
+          pairingId={scrapEntityTarget.pairingId}
           onClose={() => setIsScrapEntityOpen(false)}
         />
       )}

@@ -2259,6 +2259,130 @@ export async function getRentalReceiptLines(
 }
 
 /** Change one slot in a draft serial shipment against the occupant the clerk saw. */
+/**
+ * The shipment a unit's Shipment tag names, when the unit has since been
+ * released from it and may ship again on `next`: a posted return took it back
+ * (from a sale, a ship-back, or a service ship-back's custody), or a voided
+ * customer ship-back left it on a released RMA line. Undefined otherwise,
+ * including a Draft or Pending shipment that still holds it.
+ */
+async function releasedPriorShipment(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    unitId: string;
+    itemId: string;
+    previousShipmentId: string;
+    previousShipmentLineId: unknown;
+    receiptId: string;
+    next: {
+      sourceDocument: string | null;
+      sourceDocumentId: string | null;
+      customerId: string | null;
+      serviceJob: boolean;
+    };
+  }
+): Promise<{ status: string } | undefined> {
+  const {
+    companyId,
+    unitId,
+    itemId,
+    previousShipmentId,
+    previousShipmentLineId,
+    receiptId,
+    next
+  } = args;
+  // A pack-out issue that its give-back fully reversed, and that give-back,
+  // leave the unit where it was: they do not end the return's custody. An
+  // issue still outstanding does.
+  const reversedPackout = (row: string) => sql<boolean>`(
+    ${sql.ref(`${row}.documentType`)} = 'Job Consumption' AND EXISTS (
+      SELECT 1 FROM "itemLedger" issue
+      WHERE issue."companyId" = ${sql.ref(`${row}.companyId`)}
+        AND issue.id = COALESCE(${sql.ref(`${row}.correctionOfItemLedgerId`)}, ${sql.ref(`${row}.id`)})
+        AND issue."trackedEntityId" = ${sql.ref(`${row}.trackedEntityId`)}
+        AND issue."documentType" = 'Job Consumption' AND issue."correctionOfItemLedgerId" IS NULL
+        AND issue.quantity < 0
+        AND issue.quantity + (
+          SELECT COALESCE(SUM(back.quantity), 0) FROM "itemLedger" back
+          WHERE back."companyId" = issue."companyId" AND back."correctionOfItemLedgerId" = issue.id
+            AND back."trackedEntityId" = issue."trackedEntityId"
+        ) = 0
+    )
+  )`;
+  // A voided customer ship-back restores stock on the original RMA.
+  // A sale can pick it after that line releases the unit, while the
+  // reversal is still its latest stock movement apart from bin transfers.
+  const releasedAfterVoid = sql<boolean>`EXISTS (
+    SELECT 1 FROM "shipmentLine" slot
+    JOIN "salesReturnOrderLine" rma ON rma.id = slot."lineId" AND rma."companyId" = slot."companyId"
+    JOIN "receiptLine" rl ON rl."lineId" = rma.id AND rl."companyId" = rma."companyId" AND rl."receiptId" = back.id
+    JOIN "itemLedger" received ON received."companyId" = rl."companyId" AND received."documentId" = back.id
+      AND received."itemId" = rl."itemId" AND received."trackedEntityId" = ${unitId}
+      AND received."documentType" = 'Sales Return Receipt' AND received.quantity = 1
+    JOIN "itemLedger" restored ON restored."companyId" = received."companyId" AND restored."documentId" = prior.id
+      AND restored."trackedEntityId" = received."trackedEntityId" AND restored."itemId" = received."itemId"
+      AND restored."documentType" = 'Sales Return Shipment' AND restored.quantity = 1
+      AND restored."entryNumber" > received."entryNumber"
+    WHERE slot."companyId" = prior."companyId" AND slot."shipmentId" = prior.id
+      AND slot.id = ${previousShipmentLineId} AND slot."itemId" = ${itemId}
+      AND rma."salesReturnOrderId" = back."sourceDocumentId" AND rma."returnType" = 'Return to Stock'
+      AND rma.disposition = 'Use As Is'
+      AND NOT EXISTS (
+        SELECT 1 FROM "itemLedger" later WHERE later."companyId" = restored."companyId"
+          AND later."trackedEntityId" = restored."trackedEntityId" AND later."entryNumber" > restored."entryNumber"
+          AND later."entryType" <> 'Transfer' AND later.quantity <> 0
+          AND NOT ${reversedPackout("later")}
+      )
+  )`;
+  const prior = await sql<{ status: string }>`
+    SELECT prior.status FROM shipment prior
+    JOIN receipt back ON back."companyId" = prior."companyId" AND back.id = ${receiptId}
+    WHERE prior."companyId" = ${companyId} AND prior.id = ${previousShipmentId}
+      AND back.status = 'Posted' AND back."sourceDocument" = 'Sales Return Order'
+      AND (NOT ${next.sourceDocument === "Sales Return Order"} OR back."sourceDocumentId" = ${next.sourceDocumentId})
+      AND CASE
+        WHEN prior.status = 'Voided' THEN prior."sourceDocument" = 'Sales Return Order'
+          AND prior."sourceDocumentId" = back."sourceDocumentId"
+          AND ((${next.sourceDocument === "Sales Return Order"} AND prior."customerId" = ${next.customerId})
+            OR (${next.sourceDocument === "Sales Order"} AND ${releasedAfterVoid}))
+        WHEN prior.status <> 'Posted' THEN false
+        WHEN ${next.serviceJob} THEN prior."customerId" = ${next.customerId}
+        ELSE EXISTS (
+          SELECT 1 FROM "itemLedger" received
+          WHERE received."companyId" = back."companyId" AND received."documentId" = back.id
+            AND received."itemId" = ${itemId} AND received."trackedEntityId" = ${unitId}
+            AND received."documentType" = 'Sales Return Receipt' AND received.quantity > 0
+            AND (EXISTS (
+              SELECT 1 FROM "itemLedger" sent
+              WHERE sent."companyId" = prior."companyId" AND sent."documentId" = prior.id
+                AND sent."itemId" = received."itemId" AND sent."trackedEntityId" = received."trackedEntityId"
+                AND sent."documentType" IN ('Sales Shipment', 'Sales Return Shipment') AND sent.quantity < 0
+                AND sent."entryNumber" < received."entryNumber"
+            ) OR (
+              -- A service ship-back wrote custody history only. Verify the
+              -- serial left on that shipment and this receipt still holds it.
+              EXISTS (
+                SELECT 1 FROM "trackedActivity" activity
+                JOIN "trackedActivityInput" unit ON unit."trackedActivityId" = activity.id
+                  AND unit."companyId" = activity."companyId"
+                WHERE activity."companyId" = prior."companyId" AND activity."sourceDocument" = 'Shipment'
+                  AND activity."sourceDocumentId" = prior.id AND activity.type = 'Return Shipment'
+                  AND activity.attributes @> '{"At Depot": false}'::jsonb
+                  AND unit."trackedEntityId" = received."trackedEntityId"
+              ) AND NOT EXISTS (
+                SELECT 1 FROM "itemLedger" later WHERE later."companyId" = received."companyId"
+                  AND later."trackedEntityId" = received."trackedEntityId" AND later."entryNumber" > received."entryNumber"
+                  AND later."entryType" <> 'Transfer' AND later.quantity <> 0
+                  AND NOT ${reversedPackout("later")}
+              )
+            ))
+        )
+      END
+  `.execute(trx);
+  return prior.rows[0];
+}
+
 export async function assignShipmentSerial(
   db: Kysely<KyselyDatabase>,
   companyId: string,
@@ -2382,79 +2506,25 @@ export async function assignShipmentSerial(
       )
         return "This serial is already assigned to another shipment slot.";
 
-      // A voided customer ship-back restores stock on the original RMA.
-      // A sale can pick it after that line releases the unit, while the
-      // reversal is still its latest stock movement apart from bin transfers.
-      const releasedAfterVoid = sql<boolean>`EXISTS (
-        SELECT 1 FROM "shipmentLine" slot
-        JOIN "salesReturnOrderLine" rma ON rma.id = slot."lineId" AND rma."companyId" = slot."companyId"
-        JOIN "receiptLine" rl ON rl."lineId" = rma.id AND rl."companyId" = rma."companyId" AND rl."receiptId" = back.id
-        JOIN "itemLedger" received ON received."companyId" = rl."companyId" AND received."documentId" = back.id
-          AND received."itemId" = rl."itemId" AND received."trackedEntityId" = ${selected.id}
-          AND received."documentType" = 'Sales Return Receipt' AND received.quantity = 1
-        JOIN "itemLedger" restored ON restored."companyId" = received."companyId" AND restored."documentId" = prior.id
-          AND restored."trackedEntityId" = received."trackedEntityId" AND restored."itemId" = received."itemId"
-          AND restored."documentType" = 'Sales Return Shipment' AND restored.quantity = 1
-          AND restored."entryNumber" > received."entryNumber"
-        WHERE slot."companyId" = prior."companyId" AND slot."shipmentId" = prior.id
-          AND slot.id = ${attributes["Shipment Line"] ?? null} AND slot."itemId" = ${itemId}
-          AND rma."salesReturnOrderId" = back."sourceDocumentId" AND rma."returnType" = 'Return to Stock'
-          AND rma.disposition = 'Use As Is'
-          AND NOT EXISTS (
-            SELECT 1 FROM "itemLedger" later WHERE later."companyId" = restored."companyId"
-              AND later."trackedEntityId" = restored."trackedEntityId" AND later."entryNumber" > restored."entryNumber"
-              AND later."entryType" <> 'Transfer' AND later.quantity <> 0
-          )
-      )`;
-      const prior = await sql<{ status: string }>`
-        SELECT prior.status FROM shipment prior
-        JOIN receipt back ON back."companyId" = prior."companyId" AND back.id = ${receiptId}
-        WHERE prior."companyId" = ${companyId} AND prior.id = ${previousShipmentId}
-          AND back.status = 'Posted' AND back."sourceDocument" = 'Sales Return Order'
-          AND (NOT ${line.sourceDocument === "Sales Return Order"} OR back."sourceDocumentId" = ${line.sourceDocumentId})
-          AND CASE
-            WHEN prior.status = 'Voided' THEN prior."sourceDocument" = 'Sales Return Order'
-              AND prior."sourceDocumentId" = back."sourceDocumentId"
-              AND ((${line.sourceDocument === "Sales Return Order"} AND prior."customerId" = ${line.customerId})
-                OR (${line.sourceDocument === "Sales Order"} AND ${releasedAfterVoid}))
-            WHEN prior.status <> 'Posted' THEN false
-            WHEN ${Boolean(serviceJob)} THEN prior."customerId" = ${line.customerId}
-            ELSE EXISTS (
-              SELECT 1 FROM "itemLedger" received
-              WHERE received."companyId" = back."companyId" AND received."documentId" = back.id
-                AND received."itemId" = ${itemId} AND received."trackedEntityId" = ${selected.id}
-                AND received."documentType" = 'Sales Return Receipt' AND received.quantity > 0
-                AND (EXISTS (
-                  SELECT 1 FROM "itemLedger" sent
-                  WHERE sent."companyId" = prior."companyId" AND sent."documentId" = prior.id
-                    AND sent."itemId" = received."itemId" AND sent."trackedEntityId" = received."trackedEntityId"
-                    AND sent."documentType" IN ('Sales Shipment', 'Sales Return Shipment') AND sent.quantity < 0
-                    AND sent."entryNumber" < received."entryNumber"
-                ) OR (
-                  -- A service ship-back wrote custody history only. Verify the
-                  -- serial left on that shipment and this receipt still holds it.
-                  EXISTS (
-                    SELECT 1 FROM "trackedActivity" activity
-                    JOIN "trackedActivityInput" unit ON unit."trackedActivityId" = activity.id
-                      AND unit."companyId" = activity."companyId"
-                    WHERE activity."companyId" = prior."companyId" AND activity."sourceDocument" = 'Shipment'
-                      AND activity."sourceDocumentId" = prior.id AND activity.type = 'Return Shipment'
-                      AND activity.attributes @> '{"At Depot": false}'::jsonb
-                      AND unit."trackedEntityId" = received."trackedEntityId"
-                  ) AND NOT EXISTS (
-                    SELECT 1 FROM "itemLedger" later WHERE later."companyId" = received."companyId"
-                      AND later."trackedEntityId" = received."trackedEntityId" AND later."entryNumber" > received."entryNumber"
-                      AND later."entryType" <> 'Transfer' AND later.quantity <> 0
-                  )
-                ))
-            )
-          END
-      `.execute(trx);
-      if (!prior.rows.length)
+      const prior = await releasedPriorShipment(trx, {
+        companyId,
+        unitId: selected.id,
+        itemId,
+        previousShipmentId,
+        previousShipmentLineId: attributes["Shipment Line"] ?? null,
+        receiptId,
+        next: {
+          sourceDocument: line.sourceDocument,
+          sourceDocumentId: line.sourceDocumentId,
+          customerId: line.customerId,
+          serviceJob: Boolean(serviceJob)
+        }
+      });
+      if (!prior)
         return "This serial is already assigned to another shipment slot.";
       // A legacy ship-back may still carry its original slot only on the
       // unit. Freeze each activity's own physical inputs before repicking.
-      const voided = prior.rows[0].status === "Voided";
+      const voided = prior.status === "Voided";
       await sql`
         UPDATE "trackedActivity" a
         SET attributes = coalesce(a.attributes, '{}'::jsonb) || jsonb_build_object('Shipment Slots', (
@@ -15217,6 +15287,80 @@ async function lockAverageIssueAndReturnItems(
   ) AS locks`.execute(trx);
 }
 
+type FulfillmentJob = Pick<
+  Database["public"]["Tables"]["job"]["Row"],
+  "id" | "quantity" | "quantityComplete" | "quantityShipped" | "status"
+>;
+type JobUpdate = Database["public"]["Tables"]["job"]["Update"];
+
+/** A job receipt locks its job before the item valuation lock. A shipment
+ * that updates fulfillment jobs locks them first too, so the two cannot
+ * each hold the lock the other needs. It returns the locked rows: a receipt
+ * that committed while the shipment waited has changed them. */
+async function lockFulfillmentJobs(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string,
+  shipped: [string, number][]
+): Promise<Map<string, FulfillmentJob>> {
+  const jobIds = [...new Set(shipped.map(([jobId]) => jobId))];
+  if (jobIds.length === 0) return new Map();
+  const rows = await trx
+    .selectFrom("job")
+    .select(["id", "quantity", "quantityComplete", "quantityShipped", "status"])
+    .where("companyId", "=", companyId)
+    .where("id", "=", sql<string>`ANY(${jobIds}::text[])`)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+/** The job updates a posted shipment makes, line by line. */
+function postedJobUpdates(
+  jobs: Map<string, FulfillmentJob>,
+  shipped: [string, number][]
+): Record<string, JobUpdate> {
+  const updates: Record<string, JobUpdate> = {};
+  for (const [jobId, quantity] of shipped) {
+    const job = jobs.get(jobId);
+    const shippedBefore = job?.quantityShipped ?? 0;
+    updates[jobId] = {
+      status:
+        shippedBefore + quantity >= (job?.quantity ?? 0)
+          ? "Completed"
+          : job?.status,
+      quantityComplete:
+        job?.status === "Completed"
+          ? job?.quantityComplete
+          : Math.max(job?.quantityComplete ?? 0, quantity),
+      quantityShipped:
+        (updates[jobId]?.quantityShipped ?? shippedBefore) + quantity
+    };
+  }
+  return updates;
+}
+
+/** The job updates a voided shipment makes, line by line. */
+function voidedJobUpdates(
+  jobs: Map<string, FulfillmentJob>,
+  shipped: [string, number][]
+): Record<string, JobUpdate> {
+  const updates: Record<string, JobUpdate> = {};
+  for (const [jobId, quantity] of shipped) {
+    const job = jobs.get(jobId);
+    const quantityShipped = Math.max(0, (job?.quantityShipped ?? 0) - quantity);
+    updates[jobId] = {
+      status:
+        job?.status === "Completed" && quantityShipped < (job?.quantity ?? 0)
+          ? "In Progress"
+          : job?.status,
+      quantityComplete: Math.max(job?.quantityComplete ?? 0, quantity),
+      quantityShipped
+    };
+  }
+  return updates;
+}
+
 /** Stock postings take every physical-unit lock before the item valuation
  * locks. A batch pick holds them across all of its member operations. */
 async function lockStockPostingUnits(
@@ -20791,17 +20935,7 @@ export async function postShipment(
       return acc;
     }, []);
 
-    const jobIds = shipmentLines.data.reduce<string[]>((acc, shipmentLine) => {
-      if (
-        shipmentLine.fulfillment?.jobId &&
-        !acc.includes(shipmentLine.fulfillment?.jobId)
-      ) {
-        acc.push(shipmentLine.fulfillment?.jobId);
-      }
-      return acc;
-    }, []);
-
-    const [items, itemCosts, jobs] = await inOrder([
+    const [items, itemCosts] = await inOrder([
       () =>
         many(
           db,
@@ -20822,21 +20956,6 @@ export async function postShipment(
           "itemCost",
           { itemId: itemIds },
           { columns: ["itemId", "itemPostingGroupId"] }
-        ),
-      () =>
-        many(
-          db,
-          "job",
-          { companyId, id: jobIds },
-          {
-            columns: [
-              "id",
-              "quantity",
-              "quantityComplete",
-              "quantityShipped",
-              "status"
-            ]
-          }
         )
     ]);
     if (items.error) {
@@ -20844,9 +20963,6 @@ export async function postShipment(
     }
     if (itemCosts.error) {
       throw new Error("Failed to fetch item costs");
-    }
-    if (jobs.error) {
-      throw new Error("Failed to fetch jobs");
     }
 
     // The postShipment operation refuses this before any write; checked again
@@ -21014,10 +21130,7 @@ export async function postShipment(
                 : {};
             };
 
-            const jobUpdates: Record<
-              string,
-              Database["public"]["Tables"]["job"]["Update"]
-            > = {};
+            const jobShipments: [string, number][] = [];
 
             const selectedSerials = new Map<
               string,
@@ -21045,109 +21158,14 @@ export async function postShipment(
                 shipmentLine.fulfillment?.type === "Job" &&
                 shipmentLine.fulfillment?.jobId
               ) {
-                // Update quantity shipped on job, accumulating totals from multiple shipments
-                const jobId = shipmentLine.fulfillment.jobId;
-                const currentJob = jobs.data.find((j) => j.id === jobId);
-
-                // Log job and shipment line data to debug NaN issues
-                logger.info("Processing job update:", {
-                  jobId,
-                  currentJob: currentJob
-                    ? {
-                        id: currentJob.id,
-                        quantity: currentJob.quantity,
-                        quantityShipped: currentJob.quantityShipped,
-                        quantityComplete: currentJob.quantityComplete,
-                        status: currentJob.status
-                      }
-                    : null,
-                  shipmentLine: {
-                    id: shipmentLine.id,
-                    shippedQuantity: shipmentLine.shippedQuantity,
-                    shippedQuantityType: typeof shipmentLine.shippedQuantity
-                  }
-                });
-
-                const currentQuantityShipped = currentJob?.quantityShipped ?? 0;
-
-                // Ensure shippedQuantity is a valid number to prevent "100NaN" errors
-                const shippedQuantity =
+                // Applied to the job row the transaction locks.
+                jobShipments.push([
+                  shipmentLine.fulfillment.jobId,
                   typeof shipmentLine.shippedQuantity === "number" &&
                   !isNaN(shipmentLine.shippedQuantity)
                     ? shipmentLine.shippedQuantity
-                    : 0;
-
-                logger.info("Calculated values:", {
-                  currentQuantityShipped,
-                  shippedQuantity,
-                  newTotal: currentQuantityShipped + shippedQuantity,
-                  jobQuantity: currentJob?.quantity
-                });
-
-                // If we've already updated this job in this transaction, use that as the base
-                // instead of the current DB value to avoid double counting
-                if (jobUpdates[jobId]) {
-                  const newQuantityShipped =
-                    (jobUpdates[jobId]?.quantityShipped ?? 0) + shippedQuantity;
-                  const newQuantityComplete =
-                    currentJob?.status === "Completed"
-                      ? currentJob?.quantityComplete
-                      : Math.max(
-                          currentJob?.quantityComplete ?? 0,
-                          shippedQuantity
-                        );
-                  const newStatus =
-                    currentQuantityShipped + shippedQuantity >=
-                    (currentJob?.quantity ?? 0)
-                      ? "Completed"
-                      : currentJob?.status;
-
-                  logger.info("Updating existing job update:", {
-                    jobId,
-                    previousUpdate: jobUpdates[jobId],
-                    newUpdate: {
-                      status: newStatus,
-                      quantityComplete: newQuantityComplete,
-                      quantityShipped: newQuantityShipped
-                    }
-                  });
-
-                  jobUpdates[jobId] = {
-                    status: newStatus,
-                    quantityComplete: newQuantityComplete,
-                    quantityShipped: newQuantityShipped
-                  };
-                } else {
-                  const newQuantityShipped =
-                    currentQuantityShipped + shippedQuantity;
-                  const newQuantityComplete =
-                    currentJob?.status === "Completed"
-                      ? currentJob?.quantityComplete
-                      : Math.max(
-                          currentJob?.quantityComplete ?? 0,
-                          shippedQuantity
-                        );
-                  const newStatus =
-                    currentQuantityShipped + shippedQuantity >=
-                    (currentJob?.quantity ?? 0)
-                      ? "Completed"
-                      : currentJob?.status;
-
-                  logger.info("Creating new job update:", {
-                    jobId,
-                    update: {
-                      status: newStatus,
-                      quantityComplete: newQuantityComplete,
-                      quantityShipped: newQuantityShipped
-                    }
-                  });
-
-                  jobUpdates[jobId] = {
-                    status: newStatus,
-                    quantityComplete: newQuantityComplete,
-                    quantityShipped: newQuantityShipped
-                  };
-                }
+                    : 0
+                ]);
               }
 
               const shipmentLineItem = items.data.find(
@@ -21561,6 +21579,10 @@ export async function postShipment(
             await db.transaction().execute(async (trx) => {
               await lockPostable(trx, "shipment", shipmentId, companyId);
               await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+              const jobUpdates = postedJobUpdates(
+                await lockFulfillmentJobs(trx, companyId, jobShipments),
+                jobShipments
+              );
               await sourceBin.confirm(trx);
               if (selectedSerials.size > 0) {
                 // Draft assignments and competing issues lock the same records.
@@ -22841,37 +22863,54 @@ export async function postShipment(
               for (const [itemId, quantity] of Object.entries(
                 itemShipmentQuantities
               )) {
+                const leaving = leavingTrackedEntityIds(
+                  itemLedgerInserts,
+                  itemId
+                );
                 const cogsResult = await calculateCOGS(trx, {
                   itemId,
                   quantity,
                   companyId,
                   projectId: null,
-                  trackedEntityIds: leavingTrackedEntityIds(
-                    itemLedgerInserts,
-                    itemId
-                  )
+                  trackedEntityIds: leaving
                 });
 
-                await trx
-                  .insertInto("costLedger")
-                  .values({
-                    itemLedgerType: "Sale",
-                    costLedgerType: "Direct Cost",
-                    adjustment: false,
-                    projectId: null,
-                    documentType: "Sales Return Shipment",
-                    documentId: shipmentHeader.id ?? undefined,
-                    externalDocumentId:
-                      shipmentHeader.externalDocumentId ?? undefined,
-                    itemId,
-                    quantity: round(-quantity),
-                    cost: round(-cogsResult.totalCost),
-                    nominalCost: round(-cogsResult.totalCost),
-                    remainingQuantity: 0,
-                    companyId,
-                    postingDate: today
-                  })
-                  .execute();
+                // One row per serial, so a void restores each unit's own
+                // layer rather than a pooled average of the units shipped.
+                const costs = salesShipmentCostRows(
+                  quantity,
+                  cogsResult.totalCost,
+                  items.data.find((i) => i.id === itemId)?.itemTrackingType ===
+                    "Serial"
+                    ? leaving
+                    : [],
+                  cogsResult.identified
+                );
+                for (const batch of chunked(costs)) {
+                  await trx
+                    .insertInto("costLedger")
+                    .values(
+                      batch.map((row) => ({
+                        itemLedgerType: "Sale" as const,
+                        costLedgerType: "Direct Cost" as const,
+                        adjustment: false,
+                        projectId: null,
+                        documentType: "Sales Return Shipment" as const,
+                        documentId: shipmentHeader.id ?? undefined,
+                        externalDocumentId:
+                          shipmentHeader.externalDocumentId ?? undefined,
+                        itemId,
+                        trackedEntityId: row.trackedEntityId,
+                        quantity: round(-row.quantity),
+                        cost: -row.cost,
+                        nominalCost: -row.cost,
+                        remainingQuantity: 0,
+                        companyId,
+                        postingDate: today
+                      }))
+                    )
+                    .execute();
+                }
 
                 returnedItems.push({
                   itemId,
@@ -23883,10 +23922,7 @@ export async function postShipment(
             const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
               [];
 
-            const jobUpdates: Record<
-              string,
-              Database["public"]["Tables"]["job"]["Update"]
-            > = {};
+            const jobShipments: [string, number][] = [];
 
             // Put each serial or batch back in the bin its posting took it
             // from, which is not always the line's bin.
@@ -23929,68 +23965,14 @@ export async function postShipment(
                 shipmentLine.fulfillment?.type === "Job" &&
                 shipmentLine.fulfillment?.jobId
               ) {
-                // Reverse job quantities for void shipment
-                const jobId = shipmentLine.fulfillment.jobId;
-                const currentJob = jobs.data.find((j) => j.id === jobId);
-
-                logger.info("Processing job void:", {
-                  jobId,
-                  currentJob: currentJob
-                    ? {
-                        id: currentJob.id,
-                        quantity: currentJob.quantity,
-                        quantityShipped: currentJob.quantityShipped,
-                        quantityComplete: currentJob.quantityComplete,
-                        status: currentJob.status
-                      }
-                    : null,
-                  shipmentLine: {
-                    id: shipmentLine.id,
-                    shippedQuantity: shipmentLine.shippedQuantity,
-                    shippedQuantityType: typeof shipmentLine.shippedQuantity
-                  }
-                });
-
-                const currentQuantityShipped = currentJob?.quantityShipped ?? 0;
-
-                // Ensure shippedQuantity is a valid number
-                const shippedQuantity =
+                // Reversed against the job row the transaction locks.
+                jobShipments.push([
+                  shipmentLine.fulfillment.jobId,
                   typeof shipmentLine.shippedQuantity === "number" &&
                   !isNaN(shipmentLine.shippedQuantity)
                     ? shipmentLine.shippedQuantity
-                    : 0;
-
-                logger.info("Calculated values for void:", {
-                  currentQuantityShipped,
-                  shippedQuantity,
-                  newTotal: currentQuantityShipped - shippedQuantity,
-                  jobQuantity: currentJob?.quantity
-                });
-
-                // Reduce shipped quantity (reverse of posting)
-                const newQuantityShipped = Math.max(
-                  0,
-                  currentQuantityShipped - shippedQuantity
-                );
-                const newQuantityComplete = Math.max(
-                  currentJob?.quantityComplete ?? 0,
-                  shippedQuantity
-                );
-
-                // Update status based on new quantities
-                let newStatus = currentJob?.status;
-                if (
-                  currentJob?.status === "Completed" &&
-                  newQuantityShipped < (currentJob?.quantity ?? 0)
-                ) {
-                  newStatus = "In Progress";
-                }
-
-                jobUpdates[jobId] = {
-                  status: newStatus,
-                  quantityComplete: newQuantityComplete,
-                  quantityShipped: newQuantityShipped
-                };
+                    : 0
+                ]);
               }
 
               const itemTrackingType =
@@ -24235,6 +24217,10 @@ export async function postShipment(
                 .where("status", "=", "Posted")
                 .returning("id")
                 .executeTakeFirstOrThrow();
+              const jobUpdates = voidedJobUpdates(
+                await lockFulfillmentJobs(trx, companyId, jobShipments),
+                jobShipments
+              );
               // Lock every restored unit before its valuation, in the same
               // order as an issue or customer return.
               await lockStockPostingUnits(trx, companyId, [
@@ -31905,12 +31891,34 @@ async function bindJobUnit(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirstOrThrow();
+  // A unit keeps its Shipment tag after a return releases it. It is free to
+  // fit when an ordinary sale could pick it: the shipment picker's own check.
+  const tags = source.attributes as Record<string, unknown> | null;
+  const reserved =
+    tags?.Shipment != null &&
+    (typeof tags.Shipment !== "string" ||
+      typeof tags.Receipt !== "string" ||
+      !source.itemId ||
+      !(await releasedPriorShipment(trx, {
+        companyId,
+        unitId: source.id,
+        itemId: source.itemId,
+        previousShipmentId: tags.Shipment,
+        previousShipmentLineId: tags["Shipment Line"] ?? null,
+        receiptId: tags.Receipt,
+        next: {
+          sourceDocument: "Sales Order",
+          sourceDocumentId: null,
+          customerId: null,
+          serviceJob: false
+        }
+      })));
   if (
     source.itemId !== plan.sourceItem ||
     !source.readableId?.trim() ||
     Number(source.quantity) !== 1 ||
     source.status !== "Available" ||
-    (source.attributes as Record<string, unknown> | null)?.Shipment
+    reserved
   )
     throw new InvalidInputError(
       "Scan an available, individually numbered unit of the exact planned production part."
@@ -32048,7 +32056,8 @@ async function releaseJobUnit(
     outputId?: string;
     materialId?: string;
     quantity?: number;
-    pairingId?: string;
+    /** The pairing the caller saw: null for none. Undefined compares nothing. */
+    pairingId?: string | null;
     returned?: { trackedEntityId: string; quantity: number }[];
     scrapOutput?: boolean;
   }
@@ -32079,7 +32088,12 @@ async function releaseJobUnit(
   else related = related.where("outputId", "=", outputId!);
   const active = related.where("releasedAt", "is", null);
   const first = await active.executeTakeFirst();
-  if (scrapOutput && first?.id !== args.pairingId) {
+  // A scrap acts only on the pairing the operator saw (or saw none of):
+  // a give-back or a new fit since would scrap the wrong physical state.
+  if (
+    (scrapOutput || (sourceId && args.pairingId !== undefined)) &&
+    (first?.id ?? null) !== (args.pairingId ?? null)
+  ) {
     throw new InvalidInputError(
       "This packing relationship has changed. Reopen Scrap and confirm the unit."
     );
@@ -32099,6 +32113,15 @@ async function releaseJobUnit(
     }
     return null;
   }
+  // A pairing on another output or material is refused before its job is
+  // locked: a Scrap holding the serial must not wait on that job's give-back.
+  if (
+    (outputId && first.outputId !== outputId) ||
+    (materialId && materialId !== first.jobMaterialId)
+  )
+    throw new InvalidInputError(
+      "The component does not match the current packing relationship."
+    );
   await lockPairedJob(trx, companyId, first.jobId);
   const pairs = await active.forUpdate().execute();
   const [pair] = pairs;
@@ -33171,6 +33194,8 @@ async function scrapConsumedEntity(
     jobOperationId: string;
     materialId: string;
     entity: ScrappableEntity;
+    /** The pairing the operator saw, from the request. */
+    pairingId?: string | null;
     quantity: number;
     item: {
       id: string;
@@ -33187,13 +33212,22 @@ async function scrapConsumedEntity(
   }
 ) {
   const { companyId, userId, entity, quantity, item, operation } = args;
+  // Locked before its pairing is read, as in scrapTrackedEntity.
+  const current = await trx
+    .selectFrom("trackedEntity")
+    .selectAll()
+    .where("id", "=", entity.trackedEntityId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
   const releasedSource = await releaseJobUnit(trx, {
     companyId,
     userId,
     sourceId: entity.trackedEntityId,
     outputId: entity.parentEntityId ?? undefined,
     materialId: args.materialId,
-    quantity
+    quantity,
+    pairingId: args.pairingId
   });
   const issue = releasedSource
     ? await packedComponentIssue(
@@ -33203,13 +33237,6 @@ async function scrapConsumedEntity(
         releasedSource
       )
     : null;
-  const current = await trx
-    .selectFrom("trackedEntity")
-    .selectAll()
-    .where("id", "=", entity.trackedEntityId)
-    .where("companyId", "=", companyId)
-    .forUpdate()
-    .executeTakeFirstOrThrow();
   if (current.status !== "Consumed") {
     throw new InvalidInputError(
       `${entity.readableId} was already scrapped or given back`
@@ -35579,7 +35606,8 @@ export async function issueMaterial(
             materialId: line.materialId,
             itemId: entity.itemId,
             quantity,
-            entity
+            entity,
+            pairingId: line.pairingId
           };
         }
         if (!material?.parts.some((p) => p.itemId === line.itemId)) {
@@ -35718,6 +35746,7 @@ export async function issueMaterial(
               jobOperationId,
               materialId: line.materialId,
               entity: line.entity,
+              pairingId: line.pairingId,
               quantity,
               item,
               itemPostingGroupId: itemCost?.itemPostingGroupId ?? null,
@@ -35860,6 +35889,7 @@ export async function issueMaterial(
         parentTrackedEntityId,
         scrapReasonId,
         makeReplacement,
+        pairingId,
         companyId,
         userId
       } = validatedPayload;
@@ -35912,13 +35942,8 @@ export async function issueMaterial(
         await assertPostingStatusUnchanged(trx, companyId, postingStatusScrap);
         const material = jobMaterial.data!;
         await lockPairedJob(trx, companyId, material.jobId!);
-        const releasedSource = await releaseJobUnit(trx, {
-          companyId,
-          userId,
-          materialId,
-          sourceId: trackedEntityId,
-          outputId: parentTrackedEntityId ?? undefined
-        });
+        // A fit locks the serial before it writes its pairing. Lock it before
+        // reading the pairing, so a fit in flight on any job is seen.
         const entity = await trx
           .selectFrom("trackedEntity")
           .selectAll()
@@ -35926,6 +35951,14 @@ export async function issueMaterial(
           .where("id", "=", trackedEntityId)
           .forUpdate()
           .executeTakeFirstOrThrow();
+        const releasedSource = await releaseJobUnit(trx, {
+          companyId,
+          userId,
+          materialId,
+          sourceId: trackedEntityId,
+          outputId: parentTrackedEntityId ?? undefined,
+          pairingId
+        });
         if (entity.status === "Scrapped")
           throw new Error("Tracked entity has already been scrapped");
         const issue = releasedSource

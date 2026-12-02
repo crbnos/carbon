@@ -121,7 +121,10 @@ export const issueInput = z.discriminatedUnion("type", [
     materialId: z.string(),
     parentTrackedEntityId: z.string(),
     scrapReasonId: z.string(),
-    makeReplacement: z.boolean().optional()
+    makeReplacement: z.boolean().optional(),
+    // The packing pairing shown when Scrap opened, null when none was. A
+    // different pairing now refuses; left out, nothing is compared.
+    pairingId: z.string().nullable().optional()
   }),
   // Scrap untracked parts at an operation (a material's own part, or parts
   // inside a kit) and replace them from the shelf. Retried with the same key,
@@ -137,7 +140,9 @@ export const issueInput = z.discriminatedUnion("type", [
           z.object({
             materialId: z.string(),
             trackedEntityId: z.string(),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            // As on scrapTrackedEntity: the pairing the operator saw.
+            pairingId: z.string().nullable().optional()
           }),
           z.object({
             materialId: z.string(),

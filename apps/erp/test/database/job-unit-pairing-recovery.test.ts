@@ -13,10 +13,14 @@ import { invokePosting } from "../../app/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,
+  jobFixture,
   USER,
   unwrap
 } from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
+import {
+  connectLocalTestDatabase,
+  databaseTest
+} from "./fixtures/local-database";
 import { handlesOf } from "./fixtures/handles";
 import { receiveProductionPair } from "./fixtures/packout-production";
 import { createPairedJob, confirmPackoutCommand } from "./fixtures/paired-job";
@@ -196,6 +200,450 @@ databaseTest(
       expect(await f.db.selectFrom("productionQuantity").select("id")
         .where("companyId", "=", f.companyId).where("jobOperationId", "=", job.operationId)
         .where("type", "=", "Scrap").execute()).toEqual([]);
+    } finally {
+      await f.cleanup();
+    }
+  }
+);
+
+databaseTest(
+  "a stale component Scrap does not write off the unit given back to stock",
+  async () => {
+    const f = await alwaysPostFixture();
+    try {
+      const { production, job, post, assign, reason } = await packout(f);
+      const source = production.first.id!;
+      await assign(source);
+      const viewed = await f.db
+        .selectFrom("jobUnitPairing")
+        .select("id")
+        .where("companyId", "=", f.companyId)
+        .where("sourceId", "=", source)
+        .where("releasedAt", "is", null)
+        .executeTakeFirstOrThrow();
+      await post({
+        type: "unconsumeTrackedEntities",
+        materialId: job.materialId,
+        parentTrackedEntityId: job.unitId,
+        children: [{ trackedEntityId: source, quantity: 1 }]
+      });
+      const scrap = await invokePosting(
+        handlesOf(f.ctx),
+        "issue",
+        {
+          type: "scrapTrackedEntity",
+          trackedEntityId: source,
+          materialId: job.materialId,
+          parentTrackedEntityId: job.unitId,
+          scrapReasonId: reason.id,
+          pairingId: viewed.id
+        },
+        issueMaterial
+      );
+      expect(scrap.error?.message).toContain("packing relationship has changed");
+      expect(
+        await f.db
+          .selectFrom("itemLedger")
+          .select("id")
+          .where("companyId", "=", f.companyId)
+          .where("trackedEntityId", "=", source)
+          .where("documentType", "=", "Scrap")
+          .execute()
+      ).toEqual([]);
+      expect(
+        (
+          await f.db
+            .selectFrom("trackedEntity")
+            .select("status")
+            .where("companyId", "=", f.companyId)
+            .where("id", "=", source)
+            .executeTakeFirstOrThrow()
+        ).status
+      ).toBe("Available");
+    } finally {
+      await f.cleanup();
+    }
+  }
+);
+
+async function activePairing(f: Fixture, sourceId: string) {
+  return f.db
+    .selectFrom("jobUnitPairing")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("sourceId", "=", sourceId)
+    .where("releasedAt", "is", null)
+    .execute();
+}
+
+databaseTest(
+  "a Scrap opened on a loose component does not scrap it once it is fitted",
+  async () => {
+    const f = await alwaysPostFixture();
+    try {
+      const { production, job, assign, reason } = await packout(f);
+      const source = production.first.id!;
+      // The dialog opened while the component was loose: it saw no pairing.
+      await assign(source);
+      const fitted = await activePairing(f, source);
+      const scrap = await invokePosting(
+        handlesOf(f.ctx),
+        "issue",
+        {
+          type: "scrapTrackedEntity",
+          trackedEntityId: source,
+          materialId: job.materialId,
+          parentTrackedEntityId: job.unitId,
+          scrapReasonId: reason.id,
+          pairingId: null
+        },
+        issueMaterial
+      );
+      expect(scrap.error).not.toBeNull();
+      expect(await activePairing(f, source)).toEqual(fitted);
+      expect(
+        (
+          await f.db
+            .selectFrom("trackedEntity")
+            .select("status")
+            .where("companyId", "=", f.companyId)
+            .where("id", "=", source)
+            .executeTakeFirstOrThrow()
+        ).status
+      ).toBe("Consumed");
+    } finally {
+      await f.cleanup();
+    }
+  }
+);
+
+databaseTest(
+  "a Scrap seen unpaired on one job refuses while another job is fitting the component",
+  async () => {
+    const f = await alwaysPostFixture();
+    const holder = await connectLocalTestDatabase();
+    const monitor = await connectLocalTestDatabase();
+    const fitter = await connectLocalTestDatabase();
+    let release!: () => void;
+    const released = new Promise<void>((done) => {
+      release = done;
+    });
+    let held!: () => void;
+    const holding = new Promise<void>((done) => {
+      held = done;
+    });
+    let holdingLock: Promise<void> = Promise.resolve();
+    const pid = async (db: typeof fitter) =>
+      (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db))
+        .rows[0]!.pid;
+    const waitUntilWaiting = async (blocked: number) => {
+      const deadline = performance.now() + 15_000;
+      while (performance.now() < deadline) {
+        const { rows } = await sql<{ waiting: boolean }>`
+          SELECT cardinality(pg_blocking_pids(${blocked}::int)) > 0 AS waiting
+        `.execute(monitor);
+        if (rows[0]?.waiting) return;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      throw new Error("Expected the connection to wait for a held lock");
+    };
+    try {
+      const { production, job, reason } = await packout(f);
+      const source = production.first.id!;
+      const serial = (
+        await f.db
+          .selectFrom("trackedEntity")
+          .select("readableId")
+          .where("companyId", "=", f.companyId)
+          .where("id", "=", source)
+          .executeTakeFirstOrThrow()
+      ).readableId!;
+      // Job A uses the same part; its Scrap dialog saw the unit loose.
+      const other = await jobFixture(
+        { ...f, assemblyId: f.partId, partId: production.productionItemId },
+        "scrap-a",
+        1
+      );
+      const otherUnit = await f.db
+        .insertInto("trackedEntity")
+        .values({
+          quantity: 1,
+          status: "Reserved",
+          itemId: f.partId,
+          sourceDocument: "Item",
+          sourceDocumentId: f.partId,
+          attributes: { Job: other.jobId },
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      // The serial lock parks job B's fit after it has locked the component
+      // and before it writes the pairing.
+      holdingLock = holder.transaction().execute(async (trx) => {
+        await sql`SELECT pg_advisory_xact_lock(hashtextextended(jsonb_build_array(${f.companyId}::text,${job.salesItemId}::text,${serial}::text)::text,0))`.execute(
+          trx
+        );
+        held();
+        await released;
+      });
+      void holdingLock.catch(() => {});
+      await Promise.race([holding, holdingLock]);
+      const fitterPid = await pid(fitter);
+      const scrapperPid = await pid(f.db);
+
+      const fitting = invokePosting(
+        handlesOf({ ...f.ctx, db: fitter }),
+        "issue",
+        await confirmPackoutCommand(f, {
+          type: "trackedEntitiesToOperation",
+          materialId: job.materialId,
+          jobOperationId: job.operationId,
+          parentTrackedEntityId: job.unitId,
+          children: [{ trackedEntityId: source, quantity: 1 }]
+        }),
+        issueMaterial
+      );
+      void fitting.catch(() => {});
+      await waitUntilWaiting(fitterPid);
+
+      const scrapping = invokePosting(
+        handlesOf(f.ctx),
+        "issue",
+        {
+          type: "scrapTrackedEntity",
+          trackedEntityId: source,
+          materialId: other.materialId,
+          parentTrackedEntityId: otherUnit.id,
+          scrapReasonId: reason.id,
+          pairingId: null
+        },
+        issueMaterial
+      );
+      void scrapping.catch(() => {});
+      await waitUntilWaiting(scrapperPid);
+
+      release();
+      await holdingLock;
+      const [fit, scrap] = await Promise.all([fitting, scrapping]);
+      expect(fit.error).toBeNull();
+      expect(scrap.error).not.toBeNull();
+      expect(await activePairing(f, source)).toHaveLength(1);
+      expect(
+        await f.db
+          .selectFrom("trackedEntity")
+          .select("status")
+          .where("companyId", "=", f.companyId)
+          .where("id", "=", source)
+          .executeTakeFirstOrThrow()
+      ).toEqual({ status: "Consumed" });
+      expect(
+        await f.db
+          .selectFrom("itemLedger")
+          .select("id")
+          .where("companyId", "=", f.companyId)
+          .where("trackedEntityId", "=", source)
+          .where("documentType", "=", "Scrap")
+          .execute()
+      ).toEqual([]);
+    } finally {
+      release();
+      await holdingLock.catch(() => {});
+      await holder.destroy();
+      await monitor.destroy();
+      await fitter.destroy();
+      await f.cleanup();
+    }
+  }
+);
+
+databaseTest(
+  "a Scrap with no pairing refuses a component fitted to another job while that job gives it back",
+  async () => {
+    const f = await alwaysPostFixture();
+    const holder = await connectLocalTestDatabase();
+    const monitor = await connectLocalTestDatabase();
+    const giver = await connectLocalTestDatabase();
+    let release!: () => void;
+    const released = new Promise<void>((done) => {
+      release = done;
+    });
+    let held!: () => void;
+    const holding = new Promise<void>((done) => {
+      held = done;
+    });
+    let holdingLock: Promise<void> = Promise.resolve();
+    const pid = async (db: typeof giver) =>
+      (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db))
+        .rows[0]!.pid;
+    // Returns once the connection waits for a lock, or once `done` says it finished.
+    const waitUntilWaiting = async (blocked: number, done = () => false) => {
+      const deadline = performance.now() + 15_000;
+      while (performance.now() < deadline) {
+        const { rows } = await sql<{ waiting: boolean }>`
+          SELECT cardinality(pg_blocking_pids(${blocked}::int)) > 0 AS waiting
+        `.execute(monitor);
+        if (rows[0]?.waiting || done()) return;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      throw new Error("Expected the connection to wait for a held lock");
+    };
+    try {
+      const { production, job, assign, reason } = await packout(f);
+      const source = production.first.id!;
+      await assign(source);
+      const [pairing] = await activePairing(f, source);
+      // Job A uses the same part; an older caller sends its Scrap with no pairing.
+      const other = await jobFixture(
+        { ...f, assemblyId: f.partId, partId: production.productionItemId },
+        "scrap-a",
+        1
+      );
+      const otherUnit = await f.db
+        .insertInto("trackedEntity")
+        .values({
+          quantity: 1,
+          status: "Reserved",
+          itemId: f.partId,
+          sourceDocument: "Item",
+          sourceDocumentId: f.partId,
+          attributes: { Job: other.jobId },
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      // The pairing row lock parks job B's give-back after it has locked job B
+      // and before it locks the component.
+      holdingLock = holder.transaction().execute(async (trx) => {
+        await sql`SELECT 1 FROM "jobUnitPairing" WHERE id = ${pairing!.id} FOR UPDATE`.execute(
+          trx
+        );
+        held();
+        await released;
+      });
+      void holdingLock.catch(() => {});
+      await Promise.race([holding, holdingLock]);
+      const giverPid = await pid(giver);
+      const scrapperPid = await pid(f.db);
+
+      const givingBack = invokePosting(
+        handlesOf({ ...f.ctx, db: giver }),
+        "issue",
+        await confirmPackoutCommand(f, {
+          type: "unconsumeTrackedEntities",
+          materialId: job.materialId,
+          parentTrackedEntityId: job.unitId,
+          children: [{ trackedEntityId: source, quantity: 1 }]
+        }),
+        issueMaterial
+      );
+      void givingBack.catch(() => {});
+      await waitUntilWaiting(giverPid);
+
+      let scrapped = false;
+      const scrapping = invokePosting(
+        handlesOf(f.ctx),
+        "issue",
+        {
+          type: "scrapTrackedEntity",
+          trackedEntityId: source,
+          materialId: other.materialId,
+          parentTrackedEntityId: otherUnit.id,
+          scrapReasonId: reason.id
+        },
+        issueMaterial
+      ).finally(() => {
+        scrapped = true;
+      });
+      void scrapping.catch(() => {});
+      // Holding the component, the Scrap either refuses at once or waits for job B.
+      await waitUntilWaiting(scrapperPid, () => scrapped);
+
+      release();
+      await holdingLock;
+      const [giveBack, scrap] = await Promise.all([givingBack, scrapping]);
+      expect(giveBack.error).toBeNull();
+      expect(scrap.error?.message).toContain(
+        "does not match the current packing relationship"
+      );
+      expect(await activePairing(f, source)).toEqual([]);
+      expect(
+        await f.db
+          .selectFrom("trackedEntity")
+          .select("status")
+          .where("companyId", "=", f.companyId)
+          .where("id", "=", source)
+          .executeTakeFirstOrThrow()
+      ).toEqual({ status: "Available" });
+      expect(
+        await f.db
+          .selectFrom("itemLedger")
+          .select("id")
+          .where("companyId", "=", f.companyId)
+          .where("trackedEntityId", "=", source)
+          .where("documentType", "=", "Scrap")
+          .execute()
+      ).toEqual([]);
+    } finally {
+      release();
+      await holdingLock.catch(() => {});
+      await holder.destroy();
+      await monitor.destroy();
+      await giver.destroy();
+      await f.cleanup();
+    }
+  }
+);
+
+databaseTest(
+  "Scrap parts does not release a pairing made after the one it showed",
+  async () => {
+    const f = await alwaysPostFixture();
+    try {
+      const { production, job, post, assign, reason } = await packout(f);
+      const source = production.first.id!;
+      await assign(source);
+      const [seen] = await activePairing(f, source);
+      await post({
+        type: "unconsumeTrackedEntities",
+        materialId: job.materialId,
+        parentTrackedEntityId: job.unitId,
+        children: [{ trackedEntityId: source, quantity: 1 }]
+      });
+      await assign(source);
+      const refitted = await activePairing(f, source);
+      expect(refitted).not.toEqual([seen]);
+      const scrap = await invokePosting(
+        handlesOf(f.ctx),
+        "issue",
+        {
+          type: "scrapJobPart",
+          scrapReasonId: reason.id,
+          jobOperationId: job.operationId,
+          idempotencyKey: randomUUID(),
+          replacement: "Shelf",
+          lines: [
+            {
+              materialId: job.materialId,
+              trackedEntityId: source,
+              quantity: 1,
+              pairingId: seen!.id
+            }
+          ]
+        },
+        issueMaterial
+      );
+      expect(scrap.error).not.toBeNull();
+      expect(await activePairing(f, source)).toEqual(refitted);
+      expect(
+        await f.db
+          .selectFrom("jobMaterialScrap")
+          .select("id")
+          .where("companyId", "=", f.companyId)
+          .where("jobMaterialId", "=", job.materialId)
+          .execute()
+      ).toEqual([]);
     } finally {
       await f.cleanup();
     }

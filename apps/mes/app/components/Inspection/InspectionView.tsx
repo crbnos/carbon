@@ -704,6 +704,7 @@ export function InspectionView({
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
           trackedEntityId={completeEntityId}
+          pairingId={pairings[completeEntityId]}
           setupProductionEvent={openByType("Setup")}
           laborProductionEvent={openByType("Labor")}
           machineProductionEvent={openByType("Machine")}

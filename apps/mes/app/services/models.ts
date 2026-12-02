@@ -279,8 +279,12 @@ export const scrapTrackedEntityValidator = z.object({
   makeReplacement: zfd
     .text(z.string().optional())
     .transform((v) => v === "true" || v === "on"),
-  notes: zfd.text(z.string().optional())
+  notes: zfd.text(z.string().optional()),
+  pairingId: zfd.text(z.string().optional())
 });
+
+// A form has no null: the Scrap dialog sends this when it showed no pairing.
+export const UNPAIRED = "unpaired";
 
 // Complete a job operation batch: per-member produced quantity (pre-filled with
 // the operation quantity) + optional per-member scrap. Quantities are decimal —
@@ -443,7 +447,8 @@ export const scrapPartsValidator = z.object({
           z.object({
             materialId: z.string().min(1),
             trackedEntityId: z.string().min(1),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            pairingId: z.string().nullable().optional()
           }),
           z.object({
             materialId: z.string().min(1),

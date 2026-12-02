@@ -11,6 +11,7 @@ import {
   assignShipmentLineEntity
 } from "../../app/modules/inventory/inventory.server";
 import {
+  issueMaterial,
   postInventoryAdjustment,
   postReceipt,
   postShipment
@@ -23,6 +24,7 @@ import {
 } from "../../app/modules/shared/shared.service";
 import {
   alwaysPostFixture,
+  type Fixture,
   stampCutover,
   unwrap,
   USER
@@ -30,6 +32,7 @@ import {
 import { handlesOf } from "./fixtures/handles";
 import { connectLocalTestDatabase } from "./fixtures/local-database";
 import { operationContext, postgrestTest } from "./fixtures/local-supabase";
+import { confirmPackoutCommand, createPairedJob } from "./fixtures/paired-job";
 import { createPackedShipment, postPackedShipment } from "./fixtures/packout-shipment";
 import {
   createLinkedSerialReturn,
@@ -406,6 +409,8 @@ const shipBackCases: {
   unwindLater?: (typeof returnTypes)[number];
   mismatchedBin?: boolean;
   resellAfterVoid?: "released" | "reclaimed";
+  /** Fit the released serial on a pack-out job instead of selling it. */
+  packout?: boolean;
 }[] = returnTypes.flatMap((returnType) =>
   [false, true].map((legacy) => ({ returnType, legacy }))
 );
@@ -423,8 +428,73 @@ shipBackCases.push(
   },
   { returnType: "Return for Warranty", legacy: true, depotReceipt: true },
   { returnType: "Return to Stock", legacy: true, resellAfterVoid: "released" },
-  { returnType: "Return to Stock", legacy: true, resellAfterVoid: "reclaimed" }
+  { returnType: "Return to Stock", legacy: true, resellAfterVoid: "reclaimed" },
+  {
+    returnType: "Return to Stock",
+    legacy: true,
+    resellAfterVoid: "released",
+    packout: true
+  },
+  { returnType: "Return for Service", legacy: false, packout: true }
 );
+
+/** A pack-out job accepts the released serial as an ordinary sale would,
+ *  and again after the serial is given back. */
+async function expectPackoutFit(f: Fixture, unitId: string) {
+  const job = await createPairedJob(f, f.assemblyId, 1);
+  const fit = async () =>
+    invokePosting(
+      handlesOf(f.ctx),
+      "issue",
+      await confirmPackoutCommand(f, {
+        type: "trackedEntitiesToOperation",
+        materialId: job.materialId,
+        jobOperationId: job.operationId,
+        parentTrackedEntityId: job.unitId,
+        children: [{ trackedEntityId: unitId, quantity: 1 }]
+      }),
+      issueMaterial
+    );
+  const activePairing = () =>
+    f.db
+      .selectFrom("jobUnitPairing")
+      .select(["sourceId", "outputId"])
+      .where("companyId", "=", f.companyId)
+      .where("jobId", "=", job.jobId)
+      .where("releasedAt", "is", null)
+      .execute();
+  expect((await fit()).error).toBeNull();
+  expect(await activePairing()).toEqual([
+    { sourceId: unitId, outputId: job.unitId }
+  ]);
+
+  const givenBack = await invokePosting(
+    handlesOf(f.ctx),
+    "issue",
+    {
+      type: "unconsumeTrackedEntities",
+      materialId: job.materialId,
+      parentTrackedEntityId: job.unitId,
+      children: [{ trackedEntityId: unitId, quantity: 1 }]
+    },
+    issueMaterial
+  );
+  expect(givenBack.error).toBeNull();
+  expect(await activePairing()).toEqual([]);
+  expect(
+    await f.db
+      .selectFrom("trackedEntity")
+      .select("status")
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", unitId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Available" });
+
+  expect((await fit()).error).toBeNull();
+  expect(await activePairing()).toEqual([
+    { sourceId: unitId, outputId: job.unitId }
+  ]);
+}
 
 for (const {
   returnType,
@@ -432,10 +502,15 @@ for (const {
   depotReceipt,
   unwindLater,
   mismatchedBin,
-  resellAfterVoid
+  resellAfterVoid,
+  packout
 } of shipBackCases) {
   postgrestTest(
-    unwindLater
+    packout
+      ? resellAfterVoid
+        ? "Use As Is releases a voided return shipment's serial for pack-out"
+        : "a later Use As Is return releases a serviced serial for pack-out"
+      : unwindLater
       ? mismatchedBin
         ? "a later receipt void in another bin cannot release an earlier ship-back"
         : `voiding the later ${unwindLater} receipt releases the earlier ${returnType} ship-back`
@@ -687,6 +762,10 @@ for (const {
                 disposition: "Use As Is"
               })
             );
+            if (packout) {
+              await expectPackoutFit(f, unit!.id);
+              return;
+            }
             if (resellAfterVoid === "reclaimed") {
               // A stale Available tag cannot resell a unit after it left stock.
               await f.db
@@ -988,6 +1067,10 @@ for (const {
         ).toEqual([
           expect.objectContaining({ id: unit!.id, status: "Available" })
         ]);
+        if (packout) {
+          await expectPackoutFit(f, unit!.id);
+          return;
+        }
         if (legacy) {
           // Earlier ship-backs recorded movements without immutable slots.
           await f.db

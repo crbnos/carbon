@@ -8,7 +8,7 @@ import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { erpPosting } from "~/services/erp";
-import { scrapTrackedEntityValidator } from "~/services/models";
+import { scrapTrackedEntityValidator, UNPAIRED } from "~/services/models";
 import {
   abilityBlockRefusal,
   getTrackedEntity
@@ -93,7 +93,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
       parentTrackedEntityId: parentId!,
       type: "scrapTrackedEntity",
       scrapReasonId: validation.data.scrapReasonId,
-      makeReplacement: validation.data.makeReplacement
+      makeReplacement: validation.data.makeReplacement,
+      ...(validation.data.pairingId && {
+        pairingId:
+          validation.data.pairingId === UNPAIRED
+            ? null
+            : validation.data.pairingId
+      })
     }
   );
 
