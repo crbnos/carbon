@@ -39,6 +39,9 @@ export interface Ui {
   sees(...texts: (string | RegExp | undefined)[]): Promise<void>;
   /** The page's title: its first heading. */
   title(): Promise<string>;
+  /** What the page gives for a term of a list, for a test that must act on
+   *  what the app says: `read("Period End")` is "Nov 30, 2026". */
+  read(label: string): Promise<string>;
   /** A link or button that names a record, by what it starts with: "T-100" for
    *  "T-100 Bracket", "JE-" for the one journal a search found. */
   named(record: string | RegExp): Locator;
@@ -222,13 +225,25 @@ export function createUi(
 ): Scope {
   // A loaded machine can take seconds to settle a page; waiting costs nothing
   // once it has.
-  const idle = async (timeout = ANSWER_TIMEOUT) => {
+  const settled = async (timeout = ANSWER_TIMEOUT) => {
     await expect
       .poll(() => page.evaluate(isAppIdle), {
         message: "the app never became idle",
         timeout
       })
       .toBe(true);
+  };
+  // A page's introduction, shown to a user until they dismiss it, lies over
+  // the page's corner and what is under it. A person closes it and goes on.
+  const introduction = screen
+    .getByRole("complementary", "Introduction")
+    .getByRole("button", "Dismiss");
+  const idle = async (timeout = ANSWER_TIMEOUT) => {
+    await settled(timeout);
+    if ((await introduction.count()) === 0) return;
+    await introduction.tap();
+    await expect(introduction).toHaveCount(0);
+    await settled(timeout);
   };
 
   /** Taps `control`, then waits for the save it starts and the reload after. */
@@ -388,6 +403,20 @@ export function createUi(
           `the page does not show ${text}`
         ).toBeVisible();
       }
+    },
+    async read(label) {
+      await idle();
+      let value = "";
+      await expect
+        .poll(
+          async () => {
+            value = await page.evaluate(definitionOf, label);
+            return value;
+          },
+          { message: `the page gives no ${label}` }
+        )
+        .not.toBe("");
+      return value;
     },
     async title() {
       await idle();
@@ -557,45 +586,63 @@ async function pick(
     .poll(() => options.count(), { message: `${label} lists nothing` })
     .toBeGreaterThan(0);
   if (value === any) {
-    // The list can draw itself again while it loads: choose once it holds
-    // still, and tap again if it moved under the tap.
-    let listed: number[] = [];
+    // The list can draw itself again while it loads, and an option's place
+    // in it changes: choose one by what it reads, which stays.
+    // Read in one look at the page: asking each option in turn waits for
+    // one that has just been redrawn.
+    const listed = async () => {
+      const options: { text: string; checkable: boolean }[] = JSON.parse(
+        await page.evaluate(optionsOf, popoverId)
+      );
+      return options;
+    };
+    let names: string[] = [];
     await expect
       .poll(
         async () => {
-          listed = await pickable(options).catch(() => []);
-          return listed.length;
+          names = pickable(await listed());
+          return names.length;
         },
         { message: `${label} lists nothing to pick` }
       )
       .toBeGreaterThan(0);
-    const picked = options.nth(faker.helpers.arrayElement(listed));
+    const name = faker.helpers.arrayElement(names);
     await expect
       .poll(
-        () =>
-          picked.tap().then(
-            () => true,
-            () => false
-          ),
-        {
-          message: `${label}: the option picked went away`
-        }
+        async () => {
+          const at = (await listed()).findIndex(({ text }) => text === name);
+          if (at < 0) return false;
+          await options.nth(at).tap();
+          return true;
+        },
+        { message: `${label} no longer lists ${name}` }
       )
       .toBe(true);
-  } else if ((await search.count()) > 0) {
-    // A searchable list names an option by more than its key ("P-100 Bracket"),
-    // so after the search, pick the option that starts with what was typed.
-    await search.fill(String(value));
-    await popover.getByRole("option", startsWith(String(value))).tap();
   } else {
-    // By its text, as an icon beside it (a deadline's priority) is in its
-    // name; or by its name, as a line of help below it is in its text.
+    // A searchable list names an option by more than its key ("P-100
+    // Bracket"): after the search, the option that starts with what was typed.
+    // Any other: by its text, as an icon beside it (a deadline's priority) is
+    // in its name; or by its name, as a line of help below it is in its text.
     const read = exactly(String(value));
-    await options
-      .filter({ hasText: read })
+    const option = popover
+      .getByRole("option", startsWith(String(value)))
+      .or(options.filter({ hasText: read }))
       .or(popover.getByRole("option", read))
-      .first()
-      .tap();
+      .first();
+    // A list can close itself while the field's options load (a supplier's
+    // contacts). A person opens it again.
+    await expect
+      .poll(
+        async () => {
+          if ((await popover.count()) === 0) await trigger.tap();
+          if ((await search.count()) > 0) await search.fill(String(value));
+          if ((await option.count()) === 0) return false;
+          await option.tap();
+          return true;
+        },
+        { message: `${label} does not list ${value}` }
+      )
+      .toBe(true);
   }
   // A pick can look up data that fills other fields (an item's price).
   // The trigger is busy until that answer lands.
@@ -608,16 +655,37 @@ async function pick(
   return page.evaluate(labelOf, popoverId);
 }
 
-/** Where the options a person could pick are in the list: a picker that can
- *  create one lists a "Create …" row too, the one with no checked state. */
-async function pickable(options: Locator) {
-  const all = await options.all();
-  const checkable: number[] = [];
-  for (const [index, option] of all.entries()) {
-    if ((await option.getAttribute("aria-checked")) !== null)
-      checkable.push(index);
-  }
-  return checkable.length > 0 ? checkable : [...all.keys()];
+/** Runs in the page. What a list of terms gives for one: the `dd` of a `dt`. */
+function definitionOf(label: string): string {
+  const term = [...document.querySelectorAll("dt")].find(
+    (candidate) => candidate.textContent.trim() === label
+  );
+  return term?.nextElementSibling?.textContent.trim() ?? "";
+}
+
+/** Runs in the page. What each option of a picker reads, pictures beside it
+ *  included, and whether it can be checked. */
+function optionsOf(popoverId: string): string {
+  const options = document.querySelectorAll(
+    `[id="${popoverId}"] [role="option"]`
+  );
+  return JSON.stringify(
+    [...options].map((option) => ({
+      text: (option.textContent ?? "").trim(),
+      checkable: option.hasAttribute("aria-checked")
+    }))
+  );
+}
+
+/** What the options a person could pick read: a picker that can create one
+ *  lists a "Create …" row too, the one with no checked state. */
+function pickable(options: { text: string; checkable: boolean }[]) {
+  const named = options.filter(({ text }) => text !== "");
+  const checkable = named.filter((option) => option.checkable);
+  // Sorted: what faker picks does not depend on the order they loaded in.
+  return (checkable.length > 0 ? checkable : named)
+    .map(({ text }) => text)
+    .toSorted();
 }
 
 /** Runs in the page. What a picker's trigger reads, without the pictures beside

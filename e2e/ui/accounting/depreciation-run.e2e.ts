@@ -5,26 +5,27 @@
 import { test } from "../test.ts";
 
 test.describe("accounting.depreciation-run", { session: "user" }, () => {
-  test("an asset is depreciated for each month since it was bought, until its run is reversed", async ({
+  test("an asset is depreciated for the month of a run, until the run is reversed", async ({
     carbon
   }) => {
+    const run = await carbon.depreciationRun.create();
     const asset = await carbon.fixedAsset.create({ usefulLifeMonths: 12 });
     await asset.assert.matchesEntered();
     await asset.assert.hasStatus("Draft");
+    // Bought on the first day of the month the run depreciates.
     await asset.register({
       acquisitionCost: 1200,
-      acquisitionDate: "2026-09-01",
+      acquisitionDate: run.monthStart,
       accumulatedDepreciation: 0,
-      depreciationStartDate: "2026-09-01"
+      depreciationStartDate: run.monthStart
     });
     await asset.assert.hasStatus("Active");
-    const run = await carbon.depreciationRun.create();
     await run.recalculate();
 
     await run.post();
     await run.assert.hasStatus("Posted");
-    // 1200 over 12 months, for September and October.
-    await asset.assert.hasDepreciated(200);
+    // 1200 over 12 months, for one of them.
+    await asset.assert.hasDepreciated(100);
 
     await run.reverse();
     await run.assert.hasStatus("Draft");

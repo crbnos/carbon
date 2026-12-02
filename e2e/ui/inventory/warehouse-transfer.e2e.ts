@@ -8,9 +8,7 @@ test.describe("inventory.warehouse-transfer", { session: "user" }, () => {
   test("stock is shipped from one location and received at another", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const part = await carbon.part.create({ unitCost: 4.5 });
     // Something to move: an invoice with no order receives its part.
     const invoice = await carbon.purchaseInvoice.create({ supplier });

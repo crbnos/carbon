@@ -7,9 +7,7 @@ import type { Carbon } from "../test.ts";
 
 /** An approved supplier, a part, and an order of 10 of it at 4.50, sent. */
 async function sentOrder(carbon: Carbon, purchaseQuantity = 10) {
-  const supplier = await carbon.supplier.create();
-  await supplier.requestApproval();
-  await supplier.approve();
+  const supplier = await carbon.approvedSupplier();
   const part = await carbon.part.create({ unitCost: 4.5 });
   const order = await carbon.purchaseOrder.create({ supplier });
   const line = await order.addLine({

@@ -8,9 +8,7 @@ test.describe("inventory.picking-list", { session: "user" }, () => {
   test("a job's parts are picked for its operation, and one can be put back", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const board = await carbon.part.create({ unitCost: 4.5 });
     const screw = await carbon.part.create({ unitCost: 4.5 });
     // Something to pick: an invoice with no order receives its parts.

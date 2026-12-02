@@ -16,9 +16,7 @@ test.describe("sales.order-to-cash", { session: "user" }, () => {
       const customer = await carbon.customer.create({
         customerTypeId: "Commercial"
       });
-      const supplier = await carbon.supplier.create();
-      await supplier.requestApproval();
-      await supplier.approve();
+      const supplier = await carbon.approvedSupplier();
       const part = await carbon.part.create({ unitCost: 4.5 });
       // Something to ship: 10 bought at 4.50.
       const purchase = await carbon.purchaseOrder.create({ supplier });

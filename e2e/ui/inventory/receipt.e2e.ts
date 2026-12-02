@@ -9,9 +9,7 @@ test.describe("inventory.receipt", { session: "user" }, () => {
   test("a receipt of serial parts posts once every unit has its number", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const part = await carbon.part.create({ itemTrackingType: "Serial" });
     const order = await carbon.purchaseOrder.create({ supplier });
     await order.addLine({ part, purchaseQuantity: 2, supplierUnitPrice: 9 });

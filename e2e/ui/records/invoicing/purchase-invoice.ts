@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  any,
   bindRecord,
   defineRecord,
   form,
@@ -38,7 +37,8 @@ export const purchaseInvoice = defineRecord({
       supplierReference: unique("INV").replace(" ", "-"),
       invoiceSupplierLocationId: supplier.location,
       invoiceSupplierContactId: supplier.contact,
-      paymentTermId: any
+      // Not due today: an invoice past its due date reads Overdue, not Open.
+      paymentTermId: "Net 30"
     });
     return { id: await ui.recordId("purchase-invoice") };
   },

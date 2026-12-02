@@ -8,9 +8,7 @@ test.describe("invoicing.purchase-invoice", { session: "user" }, () => {
   test("an invoice with no order receives its part when it is posted", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const part = await carbon.part.create({ unitCost: 4.5 });
     const invoice = await carbon.purchaseInvoice.create({ supplier });
     await invoice.addLine({ part, quantity: 6, supplierUnitPrice: 4.5 });
@@ -29,9 +27,7 @@ test.describe("invoicing.purchase-invoice", { session: "user" }, () => {
   test("voiding its payment owes the invoice again, once it is confirmed", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const part = await carbon.part.create({ unitCost: 4.5 });
     const invoice = await carbon.purchaseInvoice.create({ supplier });
     await invoice.addLine({ part, quantity: 6, supplierUnitPrice: 4.5 });

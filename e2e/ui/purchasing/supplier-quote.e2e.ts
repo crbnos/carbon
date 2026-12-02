@@ -8,9 +8,7 @@ test.describe("purchasing.supplier-quote", { session: "user" }, () => {
   test("a supplier's quote becomes a purchase order at its price", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const part = await carbon.part.create();
     const quote = await carbon.supplierQuote.create({ supplier });
     await quote.assert.matchesEntered();

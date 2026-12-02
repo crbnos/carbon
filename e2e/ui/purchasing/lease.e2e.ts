@@ -8,9 +8,7 @@ test.describe("purchasing.lease", { session: "user" }, () => {
   test("a leased asset is set up step by step, and its first payment is invoiced", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const lease = await carbon.lease.create({ supplier });
     await lease.assert.matchesEntered();
     await lease.addAsset({ paymentAmount: 1500 });

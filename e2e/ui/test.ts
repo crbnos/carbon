@@ -4,6 +4,7 @@
 
 import {
   bindCreate,
+  faker,
   type RecordContext,
   test as base
 } from "@carbon/testing/helpers";
@@ -59,12 +60,57 @@ function bindRecords(context: RecordContext) {
   };
 }
 
-export type Carbon = ReturnType<typeof bindRecords>;
+/** A supplier as the pickers list it: what a record that buys from one takes. */
+type Supplier = { name: string; location: string; contact: string };
+
+/** What the tests of one worker share, made by the first test that needs it. */
+interface Shared {
+  approvedSupplier?: Promise<Supplier>;
+}
+
+export type Carbon = ReturnType<typeof bindRecords> & {
+  /**
+   * A supplier asked for approval and approved, through its pages, once per
+   * worker: approving one takes a test 15 seconds, and only the supplier's own
+   * tests are about it.
+   */
+  approvedSupplier(): Promise<Supplier>;
+};
 
 /** `@carbon/testing`'s `test`, with the records as `carbon` in every test. */
-export const test = base.extend<{ carbon: Carbon }>({
-  carbon: async ({ app, ui }, use) => {
+export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
+  shared: [
+    // oxlint-disable-next-line no-empty-pattern -- e2e reads what a fixture needs from this pattern
+    async ({}, use) => {
+      await use({});
+    },
+    { scope: "worker" }
+  ],
+  carbon: async ({ app, ui, shared, fakerSeed }, use) => {
+    const records = bindRecords({ app, ui });
+    const approve = async () => {
+      const supplier = await records.supplier.create();
+      await supplier.requestApproval();
+      await supplier.approve();
+      const { name, location, contact } = supplier;
+      return { name, location, contact };
+    };
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- an e2e fixture hands its value to use(); it is not a React hook
-    await use(bindRecords({ app, ui }));
+    await use({
+      ...records,
+      async approvedSupplier() {
+        const made = shared.approvedSupplier === undefined;
+        shared.approvedSupplier ??= approve();
+        const supplier = await shared.approvedSupplier.catch((error) => {
+          // The next test tries again.
+          shared.approvedSupplier = undefined;
+          throw error;
+        });
+        // What the test makes up next does not depend on whether it made
+        // the supplier or found it made.
+        if (made) faker.seed(fakerSeed);
+        return supplier;
+      }
+    });
   }
 });

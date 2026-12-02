@@ -46,9 +46,7 @@ test.describe("production.job", { session: "user" }, () => {
   test("completing a job takes what it was made of out of stock", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const material = await carbon.part.create({ unitCost: 4.5 });
     const invoice = await carbon.purchaseInvoice.create({ supplier });
     await invoice.addLine({

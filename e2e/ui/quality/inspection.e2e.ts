@@ -11,9 +11,7 @@ test.describe("quality.inspection", { session: "user" }, () => {
   test("a rejected lot that is used as is goes to its bin", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const order = await carbon.purchaseOrder.create({ supplier });
     await order.addLine({
       part: inspected,

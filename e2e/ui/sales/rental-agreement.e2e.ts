@@ -9,9 +9,7 @@ test.describe("sales.rental-agreement", { session: "user" }, () => {
   test("a unit out of stock is rented to a customer, through every step of the setup", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
+    const supplier = await carbon.approvedSupplier();
     const part = await carbon.part.create({ itemTrackingType: "Serial" });
     const serialNumber = unique("SN").replace(" ", "-");
     const purchase = await carbon.purchaseOrder.create({ supplier });
