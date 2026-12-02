@@ -16,6 +16,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect } from "react";
@@ -74,6 +75,7 @@ const SupplierLocationForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "supplier.location")}
             validator={supplierLocationValidator}
             method="post"
             action={

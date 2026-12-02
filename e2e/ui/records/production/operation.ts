@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
   defineRecord,
+  faker,
   form,
-  row,
-  rows,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type { nonScrapQuantityValidator } from "@mes/services/models";
@@ -27,56 +27,69 @@ export interface OperationInput {
 export const operation = defineRecord({
   name: "operation",
 
-  async create({ app, ui, db, company }, input: OperationInput) {
+  async create({ app, ui }, input: OperationInput) {
     await app.open(`/x/job/${input.job.id}/details`);
     // Opens an empty operation form in the page; nothing is sent yet.
     await ui.action("job.addOperation").tap();
-    await ui.save(newOperation, { processId: input.process });
-    const made = await row(
-      db
-        .from("jobOperation")
-        .select("id, process!inner(name)")
-        .eq("jobId", input.job.id)
-        .eq("process.name", input.process)
-        .eq("companyId", company.id)
-    );
-    return { id: made.id };
+    await ui.action("operation.showLabor").tap();
+    const entered = await ui.save(newOperation, {
+      processId: input.process,
+      // Whichever: once the job is released, the scheduler places it itself.
+      workCenterId: any,
+      description: faker.commerce.productDescription(),
+      laborTime: faker.number.int({ min: 1, max: 60 })
+    });
+    return { job: input.job, entered };
   },
 
-  actions: (operation, { mes, ui }) => ({
-    /** Starts its timer, as the operator who is signed in. */
-    async start() {
-      await mes.open(`/x/operation/${operation.id}`);
-      await ui.action("operation.start").tap({ waitForSubmission: true });
-    },
-    /** Logs `quantity` good parts. */
-    async logCompleted(quantity: number) {
-      await mes.open(`/x/operation/${operation.id}`);
-      await ui.action("operation.logCompleted").tap();
-      await ui.save(completed, { quantity });
-    }
-  }),
-
-  questions: (operation, { db, company }) => ({
-    /** Its status and how many good parts are logged on it. */
-    progress: () =>
-      row(
-        db
-          .from("jobOperation")
-          .select("status, quantityComplete")
-          .eq("id", operation.id)
-          .eq("companyId", company.id)
-      ),
-    /** Its timers: what each one times, and whether it still runs. */
-    timers: async () =>
-      (
-        await rows(
-          db
-            .from("productionEvent")
-            .select("type, endTime")
-            .eq("jobOperationId", operation.id)
-            .eq("companyId", company.id)
-        )
-      ).map(({ type, endTime }) => ({ type, running: endTime === null }))
-  })
+  actions: (operation, { app, ui }) => {
+    const jobPage = `/x/job/${operation.job.id}/details`;
+    /** The MES's page of it, from the link on its job. */
+    const openInMes = async () => {
+      await app.open(jobPage);
+      await ui
+        .line(operation.entered.description ?? "")
+        .action("operation.openInMes")
+        .tap({ waitForPage: true });
+    };
+    return {
+      /** Starts its timer, as the operator who is signed in. */
+      async start() {
+        await openInMes();
+        await ui.action("operation.start").tap({ waitForSubmission: true });
+      },
+      /** Logs `quantity` good parts. */
+      async logCompleted(quantity: number) {
+        await openInMes();
+        await ui.action("operation.logCompleted").tap();
+        await ui.save(completed, { quantity });
+      },
+      /** Completes the batch it is in, with what each job made. */
+      async completeBatch(
+        made: { job: { readableId: string }; quantity: number }[]
+      ) {
+        await openInMes();
+        await ui.press("Complete batch");
+        for (const { job, quantity } of made)
+          await ui.enter(job.readableId, "Quantity", quantity);
+        await ui.press("Complete Batch", { saves: true });
+      },
+      /** What its pages must show. */
+      assert: {
+        /** Its form on the job shows what was `entered`. */
+        async matchesEntered() {
+          await app.open(jobPage);
+          await ui.named(operation.entered.description ?? "").tap();
+          await ui.action("operation.showLabor").tap();
+          await ui.form("job.operation").shows(operation.entered);
+        },
+        /** What its MES page says of its timer and the good parts logged. */
+        async hasProgressInMes(progress: { timer: RegExp; completed: string }) {
+          await openInMes();
+          await ui.sees(progress.timer);
+          await ui.sees(progress.completed);
+        }
+      }
+    };
+  }
 });

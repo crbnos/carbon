@@ -136,7 +136,7 @@ version, and deleting the workflow cascades all ten away.
 
 This is deliberately **not** how item revisions work. There, a revision *is* a full `item` row and the
 siblings are grouped only by a shared `readableId` text code, with no parent row and no foreign key
-between them (`.claude/rules/revision-system.md`; the old `*.itemId` FK columns were dropped in
+between them (`apps/erp/app/modules/items/docs/revision-system.md`; the old `*.itemId` FK columns were dropped in
 `20250519122022_revisions.sql`). Items also have no active-revision flag — the list views pick the
 latest named revision with a `DISTINCT ON` query. That shape suits items, where every revision is
 itself a real, orderable, buyable thing. A workflow version is not independently meaningful — it only

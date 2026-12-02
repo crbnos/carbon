@@ -430,7 +430,7 @@ packages/database/supabase/migrations/<ts>_workflows-run-tag.sql
 - `packages/workflows/AGENTS.md`, `.claude/rules/event-system.md`,
   `.claude/rules/workflow-event-system.md` — the `WORKFLOW` handler is no longer a stub, the dispatch
   payload changed, and the message gains `workflowRunId`. All three currently say otherwise.
-- `.claude/rules/workflow-matcher.md` — new rule for the subsystem.
+- `packages/jobs/src/workflows/docs/workflow-matcher.md` — new rule for the subsystem.
 
 ## UI Changes
 

@@ -1513,7 +1513,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 **Depends on:** 30, 32, 33
 **Files:**
-- Modify: `.claude/rules/accounting-sync-handlers.md:319-321,396-401` and the QuickBooks Online bill, purchase order and memo bullets
+- Modify: `packages/ee/src/accounting/docs/accounting-sync-handlers.md:319-321,396-401` and the QuickBooks Online bill, purchase order and memo bullets
 - Modify: `packages/ee/src/accounting/providers/xero/entities/credit-memo.ts:137-140` — doc comment
 
 **Steps:**
@@ -1523,7 +1523,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 **Verify:**
 ```bash
-grep -n "tax-neutral" .claude/rules/accounting-sync-handlers.md
+grep -n "tax-neutral" packages/ee/src/accounting/docs/accounting-sync-handlers.md
 # Expected: no output, or only a line about Rillet
 ```
 
@@ -1624,7 +1624,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Modify: `docs/content/src/glossary/terms.ts` — tax code, tax component, recoverable percent, tax ledger; `customer-default-tax-percent` text
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md`, `apps/erp/app/modules/invoicing/AGENTS.md`, `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/purchasing/AGENTS.md`
 - Modify: `.claude/rules/numeric-precision.md:122-135` — `taxableBase` lives in `packages/utils/src/tax.ts`
-- Modify: `.claude/rules/onboarding-company-templates.md` — tax seeding
+- Modify: `packages/database/src/datasets/docs/onboarding-company-templates.md` — tax seeding
 - Copy from (precedent): `.claude/skills/carbon-docs/SKILL.md`
 
 **Steps:**

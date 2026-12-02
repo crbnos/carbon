@@ -199,6 +199,11 @@
       "file": "packages/auth/src/services/users.server.ts",
       "functions": ["deactivateEmployeeAs"],
       "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/shared/shared.service.ts",
+      "functions": ["resolveAccountingPeriod"],
+      "tests": ["e2e/database/accounting/period-posting-concurrency.test.ts"]
     }
   ]
 }

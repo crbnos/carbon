@@ -254,6 +254,7 @@ import {
   releasePlanningActionClaims
 } from "./planning-action-claims";
 import {
+  isBatchDissolvable,
   ACTIVE_JOB_STATUSES,
   type assemblyInstructionStatuses,
   type assemblyStepStatuses,
@@ -18109,7 +18110,7 @@ export async function getMethod(
       // On a one-connection pool a `db` query issued while the transaction is
       // open would block until the request timeout. itemReplenishment / itemLedger / pickMethod need no embeds,
       // so they go over the direct Postgres connection — bind parameters, no
-      // PostgREST URL-length cap (see .ai/lessons.md).
+      // PostgREST URL-length cap.
       async function ensureItemsPrefetched(
         reader: typeof db,
         itemIds: string[]
@@ -31747,6 +31748,19 @@ export async function batchOperation(
 
     case "dissolve": {
       result = await db.transaction().execute(async (trx) => {
+        const batch = await trx
+          .selectFrom("jobOperationBatch")
+          .select("status")
+          .where("id", "=", payload.batchId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!batch) throw new NotFoundError("Batch not found");
+        if (!isBatchDissolvable(batch.status)) {
+          throw new Error(
+            `Cannot dissolve a batch with status ${batch.status}`
+          );
+        }
         const batchEvents = await trx
           .selectFrom("productionEvent")
           .select("id")

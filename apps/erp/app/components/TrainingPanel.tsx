@@ -30,6 +30,8 @@ export default function TrainingPanel({
       {isOpen && (
         <motion.div
           key={training.title}
+          role="complementary"
+          aria-label={t`Introduction`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

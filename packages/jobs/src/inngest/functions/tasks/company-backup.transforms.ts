@@ -12,7 +12,11 @@ import {
   type ValueEdits
 } from "@carbon/documents/template";
 import { type Kysely, sql } from "kysely";
-import { ID_REF_COLUMNS, ROW_ID_REF_COLUMNS } from "../../../backups/id-refs";
+import {
+  EMBEDDED_ID_COLUMNS,
+  ID_REF_COLUMNS,
+  ROW_ID_REF_COLUMNS
+} from "../../../backups/id-refs";
 import {
   type Catalog,
   type ColumnInfo,
@@ -456,8 +460,8 @@ export function buildRowTransforms(
     if (table.name === "documentEdit" && col.name === "settings") {
       return (v) => rewriteDocumentEditRowKeys(v, ctx.idRewrite);
     }
-    if (table.name === "trackedEntity" && col.name === "attributes") {
-      return (v) => rewriteTrackedEntityReceiptRefs(v, ctx.idRewrite);
+    if (EMBEDDED_ID_COLUMNS[table.name] === col.name) {
+      return (v) => rewriteIds(v, ctx.idRewrite);
     }
     // The key is in the vault under the source company and route ids, which a
     // backup never carries: a remapped route has no key to point at.
@@ -696,26 +700,30 @@ export async function getUniqueColumnGroups(
   return result.rows.map((r) => r.cols);
 }
 
-/** A received unit names its receipt and line in `attributes`, which no FK can remap. */
-export function rewriteTrackedEntityReceiptRefs(
-  attributes: unknown,
+/**
+ * Rewrites every id a JSON value or a text holds, wherever it stands: a whole
+ * string (`{"Job": id}`), part of one (`receipt:<id>`) or part of a key
+ * (`{"Operation <id>": …}`). For columns that hold ids no FK can remap.
+ */
+export function rewriteIds(
+  value: unknown,
   idRewrite: ReadonlyMap<string, string>
 ): unknown {
-  const parsed =
-    typeof attributes === "string" ? JSON.parse(attributes) : attributes;
-  if (!parsed || typeof parsed !== "object") return attributes;
-  const next = { ...(parsed as Record<string, unknown>) };
-  let changed = false;
-  for (const key of ["Receipt", "Receipt Line"]) {
-    const remapped =
-      typeof next[key] === "string" ? idRewrite.get(next[key]) : undefined;
-    if (remapped) {
-      next[key] = remapped;
-      changed = true;
-    }
+  if (typeof value === "string") {
+    return value.replace(/[\w-]+/g, (word) => idRewrite.get(word) ?? word);
   }
-  if (!changed) return attributes;
-  return typeof attributes === "string" ? JSON.stringify(next) : next;
+  if (Array.isArray(value)) {
+    return value.map((item) => rewriteIds(item, idRewrite));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        rewriteIds(key, idRewrite),
+        rewriteIds(item, idRewrite)
+      ])
+    );
+  }
+  return value;
 }
 
 /**

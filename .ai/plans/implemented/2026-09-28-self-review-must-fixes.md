@@ -77,7 +77,7 @@ code before being listed. Checkboxes are the progress record.
   `SupabaseClient<Database>`.
 - [x] 3.7 Log the swallowed failures in `sync-confirmation.ts` and `connection.ts`.
 - [x] 3.8 Correct the disproven Ramp bill↔PO matching claims in `gates.ts`,
-  `bill.ts` and `.claude/rules/ramp-integration.md`.
+  `bill.ts` and `packages/ee/src/ramp/AGENTS.md`.
 
 ## Batch 4 — ERP app
 

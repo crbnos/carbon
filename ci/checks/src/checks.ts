@@ -32,6 +32,16 @@ import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
 import { offlinePageCacheBumped } from "./conformance/drift/offline-page-cache-bumped";
 import { providerRoleBackfilled } from "./conformance/drift/provider-role-backfilled";
 import { scheduledSqlConstants } from "./conformance/drift/scheduled-sql-constants";
+import { featureDocLinked } from "./conformance/guides/feature-doc-linked";
+import { fileLoadBudget } from "./conformance/guides/file-load-budget";
+import { guidePathExists } from "./conformance/guides/guide-path-exists";
+import { guideSizeBudget } from "./conformance/guides/guide-size-budget";
+import { guideSymbolExists } from "./conformance/guides/guide-symbol-exists";
+import { noClaudeMd } from "./conformance/guides/no-claude-md";
+import { ruleCoversOneFeature } from "./conformance/guides/rule-covers-one-feature";
+import { ruleGlobMatches } from "./conformance/guides/rule-glob-matches";
+import { ruleInTaskRouter } from "./conformance/guides/rule-in-task-router";
+import { skillFrontmatter } from "./conformance/guides/skill-frontmatter";
 import { spdxLicenseHeader } from "./conformance/licensing/spdx-license-header";
 import { functionRedefinitionKeepsChanges } from "./conformance/migrations/function-redefinition-keeps-changes";
 import { migrationReplaySafe } from "./conformance/migrations/migration-replay-safe";
@@ -107,6 +117,16 @@ export const CHECKS: Check[] = [
   documentSequenceSynced,
   deploymentsSetRequiredEnv,
   offlinePageCacheBumped,
+  guidePathExists,
+  ruleGlobMatches,
+  noClaudeMd,
+  guideSizeBudget,
+  guideSymbolExists,
+  fileLoadBudget,
+  featureDocLinked,
+  ruleInTaskRouter,
+  skillFrontmatter,
+  ruleCoversOneFeature,
   spdxLicenseHeader,
   noNumericPrecision,
   noDerivedPercentColumn,

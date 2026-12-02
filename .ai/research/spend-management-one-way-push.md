@@ -215,7 +215,7 @@ So:
   remote id — an identifier owned by whoever holds the accounting connection.
 
 Carbon's existing integration already uses `external_vendor_id` as its spend-vendor match
-key (`resolveOrCreateRampSpendVendor`, `.claude/rules/ramp-integration.md`). That remains
+key (`resolveOrCreateRampSpendVendor`, `packages/ee/src/ramp/AGENTS.md`). That remains
 correct for finding *Carbon's own* vendor rows. It does **not** make the bill land on the
 right GL vendor downstream — the `accounting_vendor_remote_id` link does.
 
@@ -272,7 +272,7 @@ this bill from syncing to your ERP."
 
 Carbon today sets `remote_id: invoice.id` on its draft bills and uses it as both the echo
 guard and the bill-match key (live-verified 2026-09-11,
-`.claude/rules/ramp-integration.md`; sending `enable_accounting_sync: false` alongside it
+`packages/ee/src/ramp/AGENTS.md`; sending `enable_accounting_sync: false` alongside it
 422s). In push-only mode that id would be handed to **Rillet** as "the id of this bill in
 your system", which it is not. **INFERRED consequence:** Carbon must stop sending
 `remote_id` and find another echo guard.

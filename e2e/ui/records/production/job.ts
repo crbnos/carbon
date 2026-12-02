@@ -5,73 +5,135 @@
 import {
   defineRecord,
   form,
-  row,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type {
+  bulkJobValidator,
+  jobMaterialValidator,
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
+import { laterDate } from "../made-up.ts";
 
 const newJob = form<TestFormInput<typeof jobValidator>>("job");
+const newMaterial =
+  form<TestFormInput<typeof jobMaterialValidator>>("job.material");
 const completion =
   form<TestFormInput<typeof jobCompleteValidator>>("job.complete");
 
 export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */
-  part: { id: string; readableId: string };
+  part: { readableId: string };
   quantity: number;
 }
 
 export const job = defineRecord({
   name: "job",
 
-  async create({ app, ui, db, company }, input: JobInput) {
+  async create({ app, ui }, input: JobInput) {
     await app.open("/x/job/new");
-    await ui.save(newJob, {
+    const entered = await ui.save(newJob, {
       itemId: input.part.readableId,
-      quantity: input.quantity
+      quantity: input.quantity,
+      deadlineType: "Soft Deadline",
+      dueDate: laterDate()
     });
-    // The test's part is new, so this is its only job.
-    const made = await row(
-      db
-        .from("job")
-        .select("id, jobId")
-        .eq("itemId", input.part.id)
-        .eq("companyId", company.id)
-    );
-    return { id: made.id, jobId: made.jobId };
+    return {
+      id: await ui.recordId("job"),
+      /** As lists name it. */
+      readableId: await ui.title(),
+      entered
+    };
   },
 
-  actions: (job, { app, ui }) => ({
-    /** Releases the job to the shop floor. A job needs an operation first. */
-    async release() {
-      await app.open(`/x/job/${job.id}/details`);
-      await ui.action("job.release").tap();
-      await ui.dialog("job.release").submit();
-    },
-    /** Completes the job, putting `quantity` of the part in stock. */
-    async complete(quantity: number) {
-      await app.open(`/x/job/${job.id}/details`);
-      await ui.action("job.complete").tap();
-      await ui.save(completion, { quantityComplete: quantity });
-    },
-    async cancel() {
-      await app.open(`/x/job/${job.id}/details`);
-      await ui.action("job.cancel").tap();
-      await ui.dialog("job.cancel").submit();
-    }
-  }),
+  actions: (job, { app, ui }) => {
+    const page = `/x/job/${job.id}/details`;
+    return {
+      /** Adds `quantity` of a part from stock to what one of the job takes. */
+      async addMaterial(input: {
+        part: { readableId: string };
+        quantity: number;
+      }) {
+        await app.open(page);
+        await ui.press("Add Item");
+        await ui.save(newMaterial, {
+          itemId: input.part.readableId,
+          quantity: input.quantity
+        });
+      },
+      /** Releases the job to the shop floor. A job needs an operation first. */
+      async release() {
+        await app.open(page);
+        await ui.action("job.release").tap();
+        await ui.dialog("job.release").submit();
+      },
+      /** Completes the job, putting `quantity` of the part in stock. */
+      async complete(quantity: number) {
+        await app.open(page);
+        await ui.action("job.complete").tap();
+        await ui.save(completion, { quantityComplete: quantity });
+      },
+      async cancel() {
+        await app.open(page);
+        await ui.action("job.cancel").tap();
+        await ui.dialog("job.cancel").submit();
+      },
+      /** What its pages must show. */
+      assert: {
+        /** The job's page shows what was `entered`. */
+        async matchesEntered() {
+          await app.open(page);
+          const { itemId, quantity, deadlineType, dueDate } = job.entered;
+          await ui
+            .properties()
+            .sees(itemId, String(quantity), deadlineType, dueDate);
+        },
+        async hasStatus(status: string) {
+          await app.open(page);
+          await ui.status().sees(status);
+        }
+      }
+    };
+  }
+});
 
-  questions: (job, { db, company }) => ({
-    /** The job's status and how much of it is done. */
-    progress: () =>
-      row(
-        db
-          .from("job")
-          .select("status, quantity, quantityComplete")
-          .eq("id", job.id)
-          .eq("companyId", company.id)
-      )
+const newJobs = form<TestFormInput<typeof bulkJobValidator>>("job.bulk");
+
+/** Several jobs for one part, made at once. */
+export const bulkJobs = defineRecord({
+  name: "bulkJobs",
+
+  async create(
+    { app, ui },
+    {
+      part,
+      ...input
+    }: {
+      part: { id: string; readableId: string };
+      totalQuantity: number;
+      quantityPerJob: number;
+      dueDateOfFirstJob: string;
+      dueDateOfLastJob: string;
+    }
+  ) {
+    await app.open("/x/job/new");
+    await ui.press("Many Jobs");
+    await ui.save(newJobs, {
+      itemId: part.readableId,
+      // A job with no deadline has no due date to give.
+      deadlineType: "Soft Deadline",
+      ...input
+    });
+    return { part };
+  },
+
+  actions: (jobs, { app, ui }) => ({
+    assert: {
+      /** The list shows one job due on each date for the part. */
+      async areDue(dates: string[]) {
+        await app.open(`/x/production/jobs?filter=itemId:eq:${jobs.part.id}`);
+        await ui.sees(...dates);
+      }
+    }
   })
 });

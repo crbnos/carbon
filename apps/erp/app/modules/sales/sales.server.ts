@@ -868,6 +868,7 @@ export const updateQuoteField = defineServiceFn({
     );
     if (refused) return refused;
 
+    let currencyCode = field === "currencyCode" ? value : null;
     let changes: Record<string, string | number | null> = {
       [field]: value || null
     };
@@ -883,11 +884,17 @@ export const updateQuoteField = defineServiceFn({
           .eq("companyId", companyId)
           .single();
         if (customer.data?.currencyCode) {
-          changes.currencyCode = customer.data.currencyCode;
+          currencyCode = customer.data.currencyCode;
+          changes.currencyCode = currencyCode;
         }
       }
-    } else if (field === "currencyCode" && value) {
-      const exchangeRate = await getExchangeRate(client, companyId, value);
+    }
+    if (currencyCode) {
+      const exchangeRate = await getExchangeRate(
+        client,
+        companyId,
+        currencyCode
+      );
       if (exchangeRate.error) {
         return ctx.error(
           "internal",

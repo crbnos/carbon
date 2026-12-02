@@ -16357,6 +16357,9 @@ msgstr "Para"
 msgid "Into {0}"
 msgstr "Para {0}"
 
+msgid "Introduction"
+msgstr ""
+
 msgid "inv"
 msgstr "inv"
 
@@ -17797,6 +17800,9 @@ msgstr "A linha {line} não tem número de conta."
 
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Linha {line}: a conta {accountNumber} já está na linha {firstLine}. Coloque cada conta em uma linha."
+
+msgid "Line {lineNumber}"
+msgstr ""
 
 msgid "line {position}"
 msgstr "linha {position}"

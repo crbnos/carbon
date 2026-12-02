@@ -29,6 +29,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -351,6 +352,7 @@ const QuoteLineForm = ({
         >
           <ModalCardContent size="xxlarge">
             <ValidatedForm
+              data-testid={getTestId("form", "quote.line")}
               fetcher={fetcher}
               defaultValues={{ ...initialValues, quantity: sortedQuantity }}
               validator={quoteLineValidator}

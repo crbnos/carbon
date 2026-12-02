@@ -110,7 +110,7 @@ const MODEL_SLIDE_TABLES = [
 
 // Other tables whose CHECK needs one of several nullable FKs to stay set, so
 // the FK-nulling pass would empty all of them and trip the CHECK. A new table
-// with a CHECK like that goes here (see .claude/rules/onboarding-company-templates.md).
+// with a CHECK like that goes here (see packages/database/src/datasets/docs/onboarding-company-templates.md).
 const PARENT_CHECK_TABLES = [
   // customerContractInvoiceLine_parent_check: an invoice OR a credit memo
   "customerContractInvoiceLine",

@@ -2924,11 +2924,11 @@ charge adapters do not attach them today either). Do not touch Rillet or QBO.
 
 **Files:**
 - Modify (documentation sync):
-  - `.claude/rules/accounting-sync-handlers.md` — the `AccountingEntityType`
+  - `packages/ee/src/accounting/docs/accounting-sync-handlers.md` — the `AccountingEntityType`
     list at line 27, the note at line 20 that `employee` is not implemented
     (still true, but say `reimbursement` now is), and a new `reimbursement`
     section modelled on "Card charges as provider objects" (297+)
-  - `.claude/rules/ramp-integration.md` — the sync-loop table row at line 284
+  - `packages/ee/src/ramp/AGENTS.md` — the sync-loop table row at line 284
     (`ramp-reimbursements` now becomes a **Draft** `reimbursement`, not a
     `purchaseInvoice (Employee supplier)`), the syncer description at 300–302,
     the `resolveEmployeeSupplier` note at 402, **the fact that the

@@ -2,24 +2,26 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
 
 test.describe("production.operation", { session: "user" }, () => {
   test("a job released in the ERP is made in the MES", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
+    // One work center does this in the demo company, and it is running: the
+    // scheduler may place Machining on one that is down for maintenance.
     const operation = await carbon.operation.create({
       job,
-      process: "Machining"
+      process: "PCB Assembly"
     });
     await job.release();
 
     await operation.start();
-    expect(await operation.timers()).toEqual([
-      { type: "Labor", running: true }
-    ]);
+    await operation.logCompleted(3);
 
-    await operation.logCompleted(5);
-    expect(await operation.progress()).toMatchObject({ quantityComplete: 5 });
+    await operation.assert.hasProgressInMes({
+      timer: /^Labor running/,
+      completed: "3 of 5"
+    });
   });
 });

@@ -39,7 +39,7 @@ Brad decided on 2026-10-09 that Phase 5c is commercial (spec decision 18, Q1). F
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/projects-system.md`, `.claude/rules/indirect-rates.md` and `packages/server-functions/AGENTS.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `packages/ee/src/indirect-rates/AGENTS.md` and `packages/server-functions/AGENTS.md` before Task 1.
 - Before Task 1, run the checks below. If one prints nothing, STOP and report the missing artifact.
 
 ```bash
@@ -1038,9 +1038,9 @@ pnpm --filter erp build
 
 **Depends on:** 21
 **Files:**
-- Create: `.claude/rules/project-control.md`
+- Create: `packages/ee/src/project-control/AGENTS.md`
 - Modify: `.claude/rules/commercial-licensing.md` — the rollout list
-- Modify: `.claude/rules/projects-system.md`
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/implemented/2026-10-09-government-contracting.md`
 
@@ -1243,7 +1243,7 @@ ls .ai/playbooks/government-contracting-phase-5c.md
   5. `pnpm --filter erp build` and `pnpm --filter mes build` pass, with no "Server-only module referenced by client".
   6. `pnpm db:check:datasets` passed on the Task 20 commit (all four datasets, database layer included).
 - Task 22:
-  1. New rule `.claude/rules/project-control.md`. Its `paths:` name the ee package, the 6 routes that call `checkProjectBudget` (the wrapper of `checkBudgetAvailability`) and `ProjectEarnedValue.ee.tsx`. The timesheet callers are listed in the text; `government-contracting.md` already covers the timesheet files.
+  1. New rule `packages/ee/src/project-control/AGENTS.md`. Its `paths:` name the ee package, the 6 routes that call `checkProjectBudget` (the wrapper of `checkBudgetAvailability`) and `ProjectEarnedValue.ee.tsx`. The timesheet callers are listed in the text; `government-contracting.md` already covers the timesheet files.
   2. `commercial-licensing.md` gains the ✅ 5c entry (with `resumeWork` not gated); `projects-system.md` describes the baseline `schedule` (C6) and the stop-work guard in `updateProjectStatus` (C16); `government-contracting.md` points to the new rule.
   3. The projects reference page gains **Budget control**, **Earned value** and **Stop-work orders** (each with the Business plan badge) and 2 troubleshooting entries. `cd docs && pnpm typecheck` passes; every `/docs/` link resolves.
   4. The spec records C1–C17, corrects *Data Model Changes* and *API / Service Changes*, and marks Phase 5c done. It is not moved to `implemented/`, because Phase 5d is still planned.

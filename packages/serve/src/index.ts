@@ -246,11 +246,15 @@ export async function serve({
   });
 
   // On a signal, or an error nothing caught: stop taking requests, let
-  // those in flight finish, exit.
-  closeWithGrace({ delay: SHUTDOWN_MS }, async ({ err }) => {
-    if (err) app.log.error({ err }, "shutting down after an error");
-    await app.close();
-  });
+  // those in flight finish, exit. A rejection nothing awaited is only logged
+  // (`ensureLoggingConfigured`): one abandoned page load must not stop the app.
+  closeWithGrace(
+    { delay: SHUTDOWN_MS, skip: ["unhandledRejection"] },
+    async ({ err }) => {
+      if (err) app.log.error({ err }, "shutting down after an error");
+      await app.close();
+    }
+  );
 
   await app.listen({ port, host });
   return app;

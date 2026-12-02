@@ -1,80 +1,51 @@
 ---
 paths:
-  - "apps/**"
-  - "packages/**"
+  - "**/AGENTS.md"
+  - ".claude/rules/**"
+  - ".claude/skills/**"
+  - "apps/**/docs/*.md"
+  - "packages/**/docs/*.md"
   - "docs/**"
   - ".ai/**"
-  - "**/AGENTS.md"
   - "BACKWARD_COMPATIBILITY.md"
 ---
 
 # Keep docs, rules, and AGENTS.md fresh with their source of truth
 
-Source of truth for how Carbon works, in order:
+Applies whenever you change code or schema that a rule, an `AGENTS.md`, a product doc or a file in `.ai/` describes.
 
-1. **Code + database schema** — the real behavior.
-2. **Product docs** — `docs/` (the Fumadocs site; reader-facing).
-3. **Rules** — `.claude/rules/*.md` (internal technical index, auto-loaded by `paths:`).
-4. **AGENTS.md** — agent guides at root, package, and module level (discovery + safety boundaries).
-5. **`.ai/`** — lessons, specs, design system rules, domain docs.
+The sources of truth, highest first: the code and database schema; the product docs in `docs/`; the rules in `.claude/rules/`; the `AGENTS.md` guides and the feature guides (`docs/<feature>.md`) beside the code; `.ai/`. A lower tier describes a higher one, never the reverse. When a doc disagrees with the code, the code wins: fix the doc.
 
-Lower tiers describe higher tiers, never the reverse. If any doc disagrees
-with the code, the **code wins** — fix the doc, don't trust the stale text.
+## Do
 
-## When you change code or schema, sync the dependents
+- When you change a subsystem's tables, functions, flows or file layout, update the rule whose `paths:` covers it.
+- A rule is a convention for code anywhere. What one feature does goes in a feature guide, `docs/<feature>.md` beside its code, named in the nearest `AGENTS.md` (`feature-doc-linked`). A folder with one feature takes an `AGENTS.md` instead.
+- Document committed code only, never staged or uncommitted work. Mark a fact you cannot verify against the code `<!-- UNVERIFIED: ... -->`.
+- When you add, rename or remove a service function, table, export or import path that an `AGENTS.md` names, update that `AGENTS.md` in the same pull request.
+- When you change a package's public API (exports, key patterns, validation commands), update `packages/{name}/AGENTS.md`.
+- When you change a module's data model, business rules or service functions, update `apps/erp/app/modules/{name}/AGENTS.md`.
+- When you add a module or package, create its `AGENTS.md` from an existing sibling.
+- Update the root `AGENTS.md` Task Router only when a subsystem or guide file is added. It points at guides, not code.
+- Update a spec in `.ai/specs/` when the implementation diverges from it. Move it to `.ai/specs/implemented/` when done.
+- Update `.ai/ds-rules.md` when the component library adds, removes or renames a component or variant.
+- Update `.ai/docs/module-conventions.md` when the module layout conventions change.
+- For a user-facing change (a feature, workflow, field or behavior a customer sees), update its page under `docs/content/`. Use the `carbon-docs` skill and ground every claim in source, not in a rule.
+- Fix a stale reference (a file, function, table or command that no longer exists) the moment you see it.
+- Prefer deleting a wrong line to leaving it. A confidently wrong doc is worse than a missing one.
+- When you review a pull request that touches a package or module folder, check whether its `AGENTS.md` needs an update.
+- When a build (the conductor skill) finds an `AGENTS.md` inaccurate, fix it in the same pull request.
 
-### Rules (`.claude/rules/`)
+## Never
 
-- When you change a subsystem's tables, functions, flows, or file layout,
-  update the matching rule. Its `paths:` frontmatter tells you which code it
-  tracks. Document **committed** code only — never staged/uncommitted work.
-  Mark anything you can't verify against the code `<!-- UNVERIFIED: ... -->`.
+- Never keep a pitfall as a note. It becomes a check, a test, or a comment beside the code.
+- Never hand-edit the `*.generated.ts` files under `docs/lib/`. `docs/scripts/generate-api-docs.mjs` writes them from the OpenAPI schema and the MCP tool metadata (`pnpm --filter docs generate:api`; `dev` and `build` run it).
+- Never copy a stale reference into a new doc.
 
-### AGENTS.md (root, package, module)
+## Enforced by a check
 
-- When you **add, rename, or remove** a service function, table, export, or
-  import path that an AGENTS.md references, update that AGENTS.md in the
-  same PR.
-- When you change a package's public API (exports, key patterns, validation
-  commands), update `packages/{name}/AGENTS.md`.
-- When you change a module's data model, business rules, or service functions,
-  update `apps/erp/app/modules/{name}/AGENTS.md`.
-- When you add a new module or package, create its AGENTS.md. Use an existing
-  sibling as a template.
-- The root `AGENTS.md` Task Router only needs updating when new subsystems or
-  guide files are added — it points to other files, not to code directly.
+None. Nothing checks that a doc matches the code.
 
-### `.ai/` Knowledge Base
+## See also
 
-- **`lessons.md`** — when you hit a new pitfall or learn something that would
-  prevent a future mistake, add it using the `Context → Problem → Rule →
-  Applies to` format. Review whether existing lessons are still accurate
-  when you work in their area.
-- **`specs/`** — update the spec when implementation diverges from the design.
-  Move to `specs/implemented/` when done.
-- **`ds-rules.md`** — update when the component library adds, removes, or
-  renames components or variants.
-- **`docs/module-conventions.md`** — update when module layout conventions
-  change.
-
-### Product Docs (`docs/`)
-
-- If the change is user-facing (a feature, workflow, field, or behavior a
-  customer sees), update the relevant page under `docs/content/`. Use the
-  `carbon-docs` skill and ground every claim in source, not in a rule.
-- `docs/lib/*.generated.ts` is generated from the OpenAPI schema + MCP tool
-  metadata by `docs/scripts/generate-api-docs.mjs` — never hand-edit; it
-  regenerates via `pnpm --filter docs generate:api` (also runs on `dev`/`build`).
-
-## Catching drift
-
-- A rule, AGENTS.md, or doc that names a file, function, table, or command
-  that no longer exists is **stale** — fix it the moment you notice; don't
-  propagate it.
-- Prefer deleting a wrong line over leaving it. A confidently-wrong doc is
-  worse than a missing one.
-- When reviewing a PR: if it touches a package or module directory, check
-  whether the sibling AGENTS.md needs updating.
-- **Self-healing loop**: the conductor reads AGENTS.md before building. If it
-  discovers something inaccurate during the build, it updates the AGENTS.md
-  as part of the same PR.
+- `.claude/skills/create-agents-md/SKILL.md` (writing an `AGENTS.md`)
+- `.claude/skills/carbon-docs/SKILL.md` (product docs)

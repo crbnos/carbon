@@ -259,8 +259,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       message: "Cannot modify a locked job. Reopen it first."
     });
 
-    // Sensor-derived time is NOT posted to the GL here: the operation's
-    // machine time posts when the operation finishes.
     const assignment = await assignUnattributedMachineTime(
       client,
       getDatabaseClient(),

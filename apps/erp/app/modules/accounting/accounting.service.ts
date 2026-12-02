@@ -13352,7 +13352,7 @@ export type StockByBin = {
  * the unit's total at the location; `storageUnitId` is the bin with the
  * highest positive net — a picked or transferred unit has rows in more than
  * one bin, so "the first row's bin" would book the consumption against a bin
- * that no longer holds it (see `.ai/lessons.md`, tracked-entity bin resolution).
+ * that no longer holds it.
  * Falls back to `preferredStorageUnitId` only when no bin nets positive.
  */
 export function resolveCapitalizationStock(
@@ -16800,8 +16800,7 @@ export async function postReimbursementJournal(
     .execute();
 
   // Resolve the employee-payable control account by ID from `accountDefault` —
-  // never by account number or name, which are user-editable at any time
-  // (lessons.md: "Never resolve a control account by number/name"). The
+  // never by account number or name, which are user-editable at any time. The
   // `employeeReimbursementsPayableAccount` column is nullable by design: an
   // upgrading company that has never configured it must still be able to post,
   // so the AP trade account is the documented fallback.

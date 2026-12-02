@@ -1105,6 +1105,24 @@ export async function markFinancingRequestsPaid(
     .execute();
 }
 
+/** A voided payment leaves the requests it paid owed again, for another payment. */
+export async function reopenFinancingRequests(
+  db: Kysely<KyselyDatabase>,
+  input: { companyId: string; paymentId: string; userId: string }
+) {
+  await db
+    .updateTable("contractFinancingRequest")
+    .set({
+      status: "Approved",
+      updatedBy: input.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("paymentId", "=", input.paymentId)
+    .where("companyId", "=", input.companyId)
+    .where("status", "=", "Paid")
+    .execute();
+}
+
 /**
  * The liquidation the government will take from a posted invoice of a
  * financed contract, or null when there is none. Degrades: without the

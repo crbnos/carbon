@@ -77,6 +77,7 @@ import { RealtimeDataProvider } from "~/components";
 import ChangelogPanel from "~/components/ChangelogPanel";
 import ConsoleTerminal from "~/components/ConsoleTerminal";
 import {
+  CollapsibleSidebarProvider,
   ModuleSidebarLayout,
   PrimaryNavigation,
   Topbar
@@ -648,24 +649,28 @@ function AppShell({
                           Mounted only on phones so their hooks
                           (notifications, sheets) never run on desktop. */}
                       {isPhone && <MobileAppBar />}
-                      <Topbar />
-                      <ShellAnnouncement
-                        moveDate={systemStatus.data?.accountMoveDate}
-                        announcement={systemStatus.data?.announcement}
-                        userId={user?.id ?? ""}
-                      />
-                      <main className="flex-1 overflow-y-auto scrollbar-hide relative">
-                        <ModuleSidebarLayout>{page}</ModuleSidebarLayout>
-                        {/* Room to scroll a page's end out from under the
-                            floating dock. A spacer, not padding: padding would
-                            shrink h-full pages and end them above the dock. */}
-                        {isPhone && (
-                          <div
-                            aria-hidden
-                            className="h-[var(--dock-height,0px)] md:hidden"
-                          />
-                        )}
-                      </main>
+                      {/* Wraps the top bar too, so its toggle can reopen the
+                          module sidebar from any page, not only from a table. */}
+                      <CollapsibleSidebarProvider>
+                        <Topbar />
+                        <ShellAnnouncement
+                          moveDate={systemStatus.data?.accountMoveDate}
+                          announcement={systemStatus.data?.announcement}
+                          userId={user?.id ?? ""}
+                        />
+                        <main className="flex-1 overflow-y-auto scrollbar-hide relative">
+                          <ModuleSidebarLayout>{page}</ModuleSidebarLayout>
+                          {/* Room to scroll a page's end out from under the
+                              floating dock. A spacer, not padding: padding would
+                              shrink h-full pages and end them above the dock. */}
+                          {isPhone && (
+                            <div
+                              aria-hidden
+                              className="h-[var(--dock-height,0px)] md:hidden"
+                            />
+                          )}
+                        </main>
+                      </CollapsibleSidebarProvider>
                       {isPhone && (
                         <MobileBottomChrome>
                           <MobileDock />

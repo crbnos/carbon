@@ -14,7 +14,7 @@ A contract project (for example *Acme maintenance 2027*) must see the cost of th
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/projects-system.md`, `.claude/rules/field-service.md` and `.claude/rules/database-patterns.md` before Task 1.
+- Read `.ai/lessons.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `.claude/rules/field-service.md` and `.claude/rules/database-patterns.md` before Task 1.
 - Use the `carbon-design` skill for every UI task.
 - Never query in a loop. Never construct a database client in a `*.service.ts`.
 - If a quoted code line or line number does not match the file, search for the quoted code. If you cannot find it, STOP and report.
@@ -215,7 +215,7 @@ pnpm db:check:datasets
 
 **Depends on:** 1–6
 **Files:**
-- Modify: `.claude/rules/field-service.md`, `.claude/rules/projects-system.md`
+- Modify: `.claude/rules/field-service.md`, `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `docs/content/docs/reference/service-orders.mdx`, `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/implemented/2026-10-08-field-service.md`, `.ai/specs/2026-10-03-projects.md`
 
