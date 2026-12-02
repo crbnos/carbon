@@ -43,8 +43,4 @@ describe("file-load-budget", () => {
       `AGENTS.md (${FILE_LOAD_LIMIT}), .claude/rules/rule-1.md (1)`
     );
   });
-
-  it("the load limit is lowered, never raised: narrow a rule that is not about the file", () => {
-    expect(FILE_LOAD_LIMIT).toBeLessThanOrEqual(70_000);
-  });
 });

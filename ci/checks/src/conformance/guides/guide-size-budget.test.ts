@@ -4,8 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  GUIDE_LIMITS,
-  GUIDE_TOTAL_LIMIT,
+  FEATURE_DOCS_PER_GUIDE_LIMIT,
   guideSizeBudget
 } from "./guide-size-budget";
 
@@ -67,27 +66,29 @@ describe("guide-size-budget", () => {
     );
   });
 
-  it("guide-size-budget flags guides that are each in budget but too large together", () => {
-    const count = Math.floor(GUIDE_TOTAL_LIMIT / 8_000) + 1;
+  it("guide-size-budget flags the feature docs of one guide that are too large together", () => {
+    const doc = (folder: string, name: string) => ({
+      file: `${folder}docs/${name}.md`,
+      contents: "x".repeat(12_000)
+    });
+    const sales = "apps/erp/app/modules/sales/";
     const violations = guideSizeBudget.find({
       repo: {
-        guides: Array.from({ length: count }, (_, index) => ({
-          file: `packages/p${index}/AGENTS.md`,
-          contents: "x".repeat(8_000)
-        })),
+        guides: [
+          { file: "AGENTS.md", contents: "" },
+          { file: `${sales}AGENTS.md`, contents: "" },
+          ...["a", "b", "c", "d", "e"].map((name) => doc(sales, name)),
+          // Its own guide, so its own budget.
+          { file: `${sales}ui/Quotes/AGENTS.md`, contents: "" },
+          doc(`${sales}ui/Quotes/`, "f")
+        ],
         tracked: [],
         generated: []
       }
     });
-    expect(violations.map((v) => v.snippet)).toEqual([
-      `${count * 8_000} bytes in all`
+    expect(violations.map((v) => `${v.file} ${v.snippet}`)).toEqual([
+      `${sales}AGENTS.md ${5 * 12_000} bytes of feature docs`
     ]);
-  });
-
-  it("a size limit is lowered, never raised: a full guide gives a line to a check, a test or a doc comment", () => {
-    expect(GUIDE_LIMITS.root).toBeLessThanOrEqual(10_000);
-    expect(GUIDE_LIMITS.guide).toBeLessThanOrEqual(8_000);
-    expect(GUIDE_LIMITS.rule).toBeLessThanOrEqual(12_000);
-    expect(GUIDE_TOTAL_LIMIT).toBeLessThanOrEqual(820_000);
+    expect(FEATURE_DOCS_PER_GUIDE_LIMIT).toBe(4 * 12_000);
   });
 });

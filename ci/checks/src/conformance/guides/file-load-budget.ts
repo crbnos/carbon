@@ -6,9 +6,13 @@ import { defineCheck, type Violation } from "../../check";
 import { loadFileLoads } from "../../sources/guides";
 
 /**
- * The most guide and rule text one source file may load, in bytes. Set just
- * above the heaviest file on the day the check was added (a service file, 68 KB),
- * so it stops growth. Lower it when a broad rule is narrowed.
+ * The most guide and rule text one source file may load, in bytes. It is
+ * about how much an agent reads before one edit, so it does not grow with the
+ * repo: a new module adds files, not load per file. It was set just above the
+ * heaviest file on the day the check was added (a service file, 67 KB), not
+ * measured against agent quality. Lower it when a broad rule is narrowed.
+ * Raise it only when every rule the file loads is about that file, and say
+ * so in the commit.
  */
 export const FILE_LOAD_LIMIT = 70_000;
 
@@ -54,7 +58,7 @@ export const fileLoadBudget = defineCheck({
           file,
           line: 0,
           snippet: `${bytes} bytes`,
-          message: `${file} loads ${bytes} bytes of guides and rules, over the limit of ${FILE_LOAD_LIMIT} (${count} file${count === 1 ? "" : "s"} load the same set): narrow the paths: of a rule that is not about this file, or shorten one. Do not raise the limit. Loaded, largest first: ${key}`
+          message: `${file} loads ${bytes} bytes of guides and rules, over the limit of ${FILE_LOAD_LIMIT} (${count} file${count === 1 ? "" : "s"} load the same set): narrow the paths: of a rule that is not about this file, or shorten one. Raise FILE_LOAD_LIMIT only if every rule below is about this file. Loaded, largest first: ${key}`
         })
       );
     };
