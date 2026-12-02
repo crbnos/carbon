@@ -68,6 +68,8 @@ jobs:
       GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
       CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
+      # Where crbn test writes the run's results, for the report below.
+      CARBON_TEST_REPORT_DIR: ${{ runner.temp }}/integration-results
     steps:
       # This job runs the pull request's code, so the token is not left in
       # .git/config for it to read.
@@ -140,6 +142,28 @@ jobs:
           ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
           -- $CHANGED
 
+      # One report of the Vitest tests and the SQL tests, laid out as the
+      # browser tests' is. The run's page has all of it, with every file and
+      # test; the Report job posts its summary (the counts and each failure)
+      # on the pull request, from a file.
+      - name: Make the report
+        if: ${{ !cancelled() }}
+        env:
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha || github.sha }}/tests
+        run: |
+          [ -e "$CARBON_TEST_REPORT_DIR/sql.json" ] || [ -e "$CARBON_TEST_REPORT_DIR/vitest.json" ] || exit 0
+          mkdir -p report
+          node packages/testing/src/integration-results.ts "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/results.md
+          node packages/testing/src/integration-results.ts --summary "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/comment.md
+          cat report/results.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: integration-report
+          path: report
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Main's runs keep the snapshot image they built, for the runs after them.
       - name: Save the database snapshot
         id: save-snapshot
@@ -167,3 +191,78 @@ jobs:
             echo "::error::The committed database types or swagger schema do not match the migrations. Run crbn test --integration --generate, then pnpm generate:workflow-catalog and pnpm run lingui:extract && pnpm run lingui:clean, and commit what changed." >&2
             exit 1
           fi
+
+  # The run's state is one comment on the pull request, edited by each run:
+  # running, then the report. These two jobs run none of the pull request's
+  # code, so they may write to it; the tests' job, which runs it, may not. A
+  # fork's pull request gets a read-only token, so it has the run's page alone.
+  start:
+    name: Start
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    outputs:
+      comment: ${{ steps.say.outputs.comment }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Say the run started
+        id: say
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          body=$(printf '<!-- integration-tests -->\n### ⏳ Integration tests running\nOn `%s`, for the tests the change reaches. [Follow the run](%s).\n' \
+            "${SHA:0:10}" "$run_url")
+          # One comment per pull request, found by its first line and edited.
+          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- integration-tests -->")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            id=$(gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" --jq .id)
+          fi
+          echo "comment=$id" >> "$GITHUB_OUTPUT"
+
+  report:
+    name: Report
+    needs: [start, integration-tests]
+    if: ${{ !cancelled() && needs.start.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      COMMENT: ${{ needs.start.outputs.comment }}
+      RESULT: ${{ needs.integration-tests.result }}
+    steps:
+      # The report the tests' job wrote: posted as text, never run.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: integration-report
+          path: report
+      - name: Post the result
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          if [ -s report/comment.md ]; then
+            result=$(cat report/comment.md)
+            # The job also holds the migrations' order and the generated
+            # files to the tests' database: it can fail with every test green.
+            if [ "$RESULT" != success ] && ! grep -q '^### 🔴' report/comment.md; then
+              result="$result"$'\n\n'"**The job failed outside the tests:** [read its log]($run_url)."
+            fi
+          elif [ "$RESULT" = success ]; then
+            result="### ⚪ Integration tests: none reached"$'\n'"No integration test reads what this change touches."
+          else
+            result="### 🔴 Integration tests did not run"$'\n'"The run ended before the tests: [read its log]($run_url)."
+          fi
+          body=$(printf '<!-- integration-tests -->\n%s\n\n<sub>On `%s`, for the tests the change reaches · [every test, on the run'"'"'s page](%s)</sub>\n' \
+            "$result" "${SHA:0:10}" "$run_url")
+          gh api --method PATCH "repos/$GH_REPO/issues/comments/$COMMENT" -f body="$body" > /dev/null

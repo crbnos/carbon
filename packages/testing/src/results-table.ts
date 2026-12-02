@@ -32,10 +32,17 @@ type Result = TableResult;
 export interface ResultsTableOptions {
   /** A link to a source line of the suite, when the commit is known. */
   sourceUrl?: (file: string, line: number) => string;
+  /** What the headline calls the run; `Browser tests` when left out. */
+  suite?: string;
+  /** Whether every file and its tests are listed under the summary. A
+   *  comment on a pull request has the summary alone: the list is on the
+   *  run's page. */
+  list?: boolean;
 }
 
-/** `1m 05s`, `42s`. */
+/** `1m 05s`, `42s`, `180ms`. */
 function duration(ms: number) {
+  if (ms < 1000) return `${Math.round(ms)}ms`;
   const seconds = Math.round(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   return minutes === 0
@@ -153,10 +160,11 @@ export function renderResultsTable(
     WORST.findLast((outcome) => of.some((test) => test.outcome === outcome)) ??
     "passed";
   const run = worst(tests);
+  const suite = options.suite ?? "Browser tests";
   const headline = {
-    failed: `🔴 Browser tests: ${tests.filter((test) => test.outcome === "failed").length} failed`,
-    flaky: "🟡 Browser tests passed, some on a second try",
-    passed: "🟢 Browser tests passed"
+    failed: `🔴 ${suite}: ${tests.filter((test) => test.outcome === "failed").length} failed`,
+    flaky: `🟡 ${suite} passed, some on a second try`,
+    passed: `🟢 ${suite} passed`
   }[run];
 
   const lines = [
@@ -169,14 +177,19 @@ export function renderResultsTable(
     "```"
   ];
 
-  for (const test of tests) {
-    if (test.outcome === "passed") continue;
+  const notPassed = tests.filter((test) => test.outcome !== "passed");
+  for (const test of notPassed.slice(0, 20)) {
     lines.push(
       "",
       `**${MARKS[test.outcome]} ${cell(test.file)} › ${cell(test.title)}** · ${duration(test.ms)}`,
       ...causeOf(test.result, options)
     );
   }
+
+  if (notPassed.length > 20) {
+    lines.push("", `…and ${notPassed.length - 20} more that did not pass.`);
+  }
+  if (options.list === false) return `${lines.join("\n")}\n`;
 
   lines.push(
     "",

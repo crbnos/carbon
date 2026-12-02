@@ -7,11 +7,11 @@
 // checkout's env files reaches a suite.
 
 import {
-  appendFileSync,
   createWriteStream,
   mkdirSync,
   readdirSync,
-  readFileSync
+  readFileSync,
+  writeFileSync
 } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -154,38 +154,6 @@ export async function test(options: TestOptions): Promise<void> {
   }
 }
 
-/** The SQL tests' part of a run's summary page: the counts, and each file
- *  that failed with the end of what psql printed. */
-export function sqlSummary(
-  total: number,
-  failed: readonly { file: string; output: string }[]
-): string {
-  const counts = [
-    failed.length > 0 && `${failed.length} failed`,
-    `${total - failed.length} passed`
-  ].filter(Boolean);
-  const lines = [
-    "",
-    `## SQL tests ${failed.length > 0 ? "🔴" : "🟢"}`,
-    "",
-    "```text",
-    ` Test Files  ${counts.join(" | ")} (${total})`,
-    "```"
-  ];
-  for (const { file, output } of failed) {
-    const tail = output.trim().split("\n").slice(-15).join("\n");
-    lines.push(
-      "",
-      `**× tests/integration/sql/${file}**`,
-      "",
-      "```text",
-      tail.replaceAll("```", "'''"),
-      "```"
-    );
-  }
-  return `${lines.join("\n")}\n`;
-}
-
 /** What a suite's process takes of this one's environment: the shell's and
  *  Docker's, never a stack's. */
 const PASSED_ON = [
@@ -248,10 +216,24 @@ async function integrationSuite(
   );
   log(prepared);
 
+  // CI asks for the run's results as files, which its report is made from
+  // (`packages/testing/src/integration-results.ts`). Naming a reporter
+  // replaces Vitest's own, so those are named again.
+  const reportDir = process.env.CARBON_TEST_REPORT_DIR;
+  const reporters = reportDir
+    ? [
+        "--reporter=default",
+        ...(process.env.GITHUB_ACTIONS === "true"
+          ? ["--reporter=github-actions"]
+          : []),
+        "--reporter=json",
+        `--outputFile.json=${join(reportDir, "vitest.json")}`
+      ]
+    : [];
   passed =
     (await runInherit(
       "pnpm",
-      ["exec", "vitest", "run", ...options.args],
+      ["exec", "vitest", "run", ...reporters, ...options.args],
       join(root, "tests"),
       env
     )) && passed;
@@ -268,8 +250,14 @@ async function integrationSuite(
   // They use psql's own commands, so psql runs them: the one in the
   // Postgres container, as the migrations' owner, from the checkout's root
   // (mounted at /repo), as some read repository files.
-  const sqlFailed: { file: string; output: string }[] = [];
+  const sqlResults: {
+    file: string;
+    passed: boolean;
+    ms: number;
+    output: string;
+  }[] = [];
   for (const file of files) {
+    const start = performance.now();
     const result = await execa(
       "docker",
       [
@@ -291,19 +279,25 @@ async function integrationSuite(
       ],
       { reject: false, all: true }
     );
+    // setup.sql makes what the tests read: it is no test.
+    if (file !== "setup.sql" || result.exitCode !== 0) {
+      sqlResults.push({
+        file,
+        passed: result.exitCode === 0,
+        ms: Math.round(performance.now() - start),
+        output: result.exitCode === 0 ? "" : (result.all ?? "")
+      });
+    }
     if (result.exitCode === 0) {
       log(`sql ${file}: passed`);
     } else {
       passed = false;
-      sqlFailed.push({ file, output: result.all ?? "" });
       clackLog.error(`sql ${file}: ${result.all ?? ""}`);
     }
   }
-  // Vitest writes its own tests to the run's summary page in Actions; the
-  // SQL tests are not Vitest's, so they are added under it.
-  const summary = process.env.GITHUB_STEP_SUMMARY;
-  if (summary) {
-    appendFileSync(summary, sqlSummary(files.length, sqlFailed));
+  if (reportDir) {
+    mkdirSync(reportDir, { recursive: true });
+    writeFileSync(join(reportDir, "sql.json"), JSON.stringify(sqlResults));
   }
   return passed;
 }

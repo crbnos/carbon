@@ -447,6 +447,7 @@ jobs:
         run: |
           mkdir report
           node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
+          node packages/testing/src/merge-results.ts --summary shards/*/report.json > report/comment.md
           cat shards/*/summary.md > report/summary.md
       - uses: actions/upload-artifact@v4
         with:
@@ -492,21 +493,21 @@ jobs:
             -f state="$state" -f context="E2E: browser" \
             -f description="$description" -f target_url="$run_url" > /dev/null
 
-          # One report for the run, as Vitest lays one out: the comment on the
-          # pull request, and the run's own page, which a run with no pull
-          # request has alone.
-          if [ -s report/results.md ]; then
-            result=$(cat report/results.md)
-          else
-            result="### 🔴 Browser tests did not run
+          # One report for the run, as Vitest lays one out. The run's own page
+          # has all of it, with every file and test; the comment on the pull
+          # request has its summary: the counts and each failure.
+          missing="### 🔴 Browser tests did not run
           The run ended before the tests: [read its log]($run_url)."
-          fi
+          result="$missing"
+          full="$missing"
+          [ -s report/comment.md ] && result=$(cat report/comment.md)
+          [ -s report/results.md ] && full=$(cat report/results.md)
           scope="every test"
           [ -n "$SINCE" ] && scope="the tests the change reaches"
           [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
-          about=$(printf 'On `%s`, for %s · [the run, with each failure'"'"'s trace and the apps'"'"' log](%s)' \
+          about=$(printf 'On `%s`, for %s · [every test, each failure'"'"'s trace and the apps'"'"' log](%s)' \
             "${SHA:0:10}" "$scope" "$run_url")
-          printf '%s\n\n<sub>%s</sub>\n' "$result" "$about" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n\n<sub>%s</sub>\n' "$full" "$about" >> "$GITHUB_STEP_SUMMARY"
           [ -n "$PR" ] || exit 0
           body=$(printf '%s\n\n<sub>%s · `/e2e` runs the change'"'"'s tests, `/e2e all` every test, `/e2e failed` the failed ones again</sub>\n' \
             "$result" "$about")

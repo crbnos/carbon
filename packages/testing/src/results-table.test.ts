@@ -157,3 +157,25 @@ describe("mergeReports", () => {
     ).toContain("      Tests  1 failed (1)");
   });
 });
+
+describe("a report for a comment", () => {
+  it("is the summary alone: the counts and each failure, with no list", () => {
+    const summary = renderResultsTable(report([passed, failed]), {
+      list: false
+    });
+    expect(summary).toContain("      Tests  1 failed | 1 passed (2)");
+    expect(summary).toContain("**× invoicing/purchase-invoice.e2e.ts › ");
+    expect(summary).not.toContain("<details>");
+    expect(summary).not.toContain("sales/customer.e2e.ts");
+  });
+
+  it("names 20 failures and counts the rest", () => {
+    const many = Array.from({ length: 23 }, (_, index) => ({
+      ...failed,
+      titlePath: ["invoicing", `test ${index}`]
+    }));
+    const summary = renderResultsTable(report(many), { list: false });
+    expect(summary.match(/^\*\*× /gm)).toHaveLength(20);
+    expect(summary).toContain("…and 3 more that did not pass.");
+  });
+});
