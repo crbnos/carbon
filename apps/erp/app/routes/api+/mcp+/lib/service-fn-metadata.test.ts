@@ -184,6 +184,21 @@ describe("buildServiceFnTools", () => {
     expect(remove?.classification).toBe("DESTRUCTIVE");
   });
 
+  it("publishes every page of a gate of two pages in one module", () => {
+    // Any one page of the module is refused: both are needed.
+    const [ledger] = published({
+      permission: `{ "production.jobs": "View", "production.batches": "View" }`
+    });
+    expect(ledger?.permission).toEqual({
+      module: "production",
+      actions: ["view"],
+      allOf: [
+        { page: "production.jobs", level: "View" },
+        { page: "production.batches", level: "View" }
+      ]
+    });
+  });
+
   it("publishes a paged result as a list the function pages", () => {
     const [jobs] = published({
       permission: `{ "production.jobs": "View" }`,

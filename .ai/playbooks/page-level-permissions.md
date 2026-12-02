@@ -29,8 +29,8 @@ Routes: /x/users/employee-types, /x/users/employees/<userId>, /x/settings/api-ke
   override is filled, says Override and has a "Role default" button. An Admin sees a notice
   and no grid, so switch the select to another type to see the grid.
 - Change the type and/or override a row, then requestSubmit the form with `input[name=data]`.
-- Check access from the page: `fetch(path, { redirect: "manual" })` — an `opaqueredirect`
-  means Access Denied, 200 means allowed.
+- Check access from the page: `fetch(path, { redirect: "manual" })`. A 403 means refused: the
+  ERP loader gate answers 403 in place (`registerLoaderRefusal("in-place")`). A 200 means allowed.
 - To test that a role edit reaches the person, give the test type Users Edit so the editors stay
   reachable, put the user on it, then change only the type's level.
 
@@ -56,7 +56,12 @@ Chrome crashes its page after about 80 navigations here.
 4. Request `<path>.data` with the cookie and `redirect: "manual"`: the page's first path, one
    record (take its path from a list as Admin), and the module's nav link, in parallel.
 5. Read the result:
-   - `202` with `["SingleFetchRedirect"…,"redirect","/x"` is Access Denied (the flash rides the cookie).
+   - A 403 `data()` response is a refused route gate. Since the permission foundations work, the ERP
+     answers a refused loader with a 403 in place, not a redirect to `/x`. The body carries the
+     `needsAccess` reason, which names the pages.
+     <!-- UNVERIFIED: the exact status and body shape of a refused `.data` single-fetch request. -->
+   - `202` with `["SingleFetchRedirect"…,"redirect","/x"` is a redirect from the route itself, or a
+     refused gate in the MES, which still redirects.
    - `500`, or `["SanitizedError"` / `["ErrorResponse"` in a `200` body, is a loader error or a
      failed deferred promise (an error boundary in the browser).
    - Follow a redirect to any other path once: some detail routes redirect to themselves.

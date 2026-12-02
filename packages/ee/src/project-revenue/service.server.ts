@@ -19,7 +19,6 @@
 // (`projectRevenueSynthesizers(writers)`), typed here as
 // `ProjectRevenueWriters`.
 
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
@@ -149,7 +148,7 @@ const INSERT_BATCH_SIZE = 1000;
 export async function projectRevenueEnabledForCompany(
   companyId: string
 ): Promise<boolean> {
-  return companyHasFeature(getCarbonServiceRole(), companyId, {
+  return companyHasFeature(companyId, {
     feature: "PROJECT_REVENUE"
   });
 }

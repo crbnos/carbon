@@ -6,6 +6,7 @@ import { randomInt } from "node:crypto";
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { SUPABASE_JWT_SECRET } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -16,7 +17,7 @@ import {
   subjectEntitlement,
   writeAccessGrants
 } from "./permissions.server";
-import { companyHasFeature } from "./plan.server";
+import { companyFeatureState } from "./plan.server";
 
 const logger = getLogger("ee", "console");
 
@@ -32,8 +33,8 @@ const logger = getLogger("ee", "console");
  * writing it. Every MES path that enters or honours console mode must ask this
  * instead of reading the flag.
  *
- * `true` / `false` are definite answers. `null` means the settings row could
- * not be read: a caller that would ENTER console mode treats it as false
+ * `true` / `false` are definite answers. `null` means the settings row or the
+ * plan could not be read: a caller that would ENTER console mode treats it as false
  * (`!result`), but one that would tear a live console session down must not —
  * a transient read error is not the company switching console mode off.
  *
@@ -63,9 +64,17 @@ export async function isConsoleModeEnabledForCompany(
   }
 
   if (!consoleEnabled) return false;
-  return companyHasFeature(client, companyId, {
+  return companyFeatureState(companyId, {
     feature: SUBJECT_RULES.role.feature
   });
+}
+
+export const CONSOLE_MODE_NEEDS_SECRET =
+  "Console mode needs SUPABASE_JWT_SECRET on this server.";
+
+/** Whether this server can sign a pinned operator's token, so console mode can run. */
+export function isConsoleModeAvailable(): boolean {
+  return Boolean(SUPABASE_JWT_SECRET);
 }
 
 /**
@@ -165,6 +174,15 @@ export async function updateConsoleSetting(
 }> {
   const unentitled = await subjectEntitlement(client, companyId, "role");
   if (unentitled) return { error: unentitled, pin: null, pinError: null };
+
+  // A pinned operator acts through a token the server signs with this secret.
+  if (consoleEnabled && !SUPABASE_JWT_SECRET) {
+    return {
+      error: { code: "validation", message: CONSOLE_MODE_NEEDS_SECRET },
+      pin: null,
+      pinError: null
+    };
+  }
 
   if (consoleEnabled) {
     const provisioned = await provisionConsoleOperator(

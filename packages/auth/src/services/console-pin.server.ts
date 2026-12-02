@@ -197,7 +197,7 @@ async function loadConsolePinIn(
   const serviceRole = getCarbonServiceRole();
   // `employees` only lists users whose `user.active` is true; `employee.active`
   // is false once the person is deactivated in this company.
-  const [employee, settings] = await Promise.all([
+  const [employee, membership, settings] = await Promise.all([
     serviceRole
       .from("employees")
       .select("id")
@@ -206,16 +206,35 @@ async function loadConsolePinIn(
       .eq("active", true)
       .maybeSingle(),
     serviceRole
+      .from("userToCompany")
+      .select("userId")
+      .eq("userId", pinIn.userId)
+      .eq("companyId", companyId)
+      .eq("role", "employee")
+      .maybeSingle(),
+    serviceRole
       .from("companySettings")
       .select("consoleEnabled")
       .eq("id", companyId)
       .maybeSingle()
   ]);
 
-  if (employee.error || settings.error) return null;
-  if (!employee.data || !settings.data?.consoleEnabled) return null;
+  return pinInStands({ employee, membership, settings }) ? pinIn : null;
+}
 
-  return pinIn;
+type Read<T> = { data: T | null; error: unknown };
+
+/** An active employee with an employee membership, while console mode is on; a failed read never keeps a pin-in. */
+export function pinInStands(reads: {
+  employee: Read<unknown>;
+  membership: Read<unknown>;
+  settings: Read<{ consoleEnabled: boolean | null }>;
+}): boolean {
+  const { employee, membership, settings } = reads;
+  if (employee.error || membership.error || settings.error) return false;
+  return Boolean(
+    employee.data && membership.data && settings.data?.consoleEnabled
+  );
 }
 
 /**

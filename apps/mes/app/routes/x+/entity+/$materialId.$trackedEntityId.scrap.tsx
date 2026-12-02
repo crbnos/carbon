@@ -86,7 +86,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
   const issued = await erpPosting(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       trackedEntityId,
       materialId,

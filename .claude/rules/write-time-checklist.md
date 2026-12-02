@@ -38,8 +38,10 @@ Answer before you write a file, and again over the diff before you commit. `/exe
 ## Tenancy and permissions
 
 - Does every supabase-js write carry `.eq("companyId", …)`, including inside a helper you call? A scoped read before it protects nothing. [database-patterns]
+- A new read of journal records gates on Journal Entries or gets a reviewed entry in `ci/checks/src/conformance/authz/journal-reads.json` (`journal-reads-reviewed`). [authz-manifest]
 - In a `bypassRls` route, parse `action`/`intent` before `requirePermissions` and pass that branch's verb. Do not re-gate branches the task does not touch.
 - **Only if** the table joins the authz manifest: explicit `read:`; `create/update/delete: false` for service-role-only writes; `ENABLE ROW LEVEL SECURITY` before the first policy. [authz-manifest]
+- **Only if** the change edits the rule of a table many pages read: `EXPLAIN ANALYZE` the default list as `authenticated` at realistic size, before and after. No `through` inside an `or`. [authz-manifest]
 - **Only if** a column holds a user id other than `createdBy`/`updatedBy`: is it an active employee of this company, checked before the write, with a field error on failure? [user-employee-job-relationships]
 - **Only if** the page is location-scoped: `.eq("locationId", …)` on reads. A write to a record at another location is refused (409 for one record, not counted in a batch).
 - **Only if** a SQL `SECURITY DEFINER` read: is `PERFORM assert_company_access(company_id)` the first statement? [authz-manifest]
@@ -92,6 +94,7 @@ Answer before you write a file, and again over the diff before you commit. `/exe
 - Status, type and mode values use `Database["public"]["Enums"][…]` and `z.enum(tuple)`, and accept `| null` rather than `?? ""`.
 - Every literal that reaches the UI is wrapped (`t`, `<Trans>`, `<Plural>` for counts, `msg` outside components), and the `.po` catalogs are filled in the same commit. Route-action `message` strings stay plain. [i18n-lingui-system]
 - One name per concept. Grep the label across `t\``, `aria-label`, `.claude/rules` and `docs/content` before the UI is done.
+- A sentence that promises a security behavior ("None hides …", "you need a PIN") names the test that proves it, at the layer that enforces it.
 
 ## Dead code
 

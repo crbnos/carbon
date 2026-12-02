@@ -33,12 +33,13 @@ import {
   Submit
 } from "~/components/Form";
 import { ReplenishmentSystemIcon } from "~/components/Icons";
-import { useCompanySettings, useNextItemId } from "~/hooks";
+import { useCompanySettings, useNextItemId, usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import {
   type ChangeNoticeChangeType,
   changeNoticeAffectedItemValidator,
   changeNoticeChangeTypes,
+  itemCreateGate,
   changeNoticeNewPartValidator,
   itemReplenishmentSystems,
   itemTrackingTypes
@@ -100,6 +101,7 @@ function AffectedItemFormBody({
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
+  const permissions = usePermissions();
   const fetcher = useFetcher<{ success: boolean; id?: string }>();
 
   const [changeType, setChangeType] =
@@ -142,10 +144,14 @@ function AffectedItemFormBody({
     }
   }, [fetcher.state, fetcher.data, onClose, navigate, changeOrderId]);
 
-  const changeTypeOptions = changeNoticeChangeTypes.map((c) => ({
-    label: c,
-    value: c
-  }));
+  // A New Part mints a Part, so it needs Create on Parts, as the server checks.
+  const canCreatePart = permissions.has(itemCreateGate("Part"));
+  const changeTypeOptions = changeNoticeChangeTypes
+    .filter((c) => c !== "New Part" || canCreatePart)
+    .map((c) => ({
+      label: c,
+      value: c
+    }));
   const translateItemTrackingType = (v: string) =>
     v === "Inventory"
       ? t`Inventory`

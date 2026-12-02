@@ -910,7 +910,7 @@ export async function pieceConnectRefusal(
   if (!integration?.active) return "unavailable";
   if (
     !isIntegrationWhitelisted(args.integrationId) &&
-    !(await companyHasFeature(client, args.companyId, {
+    !(await companyHasFeature(args.companyId, {
       feature: "INTEGRATIONS"
     }))
   ) {
@@ -2263,7 +2263,7 @@ export async function canManageBackups(
   email: string | null | undefined
 ): Promise<boolean> {
   if (canAccessBackups(email)) return true;
-  return companyHasFeature(client, companyId, { feature: "BACKUPS" });
+  return companyHasFeature(companyId, { feature: "BACKUPS" });
 }
 
 // Server-only: enqueues the in-place restore inngest jobs and computes the

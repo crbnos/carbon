@@ -1469,7 +1469,7 @@ export async function getActiveCustomerPortal(
     return { refusal: "notFound" };
   }
 
-  const hasPlan = await companyHasFeature(client, portal.data.companyId, {
+  const hasPlan = await companyHasFeature(portal.data.companyId, {
     feature: "CUSTOMER_PORTALS"
   });
   if (!hasPlan) {

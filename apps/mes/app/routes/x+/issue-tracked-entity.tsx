@@ -17,7 +17,7 @@ const log = getLogger("mes");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { client, userId, companyId } = await authorize(request, {});
 
   const payload = await request.json();
   const validation = issueTrackedEntityValidator.safeParse(payload);
@@ -81,7 +81,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // per-member consumption, so costing and genealogy stay per job.
   const issued = await erpPosting(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     batchId
       ? {
           type: "trackedEntitiesToBatch",

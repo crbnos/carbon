@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
-import { searchableTypes } from "./search.server";
+import { searchScope } from "./search.server";
 
 const logger = getLogger("erp", "search");
 
@@ -20,6 +20,8 @@ export type SearchResult = {
   tags: string[];
   metadata: Record<string, unknown>;
 };
+
+const RESULT_LIMIT = 20;
 
 export type SearchResponse = {
   results: SearchResult[];
@@ -36,25 +38,29 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return Response.json({ results: [] } satisfies SearchResponse);
   }
 
-  const allowedEntityTypes = searchableTypes(
+  const { entityTypes, linkPatterns } = searchScope(
     permissions,
     companyId,
     typeFilter
   );
 
-  if (allowedEntityTypes.length === 0) {
+  if (entityTypes.length === 0) {
     return Response.json({ results: [] } satisfies SearchResponse);
   }
 
   const serviceRole = getCarbonServiceRole();
 
   try {
-    const { data, error } = await serviceRole.rpc("search_company_index", {
-      p_company_id: companyId,
-      p_query: query,
-      p_entity_types: allowedEntityTypes,
-      p_limit: 20
-    });
+    const { data, error } = await serviceRole.rpc(
+      "search_company_index_scoped",
+      {
+        p_company_id: companyId,
+        p_query: query,
+        p_entity_types: entityTypes,
+        p_link_patterns: linkPatterns,
+        p_limit: RESULT_LIMIT
+      }
+    );
 
     if (error) {
       logger.error("Search error", { error: error });

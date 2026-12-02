@@ -31,7 +31,10 @@ import { usePermissions } from "~/hooks";
 import { intercompanyTransactionValidator } from "../../accounting.models";
 
 type IntercompanyTransactionFormProps = {
-  initialValues: z.infer<typeof intercompanyTransactionValidator>;
+  // `sourceCompanyId` is shown only: the server books it in the current company.
+  initialValues: z.infer<typeof intercompanyTransactionValidator> & {
+    sourceCompanyId: string;
+  };
   companies: {
     id: string;
     name: string;
@@ -56,6 +59,9 @@ const IntercompanyTransactionForm = ({
     label: c.name,
     value: c.id
   }));
+  const targetOptions = companyOptions.filter(
+    (option) => option.value !== initialValues.sourceCompanyId
+  );
 
   return (
     <ModalDrawerProvider type="drawer">
@@ -84,11 +90,12 @@ const IntercompanyTransactionForm = ({
                   name="sourceCompanyId"
                   label={t`Source Company`}
                   options={companyOptions}
+                  isReadOnly
                 />
                 <Select
                   name="targetCompanyId"
                   label={t`Target Company`}
-                  options={companyOptions}
+                  options={targetOptions}
                 />
                 <Number name="amount" label={t`Amount`} minValue={0} />
                 <SourceCurrencySync companies={companies} />

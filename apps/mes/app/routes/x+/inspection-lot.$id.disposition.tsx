@@ -2,12 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { needsAccessOf } from "@carbon/api/permissions";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { holdsGate, type PageGate } from "@carbon/database/access";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
+import { reasonText } from "@carbon/utils/reason-text";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
@@ -40,7 +43,7 @@ import { path } from "#/utils/path";
 // only. The disposition is one-shot (requireOpen): postings can never re-run.
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
+  const { client, companyId, userId, permissions } = await authorize(request, {
     "quality.inspections": "Edit"
   });
   const { id } = params;
@@ -229,6 +232,24 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  // The postings below run as the operator, after the lot closes. Refuse
+  // before the close an operator who may not make them.
+  const postingGate: PageGate =
+    completionQuantity > 0 &&
+    state.requiresBatchTracking &&
+    state.batchTrackedEntityId
+      ? { "production.jobs": "Edit", "production.batches": "Edit" }
+      : { "production.jobs": "Edit" };
+  if (postedTotal > 0 && !holdsGate(permissions, postingGate, companyId)) {
+    const reason = needsAccessOf(postingGate, undefined, (gate) =>
+      holdsGate(permissions, gate, companyId)
+    );
+    return fail(
+      null,
+      reason ? reasonText(reason) : "You do not have permission to do this"
+    );
+  }
+
   // Required scans: the units this decision completes must hold their
   // tracked parts. Refuse before the lot closes; a closed lot cannot be
   // dispositioned again.
@@ -249,7 +270,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     jobOperationId: state.jobOperationId,
     quantity: completionQuantity + (scrapReasonId ? scrapTotal : 0),
     companyId,
-    userId
+    userId,
+    client
   });
   if (backflushCheck.error) {
     return fail(backflushCheck.error, backflushCheck.message!);
@@ -292,6 +314,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         workCenterId: state.operation.workCenterId,
         inspectionId: id,
         eventIds,
+        client,
         companyId,
         userId
       });
@@ -351,7 +374,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const backflush = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         id: state.jobOperationId,
         type: "jobOperation",
@@ -379,12 +402,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const rework = jobCorrectionId
       ? await erpPosting(
           "trigger-correction",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, jobCorrectionId }
         )
       : await erpPosting(
           "trigger-rework",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, targetJobOperationId: targetOperationId }
         );
     if (rework.error) {
@@ -396,7 +419,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const recalculated = await erpPosting(
       "recalculate",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         type: "jobRequirements",
         id: state.jobId

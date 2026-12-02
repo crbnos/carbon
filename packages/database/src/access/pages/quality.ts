@@ -38,6 +38,7 @@ export const PAGES = [
       "nonConformanceSupplier",
       "nonConformanceTrackedEntity"
     ],
+    readers: ["customer", "supplier"],
     paths: ["/x/quality/issues", "/x/issue/"]
   },
   {

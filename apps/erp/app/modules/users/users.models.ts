@@ -80,6 +80,15 @@ export const permissionsValidator = z.object({
   grants: grantsSchema
 });
 
+/** One role, whose members with their own settings are listed or reset to it. */
+export const roleOverridePeopleValidator = z.object({
+  employeeTypeId: z.string().min(1)
+});
+
+export const resetToRoleValidator = roleOverridePeopleValidator.extend({
+  ip: z.string().optional()
+});
+
 export const modulePreferencesValidator = z.object({
   preferences: z.array(
     z.object({
@@ -91,6 +100,9 @@ export const modulePreferencesValidator = z.object({
     })
   )
 });
+
+/** Who runs the Employees bulk permission edits ("Edit permissions", "Reset to role"). */
+export const bulkPermissionsGate = { "users.accounts": "Edit" } as const;
 
 /** `add` only grants; `update` also takes away what the form leaves unticked. */
 export const bulkPermissionEditTypes = ["add", "update"] as const;
@@ -225,12 +237,16 @@ export const deactivateUsersValidator = z.object({
 export const employeeTypeValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
+  /** The `accessVersion` the editor showed; a save over a newer change is refused. */
+  version: zfd.text(z.string().optional()),
   grants: grantsField
 });
 
 export const employeeValidator = z.object({
   id: z.string(),
   employeeType: z.string().min(1, { message: "Employee type is required" }),
+  /** The `accessVersion` the editor showed; a save over a newer change is refused. */
+  version: zfd.text(z.string().optional()),
   grants: grantsField
 });
 

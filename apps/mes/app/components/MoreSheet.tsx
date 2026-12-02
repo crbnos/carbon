@@ -43,7 +43,7 @@ import { Form, useLocation } from "react-router";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
-import { useUserNav } from "./UserNav";
+import { ConsoleModeConfirm, useUserNav } from "./UserNav";
 
 type Screen =
   | { id: "root" }
@@ -394,16 +394,27 @@ export function MoreSheet({
                 {!user.isOperatorPinnedIn && (
                   <>
                     {consoleEnabled && (
-                      <label className="flex h-10 items-center gap-4 px-2 text-sm text-foreground/70">
+                      <label className="flex min-h-10 items-center gap-4 px-2 text-sm text-foreground/70">
                         <span className="flex size-6 shrink-0 items-center justify-center [&>svg]:size-4">
                           <LuMonitor />
                         </span>
-                        <span className="min-w-0 flex-1 truncate font-medium">
-                          <Trans>Console Mode</Trans>
+                        <span className="min-w-0 flex-1 font-medium">
+                          <span className="block truncate">
+                            <Trans>Console Mode</Trans>
+                          </span>
+                          {user.consoleModeBlocked && (
+                            <span className="block text-xs text-muted-foreground">
+                              <Trans>
+                                Console mode needs SUPABASE_JWT_SECRET on this
+                                server.
+                              </Trans>
+                            </span>
+                          )}
                         </span>
                         <Switch
                           checked={consoleMode}
                           onCheckedChange={user.toggleConsoleMode}
+                          disabled={user.consoleModeBlocked}
                         />
                       </label>
                     )}
@@ -476,6 +487,12 @@ export function MoreSheet({
       {CONTROLLED_ENVIRONMENT && (
         <ItarDisclosure disclosure={user.itarDisclosure} />
       )}
+      <ConsoleModeConfirm
+        open={user.consoleConfirm.isOpen}
+        onClose={user.consoleConfirm.onClose}
+        onConfirm={user.confirmConsoleMode}
+        isPending={user.consoleTogglePending}
+      />
     </>
   );
 }

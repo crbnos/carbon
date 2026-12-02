@@ -8,7 +8,12 @@ import {
   setRedisReachable,
   testRedis
 } from "../../../kv/src/redis-test-fixture";
-import { clearClaims, getUserClaims } from "./users.server";
+import {
+  CLAIMS_CACHE_EPOCH,
+  clearClaims,
+  getPermissionCacheKey,
+  getUserClaims
+} from "./users.server";
 
 // The database's answer to get_claims, by company, and the reads it served.
 const answers: Record<string, unknown> = {};
@@ -31,7 +36,8 @@ const editsSales = {
   grants: [{ subject: "role", module: "Sales", page: null, level: "Edit" }]
 };
 
-const keyOf = (userId: string) => `permissions:${REGISTRY_HASH}:${userId}`;
+const keyOf = (userId: string) =>
+  `permissions:${REGISTRY_HASH}:${CLAIMS_CACHE_EPOCH}:${userId}`;
 
 beforeEach(async () => {
   setRedisReachable(true);
@@ -133,6 +139,19 @@ describe("getUserClaims", () => {
     });
     expect(claims.permissions["sales.quotes"]?.view).toEqual([]);
     expect(await testRedis.exists(keyOf("u1"))).toBe(0);
+  });
+});
+
+describe("getPermissionCacheKey", () => {
+  // Pods still running the old code read entries written in the old shape:
+  // a change to these fields needs a `CLAIMS_CACHE_EPOCH` bump too.
+  it("caches only the fields every reader of an entry expects", async () => {
+    await getUserClaims("u1", "c1");
+    const cached = await testRedis.hget(getPermissionCacheKey("u1"), "c1");
+    expect(Object.keys(JSON.parse(cached ?? "{}")).sort()).toEqual([
+      "permissions",
+      "role"
+    ]);
   });
 });
 

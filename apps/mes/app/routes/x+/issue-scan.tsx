@@ -4,11 +4,12 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate } from "@carbon/database/access";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
+import { erpPosting } from "#/services/erp";
 import { issueScannedItem } from "#/services/issue.server";
 
 const issueScanValidator = z.object({
@@ -22,26 +23,15 @@ const issueScanValidator = z.object({
 /** Item stickers scanned on an operation screen: issue them to the job. */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId, caller, permissions } = await authorize(
-    request,
-    {}
-  );
-  // The posting runs as the system, so it checks nothing about the caller. An
-  // operator on the floor may issue; an API key needs production update.
-  if (
-    caller === "apiKey" &&
-    !holdsGate(permissions, { "production.jobs": "Edit" }, companyId)
-  ) {
-    return {
-      success: false as const,
-      message: "This API key cannot update production"
-    };
-  }
+  const { client, userId, companyId } = await authorize(request, {});
 
   const validation = await validator(issueScanValidator).validate(
     await request.formData()
   );
   if (validation.error) return validationError(validation.error);
 
-  return issueScannedItem({ companyId, userId }, validation.data);
+  return issueScannedItem({ companyId, userId, client }, validation.data, {
+    client: getCarbonServiceRole(),
+    post: erpPosting
+  });
 }

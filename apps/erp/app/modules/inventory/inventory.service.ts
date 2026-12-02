@@ -11,6 +11,7 @@ import {
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type IssueResult,
+  inventoryAdjustmentPermission,
   issueInput,
   postInventoryAdjustmentInput,
   postPickingInput
@@ -25115,9 +25116,10 @@ async function refuseSerialAboveOneUnit(
 // message the app routes string-match on; everything else is a 500 so real
 // outages surface in monitoring.
 
-export const postInventoryAdjustmentPermission = {
-  "inventory.quantities": "Edit"
-} satisfies PermissionRule<z.output<typeof postInventoryAdjustmentInput>>;
+export const postInventoryAdjustmentPermission =
+  inventoryAdjustmentPermission satisfies PermissionRule<
+    z.output<typeof postInventoryAdjustmentInput>
+  >;
 
 /**
  * What an inventory adjustment is decided on, read and checked before its

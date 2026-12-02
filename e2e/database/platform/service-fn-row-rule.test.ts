@@ -94,9 +94,13 @@ test("a row is checked against the page of its type", async ({
     data: "ran",
     error: null
   });
-  expect(
-    (await setCost(ctx, { itemId: await item(company, "Part") })).error
-  ).toMatchObject(FORBIDDEN);
+  const part = await setCost(ctx, { itemId: await item(company, "Part") });
+  expect(part.error).toMatchObject(FORBIDDEN);
+  // The refusal names the page the row's type picked, not every item page.
+  expect(part.error?.reason).toEqual({
+    code: "needsAccess",
+    values: { pages: "parts.parts", level: "Edit" }
+  });
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(
     (await setCost(ctx, { itemId: await item(company, "Fixture") })).error

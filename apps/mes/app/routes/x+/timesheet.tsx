@@ -287,6 +287,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     const result = await saveTimesheetEntry({
       ...validation.data,
+      client,
       companyId,
       employeeId: userId,
       userId
@@ -322,6 +323,7 @@ export async function action({ request }: ActionFunctionArgs) {
     const certificationText = formData.get("certificationText");
 
     const submitted = await submitTimesheetWeek({
+      client,
       companyId,
       employeeId: userId,
       weekStart: weekStartOf(from),
@@ -369,7 +371,9 @@ export async function action({ request }: ActionFunctionArgs) {
       };
     }
 
+    // As the system: the ids are the user's own, just submitted above.
     const posting = await postTimesheetEntries({
+      client: getCarbonServiceRole(),
       timesheetEntryIds: ids,
       companyId,
       userId

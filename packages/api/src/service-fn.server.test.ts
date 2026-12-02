@@ -339,6 +339,147 @@ describe("the gate on a row rule", () => {
   });
 });
 
+describe("the needsAccess reason", () => {
+  const getJournalEntry = defineServiceFn({
+    input: z.object({}),
+    permission: { "accounting.journalEntries": "View" },
+    async run() {
+      return "entry";
+    }
+  });
+  const user: Actor = {
+    type: "user",
+    role: "employee",
+    userId: "user-1",
+    permissions: productionView
+  };
+
+  it("names the page the author wrote, not the pages its read widens to", async () => {
+    const getPart = defineServiceFn({
+      input: z.object({}),
+      permission: { "parts.parts": "View" },
+      async run() {
+        return "part";
+      }
+    });
+    const { error } = await getPart(contextWith({}, user), {});
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual({
+      code: "needsAccess",
+      values: { pages: "parts.parts", level: "View" }
+    });
+    expect(toResult({ data: null, error: error! }).error?.reason).toEqual(
+      error?.reason
+    );
+  });
+
+  it("names an exact-reads page as written", async () => {
+    const { error } = await getJournalEntry(contextWith({}, user), {});
+    expect(error?.reason).toEqual({
+      code: "needsAccess",
+      values: { pages: "accounting.journalEntries", level: "View" }
+    });
+  });
+
+  it("is what ctx.refusal returns for a gate the actor lacks", () => {
+    const error = contextWith({}, user).refusal({ "parts.parts": "Create" });
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual({
+      code: "needsAccess",
+      values: { pages: "parts.parts", level: "Create" }
+    });
+  });
+
+  it("is null from ctx.refusal for a gate the actor holds", () => {
+    expect(ctx.refusal({ "production.jobs": "View" })).toBeNull();
+  });
+
+  it("keeps the plain sentence for a system-only function", async () => {
+    const inner = defineServiceFn({
+      input: z.object({}),
+      permission: "system",
+      async run() {
+        return "inner";
+      }
+    });
+    const { error } = await inner(contextWith({}, user), {});
+    expect(error?.category).toBe("forbidden");
+    expect(error?.reason).toBeUndefined();
+  });
+
+  it("asks for Edit on the pages that write a table RLS refused an actor without it", async () => {
+    const insert = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return ctx.error("internal", "Failed to create the journal entry", {
+          code: "42501",
+          message:
+            'new row violates row-level security policy for table "journal"'
+        });
+      }
+    });
+    const { error } = await insert(ctx, {});
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual({
+      code: "needsAccess",
+      values: { pages: "accounting.journalEntries", level: "Edit" }
+    });
+  });
+
+  it("names no level when RLS refused an actor who holds Edit there", async () => {
+    const update = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return ctx.error("internal", "Failed to update the job", {
+          code: "42501",
+          message: 'new row violates row-level security policy for table "job"'
+        });
+      }
+    });
+    const editor = contextWith(
+      {},
+      {
+        type: "apiKey",
+        createdBy: "user-1",
+        permissions: {
+          "production.jobs": {
+            view: ["company-1"],
+            create: ["company-1"],
+            update: ["company-1"],
+            delete: []
+          }
+        }
+      }
+    );
+    const { error } = await update(editor, {});
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual({
+      code: "needsAccess",
+      values: { pages: "production.jobs" }
+    });
+  });
+
+  it("keeps forbidden for a table no page owns", async () => {
+    const insert = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return ctx.error("internal", "Failed", {
+          code: "42501",
+          message: 'new row violates row-level security policy for table "nope"'
+        });
+      }
+    });
+    const { error } = await insert(ctx, {});
+    expect(error?.reason).toEqual({
+      code: "forbidden",
+      values: { table: "nope" }
+    });
+  });
+});
+
 describe("ctx.can", () => {
   it("answers for the actor's own permissions, and yes for the system", () => {
     expect(ctx.can({ "production.jobs": "View" })).toBe(true);

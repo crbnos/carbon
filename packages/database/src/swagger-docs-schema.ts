@@ -128734,6 +128734,69 @@ export default {
         tags: ["(rpc) is_claims_admin"]
       }
     },
+    "/rpc/search_company_index_scoped": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_entity_types: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_limit: {
+                  format: "integer",
+                  type: "integer"
+                },
+                p_link_patterns: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_query: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_company_id",
+                "p_query",
+                "p_entity_types",
+                "p_limit",
+                "p_link_patterns"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) search_company_index_scoped"]
+      }
+    },
     "/rpc/get_item_change_notices": {
       get: {
         parameters: [
@@ -165829,8 +165892,6 @@ export default {
           type: "string"
         },
         employeeTypeId: {
-          description:
-            "Note:\nThis is a Foreign Key to `employeeType.id`.<fk table='employeeType' column='id'/>",
           format: "text",
           type: "string"
         },
@@ -180793,8 +180854,6 @@ export default {
           type: "string"
         },
         employeeTypeId: {
-          description:
-            "Note:\nThis is a Foreign Key to `employeeType.id`.<fk table='employeeType' column='id'/>",
           format: "text",
           type: "string"
         },

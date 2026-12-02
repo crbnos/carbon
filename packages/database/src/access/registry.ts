@@ -67,10 +67,13 @@ export type Page = {
    */
   alsoWrittenBy?: Readonly<Record<string, readonly string[]>>;
   /**
-   * Tables holding secrets (key hashes, webhook URLs, connection details): a read
-   * needs View on this page itself, never just any page of its module.
+   * Tables holding secrets or sensitive records (key hashes, bank details, time
+   * cards): a read needs View on this page itself, never just any page of its
+   * module, in RLS and in service functions.
    */
   privateReads?: readonly string[];
+  /** Service-function reads check this page only; RLS stays module-wide. */
+  exactReads?: true;
   /** Route path prefixes, used to map route files to pages. */
   paths: readonly string[];
 };
@@ -346,23 +349,28 @@ export function tableReadGate(table: string): AnyOfGate {
   return { anyOf: [...pages].map((page) => ({ [page]: "View" }) as PageGate) };
 }
 
+/** `privateReads` or `exactReads`: `widenReads` leaves a gate naming the page as written. */
+export function readsOnItsOwnPage(pageId: string): boolean {
+  const page = pageById(pageId);
+  return !!(page?.exactReads || page?.privateReads?.length);
+}
+
 /**
  * The pages whose View admits a read of what a page owns: every page of its
- * module (only the page itself when it has `privateReads`), then the pages of
- * other modules that list one of its tables in `readers`. Writes stay per page.
- * `holdsGate`'s read mode (`widenReads`) uses it. It is per page, so wider
- * than RLS, which is per table (`readAccessOf`).
+ * module, then the pages of other modules that list one of its tables in
+ * `readers`. Writes stay per page. `widenReads` uses it, never for a page that
+ * `readsOnItsOwnPage`. It is per page, so wider than RLS, which is per table
+ * (`readAccessOf`).
  */
 export function readPages(pageId: string): PageId[] {
   const module = moduleOf(pageId);
+  const page = pageById(pageId);
   const others = new Set<string>();
-  for (const table of pageById(pageId)?.tables ?? [])
+  for (const table of page?.tables ?? [])
     for (const reader of readersOf(table))
       if (moduleOf(reader) !== module) others.add(reader);
   return [
-    ...(pageById(pageId)?.privateReads?.length
-      ? [pageId as PageId]
-      : pagesOf(module)),
+    ...pagesOf(module),
     ...(PAGES as readonly Page[])
       .map((page) => page.id as PageId)
       .filter((id) => others.has(id))
@@ -481,7 +489,7 @@ export function pageOfTable(
 }
 
 // FNV-1a, not node:crypto: the claims cache key is built in browser code too.
-function fnv1a(text: string): string {
+export function fnv1a(text: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);

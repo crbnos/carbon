@@ -160,7 +160,8 @@ export async function endMaintenanceEvent(
 
 // Reconcile the dispatches' labor postings with their time entries (the
 // post-maintenance-event posting — idempotent, so call it after any
-// entry ends or the dispatch completes).
+// entry ends or the dispatch completes). Callers pass the service role: it
+// follows a write the request already made, which a refusal would orphan.
 export async function postMaintenanceLabor(
   client: SupabaseClient<Database>,
   args: { maintenanceDispatchIds: string[]; companyId: string; userId: string }

@@ -5,7 +5,6 @@
 import {
   type AccessSubjectType,
   type AnyOfGate,
-  claimsFor,
   clampLevel,
   type ExpandedClaims,
   type Grant,
@@ -98,54 +97,82 @@ export function overrideSubject({
 }
 
 /**
- * A person's grants after a bulk edit. Each chosen grant becomes an override;
- * one whose level equals what the row inherits (`rowLevel` without the
- * person's own grant there) stores nothing. `addOnly` only raises a level
- * above what the person holds on the row today. The person's other grants are
- * kept, page overrides inside an edited module too: the spec gives the bulk
- * edit no "replace" meaning.
+ * A person's grants after a bulk edit: page rows only. A page level equal to the role's stores nothing,
+ * and Add never lowers today's level on a page.
  */
 export function bulkEditGrants({
-  chosen,
+  grants,
   own,
   role,
   admin,
   addOnly
 }: {
   /** A module by any name `toModule` reads. */
-  chosen: readonly { module: string; page: string | null; level: Level }[];
+  grants: readonly { module: string; page: string | null; level: Level }[];
   own: readonly StoredGrant[];
   role: readonly StoredGrant[];
   admin: boolean;
   addOnly: boolean;
 }): GrantInput[] {
-  const subject = overrideSubject({ own, inherited: role, admin });
+  const today = overrideSubject({ own, inherited: role, admin });
+  const roleOnly = overrideSubject({ own: [], inherited: role, admin });
   const key = (g: { module: string; page: string | null }) =>
     `${moduleId(g.module)}:${g.page ?? ""}`;
 
   const edited = new Map<string, GrantInput>();
-  for (const grant of chosen) {
+  const touched = new Set<ModuleId>();
+  // Module rows first, so a page chosen in the same edit wins over its module.
+  const ordered = [...grants].sort(
+    (a, b) => Number(a.page !== null) - Number(b.page !== null)
+  );
+  for (const grant of ordered) {
     const module = toModule(grant.module);
     if (!module) continue;
-    const row = { module, page: grant.page };
-    const base = rowLevel(subject, row, "person");
-    const level = clampLevel(
-      grant.page ?? (moduleId(module) as string),
-      addOnly ? higherLevel(grant.level, rowLevel(subject, row)) : grant.level
-    );
-    edited.set(key(row), {
-      module,
-      page: grant.page,
-      level: level === base ? null : level
-    });
+    const id = moduleId(module) as ModuleId;
+    const pages = grant.page
+      ? [grant.page]
+      : pagesOf(id).filter((page) => page !== id);
+    if (pages.length === 0) {
+      const row = { module, page: null };
+      const base = rowLevel(today, row, "person");
+      const level = clampLevel(
+        id,
+        addOnly ? higherLevel(grant.level, rowLevel(today, row)) : grant.level
+      );
+      edited.set(key(row), { ...row, level: level === base ? null : level });
+      continue;
+    }
+    touched.add(id);
+    for (const page of pages) {
+      const base = levelOf(roleOnly, page).level;
+      const chosen = clampLevel(page, grant.level);
+      const level = addOnly
+        ? higherLevel(levelOf(today, page).level, chosen)
+        : chosen;
+      edited.set(key({ module, page }), {
+        module,
+        page,
+        level: level === base ? null : level
+      });
+    }
   }
 
+  const dropped = (g: StoredGrant) =>
+    g.page === null && touched.has(moduleId(g.module) as ModuleId);
+  const kept = own.filter((g) => !edited.has(key(g)) && !dropped(g));
+  const keptPages = new Set(kept.map(key));
+  const carried = own.filter(dropped).flatMap((g) =>
+    pagesOf(moduleId(g.module) as ModuleId).flatMap((page) => {
+      const row = { module: g.module, page };
+      if (edited.has(key(row)) || keptPages.has(key(row))) return [];
+      const level = levelOf(today, page).level;
+      return level === levelOf(roleOnly, page).level ? [] : [{ ...row, level }];
+    })
+  );
+
   return [
-    ...own.flatMap((g) =>
-      edited.has(key(g))
-        ? []
-        : [{ module: g.module, page: g.page, level: g.level }]
-    ),
+    ...kept.map((g) => ({ module: g.module, page: g.page, level: g.level })),
+    ...carried,
     ...edited.values()
   ];
 }
@@ -251,12 +278,12 @@ export function refusedModules(
   return [...refused];
 }
 
-export function claimsMayEditAccounts(claims: unknown, companyId: string) {
-  return holdsGate(
-    claimsFor(claims, companyId).permissions,
-    subjectGates("Edit").person,
-    companyId
-  );
+/** Whether claims (`claimsFor`) hold Users → Accounts at Edit in the company: who may bulk-edit people. */
+export function claimsMayEditAccounts(
+  claims: { permissions: ExpandedClaims },
+  companyId: string
+) {
+  return holdsGate(claims.permissions, subjectGates("Edit").person, companyId);
 }
 
 /**

@@ -9,12 +9,14 @@
 // posted.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
+import type { PageGate } from "@carbon/database/access";
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { withRefusedWrites } from "@e2e/helpers/database";
 import { interceptErpPostings } from "@e2e/helpers/erp-postings";
 import { receivedEvents } from "@e2e/helpers/inngest-receiver";
 import { holdUnits, raiseIssue } from "@e2e/helpers/job-unit-hold";
 import { addActivity, mesFloor } from "@e2e/helpers/mes-floor";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import {
   completeOperationQuantity,
@@ -68,14 +70,27 @@ async function toast(response: unknown) {
 }
 
 async function setUp(client: Client, company: Company, floor: Floor) {
-  const posts: { name: string; input: Record<string, unknown> }[] = [];
+  // A client of its own, so each posting shows whether it ran as the operator
+  // (`client`) or as the system: a wrong one either half-applies or skips a gate.
+  const serviceRole = getTestServiceRoleClient();
+  const posts: {
+    name: string;
+    as: "caller" | "system" | "other";
+    input: Record<string, unknown>;
+  }[] = [];
   const numbered: string[] = [];
   const post = async (
     name: string,
-    _caller: unknown,
+    caller: { client: unknown },
     input: Record<string, unknown>
   ) => {
-    posts.push({ name, input });
+    const as =
+      caller.client === serviceRole
+        ? "system"
+        : caller.client === client
+          ? "caller"
+          : "other";
+    posts.push({ name, as, input });
     return { data: {}, error: null };
   };
   const step = { id: `${company.prefix}-step` };
@@ -97,18 +112,17 @@ async function setUp(client: Client, company: Company, floor: Floor) {
     ...floor,
     op: floor.operationId,
     stepId: step.id,
-    caller: { companyId: company.companyId, userId: USER },
+    caller: { companyId: company.companyId, userId: USER, client },
     /** What the ERP was asked to post. */
     posts,
     /** The units numbered on first touch. */
     numbered,
     deps: {
       client,
-      serviceRole: client,
+      serviceRole,
       post: post as never,
       db: () => company.db,
-      permitted: async () => true,
-      requireMachinePermission: async () => undefined,
+      permitted: async (_gate: PageGate) => true,
       numberUnit: async ({ trackedEntityId }: { trackedEntityId: string }) => {
         numbered.push(trackedEntityId);
       }
@@ -232,6 +246,7 @@ test("a kanban Complete scan completes the unit the screen held", async ({
   expect(scene.posts).toEqual([
     {
       name: "issue",
+      as: "system",
       input: {
         type: "jobOperationSerialComplete",
         quantity: 1,
@@ -292,6 +307,29 @@ test("a kanban Complete scan skips a unit on hold for the next unit", async ({
   await end(scene);
   expect(scene.posts.map(({ input }) => input.trackedEntityId)).toEqual([
     scene.unit(3)
+  ]);
+});
+
+// The card is gated on Complete; closing the operation is a Finish too.
+test("a kanban Complete scan that reaches the target completes the last unit under the Complete gate alone", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, {
+    later: false,
+    done: [],
+    quantity: 1
+  });
+  await end(scene, `?trackedEntityId=${scene.unit(1)}`);
+  expect(scene.posts).toMatchObject([
+    {
+      name: "issue",
+      as: "system",
+      input: {
+        type: "jobOperationSerialComplete",
+        trackedEntityId: scene.unit(1)
+      }
+    }
   ]);
 });
 
@@ -447,6 +485,23 @@ test("Start runs no timer on a unit of another job", async ({
   expect(await toast(response)).toMatch(/not part of this job/);
 });
 
+test("Start runs no labor timer for an operator who cannot create jobs", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  const asked: PageGate[] = [];
+  const permitted = async (gate: PageGate) => {
+    asked.push(gate);
+    return false;
+  };
+  await refused(scene, () =>
+    start({ ...scene, deps: { ...scene.deps, permitted } })
+  );
+  expect(asked).toEqual([{ "production.jobs": "Create" }]);
+  expect(scene.numbered).toEqual([]);
+});
+
 test("Start runs on no unit, and says so, when every unit is done", async ({
   client,
   company
@@ -542,6 +597,7 @@ test("Complete posts the named unit, whatever the form says about tracking", asy
   expect(scene.posts).toMatchObject([
     {
       name: "issue",
+      as: "system",
       input: {
         type: "jobOperationSerialComplete",
         trackedEntityId: scene.unit(2)
@@ -571,6 +627,7 @@ test("Scrap scraps only a named open unit", async ({ client, company }) => {
   expect(scene.posts).toMatchObject([
     {
       name: "issue",
+      as: "caller",
       input: { type: "jobOperationScrap", trackedEntityId: scene.unit(3) }
     }
   ]);
@@ -648,6 +705,7 @@ const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
     scene.deps.client,
     {
       ...scene.caller,
+      operator: scene.deps.client,
       trackedEntityId: "part",
       claim: {
         operationId: scene.op,
@@ -750,6 +808,7 @@ test("Unconsume gives back only what a unit of the operation consumed, from a fi
   expect(scene.posts).toMatchObject([
     {
       name: "issue",
+      as: "caller",
       input: {
         type: "unconsumeTrackedEntities",
         parentTrackedEntityId: unit(1)

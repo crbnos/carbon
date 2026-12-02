@@ -11,6 +11,7 @@ import { updateSubscriptionQuantityForCompany } from "@carbon/stripe/stripe.serv
 import { Edition } from "@carbon/utils/types";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
+import { getJobDatabaseClient } from "../../../db";
 import { sendCompanyEmail } from "../../../email/company-email";
 import {
   type AdminOutcome,
@@ -104,13 +105,18 @@ export const userAdminFunction = inngest.createFunction(
           }
           const deactivated = await deactivateUser(
             serviceRole,
+            getJobDatabaseClient(),
             payload.id,
             payload.companyId,
             payload.actorId,
             payload.ip
           );
           if (!deactivated.success) {
-            return { outcome: "failed", message: deactivated.message };
+            // The last active Admin stays: a rule, not a failure to retry.
+            return {
+              outcome: deactivated.refused ? "skipped" : "failed",
+              message: deactivated.message
+            };
           }
           if (CarbonEdition === Edition.Cloud) {
             await updateSubscriptionQuantityForCompany(payload.companyId);

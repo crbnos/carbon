@@ -5,18 +5,21 @@
 import {
   describeCause,
   type FailureReason,
-  type FailureReasonCode,
-  reasonText
+  type FailureReasonCode
 } from "@carbon/utils/error-reason";
+import { needsAccessList } from "@carbon/utils/needs-access";
+import { reasonText } from "@carbon/utils/reason-text";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { toast } from "./Toast";
+import { useLevelWord } from "./useLevelWord";
 
 // The translated text of a reason. A function declaration, so Lingui folds
 // each `t` into this hook (see `.claude/rules/i18n-lingui-system.md`). The
-// English matches `reasonText` in `@carbon/utils`; `raw` is not translated.
+// English matches `reasonText` (`@carbon/utils/reason-text`); `raw` is not translated.
 function useReasonText(reason: FailureReason): string {
-  const { t } = useLingui();
+  const { i18n, t } = useLingui();
+  const levelWord = useLevelWord();
   const { columns, table, target, column, constraint, text } = reason.values;
   const code: FailureReasonCode = reason.code;
   switch (code) {
@@ -49,6 +52,17 @@ function useReasonText(reason: FailureReason): string {
       return t`No matching record was found.`;
     case "notApplied":
       return t`You don't have permission to change this record, or it no longer exists.`;
+    case "needsAccess": {
+      const list = needsAccessList(reason.values, i18n.locale, levelWord);
+      const pageList = list.pages;
+      if (list.level) {
+        const levelName = levelWord(list.level);
+        return t`You need ${pageList}: ${levelName}`;
+      }
+      return list.perPage
+        ? t`You need ${pageList}`
+        : t`You need access to ${pageList}`;
+    }
     case "raw":
       return text ?? "";
     default: {

@@ -2483,7 +2483,7 @@ export const deactivateCompanyIntegration = defineServiceFn({
   async run(ctx, { id }) {
     if (
       !isIntegrationWhitelisted(id) &&
-      !(await companyHasFeature(ctx.asCaller.supabase, ctx.company.id, {
+      !(await companyHasFeature(ctx.company.id, {
         feature: "INTEGRATIONS"
       }))
     ) {

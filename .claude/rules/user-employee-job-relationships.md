@@ -26,14 +26,23 @@ is the separate `job` table from `20240909194622_jobs.sql`).
   `role "role"` where `CREATE TYPE "role" AS ENUM ('customer','employee','supplier')`.
   This is how a user belongs to multiple companies (one row per company, role can differ per company).
 - **`employee`** — per-company employee record. PK `(id, companyId)`; `id` is the user's id (no FK to `user`).
-  `employeeTypeId → employeeType.id` (RESTRICT), `companyId → company.id`,
+  `("employeeTypeId", "companyId") → employeeType ("id", "companyId")` (RESTRICT, no update
+  cascade; `employee_employeeTypeId_fkey`, `20261202093115`), `companyId → company.id`,
   `active BOOLEAN DEFAULT FALSE`, `pin` (console mode). Added in `20241208004151_invites.sql`.
+  The composite key is the only link to `employeeType`: `20261202093115` replaced the old
+  single-column key and kept its name, so an embed hinted `employeeType!employee_employeeTypeId_fkey`
+  still resolves, and an unhinted one (`employeeType(...)` from `employee`, `employee(...)` from
+  `employeeType`) is not ambiguous. The key refuses every new
+  or changed row whose role is another company's. It is `NOT VALID` where rows from before it
+  remain (the migration's manual-fix list, counted in its notice) and validated where none do;
+  the triage pass validates it after that list is fixed. Until then, deleting the other
+  company's role of a listed row leaves the row naming no role.
   An API-role change to `employeeTypeId` is refused (BEFORE interceptor
   `check_employee_type_change`): a person moves to another type through `writeAccessGrants`
   (`convertConsoleOperatorToUser` too, with `{ keep: true }`). The same interceptor refuses an
   API-role INSERT or DELETE of a row on the company's Admin type unless the caller is an Admin,
   so a delete and re-insert cannot make an Admin. It also refuses an API-role change to a row's
-  `id` or `companyId`, and an INSERT naming another company's type; `writeAccessGrants` and `inviteEmployee`
+  `id` or `companyId`; `writeAccessGrants` and `inviteEmployee`
   apply the same rule in the app (`adminTypeChangeRefusal`, `@carbon/ee/permissions.server`).
 - **`employeeJob`** — job title / org placement. PK `(id, companyId)`; `id → user.id`.
   `title`, `startDate DATE`, `locationId → location.id`, `departmentId → department.id`,
@@ -44,7 +53,9 @@ is the separate `job` table from `20240909194622_jobs.sql`).
   `protected BOOLEAN`, `systemType` (`'Admin'` / `'Console Operator'`, one each per company).
   An API-role INSERT with a `systemType` or change to it is refused (BEFORE interceptor
   `check_employee_type_system_type`): only the server (company seed, console provisioning,
-  datasets) sets it.
+  datasets) sets it. The same interceptor refuses an API-role rename of the Admin role
+  (`writeAccessGrants` refuses it in the app too) and an API-role change of a type's `id` or
+  `companyId`.
 - **`employeeTypePermission`** — LEGACY: an employee type's old permissions (PK
   `(employeeTypeId, module)`, `view/create/update/delete TEXT[]` of company IDs). Converted to
   `permission` grants by `20261110050003`; no permission check reads it, and it is dropped by transition item 3
@@ -112,7 +123,11 @@ is the separate `job` table from `20240909194622_jobs.sql`).
   removes the company from `userPermission.permissions`, deletes the person's own `permission` rows
   in the company (their overrides, so a re-invite starts from the employee type), deletes the
   `userToCompany` row and every `membership` in groups owned by that company, and sets
-  `employee.active = false`.
+  `employee.active = false`. All of it is one Kysely transaction on the `db` the caller passes
+  (`ctx.asSystem.pg`, or the job's client). It first takes `lockActiveAdmins`
+  (`@carbon/database/access-write`), then the person's row, and refuses to deactivate the
+  company's last active Admin: the result carries `refused: true` and `LAST_ADMIN_MESSAGE`, the
+  ERP's `deactivateUsers` answers `forbidden`, and the `user-admin` job counts it skipped.
   It does **not** clear `user.active`, delete the `employee` or `employeeJob` rows, or scrub stored
   userId references (assignee columns, `workCenterEmployee`, notification-group settings arrays).
 - **The claims cache is invalidated by the deactivate\* functions themselves**, not by their

@@ -72,7 +72,8 @@ type PivotTreeProps = {
    * Unassigned column label is supplied here (localized).
    */
   columnLabels: Record<string, string>;
-  onCellClick: (coordinates: PivotCellCoordinates) => void;
+  /** Opens a cell's lines. Without it the cells are plain values: the caller cannot read journal lines. */
+  onCellClick?: (coordinates: PivotCellCoordinates) => void;
 };
 
 // Same money formatting as MultiPeriodStatementTree.formatCurrency.
@@ -158,6 +159,11 @@ function onCellKey(action: () => void) {
 const PivotTree = memo(
   ({ pivot, state, columnLabels, onCellClick }: PivotTreeProps) => {
     const { t } = useLingui();
+    const openCellLines = (coordinates: PivotCellCoordinates) =>
+      onCellClick?.(coordinates);
+    const openableCell =
+      onCellClick &&
+      "cursor-pointer hover:text-foreground hover:underline underline-offset-2 decoration-border";
     const rowColumnWidth = ROW_COLUMN_WIDTH;
     const { locale } = useLocale();
     const [, setParams] = useUrlParams();
@@ -506,7 +512,7 @@ const PivotTree = memo(
                 if (node.hasChildren) toggleExpandNode(node.id);
               };
               const openPhoneCell = () =>
-                onCellClick(
+                openCellLines(
                   cellCoordinates(row, node.level, phoneColumnKey, isTotal)
                 );
               return (
@@ -565,6 +571,7 @@ const PivotTree = memo(
                   >
                     <span
                       role="button"
+                      aria-disabled={!onCellClick}
                       tabIndex={-1}
                       data-treegrid-cell
                       className={cn(
@@ -676,7 +683,7 @@ const PivotTree = memo(
                   const columnKey = columnKeys[virtualColumn.index];
                   if (columnKey === undefined) return null;
                   const openCell = () =>
-                    onCellClick(
+                    openCellLines(
                       cellCoordinates(row, node.level, columnKey, false)
                     );
                   return (
@@ -692,9 +699,13 @@ const PivotTree = memo(
                     >
                       <span
                         role="button"
+                        aria-disabled={!onCellClick}
                         tabIndex={-1}
                         data-treegrid-cell
-                        className="flex h-full w-full cursor-pointer items-center justify-end px-2 text-right tabular-nums text-muted-foreground hover:text-foreground hover:underline underline-offset-2 decoration-border"
+                        className={cn(
+                          "flex h-full w-full items-center justify-end px-2 text-right tabular-nums text-muted-foreground",
+                          openableCell
+                        )}
                         // Scrolled into view clear of the pinned row column.
                         style={{ scrollMarginLeft: rowColumnWidth }}
                         onClick={(e) => {
@@ -724,16 +735,24 @@ const PivotTree = memo(
                 >
                   <span
                     role="button"
+                    aria-disabled={!onCellClick}
                     tabIndex={-1}
                     data-treegrid-cell
-                    className="flex h-full w-full cursor-pointer items-center justify-end px-2 text-right font-medium tabular-nums text-muted-foreground hover:text-foreground hover:underline underline-offset-2 decoration-border"
+                    className={cn(
+                      "flex h-full w-full items-center justify-end px-2 text-right font-medium tabular-nums text-muted-foreground",
+                      openableCell
+                    )}
                     style={{ scrollMarginLeft: rowColumnWidth }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onCellClick(cellCoordinates(row, node.level, null, true));
+                      openCellLines(
+                        cellCoordinates(row, node.level, null, true)
+                      );
                     }}
                     onKeyDown={onCellKey(() =>
-                      onCellClick(cellCoordinates(row, node.level, null, true))
+                      openCellLines(
+                        cellCoordinates(row, node.level, null, true)
+                      )
                     )}
                   >
                     {formatRowTotal(row.total)}

@@ -95,6 +95,7 @@ import {
   laborCategoryValidator,
   logTimeValidator,
   manualPegSupplyTypes,
+  missingTimeReminderGate,
   NEW_PURCHASE_ORDER,
   newProjectJobValidator,
   PROJECT_ISSUE_GATE,
@@ -4984,7 +4985,7 @@ export const sendMissingTimeReminders = defineServiceFn({
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   }),
-  permission: { "projects.reports": "View" },
+  permission: missingTimeReminderGate,
   async run(ctx, { employeeIds, startDate, endDate }) {
     // The dates come from the database again, not from the caller.
     const employees = await service.getMissingTimeByEmployee(ctx.asSystem.pg, {

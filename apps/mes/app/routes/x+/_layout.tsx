@@ -11,6 +11,7 @@ import {
   getUser,
   ITAR_RIDER_PDF_PATH,
   isAuthProviderEnabled,
+  isConsoleUnpinnedRefusal,
   SESSION_HEARTBEAT_MS,
   SESSION_IDLE_LOCK_MS
 } from "@carbon/auth";
@@ -21,12 +22,16 @@ import {
 import { consolePinIdleMs } from "@carbon/auth/console-pin.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import {
+  consoleDeviceCompany,
   destroyAuthSession,
   requireAuthSession
 } from "@carbon/auth/session.server";
-import { getUserClaims } from "@carbon/auth/users.server";
 import { holdsGate } from "@carbon/database/access";
-import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
+import {
+  isConsoleModeAvailable,
+  isConsoleModeEnabledForCompany,
+  verifyEmployeePin
+} from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
 import { getPrinterRoutes } from "@carbon/printing";
@@ -47,10 +52,12 @@ import {
   useKeyboardWedge,
   useMode,
   useNProgress,
+  useRouteData,
   useScanPending,
   useThemeStyle,
   VStack
 } from "@carbon/react";
+import { RootErrorBoundary } from "@carbon/react/ErrorBoundary";
 import { getStripeCustomerByCompanyId } from "@carbon/stripe/stripe.server";
 import { requiresItarEntityCertification } from "@carbon/utils/const";
 import { formatDate } from "@carbon/utils/date";
@@ -78,9 +85,11 @@ import {
   Outlet,
   useLoaderData,
   useLocation,
-  useNavigate
+  useNavigate,
+  useRouteError
 } from "react-router";
 import { AppSidebar } from "#/components";
+import { ConsoleModeUnavailable } from "#/components/ConsoleModeUnavailable";
 import { ConsolePill } from "#/components/ConsolePill";
 import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
 import { PinInOverlay } from "#/components/PinInOverlay";
@@ -93,6 +102,11 @@ import { userContext } from "#/context";
 import { useIdle } from "#/hooks";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
+import {
+  consoleToggleGate,
+  consoleToggleRefusal
+} from "#/services/console-toggle";
+import { getDatabaseClient } from "#/services/database.server";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -206,7 +220,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       )
       .eq("id", companyId)
       .single(),
-    getOpenClockEntry(client, effectiveUserId, companyId),
+    // The terminal's own client cannot read a pinned-in operator's time cards
+    // (Timecards is read on its own page): read their own open entry as the system.
+    getOpenClockEntry(serviceRole, effectiveUserId, companyId),
     // Get employees at current location for console mode pin-in filtering
     consoleMode && locationId
       ? serviceRole
@@ -261,16 +277,27 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     : (await isConsoleModeEnabledForCompany(client, companyId, {
         consoleEnabled: companySettings.data?.consoleEnabled ?? false
       })) === true;
-  // Entering console mode needs Settings → People at Edit on the SESSION user (the
-  // console.toggle action enforces it); the sidebar only offers the switch to
-  // them, or to a terminal already in console mode so it can always leave.
-  const canEnterConsoleMode =
+  // The switch shows only when console.toggle would allow it. The page gate
+  // comes first, so a user without it costs no PIN lookup.
+  const canToggleConsoleMode =
     consoleEnabled &&
-    holdsGate(
-      (await getUserClaims(userId, companyId)).permissions,
-      { "settings.people": "Edit" },
-      companyId
-    );
+    !!ctx &&
+    holdsGate(ctx.permissions, consoleToggleGate, ctx.companyId) &&
+    consoleToggleRefusal(
+      ctx,
+      consoleMode
+        ? { leaving: true }
+        : {
+            leaving: false,
+            stationHasPin: (
+              await verifyEmployeePin(getDatabaseClient(), {
+                employeeId: ctx.sessionUserId,
+                companyId
+              })
+            ).hasPin,
+            terminalOf: await consoleDeviceCompany(request)
+          }
+    ) === null;
 
   // Org-enforced MFA, mirroring the ERP shell. Enrollment itself lives only in
   // the ERP (MES has no account settings), so the gate here points there.
@@ -321,8 +348,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     company,
     companies: companies.data ?? [],
     consoleEnabled,
-    canEnterConsoleMode,
+    canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
+    consoleModeAvailable: isConsoleModeAvailable(),
     location: locationId,
     locationEmployeeIds,
     locations: locations.data ?? [],
@@ -358,8 +386,44 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   });
 }
 
+type ShellData = ReturnType<typeof useLoaderData<typeof loader>>;
+
+/** An unpinned console terminal is refused by every child page: show the PIN pad, not the error page. */
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const shell = useRouteData<ShellData>(path.to.authenticatedRoot);
+  if (shell && isConsoleUnpinnedRefusal(error)) {
+    return (
+      <AppShell
+        loaderData={{ ...shell, consoleMode: true, pinnedInUser: null }}
+        page={null}
+      />
+    );
+  }
+  return <RootErrorBoundary error={error} />;
+}
+
 export default function AuthenticatedRoute() {
   const loaderData = useLoaderData<typeof loader>();
+  useEffect(() => {
+    shellLoadedAt = Date.now();
+  }, [loaderData]);
+  // Keyed by company: a form kept after a switch would save the previous company's values.
+  return (
+    <AppShell
+      loaderData={loaderData}
+      page={<Outlet key={loaderData.company?.companyId} />}
+    />
+  );
+}
+
+function AppShell({
+  loaderData,
+  page
+}: {
+  loaderData: ShellData;
+  page: ReactNode;
+}) {
   const {
     session,
     activeEvents,
@@ -368,9 +432,9 @@ export default function AuthenticatedRoute() {
     openMaterialRequestCount,
     company,
     companies,
-    consoleEnabled,
-    canEnterConsoleMode,
+    canToggleConsoleMode,
     consoleMode,
+    consoleModeAvailable,
     location,
     locationEmployeeIds,
     locations,
@@ -387,9 +451,6 @@ export default function AuthenticatedRoute() {
   } = loaderData;
   // During render, not in an effect: the first child reads it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
-  useEffect(() => {
-    shellLoadedAt = Date.now();
-  }, [loaderData]);
 
   const { pathname } = useLocation();
   const showTabBar = isTabBarPath(pathname);
@@ -590,6 +651,12 @@ export default function AuthenticatedRoute() {
     </div>
   ) : null;
 
+  // No operator can act without the secret: a screen, not a silent exit from console mode.
+  const consoleScreen: ReactNode =
+    consoleMode && !consoleModeAvailable ? (
+      <ConsoleModeUnavailable logoutAction={path.to.logout} />
+    ) : null;
+
   let itarScreen: ReactNode = null;
   const entityBlocking =
     itarCertification.entityRequired && !itarCertification.entityCertified;
@@ -611,14 +678,14 @@ export default function AuthenticatedRoute() {
   return (
     <div className="h-dvh w-full overflow-y-auto lg:overflow-hidden">
       {/* Idle lock conceals the app (3.1.10). Not over the ITAR/MFA gates. */}
-      {isIdle && !itarScreen && !mfaScreen && (
+      {isIdle && !itarScreen && !mfaScreen && !consoleScreen && (
         <SessionLockOverlay
           onUnlocked={resume}
           hasPasskeyAuth={sessionTimeout.hasPasskeyAuth}
         />
       )}
-      {(itarScreen ?? mfaScreen) ? (
-        (itarScreen ?? mfaScreen)
+      {(itarScreen ?? mfaScreen ?? consoleScreen) ? (
+        (itarScreen ?? mfaScreen ?? consoleScreen)
       ) : (
         <CarbonProvider session={session}>
           <PrintingProvider
@@ -646,9 +713,7 @@ export default function AuthenticatedRoute() {
                       openMaterialRequestCount={openMaterialRequestCount}
                       company={company}
                       companies={companies}
-                      consoleEnabled={
-                        consoleEnabled && (consoleMode || canEnterConsoleMode)
-                      }
+                      consoleEnabled={canToggleConsoleMode}
                       consoleMode={consoleMode}
                       location={location}
                       locations={locations}
@@ -668,9 +733,6 @@ export default function AuthenticatedRoute() {
                         showTabBar && "max-md:pb-[var(--mes-tab-bar-h)]"
                       )}
                     >
-                      {/* A company switch stays on the same page. Without the key the page
-                          keeps its state, so a form still held the previous company's
-                          values and saving wrote them to the new one. */}
                       <AnnouncementBar
                         announcement={announcement}
                         // The pinned-in operator on a console, so one
@@ -679,7 +741,7 @@ export default function AuthenticatedRoute() {
                         dismissLabel={t`Dismiss`}
                         defaultLinkLabel={t`Learn more`}
                       />
-                      <Outlet key={companyId} />
+                      {page}
                     </main>
                     <MesTabBar
                       activeEvents={activeEvents}

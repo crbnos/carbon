@@ -43,7 +43,7 @@ module's `<module>.server.ts` imports something those inputs do not cover.
 
 The committed record is `tool-manifest.digest.json`: one line per operation
 with its classification, permission (`<page>:action+action`, `all of
-<page>:<Level>+…` for a gate over several modules, `none` for `"employee"`),
+<page>:<Level>+…` for a gate of several pages, `none` for `"employee"`),
 `paginates` and a hash of each schema, so a contract change is one visible
 line in review. `pnpm check:manifest`
 regenerates without the cache and fails when the digest is stale. Pre-commit
@@ -122,10 +122,11 @@ any other value export in a server file fails generation.
   pages' module and every action their levels hold (Edit → view, create,
   update). Pages of one module → `{ module, actions }`, plus `page` when the
   gate names one page (`describe_tool` prints `<page>_<action>`, the digest
-  `<page>:<actions>`). One gate over pages of several modules (every entry
-  needed) → `{ module: null, actions, allOf: [{ page, level }, …] }` in
-  registry order, `actions` those of its highest level; the digest writes
-  it `all of <page>:<Level>+…`. `"employee"` (any employee of the company),
+  `<page>:<actions>`). One gate of several pages (every entry needed) also
+  publishes `allOf: [{ page, level }, …]` in registry order, `actions` those
+  of its highest level, and `module` null when the pages are in several
+  modules; `describe_tool` prints each `<page>_<action>` joined by "and",
+  the digest `all of <page>:<Level>+…`. `"employee"` (any employee of the company),
   or a keyed rule over several modules → `{ module: null, actions: [] }`.
   A keyed permission (`{ by, rules }`) publishes every page its rules name. An `anyOf` or row rule (`rowRule`,
   `itemRule`) is read off its TYPE, so a helper call publishes like a

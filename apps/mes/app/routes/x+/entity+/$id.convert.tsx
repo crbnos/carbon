@@ -14,7 +14,7 @@ const log = getLogger("mes");
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { client, userId, companyId } = await authorize(request, {});
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -43,7 +43,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   } = validation.data;
   const convert = await erpPosting(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       type: "convertEntity",
       trackedEntityId,

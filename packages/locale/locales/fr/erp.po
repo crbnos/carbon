@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# emprunt a dépassé sa date d'éché
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# ligne facture plus que ce qui reste à facturer sur sa commande} other {# lignes facturent plus que ce qui reste à facturer sur leur commande}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# personne a ses propres paramètres} other {# personnes ont leurs propres paramètres}}"
+
 msgid "{overrides} overridden"
 msgstr "{overrides} remplacé(s)"
 
@@ -8262,6 +8265,9 @@ msgstr "Le mode console est désactivé"
 msgid "Console mode is enabled"
 msgstr "Le mode console est activé"
 
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "Le mode console nécessite SUPABASE_JWT_SECRET sur ce serveur."
+
 msgid "Console mode settings updated"
 msgstr "Paramètres du mode console mis à jour"
 
@@ -9200,6 +9206,9 @@ msgstr "Créer une nouvelle intervention de maintenance pour suivre les réparat
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "Créer une nouvelle tâche de production pour honorer la commande client"
+
+msgid "Create a new role for different access."
+msgstr "Créez un nouveau rôle pour des accès différents."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Créer un nouveau client Stripe à la place"
@@ -13171,6 +13180,9 @@ msgstr "Tous les fichiers de pièce sont cochés par défaut ; décochez ceux qu
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "Aucun fichier de pièce n'est coché par défaut ; cochez ceux à envoyer."
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "Chaque personne de ce type perd ses propres paramètres et reçoit l’accès du type. Cela s’exécute en arrière-plan, et vous recevez une notification à la fin."
+
 msgid "Every posted journal line in a period"
 msgstr "Chaque ligne d'écriture comptabilisée sur une période"
 
@@ -15101,9 +15113,6 @@ msgstr "Grades"
 
 msgid "Gradient"
 msgstr "Dégradé"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "Accorder à chaque utilisateur des autorisations granulaires par module au lieu de donner un accès complet à tous."
 
 msgid "Grants Ability"
 msgstr "Accorde une compétence"
@@ -21269,6 +21278,9 @@ msgstr "Personne n'est qualifié pour {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Personne n'est qualifié. Ajoutez quelqu'un à la compétence du procédé."
 
+msgid "Nobody on this type has their own settings."
+msgstr "Aucune personne de ce type n’a ses propres paramètres."
+
 msgid "Nobody yet."
 msgstr "Personne pour l'instant."
 
@@ -22251,6 +22263,9 @@ msgstr "Tarifs de taxe ouverts"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "Ouvrir les registres comptables à une date limite. L'activation de la comptabilité est irréversible."
 
+msgid "Open the MES"
+msgstr "Ouvrir le MES"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Ouvrez l'intégration Onshape Government et enregistrez ses paramètres pour vous reconnecter."
 
@@ -22755,6 +22770,9 @@ msgstr "Remplacer la méthode de production cible par la méthode du devis"
 msgid "owes"
 msgstr "doit"
 
+msgid "Own settings"
+msgstr "Paramètres propres"
+
 msgid "Owner"
 msgstr "Propriétaire"
 
@@ -23212,6 +23230,12 @@ msgstr "Paiement en attente, non comptabilisé"
 
 msgid "People"
 msgstr "Personnes"
+
+msgid "People with own settings"
+msgstr "Personnel avec paramètres propres"
+
+msgid "People with their own settings"
+msgstr "Personnel avec ses propres paramètres"
 
 msgid "Per"
 msgstr "Par"
@@ -25936,6 +25960,9 @@ msgstr "Retirer {label}"
 msgid "Remove {name}"
 msgstr "Retirer {name}"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Retirez un paramètre pour redonner à cette personne l’accès du type à cet endroit. Élever ou ajouter un accès nécessite une mise à niveau."
+
 msgid "Remove API key"
 msgstr "Retirer la clé API"
 
@@ -26547,6 +26574,9 @@ msgstr "Réinitialiser"
 
 msgid "Reset all overrides"
 msgstr "Réinitialiser toutes les substitutions"
+
+msgid "Reset all to role"
+msgstr "Tout réinitialiser au rôle"
 
 msgid "Reset PIN"
 msgstr "Réinitialiser le PIN"
@@ -28747,6 +28777,9 @@ msgstr "Définir la date d'échéance"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "Définir toutes les pages de {0} sur {1}"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "Définissez l’accès au niveau du module, puis développez un module pour ajuster chacune de ses pages. Une modification atteint toutes les personnes de ce type à leur prochaine requête, sauf <0>{overrides, plural, one {# personne} other {# personnes}}</0> ayant leurs propres paramètres."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Définissez l'accès au niveau du module, puis développez un module pour affiner chacune de ses pages. Une modification s'applique à toutes les personnes ayant ce type à leur prochaine requête."
@@ -31719,6 +31752,15 @@ msgstr "L'exécution quotidienne ne facture que les unités traitées comme une 
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Le seuil pointillé en dessous duquel vous ne voulez pas que l'inventaire tombe."
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "L'API de la base de données ne lit ces enregistrements qu'avec cette page, et chaque personne lit les siens."
+
+msgid "The database API reads these records only with this page."
+msgstr "L'API de la base de données ne lit ces enregistrements qu'avec cette page."
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "L'API de la base de données lit toujours ces enregistrements avec n'importe quelle page du module."
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "La date à laquelle la quantité d'un ordre de fabrication est nécessaire — l'étalon par rapport auquel le retard est mesuré, et (avec le type d'échéance) l'ordre dans lequel les ordres de fabrication demandent de la capacité. Pas une ancre de placement ; un ordre de fabrication sans date d'échéance est toujours planifié."
 
@@ -32909,6 +32951,9 @@ msgstr "Leurs dates et fractions sont recalculées à partir des lignes."
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "Leur prochaine post-consommation sera refusée jusqu'à ce que chaque matériau ait une unité de stockage."
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "Leurs propres paramètres prévalent sur ce type pour les pages qu’ils couvrent, donc une modification du type ne les atteint pas sur ces pages."
+
 msgid "Theme"
 msgstr "Thème"
 
@@ -33057,6 +33102,9 @@ msgstr "Cette sauvegarde n'a pas encore été vérifiée. Toute différence est 
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "Ce navigateur ne supporte pas les notifications push. Sur iPhone ou iPad, ajoutez d'abord Carbon à l'écran d'accueil."
+
+msgid "This browser is a console terminal"
+msgstr "Ce navigateur est un terminal console"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "Cela ne peut pas être modifié ultérieurement — {integrationName} n'autorise qu'un seul système comptable connecté, donc le choix détermine ce que Carbon est autorisé à faire. Pour changer, vous devriez désinstaller et reconnecter."
@@ -33321,6 +33369,9 @@ msgstr "Cette période n'a aucune écriture de journal comptabilisée et peut ê
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "Cette période est clôturée : sa liste de contrôle est en lecture seule."
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "Cette personne n’a pas de paramètres propres. Elle a l’accès du type."
 
 msgid "This PIN will not be shown again."
 msgstr "Ce code PIN ne sera plus affiché."
@@ -35050,6 +35101,9 @@ msgstr "Utiliser la nomenclature"
 msgid "Use the calculated cost for {0}"
 msgstr ""
 
+msgid "Use the MES on this browser."
+msgstr "Utilisez le MES sur ce navigateur."
+
 msgid "Use the record's value"
 msgstr "Utiliser la valeur de l'enregistrement"
 
@@ -35101,9 +35155,6 @@ msgstr "Durée d'utilité (Mois)"
 
 msgid "User"
 msgstr "Utilisateur"
-
-msgid "User Permissions"
-msgstr "Autorisations utilisateur"
 
 msgid "User roles"
 msgstr "Rôles utilisateur"
@@ -36715,6 +36766,15 @@ msgstr "Vous menez"
 
 msgid "You name a project owner with decision authority"
 msgstr "Vous nommez un propriétaire de projet avec autorité décisionnelle."
+
+msgid "You need {pageList}"
+msgstr "Vous avez besoin de {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Vous avez besoin de {pageList} : {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Vous avez besoin d’accès à {pageList}"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "Vous devez avoir l'autorisation de modifier les flux de travail pour charger ces choix."

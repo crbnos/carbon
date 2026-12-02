@@ -19,7 +19,8 @@ import {
   type CreateInput,
   type CreateResult,
   type CreateResultFor,
-  createInput
+  createInput,
+  type PostingCaller
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
@@ -178,7 +179,6 @@ import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
-import type { PrinterRoute } from "@carbon/printing";
 import { credit, debit } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
@@ -1688,7 +1688,6 @@ type AppShellRows = {
     PublicTables["userModulePreference"]["Row"],
     "module" | "position" | "hidden" | "hiddenSubmodules" | "submoduleOrder"
   >[];
-  printerRoutes: PrinterRoute[];
   implementationHub: PublicTables["implementationHub"]["Row"] | null;
 };
 
@@ -2231,7 +2230,9 @@ export async function invalidateLocationTimeZone(
 
 export type { PostingHandles };
 
-type PostingRule<I> = PermissionRule<I> | ((input: I) => Permissions);
+type PostingRule<I> =
+  | PermissionRule<I>
+  | ((input: I, caller: PostingCaller) => Permissions);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
   | { data: R; error: null }
@@ -2375,7 +2376,12 @@ async function runPosting<I, R>(
         await authorizePostingCaller(
           handles,
           caller,
-          typeof as === "function" ? as(parsed) : resolvePermissions(as, parsed)
+          typeof as === "function"
+            ? as(parsed, {
+                userId: handles.userId,
+                apiKey: caller.type === "apiKey"
+              })
+            : resolvePermissions(as, parsed)
         );
       }
       const ctx = createServiceContext({

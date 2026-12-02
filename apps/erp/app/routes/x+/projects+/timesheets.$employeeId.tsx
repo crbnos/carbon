@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
@@ -42,7 +43,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const weekOffset = Number.parseInt(url.searchParams.get("week") ?? "0", 10);
   const [view, employee] = await Promise.all([
-    getTimesheetWeekView(client, { companyId, employeeId, weekOffset }),
+    // Approving compares the week with the employee's clock-ins, which RLS
+    // shows on the Timecards page only: read them as the system, for this
+    // employee in this company (the read filters both).
+    getTimesheetWeekView(
+      client,
+      { companyId, employeeId, weekOffset },
+      getCarbonServiceRole()
+    ),
     client.from("user").select("fullName").eq("id", employeeId).maybeSingle()
   ]);
   if (employee.error) {

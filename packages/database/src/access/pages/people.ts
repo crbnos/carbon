@@ -21,6 +21,7 @@ export const PAGES = [
     label: "Timecards",
     maxLevel: "Full",
     tables: ["timeCardEntry"],
+    privateReads: ["timeCardEntry"],
     paths: ["/x/people/timecard"]
   },
   {
@@ -64,6 +65,7 @@ export const PAGES = [
     label: "Payroll Totals",
     maxLevel: "Full",
     tables: ["payrollPeriodTotal"],
+    privateReads: ["payrollPeriodTotal"],
     paths: ["/x/people/payroll-totals"]
   }
 ] as const satisfies readonly Page[];

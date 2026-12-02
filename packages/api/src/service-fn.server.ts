@@ -7,13 +7,17 @@ import {
   type AccessRequirement,
   admits,
   type ExpandedClaims,
-  type PageGate
+  type PageGate,
+  ownersOf,
+  writersOf
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
 import { NO_ORIGIN, originOf, type RequestOrigin } from "@carbon/utils/headers";
+import { needsAccessReason } from "@carbon/utils/needs-access";
+import { reasonText } from "@carbon/utils/reason-text";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
@@ -24,6 +28,7 @@ import {
 } from "./database-refusal";
 import { ForbiddenError, NotFoundError } from "./errors";
 import {
+  needsAccessOf,
   type PermissionRule,
   type Requirement,
   type RowsToRead,
@@ -146,6 +151,8 @@ export type ServiceContext = {
    * place a data read widens.
    */
   can(required: AccessRequirement): boolean;
+  /** Null when `can(gate)` passes, else the `forbidden` refusal naming the pages the actor lacks. */
+  refusal(gate: AccessRequirement): CarbonError<"forbidden"> | null;
   error<C extends ErrorCategory>(
     category: C,
     message: string,
@@ -287,6 +294,12 @@ class Context implements ServiceContext {
     return admits(this.actor, this.company.id, required);
   }
 
+  refusal(gate: AccessRequirement): CarbonError<"forbidden"> | null {
+    return this.can(gate)
+      ? null
+      : forbidden(this, gate, needsAccessOf(gate, undefined, heldBy(this)));
+  }
+
   inside(): Context {
     return this.nested
       ? this
@@ -381,48 +394,65 @@ export async function readRowRequirement(
   return requirementOfRows(rows, found);
 }
 
-function forbidden(ctx: ServiceContext, required: unknown) {
+const heldBy = (ctx: ServiceContext) => (gate: PageGate) => ctx.can(gate);
+
+function forbidden(
+  ctx: ServiceContext,
+  required: unknown,
+  reason: FailureReason | null
+): CarbonError<"forbidden"> {
   logger.warning("Service function refused: {actor}", {
     actor: ctx.actor.type,
     companyId: ctx.company.id,
     required
   });
-  return new CarbonError("forbidden", "You do not have permission to do this");
+  return new CarbonError(
+    "forbidden",
+    "You do not have permission to do this",
+    undefined,
+    reason ? { reason } : undefined
+  );
 }
 
 type Refused = CarbonError<
   "validation" | "forbidden" | "notFound" | "internal"
 > | null;
 
+/** A refusal names `authored`'s pages; it differs from `checked` only when `checked` is `readGate(authored)`. */
+type GateRules<I> = {
+  checked: PermissionRule<I>;
+  authored: PermissionRule<I>;
+};
+
 /**
  * The refusal `rule` gives the context's actor for `input`, or null: the
- * entry gate of every service function, and the check of a permission only
- * `run` can name (an id that can be an item or one of its make methods). A
- * row rule reads its rows as the system; the system actor holds everything
- * and reads nothing.
+ * check of a permission only `run` can name (an id that can be an item or one
+ * of its make methods). It checks `rule` as written, not widened. A row rule
+ * reads its rows as the system; the system actor holds everything and reads
+ * nothing.
  */
 export function refusalOf<I>(
   ctx: ServiceContext,
   rule: PermissionRule<I>,
   input: I
 ): Promise<Refused> {
-  return gate(ctx, rule, input, false);
+  return gate(ctx, { checked: rule, authored: rule }, input, false);
 }
 
 /**
- * `refusalOf`, or for a nested call (one an outer function's gate already
- * authorized) only the rule that survives nesting: no one but the system
- * passes a system-only function.
+ * The entry gate of every service function. For a nested call (one an outer
+ * function's gate already authorized) only the rule that survives nesting: no
+ * one but the system passes a system-only function.
  */
 async function gate<I>(
   ctx: ServiceContext,
-  rule: PermissionRule<I>,
+  { checked, authored }: GateRules<I>,
   input: I,
   nested: boolean
 ): Promise<Refused> {
   let resolved: Requirement | RowsToRead;
   try {
-    resolved = resolvePermissions(rule, input);
+    resolved = resolvePermissions(checked, input);
   } catch (err) {
     // A keyed value with no rule, or a row rule's field with no id: bad
     // input, not a 403.
@@ -432,9 +462,13 @@ async function gate<I>(
     );
   }
   if (ctx.actor.type === "system") return null;
-  if (nested) return resolved === "system" ? forbidden(ctx, resolved) : null;
-  let required: Requirement;
+  if (nested) {
+    return resolved === "system" ? forbidden(ctx, resolved, null) : null;
+  }
+  const held = heldBy(ctx);
   if (typeof resolved === "object" && "ids" in resolved) {
+    const { row } = resolved;
+    let required: PageGate;
     try {
       required = await readRowRequirement(
         ctx.asSystem.pg,
@@ -445,19 +479,23 @@ async function gate<I>(
       if (err instanceof NotFoundError) {
         return new CarbonError("notFound", err.message);
       }
-      if (err instanceof ForbiddenError) return forbidden(ctx, resolved.row);
+      if (err instanceof ForbiddenError) {
+        return forbidden(ctx, row, needsAccessOf({ row }, undefined, held));
+      }
       logger.error("Service function permission read failed: {error}", {
         companyId: ctx.company.id,
         error: err
       });
       return new CarbonError("internal", "Something went wrong", err);
     }
-  } else {
-    required = resolved;
+    if (admits(ctx.actor, ctx.company.id, required)) return null;
+    return forbidden(ctx, required, needsAccessOf({ row }, required, held));
   }
-  return admits(ctx.actor, ctx.company.id, required)
-    ? null
-    : forbidden(ctx, required);
+  if (admits(ctx.actor, ctx.company.id, resolved)) return null;
+  // The reason names the pages as written, so resolve the authored rule only on a refusal.
+  const written =
+    checked === authored ? resolved : resolvePermissions(authored, input);
+  return forbidden(ctx, resolved, needsAccessOf(written, undefined, held));
 }
 
 /** What a failure log says of the input: its keys. Values can be files, notes, emails. */
@@ -502,7 +540,9 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
   // Compiled on the first call, not at import: a module of service functions
   // would otherwise pay for every schema at startup, used or not.
   let schema: I | undefined;
-  const permission = readGate(definition.permission);
+  const authored = definition.permission;
+  const permission = readGate(authored);
+  const rules: GateRules<z.output<I>> = { checked: permission, authored };
 
   const call = async (
     ctx: ServiceContext,
@@ -518,7 +558,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 
     const refusal = await gate(
       ctx,
-      permission,
+      rules,
       parsed.data,
       ctx instanceof Context && ctx.nested
     );
@@ -540,7 +580,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
           out.cause,
           parsed.data
         );
-        logger[refused ? "warning" : "error"](
+        logger[logLevelOf(refused)](
           "Service function failed: {message}: {error}",
           {
             message: out.message,
@@ -564,7 +604,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
         err,
         parsed.data
       );
-      logger[refused ? "warning" : "error"]("Service function threw: {error}", {
+      logger[logLevelOf(refused)]("Service function threw: {error}", {
         companyId: ctx.company.id,
         inputKeys: keysOf(input),
         error: err
@@ -582,6 +622,31 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 }
 
 const INTERNAL_MESSAGE = "Something went wrong";
+
+/** A fixable refusal is a warning; a `needsAccess` with no level is gate/RLS drift, so an error. */
+function logLevelOf(refused: CarbonError | null): "warning" | "error" {
+  if (!refused) return "error";
+  if (refused.category !== "forbidden") return "warning";
+  return refused.reason?.code === "needsAccess" && refused.reason.values.level
+    ? "warning"
+    : "error";
+}
+
+/**
+ * An RLS `42501` names the table's writer pages: at Edit when the actor holds Edit on none
+ * (refused by design), with no level when they hold one (drift between the gate and RLS).
+ */
+function withNeedsAccess(
+  reason: FailureReason,
+  held: (gate: PageGate) => boolean
+): FailureReason {
+  const { table } = reason.values;
+  if (reason.code !== "forbidden" || !table) return reason;
+  const pages = [...new Set([...ownersOf(table), ...writersOf(table)])];
+  if (pages.length === 0) return reason;
+  const writes = pages.some((page) => held({ [page]: "Edit" } as PageGate));
+  return needsAccessReason(pages, writes ? undefined : "Edit");
+}
 
 /**
  * A message ending in its cause's own text (Postgres' words, which never leave
@@ -617,8 +682,13 @@ async function refusalFromDatabase(
 ): Promise<CarbonError | null> {
   const found = databaseRefusal(cause);
   if (!found) return null;
+  const reason = withNeedsAccess(found.reason, heldBy(ctx));
+  const refusal =
+    reason === found.reason
+      ? found
+      : { ...found, message: reasonText(reason), reason };
   const known = withCallerValues(
-    await withConstraintColumns(found, () => ctx.asSystem.pg),
+    await withConstraintColumns(refusal, () => ctx.asSystem.pg),
     input
   );
   if (!message) {

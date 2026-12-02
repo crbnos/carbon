@@ -35,6 +35,28 @@ describe("Console Operator defaults", () => {
     }
   });
 
+  // The MES maintenance and service job screens write on these pages.
+  it("edit dispatches and service jobs, and only view other Resources pages", () => {
+    const claims = roleClaims();
+    for (const page of ["resources.dispatches", "service.jobs"] as const) {
+      expect(holdsGate(claims, { [page]: "Edit" }, COMPANY)).toBe(true);
+      expect(holdsGate(claims, { [page]: "Full" }, COMPANY)).toBe(false);
+    }
+    expect(holdsGate(claims, { "resources.schedules": "View" }, COMPANY)).toBe(
+      true
+    );
+    expect(holdsGate(claims, { "resources.schedules": "Edit" }, COMPANY)).toBe(
+      false
+    );
+    expect(holdsGate(claims, { "service.schedule": "View" }, COMPANY)).toBe(
+      false
+    );
+    // An operator's own timesheet needs company membership, not Projects.
+    expect(holdsGate(claims, { "projects.projects": "View" }, COMPANY)).toBe(
+      false
+    );
+  });
+
   it("grant no delete and no administration", () => {
     const claims = roleClaims();
     expect(holdsGate(claims, { "production.jobs": "Full" }, COMPANY)).toBe(

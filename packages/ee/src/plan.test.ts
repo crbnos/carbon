@@ -10,6 +10,7 @@ import {
   type GateSpec,
   isIntegrationComingSoon,
   isListedUserId,
+  planGateState,
   planMeetsRequirement,
   resolveRequirement
 } from "./plan";
@@ -155,4 +156,20 @@ describe("what a plan grants", () => {
       true
     );
   });
+});
+
+describe("planGateState", () => {
+  it.each([
+    [true, true, true],
+    [true, false, true],
+    [false, true, false]
+  ])(
+    "passes %s with a read that succeeded %s: %s",
+    (passes, readOk, expected) =>
+      expect(planGateState(passes, readOk)).toBe(expected)
+  );
+
+  // A console terminal is signed out on `false`: a failed read must not do that.
+  it("is unknown when the plan read failed and nothing else passes", () =>
+    expect(planGateState(false, false)).toBeNull());
 });

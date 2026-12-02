@@ -171,7 +171,8 @@ export async function action(args: ActionFunctionArgs) {
 (`FormErrorAlert`), and the typed values are kept. `onError` sends a refused
 call to that page instead; a loader (GET, HEAD), and a POST from another page
 to an action-only route (Receive posts to the new receipt route), still
-redirect (`staysOnForm`, which compares the Referer with the action's URL).
+redirect (`staysOnForm`, `@carbon/auth/auth.server`, which compares the Referer with the action's
+URL). A refused route gate uses the same `staysOnForm` (`authentication-system.md`).
 `useAction` treats `{ formError }` like field errors: neither callback runs.
 
 ## Checks

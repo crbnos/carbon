@@ -1,4 +1,4 @@
--- Invoice viewers can export only their invoices' customer names without sales access.
+-- Invoice viewers export only their invoices' customer names, and read customers for the pickers.
 -- Run against an existing migrated local database with scripts/run-local-accounting-check.ts.
 -- All fixtures and role changes are rolled back.
 \set ON_ERROR_STOP on
@@ -56,8 +56,10 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     jsonb_build_object('sub', user_id, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  ASSERT NOT EXISTS (SELECT 1 FROM customer WHERE id = customer_a),
-    'Customer table stays private without sales_view';
+  -- Sales Invoices reads the customers its invoices name, for the invoice's
+  -- pickers (`readers`, .ai/specs/2026-11-30-permission-foundations.md).
+  ASSERT EXISTS (SELECT 1 FROM customer WHERE id = customer_a),
+    'A Sales Invoices viewer reads the customers of the invoice pickers';
   ASSERT EXISTS (SELECT 1 FROM "salesInvoices"
     WHERE id = invoice_a AND "companyId" = company_a),
     'Invoice-only access still returns the invoice through the security-invoker view';

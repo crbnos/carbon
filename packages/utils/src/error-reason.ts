@@ -6,7 +6,8 @@
 // reads it from the error; the browser renders it, translated, as the toast's
 // second line. `raw` carries text that cannot be translated (a trigger's
 // RAISE, an exception's message). Values are never repeated: only column,
-// table and constraint names, which are the API's own field names.
+// table and constraint names, which are the API's own field names. Its English is `reasonText`
+// (`./reason-text`), kept apart because `needsAccess` reads the access registry.
 
 export type FailureReasonCode =
   | "duplicate"
@@ -18,6 +19,7 @@ export type FailureReasonCode =
   | "forbidden"
   | "notFound"
   | "notApplied"
+  | "needsAccess"
   | "raw";
 
 export type FailureReason = {
@@ -62,6 +64,8 @@ function databaseFields(error: unknown): Fields | null {
     table:
       text(e.table) ||
       quoted(/on table "([^"]+)"/, text(e.message)) ||
+      quoted(/policy for table "([^"]+)"/, text(e.message)) ||
+      quoted(/permission denied for table "?([^"\s]+)"?/, text(e.message)) ||
       undefined,
     constraint:
       text(e.constraint) ||
@@ -152,7 +156,7 @@ const REASONS: Record<string, (f: Fields) => FailureReason> = {
   "22003": dataReason,
   "22007": dataReason,
   "22008": dataReason,
-  "42501": () => reason("forbidden"),
+  "42501": (f) => reason("forbidden", { table: f.table }),
   PGRST116: () => reason("notFound")
 };
 
@@ -182,47 +186,6 @@ export function databaseReason(error: unknown): FailureReason | null {
     if (mapped) return mapped(fields);
   }
   return null;
-}
-
-/** The English text of a reason. The database codes read as `databaseRefusal` always has. */
-export function reasonText({ code, values }: FailureReason): string {
-  switch (code) {
-    case "duplicate":
-      return values.columns
-        ? `A record with this ${values.columns} already exists.`
-        : "A record with these values already exists.";
-    case "stillUsed":
-      return `It is still used by a "${values.table}" record; remove that first.`;
-    case "noMatch":
-      if (values.columns && values.target) {
-        return `${values.columns} does not match an existing "${values.target}".`;
-      }
-      return values.columns
-        ? `${values.columns} does not match an existing record.`
-        : "A referenced record does not exist.";
-    case "required":
-      return values.column
-        ? `"${values.column}" is required.`
-        : "A required field was missing.";
-    case "breaksRule":
-      return values.constraint
-        ? `The values break the rule "${values.constraint}".`
-        : "The values break a rule on this record.";
-    case "badValue":
-      return values.text ? `${values.text}.` : "A value is not valid.";
-    case "forbidden":
-      return "You do not have permission to do this";
-    case "notFound":
-      return "No matching record was found.";
-    case "notApplied":
-      return NOT_APPLIED_TEXT;
-    case "raw":
-      return values.text ?? "";
-    default: {
-      const unknown: never = code;
-      return unknown;
-    }
-  }
 }
 
 function raw(text: string): FailureReason {

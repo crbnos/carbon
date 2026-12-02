@@ -94,6 +94,17 @@ export const cancelJob = defineServiceFn({
   transfer). Before an RLS-bypassing write keyed on an id the caller sent,
   `refuseUnlessOwned(ctx, table, match)` (`shared/shared.service.ts`) returns
   a refusal unless the row is the company's.
+- **Refusals name the page**: a refused gate returns `forbidden` with a `needsAccess`
+  reason in `detail.reason` (`needsAccessOf`, `@carbon/api/permissions`, through `gateReason` in `@carbon/utils`, which route refusals share). The reason names
+  the pages of the gate the author wrote, not the widened read gate. For a row rule it
+  names the pages the rows resolved to. `"system"` and `"employee"` keep the plain
+  sentence. For a gate the data decides, `const refused = ctx.refusal(gate)` returns
+  null when the actor passes and else the same `forbidden` error with the reason for
+  that gate; return it. Keep `ctx.can` for a decision that is not a refusal. An RLS
+  refusal (`42501`) names the pages that write the table. When the actor holds Edit on
+  none of them, RLS refused by design (a gate that admits the read and leaves the write
+  to RLS): the reason asks for Edit and the function logs it at `warning`. When the actor
+  holds Edit on one, it is drift between the gate and RLS: no level, logged at `error`.
 - **Request origin**: `ctx.origin` holds the request's `ip`, `city` and
   `userAgent` (`RequestOrigin`). `originOf(request)` (`@carbon/utils`) reads
   them from the headers: the IP through `getClientIp`, the city from
@@ -126,6 +137,44 @@ export const cancelJob = defineServiceFn({
 - **Enforced**: `route-action-shape` (`@carbon/checks`) fails a new client,
   Kysely or `invokePosting` write in an ERP route; `service-fn-file` fails
   anything but service functions in `{module}.server.ts`.
+
+## An action belongs to the page it is done on
+
+The cross-page rule. Apply it to every action that writes a table another page owns.
+
+1. **The action's own page gates it.** The service function's `permission` names that page.
+2. **Creating a record that belongs to another page needs that page too.** Examples: a part
+   from a change notice, a quality issue from a return line. The function checks it up
+   front with `ctx.refusal`, or names both pages in its gate. The button
+   reads the same shared gate constant.
+3. **Side-effect writes owned by another page do not need that page.** Examples: journals,
+   the inventory ledger, accounting figures, postings. After its own gate passes, the
+   action writes them through the system connection (`ctx.asSystem` or a posting).
+4. **Never widen a database rule (`alsoWrittenBy`) only to make a side-effect write pass.**
+   A database rule admits every caller of the database API, not one action
+   (`authz-manifest.md`).
+
+A system write keeps 3 rules:
+
+1. Scope every query by `companyId`, because the system connection has no row rules.
+2. Call `refuseUnlessOwned` before you write a row keyed on an id the caller sent.
+3. Run multi-row writes in `ctx.transaction` on `asSystem.pg`.
+
+Precedents:
+
+| Case | Precedent |
+|---|---|
+| Side-effect write as the system | `postMemo` (`invoicing.server.ts`): `rowRule("memo", "Edit")`, `refuseUnlessOwned`, then `invokePosting`. `createIntercompanyTransaction` (`accounting.server.ts`): gate `accounting.intercompany` Create; it books in `ctx.company.id` and writes the journal on `asSystem.pg` in one transaction (the building block's `withTransaction`). |
+| `ctx.can` for another page | `updateQualitySettings` (`settings.server.ts`) checks `resources.locations` Edit before it writes the location as the system. `addChangeNoticeAffectedItem` (`items.server.ts`) returns `ctx.refusal(itemCreateGate(type))` when it is not null. |
+| Both pages in the gate | `escalateReturnOrderLine` (`sales.server.ts`) reads `returnLineEscalateGate` (`sales.returns` Edit + `quality.issues` Create). |
+
+**Shared gate constants.** When a button and a function must agree, export the gate once
+from `{module}.models.ts` as a literal, as `accountingActivationGate` is, so the MCP manifest
+can read it. Current constants: `productionQuantityEditGate` (`production.models.ts`),
+`returnLineEscalateGate` (`sales.models.ts`), `itemCreateGate(type)` (`items.models.ts`: an
+item type's page at Create, read by the New Part option, a new supplier part, a new revision and
+a new method version), `missingTimeReminderGate`
+(`projects.models.ts`), `bulkPermissionsGate` (`users.models.ts`, the Employees bulk permission edits). The MES gates live beside the postings in `packages/api/src/postings.ts`.
 
 ## Building blocks: `{module}.service.ts`
 

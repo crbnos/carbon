@@ -862,6 +862,15 @@ msgstr "Collegamento in corso"
 msgid "Console Mode"
 msgstr "Modalità Console"
 
+msgid "Console mode is unavailable"
+msgstr "La modalità console non è disponibile"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "La modalità console non è disponibile: sul server manca un'impostazione."
+
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "La modalità console richiede SUPABASE_JWT_SECRET su questo server."
+
 msgid "Consumed"
 msgstr "Consumato"
 
@@ -920,6 +929,9 @@ msgstr "Prefisso internazionale"
 
 msgid "Coverage"
 msgstr "Copertura"
+
+msgid "Create"
+msgstr "Crea"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -3533,6 +3545,9 @@ msgstr "Questi articoli hanno ancora materiale da prelevare. Il completamento or
 msgid "This batch has no work instructions."
 msgstr "Questo lotto di produzione non ha istruzioni di lavoro."
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "Questo browser diventa un terminale condiviso. Per uscire ti serve il PIN della console."
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Questa informazione sarà visibile a tutti gli utenti, quindi fai attenzione a quello che condividi."
 
@@ -3710,6 +3725,12 @@ msgstr "Cartellino di produzione"
 
 msgid "Try again"
 msgstr "Riprova"
+
+msgid "Turn on console mode"
+msgstr "Attiva la modalità console"
+
+msgid "Turn on console mode?"
+msgstr "Attivare la modalità console?"
 
 msgid "Two-factor authentication"
 msgstr "Autenticazione a due fattori"
@@ -3941,6 +3962,15 @@ msgstr "Non hai l'autorizzazione per modificare questo record, o non esiste più
 
 msgid "You don't have the {processName} ability"
 msgstr "Non hai la competenza {processName}"
+
+msgid "You need {pageList}"
+msgstr "Ti serve {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Ti serve {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Ti serve l'accesso a {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Sei timbrato da {hoursElapsed} ore. Hai dimenticato di timbra fine?"

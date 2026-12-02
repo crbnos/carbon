@@ -5,7 +5,7 @@
 import type { Kysely } from "kysely";
 import type { KyselyDatabase, KyselyTx } from "../client";
 import type { Level } from "./levels";
-import { clampLevel, isPageModule, type ModuleEnum } from "./registry";
+import { clampLevel, fnv1a, isPageModule, type ModuleEnum } from "./registry";
 import type { Grant } from "./resolve";
 
 export type GrantSubject =
@@ -158,4 +158,92 @@ export async function removeGrant(
       ? query.where("page", "is", null)
       : query.where("page", "=", page);
   await query.execute();
+}
+
+/** The one test of "is this the Admin role" (at most one per company), as a query or subquery. */
+export function companyAdminType(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string
+) {
+  return db
+    .selectFrom("employeeType")
+    .select("employeeType.id")
+    .where("employeeType.companyId", "=", companyId)
+    .where("employeeType.systemType", "=", "Admin");
+}
+
+export async function companyAdminTypeId(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string
+): Promise<string | null> {
+  return (await companyAdminType(db, companyId).executeTakeFirst())?.id ?? null;
+}
+
+/**
+ * Locks the Admin role's employees in id order, so two writes that would each remove a different last
+ * admin serialize. Only `employee` rows are locked: ending a membership or user another way bypasses it.
+ */
+export async function lockActiveAdmins(
+  tx: KyselyTx,
+  companyId: string
+): Promise<{ adminTypeId: string | null; active: string[] }> {
+  const adminTypeId = await companyAdminTypeId(tx, companyId);
+  if (!adminTypeId) return { adminTypeId, active: [] };
+  const locked = await tx
+    .selectFrom("employee")
+    .select("employee.id")
+    .where("employee.companyId", "=", companyId)
+    .where("employee.employeeTypeId", "=", adminTypeId)
+    .orderBy("employee.id")
+    .forUpdate()
+    .execute();
+  if (!locked.length) return { adminTypeId, active: [] };
+
+  const active = await tx
+    .selectFrom("employee")
+    .innerJoin("userToCompany", (join) =>
+      join
+        .onRef("userToCompany.userId", "=", "employee.id")
+        .onRef("userToCompany.companyId", "=", "employee.companyId")
+    )
+    .innerJoin("user", "user.id", "employee.id")
+    .select("employee.id")
+    .where("employee.companyId", "=", companyId)
+    .where("employee.employeeTypeId", "=", adminTypeId)
+    .where("employee.active", "=", true)
+    .where("userToCompany.role", "=", "employee")
+    .where("user.active", "=", true)
+    .orderBy("employee.id")
+    .execute();
+  return { adminTypeId, active: active.map((row) => row.id) };
+}
+
+export const LAST_ADMIN_MESSAGE =
+  "This is the last active Admin. Make someone else an Admin first.";
+
+/** `activeAdmins` is `lockActiveAdmins`'s list, read under its lock. */
+export function lastAdminRefusal(
+  activeAdmins: readonly string[],
+  userId: string
+): string | null {
+  return activeAdmins.length === 1 && activeAdmins[0] === userId
+    ? LAST_ADMIN_MESSAGE
+    : null;
+}
+
+/** The grants' version an editor sends back on save; row order is ignored, `extra` counts. */
+export function accessVersion(
+  rows: readonly { module: string; page: string | null; level: string }[],
+  extra: string | null
+): string {
+  const sorted = rows
+    .map(({ module, page, level }) => ({ module, page, level }))
+    .sort((a, b) => {
+      if (a.module !== b.module) return a.module < b.module ? -1 : 1;
+      if (a.page === b.page) return 0;
+      if (a.page === null) return -1;
+      if (b.page === null) return 1;
+      return a.page < b.page ? -1 : 1;
+    });
+  return fnv1a(JSON.stringify({ extra, rows: sorted }));
 }

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import {
+  admits,
+  type ExpandedClaims,
+  userActor
+} from "@carbon/database/access";
+import { describe, expect, it } from "vitest";
+import { ownTimeRule } from "./postings";
+
+const COMPANY = "c1";
+const projectsEdit = { "projects.projects": "Edit" } as const;
+const rule = ownTimeRule(projectsEdit);
+
+// A member of the company who holds nothing on Projects.
+const member = userActor({ role: "employee", permissions: {} });
+const projectEditor = userActor({
+  role: "employee",
+  permissions: {
+    "projects.projects": {
+      view: [COMPANY],
+      create: [COMPANY],
+      update: [COMPANY],
+      delete: []
+    }
+  } satisfies ExpandedClaims
+});
+
+describe("ownTimeRule", () => {
+  it("lets a member with no Projects access post their own time", () => {
+    const required = rule(
+      { employeeId: "u1" },
+      { userId: "u1", apiKey: false }
+    );
+    expect(required).toBe("employee");
+    expect(admits(member, COMPANY, required)).toBe(true);
+  });
+
+  it("refuses a member another person's time, and admits a Projects editor", () => {
+    const required = rule(
+      { employeeId: "u2" },
+      { userId: "u1", apiKey: false }
+    );
+    expect(required).toEqual(projectsEdit);
+    expect(admits(member, COMPANY, required)).toBe(false);
+    expect(admits(projectEditor, COMPANY, required)).toBe(true);
+  });
+
+  it("asks an API key for Projects whatever employee it names", () => {
+    expect(rule({ employeeId: "u1" }, { userId: "u1", apiKey: true })).toEqual(
+      projectsEdit
+    );
+  });
+});

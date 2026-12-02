@@ -7,9 +7,9 @@ import {
   databaseReason,
   describeCause,
   NOT_APPLIED_CODE,
-  NOT_APPLIED_TEXT,
-  reasonText
+  NOT_APPLIED_TEXT
 } from "./error-reason";
+import { reasonText } from "./reason-text";
 
 // Shapes copied from what PostgREST and node-postgres return.
 const duplicateId = {
@@ -193,7 +193,7 @@ describe("describeCause", () => {
     ).toEqual({ code: "breaksRule", values: { constraint: "x_qty_check" } });
     expect(
       describeCause({ code: "42501", message: "permission denied for table x" })
-    ).toEqual({ code: "forbidden", values: {} });
+    ).toEqual({ code: "forbidden", values: { table: "x" } });
   });
 
   it("maps a known database refusal", () => {
@@ -236,5 +236,26 @@ describe("describeCause", () => {
       message = "remember to reorder";
     }
     expect(describeCause(new Note())).toBe(null);
+  });
+});
+
+describe("forbidden", () => {
+  it("reads the table from a row-level security refusal", () => {
+    expect(
+      describeCause({
+        code: "42501",
+        message:
+          'new row violates row-level security policy for table "journal"'
+      })
+    ).toEqual({ code: "forbidden", values: { table: "journal" } });
+  });
+
+  it("reads the table from a privilege refusal", () => {
+    expect(
+      describeCause({
+        code: "42501",
+        message: "permission denied for table journal"
+      })
+    ).toEqual({ code: "forbidden", values: { table: "journal" } });
   });
 });

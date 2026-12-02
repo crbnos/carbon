@@ -35,7 +35,7 @@ reversible via an auto-snapshot.
 an internal-staff / local-dev escape hatch. The authoritative gate is
 `canManageBackups(client, companyId, email)`
 (`apps/erp/app/modules/settings/settings.service.ts`) =
-`canAccessBackups(email) || companyHasFeature(client, companyId, { feature: "BACKUPS" })`.
+`canAccessBackups(email) || companyHasFeature(companyId, { feature: "BACKUPS" })`.
 `canAccessBackups(email)` (`apps/erp/app/utils/backups.ts`) = `IS_LOCAL_DEV ||
 isInternalEmail(email)` stays a pure browser-safe predicate — the escape hatch, and the
 whole gate for **Demo Data** (`x+/settings+/demo-data`), which stays internal-only. Used

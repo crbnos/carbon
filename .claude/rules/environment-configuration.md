@@ -73,7 +73,8 @@ keys listed in `getBrowserEnv()` are exposed client-side.
 
 **Supabase / DB** — `SUPABASE_URL`, `SUPABASE_ANON_KEY` (public),
 `SUPABASE_SERVICE_ROLE_KEY` (required, secret), `SUPABASE_DB_URL` (required,
-secret), `SUPABASE_JWT_SECRET` (optional), plus
+secret), `SUPABASE_JWT_SECRET` (optional in the schema, listed for the ERP and the MES in
+`packages/env/src/vercel-production.json`), plus
 `SUPABASE_AUTH_EXTERNAL_{GOOGLE,AZURE}_CLIENT_ID/SECRET` for OAuth.
 `SUPABASE_INTERNAL_URL` (optional, server-only) is the in-cluster address the
 server's own Supabase calls go to; unset, it is `SUPABASE_URL`. supabase-js
@@ -85,6 +86,12 @@ itself, the link goes through `internalSupabaseUrl` (`@carbon/env`). That happen
 for email attachments (`sendCompanyEmail`), the staged backup and the assembler
 (`internalizeStorageUrl`). PDF logos use the internal address and email logos
 use the public one (`withPdfLogos` / `withEmailLogos`, `@carbon/lib`).
+
+`SUPABASE_JWT_SECRET` gates console mode. `getUserScopedClient` signs the pinned
+operator's token with it. Without it, `updateConsoleSetting` and the MES console toggle
+refuse to turn console mode on ("Console mode needs SUPABASE_JWT_SECRET on this server."),
+and a terminal already in console mode shows a blocking screen. See
+`authentication-system.md`.
 
 **Redis** — `REDIS_URL` (required, secret).
 

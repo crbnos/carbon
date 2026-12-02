@@ -2,7 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "./entitlements.server";
@@ -27,11 +26,8 @@ import { companyHasFeature } from "./plan.server";
 export async function workflowsEnabledForCompany(
   companyId: string
 ): Promise<boolean> {
-  // Reads the plan via the service role internally (see `plan.server`), so the
-  // Inngest runtime caller need not build/inject a client.
-  return companyHasFeature(getCarbonServiceRole(), companyId, {
-    feature: "WORKFLOWS"
-  });
+  // The plan read goes through the service role in `plan.server`.
+  return companyHasFeature(companyId, { feature: "WORKFLOWS" });
 }
 
 export async function requireWorkflowsEntitlement(

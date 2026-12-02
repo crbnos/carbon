@@ -63,12 +63,24 @@ redirects kinds it does not serve (no loops).
   `path.to.startOperation(id)` (`/x/start/:operationId`) and
   `path.to.endOperation(id)` (`/x/end/:operationId`); rework targets at
   `path.to.reworkTargets(id)`. Start/end routes write `productionEvent` /
-  `productionQuantity` (end calls `finishJobOperation`). Their bodies are
+  `productionQuantity` (end calls `finishJobOperation`). Start needs Jobs at
+  Create (a Machine start's Kysely write included); end needs Create, and Edit
+  when it finishes the operation. Their bodies are
   `startOperationByScan` / `endOperationByScan` (`services/kanban-scan.server.ts`);
   `complete.tsx` and `record.tsx` run `completeOperationQuantity`
   (`services/complete.server.ts`) and `recordStep` (`services/step-record.server.ts`).
   Each route authenticates and passes its clients in, so the tests drive them
   over an in-memory client.
+- **Who a posting runs as.** Every `erpPosting` call names its client. A write
+  the operator does is posted with the operator's client, so the ERP checks the
+  posting's own gate. A completion (`complete.tsx`, the end scan) posts its
+  `issue` (serial, batch or untracked backflush, and the strict-backflush dry
+  run) as the system once the Complete gate passed: the backflush is a side
+  effect of the completion (cross-page rule 3, `conventions-services.md`), and
+  the ids the posting reads were checked against the company first. The same
+  holds for a production event's cost (`post-production-event`) and a batch's
+  planned lot merge. An inspection lot's completions still post as the operator:
+  its disposition checks Jobs at Edit before the lot closes.
 - **Rework** (`ReworkModal` → `x+/trigger-rework.tsx`): the target list is the
   earlier operations plus the part's corrections (`rework-targets` returns
   both). A correction is sent as `correction:<jobCorrectionId>`
@@ -284,8 +296,12 @@ on an unreleased job. The kanban Start (`start.$operationId.tsx`,
 `startOperationByScan`) runs `floorCheck` before it touches a timer (its
 timer re-open update still runs before its maintenance, ability and rule
 checks), and the timer Start (`event.tsx`, the API) runs `floorCheck` too
-(`@carbon/lib/production/floor`). `end.$operationId.tsx` is deliberately ungated —
-closing a timer is never blocked. `getOpenJobs` widens with Released-batch
+(`@carbon/lib/production/floor`). `end.$operationId.tsx` (the kanban Complete
+card) has no floor check — closing a timer is never blocked — but it is gated
+as `complete.tsx` is: `jobCompletePermission` on the route. A scan that reaches
+the target closes the operation under that gate, as Complete does (the database
+marks it Done on the quantity, `sync_update_job_operation_quantities`); only
+Finish, which closes it early, needs `jobFinishPermission`. `getOpenJobs` widens with Released-batch
 member jobs via a two-step `.or(status.in…, id.in…)` (quoted statuses — "In
 Progress" has a space). List visibility alone was the leak: nothing else gated
 a direct operation URL.

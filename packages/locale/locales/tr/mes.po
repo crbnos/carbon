@@ -862,6 +862,15 @@ msgstr "Bağlanıyor"
 msgid "Console Mode"
 msgstr "Konsol Modu"
 
+msgid "Console mode is unavailable"
+msgstr "Konsol modu kullanılamıyor"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "Konsol modu kullanılamıyor: sunucuda bir ayar eksik."
+
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "Konsol modu, bu sunucuda SUPABASE_JWT_SECRET gerektiriyor."
+
 msgid "Consumed"
 msgstr "Tüketildi"
 
@@ -920,6 +929,9 @@ msgstr "Ülke kodu"
 
 msgid "Coverage"
 msgstr "Kapsam"
+
+msgid "Create"
+msgstr "Oluştur"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -3533,6 +3545,9 @@ msgstr "Bu öğelerin hala seçilecek malzemesi var. Şimdi bitirmek listeyi Kı
 msgid "This batch has no work instructions."
 msgstr "Bu partinin iş talimatı yok."
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "Bu tarayıcı paylaşılan bir terminale dönüşür. Çıkmak için konsol PIN'inize ihtiyacınız var."
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Bu bilgiler tüm kullanıcılara görünür olacak, bu nedenle paylaştığınız şeylere dikkat edin."
 
@@ -3710,6 +3725,12 @@ msgstr "İş takip kartı"
 
 msgid "Try again"
 msgstr "Tekrar deneyin"
+
+msgid "Turn on console mode"
+msgstr "Konsol modunu aç"
+
+msgid "Turn on console mode?"
+msgstr "Konsol modu açılsın mı?"
 
 msgid "Two-factor authentication"
 msgstr "İki faktörlü kimlik doğrulama"
@@ -3941,6 +3962,15 @@ msgstr "Bu kaydı değiştirmek için izniniz yok veya artık mevcut değil."
 
 msgid "You don't have the {processName} ability"
 msgstr "{processName} yetkinliğiniz yok"
+
+msgid "You need {pageList}"
+msgstr "{pageList} gerekiyor"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList} yetkisine ihtiyacınız var: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList} için erişiminiz olmalı"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "{hoursElapsed} saattir zaman kaydı yapıyorsunuz. İş bitişini yapmayı unuttunuz mu?"

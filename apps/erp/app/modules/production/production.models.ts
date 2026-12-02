@@ -1372,6 +1372,11 @@ export const productionQuantityValidator = z
     path: ["scrapReasonId"]
   });
 
+/** Who corrects a production quantity; the server and the menu read this one literal. */
+export const productionQuantityEditGate = {
+  "production.jobs": "Edit"
+} as const;
+
 export const scheduleOperationUpdateValidator = z.object({
   id: z.string().min(1, { message: "ID is required" }),
   columnId: z.string().min(1, { message: "Column is required" }),

@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# उधार अपनी भुग�
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# पंक्ति ऑर्डर में चालान के लिए बचे हुए से अधिक बिल करती है} other {# पंक्तियाँ ऑर्डर में चालान के लिए बचे हुए से अधिक बिल करती हैं}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# व्यक्ति की अपनी सेटिंग्स हैं} other {# लोगों की अपनी सेटिंग्स हैं}}"
+
 msgid "{overrides} overridden"
 msgstr "{overrides} ओवरराइड किए गए"
 
@@ -8262,6 +8265,9 @@ msgstr "कंसोल मोड अक्षम है"
 msgid "Console mode is enabled"
 msgstr "कंसोल मोड सक्षम है"
 
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "कंसोल मोड के लिए इस सर्वर पर SUPABASE_JWT_SECRET चाहिए।"
+
 msgid "Console mode settings updated"
 msgstr "कंसोल मोड सेटिंग्स अपडेट की गईं"
 
@@ -9200,6 +9206,9 @@ msgstr "उपकरण की मरम्मत और रखरखाव ग�
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "विक्रय आदेश को पूरा करने के लिए एक नया उत्पादन जॉब बनाएँ"
+
+msgid "Create a new role for different access."
+msgstr "अलग पहुँच के लिए नई भूमिका बनाएँ।"
 
 msgid "Create a new Stripe customer instead"
 msgstr "इसके बजाय एक नया Stripe ग्राहक बनाएँ"
@@ -13171,6 +13180,9 @@ msgstr "हर पार्ट फ़ाइल पहले से चिह्�
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "हर पार्ट फ़ाइल पहले से बिना टिक के होती है; जो भेजनी हो उस पर टिक करें।"
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "इस प्रकार के हर व्यक्ति की अपनी सेटिंग्स हट जाएँगी और उन्हें इस प्रकार की पहुँच मिल जाएगी। यह पृष्ठभूमि में चलेगा, और समाप्त होने पर आपको सूचना मिलेगी।"
+
 msgid "Every posted journal line in a period"
 msgstr "किसी अवधि की प्रत्येक पोस्ट की गई जर्नल पंक्ति"
 
@@ -15101,9 +15113,6 @@ msgstr "ग्रेड"
 
 msgid "Gradient"
 msgstr "ग्रेडिएंट"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "सभी को पूर्ण पहुंच देने के बजाय प्रत्येक उपयोगकर्ता को बारीक-दानेदार, प्रति-मॉड्यूल अनुमतियां प्रदान करें।"
 
 msgid "Grants Ability"
 msgstr "कौशल प्रदान करता है"
@@ -21269,6 +21278,9 @@ msgstr "कोई भी {0} के लिए योग्य नहीं ह�
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "कोई योग्य नहीं है। प्रक्रिया की कौशल में किसी को जोड़ें।"
 
+msgid "Nobody on this type has their own settings."
+msgstr "इस प्रकार के किसी भी व्यक्ति की अपनी सेटिंग्स नहीं हैं।"
+
 msgid "Nobody yet."
 msgstr "अभी तक कोई नहीं।"
 
@@ -22251,6 +22263,9 @@ msgstr "खुली कर दरें"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "कटऑवर तारीख पर खाता बहियाँ खोलें। लेखांकन सक्षम करना एक-तरफा है।"
 
+msgid "Open the MES"
+msgstr "MES खोलें"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Onshape Government एकीकरण को खोलें और फिर से कनेक्ट करने के लिए इसकी सेटिंग्स को सहेजें।"
 
@@ -22755,6 +22770,9 @@ msgstr "उद्धरण विधि के साथ लक्ष्य व�
 msgid "owes"
 msgstr "बकाया है"
 
+msgid "Own settings"
+msgstr "अपनी सेटिंग्स"
+
 msgid "Owner"
 msgstr "स्वामी"
 
@@ -23212,6 +23230,12 @@ msgstr "लंबित भुगतान, पोस्ट नहीं हु�
 
 msgid "People"
 msgstr "लोग"
+
+msgid "People with own settings"
+msgstr "अपनी सेटिंग्स वाले लोग"
+
+msgid "People with their own settings"
+msgstr "अपनी सेटिंग्स वाले लोग"
 
 msgid "Per"
 msgstr "प्रति"
@@ -25936,6 +25960,9 @@ msgstr "निकालें {label}"
 msgid "Remove {name}"
 msgstr "{name} को निकालें"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "किसी सेटिंग को निकालें ताकि इस व्यक्ति को वहाँ फिर से इस प्रकार की पहुँच मिले। पहुँच बढ़ाने या जोड़ने के लिए अपग्रेड चाहिए।"
+
 msgid "Remove API key"
 msgstr "API कुंजी हटाएँ"
 
@@ -26547,6 +26574,9 @@ msgstr "रीसेट करें"
 
 msgid "Reset all overrides"
 msgstr "सभी ओवरराइड रीसेट करें"
+
+msgid "Reset all to role"
+msgstr "सब भूमिका पर रीसेट करें"
 
 msgid "Reset PIN"
 msgstr "PIN रीसेट करें"
@@ -28747,6 +28777,9 @@ msgstr "नियत तिथि सेट करें"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "{0} के हर पृष्ठ को {1} पर सेट करें"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "मॉड्यूल-स्तर की पहुँच सेट करें, फिर किसी मॉड्यूल को खोलकर उसके हर पृष्ठ को बारीकी से सेट करें। बदलाव अगली बार इस प्रकार के हर व्यक्ति तक पहुँचेगा, सिवाय <0>{overrides, plural, one {# व्यक्ति} other {# लोगों}}</0> के, जिनकी अपनी सेटिंग्स हैं।"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "मॉड्यूल-स्तर की पहुँच सेट करें, फिर किसी मॉड्यूल को विस्तृत करके उसके हर पृष्ठ को बारीकी से समायोजित करें। बदलाव इस प्रकार वाले हर व्यक्ति तक उसके अगले अनुरोध पर पहुँचता है।"
@@ -31719,6 +31752,15 @@ msgstr "दैनिक रन केवल उन इकाइयों का 
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "डैश्ड थ्रेसहोल्ड जिसके नीचे आप इन्वेंटरी नहीं गिरना चाहते।"
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "डेटाबेस API इन रिकॉर्ड को केवल इस पेज की अनुमति से पढ़ता है, और हर व्यक्ति अपने रिकॉर्ड पढ़ सकता है।"
+
+msgid "The database API reads these records only with this page."
+msgstr "डेटाबेस API इन रिकॉर्ड को केवल इस पेज की अनुमति से पढ़ता है।"
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "डेटाबेस API अब भी मॉड्यूल के किसी भी पेज की अनुमति से इन रिकॉर्ड को पढ़ता है।"
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "वह तारीख जिस तक एक जॉब की मात्रा आवश्यक है — देरी को मापा जाता है, और (डेडलाइन प्रकार के साथ) जॉब क्षमता का दावा करने का क्रम। प्लेसमेंट एंकर नहीं; एक जॉब बिना नियत तिथि के भी शेड्यूल होता है।"
 
@@ -32909,6 +32951,9 @@ msgstr "उनकी तारीखें और विभाजन पंक�
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "प्रत्येक सामग्री के पास भंडारण इकाई होने तक उनका अगला बैकफ्लश अस्वीकार कर दिया जाएगा।"
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "जिन पृष्ठों पर उनकी अपनी सेटिंग्स हैं, वहाँ वे इस प्रकार पर भारी पड़ती हैं, इसलिए इस प्रकार में बदलाव उन पृष्ठों पर उन तक नहीं पहुँचेगा।"
+
 msgid "Theme"
 msgstr "थीम"
 
@@ -33057,6 +33102,9 @@ msgstr "इस बैकअप की अभी जांच नहीं की
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "यह ब्राउज़र पुश सूचनाओं का समर्थन नहीं करता। iPhone या iPad पर, पहले Carbon को होम स्क्रीन में जोड़ें।"
+
+msgid "This browser is a console terminal"
+msgstr "यह ब्राउज़र एक कंसोल टर्मिनल है"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "यह बाद में नहीं बदला जा सकता — {integrationName} केवल एक जुड़े हुए लेखांकन प्रणाली की अनुमति देता है, इसलिए यह विकल्प तय करता है कि Carbon क्या करने के लिए अनुमत है। स्विच करने के लिए, आप अनइंस्टॉल करेंगे और फिर से कनेक्ट करेंगे।"
@@ -33321,6 +33369,9 @@ msgstr "इस अवधि में कोई जर्नल प्रवि�
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "यह अवधि बंद है, इसलिए इसकी चेकलिस्ट केवल पढ़ने के लिए है।"
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "इस व्यक्ति की अपनी कोई सेटिंग्स नहीं हैं। उसे इस प्रकार की पहुँच मिली है।"
 
 msgid "This PIN will not be shown again."
 msgstr "यह PIN फिर से नहीं दिखाया जाएगा।"
@@ -35050,6 +35101,9 @@ msgstr "सामग्री सूची का उपयोग करें"
 msgid "Use the calculated cost for {0}"
 msgstr ""
 
+msgid "Use the MES on this browser."
+msgstr "इस ब्राउज़र पर MES का उपयोग करें।"
+
 msgid "Use the record's value"
 msgstr "रिकॉर्ड का मान उपयोग करें"
 
@@ -35101,9 +35155,6 @@ msgstr "उपयोगी जीवन (महीने)"
 
 msgid "User"
 msgstr "उपयोगकर्ता"
-
-msgid "User Permissions"
-msgstr "उपयोगकर्ता अनुमतियां"
 
 msgid "User roles"
 msgstr "उपयोगकर्ता भूमिकाएं"
@@ -36712,6 +36763,15 @@ msgstr "आप नेतृत्व करते हैं"
 
 msgid "You name a project owner with decision authority"
 msgstr "आप निर्णय लेने के अधिकार वाले परियोजना स्वामी का नाम देते हैं"
+
+msgid "You need {pageList}"
+msgstr "आपको {pageList} चाहिए"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "आपको {pageList} चाहिए: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "आपको {pageList} तक पहुँच चाहिए"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "इन विकल्पों को लोड करने के लिए आपको वर्कफ़्लो संपादित करने की अनुमति चाहिए।"

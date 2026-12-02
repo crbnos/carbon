@@ -75,7 +75,7 @@ export async function getOeeProvider(
   integrationId: string
 ): Promise<Result<{ provider: OeeProvider; minimumStateSeconds: number }>> {
   try {
-    const entitled = await companyHasFeature(serviceClient, companyId, {
+    const entitled = await companyHasFeature(companyId, {
       feature: "INTEGRATIONS"
     });
     if (!entitled) return { data: null, error: "Not entitled" };

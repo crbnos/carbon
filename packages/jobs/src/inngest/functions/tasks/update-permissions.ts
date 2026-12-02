@@ -10,6 +10,8 @@ import { inngest } from "../../client";
 
 // Runs as the service role, so `updatePermissions` authorizes the actor who
 // queued it by their claims; an event with no actor writes nothing.
+// TRANSITIONAL: nothing sends this event any more (the bulk edit runs in the `users.permissions` job);
+// kept one release for events queued before the deploy.
 export const updatePermissionsFunction = inngest.createFunction(
   { id: "update-permissions", retries: 3 },
   { event: "carbon/update-permissions" },

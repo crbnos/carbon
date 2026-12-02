@@ -1115,7 +1115,7 @@ export async function getExpectedLiquidation(
   db: Kysely<KyselyDatabase>,
   input: { companyId: string; salesInvoiceId: string }
 ): Promise<{ amount: number; customerContractId: string } | null> {
-  if (!(await companyHasFeature(client, input.companyId, { feature: FEATURE })))
+  if (!(await companyHasFeature(input.companyId, { feature: FEATURE })))
     return null;
   const documents = await loadSalesInvoiceDocumentIds(db, input.companyId, [
     input.salesInvoiceId

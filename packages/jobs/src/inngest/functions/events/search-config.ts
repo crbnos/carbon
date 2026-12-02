@@ -31,6 +31,15 @@ export type SearchEntityConfig = {
 };
 
 // Entity configurations matching the existing sync functions
+/** The record page of each item type; search filters on these links. */
+const ITEM_TYPE_LINKS: Record<string, string> = {
+  Part: "/x/part/",
+  Service: "/x/service/",
+  Tool: "/x/tool/",
+  Consumable: "/x/consumable/",
+  Material: "/x/material/"
+};
+
 export const SEARCH_ENTITY_CONFIGS: Record<string, SearchEntityConfig> = {
   employee: {
     entityType: "employee",
@@ -108,16 +117,7 @@ export const SEARCH_ENTITY_CONFIGS: Record<string, SearchEntityConfig> = {
     entityType: "item",
     getTitle: (r) => r.readableId,
     getDescription: (r) => `${r.name} ${r.description || ""}`,
-    getLink: (r) => {
-      const typeLinks: Record<string, string> = {
-        Part: "/x/part/",
-        Service: "/x/service/",
-        Tool: "/x/tool/",
-        Consumable: "/x/consumable/",
-        Material: "/x/material/"
-      };
-      return (typeLinks[r.type] || "/x/part/") + r.id;
-    },
+    getLink: (r) => ITEM_TYPE_LINKS[r.type as string] + r.id,
     getTags: (r) => [r.type, r.replenishmentSystem].filter(Boolean),
     getMetadata: (r) => ({ active: r.active })
   },
@@ -357,7 +357,10 @@ export function planIndexWrites(events: SearchEvent[]) {
     const removed =
       event.operation === "DELETE" ||
       event.operation === "TRUNCATE" ||
-      (event.table === "employee" && event.new?.active === false);
+      (event.table === "employee" && event.new?.active === false) ||
+      // An item type with no page (a Fixture) opens nothing: it is not searched.
+      (event.table === "item" &&
+        !Object.hasOwn(ITEM_TYPE_LINKS, String(event.new?.type)));
 
     if (removed) {
       deletes.push({

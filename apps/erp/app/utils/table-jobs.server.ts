@@ -4,7 +4,6 @@
 
 import { readGate } from "@carbon/api/permissions";
 import type { CarbonError } from "@carbon/api/service-fn.server";
-import { readClaimsFresh } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import {
   getCarbonServiceRole,
@@ -16,7 +15,6 @@ import { adminsAmong, isCompanyAdmin } from "@carbon/ee/permissions.server";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { trigger } from "@carbon/jobs";
 import {
-  MAX_BULK_PROBLEMS,
   releaseTableJobLock,
   type TableBulkAction,
   type TableBulkActionCarry,
@@ -38,15 +36,13 @@ import {
 } from "~/modules/production/production.server";
 import { deletePurchaseOrders } from "~/modules/purchasing/purchasing.server";
 import { systemContext } from "~/modules/service-context.server";
-import { permissionsValidator } from "~/modules/users/users.models";
 import {
-  bulkUpdatePermissions,
-  deactivateUsers,
-  resendInvites
-} from "~/modules/users/users.server";
+  bulkPermissionsGate,
+  resetToRoleValidator
+} from "~/modules/users/users.models";
+import { deactivateUsers, resendInvites } from "~/modules/users/users.server";
 import {
   queueInviteResends,
-  queuePermissionUpdates,
   queueUserDeactivations,
   selectUsersForBulkAction
 } from "~/modules/users/users.service";
@@ -83,11 +79,16 @@ import {
   refreshingClientFactory,
   rowLimitRefusal,
   TABLE_JOBS_FULL_MESSAGE,
-  type TableJobClaims,
   type TableJobRefusal,
   tableJobBusyMessage,
   tableJobBusyRefusal
 } from "./table-jobs";
+import { problemLines, readClaims } from "./table-jobs-helpers.server";
+import {
+  editPermissions,
+  editPermissionsParams,
+  resetToRole
+} from "./user-bulk-actions.server";
 
 const logger = getLogger("erp", "table-jobs");
 
@@ -109,30 +110,6 @@ async function canReadList(
 
   const claims = await readClaims(context);
   return holdsListGate(claims, definition.gate, context.companyId);
-}
-
-/** The user's claims for the company, read fresh as the user (not through
- *  the permission cache, which can hold a revoked permission for an hour).
- *  Throws when the read fails, so a job step retries or fails instead of
- *  telling the user they lost access. */
-async function readClaims({
-  companyId,
-  userId
-}: TableJobContext): Promise<TableJobClaims> {
-  try {
-    return await readClaimsFresh(
-      await getUserScopedClient(userId),
-      userId,
-      companyId
-    );
-  } catch (error) {
-    logger.error("Failed to read the claims of a table job's user", {
-      companyId,
-      userId,
-      error
-    });
-    throw error;
-  }
 }
 
 async function fetchPage(
@@ -206,6 +183,8 @@ const LIST_KEY_PARAM = "listKey";
  * `carry` is what the previous chunk of the same run returned.
  */
 type BulkActionDefinition<TParams> = BulkActionMeta & {
+  /** Runs in the job even for a few selected rows, so the route never runs it. */
+  alwaysInBackground?: true;
   params: z.ZodType<TParams>;
   run(
     ids: string[],
@@ -233,24 +212,6 @@ function carriedPurchaseOrders(
       (entry): entry is [string, string] => typeof entry[1] === "string"
     )
   );
-}
-
-type RowProblem = { readableId: string; message: string };
-
-/** The notification's line per failed row, then per row done with a warning. */
-function problemLines(
-  failed: RowProblem[],
-  warnings: RowProblem[] = []
-): Pick<TableBulkActionResult, "problems" | "problemCount"> {
-  const lines = [
-    ...failed.map((p) => `${p.readableId}: ${p.message}`),
-    ...warnings.map((p) => `${p.readableId} (done): ${p.message}`)
-  ];
-  if (lines.length === 0) return {};
-  return {
-    problems: lines.slice(0, MAX_BULK_PROBLEMS),
-    problemCount: lines.length
-  };
 }
 
 /** A Delete chunk's counts. The delete is refused only when it could delete
@@ -513,33 +474,25 @@ const BULK_ACTIONS = {
   "users.permissions": defineBulkAction({
     label: "Edit permissions",
     lists: [employeeAccountsList.key],
-    gate: gateOf(bulkUpdatePermissions),
+    gate: bulkPermissionsGate,
     // Checked before the run (`canRunBulkAction`); each write checks it again.
     feature: SUBJECT_RULES.person.feature,
-    params: z.object({
-      grants: permissionsValidator.shape.grants,
-      addOnly: z.boolean(),
-      ip: z.string().optional()
-    }),
-    run: async (ids, { grants, addOnly, ip }, { companyId, userId }) => {
-      const { allowed, skipped } = await selectUsersForBulkAction({
-        action: "permissions",
-        userIds: ids,
-        companyId,
-        actorId: userId
-      });
-      if (allowed.length > 0) {
-        await queuePermissionUpdates({
-          userIds: allowed,
-          companyId,
-          actorId: userId,
-          grants,
-          addOnly,
-          ip
-        });
-      }
-      return { done: allowed.length, skipped, failed: 0 };
-    }
+    // One transaction per person: a smaller step stays far below its time limit.
+    idsPerStep: 100,
+    alwaysInBackground: true,
+    params: editPermissionsParams,
+    run: editPermissions
+  }),
+  "users.resetToRole": defineBulkAction({
+    label: "Reset to role",
+    lists: [employeeAccountsList.key],
+    gate: bulkPermissionsGate,
+    // No plan feature: a plan without Permissions may still clear own settings.
+    // One transaction per person: a smaller step stays far below its time limit.
+    idsPerStep: 100,
+    alwaysInBackground: true,
+    params: resetToRoleValidator,
+    run: resetToRole
   })
 };
 
@@ -615,7 +568,7 @@ async function canRunBulkAction(
     return false;
   }
   return bulkAction.feature
-    ? companyHasFeature(getCarbonServiceRole(), context.companyId, {
+    ? companyHasFeature(context.companyId, {
         feature: bulkAction.feature
       })
     : true;
@@ -769,9 +722,10 @@ export async function startTableJob(
  * The background path of a bulk action route. When the request names every
  * matching row (`allMatching`, a form field or a JSON body value), or more
  * selected `ids` than one request may act on (the action's `idsPerStep`, so a
- * request ends before the load balancer's 600 s), it checks the action's own
- * permission, starts the job and answers what the route returns. Null when
- * the route acts on the selection itself.
+ * request ends before the load balancer's 600 s), or for any selection of an
+ * action with `alwaysInBackground`, it checks the action's own permission,
+ * starts the job and answers what the route returns. Null when the route acts
+ * on the selection itself.
  */
 export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
   request: Request,
@@ -784,7 +738,7 @@ export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
   const ids = selection.ids ?? [];
   const tooManyIds =
     action.idsPerStep !== undefined && ids.length > action.idsPerStep;
-  if (!allMatching && !tooManyIds) return null;
+  if (!allMatching && !tooManyIds && !action.alwaysInBackground) return null;
 
   // Selected rows come from the action's one list; the job reads no list
   // pages for them.

@@ -30,7 +30,7 @@ export type ProductionEventDeps = {
   client: SupabaseClient<Database>;
   serviceRole: SupabaseClient<Database>;
   db: () => Kysely<KyselyDatabase>;
-  /** Whether the operator holds a gate (a Machine press). */
+  /** Whether the operator holds a gate: every timer checks the Jobs page. */
   permitted: (gate: PageGate) => Promise<boolean>;
   /** Numbers a unit on its first touch (`assignSerialNumberOnFirstTouch`). */
   numberUnit: typeof assignSerialNumberOnFirstTouch;
@@ -68,18 +68,29 @@ export async function productionEventAction(
       {},
       await flash(request, error(refusal.cause ?? null, refusal.message))
     );
+  // Every timer checks the operator's Jobs page before anything is written:
+  // Create to start, Edit to end. The shared timer checks a Machine press and
+  // a unit again, since those write over Kysely, past RLS.
+  const denied = async (message: string) =>
+    data({}, await flash(request, error(null, message)));
 
   // A machine has one machine time. A Machine press ends every open Machine
   // event on the work center, from any operator or the sensor, in the same
   // transaction as the write it belongs to: the new event on a Start, the
-  // end of this event on an End. Every event it ended is posted.
+  // end of this event on an End. Every event it ended is posted, as the
+  // system: a timer's cost is a side effect of the timer.
   const timer: TimerDeps = {
     ...deps,
     postEnded: (ids) =>
-      postEndedProductionEvents(deps.client, { companyId, userId, ids })
+      postEndedProductionEvents(deps.serviceRole, { companyId, userId, ids })
   };
 
   if (productionAction === "Start") {
+    if (!(await deps.permitted({ "production.jobs": "Create" }))) {
+      return denied(
+        `You do not have permission to start ${d.type.toLowerCase()} time`
+      );
+    }
     const started = await startOperationTimer(timer, {
       companyId,
       employeeId: userId,
@@ -110,6 +121,11 @@ export async function productionEventAction(
 
   if (!id) {
     return data({}, await flash(request, error(null, "No event id provided")));
+  }
+  if (!(await deps.permitted({ "production.jobs": "Edit" }))) {
+    return denied(
+      `You do not have permission to end ${d.type.toLowerCase()} time`
+    );
   }
   // End on the event's own work center and type, not the form's.
   const ended = await endOperationTimer(timer, {

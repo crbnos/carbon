@@ -157,7 +157,7 @@ it writes a row; a failed read is never cached. Any other change (a plan row edi
 hand, the `customer.subscription.deleted` webhook, a group owner change) shows up within
 5 minutes, or at once after `DEL companyPlan:<companyId>` in Redis.
 
-- `companyHasPlan(client, companyId, spec)` → boolean.
+- `companyHasPlan(companyId, spec)` → boolean.
 - `requirePlan({ request, client, companyId, redirectTo, message?, ...spec })` → throws a
   `redirect` with a flash error when the gate fails.
 - `getPlan(client, companyId)` → the raw plan id string the **client** gate
@@ -177,7 +177,7 @@ toggle**: Enterprise AND Community self-hosted both pass `companyHasPlan`.
 
 For features that must be OFF on the **Community** edition (not merely paywalled on
 Cloud) — RBAC authoring (`PERMISSIONS`), console/kiosk mode — use
-`companyHasFeature(client, companyId, spec)` / `requireFeature({...})` instead.
+`companyHasFeature(companyId, spec)` / `requireFeature({...})` instead.
 They are identical to `companyHasPlan`/`requirePlan` EXCEPT they return
 `false`/throw when `CarbonEdition === Edition.Community`. So: Community → blocked,
 Enterprise/Test self-hosted → allowed (licensed), Cloud → plan-based,

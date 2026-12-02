@@ -1,7 +1,7 @@
 -- The SQL access resolver (util.access_level and the helpers that read it) against the
 -- cases the TS resolver passes (packages/database/src/access/cases.json).
--- Run from the repository root against an existing local database:
--- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/access-resolver.test.sql
+-- Run from the repository root as supabase_admin, as CI does (replica mode needs it):
+-- psql "${SUPABASE_DB_URL/postgres:/supabase_admin:}" -X -v ON_ERROR_STOP=1 -f e2e/database/sql/access-resolver.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 \set cases `cat packages/database/src/access/cases.json`
@@ -80,7 +80,11 @@ BEGIN
   -- Only a corrupt or forged row points at another company's type.
   INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES
     (foreign_admin, role_type, company_a, true);
+  -- The composite FK (20261202093115) now refuses another company's type; replica
+  -- mode writes the row a database from before it may still hold.
+  PERFORM set_config('session_replication_role', 'replica', true);
   UPDATE employee SET "employeeTypeId" = admin_type_b WHERE id = foreign_admin AND "companyId" = company_a;
+  PERFORM set_config('session_replication_role', 'origin', true);
 
   INSERT INTO "apiKey" (name, "keyHash", "companyId", "createdBy")
     VALUES ('Access key', encode(extensions.digest(raw_key::bytea, 'sha256'), 'hex'), company_a, 'system')

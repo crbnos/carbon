@@ -6,6 +6,7 @@ import { useAccountSettings } from "@carbon/account";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import {
   Avatar,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuIcon,
@@ -19,6 +20,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   ItarDisclosure,
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   NavRailItem,
   Switch,
   useDisclosure,
@@ -131,10 +138,21 @@ export function useUserNav({
     submitPinChange(null, path.to.consolePinOut);
   };
 
-  const toggleConsoleMode = () => {
+  const submitConsoleMode = (on: boolean) => {
     const formData = new FormData();
-    formData.append("consoleMode", consoleMode ? "false" : "true");
+    formData.append("consoleMode", on ? "true" : "false");
     fetcher.submit(formData, { method: "post", action: path.to.consoleToggle });
+  };
+
+  // Turning it on asks first: leaving console mode then needs the station account's own console PIN.
+  const consoleConfirm = useDisclosure();
+  const toggleConsoleMode = () => {
+    if (consoleMode) submitConsoleMode(false);
+    else consoleConfirm.onOpen();
+  };
+  const confirmConsoleMode = () => {
+    consoleConfirm.onClose();
+    submitConsoleMode(true);
   };
 
   const { updateLocation, optimisticLocation } = useLocationSwitch(location);
@@ -142,9 +160,13 @@ export function useUserNav({
   const itarDisclosure = useDisclosure();
 
   // useUser().id returns the effective (operator) ID — read the original station user ID directly
-  const routeData = useRouteData<{ user: { id: string } | null }>(
-    path.to.authenticatedRoot
-  );
+  const routeData = useRouteData<{
+    user: { id: string } | null;
+    consoleModeAvailable?: boolean;
+  }>(path.to.authenticatedRoot);
+  // The server cannot sign an operator's token: console mode cannot be switched on.
+  const consoleModeBlocked =
+    !consoleMode && routeData?.consoleModeAvailable === false;
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
@@ -167,12 +189,16 @@ export function useUserNav({
     switchCompany,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending: fetcher.state !== "idle",
     optimisticLocation,
     itarDisclosure,
     isOperatorPinnedIn,
     showingOperator,
     displayName,
-    displayAvatar
+    displayAvatar,
+    consoleModeBlocked
   };
 }
 
@@ -204,11 +230,15 @@ export function UserNav({
     onModeChange,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending,
     itarDisclosure,
     isOperatorPinnedIn,
     showingOperator,
     displayName,
-    displayAvatar
+    displayAvatar,
+    consoleModeBlocked
   } = useUserNav({ consoleMode, location: "", pinnedInUser });
 
   return (
@@ -321,15 +351,27 @@ export function UserNav({
                 <DropdownMenuItem
                   role="menuitemcheckbox"
                   aria-checked={consoleMode}
+                  disabled={consoleModeBlocked}
                   onSelect={(e) => {
-                    e.preventDefault();
+                    // Turning off keeps the menu open to show the switch; turning on closes it for the confirm.
+                    if (consoleMode) e.preventDefault();
                     toggleConsoleMode();
                   }}
                 >
                   <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center justify-start">
+                    <div className="flex items-start justify-start">
                       <DropdownMenuIcon icon={<LuMonitor />} />
-                      <Trans>Console Mode</Trans>
+                      <div className="flex flex-col">
+                        <Trans>Console Mode</Trans>
+                        {consoleModeBlocked && (
+                          <span className="text-xs text-muted-foreground">
+                            <Trans>
+                              Console mode needs SUPABASE_JWT_SECRET on this
+                              server.
+                            </Trans>
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <Switch
                       aria-hidden
@@ -360,6 +402,51 @@ export function UserNav({
         </DropdownMenuContent>
       </DropdownMenu>
       {CONTROLLED_ENVIRONMENT && <ItarDisclosure disclosure={itarDisclosure} />}
+      <ConsoleModeConfirm
+        open={consoleConfirm.isOpen}
+        onClose={consoleConfirm.onClose}
+        onConfirm={confirmConsoleMode}
+        isPending={consoleTogglePending}
+      />
     </>
+  );
+}
+
+/** Asks before this browser becomes a shared terminal. */
+export function ConsoleModeConfirm({
+  open,
+  onClose,
+  onConfirm,
+  isPending
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  isPending: boolean;
+}) {
+  return (
+    <Modal open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Turn on console mode?</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            <Trans>
+              This browser becomes a shared terminal. To leave it, you need your
+              console PIN.
+            </Trans>
+          </ModalDescription>
+        </ModalHeader>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button onClick={onConfirm} isLoading={isPending}>
+            <Trans>Turn on console mode</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 }

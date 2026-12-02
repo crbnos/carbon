@@ -12,6 +12,7 @@ import {
   vi
 } from "vitest";
 import {
+  pinInStands,
   readConsolePinInCookieUnverified,
   setConsolePinActivity,
   setConsolePinIn
@@ -229,5 +230,43 @@ describe("console pin-in cookie", () => {
     );
     expect(current).toMatchObject(nextOperator);
     expect(current?.pinId).not.toBe(oldPin?.pinId);
+  });
+});
+
+describe("pinInStands", () => {
+  const found = { data: { id: "operator-1" }, error: null };
+  const reads = (
+    overrides: Partial<Parameters<typeof pinInStands>[0]> = {}
+  ) => ({
+    employee: found,
+    membership: found,
+    settings: { data: { consoleEnabled: true }, error: null },
+    ...overrides
+  });
+
+  it("keeps a pin-in for an active employee member while console mode is on", () => {
+    expect(pinInStands(reads())).toBe(true);
+  });
+
+  it("reads an operator with no membership row as not pinned", () => {
+    expect(
+      pinInStands(reads({ membership: { data: null, error: null } }))
+    ).toBe(false);
+  });
+
+  it("reads a failed membership read as not pinned", () => {
+    expect(
+      pinInStands(
+        reads({ membership: { data: null, error: new Error("down") } })
+      )
+    ).toBe(false);
+  });
+
+  it("drops the pin-in when console mode is off", () => {
+    expect(
+      pinInStands(
+        reads({ settings: { data: { consoleEnabled: false }, error: null } })
+      )
+    ).toBe(false);
   });
 });

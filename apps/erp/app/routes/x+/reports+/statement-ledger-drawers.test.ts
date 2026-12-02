@@ -4,11 +4,22 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
+import {
+  type ExpandedClaims,
+  holdsGate,
+  type PageGate
+} from "@carbon/database/access";
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ledgerPathFor } from "~/modules/accounting/accounting.utils";
+import { loader as chartLedger } from "../accounting+/charts.ledger.$accountId";
 import { loader as balanceSheetLedger } from "./balance-sheet.$accountId";
+import { resolveGeneralLedgerRequest } from "./general-ledger.server";
 import { loader as incomeStatementLedger } from "./income-statement.$accountId";
+import { loader as trialBalanceLedger } from "./trial-balance.$accountId";
 
+// The loaders' one seam to a session. Its stand-in decides with the real
+// `holdsGate`, so a test asserts who is refused, not which gate was passed.
 vi.mock("@carbon/auth/auth.server", () => ({ authorize: vi.fn() }));
 
 // 02:30 UTC on 24 November is still 23 November in the company's timezone,
@@ -16,6 +27,31 @@ vi.mock("@carbon/auth/auth.server", () => ({ authorize: vi.fn() }));
 const NOW = Date.UTC(2026, 10, 24, 2, 30);
 
 type Window = { from: string | null; to: string | null };
+
+/** Claims of a person holding View on `viewPages` in company-1. */
+function viewClaims(...viewPages: string[]) {
+  return Object.fromEntries(
+    viewPages.map((page) => [
+      page,
+      { view: ["company-1"], create: [], update: [], delete: [] }
+    ])
+  ) as ExpandedClaims;
+}
+
+const holds = (claims: ExpandedClaims) => (gate: PageGate) =>
+  holdsGate(claims, gate, "company-1");
+
+/** Signs in a person holding View on `viewPages`: a gate they lack is a 403. */
+function signInWith(viewPages: string[], context: object = {}) {
+  vi.mocked(authorize).mockImplementation(async (_request, gate) => {
+    if (gate && !holds(viewClaims(...viewPages))(gate as PageGate)) {
+      throw new Response(null, { status: 403 });
+    }
+    return context as Awaited<ReturnType<typeof authorize>>;
+  });
+}
+
+const REPORT_PAGES = ["accounting.reporting", "accounting.chartOfAccounts"];
 
 function ledgerClient() {
   const reads: { lines?: Window; summary?: Window } = {};
@@ -56,7 +92,7 @@ async function openDrawer(
   search: string
 ) {
   const { client, reads } = ledgerClient();
-  vi.mocked(authorize).mockResolvedValue({
+  signInWith([...REPORT_PAGES, "accounting.journalEntries"], {
     client,
     companyId: "company-1",
     companyGroupId: "group-1",
@@ -68,7 +104,7 @@ async function openDrawer(
         })
       }
     }
-  } as unknown as Awaited<ReturnType<typeof authorize>>);
+  });
 
   const result = await loader({
     request: new Request(`http://localhost/x/report/account-1${search}`),
@@ -123,4 +159,53 @@ describe("balance sheet ledger drawer", () => {
       });
     }
   );
+});
+
+// The drawers show journal lines: None on Journal Entries hides them (exactReads).
+describe.each([
+  ["income statement", incomeStatementLedger],
+  ["balance sheet", balanceSheetLedger],
+  ["trial balance", trialBalanceLedger],
+  ["chart of accounts", chartLedger]
+] as const)("the %s ledger drawer", (_name, loader) => {
+  it("refuses a person with the report pages but not Journal Entries", async () => {
+    signInWith(REPORT_PAGES);
+    await expect(
+      loader({
+        request: new Request("http://localhost/x/report/account-1"),
+        params: { accountId: "account-1" },
+        context: {}
+      } as unknown as Parameters<typeof loader>[0])
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+// Every report links a row to its drawer through `ledgerPathFor` (`useLedgerPath`): the
+// tree props take only its `LedgerPath`. Without the drawer's gate the link is not offered.
+describe("the ledger drill-down link", () => {
+  const to = (accountId: string) => `/x/ledger/${accountId}`;
+
+  it("is not offered with Reporting or Chart of Accounts View alone", () => {
+    expect(
+      ledgerPathFor(holds(viewClaims(...REPORT_PAGES)), to)
+    ).toBeUndefined();
+  });
+
+  it("is offered with Journal Entries View", () => {
+    expect(
+      ledgerPathFor(
+        holds(viewClaims("accounting.reporting", "accounting.journalEntries")),
+        to
+      )
+    ).toBe(to);
+  });
+});
+
+it("the general ledger refuses a person with the report pages but not Journal Entries", async () => {
+  signInWith(REPORT_PAGES);
+  await expect(
+    resolveGeneralLedgerRequest(
+      new Request("http://localhost/x/report/general-ledger")
+    )
+  ).rejects.toMatchObject({ status: 403 });
 });

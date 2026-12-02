@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# 件の貸与が返却期限を超過
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# 件の明細で、受注の請求可能残高を超える請求が行われています} other {# 件の明細で、受注の請求可能残高を超える請求が行われています}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# 人が個別の設定を持っています} other {# 人員が個別の設定を持っています}}"
+
 msgid "{overrides} overridden"
 msgstr "{overrides} 件を上書き"
 
@@ -8262,6 +8265,9 @@ msgstr "コンソールモードは無効です"
 msgid "Console mode is enabled"
 msgstr "コンソールモードが有効です"
 
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "コンソールモードには、このサーバーで SUPABASE_JWT_SECRET が必要です。"
+
 msgid "Console mode settings updated"
 msgstr "コンソールモード設定を更新"
 
@@ -9200,6 +9206,9 @@ msgstr "設備の修理と保全活動を追跡するための新しい保全指
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "受注を満たすために新しい生産製造指図を作成"
+
+msgid "Create a new role for different access."
+msgstr "別のアクセス権のために、新しいロールを作成してください。"
 
 msgid "Create a new Stripe customer instead"
 msgstr "代わりに新しいStripe得意先を作成"
@@ -13171,6 +13180,9 @@ msgstr "部品ファイルは最初はすべてチェックされています。
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "部品ファイルはすべて初期状態でチェックが外れています。送信するファイルにチェックを入れてください。"
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "このタイプのすべての人は個別の設定を失い、タイプのアクセス権が適用されます。処理はバックグラウンドで実行され、完了すると通知が届きます。"
+
 msgid "Every posted journal line in a period"
 msgstr "期間内のすべての転記済み仕訳明細"
 
@@ -15101,9 +15113,6 @@ msgstr "等級"
 
 msgid "Gradient"
 msgstr "グラデーション"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "全員にフルアクセスを付与するのではなく、各ユーザーに細粒度で、モジュール単位の権限を付与します。"
 
 msgid "Grants Ability"
 msgstr "スキルを付与"
@@ -21269,6 +21278,9 @@ msgstr "{0} 向けの適格者がいません"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "適格者がいません。プロセスのスキルに誰かを追加してください。"
 
+msgid "Nobody on this type has their own settings."
+msgstr "このタイプの人は、誰も個別の設定を持っていません。"
+
 msgid "Nobody yet."
 msgstr "まだ誰もいません。"
 
@@ -22251,6 +22263,9 @@ msgstr "オープン税率"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "カットオーバー日で帳簿をオープンします。会計の有効化は一方向です。"
 
+msgid "Open the MES"
+msgstr "MES を開く"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Onshape Government連携を開いて、その設定を保存して再度接続してください。"
 
@@ -22755,6 +22770,9 @@ msgstr "見積方法でターゲット製造方法を上書きします"
 msgid "owes"
 msgstr "ツケ"
 
+msgid "Own settings"
+msgstr "個別の設定"
+
 msgid "Owner"
 msgstr "責任者"
 
@@ -23212,6 +23230,12 @@ msgstr "待機中の支払（未転記）"
 
 msgid "People"
 msgstr "人員"
+
+msgid "People with own settings"
+msgstr "個別の設定を持つ人員"
+
+msgid "People with their own settings"
+msgstr "個別の設定を持つ人員"
 
 msgid "Per"
 msgstr "あたり"
@@ -25936,6 +25960,9 @@ msgstr "{label}を除去"
 msgid "Remove {name}"
 msgstr "{name}を除去"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "個別の設定を除去すると、その画面ではこの人にタイプのアクセス権が再び適用されます。アクセス権を引き上げたり追加したりするには、アップグレードが必要です。"
+
 msgid "Remove API key"
 msgstr "APIキーを除去"
 
@@ -26547,6 +26574,9 @@ msgstr "リセット"
 
 msgid "Reset all overrides"
 msgstr "すべての上書きをリセット"
+
+msgid "Reset all to role"
+msgstr "すべてをロールに戻す"
 
 msgid "Reset PIN"
 msgstr "PINをリセット"
@@ -28747,6 +28777,9 @@ msgstr "期日を設定"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "{0} のすべてのページを {1} に設定"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "モジュール単位でアクセス権を設定し、モジュールを展開するとページごとに細かく調整できます。変更は次回のリクエスト時に、このタイプのすべての人に反映されます。ただし、個別の設定を持つ<0>{overrides, plural, one {# 人} other {# 人員}}</0>には反映されません。"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "モジュール単位でアクセス権を設定し、モジュールを展開すると各ページを細かく調整できます。変更は、このタイプを持つ全員に次回のリクエストから反映されます。"
@@ -31719,6 +31752,15 @@ msgstr "毎日の実行では、売上として扱われる個のみ請求され
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "在庫が下回らないようにしたいダッシュ付きの閾値。"
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "データベース API は、このページの権限でのみこれらのレコードを読み取ります。各自は自分のレコードを読み取れます。"
+
+msgid "The database API reads these records only with this page."
+msgstr "データベース API は、このページの権限でのみこれらのレコードを読み取ります。"
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "データベース API は、引き続きこのモジュールのどのページの権限でもこれらのレコードを読み取ります。"
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "製造指図の数量が必要な日付です — これは遅刻が測定される基準であり、（デッドラインタイプで）製造指図が容量を要求する順序です。配置アンカーではなく、期日がない製造指図もスケジュールされます。"
 
@@ -32909,6 +32951,9 @@ msgstr "日付と分割は明細から再度計画されます。"
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "各材料が保管ユニットを持つまで、次のバックフラッシュは拒否されます。"
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "個別の設定は、その設定が対象とするページではタイプの設定より優先されます。そのため、タイプへの変更はそのページには反映されません。"
+
 msgid "Theme"
 msgstr "テーマ"
 
@@ -33057,6 +33102,9 @@ msgstr "このバックアップはまだチェックされていません。違
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "このブラウザはプッシュ通知に対応していません。iPhoneまたはiPadの場合は、まずCarbonをホーム画面に追加してください。"
+
+msgid "This browser is a console terminal"
+msgstr "このブラウザはコンソール端末です"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "これは後で変更することはできません — {integrationName}は接続できる会計システムが1つだけに限定されているため、この選択はCarbonが実行できることを決定します。切り替えるには、アンインストールして再度接続する必要があります。"
@@ -33321,6 +33369,9 @@ msgstr "この期間には転記された仕訳がなく、永久に削除でき
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "この会計期間はクローズ済みのため、チェックリストは読み取り専用です。"
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "この人には個別の設定がありません。タイプのアクセス権が適用されています。"
 
 msgid "This PIN will not be shown again."
 msgstr "このPINは再度表示されません。"
@@ -35050,6 +35101,9 @@ msgstr "部品表を使用"
 msgid "Use the calculated cost for {0}"
 msgstr ""
 
+msgid "Use the MES on this browser."
+msgstr "このブラウザでは MES を使用してください。"
+
 msgid "Use the record's value"
 msgstr "レコードの値を使用"
 
@@ -35101,9 +35155,6 @@ msgstr "耐用年数(月)"
 
 msgid "User"
 msgstr "ユーザー"
-
-msgid "User Permissions"
-msgstr "ユーザー権限"
 
 msgid "User roles"
 msgstr "ユーザーロール"
@@ -36712,6 +36763,15 @@ msgstr "あなたがリード"
 
 msgid "You name a project owner with decision authority"
 msgstr "意思決定権を持つプロジェクト責任者を指名します"
+
+msgid "You need {pageList}"
+msgstr "{pageList}が必要です"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList}が必要です: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList}へのアクセス権が必要です"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "これらの選択肢を読み込むには、ワークフローの編集権限が必要です。"

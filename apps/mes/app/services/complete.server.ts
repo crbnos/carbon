@@ -43,6 +43,8 @@ const log = getLogger("mes");
 export type CompleteDeps = {
   /** The caller's client. */
   client: SupabaseClient<Database>;
+  /** The system: the completion's postings, once the route's Complete gate
+   *  passed. The backflush they run is a side effect of the completion. */
   serviceRole: SupabaseClient<Database>;
   db: () => Kysely<KyselyDatabase>;
   post: typeof erpPosting;
@@ -216,7 +218,7 @@ export async function completeOperationQuantity(
   if (trackingType === "Serial") {
     const response = await deps.post(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client: serviceRole },
       {
         type: "jobOperationSerialComplete",
         ...validation.data,
@@ -301,7 +303,7 @@ export async function completeOperationQuantity(
   } else if (trackingType === "Batch") {
     const response = await deps.post(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client: serviceRole },
       {
         type: "jobOperationBatchComplete",
         ...validation.data,
@@ -375,7 +377,9 @@ export async function completeOperationQuantity(
       jobOperationId: validation.data.jobOperationId,
       quantity: validation.data.quantity,
       companyId,
-      userId
+      userId,
+      client: serviceRole,
+      post: deps.post
     });
 
     if (check.error) {
@@ -455,7 +459,7 @@ export async function completeOperationQuantity(
 
     const issued = await deps.post(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client: serviceRole },
       {
         id: validation.data.jobOperationId,
         type: "jobOperation",
@@ -512,9 +516,10 @@ export async function completeOperationQuantity(
   }
 }
 
-/** A scrap quantity at an operation (`x+/scrap.tsx`). The route authenticates. */
+/** A scrap quantity at an operation (`x+/scrap.tsx`). The route authenticates;
+ *  the posting runs as the caller, whose gate is the posting's own. */
 export async function scrapOperationQuantity(
-  deps: { client: SupabaseClient<Database>; post: typeof erpPosting },
+  deps: Pick<CompleteDeps, "client" | "serviceRole" | "post">,
   {
     request,
     companyId,
@@ -539,7 +544,7 @@ export async function scrapOperationQuantity(
     machineProductionEventId
   } = validation.data;
 
-  const serviceRole = deps.client;
+  const { serviceRole } = deps;
   // A serial scrap names the unit the operator scanned or picked, open here.
   const work = await resolveWorkUnit({
     client: serviceRole,
@@ -567,7 +572,7 @@ export async function scrapOperationQuantity(
   // planned allowance, and the WIP→scrap journal.
   const issued = await deps.post(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client: deps.client },
     {
       type: "jobOperationScrap",
       jobOperationId,

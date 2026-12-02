@@ -85,7 +85,6 @@ export default function SupplierNewSupplierPartRoute() {
     <SupplierPartForm
       selectItem
       excludeItemIds={excludeItemIds}
-      type="Part"
       initialValues={initialValues}
       unitOfMeasureCode=""
       open={dialog.open}

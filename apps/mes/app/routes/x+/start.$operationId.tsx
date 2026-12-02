@@ -7,24 +7,20 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
-import { erpPosting } from "#/services/erp";
 import { startOperationByScan } from "#/services/kanban-scan.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Writes on GET: a link on another site must not trigger it.
   rejectCrossSiteNavigation(request);
-  const { userId, companyId } = await authorize(request, {});
+  // Any timer (Setup, Labor, Machine) needs Jobs at Create, as `x+/event.tsx`.
+  const { userId, companyId } = await authorize(request, {
+    "production.jobs": "Create"
+  });
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
 
   return startOperationByScan(
-    {
-      client: getCarbonServiceRole(),
-      db: getDatabaseClient,
-      post: erpPosting,
-      requireMachinePermission: () =>
-        authorize(request, { "production.jobs": "Create" })
-    },
+    { serviceRole: getCarbonServiceRole(), db: getDatabaseClient },
     { request, companyId, userId, operationId }
   );
 }

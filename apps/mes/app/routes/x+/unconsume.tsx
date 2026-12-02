@@ -11,9 +11,10 @@ import { unconsumeFromUnit } from "#/services/issue.server";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
-  return unconsumeFromUnit({ companyId, userId }, await request.json(), {
-    client: getCarbonServiceRole(),
-    post: erpPosting
-  });
+  const { client, userId, companyId } = await authorize(request, {});
+  return unconsumeFromUnit(
+    { companyId, userId, client },
+    await request.json(),
+    { client: getCarbonServiceRole(), post: erpPosting }
+  );
 }

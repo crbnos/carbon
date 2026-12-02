@@ -49,6 +49,19 @@ describe("planIndexWrites", () => {
   });
 });
 
+describe("items", () => {
+  it("indexes an item at its type's page and removes a Fixture, which no page opens", () => {
+    const plan = planIndexWrites([
+      event("item", "UPDATE", "item_1", { id: "item_1", type: "Material" }),
+      event("item", "UPDATE", "item_2", { id: "item_2", type: "Fixture" })
+    ]);
+    expect(plan.upserts.map((u) => u.record.id)).toEqual(["item_1"]);
+    expect(plan.deletes).toEqual([
+      { entity_type: "item", entity_id: "item_2" }
+    ]);
+  });
+});
+
 describe("lookups", () => {
   const { upserts } = planIndexWrites([
     event("job", "INSERT", "job_1", {

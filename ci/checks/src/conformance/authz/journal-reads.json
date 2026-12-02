@@ -1,0 +1,228 @@
+{
+  "apps/erp/app/modules/accounting/accounting.server.ts": {
+    "reverseDepreciationRun": {
+      "reason": "reads the posting date of each journal the run posted, to date the reversals; returns no journal rows (gate accounting.depreciation Edit)"
+    }
+  },
+  "apps/erp/app/modules/accounting/accounting.service.ts": {
+    "generalLedgerLinesQuery": {
+      "reason": "the General Ledger report and its CSV list every journal line; resolveGeneralLedgerRequest gates on accounting.reporting and accounting.journalEntries View"
+    },
+    "withGeneralLedgerDimensions": {
+      "reason": "the General Ledger report and its CSV add each line's dimensions; resolveGeneralLedgerRequest gates on accounting.reporting and accounting.journalEntries View"
+    },
+    "getDimensionPivotLines": {
+      "reason": "gated on accounting.journalEntries View: the getDimensionPivotLines service function (with accounting.dimensions) and api+/accounting.analytics-lines (with accounting.reporting)"
+    },
+    "getPeriodExternalGlSyncReadiness": {
+      "reason": "reads the period's journal ids for the close check's unsynced count; returns a count, no journal rows"
+    },
+    "computePeriodReadiness": {
+      "reason": "period close: lists the period's Draft journals (number, status) and Posted journal totals for the unbalanced check; the close page loader reads it with accounting.accountingPeriods View (getPeriodCloseChecklist with Edit), not Journal Entries",
+      "knownGap": true
+    },
+    "getJournalLineDimensions": {
+      "reason": "gated on accounting.journalEntries View (the getJournalLineDimensions service function)"
+    },
+    "getJournalEntries": {
+      "reason": "gated on accounting.journalEntries View (the getJournalEntries service function and journalEntriesList)"
+    },
+    "getJournalEntry": {
+      "reason": "gated on accounting.journalEntries (the getJournalEntry service function; post and reverse, which call it, gate on Journal Entries too)"
+    },
+    "getJournalEntryRelatedItems": {
+      "reason": "gated on accounting.journalEntries View (x+/journal-entry+/$journalEntryId.tsx loader)"
+    },
+    "saveJournalEntryWithLines": {
+      "reason": "reads the stored lines of the Draft it saves, to diff them; callers gate on accounting.journalEntries (saveJournalEntry Edit, the journalEntry import Create, adjustTieOut Create)"
+    },
+    "getPeriodRunRelatedItems": {
+      "reason": "a run's Documents panel: number and status of the ids the caller sends, filtered to run journals (sourceType Asset Depreciation, Revenue Recognition, Lease Run) of the run pages the caller holds at View (RUN_JOURNAL_PAGES); no amounts or lines"
+    },
+    "getFixedAssetRelatedItems": {
+      "reason": "reads the asset's disposal journal id, number and status for the Documents panel link; no amounts or lines"
+    },
+    "getAccountingSyncTieOutCell": {
+      "reason": "the sync tie-out drawer lists the cell's journals; the route and the service function gate on accounting.syncTieOut and accounting.journalEntries View"
+    },
+    "scopedJournals": {
+      "reason": "a Kysely subquery of the accounting enable and the legacy-journal repair (system); selects journal ids only"
+    },
+    "taxLiabilityLedger": {
+      "reason": "joins journal only to keep taxLedger rows of Posted journals; returns tax ledger rows, no journal records (Tax Liability report, accounting.taxLiability View)"
+    }
+  },
+  "apps/erp/app/modules/accounting/project-revenue.ts": {
+    "selectUnrelievedCost": {
+      "reason": "runs as the system inside the revenue recognition synthesizers (Kysely); reads ledger rows' journal accounts to write cost relief rows"
+    }
+  },
+  "apps/erp/app/modules/invoicing/invoicing.service.ts": {
+    "getSettlementRelatedItems": {
+      "reason": "reads the payment's or memo's own journal id, number and status for the Documents panel link; no amounts or lines"
+    },
+    "getOpenInvoicesForParty": {
+      "reason": "reads Posted control-line amounts per invoice to compute open balances; returns per-invoice totals, no journal records"
+    },
+    "getOpenReimbursementsForEmployee": {
+      "reason": "reads Posted control-line amounts per reimbursement to compute open balances; returns per-document totals, no journal records"
+    },
+    "readLegacyDepositRefunds": {
+      "reason": "runs as the system inside settlement writes and postings (Kysely); derives refunded deposit amounts per payment"
+    },
+    "readClientLegacyDepositRefunds": {
+      "reason": "derives refunded deposit amounts per payment for the on-account credit sources; returns per-payment totals, no journal records"
+    },
+    "loadTransactionInvoices": {
+      "reason": "runs as the system inside settlement writes (Kysely); reads invoice control lines to size applications"
+    },
+    "loadTransactionReimbursements": {
+      "reason": "runs as the system inside settlement writes (Kysely); reads reimbursement control lines to size applications"
+    },
+    "readTargetControlLines": {
+      "reason": "runs as the system inside the payment posting (Kysely); reads the settled documents' control lines"
+    },
+    "readSourceControlLines": {
+      "reason": "runs as the system inside the payment posting (Kysely); reads the funding documents' control lines"
+    },
+    "refuseCreditReleasedAfter": {
+      "reason": "runs as the system inside a payment void (Kysely); reads later credit releases to refuse the void; returns a refusal only"
+    },
+    "rebuildPaymentJournals": {
+      "reason": "runs as the system inside the accounting enable's legacy rebuild (Kysely); reads control lines to rebuild payment journals"
+    },
+    "postedProcessorFee": {
+      "reason": "runs as the system inside a payment void (Kysely); reads the processor fee off the payment's own journal"
+    },
+    "invoiceLineLegs": {
+      "reason": "runs as the system inside a posted invoice line's account change (Kysely); reads the invoice's own journal legs and returns a refusal or the line's position"
+    }
+  },
+  "apps/erp/app/modules/invoicing/project-charges.ts": {
+    "loadInvoiceProjectCharges": {
+      "reason": "runs as the system inside the purchase invoice posting or void (Kysely); reads project charge journal lines to reverse them"
+    }
+  },
+  "apps/erp/app/modules/production/production.service.ts": {
+    "readPostedNet": {
+      "reason": "runs as the system inside the production event posting (Kysely); reads what the event already posted to diff it"
+    }
+  },
+  "apps/erp/app/modules/projects/project-close.ts": {
+    "selectUnrelievedCloseCost": {
+      "reason": "runs as the system inside the project close (Kysely); reads ledger rows' journal accounts to relieve WIP"
+    }
+  },
+  "apps/erp/app/modules/projects/project-posting.ts": {
+    "onInventoryAccount": {
+      "reason": "a SQL predicate the project postings and synthesizers embed (system, Kysely); tests a ledger row's journal account"
+    }
+  },
+  "apps/erp/app/modules/projects/projects.service.ts": {
+    "loadTimesheetBookings": {
+      "reason": "runs as the system inside the timesheet posting (Kysely); reads the bookings' journal lines to reverse them"
+    },
+    "loadExpenseCreditAccount": {
+      "reason": "runs as the system inside the project expense posting (Kysely); reads the original journal line's account"
+    },
+    "postProjectExpense": {
+      "reason": "runs as the system inside the project expense posting (Kysely); reads the expense's own journal lines and returns no journal rows"
+    }
+  },
+  "apps/erp/app/modules/purchasing/purchasing.service.ts": {
+    "getLeaseRelatedDocuments": {
+      "reason": "reads the lease's journal ids for the Documents panel link (gate purchasing.leases View); no amounts"
+    },
+    "voidLeaseJournal": {
+      "reason": "runs as the system inside a lease posting (Kysely); reads the lease's own journal to reverse it"
+    },
+    "cancel": {
+      "reason": "runs as the system inside the lease cancel posting (Kysely); reads the lease's own journals to void them"
+    }
+  },
+  "apps/erp/app/modules/service/service.service.ts": {
+    "reconcileServiceJobTime": {
+      "reason": "runs as the system inside the service job time posting (Kysely); reads what the job's journal holds to diff it"
+    }
+  },
+  "apps/erp/app/modules/shared/journal-entry-import.ts": {
+    "loadJournalEntryImportLookups": {
+      "reason": "the journalEntry import, gated on accounting.journalEntries Create; reads existing journal references to refuse duplicates"
+    },
+    "claimJournalReference": {
+      "reason": "the journalEntry import, gated on accounting.journalEntries Create; reads one journal by reference"
+    }
+  },
+  "apps/erp/app/modules/shared/shared.service.ts": {
+    "documentJournalLines": {
+      "reason": "runs as the system inside inventory postings and voids (Kysely); reads the document's own journal lines"
+    }
+  },
+  "apps/erp/app/routes/x+/invoicing+/charges.$id.tsx": {
+    "loader": {
+      "reason": "reads the charge's own journal id, number and status for the Documents link (gate invoicing.charges View); no amounts or lines"
+    }
+  },
+  "apps/erp/app/routes/x+/reimbursements+/$reimbursementId.tsx": {
+    "loader": {
+      "reason": "reads the reimbursement's own journal id, number and status for the Documents link (gate invoicing.reimbursements View); no amounts or lines"
+    }
+  },
+  "packages/ee/src/accounting/core/dimension-mapping.ts": {
+    "loadJournalLineDimensions": {
+      "reason": "accounting provider sync (system job); reads the dimensions of the journals it pushes"
+    },
+    "getUnmappedSlottedDimensionValues": {
+      "reason": "returns the distinct dimension values on Posted lines that have no provider mapping (gate settings.integrations Edit); no journal records"
+    }
+  },
+  "packages/ee/src/accounting/core/document-costing.ts": {
+    "loadBillCostingLines": {
+      "reason": "accounting and spend provider sync (system job); reads the bill's posted journal lines to push them"
+    },
+    "loadChargeCostingLines": {
+      "reason": "accounting provider sync (system job); reads the charge's posted journal lines to push them"
+    }
+  },
+  "packages/ee/src/accounting/core/memo-party.ts": {
+    "memoPartyLookupFromDatabase": {
+      "reason": "accounting provider sync (system); reads one memo journal's party"
+    },
+    "memoPartyLookupFromClient": {
+      "reason": "accounting provider sync (Inngest paths); reads one memo journal's party"
+    }
+  },
+  "packages/ee/src/accounting/core/sales-invoice-source.ts": {
+    "loadSalesInvoices": {
+      "reason": "accounting provider sync (system job); reads the invoices' posted journals to push them"
+    }
+  },
+  "packages/ee/src/accounting/providers/quickbooks-online/entities/journal-entry.ts": {
+    "QboJournalEntrySyncer.fetchLocal": {
+      "reason": "accounting provider sync (system job); reads the journal it pushes to QuickBooks Online"
+    }
+  },
+  "packages/ee/src/accounting/providers/rillet/entities/journal-entry.ts": {
+    "RilletJournalEntrySyncer.fetchLocal": {
+      "reason": "accounting provider sync (system job); reads the journal it pushes to Rillet"
+    }
+  },
+  "packages/ee/src/accounting/providers/xero/entities/journal-entry.ts": {
+    "JournalEntrySyncer.fetchLocal": {
+      "reason": "accounting provider sync (system job); reads the journal it pushes to Xero"
+    }
+  },
+  "packages/ee/src/indirect-rates/ice.server.ts": {
+    "buildIceSchedule": {
+      "reason": "the incurred cost submission CSV (gate accounting.indirectRates View); sums journal amounts by account and pool, no journal records"
+    }
+  },
+  "packages/ee/src/indirect-rates/loaders.server.ts": {
+    "loadGlCells": {
+      "reason": "indirect rates (gate accounting.indirectRates, or the period burden run); sums journal amounts by account, pool and month, no journal records"
+    },
+    "loadAbsorbedOverhead": {
+      "reason": "indirect rates period burden run; sums absorbed overhead journal amounts, no journal records"
+    }
+  }
+}

@@ -4183,6 +4183,12 @@ export const missingTimeActionValidator = z.discriminatedUnion("intent", [
   })
 ]);
 
+/** Who reminds employees of missing time; the server and the Remind button read this one gate. */
+export const missingTimeReminderGate = {
+  "projects.reports": "View",
+  "people.employees": "Edit"
+} as const;
+
 /** True for a valid `YYYY-MM-DD` date. */
 function isCalendarDate(value: string) {
   try {

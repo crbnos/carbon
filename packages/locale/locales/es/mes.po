@@ -862,6 +862,15 @@ msgstr "Conectando"
 msgid "Console Mode"
 msgstr "Modo consola"
 
+msgid "Console mode is unavailable"
+msgstr "El modo consola no está disponible"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "El modo consola no está disponible: al servidor le falta una configuración."
+
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "El modo consola necesita SUPABASE_JWT_SECRET en este servidor."
+
 msgid "Consumed"
 msgstr "Consumido"
 
@@ -920,6 +929,9 @@ msgstr "Código de país"
 
 msgid "Coverage"
 msgstr "Cobertura"
+
+msgid "Create"
+msgstr "Crear"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -3533,6 +3545,9 @@ msgstr "Estos elementos aún tienen material para recoger. Finalizar ahora marca
 msgid "This batch has no work instructions."
 msgstr "Este lote de producción no tiene instrucciones de trabajo."
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "Este navegador se convertirá en un terminal compartido. Para salir, necesitas tu PIN de consola."
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Esta información será visible para todos los usuarios, así que ten cuidado con lo que compartes."
 
@@ -3710,6 +3725,12 @@ msgstr "Hoja viajera"
 
 msgid "Try again"
 msgstr "Inténtelo de nuevo"
+
+msgid "Turn on console mode"
+msgstr "Activar modo consola"
+
+msgid "Turn on console mode?"
+msgstr "¿Activar modo consola?"
 
 msgid "Two-factor authentication"
 msgstr "Autenticación de dos factores"
@@ -3941,6 +3962,15 @@ msgstr "No tiene permiso para cambiar este registro o ya no existe."
 
 msgid "You don't have the {processName} ability"
 msgstr "No tiene la habilidad de {processName}"
+
+msgid "You need {pageList}"
+msgstr "Necesitas {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Necesitas {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Necesitas acceso a {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Ha estado fichado durante {hoursElapsed} horas. ¿Olvidó fichar salida?"

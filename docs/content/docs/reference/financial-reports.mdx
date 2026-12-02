@@ -5,7 +5,7 @@ description: "The Balance Sheet, Income Statement, and Trial Balance built from 
 
 Three reports read the posted [general ledger](/docs/reference/accounting). The **Balance Sheet** shows cumulative assets, liabilities, and equity at each selected period end. The **Income Statement** shows revenue and expense activity by period. The **Trial Balance** shows each account's beginning and ending balances plus its debits and credits for one date range. All three use the same balance engine.
 
-The reports are under Accounting and require `accounting` view permission. They are available after the company [sets up accounting](/docs/reference/accounting#setting-up-accounting). Before that, every posting writes a *Provisional* journal, and the reports count only Posted and Reversed journals.
+The reports are under Accounting and need View on **Accounting › Reporting**. The General Ledger and the account ledger drawer also need View on **Accounting › Journal Entries**, because they show journal lines: without it, a report's rows do not open the drawer, an analytics cell does not open its lines, and the Reports page does not list the General Ledger. They are available after the company [sets up accounting](/docs/reference/accounting#setting-up-accounting). Before that, every posting writes a *Provisional* journal, and the reports count only Posted and Reversed journals.
 
 ## The three statements
 
@@ -77,7 +77,7 @@ The **General Ledger** report lists every posted journal line in a date range, o
 
 ## Tax Liability
 
-The **Tax Liability** report shows what each tax authority is owed for a date range. Open it from the Reports page, or from **Accounting → Tax → Tax Liability**. It needs `accounting` view permission and opens on the current quarter to date. Filter it by dates and by authority.
+The **Tax Liability** report shows what each tax authority is owed for a date range. Open it from the Reports page, or from **Accounting → Tax → Tax Liability**. It needs View on **Accounting › Tax Liability** and opens on the current quarter to date. Filter it by dates and by authority.
 
 It reads the [tax ledger](/docs/reference/accounting#the-tax-ledger), not the account balances, and counts only Posted journals. Each row is one authority and one <Term>tax component</Term>:
 
@@ -129,5 +129,6 @@ Each column is an as-of snapshot that is cumulative through that period's end. T
 ### Preconditions to check first
 - Accounting must be set up (the company has a cutover date), or every balance is zero.
 - The report window is by **posting date**, independent of accounting-period close status; closing a period does not hide its postings from reports.
-- The signed-in user needs the `accounting` view permission to open any of the three reports.
+- The signed-in user needs View on Accounting › Reporting to open any of the three reports.
+- The General Ledger and the account ledger drawer also need View on Accounting › Journal Entries. Without it, clicking a report row does nothing, and the General Ledger is not on the Reports page.
 </AgentContext>

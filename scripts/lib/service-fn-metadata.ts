@@ -461,8 +461,9 @@ function publishChoice(
 /**
  * The API gate's view of the declared permission: the module of its pages,
  * the page when the gate names one, and every action its levels hold. A gate
- * of pages of several modules publishes module `null` and each page and level
- * as `allOf`; a keyed rule over several modules publishes module `null` alone.
+ * of several pages also publishes each page and level as `allOf` (module
+ * `null` when they are in several modules); a keyed rule over several modules
+ * publishes module `null` alone.
  * `"employee"` (any employee of the company) publishes no page. A keyed rule publishes every
  * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`.
  * `"system"` is refused.
@@ -573,6 +574,22 @@ export function leafPermission(
   const held = ACTIONS.filter((action) => actions.has(action));
   const [module] = modules;
   const [page] = pages;
+  // One gate of several pages needs every entry, in one module or several:
+  // publish each page and level, or the API is told any page of the module works.
+  if (entries.length === 1 && entries[0]!.length > 1) {
+    const order = PAGES.map((page) => page.id as string);
+    const allOf = [...entries[0]!]
+      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+      .map(([page, level]) => ({ page, level }));
+    return {
+      permission: {
+        module: modules.size === 1 && module ? module : null,
+        actions: held,
+        allOf
+      },
+      actions: held
+    };
+  }
   if (modules.size === 1 && module) {
     return {
       permission: {
@@ -582,14 +599,6 @@ export function leafPermission(
       },
       actions: held
     };
-  }
-  // One gate over pages of several modules needs every entry: publish them all.
-  if (entries.length === 1) {
-    const order = PAGES.map((page) => page.id as string);
-    const allOf = [...entries[0]!]
-      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
-      .map(([page, level]) => ({ page, level }));
-    return { permission: { module: null, actions: held, allOf }, actions: held };
   }
   return { permission: { module: null, actions: [] }, actions: held };
 }

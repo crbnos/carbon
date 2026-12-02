@@ -113,6 +113,7 @@ import {
   procedureStatus,
   productionEventValidator,
   productionOrderValidator,
+  productionQuantityEditGate,
   productionQuantityValidator,
   type RefusedPlanningOrder,
   SCHEDULED_JOB_STATUSES,
@@ -5899,13 +5900,12 @@ export const createProductionQuantity = defineServiceFn({
  * Correct a recorded production quantity.
  *
  * @remarks
- * Needs Edit on the job's quantities (Production → Jobs) and accounting
- * update, since the quantity feeds the job's costing. A scrap reason is kept
- * only on Scrap. Not published: it needs two modules' permissions.
+ * Needs Edit on the job's quantities (Production → Jobs). A scrap reason is
+ * kept only on Scrap.
  */
 export const updateProductionQuantity = defineServiceFn({
   input: productionQuantityValidator.safeExtend({ id: z.string() }),
-  permission: { "production.jobs": "Edit", "accounting.reporting": "Edit" },
+  permission: productionQuantityEditGate,
 
   async run(ctx, { id, ...quantity }) {
     const update = await service.upsertProductionQuantity(

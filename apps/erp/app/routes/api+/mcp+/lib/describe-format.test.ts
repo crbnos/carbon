@@ -81,6 +81,26 @@ describe("formatToolDescription", () => {
     expect(text).not.toContain("List operation:");
   });
 
+  test("names every page a gate of several pages needs, joined by and", () => {
+    const text = formatToolDescription(
+      {
+        ...baseTool,
+        permission: {
+          module: "accounting",
+          actions: ["view"],
+          allOf: [
+            { page: "accounting.chartOfAccounts", level: "View" },
+            { page: "accounting.journalEntries", level: "Edit" }
+          ]
+        }
+      },
+      { isList: false }
+    );
+    expect(text.split("\n")[2]).toBe(
+      "Permission: accounting.chartOfAccounts_view and accounting.journalEntries_update"
+    );
+  });
+
   test("marks paginating list operations with the default page size", () => {
     const text = formatToolDescription(baseTool, { isList: true });
     expect(text).toContain(

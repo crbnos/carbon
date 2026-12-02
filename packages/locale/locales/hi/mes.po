@@ -862,6 +862,15 @@ msgstr "जुड़ रहा है"
 msgid "Console Mode"
 msgstr "कंसोल मोड"
 
+msgid "Console mode is unavailable"
+msgstr "कंसोल मोड उपलब्ध नहीं है"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "कंसोल मोड उपलब्ध नहीं है: सर्वर में एक सेटिंग गायब है।"
+
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "इस सर्वर पर कंसोल मोड के लिए SUPABASE_JWT_SECRET चाहिए।"
+
 msgid "Consumed"
 msgstr "खपत"
 
@@ -920,6 +929,9 @@ msgstr "देश कोड"
 
 msgid "Coverage"
 msgstr "कवरेज"
+
+msgid "Create"
+msgstr "बनाएँ"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -3533,6 +3545,9 @@ msgstr "इन आइटम के पास अभी भी चुनने �
 msgid "This batch has no work instructions."
 msgstr "इस बैच के पास कोई कार्य निर्देश नहीं है।"
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "यह ब्राउज़र एक साझा टर्मिनल बन जाएगा। इससे बाहर निकलने के लिए आपका कंसोल PIN चाहिए।"
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "यह जानकारी सभी उपयोगकर्ताओं के लिए दृश्यमान होगी, इसलिए सावधान रहें कि आप क्या साझा करते हैं।"
 
@@ -3710,6 +3725,12 @@ msgstr "ट्रैवलर"
 
 msgid "Try again"
 msgstr "फिर से प्रयास करें"
+
+msgid "Turn on console mode"
+msgstr "कंसोल मोड चालू करें"
+
+msgid "Turn on console mode?"
+msgstr "कंसोल मोड चालू करें?"
 
 msgid "Two-factor authentication"
 msgstr "दो-कारक प्रमाणीकरण"
@@ -3941,6 +3962,15 @@ msgstr "आपके पास इस रिकॉर्ड को बदलन�
 
 msgid "You don't have the {processName} ability"
 msgstr "आपके पास {processName} कौशल नहीं है"
+
+msgid "You need {pageList}"
+msgstr "आपको {pageList} चाहिए"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "आपको {pageList} चाहिए: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "आपको {pageList} तक पहुँच चाहिए"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "आप {hoursElapsed} घंटों से कार्य पर हैं। क्या आप कार्य समाप्त करना भूल गए?"

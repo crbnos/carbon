@@ -93,3 +93,84 @@ test("without the Permissions plan a person moves type keeping their grants, and
   expect(changed.error).not.toBeNull();
   expect(await held()).toEqual(kept);
 });
+
+test("without the Permissions plan a person's settings can be taken away, never added or raised", async ({
+  company,
+  db
+}) => {
+  const person = `${company.companyId}-person`;
+  const role = `${company.companyId}-role`;
+  await db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values({
+        id: person,
+        email: `${person}@carbon.ms`,
+        firstName: "Grants",
+        lastName: "Test"
+      })
+      .execute();
+    await trx
+      .insertInto("employeeType")
+      .values({ id: role, name: role, companyId: company.companyId })
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values({
+        id: person,
+        companyId: company.companyId,
+        employeeTypeId: role,
+        active: true
+      })
+      .execute();
+    await trx
+      .insertInto("permission")
+      .values(
+        (["Purchasing", "Sales"] as const).map((module) => ({
+          companyId: company.companyId,
+          userId: person,
+          module,
+          level:
+            module === "Purchasing" ? ("Edit" as const) : ("View" as const),
+          createdBy: USER
+        }))
+      )
+      .execute();
+  });
+  const write = (
+    change: Parameters<typeof writeAccessGrants>[2]["change"],
+    subject: Parameters<typeof writeAccessGrants>[2]["subject"] = {
+      userId: person
+    }
+  ) =>
+    writeAccessGrants({} as never, db, {
+      companyId: company.companyId,
+      subject,
+      change,
+      actorId: USER
+    });
+  const held = () =>
+    db
+      .selectFrom("permission")
+      .select(["module", "page", "level"])
+      .where("companyId", "=", company.companyId)
+      .where("userId", "=", person)
+      .execute();
+
+  expect(
+    (await write({ remove: { module: "Sales", page: null } })).error
+  ).toBeNull();
+  const raised = await write({
+    set: [{ module: "Purchasing", page: null, level: "Full" }]
+  });
+  expect(raised.error?.code).toBe("entitlement");
+  expect(await held()).toEqual([
+    { module: "Purchasing", page: null, level: "Edit" }
+  ]);
+  expect((await write({ set: [] })).error).toBeNull();
+  expect(await held()).toEqual([]);
+  expect((await write({ set: [] }, { employeeTypeId: role })).error?.code).toBe(
+    "entitlement"
+  );
+});

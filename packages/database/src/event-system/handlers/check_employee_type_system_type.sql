@@ -18,6 +18,13 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege';
   END IF;
 
+  -- writeAccessGrants never renames the Admin role; the API may not either.
+  IF p_operation = 'UPDATE' AND p_old->>'systemType' = 'Admin'
+     AND (p_new->>'name') IS DISTINCT FROM (p_old->>'name') THEN
+    RAISE EXCEPTION 'The Admin role can only be renamed by the server'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   -- A type moved to another company stops counting for the people on it: the
   -- Admin type moved away would leave the company with no Admin.
   IF p_operation = 'UPDATE' AND (

@@ -278,22 +278,27 @@ and the UI is built for gloved hands on a tablet.
 
 ### 3.2 The gate: who is allowed to do what
 
-Server-side entry points use `requirePermissions` for authentication and authorization.
+Server-side entry points use `authorize` for authentication and authorization. Its gate names
+each page it needs and the lowest level there.
 
 ```ts
-const { client, companyId, userId } = await requirePermissions(request, {
-  create: "purchasing",
+const { client, companyId, userId, api } = await authorize(request, {
+  "purchasing.purchaseOrders": "Create",
 });
 ```
 
-Defined at `packages/auth/src/services/auth.server.ts:195`, it performs four operations:
+`authorize` is in `packages/auth/src/services/auth.server.ts`. It runs the package's internal
+`requirePermissions`, which performs four operations:
 
 1. **Identifies the caller** from a browser session cookie or the public API's rate-limited, scope-checked `carbon-key` header.
-2. **Loads their permissions.** Permissions are stored as `<module>_<action>` keys such
-   as `purchasing_create` or `sales_view`, each mapping to the list of companies where the
-   user holds it. They are fetched by a Postgres function called `get_claims` and cached
-   in Redis for an hour. They are _not_ in the JWT.
-3. **Rejects unauthorized requests.** Unauthenticated users are redirected to login; unauthorized users receive an **Access Denied** message.
+2. **Loads their permissions.** Permissions are page keys `<page>_<action>`, such as
+   `inventory.receipts_update`, built from the access levels of the user and their
+   employee type in the active company. They are fetched by a Postgres function called
+   `get_claims` and cached in Redis for an hour. They are _not_ in the JWT.
+3. **Rejects unauthorized requests.** Unauthenticated users are redirected to login. In the ERP a
+   refused page link answers 403 in place, and the message names the page and level the user
+   needs. A refused save goes back to its form with that message as a toast. The MES redirects
+   home with the same toast.
 4. **Returns a user-scoped database client**, `companyId`, and `userId`.
 
 Carbon uses **multi-tenancy** [[12]](#g12): one database serves multiple companies. Nearly every table has a

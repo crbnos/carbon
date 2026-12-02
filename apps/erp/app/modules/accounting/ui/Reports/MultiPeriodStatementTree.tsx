@@ -27,6 +27,7 @@ import {
   useTree
 } from "~/components/TreeView";
 import { useRealtime, useUrlParams } from "~/hooks";
+import type { LedgerPath } from "../../accounting.utils";
 import type { ChartPeriodSeries } from "../../types";
 import { NET_INCOME_ACCOUNT_ID } from "../../types";
 import { reportFrameClassName, useReportColumnStep } from "./ColumnStepper";
@@ -56,7 +57,7 @@ type MultiPeriodStatementTreeProps = {
   parentCurrency?: string | null;
   search: string;
   /** When provided, clicking a leaf account opens its ledger drill-down */
-  ledgerPath?: (accountId: string) => string;
+  ledgerPath?: LedgerPath;
 };
 
 function formatCurrency(value: number | null | undefined): string {

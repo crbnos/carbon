@@ -37,6 +37,17 @@ parent row: a different writer of the same row may not take the parent lock.
   `issueJobOperationMaterials` locked the operation, but the job's backflush
   takes the draw locks, so the fix reads `quantityIssued` again after
   `lockUntrackedDraws` (f92d1b24fa).
+- A count across rows: `lockActiveAdmins` (`@carbon/database/access-write`)
+  finds the company's Admin role (`companyAdminTypeId`) and locks every
+  employee on it in `employee.id` order. Then it reads which of them are
+  active. A person write that can move a type (`writeAccessGrants` with
+  `employeeType`) and a deactivation (`deactivateEmployeeAs`, `@carbon/auth`)
+  both take it unconditionally, before the person's own row, so two writers
+  that would each remove a different last Admin wait for each other. Both lock
+  in the same order, so they never deadlock. A person moved onto Admin after
+  the lock is missing from its list: the writer locks again, which cannot
+  deadlock because it already holds the other Admin rows. Proven by
+  `e2e/database/users/last-admin-concurrency.ee.test.ts`.
 - Enforced by `status-write-guarded` and `counter-write-relative` (a lock on
   the written table counts only when it comes before the write). For a status,
   the lock counts only when the status is read under it: the locked select

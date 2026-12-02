@@ -13,9 +13,9 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
   databaseReason,
   type FailureReason,
-  type FailureReasonCode,
-  reasonText
+  type FailureReasonCode
 } from "@carbon/utils/error-reason";
+import { reasonText } from "@carbon/utils/reason-text";
 import type { ErrorCategory } from "./service-fn.server";
 
 export type DatabaseRefusal = {

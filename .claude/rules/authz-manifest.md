@@ -1,6 +1,8 @@
 ---
 paths:
   - "packages/database/src/authz/**"
+  - "packages/database/src/access/registry.ts"
+  - "packages/database/src/access/pages/**"
   - "packages/database/src/event-system/**"
   - "packages/database/supabase/migrations/**"
   - "e2e/database/sql/authz-*.test.sql"
@@ -27,7 +29,7 @@ owns that table and its RLS switch, so sync and the generated migration never ru
 `ENABLE ROW LEVEL SECURITY` on it — sync fails instead if the switch is off. To add another
 external table, extend `ExternalTable` in `rules.ts` and `MANIFEST_SCHEMAS` in the check.
 
-The same machinery owns the event system's 45 functions, its 86 table handlers and the event triggers — see
+The same machinery owns the event system's 46 functions, its 86 table handlers and the event triggers — see
 [Event-system functions](#event-system-functions) below.
 
 | File | What it is |
@@ -156,6 +158,70 @@ their files first, and `registry-helpers-fresh` (`@carbon/checks`) fails when a 
 SQL that reads a `<page>_<action>` key (`get_companies_with_any_employee_permission`, the
 legacy keys of `get_claims`) joins `util.action_levels()` instead of spelling the map.
 
+## An action belongs to the page it is done on
+
+The cross-page rule decides when a policy may change for an action that writes another
+page's table. The full rule, its precedents and the shared gate constants are in
+`conventions-services.md`.
+
+1. **The action's own page gates it.** The service function's `permission` names that page.
+2. **Creating a record that belongs to another page needs that page too.** The function
+   checks it with `ctx.can`, or names both pages in its gate.
+3. **Side-effect writes owned by another page do not need that page.** Journals, the
+   inventory ledger, accounting figures and postings are written through the system
+   connection after the action's own gate passes.
+4. **Never widen `alsoWrittenBy` only to make a side-effect write pass.** A database rule
+   admits every caller of the database API, not one action. So an `alsoWrittenBy` entry
+   lets an API caller write the table with no service function in front of it.
+
+A **plain mapping fix** is not widening. If a page already holds the sibling grants on a
+table, completing the set is allowed. Examples: `supplierProcess` update by
+`purchasing.suppliers_update` (create and delete already had it), and `customerPartToItem` in
+the `readers` of `sales.customers` (the page already writes it).
+
+## Pages read on themselves only: `privateReads` and `exactReads`
+
+A page whose None must hide its records lists them in `privateReads` (`Page` in
+`packages/database/src/access/registry.ts`): the table's RLS SELECT checks that page's key, not
+the module, so the database API, the browser client and every route that reads through a
+building block are exact too. `accounting.bankAccounts` (`supplierBankAccount`,
+`customerBankAccount`), `people.timecards` (`timeCardEntry`, whose rule keeps the owner branch:
+a person reads and writes their own entries) and `people.payrollTotals` (`payrollPeriodTotal`)
+use it, as do the Settings secrets. A screen that reads these tables with another page reads
+them as the system, scoped by `companyId` and the record (the timesheet approval page reads
+the employee's clock-ins; the MES shell reads the pinned operator's open entry). Reports read
+some as the system too: the Labor Distribution export sums clocked hours and gross wages, and
+the R&D tax reports and the ICE export sum gross wages, each under its own gate.
+
+The access grid's note under a page row comes from `pageReadNote`
+(`apps/erp/app/modules/users/users.utils.ts`) and states only what RLS admits, never who
+else sees the records (a company backup holds every row; reports sum them as the system). A
+page with tables, every one `isPrivateRead`, gets "The database API reads these records only
+with this page" (Timecards adds "and each person reads their own", its `owner` branch); an
+`exactReads` page gets "The database API still reads these records with any page of the
+module". Every other page gets none: Integrations (`companyIntegration` is module-wide) and
+API Keys (`permission`) have only some private tables.
+
+`exactReads: true` keeps only service-function reads exact: RLS, `readAccessOf(table)` and
+`tableReadGate` ignore it, and the database still admits View on any page of the module. It is
+on `accounting.journalEntries` alone. So a route or function that reads journal records
+(`journal`, `journalLine`, the `journalLines` / `journalEntries` views, `journalLineDimension`,
+`journalDimensionPivotLines`) under another page's gate shows them to a person with None on
+Journal Entries. The `journal-reads-reviewed` check (`@carbon/checks`) fails every such read in
+`apps/erp/app` and `packages/ee/src` whose function has no entry in
+`ci/checks/src/conformance/authz/journal-reads.json`: gate it on Journal Entries, or add the
+entry with the reason (`knownGap: true` when it does expose records, such as the period close
+checklist, which lists Draft journal numbers to Accounting Periods View). A function that also
+writes journal records (a posting or a void) needs no entry: its reads serve the write. The
+check keys on the function that holds the read, so an entry's reason names the gate of each
+caller.
+
+`readsOnItsOwnPage(page)` (`registry.ts`) is true for a page with either flag. `widenReads`
+leaves any gate that names such a page as written, in a list or an `anyOf` too: a sibling
+entry widened to its module would open what the page's None hides. `readPages` is only the
+widening of the other pages. Covered by `e2e/database/sql/permission-foundations.test.sql`
+(RLS), `e2e/database/platform/exact-reads.test.ts` (service gates) and `registry.test.ts`.
+
 ## Shipping a change
 
 1. Migration creates the table (no policies).
@@ -178,7 +244,7 @@ or `baseline.json` by hand.
 
 `packages/database/src/event-system/functions/` holds one file per function for dispatch,
 subscriptions, the queue wake-up, the audit log, the search index, embeddings and the
-realtime broadcast triggers and the document-number pattern (45: 37 in `public`, 8 in `util`). They are loaded, synced, shipped and guarded exactly like the
+realtime broadcast triggers and the document-number pattern (46: 38 in `public`, 8 in `util`). They are loaded, synced, shipped and guarded exactly like the
 RLS helpers — `loadHelpers()` reads both directories, and a `Helper` carries its `schema`.
 
 - **File name is the function**: `dispatch_event_batch.sql` defines
@@ -307,6 +373,10 @@ The meaning equals its rule; the wording may not — production's `agentThread` 
   a missing WITH CHECK passes vacuously; test with an unfiltered UPDATE or `pg_temp.allows`.
 - Policy subqueries run under the caller's RLS: an `exists` over a table the caller cannot
   read is always false.
+- `viaParent` calls `get_company_id_from_foreign_key` once per row. A child whose own
+  `companyId` a composite key to its parent pins reads with `inCompany("companyId", …)`
+  instead, which uses the `companyId` index (`customerLocation`, `supplierLocation`). This
+  matters most where another policy reads the child, as the `address` invoice branch does.
 - `REVOKE EXECUTE` segfaults this image; `get_company_id_from_foreign_key` refuses a direct
   `/rpc/` call by checking `request.path` instead.
 - Retiring a helper is not automated. Move every caller (manifest rules via `authz

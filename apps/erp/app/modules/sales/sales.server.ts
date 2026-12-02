@@ -134,6 +134,7 @@ import {
   rentalAgreementContactRowValidator,
   rentalAgreementLineClassificationValidator,
   rentalAgreementValidator,
+  returnLineEscalateGate,
   salesOrderLineValidator,
   salesOrderShipmentValidator,
   salesOrderStatusType,
@@ -3176,7 +3177,7 @@ export const escalateReturnOrderLine = defineServiceFn({
     lineId: z.string(),
     disposition: z.enum(["Scrap", "Rework"])
   }),
-  permission: { "sales.returns": "Edit", "quality.issues": "Create" },
+  permission: returnLineEscalateGate,
 
   async run(ctx, { salesReturnOrderId: id, lineId, disposition }) {
     const client = ctx.asCaller.supabase;

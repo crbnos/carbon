@@ -28,7 +28,7 @@ import {
   urlSegments,
   writersOf
 } from "./registry";
-import { holdsGate } from "./resolve";
+import { holdsGate, type PageGate, widenReads } from "./resolve";
 
 /** The rendered policies of a table, one per line. */
 const policiesOf = (table: string) =>
@@ -515,24 +515,30 @@ describe("tables that moved module", () => {
   });
 });
 
+// A private table and its page, beside another page of the same module.
+const PRIVATE_READS = [
+  ["apiKey", "settings.apiKeys", "settings.printing"],
+  ["apiKeyRateLimit", "settings.apiKeys", "settings.printing"],
+  ["webhook", "settings.webhooks", "settings.printing"],
+  ["integrationConnection", "settings.integrations", "settings.printing"],
+  ["supplierBankAccount", "accounting.bankAccounts", "accounting.paymentTerms"],
+  ["customerBankAccount", "accounting.bankAccounts", "accounting.paymentTerms"],
+  ["timeCardEntry", "people.timecards", "people.employees"],
+  ["payrollPeriodTotal", "people.payrollTotals", "people.holidays"]
+] as const;
+
 describe("privateReads", () => {
-  it.each([
-    ["apiKey", "settings.apiKeys"],
-    ["apiKeyRateLimit", "settings.apiKeys"],
-    ["webhook", "settings.webhooks"],
-    ["integrationConnection", "settings.integrations"]
-  ])("reads %s on its own page only", (table, page) => {
-    expect(tableReadGate(table)).toEqual({ anyOf: [{ [page]: "View" }] });
-    expect(reads(table, "settings.printing")).toBe(false);
-  });
+  it.each(PRIVATE_READS)(
+    "reads %s on %s only, not with %s",
+    (table, page, sibling) => {
+      expect(tableReadGate(table)).toEqual({ anyOf: [{ [page]: "View" }] });
+      expect(reads(table, page)).toBe(true);
+      expect(reads(table, sibling)).toBe(false);
+    }
+  );
 
   it("renders the own page's key, not a module read, in the SELECT policy", () => {
-    for (const [table, page] of [
-      ["apiKey", "settings.apiKeys"],
-      ["apiKeyRateLimit", "settings.apiKeys"],
-      ["webhook", "settings.webhooks"],
-      ["integrationConnection", "settings.integrations"]
-    ] as const) {
+    for (const [table, page] of PRIVATE_READS) {
       const select =
         policiesOf(table).find((line) => line.includes("FOR SELECT")) ?? "";
       expect(viewedModules(select)).toEqual([]);
@@ -544,10 +550,38 @@ describe("privateReads", () => {
     expect(reads("companyIntegration", "settings.printing")).toBe(true);
   });
 
-  it("does not widen a View gate on a page with private tables to its module", () => {
-    expect(readPages("settings.apiKeys")).toEqual(["settings.apiKeys"]);
-    expect(readPages("settings.webhooks")).toEqual(["settings.webhooks"]);
-    expect(readPages("settings.printing")).toContain("settings.company");
+  it.each(PRIVATE_READS)(
+    "does not widen a View gate on %s's page %s to its module",
+    (_table, page) => {
+      const gate = { [page]: "View" } as PageGate;
+      expect(widenReads(gate)).toBe(gate);
+    }
+  );
+
+  it("widens a View gate on a page with no private tables", () => {
+    expect(widenReads({ "settings.printing": "View" })).toEqual({
+      anyOf: expect.arrayContaining([{ "settings.company": "View" }])
+    });
+  });
+});
+
+// A service-function read of these pages needs the page; RLS reads the module.
+describe("exactReads", () => {
+  it("does not widen a View gate on an exact page to its module", () => {
+    const gate: PageGate = { "accounting.journalEntries": "View" };
+    expect(widenReads(gate)).toBe(gate);
+  });
+
+  it("keeps a View gate on any other page widened to its module", () => {
+    expect(readPages("accounting.paymentTerms")).toContain(
+      "accounting.chartOfAccounts"
+    );
+  });
+
+  it("keeps the table read gate module-wide, as RLS reads it", () => {
+    expect(
+      tableReadGate("journal").anyOf.flatMap((entry) => Object.keys(entry))
+    ).toEqual(expect.arrayContaining(pagesOf("accounting")));
   });
 });
 

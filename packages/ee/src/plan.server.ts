@@ -4,7 +4,8 @@
 
 import {
   getCompanyPlanId,
-  isCarbonOwnedCompany
+  isCarbonOwnedCompany,
+  readCompanyPlanId
 } from "@carbon/auth/company.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
@@ -23,6 +24,7 @@ import {
   defaultUpgradeMessage,
   type GateSpec,
   isListedUserId,
+  planGateState,
   planMeetsRequirement,
   resolveRequirement
 } from "./plan";
@@ -108,16 +110,24 @@ export async function getPlan(
 
 /** Self-hosted and bypass-listed companies always pass. */
 export async function companyHasPlan(
-  client: SupabaseClient<Database>,
   companyId: string,
   spec: GateSpec
 ): Promise<boolean> {
+  return (await companyPlanState(companyId, spec)) === true;
+}
+
+/** `null` when the plan read failed: a caller that tears something down on `false` must not on a blip. */
+async function companyPlanState(
+  companyId: string,
+  spec: GateSpec
+): Promise<boolean | null> {
   if (CarbonEdition !== Edition.Cloud) return true;
   if (isBypassCompany(companyId)) return true;
 
-  const current = await getCompanyPlan(client, companyId);
+  const plan = await readCompanyPlanId(companyId);
+  const current = normalizePlanId(plan.ok ? plan.planId : null);
   if (planMeetsRequirement(current, resolveRequirement(spec))) return true;
-  return isCarbonOwnedCompany(companyId);
+  return planGateState(await isCarbonOwnedCompany(companyId), plan.ok);
 }
 
 type RequirePlanArgs = {
@@ -169,24 +179,31 @@ export async function requirePlan({
  * (a self-hosted feature toggle), which is wrong for these.
  */
 export async function companyHasFeature(
-  client: SupabaseClient<Database>,
   companyId: string,
   spec: GateSpec
 ): Promise<boolean> {
+  return (await companyFeatureState(companyId, spec)) === true;
+}
+
+/** `companyHasFeature`, but `null` when the plan could not be read. */
+export async function companyFeatureState(
+  companyId: string,
+  spec: GateSpec
+): Promise<boolean | null> {
   if (CarbonEdition === Edition.Community) return false;
-  return companyHasPlan(client, companyId, spec);
+  return companyPlanState(companyId, spec);
 }
 
 /** Throws a redirect with flash when `companyHasFeature` is false. */
 export async function requireFeature({
   request,
-  client,
+  client: _client,
   companyId,
   redirectTo,
   message,
   ...spec
 }: RequirePlanArgs): Promise<void> {
-  if (await companyHasFeature(client, companyId, spec as GateSpec)) return;
+  if (await companyHasFeature(companyId, spec as GateSpec)) return;
 
   throw redirect(
     redirectTo,

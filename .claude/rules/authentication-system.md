@@ -4,6 +4,9 @@ paths:
   - "apps/erp/app/routes/_public+/**"
   - "apps/erp/app/routes/_oauth+/**"
   - "apps/erp/app/routes/api+/mcp+/**"
+  - "apps/erp/app/components/ConsoleTerminal.tsx"
+  - "apps/mes/app/components/ConsoleModeUnavailable.tsx"
+  - "apps/mes/app/services/console-toggle.ts"
 ---
 
 # Authentication System
@@ -16,7 +19,8 @@ package is the single source of truth; ERP and MES consume it.
 
 Export subpaths (`package.json`): `.` (`index.ts`), `./auth.server`, `./session.server`,
 `./company.server`, `./users.server`, `./passkey.server`, `./verification.server`,
-`./middleware/flash.{server,client}`. User query helpers split across
+`./middleware/flash.{server,client}`. The employee deactivation runs in one Kysely
+transaction on the handle its caller passes (below). User query helpers split across
 `services/users.ts` (client-safe: `getClaims`, `getCompaniesForUser`,
 `readClaimsFresh`) and `services/users.server.ts`
 (server-only: `getUserClaims`, `clearClaims`, deactivate flows, and the claims cache key
@@ -288,8 +292,8 @@ why there is no `form-action`: `.ai/plans/2026-09-28-csp-csrf.md`.
   cookie, and a write without it turned the session into one that ends when the
   browser closes.
 - **Cookie names are per deployment.** `authCookieName` (`utils/cookie.ts`) appends
-  `AUTH_COOKIE_SUFFIX` to `carbon`, `companyId`, `carbon-push` and
-  `carbon-oauth-state`. US and EU production both set `DOMAIN` to `carbon.ms`, so
+  `AUTH_COOKIE_SUFFIX` to `carbon`, `companyId`, `carbon-push`,
+  `carbon-console-device` and `carbon-oauth-state`. US and EU production both set `DOMAIN` to `carbon.ms`, so
   with one name each region overwrote the other's cookie and failed its signature
   (EU has its own `SESSION_SECRET`), signing users out. EU sets the suffix (`eu`) on
   its ERP and MES; unset keeps the plain names. Changing `DOMAIN` instead is not a
@@ -317,12 +321,44 @@ why there is no `form-action`: `.ai/plans/2026-09-28-csp-csrf.md`.
   importing `session.server` builds no Supabase client (the session tests mock
   `config/env` without the Supabase keys).
   `updateCompanySession` / `updateSessionConsole` switch active company / console mode.
+- **Console mode belongs to the browser** (`carbon-console-device`, `session.server.ts`).
+  The cookie is signed with `SESSION_SECRET`, on `DOMAIN` like `carbon` (the ERP and MES
+  share it only when `DOMAIN` is set), `httpOnly`, for 1 year; its value is the company the browser is a terminal for.
+  `setAuthSession`, which every path that mints a session calls (the `login`, `callback`
+  (magic link, Google, Azure, SSO), `verify`, `unlock` and `refresh-session` routes, the
+  passkey verify routes and `completeMfaChallenge`), sets `authSession.console` when the
+  cookie names the new session's company, and `updateCompanySession` does the same on a
+  switch into it. Neither reads the database: the MES middleware checks console mode is
+  still on. So no sign-out escapes console mode: a Sign Out button, an expired session or
+  a refresh failure ends the session, and the next sign-in starts in console mode with
+  nobody pinned in. `clearAuthCookies` and `destroyAuthSession` leave the cookie alone.
+  Only two places clear it (`clearConsoleDevice`): `x+/console.toggle.tsx` when the station
+  leaves console mode, and `apps/mes/app/middleware/user.ts` when the company has console
+  mode off (`isConsoleModeEnabledForCompany` is `false`: the flag is off, or the plan lacks
+  the feature). There the middleware signs the terminal out (`destroyAuthSession`) and clears
+  the device and pin cookies, so the browser lands on the sign-in page and nobody inherits
+  the station session. `null` (the settings or the plan read failed) keeps the console
+  session. `console.toggle` sets the cookie (`setConsoleDevice`) when console mode turns on,
+  and the MES middleware sets it again on a console page read (never a write) while console
+  mode is on, but only when `consoleDeviceNeedsRenewal` says so: the cookie is missing,
+  names another company, or was issued more than 30 days ago (its value holds the company
+  and `issuedAt`; a cookie from before holds the company alone and is renewed once). That
+  binds terminals that entered before the cookie existed and keeps a working terminal
+  inside its year. Renewing on every read let a read in flight while the station left
+  console mode write the cookie back after the leave cleared it. One browser is one company's terminal: entering
+  refuses while the cookie names another company, and leaving needs a console session, so
+  no other company's session can clear the cookie.
+  The cookie binds a browser, not an account: another browser or a private window signs
+  the station account in outside console mode.
 - **Console pin-in** (`@carbon/auth/console-pin.server`): which operator is pinned in
   at a console terminal lives in the `console-pin-<companyId>` cookie, SIGNED with
   `SESSION_SECRET` and bound to the company and the terminal's session user
   (`setConsolePinIn` / `clearConsolePinIn`). `resolveConsolePinIn` re-validates it on
-  every request — the operator must still be an active employee of the company and
-  `companySettings.consoleEnabled` still on — and is memoized per read request. PINs
+  every request — the operator must still be an active employee of the company, with a
+  `userToCompany` row of role `employee`, and `companySettings.consoleEnabled` still on
+  (`pinInStands`) — and is memoized per read request. A pin-in that fails reads as
+  nobody pinned in, so the PIN screen comes back. `console.toggle` clears the pin cookie
+  both when console mode turns on and when it turns off. PINs
   are bcrypt hashes in `employeePin` (no API-role access; `set_employee_pin` /
   `verify_employee_pin` over the server's Kysely connection, via
   `@carbon/ee/console.server`). A pinned person passes gates with their own claims,
@@ -335,6 +371,17 @@ why there is no `form-action`: `.ai/plans/2026-09-28-csp-csrf.md`.
   verifying (refunding both on a non-guess), so a parallel burst cannot outrun the
   limits. `companySettings.consoleEnabled` is server-only: a trigger refuses API-role
   writes, and it only moves through `updateConsoleSetting` (`requireEntitlement`).
+- **Console mode needs `SUPABASE_JWT_SECRET`.** The operator's client is signed with it.
+  `updateConsoleSetting` refuses `consoleEnabled: true` without it
+  (`CONSOLE_MODE_NEEDS_SECRET`, `@carbon/ee/console.server`), and so does the MES
+  `x+/console.toggle.tsx`. A terminal already in console mode shows the blocking
+  `ConsoleModeUnavailable` screen in the MES shell (`isConsoleModeAvailable`).
+- **The ERP on a console terminal.** The ERP shell loader (`apps/erp/app/routes/x+/_layout.tsx`)
+  does not redirect a console session to the MES. When `authSession.console` is the active
+  company (the test `requirePermissions` makes), it returns `{ consoleTerminal: true }`
+  and renders `ConsoleTerminal` (`apps/erp/app/components/ConsoleTerminal.tsx`): "This
+  browser is a console terminal", with Open the MES and Sign out. Signing out there opens
+  nothing: the device cookie brings the next sign-in back to console mode.
 
 ## MFA / TOTP (`mfa.server.ts`)
 
@@ -453,9 +500,12 @@ calls `registerApi`). Two paths:
      deployed app version predates page permissions (PR #1958; the TRANSITIONAL comment in
      `packages/database/src/authz/helpers/get_claims.sql`). Cached in a **Redis**
      hash (`@carbon/kv`) at `getPermissionCacheKey(userId)` =
-     `permissions:<REGISTRY_HASH>:<userId>`, one field per company, so
+     `permissions:<REGISTRY_HASH>:<CLAIMS_CACHE_EPOCH>:<userId>`, one field per company, so
      `clearClaims([userId])` (`@carbon/auth/users.server`) clears every company. On a miss it
      reads `get_claims` (`getCarbonServiceRole`) and writes the field.
+     `CLAIMS_CACHE_EPOCH` (`users.server.ts`) is a date string. Bump it when a migration
+     changes grants: a migration cannot reach Redis, so a new epoch makes every user
+     rebuild their claims once on the next request.
    - `getUserClaims` is additionally memoized **per read request** via
      `oncePerRead` (`@carbon/logger/context.server`), so the several loaders a
      page matches share one Redis GET. Read-gated on purpose: an action and its
@@ -468,15 +518,65 @@ calls `registerApi`). Two paths:
      the highest action of its level, `<page>_<action>` (`inventory.receipts_update` for
      Edit). Two entries need both; a list of gates (`anyOf(pages, level)`) passes on any one,
      for a route several pages share (an item, a memo, a run).
-   - On failure: if `role === null` destroy session → `/`; else flash "Access Denied"
-     → authenticated root.
+   - On failure: if `role === null` destroy session → `/`. Otherwise the refusal carries a
+     `needsAccess` reason (`routeRefusalReason`, `services/session-access.ts`, through `gateReason` in `@carbon/utils`) that names
+     the pages the gate needs and the caller lacks. `refusalOutcome` picks the answer:
+     1. A GET or HEAD, in an app that called `registerLoaderRefusal("in-place")` at
+        start (the ERP, in `apps/erp/app/modules/carbon.server.ts`): throw a plain-text
+        `Response` with status 403 whose body is `reasonText(reason)`. The URL stays. The
+        ERP shell's `ErrorBoundary` (`apps/erp/app/routes/x+/_layout.tsx`) renders it in
+        place with `RouteErrorBoundary`, and a resource route (a `file+` PDF link opened
+        in a new tab) shows the same sentence instead of JSON.
+     2. A POST where `staysOnForm(request)` is true (the Referer path equals the
+        action's path): redirect back to the Referer with an "Access Denied" flash that
+        carries the reason, so the form stays on screen. It cannot return `{ formError }`
+        as `respond` does for a service-function refusal: `authorize` throws, and an
+        action that throws anything but a redirect is replaced by the error boundary.
+     3. Otherwise (MES loaders, a button that posts to an action-only route): redirect to
+        the authenticated root with the same flash.
+     The flash passes `{ reason }` to `error()`, never the user's claims. The terminal's
+     own account refused on `{}` keeps the plain `forbidden` reason: no page would help.
+     `staysOnForm` lives in `services/session-access.ts` and `./auth.server` re-exports
+     it; `respond` (`@carbon/api/carbon.server`) imports it from there.
    - Returns `{ client, companyId, companyGroupId, email, userId, sessionUserId,
-     consoleMode, caller, permissions, role }`. The `bypassRls: true` option + employee role returns a service-role client;
-     otherwise a Bearer-authed `getCarbon(accessToken)` client (RLS enforced).
+     consoleMode, caller, permissions, role }`. The `bypassRls: true` option + employee role returns a service-role client.
+     In console mode with an operator pinned in, `client` is the operator's own RLS client,
+     `getUserScopedClient(operatorId)`, memoized per request under
+     `carbon:operator:<operatorId>`. So the operator's reads, writes and caller-mode
+     postings are theirs. Otherwise it is a Bearer-authed `getCarbon(accessToken)` client
+     (RLS enforced).
    - `consoleMode` is `authSession.console === companyId`. In console mode `userId`
-     is the pinned operator from `resolveConsolePinIn` (falling back to the session
-     user when nobody valid is pinned in); `sessionUserId` is always the account the
-     terminal is signed in with, kept for audit.
+     is the pinned operator from `resolveConsolePinIn`; `sessionUserId` is always the
+     account the terminal is signed in with, kept for audit. Without
+     `SUPABASE_JWT_SECRET` nobody reads as pinned in, because no operator token can be
+     signed.
+   - **Nobody pinned in.** In console mode with nobody pinned in, `requirePermissions`
+     refuses with a 403 (`forbidden`, never a sign-out) unless the route passes the
+     `consoleUnpinned: true` option (`unpinnedRefusal`). The MES routes that opt in keep
+     the terminal itself running and write no business data: `middleware/user.ts`,
+     `api+/session.heartbeat.ts`, `x+/console.pin-in.tsx`, `x+/console.pin-out.tsx`
+     and `x+/location.tsx`, plus the three `display+` board loaders and
+     `api+/system-status.ts` (a read, so an idle terminal shows an announcement).
+   - **Leaving console mode** (`x+/console.toggle.tsx`) needs the pinned operator to be the
+     terminal's own account (`userId === sessionUserId`) and to hold Settings › People at
+     Edit; entering needs that page on the session user. Leaving hands the browser to that
+     account, so another operator who holds the page is refused with a 403, and nobody
+     pinned in gets the PIN pad. The rule is `consoleToggleRefusal`
+     (`apps/mes/app/services/console-toggle.ts`), which also holds the gate
+     (`consoleToggleGate`). The route passes it `consoleToggleActor(caller)`, and the
+     shell's `canToggleConsoleMode` passes the middleware's `userContext` as is, so
+     neither picks the acting user. Entering also needs a console PIN on the session user
+     (`verifyEmployeePin` without a `pin`, `@carbon/ee/console.server`), else a 403: the
+     terminal could never be left. `consoleToggleRefusal` takes that answer
+     (`{ leaving: false, stationHasPin }`), so the shell hides the switch too. Sign Out buttons do not escape: the device cookie
+     (Sessions, above) puts the next sign-in back in console mode. A station account that
+     cannot pin in is freed from the ERP by setting its PIN; turning console mode off for
+     the company signs every terminal out. Proven by
+     `e2e/database/mes/console-toggle.test.ts` (the real action and middleware).
+     The 403 body carries `refusal: "consoleUnpinned"` (`consoleUnpinnedBody`,
+     `utils/console-unpinned.ts`). The MES shell's `ErrorBoundary` detects it with
+     `isConsoleUnpinnedRefusal` and renders the shell with the PIN pad over an empty
+     page; any other error there keeps `RootErrorBoundary`. Page loaders stay refused.
    - The pinned operator decides access: `sessionAccess` (`services/session-access.ts`)
      checks the gate against the operator's claims, and `permissions` / `role` are the
      operator's, so every gate built from `authorize` (service functions, MES checks
@@ -485,11 +585,34 @@ calls `registerApi`). Two paths:
      re-read claims after `authorize` (`getUserClaims(userId, …)`): use its
      `permissions`. Entering console mode (`x+/console.toggle`) runs outside console
      mode, so the session user's grants decide it.
+   - **No API keys in the MES.** `userMiddleware` (`apps/mes/app/middleware/user.ts`)
+     refuses an API key (`caller === "apiKey"`) with a 403 on every `x+` and `display+`
+     route, and `erpPosting` refuses an API key's client: the signed call to the ERP
+     cannot carry the key, so its postings would run as the system. MES `api+` routes
+     outside the middleware still admit a key and write through its RLS client.
+   - **Known gap: browser-side writes.** A few MES components write from the browser
+     with the terminal's own Supabase client, not the operator's: the operation notes
+     insert (`Chat.tsx`, `jobOperationNote`) and the storage uploads of a File or
+     Inspection step (`Step.tsx`, `BatchRecordModal.tsx`) and of a suggestion image
+     (`Suggestion.tsx`). The database checks them against the terminal account. Their
+     rules admit any employee of the company (`jobOperationNote` is `create:
+     "employee"` in the authz manifest; the uploads go to the company's own bucket), so
+     the result is the same as for the operator; a note still names the operator in
+     `createdBy`, which the browser sets. Moving them to server actions on the operator's
+     client closes the gap.
 
 Claims cache must be invalidated when permissions change. Grant writes go through
 `writeAccessGrants` (`@carbon/ee/permissions.server`), which clears it; the deactivation
-flows (`users.server.ts`, one `deactivateAs(role, …)` behind `deactivateCustomer` /
-`deactivateEmployee` / `deactivateSupplier` / `deactivateUser`) clear it themselves; a
+flows (`users.server.ts`: `deactivateAs(role, …)` behind `deactivateCustomer` /
+`deactivateSupplier`, `deactivateEmployeeAs(db, …)` behind `deactivateEmployee`, and
+`deactivateUser`, which picks one by role) clear it themselves. The employee branch
+(`deactivateEmployeeAs`) runs its writes in one Kysely transaction on the `db` its caller
+passes (`ctx.asSystem.pg` in a service function, `getJobDatabaseClient()` in the
+`user-admin` job; joined through `withTransaction` when it is already one). It calls
+`lockActiveAdmins` (`@carbon/database/access-write`) first and refuses to deactivate the
+last active Admin with `lastAdminRefusal` (`@carbon/database/access-write`), returned as
+`refused: true` on its `DeactivationResult`: the ERP maps it to `forbidden`, the
+`user-admin` job reports it skipped, and nothing logs it as an error; a
 membership change elsewhere (invite accept, SSO provisioning) calls `clearClaims([userId])`.
 A company switch or a new company clears nothing: one field per company, so neither leaves
 a field stale.
@@ -608,8 +731,8 @@ ERP exposes an OAuth 2.0 AS for use as a remote Claude/MCP connector. Routes und
   and the system exempt, lowering always allowed — one transaction over
   `replaceGrants` / `removeGrant` from `@carbon/database/access-write`, cache
   clearing and the audit event). Deactivation (`@carbon/auth` `users.server.ts`)
-  still deletes a person's rows by itself, with the service role. RLS has a SELECT
-  policy only, so an API role cannot write a grant; the `check_employee_type_change`
+  still deletes a person's rows by itself, over the caller's Kysely handle. RLS has a
+  SELECT policy only, so an API role cannot write a grant; the `check_employee_type_change`
   interceptor likewise refuses an API-role change to `employee.employeeTypeId`.
 - `userToCompany` — junction, PK `(userId, companyId)`, `role` enum
   `'employee' | 'supplier' | 'customer'`.
@@ -642,7 +765,8 @@ ERP exposes an OAuth 2.0 AS for use as a remote Claude/MCP connector. Routes und
 ## Gotchas
 
 - `getUserClaims` swallows Redis errors and falls back to the DB; a stale cache is the
-  usual cause of "Access Denied" after a permission change — invalidate the cache key.
+  usual cause of a refusal after a permission change — call `clearClaims`, or bump
+  `CLAIMS_CACHE_EPOCH` when a migration changed grants.
 - `verifyAuthSession` (the `requireAuthSession(request, { verify: true })` path) caches
   only its **positive** verdict in Redis for 60s, keyed by a SHA-256 of the access
   token. Negatives are never cached — `getAuthAccountByAccessToken` also returns null

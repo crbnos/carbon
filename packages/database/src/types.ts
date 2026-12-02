@@ -18813,10 +18813,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey"
-            columns: ["employeeTypeId"]
+            columns: ["employeeTypeId", "companyId"]
             isOneToOne: false
             referencedRelation: "employeeType"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "companyId"]
           }
         ]
       }
@@ -93529,10 +93529,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey"
-            columns: ["employeeTypeId"]
+            columns: ["employeeTypeId", "companyId"]
             isOneToOne: false
             referencedRelation: "employeeType"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "companyId"]
           }
         ]
       }
@@ -113612,6 +113612,25 @@ export type Database = {
           p_company_id: string
           p_entity_types: string[]
           p_limit?: number
+          p_query: string
+        }
+        Returns: {
+          description: string
+          entityId: string
+          entityType: string
+          id: number
+          link: string
+          metadata: Json
+          tags: string[]
+          title: string
+        }[]
+      }
+      search_company_index_scoped: {
+        Args: {
+          p_company_id: string
+          p_entity_types: string[]
+          p_limit: number
+          p_link_patterns: string[]
           p_query: string
         }
         Returns: {

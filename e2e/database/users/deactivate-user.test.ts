@@ -302,7 +302,13 @@ for (const role of ["employee", "customer", "supplier"] as const) {
       portalKeys: ["sales_view", "sales_update"]
     });
 
-    const result = await deactivateUser(client, id, company.companyId, USER);
+    const result = await deactivateUser(
+      client,
+      company.db,
+      id,
+      company.companyId,
+      USER
+    );
 
     expect(result.success).toBe(true);
     expect(await held(company, id)).toEqual(TAKEN[role]);
@@ -323,10 +329,19 @@ for (const role of ["employee", "customer", "supplier"] as const) {
 
 // The create*Account rollbacks call these directly, not `deactivateUser`.
 for (const [role, deactivate] of [
-  ["employee", deactivateEmployee],
-  ["customer", deactivateCustomer],
-  ["supplier", deactivateSupplier]
-] as const) {
+  // An employee's deactivation runs in the caller's Kysely transaction.
+  ["employee", (_client, db, ...args) => deactivateEmployee(db, ...args)],
+  ["customer", (client, _db, ...args) => deactivateCustomer(client, ...args)],
+  ["supplier", (client, _db, ...args) => deactivateSupplier(client, ...args)]
+] as const satisfies readonly (readonly [
+  Role,
+  (
+    client: Parameters<typeof deactivateCustomer>[0],
+    db: Parameters<typeof deactivateEmployee>[0],
+    userId: string,
+    companyId: string
+  ) => ReturnType<typeof deactivateCustomer>
+])[]) {
   test(`rolling back a ${role} account takes their access and leaves their invite open`, async ({
     client,
     companies,
@@ -334,7 +349,7 @@ for (const [role, deactivate] of [
     otherCompany
   }) => {
     const id = await member(companies, role);
-    const result = await deactivate(client, id, company.companyId);
+    const result = await deactivate(client, company.db, id, company.companyId);
     expect(result.success).toBe(true);
     expect(await held(company, id)).toEqual({
       ...TAKEN[role],
@@ -367,7 +382,7 @@ test("an invite already revoked keeps the moment it was revoked", async ({
     .where("companyId", "=", company.companyId)
     .execute();
   const before = await invite();
-  await deactivateUser(client, id, company.companyId, USER);
+  await deactivateUser(client, company.db, id, company.companyId, USER);
   expect(await invite()).toEqual(before);
 });
 
@@ -388,7 +403,13 @@ test("a person who never joined is deactivated by their own company's invite onl
       .execute()
   );
 
-  const result = await deactivateUser(client, id, company.companyId, USER);
+  const result = await deactivateUser(
+    client,
+    company.db,
+    id,
+    company.companyId,
+    USER
+  );
 
   // Another company's invite says nothing about ours.
   expect(result).toEqual({
@@ -413,7 +434,13 @@ test("a person of two companies with no invite is deactivated in the one that as
     .where("email", "=", `${id}@example.com`)
     .execute();
 
-  const result = await deactivateUser(client, id, company.companyId, USER);
+  const result = await deactivateUser(
+    client,
+    company.db,
+    id,
+    company.companyId,
+    USER
+  );
 
   expect(result.success).toBe(true);
   expect((await held(company, id)).membership).toEqual([]);

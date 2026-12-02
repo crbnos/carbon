@@ -52,6 +52,12 @@ fails on any violation the committed baseline does not list.
   `authz/route-maps-to-page.ts`, `LIST_TABLES` in
   `ui/list-select-covers-columns.ts`). A message that says to edit a list
   names the file; `src/checks.test.ts` fails a named path that does not exist.
+  One exception: `journal-reads-reviewed` reads its reviewed list from
+  `src/conformance/authz/journal-reads.json` (file → function → `reason`,
+  `knownGap`), because every new reader of journal records adds an entry there
+  and reviewers read the reasons as data. A function that also writes journal
+  records (a posting) needs no entry. It fails an entry whose function no
+  longer reads journal records, or that writes them.
 - **Keep a check self-contained.** The gate runs the checks on worker threads,
   each taking the next check when it finishes one, so two checks may run in
   different threads in any order. A check shares nothing with another check but

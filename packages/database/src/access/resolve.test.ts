@@ -393,6 +393,28 @@ describe("widenReads", () => {
     // Shipments are also read from a sales order.
     expect(ids).toContain("sales.salesOrders");
   });
+
+  it.each([
+    // Timecards reads its table privately (`privateReads`).
+    ["people.employees", "people.timecards", "people.holidays"],
+    // Journal Entries is exact in service reads only (`exactReads`).
+    [
+      "accounting.paymentTerms",
+      "accounting.journalEntries",
+      "accounting.chartOfAccounts"
+    ]
+  ] as const)(
+    "leaves a gate that names %s and the exact page %s exact, whole",
+    (other, exact, sibling) => {
+      // Widening the other entry would open the exact page's records to any page of its module.
+      const gate = { anyOf: [{ [other]: "View" }, { [exact]: "View" }] };
+      const view = { view: ["c1"], create: [], update: [], delete: [] };
+      expect(widenReads(gate)).toBe(gate);
+      expect(holdsGate({ [sibling]: view }, widenReads(gate), "c1")).toBe(
+        false
+      );
+    }
+  );
 });
 
 describe("landingOf", () => {

@@ -711,9 +711,13 @@ entry's earliest live row with hours, never a 0-hour dilution adjustment, so its
 Materials item is the one reversed. An original with no posting row (Statistical)
 reverses nothing. A correction's replacement on the original's labor category rebooks
 at the original's undiluted booked rate (`bookedRate`), not today's rate for the date.
-`post-project-expense` reverses to its original's debit account and flag the same way. The MES calls it through `erpPosting` with system scope,
-because it requires `projects_update` and an operator does not hold it; the routes check
-ownership first. The ERP calls it through `postTimesheetEntries` (`projects.service.ts`,
+`post-project-expense` reverses to its original's debit account and flag the same way. The MES
+saves and submits a person's time as that person (`save-timesheet-entry`, `submit-timesheet-week`
+through `erpPosting` with the operator's client). Those two postings check `ownTimeRule`
+(`@carbon/api/postings`): the caller's own time needs company membership, as My Time does;
+another employee's time, or an API key, needs Projects at Edit. The MES posts the submitted
+entries' cost (`post-timesheet`) as the system, as a side effect of the submit, as the ERP's
+`submitTimesheetWeek` does. The ERP calls it through `postTimesheetEntries` (`projects.service.ts`,
 `invokePosting`) after the calling operation's own permission check.
 
 RLS: an employee may insert and update only their own Draft rows. Save and submit

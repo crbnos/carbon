@@ -7,6 +7,7 @@ import { accountFkClassified } from "./conformance/accounting/account-fk-classif
 import { accountFkRestrict } from "./conformance/accounting/account-fk-restrict";
 import { journalStatusFilter } from "./conformance/accounting/journal-status-filter";
 import { edgeFunctionAuthorizesCaller } from "./conformance/authz/edge-function-authorizes-caller";
+import { journalReadsReviewed } from "./conformance/authz/journal-reads-reviewed";
 import { movedTablesCovered } from "./conformance/authz/moved-tables-covered";
 import { noAuthzDdlInMigrations } from "./conformance/authz/no-authz-ddl-in-migrations";
 import { noLegacyRls } from "./conformance/authz/no-legacy-rls";
@@ -88,6 +89,7 @@ export const CHECKS: Check[] = [
   movedTablesCovered,
   routeMapsToPage,
   routeGateNamesPage,
+  journalReadsReviewed,
   noInlineUniqueViolation,
   noRawOrSearch,
   noPostgresChanges,

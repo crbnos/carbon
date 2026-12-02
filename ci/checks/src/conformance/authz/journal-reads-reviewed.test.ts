@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import { journalReadsReviewed } from "./journal-reads-reviewed";
+
+const SERVICE = "apps/erp/app/modules/sales/sales.service.ts";
+const LIST = "ci/checks/src/conformance/authz/journal-reads.json";
+
+const find = (
+  contents: string,
+  reviewed: Record<
+    string,
+    Record<string, { reason: string; knownGap?: boolean }>
+  > = {},
+  file = SERVICE
+) => journalReadsReviewed.find({ files: [{ file, contents }], reviewed });
+
+// A building block shaped as the app writes one: it reads journal lines with
+// the caller's client, and a service function gated on a Sales page calls it.
+const unlisted = `export async function getOrderJournalLines(client, companyId, orderId) {
+  return client
+    .from("journalLines")
+    .select("id, accountId, amount")
+    .eq("companyId", companyId)
+    .eq("documentId", orderId);
+}
+`;
+
+describe("journal-reads-reviewed", () => {
+  it("journal-reads-reviewed flags an unlisted reader of journal records", () => {
+    const [violation, ...rest] = find(unlisted);
+    expect(rest).toEqual([]);
+    expect(violation).toMatchObject({
+      file: SERVICE,
+      line: 3,
+      snippet: 'getOrderJournalLines: from("journalLines")'
+    });
+    expect(violation?.message).toContain("accounting.journalEntries");
+    expect(violation?.message).toContain(LIST);
+  });
+
+  it("passes the same reader once it has a reviewed entry", () => {
+    expect(
+      find(unlisted, {
+        [SERVICE]: {
+          getOrderJournalLines: { reason: "gated on Journal Entries View" }
+        }
+      })
+    ).toEqual([]);
+  });
+
+  it("flags a listed function that reads no journal records any more", () => {
+    const violations = find(
+      `export async function getOrder(client, id) {\n  return client.from("salesOrder").select("*").eq("id", id);\n}\n`,
+      { [SERVICE]: { getOrder: { reason: "old" } } }
+    );
+    expect(violations).toMatchObject([
+      { file: LIST, snippet: `${SERVICE}: getOrder` }
+    ]);
+  });
+
+  it.each([
+    ["an embed", `client.from("payment").select("id, journalLine(amount)")`],
+    [
+      "an embed through a foreign key",
+      `client.from("depreciationRunLine").select("id, journal:journalId(postingDate)")`
+    ],
+    ["the pivot RPC", `client.rpc("journalDimensionPivotLines", {})`],
+    [
+      "a Kysely read",
+      `db.selectFrom("journalLine as jl").selectAll().execute()`
+    ],
+    [
+      "a Kysely join",
+      `db.selectFrom("taxLedger").innerJoin("journal", (j) => j).selectAll().execute()`
+    ],
+    [
+      "a paging helper",
+      `fetchAllFromTable(client, "journal", "id, sourceType", (q) => q)`
+    ],
+    ["raw SQL", 'sql`SELECT jl."amount" FROM "journalLine" jl`.execute(db)']
+  ])("reads %s", (_name, read) => {
+    expect(
+      find(
+        `export async function reader(client, db, id) {\n  return ${read};\n}\n`
+      )
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "an insert",
+      `client.from("journalLine").insert([{ amount: 1 }]).select("id")`
+    ],
+    [
+      "an update",
+      `client.from("journal").update({ status: "Posted" }).eq("id", id)`
+    ],
+    [
+      "a count",
+      `(client.from("journal") as any).select("id", { count: "exact", head: true })`
+    ],
+    ["a Kysely write", `db.insertInto("journalLine").values([]).execute()`],
+    [
+      "a Kysely update that joins",
+      `db.updateTable("journal").from("journalLine").set({ status: "Posted" }).execute()`
+    ],
+    ["a balance RPC", `client.rpc("accountTreeBalancesByCompany", {})`],
+    ["a realtime subscription", `useRealtime("journal")`],
+    [
+      "an UPDATE in raw SQL",
+      'sql`UPDATE "journal" SET "status" = 1 FROM "journalLine"`'
+    ]
+  ])("ignores %s", (_name, call) => {
+    expect(
+      find(
+        `export async function writer(client, db, id) {\n  return ${call};\n}\n`
+      )
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["a Kysely insert", `await db.insertInto("journal").values({}).execute();`],
+    [
+      "a supabase update",
+      `await client.from("journalLine").update({ amount: 0 }).eq("id", id);`
+    ],
+    [
+      "a raw SQL delete",
+      'await sql`DELETE FROM "journalLineDimension"`.execute(db);'
+    ],
+    [
+      "a write that selects rows back",
+      `await client.from("journal").update({ description: "x" }).eq("id", id).select("*");`
+    ]
+  ])(
+    "needs no entry for a posting that also writes journals: %s",
+    (_name, write) => {
+      // A void reads the journal it reverses; the posting's own gate covers it.
+      const posting = `export async function voidDocument(client, db, id) {\n  const lines = await db.selectFrom("journalLine").selectAll().execute();\n  ${write}\n  return lines;\n}\n`;
+      expect(find(posting)).toEqual([]);
+    }
+  );
+
+  it("flags a listed posting, which needs no entry", () => {
+    const posting = `export async function voidDocument(db) {\n  await db.selectFrom("journal").selectAll().execute();\n  return db.insertInto("journal").values({}).execute();\n}\n`;
+    expect(
+      find(posting, { [SERVICE]: { voidDocument: { reason: "a posting" } } })
+    ).toMatchObject([{ file: LIST, snippet: `${SERVICE}: voidDocument` }]);
+  });
+
+  it("keeps a reader whose sibling function writes journals", () => {
+    const file = `export async function reader(db) {\n  return db.selectFrom("journal").selectAll().execute();\n}\nexport async function writer(db) {\n  return db.insertInto("journal").values({}).execute();\n}\n`;
+    expect(find(file).map((v) => v.snippet)).toEqual([
+      'reader: selectFrom("journal")'
+    ]);
+  });
+
+  it("keys a class method by Class.method and a route by its export", () => {
+    const syncer = `export class JournalSyncer {\n  async fetchLocal(db) {\n    return db.selectFrom("journal").selectAll().execute();\n  }\n}\n`;
+    expect(find(syncer).map((v) => v.snippet)).toEqual([
+      'JournalSyncer.fetchLocal: selectFrom("journal")'
+    ]);
+    const route = `export async function loader({ request }) {\n  const { client } = await authorize(request, { "invoicing.charges": "View" });\n  return client.from("journal").select("id, journalEntryId");\n}\n`;
+    expect(
+      find(route, {}, "apps/erp/app/routes/x+/invoicing+/charges.$id.tsx").map(
+        (v) => v.snippet
+      )
+    ).toEqual(['loader: from("journal")']);
+  });
+
+  it("reports one violation per function and skips files outside the ERP and ee", () => {
+    const twice = `export async function reader(client) {\n  await client.from("journal").select("*");\n  return client.from("journalLine").select("*");\n}\n`;
+    expect(find(twice)).toHaveLength(1);
+    expect(find(twice, {}, "packages/jobs/src/inngest/reader.ts")).toEqual([]);
+  });
+});

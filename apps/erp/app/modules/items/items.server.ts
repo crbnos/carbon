@@ -64,6 +64,7 @@ import {
 import {
   applyStorageAndShelfLifeRefines,
   changeNoticeChangeTypes,
+  itemCreateGate,
   changeNoticeNotifyStages,
   changeNoticeStatusValidator,
   changeNoticeValidator,
@@ -6893,6 +6894,11 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
   }),
   permission: { "parts.changeNotices": "Create" },
   async run(ctx, input) {
+    // A New Part creates an item, so it needs Create on that type's page too.
+    if (input.newPart) {
+      const refused = ctx.refusal(itemCreateGate(input.newPart.itemType));
+      if (refused) return refused;
+    }
     const locked = await service.requireChangeNoticeEditable(
       ctx.asCaller.supabase,
       {

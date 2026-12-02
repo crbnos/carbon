@@ -8,7 +8,11 @@
 // passes its router in, so this package never imports app code.
 
 import { error, success } from "@carbon/auth";
-import { type CallerAuth, registerApi } from "@carbon/auth/auth.server";
+import {
+  type CallerAuth,
+  registerApi,
+  staysOnForm
+} from "@carbon/auth/auth.server";
 import { flash, flashData } from "@carbon/auth/session.server";
 import type { FailureReason } from "@carbon/utils/error-reason";
 import type { FormError } from "@carbon/utils/form-error";
@@ -20,7 +24,6 @@ import {
   type ServiceFn,
   toResult
 } from "./service-fn.server";
-import { staysOnForm } from "./stay-on-form";
 
 export { dataOrThrow } from "./service-fn.server";
 

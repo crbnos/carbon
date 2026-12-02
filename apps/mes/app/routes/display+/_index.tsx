@@ -28,7 +28,8 @@ export const meta: MetaFunction = () => pageMeta("Work Center Displays");
  * centers at whichever location is picked.
  */
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {});
+  // A wall board nobody pins in on: it reads only, so it keeps running unpinned.
+  const { companyId } = await authorize(request, {}, { consoleUnpinned: true });
   const sessionLocationId = context.get(userContext)?.locationId;
   if (!sessionLocationId) throw notFound("Location not found");
 

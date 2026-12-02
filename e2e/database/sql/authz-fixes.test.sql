@@ -324,9 +324,11 @@ BEGIN
     RAISE EXCEPTION 'an Employee Types editor cleared the Admin type through the API';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  UPDATE "employeeType" SET name = 'Authz admin renamed' WHERE id = role_type AND "companyId" = company_a;
-  GET DIAGNOSTICS n = ROW_COUNT;
-  ASSERT n = 1, 'an unchanged systemType does not block a rename';
+  BEGIN
+    UPDATE "employeeType" SET name = 'Authz admin renamed' WHERE id = role_type AND "companyId" = company_a;
+    RAISE EXCEPTION 'an Employee Types editor renamed the Admin type through the API';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   -- A key acts as its createdBy with its grants, so only the server writes it.
   ASSERT NOT EXISTS (
     SELECT 1 FROM pg_policies
@@ -492,7 +494,8 @@ BEGIN
   BEGIN
     INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES (newbie, admin_type_b, company_a, false);
     RAISE EXCEPTION 'a Users editor added someone on another company''s type through the API';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  -- The composite key (20261202093115) refuses it, for the API and the server alike.
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
   INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES (newbie, plain_type, company_a, false);
   GET DIAGNOSTICS n = ROW_COUNT;

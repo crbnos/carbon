@@ -21,14 +21,14 @@ import {
   SelectItem,
   SelectLabel,
   SelectTrigger,
-  SelectValue
+  SelectValue,
+  useLevelWord
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuKeyRound } from "react-icons/lu";
 import type { loader } from "~/routes/api+/users.access-holders";
 import { path } from "~/utils/path";
-import { useLevelWord } from "../components/AccessGrid.ee";
 
 /** A holder's level as the grid draws it: four steps, filled up to the level. */
 const Meter = ({ level, label }: { level: Level; label: string }) => (

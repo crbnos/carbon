@@ -120,6 +120,15 @@ export function planMeetsRequirement(
   return requirement.includes(current);
 }
 
+/** A failed plan read is unknown, never refused: a caller that tears something down on `false` must not on a blip. */
+export function planGateState(
+  passes: boolean,
+  readOk: boolean
+): boolean | null {
+  if (passes) return true;
+  return readOk ? false : null;
+}
+
 export function defaultUpgradeMessage(requirement: Plan[]): string {
   if (requirement.length === 1 && requirement[0] === Plan.Business) {
     return "Upgrade to the Business plan to enable this feature.";

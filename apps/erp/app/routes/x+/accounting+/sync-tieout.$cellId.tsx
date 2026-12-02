@@ -64,7 +64,10 @@ const INTEGRATION_LABELS: Record<string, string> = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "accounting.syncTieOut": "View" });
+  const { api } = await authorize(request, {
+    "accounting.syncTieOut": "View",
+    "accounting.journalEntries": "View"
+  });
 
   const { cellId } = params;
   if (!cellId) throw notFound("cellId not found");

@@ -720,11 +720,9 @@ export const intercompanyEliminationRoles = [
   "Capitalization"
 ] as const;
 
+// The source company is the one the transaction is booked in, never an input.
 export const intercompanyTransactionValidator = z
   .object({
-    sourceCompanyId: z
-      .string()
-      .min(1, { message: "Source company is required" }),
     targetCompanyId: z
       .string()
       .min(1, { message: "Target company is required" }),
@@ -739,22 +737,10 @@ export const intercompanyTransactionValidator = z
       .min(1, { message: "Credit account is required" }),
     postingDate: zfd.text(z.string().optional())
   })
-  .refine(
-    (data) => {
-      return data.debitAccountId !== data.creditAccountId;
-    },
-    {
-      message: "Debit and credit account must be different"
-    }
-  )
-  .refine(
-    (data) => {
-      return data.sourceCompanyId !== data.targetCompanyId;
-    },
-    {
-      message: "Source and target company must be different"
-    }
-  );
+  .refine((data) => data.debitAccountId !== data.creditAccountId, {
+    path: ["creditAccountId"],
+    message: "Debit and credit account must be different"
+  });
 
 export const journalEntrySourceTypes = [
   "Manual",
@@ -1288,6 +1274,14 @@ export const RUN_JOURNAL_SOURCES: Record<string, string> = {
   "Lease Run": "lease",
   "Asset Depreciation": "depreciation"
 };
+
+/** The page whose runs post each run journal source: a run's Documents panel names a journal only to a caller with View there. */
+export const RUN_JOURNAL_PAGES = {
+  "Revenue Recognition": "accounting.revenueRecognition",
+  "Lease Run": "accounting.leases",
+  "Asset Depreciation": "accounting.depreciation"
+} as const satisfies Record<keyof typeof RUN_JOURNAL_SOURCES, string>;
+export type RunJournalSource = keyof typeof RUN_JOURNAL_PAGES;
 
 /**
  * The activation wizard's page, or Reporting, which still writes its moved table

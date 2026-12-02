@@ -3,7 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { type SessionClaims, sessionAccess } from "./session-access";
+import {
+  refusalOutcome,
+  routeRefusalReason,
+  type SessionClaims,
+  sessionAccess,
+  staysOnForm,
+  unpinnedRefusal
+} from "./session-access";
 
 const COMPANY = "cmp_1";
 const JOBS_FULL = { "production.jobs": "Full" } as const;
@@ -57,5 +64,127 @@ describe("sessionAccess", () => {
       claims: manager,
       refusedBy: gone
     });
+  });
+});
+
+describe("unpinnedRefusal", () => {
+  const base = { consoleMode: true, pinnedIn: false, optedIn: false };
+
+  it("refuses a console terminal with nobody pinned in", () => {
+    expect(unpinnedRefusal(base)).toBe(true);
+  });
+
+  it("admits the routes that keep the terminal running", () => {
+    expect(unpinnedRefusal({ ...base, optedIn: true })).toBe(false);
+  });
+
+  it("admits a terminal with an operator pinned in", () => {
+    expect(unpinnedRefusal({ ...base, pinnedIn: true })).toBe(false);
+  });
+
+  it("never refuses outside console mode", () => {
+    expect(unpinnedRefusal({ ...base, consoleMode: false })).toBe(false);
+  });
+});
+
+describe("refusalOutcome", () => {
+  const base = { method: "GET", staysOnForm: false, inPlace: true };
+
+  it("answers an ERP loader with a 403 on the same URL", () => {
+    expect(refusalOutcome(base)).toBe("in-place-403");
+  });
+
+  it("sends a save back to the form it came from", () => {
+    expect(refusalOutcome({ ...base, method: "POST", staysOnForm: true })).toBe(
+      "stay-on-form"
+    );
+  });
+
+  it("redirects a MES loader home", () => {
+    expect(refusalOutcome({ ...base, inPlace: false })).toBe("redirect");
+  });
+
+  it("redirects a save posted from another page", () => {
+    expect(refusalOutcome({ ...base, method: "POST" })).toBe("redirect");
+  });
+});
+
+describe("routeRefusalReason", () => {
+  const holdsNothing = () => false;
+  const forbidden = { code: "forbidden", values: {} };
+
+  it("names the pages of the gate", () => {
+    expect(
+      routeRefusalReason({ "parts.parts": "View" }, holdsNothing, false)
+    ).toEqual({
+      code: "needsAccess",
+      values: { pages: "parts.parts", level: "View" }
+    });
+  });
+
+  it("keeps the plain reason for the terminal account and for {}", () => {
+    expect(
+      routeRefusalReason({ "parts.parts": "View" }, holdsNothing, true)
+    ).toEqual(forbidden);
+    expect(routeRefusalReason({}, holdsNothing, false)).toEqual(forbidden);
+  });
+});
+
+const request = (url: string, method: string, referer?: string) =>
+  new Request(url, {
+    method,
+    headers: referer ? { Referer: referer } : undefined
+  });
+
+describe("staysOnForm", () => {
+  it("stays for a POST from the page that owns the action", () => {
+    expect(
+      staysOnForm(
+        request(
+          "https://erp.test/x/part/new",
+          "POST",
+          "https://erp.test/x/part/new?type=Part"
+        )
+      )
+    ).toBe(true);
+  });
+
+  it("stays for a single-fetch data request from that page", () => {
+    expect(
+      staysOnForm(
+        request(
+          "https://erp.test/x/part/new.data",
+          "POST",
+          "https://erp.test/x/part/new"
+        )
+      )
+    ).toBe(true);
+  });
+
+  it("goes back for a POST to an action-only route from another page", () => {
+    expect(
+      staysOnForm(
+        request(
+          "https://erp.test/x/receipt/new",
+          "POST",
+          "https://erp.test/x/purchase-order/po_1/details"
+        )
+      )
+    ).toBe(false);
+  });
+
+  it("goes back for a loader and when the page is not known", () => {
+    expect(
+      staysOnForm(
+        request(
+          "https://erp.test/x/part/new",
+          "GET",
+          "https://erp.test/x/part/new"
+        )
+      )
+    ).toBe(false);
+    expect(staysOnForm(request("https://erp.test/x/part/new", "POST"))).toBe(
+      false
+    );
   });
 });

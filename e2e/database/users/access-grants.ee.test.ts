@@ -11,14 +11,22 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { getPermissionCacheKey } from "@carbon/auth/users.server";
 import { pagesOf } from "@carbon/database/access";
+import {
+  accessVersion,
+  readGrants,
+  replaceGrants
+} from "@carbon/database/access-write";
 import type { KyselyTx } from "@carbon/database/client";
 import {
   adminRemovalRefusal,
+  saveEmployeeType,
+  updatePermissions,
   writeAccessGrants
 } from "@carbon/ee/permissions.server";
 import { redis } from "@carbon/kv";
 import { insertCompany } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -28,6 +36,9 @@ const prefix = testId();
 const ids = {
   user: `${prefix}-user`,
   mover: `${prefix}-mover`,
+  adminA: `${prefix}-admin-a`,
+  adminB: `${prefix}-admin-b`,
+  self: `${prefix}-self`,
   ours: `${prefix}-ours`,
   ourGroup: `${prefix}-our-group`,
   theirs: `${prefix}-theirs`,
@@ -35,6 +46,7 @@ const ids = {
   ourType: `${prefix}-our-type`,
   otherType: `${prefix}-other-type`,
   adminType: `${prefix}-admin-type`,
+  selfType: `${prefix}-self-type`,
   theirType: `${prefix}-their-type`,
   ourKey: `${prefix}-our-key`,
   theirKey: `${prefix}-their-key`
@@ -93,7 +105,7 @@ test.beforeAll(async ({ db: connection }) => {
     await trx
       .insertInto("user")
       .values(
-        [ids.user, ids.mover].map((id) => ({
+        [ids.user, ids.mover, ids.adminA, ids.adminB, ids.self].map((id) => ({
           id,
           email: `${id}@carbon.ms`,
           firstName: "Grants",
@@ -118,6 +130,7 @@ test.beforeAll(async ({ db: connection }) => {
           companyId: ids.ours,
           systemType: "Admin"
         },
+        { id: ids.selfType, name: `${prefix}-self`, companyId: ids.ours },
         { id: ids.theirType, name: prefix, companyId: ids.theirs }
       ])
       .execute();
@@ -129,6 +142,40 @@ test.beforeAll(async ({ db: connection }) => {
           companyId: ids.ours,
           employeeTypeId: ids.ourType,
           active: true
+        }))
+      )
+      .execute();
+    // Active members, as the last-admin lock counts them.
+    await trx
+      .insertInto("employee")
+      .values([
+        {
+          id: ids.adminA,
+          companyId: ids.ours,
+          employeeTypeId: ids.adminType,
+          active: true
+        },
+        {
+          id: ids.adminB,
+          companyId: ids.ours,
+          employeeTypeId: ids.ourType,
+          active: true
+        },
+        {
+          id: ids.self,
+          companyId: ids.ours,
+          employeeTypeId: ids.selfType,
+          active: true
+        }
+      ])
+      .execute();
+    await trx
+      .insertInto("userToCompany")
+      .values(
+        [ids.adminA, ids.adminB, ids.self].map((userId) => ({
+          userId,
+          companyId: ids.ours,
+          role: "employee" as const
         }))
       )
       .execute();
@@ -440,5 +487,279 @@ describe("a move onto or off the Admin type", () => {
     }
     // Removing someone who is not an Admin needs no Admin.
     expect(await remove(writer)).toBeNull();
+  });
+});
+
+// A bulk edit merges what it reads; a save that commits before that read must
+// survive the merge, not be written over by a stale copy.
+describe("a bulk edit beside a single-person save", () => {
+  const moverGrants = () =>
+    db
+      .selectFrom("permission")
+      .select(["module", "page", "level"])
+      .where("userId", "=", ids.mover)
+      .where("companyId", "=", ids.ours)
+      .execute();
+
+  test("keeps a save that commits while the bulk edit waits on the person", async ({
+    connect
+  }) => {
+    await db
+      .insertInto("userToCompany")
+      .values({ userId: ids.user, companyId: ids.ours, role: "employee" })
+      .execute();
+    const actor = await writeAccessGrants({} as never, db, {
+      companyId: ids.ours,
+      subject: { userId: ids.user },
+      change: {
+        set: [{ module: "Users", page: "users.accounts", level: "Edit" }]
+      },
+      actorId: ids.user
+    });
+    expect(actor.error).toBeNull();
+
+    const holder = await connect();
+    const bulkDb = await connect();
+    let bulk: ReturnType<typeof updatePermissions> | undefined;
+    try {
+      const [holderPid, bulkPid] = await Promise.all([
+        backendPid(holder),
+        backendPid(bulkDb)
+      ]);
+      let finished = false;
+      await holder.transaction().execute(async (trx) => {
+        await trx
+          .selectFrom("employee")
+          .select("id")
+          .where("id", "=", ids.mover)
+          .where("companyId", "=", ids.ours)
+          .forUpdate()
+          .execute();
+        bulk = updatePermissions({} as never, bulkDb, {
+          id: ids.mover,
+          companyId: ids.ours,
+          grants: [{ module: "Purchasing", page: null, level: "View" }],
+          actorId: ids.user
+        }).finally(() => {
+          finished = true;
+        });
+        await waitUntilBlocked(db, holderPid, bulkPid, () => finished);
+        // The single-person save, as `writeAccessGrants` writes it under the lock.
+        await replaceGrants(trx, {
+          companyId: ids.ours,
+          subject: { userId: ids.mover },
+          grants: [{ module: "Sales", page: "sales.quotes", level: "Full" }],
+          userId: ids.user
+        });
+      });
+      expect(await bulk).toMatchObject({ success: true, changed: true });
+      expect(await moverGrants()).toEqual(
+        expect.arrayContaining([
+          { module: "Sales", page: "sales.quotes", level: "Full" },
+          {
+            module: "Purchasing",
+            page: "purchasing.purchaseOrders",
+            level: "View"
+          }
+        ])
+      );
+    } finally {
+      await Promise.allSettled([bulk]);
+    }
+  });
+});
+
+describe("the guards inside a grant write", () => {
+  const system = { type: "system", onBehalfOf: ids.user } as const;
+  const asSelf = {
+    type: "user",
+    role: "employee",
+    userId: ids.self,
+    permissions: {}
+  } as const;
+  const write = (args: Partial<Parameters<typeof writeAccessGrants>[2]>) =>
+    writeAccessGrants({} as never, db, {
+      companyId: ids.ours,
+      subject: { userId: ids.self },
+      change: { set: [] },
+      actorId: ids.user,
+      ...args
+    });
+  const grantsOf = (subject: Parameters<typeof readGrants>[2]) =>
+    db
+      .selectFrom("permission")
+      .select(["module", "page", "level"])
+      .where("companyId", "=", ids.ours)
+      .where((eb) =>
+        "userId" in subject
+          ? eb("userId", "=", subject.userId)
+          : "employeeTypeId" in subject
+            ? eb("employeeTypeId", "=", subject.employeeTypeId)
+            : eb("apiKeyId", "=", subject.apiKeyId)
+      )
+      .orderBy("module")
+      .orderBy("page")
+      .execute();
+  const typeOf = async (id: string) =>
+    (
+      await db
+        .selectFrom("employee")
+        .select("employeeTypeId")
+        .where("id", "=", id)
+        .where("companyId", "=", ids.ours)
+        .executeTakeFirstOrThrow()
+    ).employeeTypeId;
+  const setType = (id: string, employeeTypeId: string) =>
+    db
+      .updateTable("employee")
+      .set({ employeeTypeId })
+      .where("id", "=", id)
+      .where("companyId", "=", ids.ours)
+      .execute();
+
+  test("refuses a change or a rename of the Admin role", async () => {
+    const admin = { employeeTypeId: ids.adminType };
+    expect(
+      (
+        await write({
+          subject: admin,
+          change: { set: [{ module: "Sales", page: null, level: "View" }] },
+          actor: system
+        })
+      ).error?.code
+    ).toBe("forbidden");
+    expect(
+      (
+        await write({
+          subject: admin,
+          change: { remove: { module: "Sales", page: null } },
+          actor: system
+        })
+      ).error?.code
+    ).toBe("forbidden");
+
+    const renamed = await saveEmployeeType({} as never, db, {
+      companyId: ids.ours,
+      employeeType: { id: ids.adminType, name: `${prefix}-renamed` },
+      grants: [],
+      actor: system,
+      actorId: ids.user
+    });
+    expect(renamed.error?.code).toBe("forbidden");
+    expect(
+      await db
+        .selectFrom("employeeType")
+        .select("name")
+        .where("id", "=", ids.adminType)
+        .where("companyId", "=", ids.ours)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ name: `${prefix}-admin` });
+    expect(await grantsOf(admin)).toEqual([]);
+  });
+
+  test("refuses moving the last active Admin off the Admin role, and allows it with a second", async () => {
+    const moveOff = () =>
+      write({
+        subject: { userId: ids.adminA },
+        change: { keep: true },
+        employeeType: ids.ourType,
+        actor: system
+      });
+    // The mover may sit on the Admin role from another case; they have no membership, so they never count.
+    const { error } = await moveOff();
+    expect(error?.code).toBe("forbidden");
+    expect(await typeOf(ids.adminA)).toBe(ids.adminType);
+
+    await setType(ids.adminB, ids.adminType);
+    try {
+      expect((await moveOff()).error).toBeNull();
+      expect(await typeOf(ids.adminA)).toBe(ids.ourType);
+    } finally {
+      await setType(ids.adminA, ids.adminType);
+      await setType(ids.adminB, ids.ourType);
+    }
+  });
+
+  test("refuses a user taking away their own Edit on Accounts, directly or through their role", async () => {
+    const own = [
+      { module: "Users", page: "users.accounts", level: "Edit" }
+    ] as const;
+    expect((await write({ change: { set: own } })).error).toBeNull();
+
+    const lowered = await write({
+      change: {
+        set: [{ module: "Users", page: "users.accounts", level: "View" }]
+      },
+      actor: asSelf
+    });
+    expect(lowered.error?.code).toBe("forbidden");
+    expect(await grantsOf({ userId: ids.self })).toEqual([
+      { module: "Users", page: "users.accounts", level: "Edit" }
+    ]);
+    // A change that keeps their Edit passes.
+    expect(
+      (
+        await write({
+          change: {
+            set: [...own, { module: "Sales", page: null, level: "View" }]
+          },
+          actor: asSelf
+        })
+      ).error
+    ).toBeNull();
+
+    // Their own setting gone, the role is what gives them Accounts.
+    expect((await write({ change: { set: [] } })).error).toBeNull();
+    const role = { employeeTypeId: ids.selfType };
+    expect(
+      (await write({ subject: role, change: { set: own } })).error
+    ).toBeNull();
+    const roleLowered = await write({
+      subject: role,
+      change: {
+        set: [{ module: "Users", page: "users.accounts", level: "View" }]
+      },
+      actor: asSelf
+    });
+    expect(roleLowered.error?.code).toBe("forbidden");
+    expect(await grantsOf(role)).toEqual([
+      { module: "Users", page: "users.accounts", level: "Edit" }
+    ]);
+  });
+
+  test("refuses a stale version as a conflict and writes the current one", async () => {
+    const role = { employeeTypeId: ids.otherType };
+    expect(
+      (
+        await write({
+          subject: role,
+          change: { set: [{ module: "Sales", page: null, level: "View" }] }
+        })
+      ).error
+    ).toBeNull();
+    const current = accessVersion(
+      await readGrants(db, ids.ours, role),
+      `${prefix}-other`
+    );
+
+    const stale = await write({
+      subject: role,
+      change: { set: [{ module: "Sales", page: null, level: "Edit" }] },
+      expectedVersion: accessVersion([], `${prefix}-other`)
+    });
+    expect(stale.error?.code).toBe("conflict");
+    expect(await grantsOf(role)).toEqual([
+      { module: "Sales", page: null, level: "View" }
+    ]);
+
+    const fresh = await write({
+      subject: role,
+      change: { set: [{ module: "Sales", page: null, level: "Edit" }] },
+      expectedVersion: current
+    });
+    expect(fresh.error).toBeNull();
+    expect(await grantsOf(role)).toEqual([
+      { module: "Sales", page: null, level: "Edit" }
+    ]);
   });
 });

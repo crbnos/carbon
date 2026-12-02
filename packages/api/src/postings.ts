@@ -546,6 +546,52 @@ export const triggerCorrectionPermission = {
   "production.jobs": "Edit"
 } as const satisfies PageGate;
 
+/** Who may adjust stock from MES (the `post-inventory-adjustment` gate). */
+export const inventoryAdjustmentPermission = {
+  "inventory.quantities": "Edit"
+} as const satisfies PageGate;
+
+export const jobScrapPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+/** Who may record a completed quantity at an operation. */
+export const jobCompletePermission = {
+  "production.jobs": "Create"
+} as const satisfies PageGate;
+
+/** Who may finish an operation or record a rework quantity. */
+export const jobFinishPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+export const jobStepRecordPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+export const batchRecordPermission = {
+  "production.batches": "Edit"
+} as const satisfies PageGate;
+
+/** The `post-picking` posting itself asks for no page; the MES route checks this. */
+export const pickingPermission = {
+  "inventory.pickingLists": "Edit"
+} as const satisfies PageGate;
+
+/** Who may work a maintenance dispatch: time, parts and new dispatches. */
+export const maintenancePermission = {
+  "resources.dispatches": "Edit"
+} as const satisfies PageGate;
+
+export const serviceJobCreatePermission = {
+  "service.jobs": "Create"
+} as const satisfies PageGate;
+
+/** Who may work a service job: time, parts and findings. */
+export const serviceJobEditPermission = {
+  "service.jobs": "Edit"
+} as const satisfies PageGate;
+
 /**
  * Reject a receipt or manual inspection lot as the ERP's Reject Lot does: the
  * verdict, the inventory write-off of an untracked Inventory item, and an
@@ -800,6 +846,17 @@ export type SubmitTimesheetWeekResult = {
   /** Messages the caller shows; the week is submitted anyway. */
   warnings: string[];
 };
+
+export type PostingCaller = { userId: string; apiKey: boolean };
+
+/** A person's own time needs membership; another person's time, or any API key, needs `other`. */
+export function ownTimeRule(other: PageGate) {
+  return (
+    input: { employeeId: string },
+    caller: PostingCaller
+  ): PageGate | "employee" =>
+    !caller.apiKey && input.employeeId === caller.userId ? "employee" : other;
+}
 
 export const postTimesheetInput = z.object({
   timesheetEntryIds: z.array(z.string()).min(1)

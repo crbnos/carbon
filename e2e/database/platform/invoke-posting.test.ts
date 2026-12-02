@@ -11,8 +11,10 @@ import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { insertCompany } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
+import { employeeSession } from "@e2e/helpers/session";
 import { expect, test } from "@e2e/helpers/test";
 import { createClient } from "@supabase/supabase-js";
+import { postingPermissions } from "~/modules/postings.server";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 type Scratch = {
@@ -169,3 +171,34 @@ test("refuses to run a caller's client with no permission to check", ({ db }) =>
       )
     ).rejects.toThrow("need `as`");
   }));
+
+// The MES posts a person's own timesheet as that person: their own time needs
+// company membership only, another person's needs the posting's page.
+test("admits a member's own time and refuses someone else's", async ({
+  company
+}) => {
+  const member = await employeeSession(company, [
+    { module: "Production", page: null, level: "View" }
+  ]);
+  const save = (employeeId: string) =>
+    invokePosting(
+      {
+        db: company.db,
+        companyId: company.companyId,
+        userId: member.userId,
+        client: member.client
+      },
+      "test-posting",
+      { employeeId },
+      whoRan,
+      { as: postingPermissions["save-timesheet-entry"] }
+    );
+
+  expect(await save(member.userId)).toEqual({
+    data: { actor: "system", groupId: company.groupId },
+    error: null
+  });
+  const other = await save(crypto.randomUUID());
+  expect(other.data).toBeNull();
+  expect(other.error).toMatchObject({ status: 403 });
+});

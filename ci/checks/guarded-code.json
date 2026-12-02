@@ -146,6 +146,21 @@
       "file": "packages/planning/src/mrp/planning-action-write.ts",
       "functions": ["writePlanningActions"],
       "tests": ["e2e/database/planning/planned-order-run-race.test.ts"]
+    },
+    {
+      "file": "packages/database/src/access/write.ts",
+      "functions": ["lockActiveAdmins"],
+      "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "packages/ee/src/permissions.server.ts",
+      "functions": ["writeAccessGrants"],
+      "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "packages/auth/src/services/users.server.ts",
+      "functions": ["deactivateEmployeeAs"],
+      "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
     }
   ]
 }

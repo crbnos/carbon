@@ -52,7 +52,7 @@ async function getPlannedMergeLots(
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
+  const { client, companyId, userId } = await authorize(request, {
     "production.batches": "Edit"
   });
   const { batchId } = params;
@@ -177,7 +177,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // operator re-submitting this form re-invokes and resumes without double effects.
   const completeResult = await erpPosting(
     "batch-operations",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       type: "complete",
       batchId,
@@ -235,9 +235,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
   if (mergeLots && mergeLots.length >= 2) {
+    // The planned merge is part of the batch's completion, which the route's
+    // gate covers: the system combines the lots.
     const mergeResult = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client: serviceRole },
       {
         type: "mergeTrackedEntities",
         trackedEntityIds: mergeLots,

@@ -40,6 +40,8 @@ import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
   fixedAssetClassValidator,
+  RUN_JOURNAL_PAGES,
+  type RunJournalSource,
   taxAuthorityFields,
   taxCodeFields,
   taxCodeReadersGate,
@@ -2269,7 +2271,11 @@ export const getAccountLedger = defineServiceFn({
     limit: z.number(),
     offset: z.number()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  // Two pages are never widened: the ledger lists journal lines.
+  permission: {
+    "accounting.chartOfAccounts": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2638,7 +2644,11 @@ export const getDimensionPivotLines = defineServiceFn({
     columnPeriodEnd: z.string().optional(),
     accountIds: z.array(z.string()).optional()
   }),
-  permission: { "accounting.dimensions": "View" },
+  // Two pages are never widened: the pivot lists journal lines.
+  permission: {
+    "accounting.dimensions": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4123,28 +4133,55 @@ export const getIntercompanyTransactions = defineServiceFn({
 /**
  * Create intercompany transaction
  *
+ * @remarks
+ * Books the journal on the current company (the source) as the system, so
+ * Intercompany Create is enough. The target company and both accounts must be
+ * of the group.
+ *
  * @mcp
  */
 export const createIntercompanyTransaction = defineServiceFn({
-  input: z.looseObject({
-    sourceCompanyId: z.string().min(1),
-    targetCompanyId: z.string().min(1),
-    amount: z.number().gt(0),
-    currencyCode: z.string().min(1),
-    description: z.string().min(1),
-    debitAccountId: z.string().min(1),
-    creditAccountId: z.string().min(1),
-    postingDate: z.string().optional()
-  }),
+  input: z
+    .looseObject({
+      targetCompanyId: z.string().min(1),
+      amount: z.number().gt(0),
+      currencyCode: z.string().min(1),
+      description: z.string().min(1),
+      debitAccountId: z.string().min(1),
+      creditAccountId: z.string().min(1),
+      postingDate: z.string().optional()
+    })
+    .refine((input) => input.debitAccountId !== input.creditAccountId, {
+      path: ["creditAccountId"],
+      message: "Debit and credit account must be different"
+    }),
   permission: { "accounting.intercompany": "Create" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.createIntercompanyTransaction(
-        ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert() as never
-      )
+    if (input.targetCompanyId === ctx.company.id) {
+      return ctx.error(
+        "validation",
+        "The target company must be another company of the group"
+      );
+    }
+    // Accounts belong to the company group, so `refuseUnlessOwned` (a
+    // company-scoped check) cannot read them.
+    const missing = await service.missingIntercompanyRecord(
+      ctx.asSystem.pg,
+      ctx.company.groupId,
+      input
     );
+    if (missing) {
+      return ctx.error(
+        "notFound",
+        `The ${missing} could not be found. It may have been deleted, or it belongs to another company group.`
+      );
+    }
+    return await service.createIntercompanyTransaction(ctx.asSystem.pg, {
+      ...input,
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
+      userId: ctx.auditUserId
+    });
   }
 });
 
@@ -4728,13 +4765,24 @@ export const getPeriodRunRelatedItems = defineServiceFn({
     periodEnd: z.string(),
     journalIds: z.array(z.string())
   }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: {
+    anyOf: [
+      { "accounting.depreciation": "View" },
+      { "accounting.revenueRecognition": "View" },
+      { "accounting.leases": "View" }
+    ] as const
+  },
   async run(ctx, input) {
+    // The ids come from the caller: name only run journals of a run page it holds.
+    const sourceTypes = Object.entries(RUN_JOURNAL_PAGES)
+      .filter(([, page]) => ctx.can({ [page]: "View" }))
+      .map(([sourceType]) => sourceType as RunJournalSource);
     return await service.getPeriodRunRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.periodEnd as never,
-      payload(ctx, input.journalIds).build() as never
+      input.periodEnd,
+      input.journalIds,
+      sourceTypes
     );
   }
 });
@@ -5033,7 +5081,11 @@ export const getAccountingSyncTieOut = defineServiceFn({
  */
 export const getAccountingSyncTieOutCell = defineServiceFn({
   input: z.looseObject({ cellId: z.string() }),
-  permission: { "accounting.syncTieOut": "View" },
+  // Two pages are never widened: the cell lists journal lines.
+  permission: {
+    "accounting.syncTieOut": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return unwrap(
       ctx,

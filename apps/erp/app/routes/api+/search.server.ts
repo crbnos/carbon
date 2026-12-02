@@ -5,43 +5,63 @@
 import {
   type ExpandedClaims,
   holdsGate,
-  tableReadGate
+  type PageGate,
+  pageOfUrl
 } from "@carbon/database/access";
 
-/** The table behind each `searchIndex` entity type. */
-const ENTITY_TABLES = {
-  employee: "employee",
-  customer: "customer",
-  supplier: "supplier",
-  issue: "nonConformance",
-  gauge: "gauge",
-  item: "item",
-  job: "job",
-  purchaseOrder: "purchaseOrder",
-  salesInvoice: "salesInvoice",
-  purchaseInvoice: "purchaseInvoice",
-  quote: "quote",
-  salesRfq: "salesRfq",
-  salesOrder: "salesOrder",
-  supplierQuote: "supplierQuote"
-} as const;
+/**
+ * The record links each `searchIndex` entity type opens (`search-config.ts`).
+ * An item opens the page of its type, so it has one link per item page.
+ */
+const ENTITY_LINKS: Record<string, readonly string[]> = {
+  employee: ["/x/person/"],
+  customer: ["/x/customer/"],
+  supplier: ["/x/supplier/"],
+  issue: ["/x/issue/"],
+  gauge: ["/x/quality/gauges/"],
+  item: [
+    "/x/part/",
+    "/x/material/",
+    "/x/tool/",
+    "/x/consumable/",
+    "/x/service/"
+  ],
+  job: ["/x/job/"],
+  purchaseOrder: ["/x/purchase-order/"],
+  salesInvoice: ["/x/sales-invoice/"],
+  purchaseInvoice: ["/x/purchase-invoice/"],
+  quote: ["/x/quote/"],
+  salesRfq: ["/x/sales-rfq/"],
+  salesOrder: ["/x/sales-order/"],
+  supplierQuote: ["/x/supplier-quote/"]
+};
+
+const likePrefix = (prefix: string) => `${prefix.replace(/[\\%_]/g, "\\$&")}%`;
 
 /**
- * The entity types the person may search, as RLS would admit the read
- * (`tableReadGate`): the search itself reads as the service role.
+ * The entity types and record-link LIKE patterns a person may search. The search reads as the
+ * service role, so these are the only gate; `search_company_index_scoped` applies them before its limit.
  */
-export function searchableTypes(
+export function searchScope(
   permissions: ExpandedClaims | null | undefined,
   companyId: string,
   typeFilter?: string
-): string[] {
-  return Object.entries(ENTITY_TABLES)
-    .filter(
-      ([entityType]) =>
-        !typeFilter || typeFilter === "all" || entityType === typeFilter
-    )
-    .filter(([, table]) =>
-      holdsGate(permissions, tableReadGate(table), companyId)
-    )
-    .map(([entityType]) => entityType);
+): { entityTypes: string[]; linkPatterns: string[] } {
+  const entityTypes: string[] = [];
+  const linkPatterns: string[] = [];
+  for (const [entityType, links] of Object.entries(ENTITY_LINKS)) {
+    if (typeFilter && typeFilter !== "all" && entityType !== typeFilter)
+      continue;
+    const open = links.filter((link) => {
+      const page = pageOfUrl(`${link}$id`);
+      return (
+        !!page &&
+        holdsGate(permissions, { [page]: "View" } as PageGate, companyId)
+      );
+    });
+    if (open.length === 0) continue;
+    entityTypes.push(entityType);
+    linkPatterns.push(...open.map(likePrefix));
+  }
+  return { entityTypes, linkPatterns };
 }

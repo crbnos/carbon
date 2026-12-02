@@ -4,6 +4,11 @@ paths:
   - "packages/auth/src/services/session.server.ts"
   - "packages/auth/src/middleware/flash.*.ts"
   - "packages/auth/src/utils/result.ts"
+  - "packages/utils/src/error-reason.ts"
+  - "packages/utils/src/require-affected.ts"
+  - "packages/utils/src/needs-access.ts"
+  - "packages/utils/src/reason-text.ts"
+  - "packages/react/src/ErrorReason.tsx"
   - "apps/*/app/root.tsx"
 ---
 
@@ -104,6 +109,32 @@ message) is shown as it is.
 | A custom `useAction` `onError` | `toastServiceError(data)` (`@carbon/query`) |
 | A browser `catch`, a storage upload, a legacy fetcher result | `toastError(title, cause)` (`@carbon/react`) |
 | A single-record update or delete by id | `requireAffected(builder.select("id"))` (`@carbon/utils`); a write RLS skipped then fails with "You don't have permission to change this record, or it no longer exists." |
+| A refused gate (route or service function) | Nothing to add: the refusal already carries `needsAccess` (below) |
+
+### The `needsAccess` reason
+
+`needsAccess` names the pages a refused caller needs. Its values are
+`{ pages: "a.b|c.d", level?: GateLevel, match?: "all", levels?: "Edit|View" }`. Build it with
+`needsAccessReason(pages, level?)` (`@carbon/utils/needs-access`). Several pages mean that any one of them is
+enough, unless `match` is `"all"`: `gateReason` sets it for one gate that lacks 2+ pages, with
+`levels` (one per page) when their levels differ.
+
+1. `reasonText` (`@carbon/utils/reason-text`) and `useReasonText` show "You need {Module} › {Page}: {Level word}". With no
+   level, they show "You need access to {Module} › {Page}". Both take the parts from one rule,
+   `needsAccessList`: the pages joined by `Intl.ListFormat` ("or", or "and" for `match: "all"`),
+   and with `levels` each page carries its own level word. A level it does not know is dropped.
+2. `accessLabel(pageId)` builds the page label from the registry (`pageById`, `MODULES`). The
+   labels stay registry English, as the access grid shows them. Only `needs-access` imports the
+   registry, so `error-reason` stays light.
+3. The level words are the access grid's column words: View, Create, Update, Delete.
+   `reasonText` reads `ACCESS_LEVEL_WORD` (from `LEVEL_ACTION`). The browser reads
+   `useLevelWord` (`@carbon/react`), which translates them.
+4. A route refusal flashes "Access Denied" with this reason (`authentication-system.md`). A
+   service function's `forbidden` error carries it in `detail.reason`.
+5. An RLS refusal (`42501`) of a table the registry knows becomes `needsAccess` for the pages
+   that write the table. It asks for Edit when the actor holds Edit on none of them (Edit
+   covers both the insert and the update `42501` cannot tell apart), and names no level
+   when the actor holds Edit on one (drift, logged at `error`).
 
 On a page an outsider can reach (sign-in, invite, verify, callback, MFA, SSO, a share link),
 log the real error with the module logger and pass `null` as the cause: a raw reason there can

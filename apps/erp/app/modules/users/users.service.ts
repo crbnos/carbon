@@ -108,8 +108,7 @@ import {
   canBulkActOnUser,
   isConsoleOperatorOf,
   type modulePreferencesValidator,
-  nonOperatorPinResetPermission,
-  type permissionsValidator
+  nonOperatorPinResetPermission
 } from "~/modules/users/users.models";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
@@ -1556,7 +1555,7 @@ export async function createEmployeeAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateEmployee(serviceRole, userId, companyId);
+      await deactivateEmployee(db, userId, companyId);
     }
     return { success: false, message: jobInsert.error.message };
   }
@@ -1565,7 +1564,7 @@ export async function createEmployeeAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateEmployee(serviceRole, userId, companyId);
+      await deactivateEmployee(db, userId, companyId);
     }
     return { success: false, message: inviteInsert.error.message };
   }
@@ -2045,93 +2044,70 @@ async function insertUser(
  *
  * Uses a synthetic email ({uuid}@console.internal) to satisfy the NOT NULL
  * constraint. No auth.users entry is created — operators cannot log in.
+ *
+ * One transaction, so a failed insert leaves no operator that cannot pin in.
+ * Writes outside RLS, so the caller checks the employee and employeeJob policies.
  */
 export async function createConsoleOperator(
-  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   {
     firstName,
     lastName,
     employeeType,
     locationId,
-    companyId,
-    createdBy
+    companyId
   }: {
     firstName: string;
     lastName: string;
     employeeType: string;
     locationId: string;
     companyId: string;
-    createdBy: string;
   }
 ): Promise<
-  | { success: false; message: string }
+  | { success: false; message: string; cause: unknown }
   | { success: true; userId: string; name: string }
 > {
-  const serviceRole = getCarbonServiceRole();
   const userId = crypto.randomUUID();
   const syntheticEmail = `${userId}@console.internal`;
 
-  // 1. Insert user record (no Supabase Auth)
-  // Note: isConsoleOperator field added by migration 20260319000000_console-mode.sql
-  // Type will be available after db:generate runs
-  const userInsert = await serviceRole
-    .from("user")
-    .insert({
-      id: userId,
-      email: syntheticEmail,
-      firstName,
-      lastName,
-      avatarUrl: null,
-      active: true,
-      isConsoleOperator: true
-    } as any)
-    .select("*")
-    .single();
-
-  if (userInsert.error) {
-    return { success: false, message: userInsert.error.message };
-  }
-
-  // 2. Insert employee (auto-active, no invite needed)
-  const employeeInsert = await insertEmployee(client, {
-    id: userId,
-    employeeTypeId: employeeType,
-    active: true,
-    companyId
-  });
-
-  if (employeeInsert.error) {
-    // Cleanup: remove user
-    await serviceRole.from("user").delete().eq("id", userId);
-    return { success: false, message: employeeInsert.error.message };
-  }
-
-  // 3. Insert employeeJob
-  const jobInsert = await insertEmployeeJob(client, {
-    id: userId,
-    companyId,
-    locationId
-  });
-
-  if (jobInsert.error) {
-    // Cleanup
-    await serviceRole.from("employee").delete().eq("id", userId);
-    await serviceRole.from("user").delete().eq("id", userId);
-    return { success: false, message: jobInsert.error.message };
-  }
-
-  // 4. Add to userToCompany (for billing/plan counting)
-  const companyLink = await serviceRole
-    .from("userToCompany")
-    .insert({ userId, companyId, role: "employee" as const })
-    .select("*")
-    .single();
-
-  if (companyLink.error) {
-    // Non-critical — operator still works without this
-    logger.error("Failed to link console operator to company", {
-      error: companyLink.error
+  try {
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("user")
+        .values({
+          id: userId,
+          email: syntheticEmail,
+          firstName,
+          lastName,
+          avatarUrl: null,
+          active: true,
+          isConsoleOperator: true
+        })
+        .execute();
+      await trx
+        .insertInto("employee")
+        .values({
+          id: userId,
+          employeeTypeId: employeeType,
+          active: true,
+          companyId
+        })
+        .execute();
+      await trx
+        .insertInto("employeeJob")
+        .values({ id: userId, companyId, locationId })
+        .execute();
+      await trx
+        .insertInto("userToCompany")
+        .values({ userId, companyId, role: "employee" })
+        .execute();
     });
+  } catch (err) {
+    return {
+      success: false,
+      message: "Failed to create console operator",
+      cause: err
+    };
   }
 
   return {
@@ -2872,6 +2848,7 @@ export async function deactivateRevokedUser(
 ): Promise<"done" | "queue" | CarbonError> {
   const deactivated = await deactivateUser(
     ctx.asSystem.supabase,
+    ctx.asSystem.pg,
     userId,
     ctx.company.id,
     ctx.auditUserId,
@@ -2885,11 +2862,12 @@ export async function deactivateRevokedUser(
   });
   if (deactivated === null) return "queue";
   if (!deactivated.success) {
-    return ctx.error(
-      "internal",
-      "Failed to deactivate user",
-      deactivated.message
-    );
+    return deactivated.refused
+      ? ctx.error(
+          "forbidden",
+          deactivated.message ?? "Failed to deactivate user"
+        )
+      : ctx.error("internal", "Failed to deactivate user", deactivated.message);
   }
   if (CarbonEdition === Edition.Cloud) {
     await updateSubscriptionQuantityForCompany(ctx.company.id);
@@ -2964,38 +2942,6 @@ export async function auditRevokedInvites(
   } catch (err) {
     logger.error("Audit write skipped for a revoked invite", { error: err });
   }
-}
-
-/**
- * The bulk permission job writes grants as the service role: every user must
- * be an employee of the company.
- */
-export async function refuseUnlessCompanyEmployees(
-  ctx: ServiceContext,
-  userIds: string[]
-): Promise<CarbonError | null> {
-  for (const chunk of chunkArray([...new Set(userIds)], 100)) {
-    const employees = await ctx.asSystem.supabase
-      .from("employee")
-      .select("id")
-      .in("id", chunk)
-      .eq("companyId", ctx.company.id);
-    if (employees.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the employees",
-        employees.error
-      );
-    }
-    if (employees.data.length !== chunk.length) {
-      logger.warning("Bulk permission edit names users outside the company", {
-        companyId: ctx.company.id,
-        userIds: chunk
-      });
-      return ctx.error("notFound", "Employee not found");
-    }
-  }
-  return null;
 }
 
 /**
@@ -3375,6 +3321,74 @@ export async function readPageAccessHolders(
   return { people, apiKeys };
 }
 
+/** Active members with any `permission` row of their own; "active" as the last-admin lock counts it. */
+function activeMembersWithOwnSettings(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  return db
+    .selectFrom("employee")
+    .innerJoin("userToCompany", (join) =>
+      join
+        .onRef("userToCompany.userId", "=", "employee.id")
+        .onRef("userToCompany.companyId", "=", "employee.companyId")
+    )
+    .innerJoin("user", "user.id", "employee.id")
+    .where("employee.companyId", "=", companyId)
+    .where("employee.active", "=", true)
+    .where("userToCompany.role", "=", "employee")
+    .where("user.active", "=", true)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom("permission")
+          .select("permission.id")
+          .whereRef("permission.userId", "=", "employee.id")
+          .where("permission.companyId", "=", companyId)
+      )
+    );
+}
+
+/** Per role, or for `employeeTypeId` alone, how many of its active members have their own settings. One query. */
+export async function readRoleOverrideCounts(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  employeeTypeId?: string
+): Promise<Record<string, number>> {
+  let query = activeMembersWithOwnSettings(db, companyId)
+    .select((eb) => [
+      "employee.employeeTypeId",
+      eb.fn.count<string>("employee.id").distinct().as("people")
+    ])
+    .where("employee.employeeTypeId", "is not", null);
+  if (employeeTypeId) {
+    query = query.where("employee.employeeTypeId", "=", employeeTypeId);
+  }
+  const rows = await query.groupBy("employee.employeeTypeId").execute();
+  return Object.fromEntries(
+    rows.map((row) => [row.employeeTypeId!, Number(row.people)])
+  );
+}
+
+/** The active members of one role who have their own settings, by name. */
+export async function readRoleOverridePeople(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  employeeTypeId: string
+): Promise<{ userId: string; name: string; avatarUrl: string | null }[]> {
+  const rows = await activeMembersWithOwnSettings(db, companyId)
+    .select(["employee.id", "user.fullName", "user.avatarUrl"])
+    .where("employee.employeeTypeId", "=", employeeTypeId)
+    .orderBy("user.fullName")
+    .orderBy("employee.id")
+    .execute();
+  return rows.map((row) => ({
+    userId: row.id,
+    name: row.fullName ?? row.id,
+    avatarUrl: row.avatarUrl
+  }));
+}
+
 export async function readRoleGrants(ctx: ServiceContext) {
   const rows = await readCompanyGrants(ctx.asSystem.pg, ctx.company.id);
   return rows.flatMap(({ employeeTypeId, module, page, level }) =>
@@ -3395,12 +3409,15 @@ export async function saveAccessGrants(
     subjectId,
     change,
     employeeType,
+    expectedVersion,
     ip
   }: {
     subjectType: AccessSubjectType;
     subjectId: string;
     change: AccessChange;
     employeeType?: string;
+    /** The `accessVersion` the editor showed (`writeAccessGrants`). */
+    expectedVersion?: string;
     ip?: string;
   }
 ): Promise<CarbonError | null> {
@@ -3411,6 +3428,7 @@ export async function saveAccessGrants(
       subject: accessSubject(subjectType, subjectId),
       change,
       employeeType,
+      expectedVersion,
       actor: ctx.actor,
       actorId: ctx.auditUserId,
       ip
@@ -3423,13 +3441,18 @@ export async function writeEmployeeType(
   ctx: ServiceContext,
   input: Pick<
     Parameters<typeof saveEmployeeType>[2],
-    "employeeType" | "grants" | "ip"
+    "employeeType" | "grants" | "expectedVersion" | "ip"
   >
 ): Promise<{ id: string } | CarbonError> {
   const written = await saveEmployeeType(
     ctx.asCaller.supabase,
     ctx.asSystem.pg,
-    { ...input, companyId: ctx.company.id, actorId: ctx.auditUserId }
+    {
+      ...input,
+      companyId: ctx.company.id,
+      actor: ctx.actor,
+      actorId: ctx.auditUserId
+    }
   );
   if (written.error) return grantWriteRefusal(ctx, written.error);
   return { id: written.id };
@@ -4058,33 +4081,6 @@ export async function queueInviteResends(args: {
         location: args.location,
         ip: args.ip,
         revokedAt: revokedAt.get(id) ?? null
-      }
-    }))
-  );
-}
-
-export async function queuePermissionUpdates(args: {
-  userIds: string[];
-  companyId: string;
-  actorId: string;
-  /** The access grid's grants; a null level stores nothing (inherit). */
-  grants: z.infer<typeof permissionsValidator>["grants"];
-  addOnly: boolean;
-  ip?: string;
-}) {
-  const grants = args.grants.flatMap((grant) =>
-    grant.level === null ? [] : [{ ...grant, level: grant.level }]
-  );
-  await batchTrigger(
-    "update-permissions",
-    args.userIds.map((id) => ({
-      payload: {
-        id,
-        grants,
-        addOnly: args.addOnly,
-        companyId: args.companyId,
-        actorId: args.actorId,
-        ip: args.ip
       }
     }))
   );

@@ -5483,3 +5483,73 @@ A new stock-out path names which rule it follows in its code comment and has a d
 - A scripted multi-site edit can corrupt brackets; run the typecheck right after it.
 
 **Applies to:** Multi-path fixes run through the Agent tool or `/conductor`.
+
+## Two writers that guard one count must take its lock in the same order
+
+**Context:** The last-active-Admin guard runs in two writers: a move off the Admin role (`writeAccessGrants`) and a deactivation (`deactivateEmployeeAs`). The first version of the deactivation locked the person's `employee` row first, then every Admin row (`lockActiveAdmins`). The move locked the Admin rows first, then the person.
+
+**Problem:** A two-connection test failed 3 runs out of 3. Postgres aborted the move on a deadlock, and the deactivation committed. A one-connection test passed, because it runs the writers one after the other.
+
+**Rule:** When two writers guard one count across rows, both take the shared lock first, in one fixed order (`lockActiveAdmins` orders by `employee.id`). Then each locks its own row. Prove the order with a two-connection database test. Register the lock and the test in `ci/checks/guarded-code.json`.
+
+**Applies to:** `lockActiveAdmins` (`@carbon/database/access-write`) and any guard that counts rows another writer can change (the last admin, the last open period, a running total over lines). See `.claude/rules/concurrency.md`, rule 1.
+
+## A merge computed before the transaction loses a save that commits in between
+
+**Context:** The bulk permission edit read a person's own settings and their role before it opened the write transaction. Then it replaced the person's grants with the merged set.
+
+**Problem:** A single-person save that committed between the read and the write was lost: the bulk replaced the grants from the stale read. The lock test stayed red until `ownedSubject` locked the subject row with `.forUpdate()`.
+
+**Rule:** If a write replaces a set built from a read, build the set inside the transaction, after the row lock. `writeAccessGrants` takes `change: { merge }` for this: it reads the grants under the lock and calls `merge`.
+
+**Applies to:** `updatePermissions` (`@carbon/ee/permissions.server`) and any read-merge-replace write. See `.claude/rules/concurrency.md`, rule 1.
+
+## A page-level promise needs page-level enforcement in the database
+
+**Context:** Four pages (Journal Entries, Bank Accounts, Timecards, Payroll Totals) set `exactReads`. Only service functions checked the exact page. RLS still admitted View on any page of the module. The access screen promised that None hides these records.
+
+**Problem:** Each route that read the tables through a building block, and the database API itself, got the module rule. Review round 3 found two such report drill-downs, and round 4 found two more and the API. A list of entry points to patch is never complete: the next report route opens the hole again.
+
+**Rule:** If the product promises that a page hides its records, enforce it in RLS (`privateReads`), the one layer every read passes. An app-layer gate alone is a hint. Never write copy that promises more than the layer that enforces it.
+
+**Applies to:** `Page.privateReads` / `exactReads` (`packages/database/src/access/registry.ts`), the access grid copy, the MCP scope text.
+
+## A changed shared RLS rule is measured on the default list
+
+**Context:** To let invoice pickers read contacts and addresses, the `contact` and `address` rules gained an `IN (SELECT …)` branch inside an `OR`.
+
+**Problem:** Every Sales and Purchasing user's lists then scanned every company's rows: 2.4 ms became 36.6 ms at 240,000 addresses. The access tests passed, because they check who reads, not how fast.
+
+**Rule:** Before a rule change on a table that many pages read ships, run `EXPLAIN ANALYZE` as `authenticated` on the default list at realistic size (tens of thousands of rows across many companies) and compare with the old rule. Prefer `throughIndexed` or a same-company `exists`, never `through` inside an `or`.
+
+**Applies to:** `packages/database/src/authz/manifest.ts`, every shared table. See `.claude/rules/authz-manifest.md`.
+
+## A data migration is tested on the data shapes it meets, not the seed
+
+**Context:** The Admin-role migration assumed that every company has an "All Employees" group and that only the Admin role is protected.
+
+**Problem:** A consolidation elimination entity has no such group, so the migration failed and blocked the deploy. A renamed admin role is protected, so the migration moved people onto full access. The local seed held neither shape, and the first SQL test created the group itself, which hid the bug.
+
+**Rule:** Before writing a data migration, list the shapes it meets in production: elimination entities, half-finished onboarding, renamed or deleted system rows, duplicates, case differences. Build each one in the migration's SQL test, and never let the fixture repair the shape the test is about.
+
+**Applies to:** every migration that writes data (`UPDATE`/`INSERT … SELECT`) over all companies.
+
+## A security test is not done until its fix's revert makes it fail
+
+**Context:** Three tests of this branch passed with their fix reverted. One gated on a page that never widens. One ran as the service role, so RLS never applied. One raced in an order where the guarded lock was never waited on.
+
+**Problem:** A later change could undo each fix with every test green.
+
+**Rule:** For each security or concurrency test, revert the one guarded line, run the test, and see it fail. Then restore the line. Run the test as the real caller role (an RLS-bound user or API key), never the service role.
+
+**Applies to:** every guard test (`e2e/database/**`, `*.test.ts` of gates and locks). See `.claude/rules/testing.md`.
+
+## Fix the class, not the instance: console mode lives on the device
+
+**Context:** A console terminal is signed in as the station account, usually an Admin. Console mode lived only in that session (`AuthSession.console`).
+
+**Problem:** Every way the session ended was an escape: a Sign Out button, an expired session, the middleware dropping console mode when the company turned it off. A new sign-in with a saved password, a passkey or Google gave the station session with no PIN. Three review rounds removed one button each, and each round found another exit.
+
+**Rule:** When the same escape shows up through a second path, stop patching paths. Find the state every path shares and move the guarantee there. Here the browser holds console mode (`carbon-console-device`, read by `setAuthSession`), so no session path can leave it, and ending it is either the station leaving or a full sign-out that forgets the device.
+
+**Applies to:** console mode, and any guarantee kept in a session that many routes can end or rebuild (`packages/auth/src/services/session.server.ts`).

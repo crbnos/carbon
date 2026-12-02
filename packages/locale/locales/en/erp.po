@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# borrow is past its payback date} oth
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+
 msgid "{overrides} overridden"
 msgstr "{overrides} overridden"
 
@@ -8262,6 +8265,9 @@ msgstr "Console mode is disabled"
 msgid "Console mode is enabled"
 msgstr "Console mode is enabled"
 
+msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
+msgstr "Console mode needs SUPABASE_JWT_SECRET on this server."
+
 msgid "Console mode settings updated"
 msgstr "Console mode settings updated"
 
@@ -9200,6 +9206,9 @@ msgstr "Create a new maintenance dispatch to track equipment repairs and mainten
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "Create a new production job to fulfill the sales order"
+
+msgid "Create a new role for different access."
+msgstr "Create a new role for different access."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Create a new Stripe customer instead"
@@ -13171,6 +13180,9 @@ msgstr "Every part file starts ticked; untick any you don't want to send."
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "Every part file starts unticked; tick the ones to send."
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+
 msgid "Every posted journal line in a period"
 msgstr "Every posted journal line in a period"
 
@@ -15101,9 +15113,6 @@ msgstr "Grades"
 
 msgid "Gradient"
 msgstr "Gradient"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
 
 msgid "Grants Ability"
 msgstr "Grants Ability"
@@ -21269,6 +21278,9 @@ msgstr "Nobody is qualified for {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Nobody is qualified. Add someone to the process's ability."
 
+msgid "Nobody on this type has their own settings."
+msgstr "Nobody on this type has their own settings."
+
 msgid "Nobody yet."
 msgstr "Nobody yet."
 
@@ -22251,6 +22263,9 @@ msgstr "Open Tax Rates"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "Open the books at a cutover date. Enabling accounting is one-way."
 
+msgid "Open the MES"
+msgstr "Open the MES"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Open the Onshape Government integration and save its settings to connect again."
 
@@ -22755,6 +22770,9 @@ msgstr "Overwrite the target manufacturing method with the quote method"
 msgid "owes"
 msgstr "owes"
 
+msgid "Own settings"
+msgstr "Own settings"
+
 msgid "Owner"
 msgstr "Owner"
 
@@ -23212,6 +23230,12 @@ msgstr "Pending payment, not posted"
 
 msgid "People"
 msgstr "People"
+
+msgid "People with own settings"
+msgstr "People with own settings"
+
+msgid "People with their own settings"
+msgstr "People with their own settings"
 
 msgid "Per"
 msgstr "Per"
@@ -25936,6 +25960,9 @@ msgstr "Remove {label}"
 msgid "Remove {name}"
 msgstr "Remove {name}"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+
 msgid "Remove API key"
 msgstr "Remove API key"
 
@@ -26547,6 +26574,9 @@ msgstr "Reset"
 
 msgid "Reset all overrides"
 msgstr "Reset all overrides"
+
+msgid "Reset all to role"
+msgstr "Reset all to role"
 
 msgid "Reset PIN"
 msgstr "Reset PIN"
@@ -28747,6 +28777,9 @@ msgstr "Set due date"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "Set every page of {0} to {1}"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
@@ -31719,6 +31752,15 @@ msgstr "The daily run only bills units treated as a sale. Use Invoice to bill th
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "The dashed threshold you don't want inventory to fall below."
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "The database API reads these records only with this page, and each person reads their own."
+
+msgid "The database API reads these records only with this page."
+msgstr "The database API reads these records only with this page."
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "The database API still reads these records with any page of the module."
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 
@@ -32909,6 +32951,9 @@ msgstr "Their dates and splits are planned again from the lines."
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "Their next backflush will be refused until each material has a storage unit."
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+
 msgid "Theme"
 msgstr "Theme"
 
@@ -33057,6 +33102,9 @@ msgstr "This backup hasn't been checked yet. Any differences are found when the 
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
+
+msgid "This browser is a console terminal"
+msgstr "This browser is a console terminal"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
@@ -33321,6 +33369,9 @@ msgstr "This period has no journal entries posted to it and can be permanently d
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "This period is closed, so its checklist is read-only."
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "This person has no own settings. They have the type's access."
 
 msgid "This PIN will not be shown again."
 msgstr "This PIN will not be shown again."
@@ -35050,6 +35101,9 @@ msgstr "Use the Bill of Materials"
 msgid "Use the calculated cost for {0}"
 msgstr "Use the calculated cost for {0}"
 
+msgid "Use the MES on this browser."
+msgstr "Use the MES on this browser."
+
 msgid "Use the record's value"
 msgstr "Use the record's value"
 
@@ -35101,9 +35155,6 @@ msgstr "Useful Life (Months)"
 
 msgid "User"
 msgstr "User"
-
-msgid "User Permissions"
-msgstr "User Permissions"
 
 msgid "User roles"
 msgstr "User roles"
@@ -36715,6 +36766,15 @@ msgstr "You lead"
 
 msgid "You name a project owner with decision authority"
 msgstr "You name a project owner with decision authority"
+
+msgid "You need {pageList}"
+msgstr "You need {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "You need {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "You need access to {pageList}"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "You need permission to edit workflows to load these choices."

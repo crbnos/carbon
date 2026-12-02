@@ -31,7 +31,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { companyId, userId } = await authorize(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
   const { operationId } = params;
   if (!operationId) throw new Response("Missing operation", { status: 400 });
 
@@ -51,7 +51,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const posted = await erpPosting(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     { type: "scrapJobPart", ...validation.data, jobOperationId: operationId }
   );
   if (posted.error) {

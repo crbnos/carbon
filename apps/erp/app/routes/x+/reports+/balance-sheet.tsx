@@ -29,7 +29,8 @@ import {
   exportPeriodReport,
   getPeriodColumnLabel,
   MultiPeriodStatementTree,
-  ReportFilters
+  ReportFilters,
+  useLedgerPath
 } from "~/modules/accounting/ui/Reports";
 import { months } from "~/modules/shared/shared.models";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
@@ -251,6 +252,7 @@ export default function BalanceSheetRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const ledgerPath = useLedgerPath(path.to.balanceSheetLedger);
   const [search, setSearch] = useState("");
   const { locale } = useLocale();
 
@@ -294,7 +296,7 @@ export default function BalanceSheetRoute() {
         showTranslated={showTranslated}
         parentCurrency={parentCurrency}
         search={search}
-        ledgerPath={path.to.balanceSheetLedger}
+        ledgerPath={ledgerPath}
       />
       <RecordOutlet />
     </VStack>

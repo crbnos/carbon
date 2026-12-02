@@ -1528,6 +1528,12 @@ export const salesReturnOrderNextStepValidator = z.object({
   })
 });
 
+/** Scrap or Rework opens a quality Issue; the server and the menu read this one gate. */
+export const returnLineEscalateGate = {
+  "sales.returns": "Edit",
+  "quality.issues": "Create"
+} as const;
+
 export const salesReturnOrderDispositionValidator = z.object({
   lineId: z.string().min(1),
   disposition: z.enum(salesReturnDispositionType, {

@@ -14,6 +14,8 @@ const SECRET = "test";
 const companyId = "c1";
 const userId = "u1";
 const input = { type: "jobRequirements" as const, id: "job1" };
+// The vitest config's SUPABASE_SERVICE_ROLE_KEY: the system.
+const system = createClient("http://localhost", "test");
 
 /** The ERP, at the network boundary: records what it was sent. */
 function erp(answer: Response) {
@@ -35,7 +37,7 @@ describe("erpPosting", () => {
     const sent = erp(Response.json({ data: { success: true }, error: null }));
     const result = await erpPosting(
       "recalculate",
-      { companyId, userId },
+      { companyId, userId, client: system },
       input
     );
     expect(result).toEqual({ data: { success: true }, error: null });
@@ -55,14 +57,30 @@ describe("erpPosting", () => {
 
   it("runs as the system for a service-role client", async () => {
     const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const serviceRole = createClient("http://localhost", "test");
     await erpPosting(
       "recalculate",
-      { companyId, userId, client: serviceRole },
+      { companyId, userId, client: system },
       input
     );
     expect(sent[0]!.headers.get("x-carbon-mode")).toBe("system");
     expect(sent[0]!.headers.get("authorization")).toBeNull();
+  });
+
+  it("refuses an API key's client and sends nothing", async () => {
+    const sent = erp(Response.json({ data: { success: true }, error: null }));
+    const apiKey = createClient("http://localhost", "anon-key", {
+      global: {
+        headers: { Authorization: "Bearer anon-key", "carbon-key": "crbn_x" }
+      }
+    });
+    const { data, error } = await erpPosting(
+      "recalculate",
+      { companyId, userId, client: apiKey },
+      input
+    );
+    expect(data).toBeNull();
+    expect(error).toMatchObject({ status: 403 });
+    expect(sent).toHaveLength(0);
   });
 
   it("forwards a user's token and signs it in caller mode", async () => {
@@ -95,7 +113,7 @@ describe("erpPosting", () => {
     );
     const { data, error } = await erpPosting(
       "recalculate",
-      { companyId, userId },
+      { companyId, userId, client: system },
       input
     );
     expect(data).toBeNull();
@@ -132,7 +150,13 @@ describe("erpPosting", () => {
   it("answers 502 when the ERP is unreachable or not the ERP", async () => {
     erp(new Response("<html>Bad gateway</html>", { status: 502 }));
     expect(
-      (await erpPosting("recalculate", { companyId, userId }, input)).error
+      (
+        await erpPosting(
+          "recalculate",
+          { companyId, userId, client: system },
+          input
+        )
+      ).error
     ).toMatchObject({ status: 502 });
     vi.stubGlobal(
       "fetch",
@@ -141,7 +165,13 @@ describe("erpPosting", () => {
       })
     );
     expect(
-      (await erpPosting("recalculate", { companyId, userId }, input)).error
+      (
+        await erpPosting(
+          "recalculate",
+          { companyId, userId, client: system },
+          input
+        )
+      ).error
     ).toMatchObject({ status: 502 });
   });
 });

@@ -48,7 +48,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
   const { companyId, sessionUserId, consoleMode } = await authorize(
     request,
-    {}
+    {},
+    { consoleUnpinned: true }
   );
 
   // `userMiddleware` already asked the console gate (flag AND entitlement) for
@@ -88,19 +89,37 @@ export async function action({ request, context }: ActionFunctionArgs) {
 
   // `employees` only lists users whose `user.active` is true; `employee.active`
   // is false once the person is deactivated in this company.
-  const employee = await serviceRole
-    .from("employees")
-    .select("id, name, avatarUrl")
-    .eq("id", userId)
-    .eq("companyId", companyId)
-    .eq("active", true)
-    .maybeSingle();
+  const [employee, membership] = await Promise.all([
+    serviceRole
+      .from("employees")
+      .select("id, name, avatarUrl")
+      .eq("id", userId)
+      .eq("companyId", companyId)
+      .eq("active", true)
+      .maybeSingle(),
+    // `resolveConsolePinIn` drops a pin-in without this row, so refuse it here.
+    serviceRole
+      .from("userToCompany")
+      .select("userId")
+      .eq("userId", userId)
+      .eq("companyId", companyId)
+      .eq("role", "employee")
+      .maybeSingle()
+  ]);
 
-  if (employee.error || !employee.data) {
+  if (employee.error || !employee.data || membership.error) {
     // Not a PIN guess: give the terminal's attempt back.
     await terminalRatelimit.refund(terminalKey);
     return data(
       { error: "Employee not found in this company" },
+      { status: 400 }
+    );
+  }
+
+  if (!membership.data) {
+    await terminalRatelimit.refund(terminalKey);
+    return data(
+      { error: "This person is not set up in this company. Ask an admin." },
       { status: 400 }
     );
   }

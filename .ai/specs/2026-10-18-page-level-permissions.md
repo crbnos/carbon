@@ -1,5 +1,7 @@
 # Page-Level Permissions
 
+> Scope note (2026-11-30): parts of this spec are amended by `.ai/specs/2026-11-30-permission-foundations.md` (see its "What this amends").
+
 > Status: draft
 > Author: Sid (with Claude)
 > Date: 2026-10-18

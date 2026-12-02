@@ -15340,10 +15340,14 @@ export async function moveActionPegsToSupply(
  * per service job the employee has time on or is assigned to that week, and
  * `serviceJobs` every open job in the company, which Add row offers: anyone
  * may log time on a job, not only its assignee. Service time never goes through submit or approval.
+ *
+ * `clockInClient` (default `client`) reads the clock-ins; the approval page passes the
+ * service role, since RLS shows another person's time cards on the Timecards page only.
  */
 export async function getTimesheetWeekView(
   client: SupabaseClient<Database>,
-  args: { companyId: string; employeeId: string; weekOffset: number }
+  args: { companyId: string; employeeId: string; weekOffset: number },
+  clockInClient: SupabaseClient<Database> = client
 ) {
   const { companyId, employeeId } = args;
   const offset = Number.isFinite(args.weekOffset) ? args.weekOffset : 0;
@@ -15369,7 +15373,7 @@ export async function getTimesheetWeekView(
       from: weekStart,
       to: weekEnd
     }),
-    client
+    clockInClient
       .from("timeCardEntry")
       .select("clockIn, clockOut")
       .eq("employeeId", employeeId)
