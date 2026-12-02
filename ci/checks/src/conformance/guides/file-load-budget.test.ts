@@ -39,6 +39,12 @@ describe("file-load-budget", () => {
     });
     expect(violations).toHaveLength(1);
     expect(violations[0]?.message).toContain("2 files load the same set");
-    expect(violations[0]?.message).toContain(".claude/rules/rule-1.md");
+    expect(violations[0]?.message).toContain(
+      `AGENTS.md (${FILE_LOAD_LIMIT}), .claude/rules/rule-1.md (1)`
+    );
+  });
+
+  it("the load limit is lowered, never raised: narrow a rule that is not about the file", () => {
+    expect(FILE_LOAD_LIMIT).toBeLessThanOrEqual(70_000);
   });
 });

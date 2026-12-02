@@ -40,10 +40,11 @@ export const fileLoadBudget = defineCheck({
       for (const { file, sources } of loads) {
         const bytes = sources.reduce((sum, source) => sum + source.bytes, 0);
         if (bytes <= FILE_LOAD_LIMIT) continue;
-        const key = sources
-          .map((source) => source.file)
-          .sort()
-          .join(" ");
+        // Largest first, so the first name is the first thing to narrow.
+        const key = [...sources]
+          .sort((a, b) => b.bytes - a.bytes || a.file.localeCompare(b.file))
+          .map((source) => `${source.file} (${source.bytes})`)
+          .join(", ");
         const seen = worst.get(key);
         if (seen) seen.count += 1;
         else worst.set(key, { file, bytes, count: 1 });
@@ -53,7 +54,7 @@ export const fileLoadBudget = defineCheck({
           file,
           line: 0,
           snippet: `${bytes} bytes`,
-          message: `${file} loads ${bytes} bytes of guides and rules, over the limit of ${FILE_LOAD_LIMIT} (${count} file${count === 1 ? "" : "s"} load the same set): narrow the paths: of a rule that is not about this file, or shorten one. Loaded: ${key}`
+          message: `${file} loads ${bytes} bytes of guides and rules, over the limit of ${FILE_LOAD_LIMIT} (${count} file${count === 1 ? "" : "s"} load the same set): narrow the paths: of a rule that is not about this file, or shorten one. Do not raise the limit. Loaded, largest first: ${key}`
         })
       );
     };

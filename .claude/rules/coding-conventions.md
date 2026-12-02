@@ -6,7 +6,7 @@ paths:
 
 # Coding Conventions (General)
 
-Applies to all app and package code. The focused rules: `conventions-database.md` (schema, RLS, tenancy), `conventions-forms.md` (`ValidatedForm`, validators, actions), `conventions-services.md` and `module-files.md` (service functions and module files), `conventions-ui.md` (components, motion, polish).
+Applies to all app and package code. The focused rules: `conventions-database.md` (schema, RLS, tenancy), `conventions-forms.md` (`ValidatedForm`, validators, actions), `conventions-services.md` and `module-files.md` (service functions and module files), `conventions-ui.md` (components, motion, polish), `conventions-routes.md` (loaders, actions, route files).
 
 ## Do
 
@@ -15,23 +15,11 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 - Start every new source file with its SPDX header: `AGPL-3.0-only`, or `LicenseRef-Carbon-Commercial` under `packages/ee/` and in `.ee.` files. Write it with `pnpm --filter @carbon/checks license-headers`. Moving a file across that boundary swaps its header (`commercial-licensing.md`).
 - Read and write with the Supabase client (`SupabaseClient<Database>`); use Kysely for multi-row transactions.
 - Import ERP app code as `~/…` and MES app code as `#/…`. Import workspace packages as `@carbon/*`.
-- Import `LoaderFunctionArgs`, `ActionFunctionArgs`, `data` and `useNavigate` from `react-router`.
 - Import `redirect` and `redirectExternal` from `@carbon/utils/redirect`. `redirect` stays on this origin, so a destination from a query string needs no check. Leave the origin only with `redirectExternal` and a URL the server built.
 - Authenticate every request with `authorize` (`@carbon/auth/auth.server`). `flash` is in `@carbon/auth/session.server`; `error`, `success` and `assertIsPost` in `@carbon/auth`.
 - Name folders in kebab-case (`packages/ee/src/paperless-parts`). Name `ui/` feature folders and component files in PascalCase (`ui/StorageRules/StorageRuleForm.tsx`).
 - Put a sub-feature inside its domain module as a `ui/{Feature}/` folder plus functions in the module's files. Create a module only for a new business domain.
 - Put MES services in `apps/mes/app/services/` and MES components in `apps/mes/app/components/`.
-- Name route files the flat-routes way: `_index.tsx`, `_layout.tsx`, `_public+/`, `x+/`, `api+/`, `file+/`, `$param`, `[.]pdf`.
-- Begin an authenticated ERP loader with `await authorize(request, { ... })`.
-- In an action, check the request with `validator(schema).request(args, …)`, make one service-function call through `authorize(args.request)`, and return its result or `respond(args.request, result).redirect(...)`.
-- Return plain objects or `data(value, init)` from loaders and actions.
-- Make a slow layout loader faster (one query, the direct connection, work shared through middleware context).
-- Return shell data that does not gate rendering as a promise, read with `useResolved` (`~/hooks/useResolved`). When the component stays mounted across records, pass the record id as its third argument.
-- Await data that adds or removes something on first paint (a nav item, a card). Await only the part that decides whether the thing exists, and stream what fills it in.
-- Give every page a document title: `recordMeta(...)` on a record route, `newRecordMeta("Sales Order")` on a new-record route, `moduleMeta("Sales")` on a module layout (`~/utils/meta`).
-- Throw a legacy action's success redirect (`throw redirect(...)`).
-- Give a cached `api+` loader `clientLoader = cachedClientLoader<typeof loader>()` and read it with `useLoaderQuery(url)`. Write no query keys by hand (`clientAction-patterns.md`).
-- Declare a route's realtime tables in `handle.realtime`. Read the live lists with `useItems`, `useCustomers`, `useSuppliers`, `usePeople` (`realtime-system.md`).
 - Keep global UI state in zustand (`apps/erp/app/stores/ui.ts`).
 - Build every URL with `path.to.*` from `~/utils/path`.
 - Reach for `@carbon/react` and the fields of `~/components/Form` before writing custom UI. Prefer built-in variants to ad-hoc `bg-*` and `text-*` classes.
@@ -56,9 +44,6 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 - Never use `npm`.
 - Never hand-edit generated DB types.
 - Never import `redirect` from `react-router`.
-- Never answer with `json(...)`.
-- Never export `shouldRevalidate` from a layout to skip its loader. Only the root and the app shell skip.
-- Never export a `clientAction`.
 - Never seed `useState` from loader or route data, or copy the data in with an effect.
 - Never parse request input with `schema.parse()`.
 - Never copy a component or hook into both ERP and MES. Put it in a package; an app file of that name only re-exports it.
@@ -71,17 +56,10 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 
 - `spdx-license-header`: every first-party source file starts with its SPDX header.
 - `no-raw-redirect`: redirect with `@carbon/utils/redirect`.
-- `no-bare-outlet`: a route under `/x` renders `RecordOutlet`, not `Outlet`.
-- `index-redirect-before-loaders`: an index route that only redirects exports `middleware = [redirectBeforeLoaders(loader)]`.
 - `no-duplicated-app-file`: a component or hook both apps need lives in a package.
 - `no-state-copy-of-loader-data`: no `useState` seeded from loader data.
 - `module-shape`: no barrel, one file set per module.
 - `no-console` (oxlint): no `console.*` outside terminal tools.
-
-## Copy from
-
-- Module layout with `moduleMeta` and a `RecordOutlet`: `apps/erp/app/routes/x+/accounting+/_layout.tsx`.
-- Action: `apps/erp/app/routes/x+/job+/$jobId.details.tsx`.
 
 ## See also
 

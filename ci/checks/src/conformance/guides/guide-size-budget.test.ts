@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { guideSizeBudget } from "./guide-size-budget";
+import {
+  GUIDE_LIMITS,
+  GUIDE_TOTAL_LIMIT,
+  guideSizeBudget
+} from "./guide-size-budget";
 
 const found = (file: string, bytes: number) =>
   guideSizeBudget
@@ -61,5 +65,29 @@ describe("guide-size-budget", () => {
     expect(violation?.message).toBe(
       "packages/kv/AGENTS.md is 8002 bytes, over its limit of 8000: move detail into a doc comment or a test, or cut it."
     );
+  });
+
+  it("guide-size-budget flags guides that are each in budget but too large together", () => {
+    const count = Math.floor(GUIDE_TOTAL_LIMIT / 8_000) + 1;
+    const violations = guideSizeBudget.find({
+      repo: {
+        guides: Array.from({ length: count }, (_, index) => ({
+          file: `packages/p${index}/AGENTS.md`,
+          contents: "x".repeat(8_000)
+        })),
+        tracked: [],
+        generated: []
+      }
+    });
+    expect(violations.map((v) => v.snippet)).toEqual([
+      `${count * 8_000} bytes in all`
+    ]);
+  });
+
+  it("a size limit is lowered, never raised: a full guide gives a line to a check, a test or a doc comment", () => {
+    expect(GUIDE_LIMITS.root).toBeLessThanOrEqual(10_000);
+    expect(GUIDE_LIMITS.guide).toBeLessThanOrEqual(8_000);
+    expect(GUIDE_LIMITS.rule).toBeLessThanOrEqual(12_000);
+    expect(GUIDE_TOTAL_LIMIT).toBeLessThanOrEqual(820_000);
   });
 });
