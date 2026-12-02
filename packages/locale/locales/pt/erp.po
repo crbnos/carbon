@@ -18263,6 +18263,15 @@ msgstr "Classe de Propriedade MACRS"
 msgid "Made"
 msgstr "Produzido"
 
+msgid "Made parts are left off picking lists"
+msgstr ""
+
+msgid "Made parts are picked from stock"
+msgstr ""
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr ""
+
 msgid "Magic link"
 msgstr "Link mágico"
 
@@ -23435,6 +23444,9 @@ msgstr "Escolha uma regra existente da biblioteca ou crie uma nova para começar
 
 msgid "Pick List"
 msgstr "Lista de Coleta"
+
+msgid "Pick made parts on release"
+msgstr ""
 
 msgid "Pick one of its fields"
 msgstr "Escolha um de seus campos"
@@ -30277,6 +30289,9 @@ msgstr "Padrão do estilo"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "Estilo de saída do kanban para mostrar na tabela Kanban"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr ""
 
 msgid "Sub-assembly"
 msgstr "Submontagem"

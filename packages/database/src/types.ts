@@ -8686,6 +8686,7 @@ export type Database = {
           mrpRunTime: string | null
           operationsDispatchNotificationGroup: string[] | null
           otherDispatchNotificationGroup: string[] | null
+          pickMadePartsOnRelease: boolean
           plmReleaseControl: string
           postAppliedBurden: boolean
           preventNegativeBackflush: boolean
@@ -8792,6 +8793,7 @@ export type Database = {
           mrpRunTime?: string | null
           operationsDispatchNotificationGroup?: string[] | null
           otherDispatchNotificationGroup?: string[] | null
+          pickMadePartsOnRelease?: boolean
           plmReleaseControl?: string
           postAppliedBurden?: boolean
           preventNegativeBackflush?: boolean
@@ -8898,6 +8900,7 @@ export type Database = {
           mrpRunTime?: string | null
           operationsDispatchNotificationGroup?: string[] | null
           otherDispatchNotificationGroup?: string[] | null
+          pickMadePartsOnRelease?: boolean
           plmReleaseControl?: string
           postAppliedBurden?: boolean
           preventNegativeBackflush?: boolean
