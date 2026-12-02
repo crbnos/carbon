@@ -90,7 +90,14 @@ const sourceRoot = process.env.CARBON_TEST_SOURCE_URL;
 
 export default {
   tests: ["**/*.e2e.ts"],
-  targets: [{ engine: web(), app: elsewhere ? { url: elsewhere } : builtApps }],
+  // Asks the apps for less motion: an animation a test does not look at
+  // only slows a machine with no GPU (onboarding's background, on CI).
+  targets: [
+    {
+      engine: web({ reducedMotion: "reduce" }),
+      app: elsewhere ? { url: elsewhere } : builtApps
+    }
+  ],
   // With --changed-since, only the tests whose modules the change reaches.
   filters: [
     areasFilter({
