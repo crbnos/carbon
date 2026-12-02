@@ -51,6 +51,12 @@ patchedDependencies:
   vite@8.3.3: patches/vite@8.3.3.patch
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 
+# The Linux builds of native packages too: `crbn test` runs the browser tests
+# in a Linux container, from this checkout's node_modules.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current, x64, arm64]
+  libc: [current, glibc]
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@carbon/*'
