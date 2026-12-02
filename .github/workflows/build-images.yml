@@ -263,12 +263,12 @@ jobs:
             echo "assembler=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Context markdown is no image's input (see context_md in
-          # .github/scripts/build-images.sh): editing it deploys nothing.
+          # Context markdown is no image's input: editing it deploys nothing.
+          # Same patterns as context_md_pathspec in .github/scripts/build-images.sh.
           changed() {
             ! git diff --quiet "$BEFORE" "$SHA" -- "$@" \
               ':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CLAUDE.md' \
-              ':(exclude,glob)**/docs/*.md'
+              ':(exclude,glob)apps/**/docs/*.md' ':(exclude,glob)packages/**/docs/*.md'
           }
           # The erp/mes inputs of .github/scripts/build-images.sh: a
           # lockfile-only push rebuilds the images too.

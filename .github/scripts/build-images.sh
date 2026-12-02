@@ -34,11 +34,14 @@ args=""
 node=(Dockerfile .dockerignore package.json pnpm-lock.yaml pnpm-workspace.yaml
   turbo.json lingui.config.js apps/erp apps/mes packages patches scripts docs/content)
 
-# Context markdown (AGENTS.md, CLAUDE.md, feature guides in a docs/ folder
-# beside the code) is for people and agents. The .dockerignore files keep it
-# out of every image, so it is no input either. The deploy's `changes` job in
-# build-images.yml leaves out the same files.
-context_md='[[:space:]/](AGENTS|CLAUDE)\.md$|/docs/[^/]+\.md$'
+# Context markdown (AGENTS.md, CLAUDE.md anywhere; feature guides in a docs/
+# folder under apps/ or packages/) is for people and agents. Both .dockerignore
+# files keep it out of every image, so it is no input either. One rule in four
+# places, kept identical: context_md (ls-tree lines) and context_md_pathspec
+# here, the `changes` job in build-images.yml, and the .dockerignore files.
+context_md='[[:space:]/](AGENTS|CLAUDE)\.md$|[[:space:]](apps|packages)/(.*/)?docs/[^/]+\.md$'
+context_md_pathspec=(':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CLAUDE.md'
+  ':(exclude,glob)apps/**/docs/*.md' ':(exclude,glob)packages/**/docs/*.md')
 
 case "$name" in
   erp | mes)
@@ -55,7 +58,8 @@ case "$name" in
     ;;
   edge-functions)
     file=packages/database/supabase/edge-runtime/Dockerfile
-    paths=(packages/database/supabase/edge-runtime packages/database/supabase/functions)
+    # Built from the repo root, so the root .dockerignore decides what it copies.
+    paths=(.dockerignore packages/database/supabase/edge-runtime packages/database/supabase/functions)
     ;;
   assembler)
     file=apps/assembler/Dockerfile
@@ -77,7 +81,9 @@ esac
 # that names the same base by where it is pulled from, which is not an input.
 src="src-$({
   printf '%s\n' "$file" "$target" "$args"
-  git ls-tree -r "$SHA" -- "${paths[@]}" | grep -vE "$context_md"
+  # || true: grep -v exits 1 when it leaves nothing, which pipefail would turn
+  # into a silent abort.
+  git ls-tree -r "$SHA" -- "${paths[@]}" | { grep -vE "$context_md" || true; }
 } | git hash-object --stdin | cut -c1-12)"
 
 out() { echo "$1=$2" >>"$GITHUB_OUTPUT"; }
@@ -139,7 +145,7 @@ if [[ -n $before ]]; then
 fi
 
 if [[ -n $before ]] && git cat-file -e "$before^{commit}" 2>/dev/null &&
-  git diff --quiet "$before" "$SHA" -- "${paths[@]}" && has_tag "$before"; then
+  git diff --quiet "$before" "$SHA" -- "${paths[@]}" "${context_md_pathspec[@]}" && has_tag "$before"; then
   # Images from before :src- tags: the previous commit's, when its files
   # are these.
   echo "unchanged since $before: re-tagging"
