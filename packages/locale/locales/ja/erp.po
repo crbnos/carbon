@@ -2354,6 +2354,9 @@ msgstr "読みやすい仕入先IDがリスト、フォーム、ドロップダ�
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "準備状況チェックが失敗しています。<0>準備状況に移動</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "準備完了の支払依頼は、それぞれ個別の請求書としてRampに送信されます。"
+
 msgid "A receipt is created"
 msgstr "領収書が作成される"
 
@@ -2569,6 +2572,12 @@ msgstr "承認に署名はオプションです"
 
 msgid "A signature is required to approve"
 msgstr "承認には署名が必要です"
+
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "1つのステップに登録できる写真は最大{MAX_PHOTO_CAPTURES}枚です"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "1つのステップに追加できる写真は最大{MAX_PHOTO_CAPTURES}枚です。"
 
 msgid "A step needs a name."
 msgstr "ステップには名前が必要です。"
@@ -3485,8 +3494,14 @@ msgstr "パスを追加"
 msgid "Add Payment"
 msgstr "支払を追加"
 
+msgid "Add payment request"
+msgstr "支払依頼を追加"
+
 msgid "Add Permissions"
 msgstr "権限を追加"
+
+msgid "Add photo"
+msgstr "写真を追加"
 
 msgid "Add Predecessor"
 msgstr "前任品目を追加"
@@ -3514,6 +3529,12 @@ msgstr "率を追加"
 
 msgid "Add Receipt"
 msgstr "領収書を追加"
+
+msgid "Add reference image"
+msgstr "参照画像を追加"
+
+msgid "Add request"
+msgstr "依頼を追加"
 
 msgid "Add Requirement"
 msgstr "要求事項を追加"
@@ -6553,7 +6574,7 @@ msgid "Calculate from BOM"
 msgstr "BOMから計算"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "計算値 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "完成品の計算使用期限"
@@ -6699,6 +6720,9 @@ msgstr "発注書をキャンセル"
 
 msgid "Cancel purchase order {target}"
 msgstr "発注書{target}をキャンセル"
+
+msgid "Cancel request"
+msgstr "依頼をキャンセル"
 
 msgid "Cancel Request"
 msgstr "リクエストをキャンセル"
@@ -7400,6 +7424,9 @@ msgstr "最初に品目を選択してください"
 
 msgid "Choose the new parent"
 msgstr "新しい親を選択"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "この依頼を支払った転記済の支払を選択してください。"
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "このコントラクトが請求する外注サービスを選択してください。各サービスは、グリッドで価格設定できる繰り返し明細として追加されます。"
@@ -11080,11 +11107,17 @@ msgstr "保証金："
 msgid "Deposit for {document} (its invoices only)"
 msgstr "{document}のデポジット（その請求書のみ）"
 
+msgid "Deposit requests"
+msgstr "前払依頼"
+
 msgid "Deposit:"
 msgstr "デポジット："
 
 msgid "Deposits"
 msgstr "前受金"
+
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "請求書が発行される前に仕入先へ支払う前払金です。"
 
 msgid "Depot"
 msgstr "デポ"
@@ -11933,6 +11966,12 @@ msgstr "各期間は最後の日に請求され、個が使用された後です
 msgid "Each period is one month, for the month rate."
 msgstr "各期間は1ヶ月で、月額レートが適用されます。"
 
+msgid "Each photo needs a different id"
+msgstr "各写真には異なるIDが必要です"
+
+msgid "Each photo needs a different label"
+msgstr "各写真には異なるラベルが必要です"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "各物理的な個が独自の追跡対象と一意番号を取得します。1 追跡対象 = 1 個。"
 
@@ -12336,6 +12375,10 @@ msgstr "理由を編集"
 
 msgid "Edit Receipt"
 msgstr "領収書を編集"
+
+#. placeholder {0}: request.requestNumber
+msgid "Edit request {0}"
+msgstr "依頼 {0} を編集"
 
 msgid "Edit Revision"
 msgstr "リビジョンを編集"
@@ -12800,6 +12843,9 @@ msgstr "登録"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "有効期限を設定する前にバッチ番号を入力してください"
+
+msgid "Enter a label"
+msgstr "ラベルを入力"
 
 msgid "Enter a quantity"
 msgstr "数量を入力"
@@ -16151,9 +16197,6 @@ msgstr "検査不合格"
 msgid "Inspection Failed"
 msgstr "検査不合格"
 
-msgid "Inspection file"
-msgstr "検査ファイル"
-
 msgid "Inspection In Progress"
 msgstr "検査中"
 
@@ -17097,6 +17140,9 @@ msgstr "編集を続ける"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "既存の価格設定を保持し、新しい品目のみを追加"
+
+msgid "Keep full resolution"
+msgstr "元の解像度を維持"
 
 msgid "Keep Job"
 msgstr "製造指図を保持"
@@ -18254,13 +18300,13 @@ msgid "Made"
 msgstr "製造数"
 
 msgid "Made parts are left off picking lists"
-msgstr ""
+msgstr "製造部品はピッキングリストから除外されます"
 
 msgid "Made parts are picked from stock"
-msgstr ""
+msgstr "製造部品は在庫からピッキングされます"
 
 msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr ""
+msgstr "製造部品は独自の明細から供給されるため、リリース時に作成されるピッキングリストからは除外されます。完成したサブアセンブリを棚に保管している場合にオンにしてください。"
 
 msgid "Magic link"
 msgstr "マジックリンク"
@@ -18548,8 +18594,18 @@ msgstr "マークライトモード"
 msgid "Mark not done"
 msgstr "完了を取り消す"
 
+msgid "Mark paid"
+msgstr "支払済にする"
+
 msgid "Mark Partial"
 msgstr "一部承諾"
+
+msgid "Mark Ready"
+msgstr "準備完了にする"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "依頼 {0} を支払済にする"
 
 msgid "Mark reviewed"
 msgstr "確認済みにマーク"
@@ -19250,6 +19306,9 @@ msgstr "{itemName}を上に移動"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}内で{itemName}を上に移動"
+
+msgid "Move back to Planned"
+msgstr "計画済に戻す"
 
 msgid "Move batch"
 msgstr "バッチを移動"
@@ -20224,6 +20283,9 @@ msgstr "当局がありません"
 msgid "No authorization code was returned"
 msgstr "認可コードが返されませんでした"
 
+msgid "No automatic request: this invoice already has {requestCount} payment requests."
+msgstr "自動で依頼は作成されません: この請求書にはすでに {requestCount} 件の支払依頼があります。"
+
 msgid "No available filters"
 msgstr "利用可能な絞り込みはありません"
 
@@ -20898,6 +20960,9 @@ msgstr "この期間、このアカウントに転記済の仕訳がありませ
 
 msgid "No posted opening balance"
 msgstr "転記済の期首残高がありません"
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "リンクできる転記済の支払がまだありません。先にこの文書で仕入先への支払を転記してください。"
 
 msgid "No posted reimbursement lines"
 msgstr "転記済の払戻明細がありません"
@@ -21706,6 +21771,9 @@ msgstr "オフ — 同期外で処理"
 msgid "Off — released revisions stay editable"
 msgstr "オフ - リリースされたリビジョンは編集可能なままです"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "オフ：アップロードを速くするため、写真は3000 pxに縮小されます。"
+
 msgid "Officer"
 msgstr "役員"
 
@@ -22116,6 +22184,9 @@ msgstr "未払い売掛金"
 msgid "Open Audit Log"
 msgstr "監査ログを開く"
 
+msgid "Open balance"
+msgstr "未払残高"
+
 msgid "Open batch"
 msgstr "バッチを開く"
 
@@ -22133,6 +22204,10 @@ msgstr "開始日"
 
 msgid "Open Dispatches"
 msgstr "オープン保全指示"
+
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "ファイルを開く: {0}"
 
 msgid "Open in Carbon"
 msgstr "Carbonで開く"
@@ -22214,6 +22289,10 @@ msgstr "仕入先・日数別オープン買掛金"
 
 msgid "Open Person"
 msgstr "個人を開く"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "写真を開く：{0}"
 
 msgid "Open Project"
 msgstr "オープンプロジェクト"
@@ -22434,6 +22513,9 @@ msgstr "作業者"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "作業者は PIN 認証で共有ワークステーションを使用できます。"
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "作業者はステップを記録する前に、必須の写真をすべて撮影する必要があります。"
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "作業者には、払出されていないシリアル品およびバッチ品についての警告が表示されますが、完了することはできます。"
@@ -22816,6 +22898,9 @@ msgstr "ページ"
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "ページ {pdfViewPage} / {documentPageCount}"
 
+msgid "Paid"
+msgstr "支払済"
+
 msgid "Paid Amount:"
 msgstr "支払済み金額:"
 
@@ -22987,6 +23072,9 @@ msgstr "部品"
 msgid "Parts & items"
 msgstr "部品・品目"
 
+msgid "Parts of the open balance to pay by a date."
+msgstr "期日までに支払う未払残高の一部です。"
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "部品が1台のマシン上で順番に実行されます。例：ソーまたはレーザーテーブル。"
 
@@ -23121,6 +23209,12 @@ msgstr "支払いID"
 
 msgid "Payment Rate"
 msgstr "支払の為替レート"
+
+msgid "Payment requests"
+msgstr "支払依頼"
+
+msgid "Payment Requests"
+msgstr "支払依頼"
 
 msgid "Payment Rows"
 msgstr "支払行"
@@ -23351,8 +23445,14 @@ msgstr "電話"
 msgid "Phone Number"
 msgstr "電話番号"
 
+msgid "Photo {number} label"
+msgstr "写真{number}のラベル"
+
 msgid "Photo uploaded successfully"
 msgstr "写真が正常にアップロードされました"
+
+msgid "Photos"
+msgstr "写真"
 
 msgid "Physical printers available for assignment."
 msgstr "割り当て可能な物理プリンター。"
@@ -23427,7 +23527,7 @@ msgid "Pick List"
 msgstr "ピッキングリスト"
 
 msgid "Pick made parts on release"
-msgstr ""
+msgstr "リリース時に製造部品をピッキング"
 
 msgid "Pick one of its fields"
 msgstr "そのフィールドの1つを選択してください"
@@ -23637,6 +23737,9 @@ msgstr "計画済価値"
 
 msgid "Planned value (BCWS)"
 msgstr "計画値 (BCWS)"
+
+msgid "Planned: expected, not yet due"
+msgstr "計画済: 予定どおりですが、まだ期日前です"
 
 msgid "Planning"
 msgstr "計画"
@@ -25265,6 +25368,12 @@ msgstr "完成準備完了"
 msgid "ready to keep or revert"
 msgstr "保持または復元の準備完了"
 
+msgid "Ready: due to pay"
+msgstr "準備完了: 支払期日到来"
+
+msgid "Ready: due, send to Ramp"
+msgstr "準備完了: 支払期日到来、Rampへ送信"
+
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "実際の注文は最初に自社の週の所要量予測を消費し、その後会社の時間枠内でそれより前の週と後の週を消費するため、予測と実績の所要量が同じユニットに対して両方計画されることはありません。"
 
@@ -25898,6 +26007,12 @@ msgstr "残高"
 msgid "Remaining after split stays on the original row."
 msgstr "分割後の残りは元の行に留まります。"
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr "仕入先ごとの残高を、支払期限の早い順に並べて表示します。計画済の依頼はリマインダーで、準備完了の依頼は支払期限が来ています。"
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr "仕入先ごとの残高を、支払期限の早い順に並べて表示します。計画済の依頼はリマインダーで、準備完了の依頼は Ramp に送られます。"
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "再測定仕訳（有効日と分類は確認時にチェックされます）:"
 
@@ -26043,6 +26158,12 @@ msgstr "パスを除去"
 
 msgid "Remove PDF"
 msgstr "PDFを除去"
+
+msgid "Remove photo {number}"
+msgstr "写真{number}を除去"
+
+msgid "Remove reference image"
+msgstr "参照画像を除去"
 
 msgid "Remove row"
 msgstr "行を除去"
@@ -26376,6 +26497,12 @@ msgstr "再印刷ジョブが作成されました"
 msgid "Request a new invite"
 msgstr "新しい招待をリクエストする"
 
+msgid "Request actions"
+msgstr "依頼の操作"
+
+msgid "Request added"
+msgstr "依頼を追加しました"
+
 msgid "Request Approval"
 msgstr "承認を依頼"
 
@@ -26385,8 +26512,14 @@ msgstr "リクエスト日付"
 msgid "Request Force Delete"
 msgstr "リクエストの強制削除"
 
+msgid "Request marked paid"
+msgstr "依頼を支払済にしました"
+
 msgid "Request Quote"
 msgstr "見積を依頼"
+
+msgid "Request updated"
+msgstr "依頼を更新しました"
 
 msgid "Requested"
 msgstr "依頼済み"
@@ -29383,6 +29516,9 @@ msgstr "{parentCurrency}で表示"
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "先頭の{limit}行を表示しています。残りを表示するには検索または絞り込みを行ってください。"
 
+msgid "Showing the first {PAGE}. Narrow the filter to see more."
+msgstr "最初の{PAGE}を表示しています。さらに表示するには絞り込みを変更してください。"
+
 msgid "Showing the first 500 lines"
 msgstr "最初の 500 行を表示中"
 
@@ -30035,6 +30171,9 @@ msgstr "未払い"
 msgid "Still Owed"
 msgstr "未払い"
 
+msgid "Still to request"
+msgstr "未依頼"
+
 msgid "Stock"
 msgstr "在庫"
 
@@ -30260,7 +30399,7 @@ msgid "Style of kanban output to show in the Kanban table"
 msgstr "かんばんテーブルに表示するかんばん出力のスタイル"
 
 msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr ""
+msgstr "サブアセンブリやその他の製造部品は、製造指図の他の部品と一緒に棚からピッキングされます。"
 
 msgid "Sub-assembly"
 msgstr "サブアセンブリ"
@@ -33798,6 +33937,9 @@ msgstr "到着地"
 msgid "To next week"
 msgstr "来週へ"
 
+msgid "To pay"
+msgstr "支払予定"
+
 msgid "To pick"
 msgstr "ピッキング"
 
@@ -34716,6 +34858,9 @@ msgstr "マップされていない値"
 msgid "Unmatched"
 msgstr "不一致"
 
+msgid "Unpaid order total"
+msgstr "未払注文合計"
+
 msgid "Unpick"
 msgstr "ピック解除"
 
@@ -34804,6 +34949,10 @@ msgstr "UoM"
 #. placeholder {0}: formatQuantity(quantityOnHand)
 msgid "Up to {0} {unitOfMeasure}"
 msgstr "最大{0} {unitOfMeasure}"
+
+#. placeholder {0}: formatter.format(allowance)
+msgid "Up to {0} can still be requested."
+msgstr "最大 {0} をまだ依頼できます。"
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35099,7 +35248,7 @@ msgstr "部品表を使用"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0}の計算原価を使用"
 
 msgid "Use the MES on this browser."
 msgstr "このブラウザでは MES を使用してください。"
@@ -35560,6 +35709,9 @@ msgstr "領収書を表示"
 
 msgid "View Receivables"
 msgstr "売掛金を表示"
+
+msgid "View reference image"
+msgstr "参照画像を表示"
 
 msgid "View replacement purchase order"
 msgstr "交換発注書を表示"
@@ -36479,6 +36631,9 @@ msgstr "{0}の予備費付き"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "{week} を使い、{month} や {day} を使わない場合、年はその週が属する年になります。2027年1月1日は2026年の第53週に含まれます。"
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "写真が指定されていない場合、作業者は任意の写真を1枚添付できます。"
 
 msgid "With Previous"
 msgstr "前工程と同時"

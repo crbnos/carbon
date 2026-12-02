@@ -20,6 +20,7 @@ import {
   procedureStepType,
   standardFactorType,
   stepListValues,
+  stepPhotoCapturesInput,
   toTiptapDoc
 } from "../shared/shared.models";
 import type {
@@ -1243,6 +1244,7 @@ export const procedureStepValidator = z
     minValue: zfd.numeric(z.number().min(0).optional()),
     maxValue: zfd.numeric(z.number().min(0).optional()),
     listValues: stepListValues,
+    photoCaptures: stepPhotoCapturesInput,
     sortOrder: zfd.numeric(z.number().min(0).optional())
   })
   .refine(
@@ -1813,6 +1815,7 @@ const assemblyInstructionStepFields = z.object({
   minValue: zfd.numeric(z.number().min(0).optional()),
   maxValue: zfd.numeric(z.number().min(0).optional()),
   listValues: stepListValues,
+  photoCaptures: stepPhotoCapturesInput,
   componentNodeIds: jsonInput(z.array(z.string()).optional()),
   motion: jsonInput(motionSchema.optional()),
   camera: jsonInput(cameraSchema.nullable().optional()),

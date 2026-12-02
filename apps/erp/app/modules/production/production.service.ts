@@ -158,6 +158,11 @@ import { HOUR_MS } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
+import {
+  type PhotoCaptures,
+  photoCapturesColumn,
+  stepPhotoCaptures
+} from "@carbon/utils/photo-captures";
 import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
@@ -2480,7 +2485,7 @@ export async function getJobOperationsList(
 }
 
 const JOB_OPERATION_DETAIL_COLUMNS =
-  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*), jobOperationStepSlide(*))" as const;
+  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, path, label, sortOrder)), jobOperationStepSlide(*))" as const;
 
 /**
  * A make method's operations in order, each with its batch, tools,
@@ -2541,6 +2546,24 @@ export async function getJobOperationStepRecords(
   );
 
   return query;
+}
+
+/** The photos of a page of step records, for the views that list records. */
+export async function getStepRecordFiles(
+  client: SupabaseClient<Database>,
+  stepRecordIds: string[],
+  companyId: string
+) {
+  if (stepRecordIds.length === 0) return { data: [], error: null };
+  return fetchAllByIds(stepRecordIds, (batch) =>
+    client
+      .from("jobOperationStepRecordFile")
+      .select("id, stepRecordId, path, label, sortOrder")
+      .in("stepRecordId", batch)
+      .eq("companyId", companyId)
+      .order("sortOrder")
+      .order("id")
+  );
 }
 
 type StepTimingStep = {
@@ -5413,17 +5436,21 @@ export async function upsertJobOperationStep(
       })
 ) {
   if ("createdBy" in jobOperationStep) {
+    const { photoCaptures, ...step } = jobOperationStep;
     return client
       .from("jobOperationStep")
-      .insert(jobOperationStep)
+      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
       .select("id")
       .single();
   }
 
+  const { photoCaptures, ...step } = jobOperationStep;
   return client
     .from("jobOperationStep")
-    .update(sanitize(jobOperationStep))
-    .eq("id", jobOperationStep.id)
+    .update(
+      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+    )
+    .eq("id", step.id)
     .select("id")
     .single();
 }
@@ -5470,6 +5497,7 @@ export async function duplicateJobOperationStep(
       minValue: src.minValue,
       maxValue: src.maxValue,
       listValues: src.listValues,
+      photoCaptures: src.photoCaptures,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy
@@ -6254,16 +6282,20 @@ export async function upsertProcedureStep(
       })
 ) {
   if ("id" in procedureStep) {
+    const { photoCaptures, ...step } = procedureStep;
     return client
       .from("procedureStep")
-      .update(sanitize(procedureStep))
-      .eq("id", procedureStep.id)
+      .update(
+        sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      )
+      .eq("id", step.id)
       .select("id")
       .single();
   }
+  const { photoCaptures, ...step } = procedureStep;
   return client
     .from("procedureStep")
-    .insert([procedureStep])
+    .insert([{ ...step, ...photoCapturesColumn(step.type, photoCaptures) }])
     .select("id")
     .single();
 }
@@ -9418,6 +9450,7 @@ type AssemblyStepFields = {
   minValue?: number | null;
   maxValue?: number | null;
   listValues?: string[] | null;
+  photoCaptures?: PhotoCaptures | null;
   componentNodeIds?: string[];
   motion?: z.infer<typeof motionSchema>;
   camera?: z.infer<typeof cameraSchema> | null;
@@ -9441,6 +9474,8 @@ function newAssemblyStepColumns(data: AssemblyStepFields) {
     minValue: data.type === "Measurement" ? (data.minValue ?? null) : null,
     maxValue: data.type === "Measurement" ? (data.maxValue ?? null) : null,
     listValues: data.type === "List" ? (data.listValues ?? null) : null,
+    photoCaptures:
+      stepPhotoCaptures(data.type ?? "Task", data.photoCaptures) ?? null,
     componentNodeIds: data.componentNodeIds ?? [],
     motion: (data.motion ?? { type: "none" }) as Json,
     camera: (data.camera ?? null) as Json | null,
@@ -9488,6 +9523,7 @@ export async function upsertAssemblyInstructionStep(
       .update({
         title: data.title ?? null,
         ...typedFields,
+        ...photoCapturesColumn(data.type, data.photoCaptures),
         ...(data.description !== undefined
           ? { description: data.description }
           : {}),
@@ -11456,6 +11492,7 @@ export async function syncAssemblyInstructionToOperation(
         "minValue",
         "maxValue",
         "listValues",
+        "photoCaptures",
         "fileTypes",
         "sortOrder"
       ])
@@ -11645,6 +11682,7 @@ export async function syncAssemblyInstructionToOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index
       };
@@ -16882,6 +16920,7 @@ const CORRECTION_STEP_COLUMNS = [
   "minValue",
   "maxValue",
   "listValues",
+  "photoCaptures",
   "unitOfMeasureCode",
   "fileTypes",
   "description"
@@ -21540,6 +21579,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -21888,6 +21928,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -22552,6 +22593,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -23084,6 +23126,7 @@ export async function getMethod(
                 description: matchingProcedureStep.description,
                 minValue: matchingProcedureStep.minValue,
                 maxValue: matchingProcedureStep.maxValue,
+                photoCaptures: matchingProcedureStep.photoCaptures,
                 updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
@@ -23126,6 +23169,7 @@ export async function getMethod(
                 description: toTiptapDoc(attr.description),
                 minValue: attr.minValue,
                 maxValue: attr.maxValue,
+                photoCaptures: attr.photoCaptures,
                 companyId,
                 createdBy: userId,
                 updatedBy: userId
@@ -26492,6 +26536,7 @@ async function insertAssemblyDataForJobOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index,
         assemblyInstructionStepId: source.id,

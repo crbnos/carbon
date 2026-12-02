@@ -143,6 +143,7 @@ import {
   leasePaymentTerms,
   salesTypeRequirementError
 } from "@carbon/utils/lessor-lease";
+import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import {
   BILLABLE_REASON_FUNDING_LIMIT,
   type ProjectInvoicePlanItem,
@@ -6124,17 +6125,21 @@ export async function upsertQuoteOperationStep(
       })
 ) {
   if ("createdBy" in quoteOperationStep) {
+    const { photoCaptures, ...step } = quoteOperationStep;
     return client
       .from("quoteOperationStep")
-      .insert(quoteOperationStep)
+      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
       .select("id")
       .single();
   }
 
+  const { photoCaptures, ...step } = quoteOperationStep;
   return client
     .from("quoteOperationStep")
-    .update(sanitize(quoteOperationStep))
-    .eq("id", quoteOperationStep.id)
+    .update(
+      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+    )
+    .eq("id", step.id)
     .select("id")
     .single();
 }

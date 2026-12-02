@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   rewriteDocumentEditRowKeys,
+  rewritePhotoCaptureImages,
   rewriteTrackedEntityReceiptRefs
 } from "./company-backup.transforms";
 
@@ -80,5 +81,46 @@ describe("rewriteTrackedEntityReceiptRefs", () => {
     ).toEqual({ "Receipt Line": "new-line" });
     const none = { Job: "old-job" };
     expect(rewriteTrackedEntityReceiptRefs(none, rewrite)).toBe(none);
+  });
+});
+
+describe("rewritePhotoCaptureImages", () => {
+  const photoCaptures = {
+    keepFullResolution: false,
+    items: [
+      {
+        id: "a",
+        label: "Front",
+        required: true,
+        referenceImagePath: "co_1/parts/x.jpg"
+      },
+      { id: "b", label: "Top", required: false, referenceImagePath: null }
+    ]
+  };
+  const moveCompany = (path: string) => path.replace(/^co_1\//, "co_2/");
+
+  it("moves each reference image to the restored company", () => {
+    expect(rewritePhotoCaptureImages(photoCaptures, moveCompany)).toEqual({
+      ...photoCaptures,
+      items: [
+        { ...photoCaptures.items[0], referenceImagePath: "co_2/parts/x.jpg" },
+        photoCaptures.items[1]
+      ]
+    });
+  });
+
+  it("keeps the shape it was given: a backup holds JSON as text", () => {
+    const text = rewritePhotoCaptureImages(
+      JSON.stringify(photoCaptures),
+      moveCompany
+    );
+    expect(typeof text).toBe("string");
+    expect(JSON.parse(text as string).items[0].referenceImagePath).toBe(
+      "co_2/parts/x.jpg"
+    );
+  });
+
+  it("leaves a step with no photo captures alone", () => {
+    expect(rewritePhotoCaptureImages(null, moveCompany)).toBeNull();
   });
 });

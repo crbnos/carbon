@@ -114,8 +114,13 @@ export const PAGES = [
     id: "invoicing.payments",
     label: "Payments",
     maxLevel: "Full",
-    tables: ["payment", "invoiceSettlement"],
+    tables: ["payment", "invoiceSettlement", "paymentRequest"],
     readers: ["customer", "supplier"],
-    paths: ["/x/invoicing/payments", "/x/payments/"]
+    paths: [
+      "/x/invoicing/payments",
+      "/x/payments/",
+      "/x/invoicing/payment-requests",
+      "/x/payment-request"
+    ]
   }
 ] as const satisfies readonly Page[];

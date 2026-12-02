@@ -182,6 +182,9 @@ msgstr "{completed} 的 {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} 个已通过的件将被完成。"
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr "{count, plural, one {# 张照片} other {# 张照片}}"
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {落后于目标 # 天}}"
 
@@ -231,6 +234,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 及其他 {moreParts} 项"
 
+msgid "{number} of {total} · {label}"
+msgstr "第 {number} 张，共 {total} 张 · {label}"
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator}/{denominator}"
 
@@ -252,6 +258,9 @@ msgstr "本工序已用 {quantity}"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} 个工单"
+
+msgid "{requiredDone} of {requiredTotal} required photos"
+msgstr "必需照片 {requiredDone}/{requiredTotal}"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} 已报废"
@@ -722,6 +731,9 @@ msgstr "选择一个选项"
 msgid "Choose avatar"
 msgstr "选择头像"
 
+msgid "Choose file"
+msgstr "选择文件"
+
 msgid "Choose how Carbon reaches you."
 msgstr "选择 Carbon 如何与您联系。"
 
@@ -1090,6 +1102,9 @@ msgstr "绘制它，或上传它的图像。"
 msgid "Drop an image of your signature"
 msgstr "放下您签名的图像"
 
+msgid "Drop one image file"
+msgstr "拖放一个图片文件"
+
 msgid "Due"
 msgstr "应交期"
 
@@ -1123,6 +1138,9 @@ msgstr "时长"
 
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "每个工单的产出是其自己的批次 — 保持每个工单的零件分开。"
+
+msgid "Earlier photos"
+msgstr "早期照片"
 
 msgid "Edit"
 msgstr "编辑"
@@ -1274,6 +1292,7 @@ msgstr "上传 {0} 失败"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "文件上传失败：{0}"
 
@@ -2319,6 +2338,13 @@ msgstr "打开物料图片"
 msgid "Open Jobs"
 msgstr "未结工单"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "打开照片：{0}"
+
+msgid "Open photo: {label}"
+msgstr "打开照片：{label}"
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2356,11 +2382,17 @@ msgstr "操作员执行"
 msgid "Optional"
 msgstr "可选"
 
+msgid "optional, not taken"
+msgstr "可选，未拍摄"
+
 msgid "Options"
 msgstr "选项"
 
 msgid "or"
 msgstr "或"
+
+msgid "or drop a photo here"
+msgstr "或将照片拖放到此处"
 
 msgid "Or enter this secret manually:"
 msgstr "或手动输入此密钥:"
@@ -2461,6 +2493,12 @@ msgstr "百分比"
 
 msgid "Phone"
 msgstr "电话"
+
+msgid "Photo"
+msgstr "照片"
+
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr "照片 {tileNumber}：{tileLabel}，{tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "照片上传成功"
@@ -2577,6 +2615,9 @@ msgstr "上一个"
 
 msgid "Preventive"
 msgstr "预防性"
+
+msgid "Previous"
+msgstr "上一张"
 
 msgid "Previous step"
 msgstr "上一步骤"
@@ -2749,14 +2790,26 @@ msgstr "记录部分"
 msgid "Record sections"
 msgstr "记录分区"
 
+msgid "Record this step from each job"
+msgstr "在每个工单中记录此步骤"
+
 msgid "Recorded"
 msgstr "已记录"
 
 msgid "Reduced"
 msgstr "放宽检验"
 
+msgid "Reference"
+msgstr "参考"
+
 msgid "Reference image"
 msgstr "参考图像"
+
+msgid "Reference image: {label}"
+msgstr "参考图片：{label}"
+
+msgid "Reference: {label}"
+msgstr "参考：{label}"
 
 msgid "Registration failed"
 msgstr "注册失败"
@@ -2826,6 +2879,9 @@ msgstr "登录时需要输入身份验证应用中的6位数代码。"
 msgid "Required"
 msgstr "必填"
 
+msgid "required, not taken"
+msgstr "必需，未拍摄"
+
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "需求：{quantityToPick}{unitSuffix}"
 
@@ -2846,6 +2902,9 @@ msgstr "已记录结果: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "已记录结果: {done}。已跳过的值: {skipped}。"
+
+msgid "Retake"
+msgstr "重拍"
 
 msgid "Retry Completion"
 msgstr "重试完成"
@@ -3443,6 +3502,15 @@ msgstr "系统"
 msgid "Tag"
 msgstr "标签"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr "请拍摄照片：{missingPhotoLabels}"
+
+msgid "Take photo"
+msgstr "拍照"
+
+msgid "taken"
+msgstr "已拍摄"
+
 msgid "Takes the work center offline"
 msgstr "使工作中心离线"
 
@@ -3514,6 +3582,9 @@ msgstr "这些值违反了此记录上的规则。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则「{constraint}」。"
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr "这些照片的视图已从此步骤中移除。照片仍保留在记录中。"
 
 msgid "Theme"
 msgstr "主题"
@@ -3857,6 +3928,9 @@ msgstr "已上传：{0}"
 msgid "Uploading {0}"
 msgstr "正在上传 {0}"
 
+msgid "Uploading photo"
+msgstr "正在上传照片"
+
 msgid "Use a different account"
 msgstr "使用不同的帐户"
 
@@ -3893,6 +3967,9 @@ msgstr "查看或打开"
 
 msgid "View Traceability"
 msgstr "查看可追溯性"
+
+msgid "Wait for the photo to upload"
+msgstr "请等待照片上传完成"
 
 msgid "Waiting"
 msgstr "等待中"
@@ -3983,6 +4060,9 @@ msgstr "您的账户尚未属于任何公司。完成 Carbon ERP 入职流程以
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "您的组织需要身份验证器应用。在 Carbon 中设置，然后返回此处。"
+
+msgid "Your photo"
+msgstr "您的照片"
 
 msgid "Your profile could not be loaded."
 msgstr "无法加载您的资料。"

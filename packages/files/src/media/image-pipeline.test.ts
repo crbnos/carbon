@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   decodeImage,
+  fitWithin,
   ImageTooLargeError,
   processImage,
   readImageDimensions,
@@ -133,5 +134,21 @@ describe("image pipeline", () => {
     await expect(decodeImage(bomb, "png", 25_000_000)).rejects.toBeInstanceOf(
       ImageTooLargeError
     );
+  });
+});
+
+describe("fitWithin (photo downscale size)", () => {
+  it("shrinks the long edge to the limit, keeping the aspect", () => {
+    expect(fitWithin(4032, 3024, 3000)).toEqual({ width: 3000, height: 2250 });
+  });
+
+  it("measures a portrait photo after its EXIF rotation", () => {
+    // A 4032x3024 sensor image shot in portrait is 3024x4032 once rotated.
+    expect(fitWithin(3024, 4032, 3000)).toEqual({ width: 2250, height: 3000 });
+  });
+
+  it("never enlarges a photo that already fits", () => {
+    expect(fitWithin(2000, 1500, 3000)).toBeNull();
+    expect(fitWithin(3000, 3000, 3000)).toBeNull();
   });
 });
