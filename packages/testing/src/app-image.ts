@@ -3,14 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /** This machine's own, which mean nothing inside a container. */
-const OF_THIS_MACHINE = new Set(["PATH", "HOME", "CARBON_TEST_IMAGES"]);
-
-/** The image of `app` named by `images`: `registry/carbon/{app}:tag`. */
-export function imageOf(images: string, app: "erp" | "mes") {
-  if (!images.includes("{app}"))
-    throw new Error(`CARBON_TEST_IMAGES names no {app}: "${images}"`);
-  return images.replace("{app}", app);
-}
+const OF_THIS_MACHINE = new Set([
+  "PATH",
+  "HOME",
+  "CARBON_TEST_ERP_IMAGE",
+  "CARBON_TEST_MES_IMAGE"
+]);
 
 /**
  * How Docker starts an app's image the way a run starts the checkout's build:

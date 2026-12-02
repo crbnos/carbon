@@ -24,9 +24,9 @@ pnpm --filter @carbon/e2e ui:watch purchasing --step   # and one step at a time,
 
 CI does not run these tests on a pull request: run them here before you open one. CI runs them for every commit on `main`, when Build images has made that commit's images.
 
-To run them in CI for a pull request, comment `/e2e` (an owner, member or collaborator of the repository): the tests the change reaches, `/e2e all` for every test, or `/e2e sales purchasing` for some folders. CI never builds the apps. It tests the images Build images made for the commit (`carbon/erp` and `carbon/mes`, what a deployment runs), so run **Build images** on the branch first; without them the run stops and says so. The result comes back as one comment on the pull request, edited on each run, with an "E2E: browser" status on the commit and the traces in the run's artifacts (`.github/workflows/browser-tests.yml`).
+To run them in CI for a pull request, comment `/e2e` (an owner, member or collaborator of the repository): the tests the change reaches, `/e2e all` for every test, or `/e2e sales purchasing` for some folders. The test jobs never build the apps. They test images of the commit, `carbon/erp` and `carbon/mes`, built as a deployment's are: main's commits have them from Build images, and for a pull request one job builds them once (or takes main's, when the apps' files are the same). The result comes back as one comment on the pull request, edited on each run, with an "E2E: browser" status on the commit and the traces in the run's artifacts (`.github/workflows/browser-tests.yml`).
 
-`serve.ts` starts those images in place of the checkout's build when `CARBON_TEST_IMAGES` names them (`registry/carbon/{app}:<commit>`). They run on the machine's own network, which only Linux gives a container.
+`serve.ts` starts those images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them. They run on the machine's own network, which only Linux gives a container.
 
 Run it through that script: it turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).
 

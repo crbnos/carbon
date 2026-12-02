@@ -73,7 +73,8 @@ const builtApps = {
       CARBON_TEST_SIGN_IN: "1",
       BOT_PROTECTION: "none",
       // Set: the apps are these images, not the checkout's build (serve.ts).
-      CARBON_TEST_IMAGES: process.env.CARBON_TEST_IMAGES ?? "",
+      CARBON_TEST_ERP_IMAGE: process.env.CARBON_TEST_ERP_IMAGE ?? "",
+      CARBON_TEST_MES_IMAGE: process.env.CARBON_TEST_MES_IMAGE ?? "",
       // No mail leaves a run, whatever the checkout's env files can send with.
       RESEND_API_KEY: "",
       SMTP_HOST: "",

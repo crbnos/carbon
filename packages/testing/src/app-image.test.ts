@@ -3,21 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { imageOf, imageRun } from "./app-image";
-
-describe("imageOf", () => {
-  it("names each app's image", () => {
-    expect(imageOf("registry.test/carbon/{app}:abc", "mes")).toBe(
-      "registry.test/carbon/mes:abc"
-    );
-  });
-
-  it("refuses a name that is one image for both apps", () => {
-    expect(() => imageOf("registry.test/carbon/erp:abc", "mes")).toThrow(
-      "names no {app}"
-    );
-  });
-});
+import { imageRun } from "./app-image";
 
 describe("imageRun", () => {
   it("names the variables and keeps their values off the command line", () => {

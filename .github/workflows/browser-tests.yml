@@ -14,11 +14,12 @@ name: "E2E: browser"
 # write: one reacts and says it started, the other posts the summary the tests
 # wrote (data, never run).
 #
-# No run builds the apps. Each tests the images `Build images` made for its
-# commit (vars.IMAGE_REGISTRY, `carbon/erp` and `carbon/mes`, tagged with the
-# commit), which are what a deployment runs. Every commit on main has them; a
-# pull request's commit has them once Build images was run on its branch. A
-# run for a commit with no images stops at once and says so.
+# No test job builds the apps. Each tests images of its commit, `carbon/erp`
+# and `carbon/mes`, built as a deployment's are (the root Dockerfile). Every
+# commit on main has them from `Build images`, in vars.IMAGE_REGISTRY. A pull
+# request's commit does not, and only a release branch may write there, so
+# the `images` job builds them once into this repository's packages
+# (ghcr.io), or takes main's when the apps' files are the same.
 #
 # Every commit on main is tested when its images are built; no pull request
 # is, unless someone asks.
@@ -74,6 +75,8 @@ jobs:
       pr: ${{ steps.target.outputs.pr }}
       folders: ${{ steps.target.outputs.folders }}
       since: ${{ steps.target.outputs.since }}
+      erp: ${{ steps.images.outputs.erp }}
+      mes: ${{ steps.images.outputs.mes }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -129,39 +132,21 @@ jobs:
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
           echo "since=$since" >> "$GITHUB_OUTPUT"
 
-      # Before anything starts: a commit with no images has nothing to test.
+      # Main's commits have their images; any other's are made by `images`.
       - name: Find the commit's images
+        id: images
         env:
           SHA: ${{ steps.target.outputs.sha }}
-          PR: ${{ steps.target.outputs.pr }}
         run: |
           if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::\"$SHA\" is not a full commit" >&2
             exit 1
           fi
-          missing=""
           for app in erp mes; do
-            docker buildx imagetools inspect "$IMAGES/$app:$SHA" > /dev/null 2>&1 || missing="$missing $app"
+            docker buildx imagetools inspect "$IMAGES/$app:$SHA" > /dev/null 2>&1 || exit 0
           done
-          [ -z "$missing" ] && exit 0
-          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
-          build_url="$GITHUB_SERVER_URL/$GH_REPO/actions/workflows/build-images.yml"
-          echo "::error::No image of$missing for $SHA. Run Build images on its branch, then run this again." >&2
-          gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
-            -f state=failure -f context="E2E: browser" \
-            -f description="No images for this commit" -f target_url="$run_url" > /dev/null
-          if [ -n "$PR" ]; then
-            body=$(printf '<!-- browser-tests -->\n### ⚪ Browser tests did not run\nThere are no images for %s yet. Run [Build images](%s) on this branch, then comment `/e2e` again.\n' \
-              "${SHA:0:10}" "$build_url")
-            id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
-              --jq '.[] | select(.body | startswith("<!-- browser-tests -->")) | .id' | tail -1)
-            if [ -n "$id" ]; then
-              gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
-            else
-              gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
-            fi
-          fi
-          exit 1
+          echo "erp=$IMAGES/erp:$SHA" >> "$GITHUB_OUTPUT"
+          echo "mes=$IMAGES/mes:$SHA" >> "$GITHUB_OUTPUT"
 
       - name: React to the comment
         if: github.event_name == 'issue_comment'
@@ -196,13 +181,107 @@ jobs:
             gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
           fi
 
+  # An app's image for a commit that has none: main's, when the app's files
+  # are what main built (the `:src-` tag of build-images.sh); else built here,
+  # once for every shard, into this repository's packages.
+  #
+  # The token here can write packages, so the script that decides and tags is
+  # main's, never the pull request's. The pull request's code runs only inside
+  # the build, which has no token.
+  images:
+    name: carbon/${{ matrix.app }}
+    needs: start
+    if: needs.start.outputs.erp == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [erp, mes]
+    outputs:
+      erp: ${{ steps.image.outputs.erp }}
+      mes: ${{ steps.image.outputs.mes }}
+    env:
+      SHA: ${{ needs.start.outputs.sha }}
+      PUBLISHED: ${{ vars.IMAGE_REGISTRY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.start.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          path: .trusted
+          sparse-checkout: .github/scripts
+      # A registry's name is lower case; an owner's need not be.
+      - id: registry
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
+      - id: plan
+        run: .trusted/.github/scripts/build-images.sh ${{ matrix.app }}
+        env:
+          REGISTRY: ${{ steps.registry.outputs.name }}
+      # Main built these files already: its image is the one to test.
+      - id: published
+        env:
+          SRC: ${{ steps.plan.outputs.src }}
+        run: |
+          image="$PUBLISHED/carbon/${{ matrix.app }}:$SRC"
+          if [ -n "$PUBLISHED" ] && docker buildx imagetools inspect "$image" > /dev/null 2>&1; then
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.image == '' && steps.plan.outputs.action == 'retag'
+        run: docker buildx imagetools create --tag "$IMAGE:$SHA" --tag "$IMAGE:$SRC" "$IMAGE:$FROM"
+        env:
+          IMAGE: ${{ steps.plan.outputs.image }}
+          FROM: ${{ steps.plan.outputs.from }}
+          SRC: ${{ steps.plan.outputs.src }}
+      - if: steps.published.outputs.image == '' && steps.plan.outputs.action == 'build'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ steps.plan.outputs.file }}
+          target: ${{ steps.plan.outputs.target }}
+          build-args: ${{ steps.plan.outputs.args }}
+          # source links the package to this repository, which lets the
+          # workflow token push to it and read it.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.start.outputs.sha }}
+          push: true
+          tags: |
+            ${{ steps.plan.outputs.image }}:${{ needs.start.outputs.sha }}
+            ${{ steps.plan.outputs.image }}:${{ steps.plan.outputs.src }}
+          platforms: linux/amd64
+          provenance: false
+      - id: image
+        env:
+          PUBLISHED_IMAGE: ${{ steps.published.outputs.image }}
+          BUILT_IMAGE: ${{ steps.plan.outputs.image }}:${{ needs.start.outputs.sha }}
+        run: echo "${{ matrix.app }}=${PUBLISHED_IMAGE:-$BUILT_IMAGE}" >> "$GITHUB_OUTPUT"
+
   test:
     name: Browser tests
-    needs: start
+    needs: [start, images]
+    # `images` is skipped for a commit that has its images.
+    if: ${{ !cancelled() && needs.start.result == 'success' && needs.images.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
+      packages: read
     # Four machines, each with its own stack and a quarter of the tests
     # (`e2e run --shard`): the tests take ten minutes on one, the setup under
     # two.
@@ -211,13 +290,26 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      # The apps under test: this commit's images, `{app}` being erp or mes.
-      CARBON_TEST_IMAGES: ${{ vars.IMAGE_REGISTRY }}/carbon/{app}:${{ needs.start.outputs.sha }}
+      # The apps under test.
+      CARBON_TEST_ERP_IMAGE: ${{ needs.start.outputs.erp || needs.images.outputs.erp }}
+      CARBON_TEST_MES_IMAGE: ${{ needs.start.outputs.mes || needs.images.outputs.mes }}
       FOLDERS: ${{ needs.start.outputs.folders }}
       # The tests this change reaches, by the files it changed since the
       # base's branch; empty runs every test.
       CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0}', needs.start.outputs.since) || '' }}
     steps:
+      # Before any of the pull request's code is here: the images, with a
+      # login this job then gives up. A package of this repository is private
+      # until someone makes it public.
+      - name: Pull the apps' images
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
+          docker pull --quiet "$CARBON_TEST_MES_IMAGE"
+          docker logout ghcr.io
+
       # The pull request's code: the token is not left in .git/config for it.
       - uses: actions/checkout@v7
         with:
@@ -246,7 +338,7 @@ jobs:
             echo "CARBON_EDITION=enterprise"
           } > .env
 
-      # None of the three waits for another.
+      # Neither waits for the other.
       - parallel:
           # Every service the apps use, migrated, with the demo company and
           # the test user seeded. No dev server: the tests start the apps'
@@ -254,10 +346,6 @@ jobs:
           # database tests check they match the migrations).
           - name: Start the stack
             run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
-          - name: Pull the apps' images
-            run: |
-              docker pull --quiet "${CARBON_TEST_IMAGES/\{app\}/erp}"
-              docker pull --quiet "${CARBON_TEST_IMAGES/\{app\}/mes}"
           - name: Install the browser
             working-directory: e2e/ui
             run: pnpm exec e2e-web install chromium --with-deps
