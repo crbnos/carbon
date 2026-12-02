@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import type { Kysely } from "kysely";
+import { type AdvisoryLock, withAdvisoryLock } from "./advisory-lock.ts";
+import type { KyselyDatabase } from "./client.ts";
+
+export type SalesInvoiceSendLock<T> = AdvisoryLock<T>;
+
+/** How long a job waits for another sender before its step fails and is
+ *  retried: longer than a send takes, shorter than a step may run. */
+const SEND_LOCK_WAIT = "30s";
+
+/** How long a send may hold the lock (`holdLimit` of `withAdvisoryLock`). A
+ *  send (a few Supabase calls of at most 25 s, the PDF, SMTP or Stripe) takes
+ *  well under 2 minutes, and a send still running past this limit can be sent
+ *  a second time. It stays under Vercel's default function limit of 5
+ *  minutes, so the retry of a step cut off there finds the lock free; on a
+ *  host with no limit it is the only bound. */
+export const SEND_LOCK_HOLD_LIMIT = "4min";
+
+export type SendLockOptions = {
+  /** A Postgres interval; SEND_LOCK_HOLD_LIMIT when not given. */
+  holdLimit?: string;
+};
+
+type Invoice = { companyId: string; invoiceId: string };
+
+const sendLockKey = ({ companyId, invoiceId }: Invoice) =>
+  `salesInvoiceSend:${companyId}:${invoiceId}`;
+
+/**
+ * Runs `send` while this caller holds the invoice's send lock, or returns
+ * `{ locked: false }` without running it when another caller holds it.
+ *
+ * The daily recurring-billing job, invoice-automate and a person's Send or
+ * Post share no other lock, so each can read an unsent invoice and send it:
+ * the customer got the invoice twice. Under the lock, `send` must read
+ * `sentAt` again (another sender can finish between a caller's first read
+ * and the lock) and skip a sent invoice. Nothing about the invoice changes
+ * while a send is in flight: `sentAt` means the invoice was sent, and a
+ * sender that dies or hangs leaves it unsent, for a retry or a Send.
+ */
+export async function withSalesInvoiceSendLock<T>(
+  db: Kysely<KyselyDatabase>,
+  invoice: Invoice,
+  send: () => Promise<T>,
+  options?: SendLockOptions
+): Promise<SalesInvoiceSendLock<T>> {
+  return withAdvisoryLock(db, sendLockKey(invoice), send, {
+    holdLimit: options?.holdLimit ?? SEND_LOCK_HOLD_LIMIT
+  });
+}
+
+/**
+ * `withSalesInvoiceSendLock` for a job: waits for another sender to finish
+ * instead of returning at once. The job then reads `sentAt` under the lock and
+ * skips an invoice the other sender sent, or sends one it did not (it failed,
+ * or its worker died). Returning "not sent" at once instead left the job's
+ * step done with nothing sent, and nothing sent the invoice after a failed
+ * holder. A wait longer than SEND_LOCK_WAIT throws (lock_timeout), so the step
+ * fails and Inngest retries it.
+ */
+export async function waitForSalesInvoiceSendLock<T>(
+  db: Kysely<KyselyDatabase>,
+  invoice: Invoice,
+  send: () => Promise<T>,
+  options?: SendLockOptions
+): Promise<T> {
+  const sent = await withAdvisoryLock(db, sendLockKey(invoice), send, {
+    wait: SEND_LOCK_WAIT,
+    holdLimit: options?.holdLimit ?? SEND_LOCK_HOLD_LIMIT
+  });
+  if (!sent.locked) throw new Error("The send lock was not taken");
+  return sent.result;
+}
