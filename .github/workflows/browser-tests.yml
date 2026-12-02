@@ -286,10 +286,22 @@ jobs:
       - name: Pull the apps' images
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # ghcr.io can drop a connection (EOF) at the login, the manifest or a
+        # layer, for one machine while the next pulls the same image: three
+        # tries each, and a pull keeps the layers it has.
         run: |
-          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
-          docker pull --quiet "$CARBON_TEST_MES_IMAGE"
+          retry() {
+            for try in 1 2 3; do
+              "$@" && return 0
+              echo "::warning::try $try of 3 failed: $*"
+              sleep $((try * 10))
+            done
+            return 1
+          }
+          login() { echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin; }
+          retry login
+          retry docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
+          retry docker pull --quiet "$CARBON_TEST_MES_IMAGE"
           docker logout ghcr.io
 
       # The pull request's code: the token is not left in .git/config for it.
