@@ -25943,10 +25943,10 @@ msgid "Remaining after split stays on the original row."
 msgstr "Pozostała ilość po podziale pozostaje w oryginalnym wierszu."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
-msgstr ""
+msgstr "Pozostałe salda z dostawcami, posortowane według najwcześniejszego terminu płatności. Zaplanowane żądania to przypomnienia, a gotowe żądania są do zapłaty."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
-msgstr ""
+msgstr "Pozostałe salda z dostawcami, posortowane według najwcześniejszego terminu płatności. Zaplanowane żądania to przypomnienia, a gotowe żądania trafiają do Ramp."
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Dowód księgowy przeszacowania (data wejścia w życie i klasyfikacja są sprawdzane podczas potwierdzenia):"

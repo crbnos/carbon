@@ -25943,10 +25943,10 @@ msgid "Remaining after split stays on the original row."
 msgstr "분할 후 남은 수량은 원래 행에 유지됩니다."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
-msgstr ""
+msgstr "공급업체별 잔액을 가장 빠른 만기순으로 정렬합니다. 계획됨 요청은 알림이며, 준비됨 요청은 지급 기한이 있습니다."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
-msgstr ""
+msgstr "공급업체별 잔액을 가장 빠른 만기순으로 정렬합니다. 계획됨 요청은 알림이며, 준비됨 요청은 Ramp로 넘어갑니다."
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "재측정 전표 (유효 날짜 및 분류는 확인 시 검증됩니다):"

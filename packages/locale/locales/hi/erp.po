@@ -25943,10 +25943,10 @@ msgid "Remaining after split stays on the original row."
 msgstr "विभाजन के बाद शेष मूल पंक्ति पर रहता है।"
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
-msgstr ""
+msgstr "आपूर्तिकर्ताओं के साथ शेष राशियाँ, सबसे पहली देय तिथि के अनुसार क्रमबद्ध। योजनाबद्ध अनुरोध अनुस्मारक हैं, जबकि तैयार अनुरोध भुगतान के लिए देय हैं।"
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
-msgstr ""
+msgstr "आपूर्तिकर्ताओं के साथ शेष राशियाँ, सबसे पहली देय तिथि के अनुसार क्रमबद्ध। योजनाबद्ध अनुरोध अनुस्मारक हैं, जबकि तैयार अनुरोध Ramp को भेजे जाते हैं।"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "पुनर्मापन जर्नल (प्रभावी तारीख और वर्गीकरण की जांच की जाती है जब आप पुष्टि करते हैं):"

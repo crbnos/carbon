@@ -93,10 +93,10 @@ export default function PaymentRequestPaidForm({
               )}
             </ModalDescription>
           </ModalHeader>
+          <Hidden name="intent" value="paid" />
+          <Hidden name="id" />
           {options.length > 0 && (
-            <ModalBody className="flex flex-col gap-4">
-              <Hidden name="intent" value="paid" />
-              <Hidden name="id" />
+            <ModalBody>
               <Select name="paymentId" label={t`Payment`} options={options} />
             </ModalBody>
           )}

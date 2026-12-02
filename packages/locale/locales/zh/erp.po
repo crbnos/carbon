@@ -25943,10 +25943,10 @@ msgid "Remaining after split stays on the original row."
 msgstr "拆分后的剩余部分保留在原始行上。"
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
-msgstr ""
+msgstr "按最早到期日排序的供应商剩余余额。已计划的请求为提醒，就绪的请求待付款。"
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
-msgstr ""
+msgstr "按最早到期日排序的供应商剩余余额。已计划的请求为提醒，就绪的请求将发送至 Ramp。"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "重新计量凭证（确认时检查生效日期和分类）："

@@ -25943,10 +25943,10 @@ msgid "Remaining after split stays on the original row."
 msgstr "Bölme sonrası kalan orijinal satırda kalır."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
-msgstr ""
+msgstr "Tedarikçilerle kalan bakiyeler, en erken vadeye göre sıralı. Planlanan talepler hatırlatıcıdır, hazır talepler ise ödenmesi gerekenlerdir."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
-msgstr ""
+msgstr "Tedarikçilerle kalan bakiyeler, en erken vadeye göre sıralı. Planlanan talepler hatırlatıcıdır, hazır talepler Ramp'a gönderilir."
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Yeniden ölçüm muhasebe fişi (etkinlik tarihi ve sınıflandırma onaylandığında kontrol edilir):"

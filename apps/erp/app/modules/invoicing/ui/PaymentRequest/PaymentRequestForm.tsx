@@ -100,17 +100,16 @@ export default function PaymentRequestForm({
               </Trans>
             </ModalDescription>
           </ModalHeader>
+          {/* Outside ModalBody: its gap would space each hidden input. */}
+          <Hidden name="intent" value="save" />
+          <Hidden name="id" />
+          {"purchaseInvoiceId" in target ? (
+            <Hidden name="purchaseInvoiceId" />
+          ) : (
+            <Hidden name="purchaseOrderId" />
+          )}
+          {!request && <Hidden name="idempotencyKey" value={idempotencyKey} />}
           <ModalBody className="flex flex-col gap-4">
-            <Hidden name="intent" value="save" />
-            <Hidden name="id" />
-            {"purchaseInvoiceId" in target ? (
-              <Hidden name="purchaseInvoiceId" />
-            ) : (
-              <Hidden name="purchaseOrderId" />
-            )}
-            {!request && (
-              <Hidden name="idempotencyKey" value={idempotencyKey} />
-            )}
             <NumberField
               name="amount"
               label={t`Amount`}

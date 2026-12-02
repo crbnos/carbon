@@ -25943,10 +25943,10 @@ msgid "Remaining after split stays on the original row."
 msgstr "Остаток после разделения остается в исходной строке."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
-msgstr ""
+msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы подлежат оплате."
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
-msgstr ""
+msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы передаются в Ramp."
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Операция переоценки (дата вступления в силу и классификация проверяются при подтверждении):"
