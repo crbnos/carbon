@@ -2,7 +2,8 @@
 -- statement handler on item). The database refuses the change while stock is
 -- held in a form the new type cannot use (Inventory: lots; Serial: untracked
 -- stock or a lot of more than one unit; Non-Inventory: any stock), or while a
--- released job that is not finished uses the item. Batch takes any stock.
+-- released job that is not finished uses the item (except Batch to Serial when
+-- the job holds it only as single units). Batch takes any stock.
 -- Otherwise the Draft and Planned jobs that copied the old type take the new one.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
 -- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f tests/integration/sql/item-tracking-type-change.test.sql
@@ -79,6 +80,7 @@ DECLARE
   v_moved text; v_received text; v_receipt text; v_line text; v_unit text; v_returned text;
   v_pair text; v_shipped text; v_shipment text; v_ship_line text; v_chosen text;
   v_lot text; v_job text; v_message text;
+  v_kit text; v_parent text; v_kit_user text; v_seeded text; v_fraction text;
 BEGIN
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Tracking type test', 'system') RETURNING id INTO v_group_id;
   INSERT INTO company (name, "companyGroupId", "baseCurrencyCode", timezone)
@@ -294,6 +296,47 @@ BEGIN
     'A unit with no stock must not block the change';
   ASSERT (SELECT attributes FROM "trackedEntity" WHERE id = v_chosen) = jsonb_build_object('Job', 'JOB-OLD'),
     'The Draft shipment''s choice must be cleared and the other attributes kept';
+
+  -- (s) Batch to Serial goes through on a running job that holds the item only
+  -- as single units: a Ready job making one kit numbered as a lot of one, and an
+  -- In Progress job using one of them. Both jobs take the new type.
+  v_kit := pg_temp.item(v_company_id, 'TT-KIT', 'Batch');
+  v_parent := pg_temp.item(v_company_id, 'TT-PARENT', 'Inventory');
+  v_job := pg_temp.job(v_company_id, v_location_id, v_kit, v_plain, 'TT-J4', 'Ready');
+  INSERT INTO "trackedEntity" (quantity, status, "sourceDocument", "sourceDocumentId", "readableId", "itemId", attributes, "companyId", "createdBy")
+    SELECT 1, 'Available', 'Item', v_kit, 'KIT-0001', v_kit, jsonb_build_object('Job', v_job, 'Job Make Method', jmm.id), v_company_id, 'system'
+    FROM "jobMakeMethod" jmm WHERE jmm."jobId" = v_job AND jmm."parentMaterialId" IS NULL;
+  v_kit_user := pg_temp.job(v_company_id, v_location_id, v_parent, v_kit, 'TT-J5', 'In Progress');
+  ASSERT pg_temp.refusal(format(
+    $$UPDATE item SET "itemTrackingType" = 'Serial' WHERE id = %L$$, v_kit)) IS NULL,
+    'Single units on running jobs must not block Batch to Serial';
+  ASSERT (SELECT "requiresSerialTracking" AND NOT "requiresBatchTracking" FROM "jobMakeMethod"
+          WHERE "jobId" = v_job AND "itemId" = v_kit AND "parentMaterialId" IS NULL),
+    'The running job''s make method must take Serial';
+  ASSERT (SELECT "requiresSerialTracking" AND NOT "requiresBatchTracking" FROM "jobMaterial"
+          WHERE "jobId" = v_kit_user AND "itemId" = v_kit),
+    'The running job''s material must take Serial';
+
+  -- (t) It is still refused when a running job makes a unit of more than one
+  -- (an unsplit seed), or needs part of a unit, and for any other change.
+  v_seeded := pg_temp.item(v_company_id, 'TT-SEEDED', 'Batch');
+  v_job := pg_temp.job(v_company_id, v_location_id, v_seeded, v_plain, 'TT-J6', 'Ready');
+  INSERT INTO "trackedEntity" (quantity, status, "sourceDocument", "sourceDocumentId", "itemId", attributes, "companyId", "createdBy")
+    SELECT 3, 'Available', 'Item', v_seeded, v_seeded, jsonb_build_object('Job', v_job, 'Job Make Method', jmm.id), v_company_id, 'system'
+    FROM "jobMakeMethod" jmm WHERE jmm."jobId" = v_job AND jmm."parentMaterialId" IS NULL;
+  ASSERT pg_temp.refusal(format(
+    $$UPDATE item SET "itemTrackingType" = 'Serial' WHERE id = %L$$, v_seeded)) LIKE 'TT-SEEDED is on released jobs%',
+    'A running job making a seed of 3 must refuse Batch to Serial';
+
+  v_fraction := pg_temp.item(v_company_id, 'TT-FRACTION', 'Batch');
+  v_job := pg_temp.job(v_company_id, v_location_id, v_parent, v_fraction, 'TT-J7', 'In Progress');
+  UPDATE "jobMaterial" SET "estimatedQuantity" = 0.5 WHERE "jobId" = v_job AND "itemId" = v_fraction;
+  ASSERT pg_temp.refusal(format(
+    $$UPDATE item SET "itemTrackingType" = 'Serial' WHERE id = %L$$, v_fraction)) LIKE 'TT-FRACTION is on released jobs%',
+    'A running job needing half a unit must refuse Batch to Serial';
+  ASSERT pg_temp.refusal(format(
+    $$UPDATE item SET "itemTrackingType" = 'Inventory' WHERE id = %L$$, v_kit)) LIKE 'TT-KIT is on released jobs%',
+    'Serial to Inventory on a running job must still be refused';
 END;
 $cases$;
 
