@@ -59,7 +59,9 @@ concurrency:
 
 jobs:
   database-tests:
-    name: ${{ matrix.shard == 'checks' && 'Checks' || format('Shard {0}/4', matrix.shard) }}
+    # No expression in the name: GitHub then lists the five under one
+    # "Database tests" row, each by its matrix value.
+    name: Database tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Five databases side by side: four with a quarter of the test files each
