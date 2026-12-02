@@ -8,7 +8,12 @@ import {
   fetchAllByIds,
   getCompanyTimeZone
 } from "@carbon/database";
-import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import {
+  type Kysely,
+  type KyselyDatabase,
+  type KyselyTx,
+  withTransaction
+} from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
 import { findStoredContentTypes } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
@@ -2950,7 +2955,7 @@ async function writeStepRecords(
 ): Promise<{ error: unknown; refusal: string | null }> {
   const { companyId, userId, records } = args;
   try {
-    await db.transaction().execute(async (trx) => {
+    await withTransaction(db, async (trx) => {
       const steps = await trx
         .selectFrom("jobOperationStep")
         .select(["id", "type", "operationId", "photoCaptures"])

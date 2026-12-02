@@ -4,7 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
-import { convertHeicToJpeg, isHeic } from "@carbon/files/media";
+import { convertHeicToJpeg, downscalePhoto, isHeic } from "@carbon/files/media";
 import { Hidden, useFormContext, useFormStateContext } from "@carbon/form";
 import {
   Button,
@@ -21,6 +21,7 @@ import type { PhotoCapture } from "@carbon/utils/photo-captures";
 import {
   MAX_PHOTO_CAPTURES,
   PHOTO_CAPTURES_ERRORS,
+  PHOTO_MAX_DIMENSION,
   parsePhotoCaptures
 } from "@carbon/utils/photo-captures";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -130,13 +131,16 @@ export function PhotoCaptures({
     if (!file || !id || !carbon) return;
     setUploadingId(id);
     try {
-      const upload = isHeic(file.name, file.type)
+      const converted = isHeic(file.name, file.type)
         ? await convertHeicToJpeg(carbon, {
             bucket: getCompanyPrivateBucket(companyId),
             directory: `${companyId}/tmp`,
             file
           })
         : file;
+      // Every record of the step loads it on a shop-floor tablet: store it at
+      // the size an operator's photo is, not a phone camera's full size.
+      const upload = await downscalePhoto(converted, PHOTO_MAX_DIMENSION);
       const ext = upload.name.split(".").pop();
       const fileName = `${companyId}/parts/${nanoid()}.${ext}`;
       const result = await storage(carbon)

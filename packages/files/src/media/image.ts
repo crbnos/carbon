@@ -247,6 +247,10 @@ export async function downscalePhoto(
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/jpeg", 0.85)
       );
+      // Free the backing store now: iOS Safari caps total canvas memory and
+      // reclaims a dropped canvas late, so a run of photos can exhaust it.
+      canvas.width = 0;
+      canvas.height = 0;
       if (!blob) return file;
       return new File([blob], replaceExtension(file.name, "jpg"), {
         type: "image/jpeg"

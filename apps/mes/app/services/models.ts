@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
+import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -123,7 +124,9 @@ export const inspectionFailedResult = "Failed";
 
 // The photos of an Inspection step, already uploaded under the step's folder.
 // Whether each one exists, is an image and is enough is the server's decision
-// (`checkStepFiles`); its name and type are read from storage.
+// (`checkStepFiles`); its name and type are read from storage. Bounded by the
+// most photos a step can ask for, so a crafted post can't make the server look
+// up an unbounded list while it holds the step locks.
 const stepFiles = z
   .array(
     z.object({
@@ -131,6 +134,7 @@ const stepFiles = z
       photoCaptureId: zfd.text(z.string().optional())
     })
   )
+  .max(MAX_PHOTO_CAPTURES)
   .optional()
   .default([]);
 
@@ -176,6 +180,14 @@ export const batchStepRecordsValidator = z.object({
       })
     )
     .min(1, { message: "Record at least one job" })
+    // One row per job's step: the write upserts by step, and Postgres refuses
+    // to touch one row twice in a statement.
+    .refine(
+      (records) =>
+        new Set(records.map((r) => r.jobOperationStepId)).size ===
+        records.length,
+      { message: "Each job can be recorded once" }
+    )
 });
 
 export const issueValidator = z.object({

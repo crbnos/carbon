@@ -50,8 +50,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS "jobOperationStepRecordFile_stepRecordId_photo
 -- photo, so removing one record's photo cannot take another's.
 CREATE UNIQUE INDEX IF NOT EXISTS "jobOperationStepRecordFile_companyId_path_key"
   ON "jobOperationStepRecordFile" ("companyId", "path");
+-- The user FKs are ON DELETE RESTRICT: a user delete checks this table.
+CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_createdBy_idx"
+  ON "jobOperationStepRecordFile" ("createdBy");
+CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_updatedBy_idx"
+  ON "jobOperationStepRecordFile" ("updatedBy");
 
 ALTER TABLE "jobOperationStepRecordFile" ENABLE ROW LEVEL SECURITY;
+
+RESET lock_timeout;
 
 -- Move each existing Inspection photo into a step file, then clear "value".
 -- The MES stored a path under the company's folder; any other value (an API
