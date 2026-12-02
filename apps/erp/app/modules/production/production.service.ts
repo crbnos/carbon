@@ -10,8 +10,8 @@ import {
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   batchOperationsInput,
-  type PostProductionEventResult,
   postProductionEventInput,
+  type PostProductionEventResult,
   recalculateInput,
   rescheduleInput,
   triggerCorrectionInput,
@@ -27,8 +27,8 @@ import {
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
-  type Json,
-  journalReference
+  journalReference,
+  type Json
 } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import {
@@ -98,9 +98,9 @@ import {
   pullBackQuantities,
   reserveConsumeFirstStock,
   resolveMadeLinePull,
+  settleConsumeFirstLine,
   type SupersessionContext,
   type SupersessionRow,
-  settleConsumeFirstLine,
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -253,8 +253,8 @@ import {
   type assemblyInstructionStatuses,
   type assemblyStepStatuses,
   type cameraSchema,
-  type DemandProjectionRow,
   type deadlineTypes,
+  type DemandProjectionRow,
   demandProjectionRows,
   type fastenerSchema,
   getAssemblyModelState,
@@ -5006,9 +5006,6 @@ export async function createReleasePickingList(
     locationId: job.data.locationId,
     companyId,
     createdBy: userId,
-    // A line-fed sub-assembly comes from its own line, so it is left out;
-    // with `pickMadePartsOnRelease` finished made parts are kept on the shelf
-    // and picked like any other part.
     excludeMadeParts: settings.data.pickMadePartsOnRelease !== true
   });
   if (generated.error === inventoryPostings.NO_MATERIALS_TO_PICK) {
@@ -26011,7 +26008,10 @@ function readMethodOperations(
           table: "methodOperationParameter",
           on: "operationId"
         },
-        methodOperationStep: { table: "methodOperationStep", on: "operationId" }
+        methodOperationStep: {
+          table: "methodOperationStep",
+          on: "operationId"
+        }
       }
     }
   );
@@ -26316,7 +26316,10 @@ async function readOperationsForTree(
           table: "methodOperationParameter",
           on: "operationId"
         },
-        methodOperationStep: { table: "methodOperationStep", on: "operationId" }
+        methodOperationStep: {
+          table: "methodOperationStep",
+          on: "operationId"
+        }
       }
     }
   );
