@@ -142,20 +142,11 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-    # MEASURING: a pull request that changes this workflow runs the suite with
-    # 2, 3 and 4 workers side by side, to choose the number below by its time.
-    # Remove the matrix once it is chosen.
-    strategy:
-      fail-fast: false
-      matrix:
-        workers: ${{ fromJSON(github.event_name == 'pull_request' && '[2, 3, 4]' || '[2]') }}
     env:
       FOLDERS: ${{ needs.start.outputs.folders }}
       # The tests this change reaches, by the files it changed since the
       # base's branch; empty runs every test.
       CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0} --pass-with-no-tests', needs.start.outputs.since) || '' }}
-      # The runner's four cores also serve the ERP, the MES and the database.
-      WORKERS: ${{ matrix.workers }}
     steps:
       # The pull request's code: the token is not left in .git/config for it.
       - uses: actions/checkout@v7
@@ -194,7 +185,7 @@ jobs:
           path: |
             .turbo/cache
             e2e/ui/.e2e/timings.json
-          key: browser-tests-${{ github.sha }}-${{ github.run_id }}-${{ matrix.workers }}
+          key: browser-tests-${{ github.sha }}-${{ github.run_id }}
           restore-keys: browser-tests-
 
       # None of the three waits for another: the stack is mostly pulling and
@@ -222,7 +213,7 @@ jobs:
         env:
           # Where the result's table links a failed line.
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
-        run: pnpm --filter @carbon/e2e ui $FOLDERS $CHANGED --workers "$WORKERS" --retries 0
+        run: pnpm --filter @carbon/e2e ui $FOLDERS $CHANGED --retries 0
 
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() }}
@@ -230,13 +221,13 @@ jobs:
           path: |
             .turbo/cache
             e2e/ui/.e2e/timings.json
-          key: browser-tests-${{ github.sha }}-${{ github.run_id }}-${{ matrix.workers }}
+          key: browser-tests-${{ github.sha }}-${{ github.run_id }}
 
       - name: Keep the summary and the traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: browser-tests-${{ matrix.workers }}
+          name: browser-tests
           path: |
             e2e/ui/.e2e/results.md
             e2e/ui/.e2e/summary.md
@@ -269,7 +260,7 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: browser-tests-2
+          name: browser-tests
           path: report
 
       - name: Post the result

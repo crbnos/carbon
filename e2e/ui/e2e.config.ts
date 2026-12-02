@@ -5,6 +5,7 @@
 import { randomInt } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { areasFilter } from "@carbon/testing/areas";
@@ -108,9 +109,11 @@ export default {
   ],
   // Every test makes its own records, so those of one file can run together.
   fullyParallel: true,
-  // One ERP serves them all: on 14 cores, 7 (the default) was slower than 4
-  // and timed out.
-  workers: 4,
+  // The machine's cores also serve the ERP, the MES and the database, so the
+  // tests take half of them, and no more than 4. Measured: on CI's 4 cores,
+  // 2 workers took 10m 39s, 3 took 15m 37s and 4 took 12m 46s, with more
+  // tests timing out at each step; on 14 cores, 7 was slower than 4.
+  workers: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
   timeout: 120_000,
   // A list can take seconds to load while other tests post.
   assertionTimeout: 15_000
