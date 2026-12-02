@@ -1,6 +1,6 @@
 # Permission Foundations
 
-> Status: draft
+> Status: Approved
 > Author: Claude (permission foundations PR)
 > Date: 2026-11-30
 > Branch: `fix/permission-foundations` (one PR)
