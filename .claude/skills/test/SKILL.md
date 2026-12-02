@@ -19,10 +19,10 @@ Drive the running app through the changed flows like a user would, verify result
 ## Step 1: See what a test already does
 
 ```bash
-ls e2e/ui/*/*.e2e.ts e2e/ui/records/*/*.ts
+ls tests/e2e/*/*.e2e.ts tests/e2e/records/*/*.ts
 ```
 
-A browser test covers the flow → run it (`pnpm --filter @carbon/e2e ui <module>`), and drive by hand only what it does not check. Its record shows how the page is reached.
+A browser test covers the flow → run it (`pnpm --filter @carbon/tests e2e <module>`), and drive by hand only what it does not check. Its record shows how the page is reached.
 
 A flow with no test may have notes in `.ai/playbooks/`. They are old: believe the page, not the notes, and never report a step as passed because they say so.
 
@@ -113,7 +113,7 @@ Success: redirect to a detail page / URL change, success toast, record visible i
 
 ## Step 6: Keep what is worth keeping (after every PASS)
 
-1. **The flow must keep working** and answers the three questions in `.claude/rules/testing.md` → write a browser test in `e2e/ui` (`packages/testing/AGENTS.md`), run it, and delete the playbook it replaces. What Postgres alone decides is a database test instead. If the request did not ask for tests, name the flow in the report and ask.
+1. **The flow must keep working** and answers the three questions in `.claude/rules/testing.md` → write a browser test in `tests/e2e` (`packages/testing/AGENTS.md`), run it, and delete the playbook it replaces. What Postgres alone decides is a database test instead. If the request did not ask for tests, name the flow in the report and ask.
 2. **Anything worth knowing about the page** (the data it needs, a field that behaves oddly, why a step is there) → a comment in that test or its record, where a change to the page makes it fail.
 3. **Nothing else is kept.** Never write the steps down in a file of their own. The evidence of this run goes in the run log and the PR.
 

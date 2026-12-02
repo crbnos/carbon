@@ -25,7 +25,7 @@ Applies when you add or move code in an ERP module, or write a route loader or a
 - Run a posting from its operation through `run(ctx, "<posting-name>", () => service.<name>(ctx, input))`. `run` turns a throw into a refusal; without it a throw is `internal` and its message is withheld.
 - When a caller needs the `{ data, error }` shape and `ServerFnError`, call `invokePosting` instead. An older building block that holds `db`, `companyId` and `userId` passes those in place of `ctx`; with `{ as: rule }` it checks the caller first.
 - Keep a posting's permission as a `<name>Permission` constant beside its body, passed as `as`.
-- Put a posting's live-database tests in `e2e/database/`, with a system context from `systemServiceOf` (`e2e/helpers/handles.ts`).
+- Put a posting's live-database tests in `tests/integration/`, with a system context from `systemServiceOf` (`tests/helpers/handles.ts`).
 - In a loader, read through the service functions with the `api` from the loader's own `authorize` call.
 - Read a paged result as `data: { rows, count }`. A list loader that hands the raw page on returns `{ data: page.data?.rows ?? null, count: page.data?.count ?? null, error: page.error }`.
 - Detect a missing row with `category === "notFound"` on the refusal `{ category, message, status }`.

@@ -15,7 +15,7 @@ cd packages/lib && pnpm exec vitest list src/production
 cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.ts
 ```
 
-- The ERP side of a unit hold and of a receipt: `e2e/database/production/job-receipt-unit-hold.test.ts`, `e2e/database/production/job-wip-disposition.test.ts`.
+- The ERP side of a unit hold and of a receipt: `tests/integration/production/job-receipt-unit-hold.test.ts`, `tests/integration/production/job-wip-disposition.test.ts`.
 - There are no browser tests for the MES.
 
 ## Rules no test proves yet

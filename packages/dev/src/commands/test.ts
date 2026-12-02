@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// `crbn test`: the unit, database and browser tests, each suite on the run's
+// `crbn test`: the unit, integration and e2e tests, each suite on the run's
 // own test stack (`services/test-stack.ts`). Nothing of a dev stack or of the
 // checkout's env files reaches a suite.
 
@@ -31,8 +31,8 @@ import {
 
 export type TestOptions = {
   unit: boolean;
-  database: boolean;
-  browser: boolean;
+  integration: boolean;
+  e2e: boolean;
   /** Keep the broadcast and search-index triggers on (the nightly run). */
   allTriggers: boolean;
   /** Write the database types and swagger from the test stack first. */
@@ -71,14 +71,14 @@ async function stopAll(running: Running) {
 }
 
 export async function test(options: TestOptions): Promise<void> {
-  const chosen = [options.unit, options.database, options.browser].filter(
+  const chosen = [options.unit, options.integration, options.e2e].filter(
     Boolean
   ).length;
   const all = chosen === 0;
   const suites = {
     unit: all || options.unit,
-    database: all || options.database,
-    browser: all || options.browser
+    integration: all || options.integration,
+    e2e: all || options.e2e
   };
   if (Object.values(suites).filter(Boolean).length > 1 && options.args.length) {
     throw new Error("Arguments after -- need one suite.");
@@ -118,12 +118,14 @@ export async function test(options: TestOptions): Promise<void> {
     if (suites.unit) {
       await suite("unit", () => runInherit("pnpm", ["run", "test"], root));
     }
-    if (suites.database || suites.browser) await ensureDockerRunning();
-    if (suites.database) {
-      await suite("database", () => databaseSuite(root, options, running));
+    if (suites.integration || suites.e2e) await ensureDockerRunning();
+    if (suites.integration) {
+      await suite("integration", () =>
+        integrationSuite(root, options, running)
+      );
     }
-    if (suites.browser) {
-      await suite("browser", () => browserSuite(root, options, running));
+    if (suites.e2e) {
+      await suite("e2e", () => e2eSuite(root, options, running));
     }
   } finally {
     await stopAll(running);
@@ -172,12 +174,12 @@ async function runInherit(
   return result.exitCode === 0;
 }
 
-async function databaseSuite(
+async function integrationSuite(
   root: string,
   options: TestOptions,
   running: Running
 ): Promise<boolean> {
-  const stack = await startTestStack({ root, services: "database", log });
+  const stack = await startTestStack({ root, services: "integration", log });
   running.stacks.push(stack);
   const env = suiteEnv(stack.addresses, stack.jwt);
   const db = { port: stack.addresses.dbPort, database: "postgres" };
@@ -197,13 +199,13 @@ async function databaseSuite(
     (await runInherit(
       "pnpm",
       ["exec", "vitest", "run", ...options.args],
-      join(root, "e2e"),
+      join(root, "tests"),
       env
     )) && passed;
 
   // What Postgres decides alone. Each file rolls its own transaction back;
   // they alter what the migrations made, so they run as its owner.
-  const sql = join(root, "e2e/database/sql");
+  const sql = join(root, "tests/integration/sql");
   const files = [
     "setup.sql",
     ...readdirSync(sql)
@@ -231,7 +233,7 @@ async function databaseSuite(
         "-v",
         "ON_ERROR_STOP=1",
         "-f",
-        `e2e/database/sql/${file}`
+        `tests/integration/sql/${file}`
       ],
       { reject: false, all: true }
     );
@@ -247,7 +249,7 @@ async function databaseSuite(
 
 /** The Playwright image of the version the e2e runner drives. */
 function runnerImage(root: string): string {
-  const fromE2e = createRequire(join(root, "e2e/package.json"));
+  const fromE2e = createRequire(join(root, "tests/package.json"));
   const fromWeb = createRequire(fromE2e.resolve("@e2e-dev/web"));
   const { version } = JSON.parse(
     readFileSync(fromWeb.resolve("playwright-core/package.json"), "utf8")
@@ -299,7 +301,7 @@ async function waitForLogin(url: string, timeoutMs = 120_000) {
   throw new Error(`the ERP did not answer ${url}/login`);
 }
 
-async function browserSuite(
+async function e2eSuite(
   root: string,
   options: TestOptions,
   running: Running
@@ -310,7 +312,7 @@ async function browserSuite(
       "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."
     );
   }
-  const stack = await startTestStack({ root, services: "browser", log });
+  const stack = await startTestStack({ root, services: "e2e", log });
   running.stacks.push(stack);
   const ports = stack.appPorts;
   if (!ports) throw new Error("the browser stack has no app ports");
@@ -336,8 +338,8 @@ async function browserSuite(
 
   const env = appEnv(stack.addresses, stack.jwt, ports);
   // Through execa: its `cleanup` stops the apps if crbn itself dies.
-  const apps = execa(process.execPath, [join(root, "e2e/ui/serve.ts")], {
-    cwd: join(root, "e2e/ui"),
+  const apps = execa(process.execPath, [join(root, "tests/e2e/serve.ts")], {
+    cwd: join(root, "tests/e2e"),
     env: {
       PATH: process.env.PATH ?? "",
       HOME: process.env.HOME ?? "",
@@ -352,14 +354,14 @@ async function browserSuite(
     reject: false
   });
   running.processes.push(apps);
-  const logFile = join(root, "e2e/ui/.e2e/app.log");
-  mkdirSync(join(root, "e2e/ui/.e2e"), { recursive: true });
+  const logFile = join(root, "tests/e2e/.e2e/app.log");
+  mkdirSync(join(root, "tests/e2e/.e2e"), { recursive: true });
   const appLog = createWriteStream(logFile);
   apps.stdout?.pipe(appLog);
   apps.stderr?.pipe(appLog);
   const start = performance.now();
   await waitForLogin(env.ERP_URL ?? "");
-  log(`the apps answer in ${seconds(start)} (log: e2e/ui/.e2e/app.log)`);
+  log(`the apps answer in ${seconds(start)} (log: tests/e2e/.e2e/app.log)`);
 
   const runnerEnv = {
     CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
@@ -371,10 +373,10 @@ async function browserSuite(
       : {}),
     ...(process.env.CI ? { CI: process.env.CI } : {})
   };
-  const e2eDir = join(root, "e2e/ui");
+  const e2eDir = join(root, "tests/e2e");
   if (options.headed) {
     return runInherit(
-      join(root, "e2e/node_modules/.bin/e2e"),
+      join(root, "tests/node_modules/.bin/e2e"),
       ["run", "--headed", ...options.args],
       e2eDir,
       runnerEnv

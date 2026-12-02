@@ -13,7 +13,7 @@ cd e2e && pnpm exec vitest list database/accounting/indirect-rates database/proj
 cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.periods.test.ts
 ```
 
-- The live-database tests sit in `e2e/database/accounting/indirect-rates/` because the burden posts through the ERP's postings: `compute-project-burden.ee.test.ts` calls `registerPostings(postings)` first. The `.ee.` infix keeps their commercial license header.
+- The live-database tests sit in `tests/integration/accounting/indirect-rates/` because the burden posts through the ERP's postings: `compute-project-burden.ee.test.ts` calls `registerPostings(postings)` first. The `.ee.` infix keeps their commercial license header.
 
 ## Rules no test proves yet
 

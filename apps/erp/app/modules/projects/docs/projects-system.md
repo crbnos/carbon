@@ -17,9 +17,9 @@ cd packages/ee && pnpm exec vitest list src/pegging
 
 The module guide names the timesheet, receipt, billing and peg tests that live in other folders. These are not named there:
 
-- Consume-to-project jobs: `e2e/database/inventory/issue/project-issue.test.ts`, `e2e/database/production/post-production-event-project-event.test.ts`.
-- Project stock in other documents: `e2e/database/inventory/post-picking/`, `e2e/database/inventory/post-shipment/project-stock-shipment.test.ts`, `e2e/database/inventory/inventory-count-project-stock.test.ts`, `e2e/database/sql/backflush-project-stripe.test.sql`.
-- The accounting cutover: `e2e/database/accounting/activate-accounting/` (`project-stripes`, `project-wip`, `project-recost`).
+- Consume-to-project jobs: `tests/integration/inventory/issue/project-issue.test.ts`, `tests/integration/production/post-production-event-project-event.test.ts`.
+- Project stock in other documents: `tests/integration/inventory/post-picking/`, `tests/integration/inventory/post-shipment/project-stock-shipment.test.ts`, `tests/integration/inventory/inventory-count-project-stock.test.ts`, `tests/integration/sql/backflush-project-stripe.test.sql`.
+- The accounting cutover: `tests/integration/accounting/activate-accounting/` (`project-stripes`, `project-wip`, `project-recost`).
 
 ## Rules no test proves yet
 

@@ -12,9 +12,9 @@ cd apps/erp && pnpm exec vitest list app/modules/people
 ```
 
 - Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
-- Most of `e2e/database/people/` tests timesheets. Their code is the projects module's (`saveTimesheetEntry`, `submitTimesheetWeek`), not this one's.
+- Most of `tests/integration/people/` tests timesheets. Their code is the projects module's (`saveTimesheetEntry`, `submitTimesheetWeek`), not this one's.
 - How shifts become a person's hours, and how a holiday closes work centers: `packages/planning/src/scheduling/people-utils.test.ts`, `packages/planning/src/scheduling/machine-availability.test.ts`.
-- What deactivating a user does to their job: `e2e/database/users/deactivate-user.test.ts`.
+- What deactivating a user does to their job: `tests/integration/users/deactivate-user.test.ts`.
 
 ## Rules no test proves yet
 

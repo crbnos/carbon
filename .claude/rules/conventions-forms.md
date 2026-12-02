@@ -77,7 +77,7 @@ Applies when you build a form: a zod validator in `.models.ts`, a `ValidatedForm
 - `.superRefine`, `zfd.checkbox`, `zfd.repeatableOfType`: `apps/erp/app/modules/inventory/ui/StorageRules/StorageRuleForm.tsx` and its validator in `apps/erp/app/modules/inventory/inventory.models.ts`.
 - Action with a validator, a field error and a redirect: `apps/erp/app/routes/x+/job+/$jobId.details.tsx`.
 - The fields: `packages/form/src/components/`. The domain selectors: `apps/erp/app/components/Form/index.ts`.
-- A test filling a form: `TestFormInput` in `e2e/ui/records/items/part.ts`.
+- A test filling a form: `TestFormInput` in `tests/e2e/records/items/part.ts`.
 
 ## Checklist
 

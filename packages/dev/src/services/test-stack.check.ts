@@ -11,7 +11,7 @@ import { startTestStack } from "./test-stack.js";
 
 const stack = await startTestStack({
   root: await getWorktreeRoot(),
-  services: "browser",
+  services: "e2e",
   log: (message) => console.log(message)
 });
 try {

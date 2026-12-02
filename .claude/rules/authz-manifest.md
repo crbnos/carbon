@@ -2,8 +2,8 @@
 paths:
   - "packages/database/src/authz/**"
   - "packages/database/src/event-system/**"
-  - "e2e/database/sql/authz-*.test.sql"
-  - "e2e/database/sql/item-child-write-policies.test.sql"
+  - "tests/integration/sql/authz-*.test.sql"
+  - "tests/integration/sql/item-child-write-policies.test.sql"
   - "ci/checks/src/conformance/authz/**"
   - "ci/checks/src/sources/managed-functions.ts"
   - "packages/dev/src/services/migrations.ts"
@@ -30,7 +30,7 @@ Applies when you add a table, change who may read or write one, or change an RLS
 - In SQL that reads a `<page>_<action>` key, join `util.action_levels()`; do not spell the action-to-level map.
 - Keep a helper that `util.access_level` calls inlinable: no SET, no SECURITY DEFINER, no subquery, no runtime cast.
 - Test a missing WITH CHECK with an unfiltered UPDATE or `pg_temp.allows`. A filtered `UPDATE … WHERE` also checks the SELECT policy and passes for the wrong reason.
-- Add a case for a new piece to `e2e/database/sql/authz-pieces.test.sql`.
+- Add a case for a new piece to `tests/integration/sql/authz-pieces.test.sql`.
 
 ### Shipping a change
 
@@ -60,7 +60,7 @@ Which handlers run on which table is declared once, in `packages/database/src/ev
 
 ### Retiring a helper
 
-Move every caller first (rules through `authz migration`; storage policies and function bodies in a hand-written migration). Delete `helpers/<name>.sql`, map it in `RETIRED_HELPERS` to the generated migration that last defined it, then `DROP FUNCTION` it in a later migration without CASCADE. Assert it stays gone in `e2e/database/sql/authz-fixes.test.sql`.
+Move every caller first (rules through `authz migration`; storage policies and function bodies in a hand-written migration). Delete `helpers/<name>.sql`, map it in `RETIRED_HELPERS` to the generated migration that last defined it, then `DROP FUNCTION` it in a later migration without CASCADE. Assert it stays gone in `tests/integration/sql/authz-fixes.test.sql`.
 
 - A trigger or interceptor that fills a default on insert skips only when `app.backup_load` is on, never on `app.sync_in_progress`: the accounting sync re-inserts lines under it.
 - Test a policy restricted by `TO <role>` by selecting as that role, not with `pg_temp.allows`: it runs only the clause text and ignores `pg_policies.roles`.

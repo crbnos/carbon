@@ -11,7 +11,7 @@ cd packages/jobs && pnpm exec vitest list
 cd e2e && pnpm exec vitest list database/integrations database/workflows
 ```
 
-- More database tests import this package: `e2e/database/platform/` (backup scope, purge, scheduled companies), `e2e/database/invoicing/automate-invoice.test.ts` and `e2e/database/accounting/lease-reminders.test.ts`.
+- More database tests import this package: `tests/integration/platform/` (backup scope, purge, scheduled companies), `tests/integration/invoicing/automate-invoice.test.ts` and `tests/integration/accounting/lease-reminders.test.ts`.
 - There are no browser tests of a job. A job is proven by its unit and database tests only.
 - `pnpm db:check:backups` answers one question: would existing customer backups still restore on this schema.
 

@@ -8,7 +8,7 @@ The names a notification is made of (event, topic, destination) and the pure hel
 cd packages/notifications && pnpm exec vitest list
 ```
 
-No test in `e2e/database/` covers this package.
+No test in `tests/integration/` covers this package.
 
 ## Rules no test proves yet
 

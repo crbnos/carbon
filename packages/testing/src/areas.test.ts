@@ -6,34 +6,34 @@ import { describe, expect, it } from "vitest";
 import { areasFilter, changeAreas, testAreas } from "./areas";
 
 const layout = {
-  suite: "e2e/ui",
+  suite: "tests/e2e",
   modules: "apps/erp/app/modules",
   routes: "apps/erp/app/routes"
 };
 
 /** A suite of two tests: an order paid end to end, and a quality check. */
 const files: Record<string, string> = {
-  "e2e/ui/test.ts": `
+  "tests/e2e/test.ts": `
     import { receipt } from "./records/inventory/receipt.ts";
     import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
     import { supplier } from "./records/purchasing/supplier.ts";
     import { inspection } from "./records/quality/inspection.ts";`,
-  "e2e/ui/records/purchasing/purchase-order.ts": `
+  "tests/e2e/records/purchasing/purchase-order.ts": `
     import type { x } from "~/modules/purchasing/purchasing.models";
     import { receipt } from "../inventory/receipt.ts";
     import { laterDate } from "../made-up.ts";`,
-  "e2e/ui/records/inventory/receipt.ts": `
+  "tests/e2e/records/inventory/receipt.ts": `
     import { expectJournal } from "../journal.ts";`,
-  "e2e/ui/records/purchasing/supplier.ts": `
+  "tests/e2e/records/purchasing/supplier.ts": `
     import type { y } from "~/modules/purchasing/purchasing.models";`,
-  "e2e/ui/records/quality/inspection.ts": "",
-  "e2e/ui/records/made-up.ts": "",
-  "e2e/ui/records/journal.ts": `
+  "tests/e2e/records/quality/inspection.ts": "",
+  "tests/e2e/records/made-up.ts": "",
+  "tests/e2e/records/journal.ts": `
     import type { z } from "~/modules/accounting/accounting.models";`,
-  "e2e/ui/sales/order.e2e.ts": `
+  "tests/e2e/sales/order.e2e.ts": `
     const supplier = await carbon.approvedSupplier();
     const order = await carbon.purchaseOrder.create({ supplier });`,
-  "e2e/ui/quality/inspection.e2e.ts": `
+  "tests/e2e/quality/inspection.e2e.ts": `
     await carbon.inspection.reject();`,
   "apps/erp/app/routes/x+/inspection+/$id.tsx": `
     import { x } from "~/modules/quality/quality.models";
@@ -49,7 +49,7 @@ const read = (path: string) => {
 
 describe("testAreas", () => {
   it("takes its folder and every module its records reach", () => {
-    expect(testAreas(layout, "e2e/ui/sales/order.e2e.ts", read)).toEqual(
+    expect(testAreas(layout, "tests/e2e/sales/order.e2e.ts", read)).toEqual(
       new Set(["sales", "purchasing", "inventory", "accounting"])
     );
   });
@@ -62,15 +62,15 @@ describe("changeAreas", () => {
         layout,
         [
           "apps/erp/app/modules/quality/quality.service.ts",
-          "e2e/ui/records/inventory/receipt.ts",
-          "e2e/ui/sales/order.e2e.ts",
+          "tests/e2e/records/inventory/receipt.ts",
+          "tests/e2e/sales/order.e2e.ts",
           ".ai/plans/x.md"
         ],
         read
       )
     ).toEqual({
       modules: new Set(["quality", "inventory"]),
-      testFiles: new Set(["e2e/ui/sales/order.e2e.ts"])
+      testFiles: new Set(["tests/e2e/sales/order.e2e.ts"])
     });
   });
 

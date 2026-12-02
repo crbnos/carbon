@@ -11,7 +11,7 @@ cd packages/ee && pnpm exec vitest list src/contract-financing
 cd packages/utils && pnpm exec vitest list src/payment-funding.test.ts
 ```
 
-- No database test covers the request lifecycle, the payment link or the contract deposit scope. `e2e/database/invoicing/post-payment/post-payment-deposit-scope.test.ts` proves the rental agreement scope only.
+- No database test covers the request lifecycle, the payment link or the contract deposit scope. `tests/integration/invoicing/post-payment/post-payment-deposit-scope.test.ts` proves the rental agreement scope only.
 
 ## Rules no test proves yet
 

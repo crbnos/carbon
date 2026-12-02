@@ -43,7 +43,7 @@ The checks read text, one function at a time. They cannot see a side effect or a
 - Lock, then re-check the status under it: `lockPostedReceipt` and its callers in `apps/erp/app/modules/inventory/inventory.service.ts`.
 - Re-read a total after the lock the other writer takes: `issueJobOperationMaterials` reads `quantityIssued` again after `lockUntrackedDraws` (same file).
 - Idempotency key on an external create: `idempotencyKey` in `packages/ee/src/accounting/core/operations.ts`.
-- Two-connection test: `e2e/database/accounting/period-close-concurrency.test.ts`.
+- Two-connection test: `tests/integration/accounting/period-close-concurrency.test.ts`.
 
 ## See also
 

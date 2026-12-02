@@ -16,7 +16,7 @@ cd packages/jobs && pnpm exec vitest list src/workflows/event-ids
 ## Rules no test proves yet
 
 - `raiseMoment` never throws into its caller; it logs and returns.
-- A custom-field write goes through the `workflow_merge_custom_fields` RPC, so setting one field keeps the others (`e2e/database/workflows/update.test.ts` covers the update action, not the RPC alone).
+- A custom-field write goes through the `workflow_merge_custom_fields` RPC, so setting one field keeps the others (`tests/integration/workflows/update.test.ts` covers the update action, not the RPC alone).
 
 ## Where to start reading
 

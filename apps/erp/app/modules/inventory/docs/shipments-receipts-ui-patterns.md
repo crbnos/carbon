@@ -15,8 +15,8 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
   app/modules/inventory/inventory.models
 ```
 
-- What a browser test can do with a receipt: `e2e/ui/records/inventory/receipt.ts`. Browser tests are run by hand, not in CI.
-- Rentals: `e2e/database/sales/create-rental-agreement.test.ts`. Inspection on receipt: `e2e/database/quality/inspection-hold-edges.test.ts`.
+- What a browser test can do with a receipt: `tests/e2e/records/inventory/receipt.ts`. Browser tests are run by hand, not in CI.
+- Rentals: `tests/integration/sales/create-rental-agreement.test.ts`. Inspection on receipt: `tests/integration/quality/inspection-hold-edges.test.ts`.
 
 ## Rules no test proves yet
 

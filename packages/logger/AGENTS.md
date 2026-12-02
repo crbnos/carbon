@@ -8,7 +8,7 @@ The one logger for browser and Node (LogTape), the request scope every server lo
 cd packages/logger && pnpm exec vitest list
 ```
 
-- No folder of `e2e/database/` tests this package.
+- No folder of `tests/integration/` tests this package.
 - `no-interpolated-error-log` (`ci/checks/`) fails an error log whose message interpolates a value.
 
 ## Rules no test proves yet

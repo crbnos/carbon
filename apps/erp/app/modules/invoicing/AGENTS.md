@@ -11,12 +11,12 @@ cd e2e && pnpm exec vitest list database/invoicing
 cd apps/erp && pnpm exec vitest list app/modules/invoicing
 ```
 
-- Browser flows: none yet. `e2e/ui/` has no invoicing folder and no invoicing records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
-- Invoice posting, the cutover and the tax ledger are tested with accounting: `e2e/database/accounting/always-post-invoice.test.ts`, `e2e/database/accounting/tax-ledger.test.ts`, `e2e/database/accounting/activate-accounting/`.
-- Charges and reimbursements post from accounting: `e2e/database/accounting/post-charge/`, `e2e/database/accounting/post-reimbursement-transaction.test.ts`.
-- Rounding adjustment: `e2e/database/purchasing/purchase-invoice-rounding.test.ts`.
-- Two posts of one document at once: `e2e/database/platform/document-posting-concurrency.test.ts`.
-- SQL reads: `e2e/database/sql/invoice-line-gl-codes.test.sql`, `e2e/database/sql/sales-invoice-customer-names.test.sql`.
+- Browser flows: none yet. `tests/e2e/` has no invoicing folder and no invoicing records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Invoice posting, the cutover and the tax ledger are tested with accounting: `tests/integration/accounting/always-post-invoice.test.ts`, `tests/integration/accounting/tax-ledger.test.ts`, `tests/integration/accounting/activate-accounting/`.
+- Charges and reimbursements post from accounting: `tests/integration/accounting/post-charge/`, `tests/integration/accounting/post-reimbursement-transaction.test.ts`.
+- Rounding adjustment: `tests/integration/purchasing/purchase-invoice-rounding.test.ts`.
+- Two posts of one document at once: `tests/integration/platform/document-posting-concurrency.test.ts`.
+- SQL reads: `tests/integration/sql/invoice-line-gl-codes.test.sql`, `tests/integration/sql/sales-invoice-customer-names.test.sql`.
 
 ## Rules no test proves yet
 

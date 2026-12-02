@@ -16,8 +16,8 @@ cd e2e && pnpm exec vitest list database/accounting/asset-capitalization.test.ts
 cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 ```
 
-- Make to Asset is proven in SQL: `e2e/database/sql/job-completion-to-asset.test.sql` (run with `psql -f`).
-- Rental delivery and return of fleet units: `e2e/database/inventory/post-shipment/rental-agreement.test.ts` and `e2e/database/inventory/post-receipt/rental-agreement.test.ts`.
+- Make to Asset is proven in SQL: `tests/integration/sql/job-completion-to-asset.test.sql` (run with `psql -f`).
+- Rental delivery and return of fleet units: `tests/integration/inventory/post-shipment/rental-agreement.test.ts` and `tests/integration/inventory/post-receipt/rental-agreement.test.ts`.
 - The sales-type purchase option settlement: `apps/erp/app/modules/invoicing/invoicing.rental-posting.test.ts`.
 
 ## Rules no test proves yet

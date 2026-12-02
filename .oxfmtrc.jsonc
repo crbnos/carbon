@@ -31,7 +31,7 @@
       "unknown"
     ]
   },
-  // Formats JSON, the apps' app/, e2e/, ci/checks' and the packages' src/ TypeScript,
+  // Formats JSON, the apps' app/, tests/, ci/checks' and the packages' src/ TypeScript,
   // the docs site, the contrib examples and the agent guides. Everything else is ignored, even when named on the
   // command line.
   "ignorePatterns": [
@@ -43,7 +43,7 @@
     "!docs/**/*.mjs",
     "!docs/**/*.ts",
     "!docs/**/*.tsx",
-    "!e2e/**/*.ts",
+    "!tests/**/*.ts",
     "!ci/checks/src/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",

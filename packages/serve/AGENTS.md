@@ -8,7 +8,7 @@ The HTTP server a self-hosted ERP or MES runs on: Fastify in front, React Router
 cd packages/serve && pnpm exec vitest list
 ```
 
-No test in `e2e/database/` covers this package. The browser suite starts the built apps on it (`e2e/ui/serve.ts`); that suite is run by hand, not in CI.
+No test in `tests/integration/` covers this package. The browser suite starts the built apps on it (`tests/e2e/serve.ts`); that suite is run by hand, not in CI.
 
 ## Rules no test proves yet
 

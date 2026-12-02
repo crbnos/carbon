@@ -12,8 +12,8 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 ```
 
 - Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
-- The inspection engine is shared with the MES and tested with it: `packages/database/src/quality.test.ts`, `packages/database/src/inspection-verdict.test.ts`, `e2e/database/mes/inspection-outcome.test.ts`.
-- The database guards of the goods-in hold and of PMI plans: `e2e/database/sql/inspection-hold.test.sql`, `e2e/database/sql/pmi-inspection-plans.test.sql`.
+- The inspection engine is shared with the MES and tested with it: `packages/database/src/quality.test.ts`, `packages/database/src/inspection-verdict.test.ts`, `tests/integration/mes/inspection-outcome.test.ts`.
+- The database guards of the goods-in hold and of PMI plans: `tests/integration/sql/inspection-hold.test.sql`, `tests/integration/sql/pmi-inspection-plans.test.sql`.
 
 ## Rules no test proves yet
 

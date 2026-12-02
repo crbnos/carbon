@@ -6,7 +6,7 @@ Stripe Connect: a paid Stripe invoice becomes a Carbon payment, settled against 
 
 This folder has no tests of its own. Two neighbours test what it writes:
 
-- The fee and the void of a recorded payment: `e2e/database/invoicing/post-payment/processor-fee.test.ts`.
+- The fee and the void of a recorded payment: `tests/integration/invoicing/post-payment/processor-fee.test.ts`.
 - The sweep's cursor: `packages/jobs/src/inngest/functions/integrations/stripe-connect-pull-sweep.test.ts`.
 
 ## Rules no test proves yet

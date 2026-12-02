@@ -52,12 +52,12 @@ export const noSilentTestPass = defineCheck({
     deprecates:
       "`if (!client) return;` at the top of a test callback, which reports the case passed without running it",
     replacedBy:
-      "`test.skipIf(!client)(…)`, or a fixture that skips (.claude/rules/testing.md → Database tests)",
+      "`test.skipIf(!client)(…)`, or a fixture that skips (.claude/rules/testing.md → Integration tests)",
     since: "2026-11-23"
   },
   rule() {
     const message =
-      "A test that returns early passes without running: use `it.skipIf(!x)(…)`, or a fixture that skips, so it reports skipped, or assert the value exists (.claude/rules/testing.md → Database tests)";
+      "A test that returns early passes without running: use `it.skipIf(!x)(…)`, or a fixture that skips, so it reports skipped, or assert the value exists (.claude/rules/testing.md → Integration tests)";
 
     // Modifiers chained onto `it`/`test` that still declare a case. The ones in
     // argModifiers take their own arguments before the case's

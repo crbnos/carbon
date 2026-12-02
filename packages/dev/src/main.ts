@@ -232,7 +232,7 @@ const main = defineCommand({
     test: defineCommand({
       meta: {
         description:
-          "Run the unit, database and browser tests, each suite on a test stack of its own (no flag runs all three; arguments after -- go to the suite's runner)"
+          "Run the unit, integration and e2e tests, each suite on a test stack of its own (no flag runs all three; arguments after -- go to the suite's runner)"
       },
       args: {
         unit: {
@@ -240,49 +240,48 @@ const main = defineCommand({
           default: false,
           description: "The unit tests"
         },
-        database: {
+        integration: {
           type: "boolean",
           default: false,
-          description: "The database tests (e2e/database)"
+          description: "The integration tests (tests/integration)"
         },
-        browser: {
+        e2e: {
           type: "boolean",
           default: false,
-          description: "The browser tests (e2e/ui)"
+          description: "The end-to-end browser tests (tests/e2e)"
         },
         "all-triggers": {
           type: "boolean",
           default: false,
           description:
-            "Database tests: keep the live-update and search-index triggers on"
+            "Integration tests: keep the live-update and search-index triggers on"
         },
         generate: {
           type: "boolean",
           default: false,
           description:
-            "Database tests: first write the database types and swagger from the test stack"
+            "Integration tests: first write the database types and swagger from the test stack"
         },
         headed: {
           type: "boolean",
           default: false,
-          description:
-            "Browser tests: run the browser on this machine, to watch it"
+          description: "E2E tests: run the browser on this machine, to watch it"
         },
         "erp-image": {
           type: "string",
-          description: "Browser tests: the ERP image to test"
+          description: "E2E tests: the ERP image to test"
         },
         "mes-image": {
           type: "string",
-          description: "Browser tests: the MES image to test"
+          description: "E2E tests: the MES image to test"
         }
       },
       run: ({ args, rawArgs }) => {
         const dashes = rawArgs.indexOf("--");
         return test({
           unit: args.unit === true,
-          database: args.database === true,
-          browser: args.browser === true,
+          integration: args.integration === true,
+          e2e: args.e2e === true,
           allTriggers: args["all-triggers"] === true,
           generate: args.generate === true,
           headed: args.headed === true,

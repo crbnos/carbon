@@ -1,6 +1,6 @@
 name: "E2E: browser"
 
-# The browser tests (e2e/ui) on demand: comment `/e2e` on a pull request to
+# The browser tests (tests/e2e) on demand: comment `/e2e` on a pull request to
 # run the tests its change reaches (`areasFilter` in @carbon/testing), `/e2e
 # all` for every test, or `/e2e sales purchasing` for some folders. A comment from anyone who is not
 # an owner, member or collaborator of the repository does nothing. The result
@@ -38,11 +38,11 @@ on:
     paths:
       - ".github/workflows/browser-tests.yml"
       # The suite's settings (workers, timeouts) are this workflow's too.
-      - "e2e/ui/e2e.config.ts"
+      - "tests/e2e/e2e.config.ts"
   workflow_dispatch:
     inputs:
       folders:
-        description: "Folders of e2e/ui to run, space-separated; empty runs them all"
+        description: "Folders of tests/e2e to run, space-separated; empty runs them all"
         required: false
         default: ""
       sha:
@@ -125,7 +125,7 @@ jobs:
           [ -n "$folders" ] && since=""
           for folder in $folders; do
             if ! [[ "$folder" =~ ^[a-z0-9][a-z0-9/._-]*$ ]] || [[ "$folder" == *..* ]]; then
-              echo "::error::\"$folder\" is not a folder of e2e/ui" >&2
+              echo "::error::\"$folder\" is not a folder of tests/e2e" >&2
               exit 1
             fi
           done
@@ -351,7 +351,7 @@ jobs:
           - name: Start the stack
             run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
           - name: Install the browser
-            working-directory: e2e/ui
+            working-directory: tests/e2e
             run: pnpm exec e2e-web install chromium --with-deps
 
       # `e2e run` itself, not the `ui` script, which builds the checkout first.
@@ -365,7 +365,7 @@ jobs:
           # Where the result's table links a failed line.
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
           E2E_TELEMETRY_DISABLED: "1"
-        working-directory: e2e/ui
+        working-directory: tests/e2e
         run: pnpm exec e2e run $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
       - name: Keep the summary and the traces
@@ -374,10 +374,10 @@ jobs:
         with:
           name: browser-tests-${{ matrix.shard }}
           path: |
-            e2e/ui/.e2e/summary.md
-            e2e/ui/.e2e/report.json
-            e2e/ui/.e2e/results
-            e2e/ui/.e2e/app.log
+            tests/e2e/.e2e/summary.md
+            tests/e2e/.e2e/report.json
+            tests/e2e/.e2e/results
+            tests/e2e/.e2e/app.log
           if-no-files-found: warn
           retention-days: 14
 

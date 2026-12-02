@@ -113,5 +113,5 @@ llm/
 apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json
 .vitest/
 
-# What a run of the browser tests leaves, with the signed-in session (e2e/ui/README.md)
-e2e/ui/.e2e/
+# What a run of the browser tests leaves, with the signed-in session (tests/e2e/README.md)
+tests/e2e/.e2e/

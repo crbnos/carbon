@@ -23,7 +23,7 @@ cd packages/auth && pnpm exec vitest list
 cd packages/jobs && pnpm exec vitest list src/invite-refresh
 ```
 
-- What Postgres alone decides (who moves a person's type, who sets `systemType`, how grants resolve): `e2e/database/sql/authz-fixes.test.sql` and `e2e/database/sql/access-resolver.test.sql`.
+- What Postgres alone decides (who moves a person's type, who sets `systemType`, how grants resolve): `tests/integration/sql/authz-fixes.test.sql` and `tests/integration/sql/access-resolver.test.sql`.
 
 ## Rules no test proves yet
 

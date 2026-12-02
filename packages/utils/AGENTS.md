@@ -8,7 +8,7 @@ Pure helpers shared by every app and package: dates, formatting, errors, the rul
 cd packages/utils && pnpm exec vitest list
 ```
 
-- One database test proves a helper against SQL: `e2e/database/planning/planning-sizing-parity.test.ts`. Other database tests import helpers from here but test their own module.
+- One database test proves a helper against SQL: `tests/integration/planning/planning-sizing-parity.test.ts`. Other database tests import helpers from here but test their own module.
 - There are no browser tests of this package.
 
 ## Rules no test proves yet

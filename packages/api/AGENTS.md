@@ -11,8 +11,8 @@ cd packages/api && pnpm exec vitest list
 cd e2e && pnpm exec vitest list database/platform
 ```
 
-- `e2e/database/platform/` holds the tests of the layer itself: the gate, row rules, transactions, database refusals, postings and their replay.
-- Every module folder under `e2e/database/` calls its operations through this layer, so a change here can fail any of them.
+- `tests/integration/platform/` holds the tests of the layer itself: the gate, row rules, transactions, database refusals, postings and their replay.
+- Every module folder under `tests/integration/` calls its operations through this layer, so a change here can fail any of them.
 - The package has no browser test.
 
 ## Rules no test proves yet

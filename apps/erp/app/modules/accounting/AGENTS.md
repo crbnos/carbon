@@ -11,10 +11,10 @@ cd e2e && pnpm exec vitest list database/accounting
 cd apps/erp && pnpm exec vitest list app/modules/accounting
 ```
 
-- Browser flows: none. The module has no `e2e/ui/` folder and no records. Browser tests are run by hand, not in CI, so add database tests first.
-- SQL rules (balances, cutover guards, eliminations): `e2e/database/sql/accounting-*.test.sql` and `e2e/database/sql/intercompany-elimination.test.sql`.
+- Browser flows: none. The module has no `tests/e2e/` folder and no records. Browser tests are run by hand, not in CI, so add database tests first.
+- SQL rules (balances, cutover guards, eliminations): `tests/integration/sql/accounting-*.test.sql` and `tests/integration/sql/intercompany-elimination.test.sql`.
 - The pure posting, cutover, tax and import planners are tested in `packages/database/src/` (`accounting-cutover.test.ts`, `journal-posting-status.test.ts`, `tax-components.test.ts`, `account-import.test.ts`).
-- Project and contract revenue runs: `e2e/database/projects/`. Invoice and payment postings: `e2e/database/invoicing/`.
+- Project and contract revenue runs: `tests/integration/projects/`. Invoice and payment postings: `tests/integration/invoicing/`.
 
 ## Rules no test proves yet
 
@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Period close and its snapshot: `closeAccountingPeriod`.
 - The tax a written line takes: `decideWrittenLineTax`.
 - Every inventory to asset move: `postAssetTransfer`.
-- Loading open AR/AP before accounting setup (a past `postingDate`), and the date a void reverses on: `backdatedPostingDate`, `voidPostingDate` in `shared.service.ts`; rules in `e2e/database/accounting/backdated-posting-date.test.ts`.
+- Loading open AR/AP before accounting setup (a past `postingDate`), and the date a void reverses on: `backdatedPostingDate`, `voidPostingDate` in `shared.service.ts`; rules in `tests/integration/accounting/backdated-posting-date.test.ts`.
 
 ## Domain terms
 

@@ -1,6 +1,6 @@
 # @carbon/testing
 
-The helpers Carbon's browser tests are written with, the test ids the app shares with them, and the pieces CI uses to split and report a browser run. No tests, records or runner live here: they are in `e2e/ui/`.
+The helpers Carbon's browser tests are written with, the test ids the app shares with them, and the pieces CI uses to split and report a browser run. No tests, records or runner live here: they are in `tests/e2e/`.
 
 ## The rules are the test titles
 
@@ -8,8 +8,8 @@ The helpers Carbon's browser tests are written with, the test ids the app shares
 cd packages/testing && pnpm exec vitest list
 ```
 
-- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`) and the results table (`src/results-table.ts`). No test in `e2e/database/` covers this package.
-- The helpers are exercised by the browser flows in `e2e/ui/`. CI runs them on main, and on a PR only when someone comments `/e2e` (`.github/workflows/browser-tests.yml`).
+- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`) and the results table (`src/results-table.ts`). No test in `tests/integration/` covers this package.
+- The helpers are exercised by the browser flows in `tests/e2e/`. CI runs them on main, and on a PR only when someone comments `/e2e` (`.github/workflows/browser-tests.yml`).
 - The test id rules are checks, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/conformance/ui/no-literal-test-id.ts`.
 
 ## Rules no test proves yet
@@ -25,7 +25,7 @@ cd packages/testing && pnpm exec vitest list
 - Declaring a record and giving it to a test: `defineRecord`, `bindCreate`, `bindRecord` in `src/record.ts`.
 - What every test gets (`ui`): `test` in `src/helpers.ts`.
 - A form's input type from the app's validator: `TestFormInput`, `form`, `any` in `src/form.ts`.
-- Finished records to copy: `e2e/ui/records/`.
+- Finished records to copy: `tests/e2e/records/`.
 
 ## Domain terms
 
@@ -34,7 +34,7 @@ cd packages/testing && pnpm exec vitest list
 - Assert — under `assert`, what a record's pages must show (`part.assert.hasName`). It reads the page, never the database.
 - Test id — `<record>.<verb>` under a kind (action, dialog, form). An id is for what a test fills, and for the few buttons no name singles out. A field is found by its validator key.
 - Press — a button, tab or radio is found by what it reads (`ui.press("Finalize")`). `saves: true` for the press that posts a form; a plain press for one that only opens a dialog or drawer.
-- Settings — `test` reads `CARBON_TEST_SEED`. `e2e/ui/e2e.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
+- Settings — `test` reads `CARBON_TEST_SEED`. `tests/e2e/e2e.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
 - A run makes new records with unique names and leaves them in the company.
 
 ## Never
@@ -44,12 +44,12 @@ cd packages/testing && pnpm exec vitest list
 - Find an element by CSS.
 - Sleep or wait a fixed time. Wait for `idle`, a submission or a locator.
 - Import `@carbon/testing/helpers` from app code. It loads the test runner. App code imports `@carbon/testing` only.
-- Read or change the database from a browser test. What no page shows is tested in `e2e/database/`.
+- Read or change the database from a browser test. What no page shows is tested in `tests/integration/`.
 
 ## How it connects
 
 - apps and UI packages (`apps/erp`, `apps/mes`, `packages/form`, `packages/react`, `packages/ee`) import `getTestId` from the root export. `src/registry.ts` imports nothing, so it is safe in the browser.
-- e2e/ui imports the helpers. `e2e/ui/test.ts` extends `test` with every record as `carbon`.
+- tests/e2e imports the helpers. `tests/e2e/test.ts` extends `test` with every record as `carbon`.
 - CI imports `./areas`, `./app-image` and `./results-table` to pick, start and report a browser run.
 - This package must not import app code. A validator is imported by the record, with `import type`.
 - Renaming or removing a test id breaks a fork's tests. Ask first.
@@ -62,5 +62,5 @@ pnpm exec turbo run typecheck --filter=@carbon/testing
 
 ## Design records
 
-- `e2e/ui/README.md` — how a run is set up and started.
+- `tests/e2e/README.md` — how a run is set up and started.
 - `.claude/rules/conventions-ui.md` (Test ids), `.claude/rules/conventions-forms.md` (Test ids), `.claude/rules/testing.md`.

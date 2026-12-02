@@ -13,7 +13,7 @@ cd ci/checks && pnpm exec vitest list src/conformance/ui/no-literal-test-id
 - A check's comment says why it exists: the rule, its exemptions, the incident. This guide does not repeat it.
 - `src/provenance.test.ts` fails a check that does not replay its past fix, and a check a `conformance/` file exports that is not in `CHECKS`.
 - `src/checks.test.ts` fails a message that names a path which does not exist.
-- No folder of `e2e/database/` tests this package. The invariants and the workflow event check need a database and no CI job runs them.
+- No folder of `tests/integration/` tests this package. The invariants and the workflow event check need a database and no CI job runs them.
 
 Write a title as the rule ("flags a status write with no lock"), never as the mechanism. A test is a fixture string in and the literal violations out, with the case that must not match beside it.
 

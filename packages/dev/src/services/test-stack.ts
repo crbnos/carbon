@@ -289,14 +289,14 @@ function containerOf(
 }
 
 /** The suites a test stack serves. */
-export type StackServices = "database" | "browser";
+export type StackServices = "integration" | "e2e";
 
 export type TestStack = {
   addresses: StackAddresses;
   /** The Postgres container, for `psql` in it. */
   postgresContainer: string;
   jwt: JwtCreds;
-  /** The ERP and MES ports the stack was set up for (`"browser"` only). */
+  /** The ERP and MES ports the stack was set up for (`"e2e"` only). */
   appPorts?: { erp: number; mes: number };
   stop(): Promise<void>;
 };
@@ -308,8 +308,8 @@ const seconds = (start: number) =>
 
 /**
  * Starts the run's test stack. Postgres starts from the snapshot image of
- * this checkout's migrations, built first when it is missing. `"database"`
- * adds PostgREST, the gateway and Redis; `"browser"` also GoTrue, Realtime,
+ * this checkout's migrations, built first when it is missing. `"integration"`
+ * adds PostgREST, the gateway and Redis; `"e2e"` also GoTrue, Realtime,
  * Storage, imgproxy and Inngest, which calls the ERP on `appPorts.erp`.
  */
 export async function startTestStack({
@@ -341,7 +341,7 @@ async function startOn(
   stop: () => Promise<void>,
   { root, services, log }: { root: string; services: StackServices; log: Log }
 ): Promise<TestStack> {
-  const browser = services === "browser";
+  const browser = services === "e2e";
   const jwt = generateJwtCreds();
   const [dbPort, apiPort, redisPort, inngestPort, erp, mes] =
     await freePorts(6);
