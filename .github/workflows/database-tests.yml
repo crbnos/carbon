@@ -59,18 +59,19 @@ concurrency:
 
 jobs:
   database-tests:
-    name: Shard ${{ matrix.shard }}/4
+    name: ${{ matrix.shard == 'checks' && 'Checks' || format('Shard {0}/4', matrix.shard) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Four databases, each with a quarter of the test files (`vitest --shard`).
-    # What is checked once (the migrations' order, the generated files, the
-    # SQL tests) is checked by the first.
+    # Five databases side by side: four with a quarter of the test files each
+    # (`vitest --shard`), and one for what is checked once (the migrations'
+    # order, the generated files, the SQL tests), so no shard waits for it.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, checks]
     env:
-      SHARD: --shard=${{ matrix.shard }}/4
+      # Empty for the checks, which count every test file the change affects.
+      SHARD: ${{ matrix.shard != 'checks' && format('--shard={0}/4', matrix.shard) || '' }}
       # What the migrations and the generators below write.
       GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
@@ -102,13 +103,13 @@ jobs:
       # A deploy applies a migration dated before main's newest after it, and a
       # new database before it, so the two can differ.
       - name: Migrations come after main's
-        if: github.event_name == 'pull_request' && matrix.shard == 1
+        if: github.event_name == 'pull_request' && matrix.shard == 'checks'
         run: pnpm --silent --filter @carbon/checks migration-order HEAD^1
 
       # A pull request that changes no migration, and nothing that writes or
       # reads the files, cannot change them.
       - name: Choose whether the generated files are checked
-        if: matrix.shard == 1
+        if: matrix.shard == 'checks'
         run: |
           if [ -z "$CHANGED" ] || ! git diff --quiet HEAD^1 -- \
             packages/database/supabase/migrations packages/dev pnpm-lock.yaml \
@@ -146,13 +147,13 @@ jobs:
           fi
 
       - name: Database tests
-        if: env.TEST_FILES != '0'
+        if: env.TEST_FILES != '0' && matrix.shard != 'checks'
         working-directory: e2e
         run: pnpm exec vitest run $CHANGED $SHARD --reporter=default --reporter=blob
 
       # This shard's results, for the one report the last job makes of all four.
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && env.TEST_FILES != '0' }}
+        if: ${{ !cancelled() && env.TEST_FILES != '0' && matrix.shard != 'checks' }}
         with:
           name: database-tests-${{ matrix.shard }}
           path: e2e/.vitest/blob
@@ -164,7 +165,7 @@ jobs:
       # rolls its own transaction back, and all of them take seconds. They alter
       # what the migrations made, so they run as its owner.
       - name: SQL tests
-        if: env.TEST_FILES != '0' && matrix.shard == 1
+        if: env.TEST_FILES != '0' && matrix.shard == 'checks'
         run: |
           owner="${SUPABASE_DB_URL/postgres:/supabase_admin:}"
           for file in e2e/database/sql/setup.sql e2e/database/sql/*.test.sql; do
