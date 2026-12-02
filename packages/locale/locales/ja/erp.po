@@ -18265,6 +18265,15 @@ msgstr "MACRS資産クラス"
 msgid "Made"
 msgstr "製造数"
 
+msgid "Made parts are left off picking lists"
+msgstr ""
+
+msgid "Made parts are picked from stock"
+msgstr ""
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr ""
+
 msgid "Magic link"
 msgstr "マジックリンク"
 
@@ -23429,6 +23438,9 @@ msgstr "ライブラリから既存のルールを選択するか、新しいル
 
 msgid "Pick List"
 msgstr "ピッキングリスト"
+
+msgid "Pick made parts on release"
+msgstr ""
 
 msgid "Pick one of its fields"
 msgstr "そのフィールドの1つを選択してください"
@@ -30256,6 +30268,9 @@ msgstr "スタイルの既定"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "かんばんテーブルに表示するかんばん出力のスタイル"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr ""
 
 msgid "Sub-assembly"
 msgstr "サブアセンブリ"

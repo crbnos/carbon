@@ -18265,6 +18265,15 @@ msgstr "Класс имущества MACRS"
 msgid "Made"
 msgstr "Изготовлено"
 
+msgid "Made parts are left off picking lists"
+msgstr ""
+
+msgid "Made parts are picked from stock"
+msgstr ""
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr ""
+
 msgid "Magic link"
 msgstr "Волшебная ссылка"
 
@@ -23429,6 +23438,9 @@ msgstr "Выберите существующее правило из библи
 
 msgid "Pick List"
 msgstr "Список подбора"
+
+msgid "Pick made parts on release"
+msgstr ""
 
 msgid "Pick one of its fields"
 msgstr "Выберите одно из его полей"
@@ -30256,6 +30268,9 @@ msgstr "По умолчанию для стиля"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "Стиль вывода канбана для отображения в таблице Канбана"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr ""
 
 msgid "Sub-assembly"
 msgstr "Подузел"
