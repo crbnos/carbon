@@ -313,19 +313,34 @@ export async function createPaymentRequest(
   return { request: winner, replayed: true };
 }
 
-/** A request by id, or undefined. Ramp finds a request's bill by its `remote_id`. */
-export function findPaymentRequest(db: Db, companyId: string, id: string) {
+function selectPaymentRequests(db: Db, companyId: string, ids: string[]) {
   return db
     .selectFrom("paymentRequest")
     .select(PAYMENT_REQUEST_COLUMNS)
-    .where("id", "=", id)
+    .where("id", "in", ids)
     .where("companyId", "=", companyId)
-    .executeTakeFirst();
+    .execute();
 }
 
-export type PaymentRequestRow = NonNullable<
-  Awaited<ReturnType<typeof findPaymentRequest>>
->;
+export type PaymentRequestRow = Awaited<
+  ReturnType<typeof selectPaymentRequests>
+>[number];
+
+/**
+ * The requests among `ids`, keyed by id, in one query. Ramp finds a request's
+ * bill by its `remote_id`, so a sync reads a whole page of bills' requests at
+ * once. Callers bound `ids` by their page size.
+ */
+export async function findPaymentRequests(
+  db: Db,
+  companyId: string,
+  ids: string[]
+): Promise<Map<string, PaymentRequestRow>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await selectPaymentRequests(db, companyId, unique);
+  return new Map(rows.map((row) => [row.id, row]));
+}
 
 /** Payment request ids carry this prefix (`id('preq')`). */
 export const PAYMENT_REQUEST_ID_PREFIX = "preq_";

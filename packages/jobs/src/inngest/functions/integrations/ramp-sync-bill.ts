@@ -4,8 +4,9 @@
 
 import { posting } from "@carbon/api/postings.server";
 import {
-  findPaymentRequest,
-  PAYMENT_REQUEST_ID_PREFIX
+  findPaymentRequests,
+  PAYMENT_REQUEST_ID_PREFIX,
+  type PaymentRequestRow
 } from "@carbon/database/payment-requests";
 import { round } from "@carbon/database/precision";
 import {
@@ -318,11 +319,17 @@ async function attachBillDocuments(
   }
 }
 
-/** The payment request a Ramp bill was made from, by its `remote_id`. */
-function findBillPaymentRequest(ctx: RampSyncContext, bill: RampBill) {
-  return bill.remote_id?.startsWith(PAYMENT_REQUEST_ID_PREFIX)
-    ? findPaymentRequest(ctx.db, ctx.companyId, bill.remote_id)
-    : Promise.resolve(undefined);
+/**
+ * The payment requests a page of Ramp bills was made from, by `remote_id`, in
+ * one query. A page is at most Ramp's page size, so the id list is bounded.
+ */
+function findBillPaymentRequests(ctx: RampSyncContext, bills: RampBill[]) {
+  const ids = bills.flatMap((bill) =>
+    bill.remote_id?.startsWith(PAYMENT_REQUEST_ID_PREFIX)
+      ? [bill.remote_id]
+      : []
+  );
+  return findPaymentRequests(ctx.db, ctx.companyId, ids);
 }
 
 /**
@@ -333,7 +340,8 @@ function findBillPaymentRequest(ctx: RampSyncContext, bill: RampBill) {
 async function syncBill(
   ctx: RampSyncContext,
   ramp: RampClient,
-  bill: RampBill
+  bill: RampBill,
+  request: PaymentRequestRow | undefined
 ): Promise<{ ok: SyncItem } | { skip: SyncItem } | { fail: FailItem }> {
   try {
     const vendorCredits = bill.applied_vendor_credits;
@@ -344,7 +352,6 @@ async function syncBill(
     }
     // A bill Carbon made from a payment request: its invoice (or order)
     // already holds the amount. Confirm it and create nothing.
-    const request = await findBillPaymentRequest(ctx, bill);
     if (request) {
       return {
         skip: {
@@ -508,9 +515,17 @@ export async function syncRampBills(
       sync_ready: true,
       sync_status: "NOT_SYNCED"
     })) {
-      for (const bill of page as RampBill[]) {
-        if (!isRampEntityInScope(entityId, bill.entity_id)) continue;
-        const outcome = await syncBill(ctx, ramp, bill);
+      const bills = (page as RampBill[]).filter((bill) =>
+        isRampEntityInScope(entityId, bill.entity_id)
+      );
+      const requests = await findBillPaymentRequests(ctx, bills);
+      for (const bill of bills) {
+        const outcome = await syncBill(
+          ctx,
+          ramp,
+          bill,
+          bill.remote_id ? requests.get(bill.remote_id) : undefined
+        );
         if ("ok" in outcome) {
           successful.push(outcome.ok);
         } else if ("skip" in outcome) {
@@ -627,8 +642,14 @@ export async function syncRampBillPayments(
       // TODO(task-1): confirm the BILL_SYNCED sync_status string.
       sync_status: "BILL_SYNCED"
     })) {
-      for (const bill of page as RampBill[]) {
-        if (!isRampEntityInScope(entityId, bill.entity_id)) continue;
+      const bills = (page as RampBill[]).filter((bill) =>
+        isRampEntityInScope(entityId, bill.entity_id)
+      );
+      const requests = await findBillPaymentRequests(
+        ctx,
+        bills.filter((bill) => bill.status === BILL_PAID_STATUS)
+      );
+      for (const bill of bills) {
         if (rampBillPaymentRoute(bill.payment?.payment_method) === "card") {
           for (const id of bill.payment?.details?.transaction_ids ?? []) {
             cardTransactionIds.add(id);
@@ -670,7 +691,9 @@ export async function syncRampBillPayments(
         };
         // A bill made from a payment request pays that request; bills
         // pushed before requests existed keep their invoice mapping.
-        const request = await findBillPaymentRequest(ctx, bill);
+        const request = bill.remote_id
+          ? requests.get(bill.remote_id)
+          : undefined;
         const outcome = request
           ? await syncRampRequestPayment(deps, bill, payment, request)
           : await syncRampBillPayment(deps, bill, payment);

@@ -49077,6 +49077,8 @@ export type Database = {
           purchaseInvoiceId: string | null
           purchaseOrderId: string | null
           requestNumber: number
+          sendPayload: Json | null
+          sendStartedAt: string | null
           status: Database["public"]["Enums"]["paymentRequestStatus"]
           updatedAt: string | null
           updatedBy: string | null
@@ -49098,6 +49100,8 @@ export type Database = {
           purchaseInvoiceId?: string | null
           purchaseOrderId?: string | null
           requestNumber: number
+          sendPayload?: Json | null
+          sendStartedAt?: string | null
           status?: Database["public"]["Enums"]["paymentRequestStatus"]
           updatedAt?: string | null
           updatedBy?: string | null
@@ -49119,6 +49123,8 @@ export type Database = {
           purchaseInvoiceId?: string | null
           purchaseOrderId?: string | null
           requestNumber?: number
+          sendPayload?: Json | null
+          sendStartedAt?: string | null
           status?: Database["public"]["Enums"]["paymentRequestStatus"]
           updatedAt?: string | null
           updatedBy?: string | null
