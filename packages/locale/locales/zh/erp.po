@@ -8457,6 +8457,9 @@ msgstr "合同价值"
 msgid "Contract Value"
 msgstr "合约价值"
 
+msgid "Contract WIP"
+msgstr "合同在制品"
+
 msgid "Contraction"
 msgstr "缩减"
 
@@ -8903,8 +8906,8 @@ msgstr "成本中心"
 msgid "Cost Centers"
 msgstr "成本中心"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "分配至合同项目的成本。当收入被赚取时，将其转移至销售成本。"
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "计入合同在制品项目的成本。随收入确认，收入运行会将其转入销售成本。"
 
 msgid "Cost charged to Expense projects"
 msgstr "计入费用项目的成本"
@@ -8975,6 +8978,9 @@ msgstr "成本处理"
 msgid "Cost Treatment"
 msgstr "成本处理"
 
+msgid "Cost Treatments"
+msgstr "成本处理方式"
+
 msgid "Cost Type"
 msgstr "成本类型"
 
@@ -8998,6 +9004,9 @@ msgstr "成本核算方法"
 
 msgid "Costs"
 msgstr "成本"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "成本计入在建资产，直至资产投入使用。"
 
 msgid "Costs posted"
 msgstr "已过账成本"
@@ -9987,6 +9996,9 @@ msgstr "客户类型"
 
 msgid "Customer VAT"
 msgstr "客户增值税号"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "客户工作。成本保留在项目在制品中，直至确认收入。"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "客户核销（坏账）"
@@ -13434,6 +13446,9 @@ msgstr "将计划订单提前至 {date}"
 msgid "Expedite purchase order {target} to {date}"
 msgstr "加快采购订单 {target} 至 {date}"
 
+msgid "Expense"
+msgstr "费用"
+
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "应收账款结算时作为无法收回的客户余额的费用账户"
 
@@ -16349,7 +16364,7 @@ msgid "Into {0}"
 msgstr "到 {0}"
 
 msgid "Introduction"
-msgstr ""
+msgstr "简介"
 
 msgid "inv"
 msgstr "库存"
@@ -17793,7 +17808,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "行 {line}：账户 {accountNumber} 已在行 {firstLine} 上。请将每个账户放在单独的一行。"
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "第 {lineNumber} 行"
 
 msgid "line {position}"
 msgstr "第{position}行"
@@ -21000,6 +21015,9 @@ msgstr "此操作尚未记录任何生产事件"
 msgid "No production recorded yet."
 msgstr "还没有生产记录。"
 
+msgid "No project accounting"
+msgstr "无项目核算"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "还没有项目计费发票。夜间计费运行会为每个计费期间起草一张。"
 
@@ -23882,8 +23900,8 @@ msgstr "过账并发送电子邮件"
 msgid "Post and send via Stripe"
 msgstr "过账并通过Stripe发送"
 
-msgid "Post applied burden for Contract projects"
-msgstr "为合同项目过账应用的负担"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "为合同在制品项目过账已分配的间接费用"
 
 msgid "Post Comment"
 msgstr "发布评论"
@@ -25190,6 +25208,9 @@ msgstr "报价、订单、按订单配置"
 
 msgid "R&D Tax"
 msgstr "R&D税"
+
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "研发、投标及内部工作。成本过账至项目费用。"
 
 msgid "Raise it at the weekly status call"
 msgstr "在每周状态会议上提出"
@@ -28893,8 +28914,8 @@ msgstr "设置模块级访问权限，然后展开某个模块，逐一微调其
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "在过账账户上设置：允许或明确、相互同意或直接相关的不允许。过账到不允许账户或元素的成本在项目分类账中标记为不允许，永远不会成为可账单项。"
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "在项目上设置，它决定项目成本过账的位置：统计保留每个成本的自己账户并标记项目，费用过账到项目费用，合同过账到项目在制品。"
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "在项目上设置后，它决定项目成本过账到哪里。无项目核算会保留每笔费用各自的科目，仅为项目打上标记。费用过账至项目费用。合同在制品将成本保留在项目在制品中，直至确认收入。固定资产会将成本计入在建资产。"
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "在项目上设置，它说明其成本用于什么：直接（政府合同）、商业、间接、IR&D或B&P。DCAA模式要求每个项目上都有一个。"
@@ -31791,8 +31812,8 @@ msgstr "此批次/序列号的修正有效期；更改后，现有库存会根�
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "项目小时的成本等级，例如工程师 II，具有有效期的按小时成本率，在过账时对时间进行定价。"
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "构建固定资产的项目的成本处理。其费用过账到在建资产，一个用于项目，每个最终资产元素一个，直到投入使用。"
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "作为固定资产显示的成本处理方式，适用于建造固定资产的项目。其费用过账至在建资产：项目一项，每个最终资产要素各一项，直至投入使用。"
 
 msgid "The CSV file is empty."
 msgstr "CSV 文件为空。"
@@ -32581,8 +32602,8 @@ msgstr "项目搁置，不接受新的计费。未结承诺仍然过账。除非
 msgid "The Project WIP default account is empty."
 msgstr "项目在制品默认账户为空。"
 
-msgid "The project's cost treatment is not Contract."
-msgstr "项目的成本处理不是合同。"
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "该项目的成本处理方式不是合同在制品。"
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "该项目的库存仅移动到同一客户的项目"
@@ -33792,8 +33813,8 @@ msgstr "休息时间"
 msgid "Time off is charged to a leave element."
 msgstr "休假时间计入休假元素。"
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "此类别的时间在有费率之前不能过账到费用或合同项目。"
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "在设置费率之前，该类别的工时无法过账到费用或合同在制品项目。"
 
 msgid "Time settings updated"
 msgstr "时间设置已更新"
@@ -34223,6 +34244,9 @@ msgstr "跟踪号"
 msgid "Tracking Number"
 msgstr "跟踪号码"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "仅用于跟踪。成本保留其常规科目，并标记该项目。"
+
 msgid "Tracking type"
 msgstr "追踪类型"
 
@@ -34359,9 +34383,6 @@ msgid "Travelers print at the pick"
 msgstr "拣货时打印流转卡"
 
 msgid "Treatment"
-msgstr "处理"
-
-msgid "Treatments"
 msgstr "处理"
 
 msgid "Tree"

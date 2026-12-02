@@ -8457,6 +8457,9 @@ msgstr "Valor do contrato"
 msgid "Contract Value"
 msgstr "Valor do Contrato"
 
+msgid "Contract WIP"
+msgstr "Produto em processo de contrato"
+
 msgid "Contraction"
 msgstr "Redução"
 
@@ -8903,8 +8906,8 @@ msgstr "centros de custos"
 msgid "Cost Centers"
 msgstr "Centros de Custo"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "Custo cobrado em projetos de contrato. A execução de receita o move para custo dos produtos vendidos conforme a receita é obtida"
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "Custo lançado em projetos de Produto em processo de contrato. O processamento de receita transfere-o para o custo dos produtos vendidos à medida que a receita é obtida"
 
 msgid "Cost charged to Expense projects"
 msgstr "Custo carregado aos projetos de Despesa"
@@ -8975,6 +8978,9 @@ msgstr "Tratamento de custo"
 msgid "Cost Treatment"
 msgstr "Tratamento de Custo"
 
+msgid "Cost Treatments"
+msgstr "Tratamentos de custo"
+
 msgid "Cost Type"
 msgstr "Tipo de Custo"
 
@@ -8998,6 +9004,9 @@ msgstr "Método de Custeio"
 
 msgid "Costs"
 msgstr "Custos"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "Os custos formam um ativo em construção até que ele entre em serviço"
 
 msgid "Costs posted"
 msgstr "Custos contabilizados"
@@ -9987,6 +9996,9 @@ msgstr "Tipos de Cliente"
 
 msgid "Customer VAT"
 msgstr "IVA do Cliente"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "Trabalho para cliente. Os custos ficam retidos em Produto em processo do projeto até que a receita seja obtida"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Baixa contábil de cliente (Dívida incobrável)"
@@ -13434,6 +13446,9 @@ msgstr "Antecipar ordem planejada para {date}"
 msgid "Expedite purchase order {target} to {date}"
 msgstr "Antecipar pedido de compra {target} para {date}"
 
+msgid "Expense"
+msgstr "Despesa"
+
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "Conta de despesa para saldos de clientes cancelados como incobrável na liquidação de contas a receber"
 
@@ -16349,7 +16364,7 @@ msgid "Into {0}"
 msgstr "Para {0}"
 
 msgid "Introduction"
-msgstr ""
+msgstr "Introdução"
 
 msgid "inv"
 msgstr "inv"
@@ -17793,7 +17808,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "Linha {line}: a conta {accountNumber} já está na linha {firstLine}. Coloque cada conta em uma linha."
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "Linha {lineNumber}"
 
 msgid "line {position}"
 msgstr "linha {position}"
@@ -21000,6 +21015,9 @@ msgstr "Ainda não há eventos de produção registados para esta operação"
 msgid "No production recorded yet."
 msgstr "Nenhuma produção registrada ainda."
 
+msgid "No project accounting"
+msgstr "Sem contabilidade de projetos"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "Ainda não há faturas de faturamento de projeto. A execução de faturamento noturna redige uma por período de faturamento."
 
@@ -23882,8 +23900,8 @@ msgstr "Contabilizar e enviar por email"
 msgid "Post and send via Stripe"
 msgstr "Contabilizar e enviar via Stripe"
 
-msgid "Post applied burden for Contract projects"
-msgstr "Contabilizar encargo aplicado para projetos de Contrato"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "Contabilizar os custos indiretos aplicados em projetos de Produto em processo de contrato"
 
 msgid "Post Comment"
 msgstr "Postar Comentário"
@@ -25190,6 +25208,9 @@ msgstr "Cotações, Pedidos, Configurar-para-Encomenda"
 
 msgid "R&D Tax"
 msgstr "Imposto R&D"
+
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "P&D, propostas e trabalho interno. Os custos são contabilizados em Despesa do projeto"
 
 msgid "Raise it at the weekly status call"
 msgstr "Levante na reunião de status semanal"
@@ -28893,8 +28914,8 @@ msgstr "Defina o acesso no nível do módulo e depois expanda um módulo para aj
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "Configurado em uma conta de contabilização: Permitido, ou Expressamente Não Permitido Mutuamente Acordado ou Não Permitido Diretamente Associado. Custo contabilizado em uma conta ou elemento não permitido é marcado como não permitido no razão do projeto e nunca se torna um item que pode ser faturado."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "Configurado em um projeto, decide para onde o custo do projeto é contabilizado: Estatístico mantém a própria conta de cada cobrança e marca o projeto, Despesa contabiliza em Despesa de Projeto e Contrato contabiliza em Produto em Processo do Projeto."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "Definida em um projeto, decide onde o custo do projeto é contabilizado. Sem contabilidade de projetos, cada lançamento mantém a própria conta e apenas marca o projeto. Despesa contabiliza o custo em Despesa do projeto. Produto em processo de contrato mantém o custo em Produto em processo do projeto até que a receita seja obtida. Ativo fixo forma um ativo em construção."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "Configurado em um projeto, ele diz para que serve seu custo: Direto (um contrato governamental), Comercial, Indireto, IR&D ou B&P. Modo DCAA requer um em cada projeto."
@@ -31791,8 +31812,8 @@ msgstr "A data de validade corrigida para este lote/número de série; o estoque
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "A classe de custo de uma hora do projeto, como Engineer II, com uma taxa de custo com data efetiva por hora que valoriza o tempo quando é contabilizado"
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "O tratamento de custo de um projeto que constrói ativos fixos. Suas cobranças são contabilizadas para ativos em construção, um para o projeto e um por elemento de ativo Final, até Colocar em Serviço."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "O tratamento de custo, exibido como Ativo fixo, de um projeto que constrói ativos fixos. Seus lançamentos são contabilizados em ativos em construção, um para o projeto e um por elemento final de ativo, até a Colocação em serviço."
 
 msgid "The CSV file is empty."
 msgstr "O arquivo CSV está vazio."
@@ -32581,8 +32602,8 @@ msgstr "O projeto fica Suspenso e não recebe novos encargos. Os compromissos ab
 msgid "The Project WIP default account is empty."
 msgstr "A conta padrão de WIP do Projeto está vazia."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "O tratamento de custo do projeto não é Contrato."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "O tratamento de custo do projeto não é Produto em processo de contrato."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "O estoque do projeto se move apenas para projetos do mesmo cliente"
@@ -33792,8 +33813,8 @@ msgstr "Folga"
 msgid "Time off is charged to a leave element."
 msgstr "O tempo livre é cobrado a um elemento de licença."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "O tempo nesta categoria não pode ser contabilizado em um projeto de Despesa ou Contrato até que tenha uma taxa."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "O tempo nesta categoria não pode ser contabilizado em projeto de Despesa ou de Produto em processo de contrato até que tenha uma taxa."
 
 msgid "Time settings updated"
 msgstr "Configurações de tempo atualizadas"
@@ -34223,6 +34244,9 @@ msgstr "Número de rastreamento"
 msgid "Tracking Number"
 msgstr "Número de Rastreamento"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "Somente rastreamento. Os custos mantêm suas contas habituais, marcados com o projeto"
+
 msgid "Tracking type"
 msgstr "Tipo de rastreamento"
 
@@ -34360,9 +34384,6 @@ msgstr "Fichas de acompanhamento são impressas na separação"
 
 msgid "Treatment"
 msgstr "Tratamento"
-
-msgid "Treatments"
-msgstr "Tratamentos"
 
 msgid "Tree"
 msgstr "Árvore"
