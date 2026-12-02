@@ -7,8 +7,11 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  useLoaderData
+} from "react-router";
 import { customerShippingValidator } from "~/modules/sales/sales.models";
 import { updateCustomerShipping } from "~/modules/sales/sales.service";
 import { CustomerShippingForm } from "~/modules/sales/ui/Customer";
@@ -87,7 +90,10 @@ export default function CustomerShippingRoute() {
       customerShipping?.shippingCustomerLocationId ?? "",
     shippingMethodId: customerShipping?.shippingMethodId ?? "",
     incoterm: customerShipping?.incoterm ?? undefined,
-    incotermLocation: customerShipping?.incotermLocation ?? ""
+    incotermLocation: customerShipping?.incotermLocation ?? "",
+    requiresCertificateOfConformance:
+      customerShipping?.requiresCertificateOfConformance ?? false,
+    requiresFirstArticle: customerShipping?.requiresFirstArticle ?? false
     // shippingTermId: customerShipping?.shippingTermId ?? "",
   };
 

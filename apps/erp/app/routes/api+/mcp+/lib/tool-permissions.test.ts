@@ -710,8 +710,10 @@ describe("gates the row decides", () => {
       actions: module ? ["view"] : [],
       oneOf: { pages, level: "View", by: [] }
     });
+    // First Articles reads the receipt line's certificates (`readers`), so a
+    // read on an Inventory page crosses into Quality.
     expect(named("inventory_getReceipts")).toEqual(
-      view("inventory", [
+      view(null, [
         "inventory.quantities",
         "inventory.movements",
         "inventory.inventoryCount",
@@ -726,7 +728,8 @@ describe("gates the row decides", () => {
         "inventory.storageUnits",
         "inventory.storageTypes",
         "inventory.storageRules",
-        "inventory.shippingMethods"
+        "inventory.shippingMethods",
+        "quality.firstArticles"
       ])
     );
     expect(named("users_getEmployeeTypes")).toEqual(

@@ -12,8 +12,13 @@ import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense, useMemo } from "react";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Await, useLoaderData, useParams } from "react-router";
+import {
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  Await,
+  useLoaderData,
+  useParams
+} from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout/Panels";
 import { ExplorerSkeleton } from "~/components/Skeletons";
 import { flattenTree } from "~/components/TreeView";
@@ -26,14 +31,20 @@ import {
   getJobReceiptHolds,
   getJobTrackedEntitiesPreview
 } from "~/modules/production/production.service";
-import type { JobMethodTreeItem } from "~/modules/production/production.utils";
-import { getJobMethodTree } from "~/modules/production/production.utils";
+import {
+  type JobMethodTreeItem,
+  getJobMethodTree
+} from "~/modules/production/production.utils";
 import {
   JobBoMExplorer,
   JobHeader,
   JobProperties
 } from "~/modules/production/ui/Jobs";
 import type { JobOrderStatusData } from "~/modules/production/ui/Jobs/JobBoMExplorer";
+import {
+  getFirstArticleInspectionsByJob,
+  getFirstArticlesDueForJob
+} from "~/modules/quality/quality.service";
 import { getLocationTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
@@ -149,8 +160,24 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     unbatchedBatchableOperations = count ?? 0;
   }
 
+  // First articles: the job's FAIs, the parts whose FAI is due but not yet
+  // created, and the parts another job's open FAI covers (a finished job no
+  // longer needs one).
+  const [firstArticles, firstArticleNeeds] = await Promise.all([
+    getFirstArticleInspectionsByJob(client, jobId, companyId),
+    ["Completed", "Cancelled"].includes(job.data.status ?? "")
+      ? Promise.resolve({ due: [], coveredElsewhere: [] })
+      : getFirstArticlesDueForJob(getDatabaseClient(), client, {
+          jobId,
+          companyId
+        })
+  ]);
+
   return {
     job: job.data,
+    firstArticles: firstArticles.data ?? [],
+    firstArticlesDue: firstArticleNeeds.due,
+    firstArticlesCoveredElsewhere: firstArticleNeeds.coveredElsewhere,
     projectCharge: projectCharge.data ?? null,
     receiptHolds:
       job.data.status === "Completed" &&

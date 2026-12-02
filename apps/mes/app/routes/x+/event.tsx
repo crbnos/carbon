@@ -10,6 +10,7 @@ import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
 import { productionEventAction } from "#/services/production-event.server";
+import { generateFirstArticlesForStartedJob } from "#/services/quality.server";
 import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
 import { path, requestReferrer } from "#/utils/path";
 
@@ -35,13 +36,22 @@ async function startOrEnd({ request }: ActionFunctionArgs) {
     request,
     {}
   );
+  const serviceRole = getCarbonServiceRole();
   return productionEventAction(
     {
       client,
-      serviceRole: getCarbonServiceRole(),
+      serviceRole,
       db: getDatabaseClient,
       permitted: async (gate) => holdsGate(permissions, gate, companyId),
-      numberUnit: assignSerialNumberOnFirstTouch
+      numberUnit: assignSerialNumberOnFirstTouch,
+      // A Start that moves a Draft or Planned job In Progress releases it:
+      // create its first article lots, as every release does.
+      onJobReleased: (jobId) =>
+        generateFirstArticlesForStartedJob(serviceRole, {
+          jobId,
+          companyId,
+          userId
+        })
     },
     { request, companyId, userId }
   );

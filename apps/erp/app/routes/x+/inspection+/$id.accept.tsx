@@ -25,6 +25,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  // A First Article lot's verdict is read on its FAI.
+  if (result.data.firstArticleId) {
+    throw redirect(
+      path.to.firstArticle(result.data.firstArticleId),
+      await flash(request, success("First article accepted"))
+    );
+  }
+
   throw redirect(
     `${path.to.inspections}?${getParams(request)}`,
     await flash(request, success("Lot accepted"))

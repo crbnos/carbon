@@ -323,6 +323,11 @@ export const manifest = {
       inCompany("companyId", "delete")
     )
   }),
+  // Supplier certificates on a receipt line (Receipts) or a job operation
+  // (First Articles, its `alsoWrittenBy`), so either page may maintain them.
+  certificate: company(),
+  // Issued with a posted shipment, which is an update of that shipment.
+  certificateOfConformance: company({ create: "update" }),
   challengeAttempt: policies({
     select: owner("userId"),
     insert: owner("userId")
@@ -361,6 +366,8 @@ export const manifest = {
     column: "id"
   }),
   companyUsage: policies({ select: and(authenticated, member("id")) }),
+  complianceStatement: company(),
+  complianceStatementAssignment: company(),
   config: policies({ select: authenticated }),
   configurationParameter: company({ read: "member" }),
   configurationParameterGroup: company({ read: "member" }),
@@ -656,6 +663,8 @@ export const manifest = {
   }),
   externalLink: company({ read: "employee" }),
   feedback: serviceOnly(),
+  firstArticleInspection: company(),
+  firstArticleInspectionProduct: company(),
   fiscalYearSettings: company(),
   fixedAsset: company(),
   fixedAssetCipCost: company(),

@@ -181,7 +181,9 @@ insert's rule (`sync_set_job_operation_in_progress`) sets the operation, and
 its job when Ready, In Progress. A batch member can start while its job is
 Draft or Planned (the batch is released); after the Start commits the service
 role sets that job In Progress (`markUnreleasedJobInProgress`), since a caller
-with Create but not Edit would update nothing through RLS. When an exclusive
+with Create but not Edit would update nothing through RLS; when that write
+moved the job, the deps' `onJobReleased` creates its first article lots
+(`quality-certification-documents.md`). When an exclusive
 Start ended the operator's other timers and then fails, they stay ended and
 the refusal says so. The event is tagged with the operation's own
 `jobOperationBatchId` when `floorCheck` read its batch as `Active` or

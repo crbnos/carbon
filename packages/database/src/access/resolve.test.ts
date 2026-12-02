@@ -290,7 +290,8 @@ describe("holdsGate forms", () => {
 });
 
 describe("widenReads", () => {
-  // The pages a View on any one Inventory page widens to: its own module.
+  // The pages a View on any one Inventory page widens to: its own module, and
+  // First Articles, which reads the receipt line's supplier certificates.
   const inventory = anyOf(
     [
       "inventory.quantities",
@@ -307,7 +308,8 @@ describe("widenReads", () => {
       "inventory.storageUnits",
       "inventory.storageTypes",
       "inventory.storageRules",
-      "inventory.shippingMethods"
+      "inventory.shippingMethods",
+      "quality.firstArticles"
     ],
     "View"
   );

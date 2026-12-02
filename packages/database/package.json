@@ -48,6 +48,7 @@
     "./authz-registry-sql": "./src/authz/registry-sql.ts",
     "./datasets": "./src/datasets/index.ts",
     "./event": "./src/event.ts",
+    "./first-article": "./src/first-article.ts",
     "./machine-time": "./src/machine-time.ts",
     "./material-request": "./src/material-request.ts",
     "./inspection-verdict": "./src/inspection-verdict.ts",

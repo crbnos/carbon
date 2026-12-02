@@ -245,6 +245,65 @@ describe("startOperationTimer", () => {
     ]);
   });
 
+  // A Start that moves a Draft or Planned job In Progress is a release no
+  // release path saw, so the apps create the job's first article lots then.
+  it.each([
+    ["Planned", ["job"]],
+    ["Ready", []]
+  ] as const)(
+    "runs the release follow-up only when the Start released a %s job",
+    async (jobStatus, expected) => {
+      const member = () =>
+        floor({
+          jobStatus,
+          operation: { jobOperationBatchId: "bat_1" },
+          extra: {
+            jobOperationBatch: [
+              { id: "bat_1", companyId: "co", status: "Active" }
+            ]
+          }
+        });
+      const caller = member();
+      const { deps } = depsOf(caller, { serviceRole: member() });
+      const released: string[] = [];
+      deps.onJobReleased = async (jobId) => {
+        released.push(jobId);
+      };
+      const started = await startOperationTimer(deps, {
+        companyId: "co",
+        employeeId: "operator",
+        jobOperationId: op,
+        type: "Labor"
+      });
+      expect(started.ok).toBe(true);
+      expect(released).toEqual(expected);
+    }
+  );
+
+  it("keeps the Start when the release follow-up throws", async () => {
+    const member = () =>
+      floor({
+        jobStatus: "Draft",
+        operation: { jobOperationBatchId: "bat_1" },
+        extra: {
+          jobOperationBatch: [
+            { id: "bat_1", companyId: "co", status: "Active" }
+          ]
+        }
+      });
+    const { deps } = depsOf(member(), { serviceRole: member() });
+    deps.onJobReleased = async () => {
+      throw new Error("first articles failed");
+    };
+    const started = await startOperationTimer(deps, {
+      companyId: "co",
+      employeeId: "operator",
+      jobOperationId: op,
+      type: "Labor"
+    });
+    expect(started.ok).toBe(true);
+  });
+
   it("refuses a Start on a unit without production.jobs Create, before anything is written", async () => {
     const fake = fakeClient({
       jobOperation: [

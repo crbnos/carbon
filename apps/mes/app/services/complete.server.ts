@@ -6,8 +6,7 @@
 // dialog of the operation view and the assembly view's completion. The route
 // authenticates and passes its clients in.
 
-import type { Permission } from "@carbon/auth";
-import { error, success } from "@carbon/auth";
+import { type Permission, error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import { holdsGate } from "@carbon/database/access";
@@ -93,6 +92,22 @@ export async function completeOperationQuantity(
       {},
       await flash(request, {
         ...error(jobOperation.error, "Failed to fetch job operation"),
+        flash: "error"
+      })
+    );
+  }
+
+  // An Inspection operation completes only through its inspection, never a
+  // quantity posted here.
+  if (jobOperation.data.operationType === "Inspection") {
+    log.warning("Refused to complete an Inspection operation directly", {
+      jobOperationId: jobOperation.data.id,
+      companyId
+    });
+    return data(
+      {},
+      await flash(request, {
+        ...error(null, "Record this operation through its inspection"),
         flash: "error"
       })
     );

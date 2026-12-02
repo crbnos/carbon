@@ -8,8 +8,12 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { floorRule } from "@carbon/lib/production/floor";
 import { getLogger } from "@carbon/logger";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { useLoaderData, useParams } from "react-router";
+import {
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  useLoaderData,
+  useParams
+} from "react-router";
 import { JobOperation } from "#/components/JobOperation";
 import { getCompanySettings } from "#/services/inventory.service";
 import {
@@ -36,6 +40,8 @@ import {
   getWorkCenter,
   isFirstOpenOperationOfMakeMethod
 } from "#/services/operations.service";
+import { getFirstArticlePlansMissingForJob } from "#/services/quality.server";
+import { getOpenFirstArticleInspectionsForJob } from "#/services/quality.service";
 import type { OperationWithDetails } from "#/services/types";
 import { readScreenUnitHolds } from "#/services/unit-hold.server";
 import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
@@ -230,6 +236,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     companySettings,
     abilityWarning,
     isFirstOperation,
+    openFirstArticles,
+    firstArticlePlansMissingForJob,
     isFirstOpenOperation,
     materialItems,
     unitHolds,
@@ -275,6 +283,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     jobMakeMethodId
       ? isFirstOperationOfMakeMethod(serviceRole, { companyId, operationId })
       : false,
+    getOpenFirstArticleInspectionsForJob(serviceRole, jobId, companyId),
+    getFirstArticlePlansMissingForJob(serviceRole, { jobId, companyId }),
     jobMakeMethodId
       ? isFirstOpenOperationOfMakeMethod(
           serviceRole,
@@ -418,6 +428,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     if (batchEvents) events = batchEvents;
   }
 
+  // The make method's open First Article lot, if any: every operation of the
+  // method shows the "First article required" banner until it is decided.
+  const firstArticles = (openFirstArticles.data ?? [])
+    .filter((lot) => lot.sourceDocumentLineId === op.jobMakeMethodId)
+    .map((lot) => ({
+      id: lot.id,
+      inspectionId: lot.inspectionId,
+      itemReadableId: lot.item?.readableId ?? lot.itemReadableId ?? null
+    }));
+  // A part of this make method that needs a first article but has no plan to
+  // inspect against — the ERP release blocker, which an MES auto-start skips.
+  const firstArticlePlansMissing = firstArticlePlansMissingForJob
+    .filter((need) => need.jobMakeMethodId === op.jobMakeMethodId)
+    .map((need) => need.description);
+
   const inventoryShelfLife = (companySettings.data?.inventoryShelfLife ??
     null) as { expiredEntityPolicy?: ExpiredEntityPolicy } | null;
   const expiredEntityPolicy: ExpiredEntityPolicy =
@@ -530,6 +555,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       : null,
     expiredEntityPolicy,
     autoSelectMaterialWithoutPickingList,
+    firstArticles,
+    firstArticlePlansMissing,
     procedure: getJobOperationProcedure(serviceRole, operation.data?.[0].id),
     workCenter,
     thumbnailPath,
@@ -551,6 +578,8 @@ export default function OperationRoute() {
     expiredEntityPolicy,
     autoSelectMaterialWithoutPickingList,
     files,
+    firstArticles,
+    firstArticlePlansMissing,
     job,
     jobMakeMethod,
     kanban,
@@ -582,6 +611,8 @@ export default function OperationRoute() {
         autoSelectMaterialWithoutPickingList
       }
       files={files}
+      firstArticles={firstArticles}
+      firstArticlePlansMissing={firstArticlePlansMissing}
       kanban={kanban}
       materials={materials}
       method={jobMakeMethod}

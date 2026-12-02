@@ -1708,5 +1708,10 @@
   "test-reads-source::ci/checks/src/manifest-cache-inputs.test.ts::resolveImport(file, fileName)",
   "test-reads-source::docs/content/src/links.test.ts::readFileSync(file, \"utf8\")",
   "test-reads-source::packages/database/src/authz/migration.test.ts::readFileSync( path.join(MIGRATIONS_DIR, securityFixes), \"utf8\" )",
-  "test-reads-source::packages/database/src/realtime-tables.test.ts::readFileSync( new URL( \"./event-system/functions/broadcast_table_changes.sql\", import.meta.url ), \"utf8\" )"
+  "test-reads-source::packages/database/src/realtime-tables.test.ts::readFileSync( new URL( \"./event-system/functions/broadcast_table_changes.sql\", import.meta.url ), \"utf8\" )",
+  "function-redefinition-keeps-changes::20261110133830_inspection-plan-save-draft-lock.sql::save_inspection_document_atomic drops 20261001043257_inspection-plan-as9102-fields.sql",
+  "no-raw-rounding::apps/erp/app/modules/inventory/certificateOfConformance.pdf.tsx::size: Math.round(pdf.byteLength / 1024),",
+  "no-raw-rounding::apps/erp/app/modules/quality/quality.service.ts::size: Math.round(pdf.byteLength / 1024),",
+  "no-raw-rounding::apps/erp/app/modules/quality/ui/Certificates/CertificateForm.tsx::size: Math.round(selected.size / 1024)",
+  "function-redefinition-keeps-changes::20261124081455_inspection-plan-save-keeps-sent-order.sql::save_inspection_document_atomic drops 20261110214527_inspection-plan-save-as9102-draft-lock.sql"
 ]

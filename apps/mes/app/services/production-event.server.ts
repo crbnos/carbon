@@ -34,6 +34,11 @@ export type ProductionEventDeps = {
   permitted: (gate: PageGate) => Promise<boolean>;
   /** Numbers a unit on its first touch (`assignSerialNumberOnFirstTouch`). */
   numberUnit: typeof assignSerialNumberOnFirstTouch;
+  /**
+   * Runs when this Start released a Draft or Planned job: the route creates
+   * its first article lots (`generateFirstArticlesForStartedJob`).
+   */
+  onJobReleased?: (jobId: string) => Promise<unknown>;
 };
 
 export async function productionEventAction(

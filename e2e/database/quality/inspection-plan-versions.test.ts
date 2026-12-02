@@ -309,6 +309,49 @@ test("a new version keeps the order of the characteristics it copies", async ({
   ]);
 });
 
+test("a copied MMC characteristic names the copy of its size feature", async ({
+  company,
+  db
+}) => {
+  const v0 = await activePlan(company);
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("inspectionFeature")
+      .values({
+        id: `${company.prefix}-f2`,
+        companyId: company.companyId,
+        inspectionDocumentId: v0,
+        label: "2",
+        pageNumber: 1,
+        nominalValue: "0",
+        tolerancePlus: "0.01",
+        toleranceMinus: "0",
+        materialCondition: "MMC",
+        featureOfSize: "Internal",
+        sizeFeatureId: `${company.prefix}-f1`,
+        createdBy: USER
+      })
+      .execute();
+  });
+
+  const copy = await copyInspectionDocumentAsVersion(db, {
+    copyFromId: v0,
+    companyId: company.companyId,
+    userId: USER
+  });
+
+  const features = await db
+    .selectFrom("inspectionFeature")
+    .select(["id", "label", "sizeFeatureId"])
+    .where("inspectionDocumentId", "=", copy!.id)
+    .orderBy("label")
+    .execute();
+  const [size, position] = features;
+  expect(features).toHaveLength(2);
+  expect(size!.id).not.toBe(`${company.prefix}-f1`);
+  expect(position!.sizeFeatureId).toBe(size!.id);
+});
+
 test("deleting the first version keeps the other versions one plan", async ({
   company,
   db

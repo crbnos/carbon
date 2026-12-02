@@ -151,11 +151,13 @@ export async function endMachineProductionEvent(
 // the operation In Progress, and its job when Ready. A batch member can start
 // while its job is still Draft or Planned (the batch is what is released), so
 // that job is marked here, with the service role: a caller with Create but not
-// Edit would update no row. Best effort: never undoes the event.
+// Edit would update no row. Best effort: never undoes the event. Returns the
+// job when this Start moved it: only one concurrent Start can match the
+// Draft / Planned filter, so the job is released once.
 async function markUnreleasedJobInProgress(
   serviceRole: Client,
   args: { jobOperationId: string; userId: string; companyId: string }
-) {
+): Promise<string | null> {
   const { jobOperationId, companyId } = args;
   const op = await serviceRole
     .from("jobOperation")
@@ -170,20 +172,24 @@ async function markUnreleasedJobInProgress(
         jobOperationId,
         error: op.error
       });
-    return;
+    return null;
   }
-  const { error } = await serviceRole
+  const moved = await serviceRole
     .from("job")
     .update({ status: "In Progress", updatedBy: args.userId })
     .eq("id", op.data.jobId)
     .eq("companyId", companyId)
-    .in("status", ["Draft", "Planned"]);
-  if (error)
+    .in("status", ["Draft", "Planned"])
+    .select("id");
+  if (moved.error) {
     log.error("Failed to mark the started job In Progress", {
       companyId,
       jobId: op.data.jobId,
-      error
+      error: moved.error
     });
+    return null;
+  }
+  return moved.data.length > 0 ? op.data.jobId : null;
 }
 
 /**
@@ -272,6 +278,11 @@ export type EventWriteDeps = {
   serviceRole: Client;
   /** A Machine press, and a Start on a unit, in one transaction. Skips RLS. */
   db: () => Kysely<KyselyDatabase>;
+  /**
+   * Runs when a Start moved a Draft or Planned job In Progress: a release no
+   * release path saw. The apps create the job's first article lots here.
+   */
+  onJobReleased?: (jobId: string) => Promise<unknown>;
 };
 
 type StartData = {
@@ -341,11 +352,22 @@ async function afterStart(
   eventId: string,
   source: WorkSource
 ) {
-  await markUnreleasedJobInProgress(deps.serviceRole, {
+  const released = await markUnreleasedJobInProgress(deps.serviceRole, {
     jobOperationId: data.jobOperationId,
     userId: data.createdBy,
     companyId: data.companyId
   });
+  if (released && deps.onJobReleased) {
+    try {
+      await deps.onJobReleased(released);
+    } catch (error) {
+      log.error("Failed to run the release follow-up of a started job", {
+        companyId: data.companyId,
+        jobId: released,
+        error
+      });
+    }
+  }
   trackWorkEvent("job_operation_started", {
     companyId: data.companyId,
     userId: data.createdBy,

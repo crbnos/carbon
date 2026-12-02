@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database, Json } from "@carbon/database";
 import {
+  type Database,
+  type Json,
   activeJobStatuses,
   fetchAllByIds,
   getCompanyTimeZone

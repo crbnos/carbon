@@ -6,7 +6,8 @@ import { DOCUMENT_PDFS } from "@carbon/documents/pdf";
 import {
   collectValues,
   type DocumentTemplateType,
-  resolveTemplate
+  resolveTemplate,
+  TEXT_CATALOG
 } from "@carbon/documents/template";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -124,7 +125,11 @@ describe("clicking a real PDF", () => {
         if (!opens) wrong.push({ text, targets });
       }
       expect(wrong).toEqual([]);
-      expect(own).toBeGreaterThan(3);
+      // A document whose blocks print their own words has no texts to find.
+      const hasTexts = Object.values(TEXT_CATALOG[documentType]).some(
+        (entries) => entries.length > 0
+      );
+      if (hasTexts) expect(own).toBeGreaterThan(3);
       // Every click opens something.
       expect(clicks.flatMap(Object.values)).not.toContain("none");
     },

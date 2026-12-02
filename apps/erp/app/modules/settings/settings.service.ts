@@ -21,8 +21,9 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
-import type { Database, Json } from "@carbon/database";
 import {
+  type Database,
+  type Json,
   activeJobStatuses,
   fetchAllFromTable,
   getCompanyTimeZone
@@ -70,19 +71,17 @@ import {
   missingPullFromLocations,
   PULLED_ITEM_TYPES
 } from "@carbon/database/strict-backflush";
-import type {
-  DocumentBlock,
-  DocumentEdit,
-  DocumentEditType,
-  DocumentSectionPlacement,
-  DocumentSettings,
-  DocumentTemplate,
-  DocumentTemplateType,
-  DocumentTheme,
-  ResolvedSection,
-  ValueEdits
-} from "@carbon/documents/template";
 import {
+  type DocumentBlock,
+  type DocumentEdit,
+  type DocumentEditType,
+  type DocumentSectionPlacement,
+  type DocumentSettings,
+  type DocumentTemplate,
+  type DocumentTemplateType,
+  type DocumentTheme,
+  type ResolvedSection,
+  type ValueEdits,
   CURRENT_TEMPLATE_FORMAT_VERSION,
   getBuiltInSection,
   isBuiltInSectionId,
@@ -97,25 +96,23 @@ import {
   withRevisionSuffix
 } from "@carbon/documents/utils";
 import { generateTestLabelZPL } from "@carbon/documents/zpl";
-import type {
-  DescriptionModes,
-  ItemEdit,
-  ItemFieldSnapshot,
-  MappedRowPlan,
-  OnshapeBomNode,
-  OnshapePushDefaults,
-  OwnedFieldChange,
-  PartPlan,
-  PartPlanRow,
-  PlanCustomField,
-  PlanCustomFieldDefinition,
-  PlanItemRow,
-  PropertyMapEntry,
-  ProposedItem,
-  ReleasePlanItem,
-  StandardFieldWriter
-} from "@carbon/ee";
 import {
+  type DescriptionModes,
+  type ItemEdit,
+  type ItemFieldSnapshot,
+  type MappedRowPlan,
+  type OnshapeBomNode,
+  type OnshapePushDefaults,
+  type OwnedFieldChange,
+  type PartPlan,
+  type PartPlanRow,
+  type PlanCustomField,
+  type PlanCustomFieldDefinition,
+  type PlanItemRow,
+  type PropertyMapEntry,
+  type ProposedItem,
+  type ReleasePlanItem,
+  type StandardFieldWriter,
   integrations as availableIntegrations,
   type IntegrationHealthcheckResult,
   type IntegrationID,
@@ -157,15 +154,13 @@ import {
 } from "@carbon/ee/integrations/connections";
 import type { OeeDevice } from "@carbon/ee/oee";
 import { getOeeProvider } from "@carbon/ee/oee.server";
-import type {
-  DraftCandidate,
-  ManualLineRow,
-  MappedLineRow,
-  ReleaseExportSelection,
-  StoredAssemblyPlan,
-  StoredReleasePlan
-} from "@carbon/ee/onshape";
 import {
+  type DraftCandidate,
+  type ManualLineRow,
+  type MappedLineRow,
+  type ReleaseExportSelection,
+  type StoredAssemblyPlan,
+  type StoredReleasePlan,
   chunkFilterValues,
   DRAFT_MARKER_ENTITY_TYPE,
   exchangeOnshapeAuthorizationCode,
@@ -338,27 +333,32 @@ import { DataType } from "~/modules/shared/types";
 import { getItarCertificationStatus } from "~/modules/users/users.service";
 import { canAccessBackups } from "~/utils/backups";
 import { path } from "~/utils/path";
-import type { GenericQueryFilters, Paging } from "~/utils/query";
-import { listCount, setGenericQueryFilters } from "~/utils/query";
+import {
+  type GenericQueryFilters,
+  type Paging,
+  listCount,
+  setGenericQueryFilters
+} from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
 import {
   type CompanyBackupSummary,
   listCompanyBackupFolders
 } from "./backups.service";
-import type {
-  IntegrationErrorCode,
-  SharedIntegrationErrorCode
-} from "./integration-errors";
-import { integrationErrorSearch } from "./integration-errors";
-import type { OAuthPopupOutcome, OAuthPopupResult } from "./oauth-popup";
-import { OAUTH_POPUP_MESSAGE } from "./oauth-popup";
-import { oeeDevicesCacheKey } from "./oee-devices-cache";
-import type {
-  itemSerialSequenceValidator,
-  sequenceValidator,
-  subsidiaryValidator
-} from "./settings.models";
 import {
+  type IntegrationErrorCode,
+  type SharedIntegrationErrorCode,
+  integrationErrorSearch
+} from "./integration-errors";
+import {
+  type OAuthPopupOutcome,
+  type OAuthPopupResult,
+  OAUTH_POPUP_MESSAGE
+} from "./oauth-popup";
+import { oeeDevicesCacheKey } from "./oee-devices-cache";
+import {
+  type itemSerialSequenceValidator,
+  type sequenceValidator,
+  type subsidiaryValidator,
   type BaseCurrencyChangeBlocker,
   companyValidator,
   type customFieldValidator
@@ -2006,6 +2006,18 @@ export async function updateLogoWatermark(
       .eq("id", companyId)
       .select("id")
   );
+}
+
+/** @mcp update */
+export async function updateRequireFirstArticleSetting(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  requireFirstArticle: boolean
+) {
+  return client
+    .from("companySettings")
+    .update(sanitize({ requireFirstArticle }))
+    .eq("id", companyId);
 }
 
 export async function updateProductLabelSize(
