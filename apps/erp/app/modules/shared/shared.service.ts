@@ -406,6 +406,11 @@ export async function getCountries(client: SupabaseClient<Database>) {
   return client.from("country").select("*").order("name");
 }
 
+/** Every ISO currency, by name. */
+export async function getCurrencyCodes(client: SupabaseClient<Database>) {
+  return client.from("currencyCode").select("code, name").order("name");
+}
+
 /**
  * Timezone names from the database's own tzdata (pg_timezone_names via the
  * get_timezone_names RPC) — the authoritative list for what AT TIME ZONE
