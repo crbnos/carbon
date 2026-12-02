@@ -339,8 +339,21 @@ export function createUi(
         // Two that read the same are the same to a reader, such as an empty
         // list's "Add Line Item" and the one below every list.
         .first();
+      // A link leads to another page. The next step waits until that page
+      // is open: the link of the one it leaves may still be there to press.
+      const href = await control.getAttribute("href");
       if (saves) await answered(name, control);
       else await control.tap();
+      if (href) {
+        const to = new URL(href, await page.url()).pathname;
+        await expect
+          .poll(async () => new URL(await page.url()).pathname, {
+            message: `${name} did not open ${to}`,
+            timeout: ANSWER_TIMEOUT
+          })
+          .toBe(to);
+        await idle();
+      }
     },
     async type(label, value) {
       await idle();
