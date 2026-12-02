@@ -16305,6 +16305,9 @@ msgstr "로"
 msgid "Into {0}"
 msgstr "{0}(으)로"
 
+msgid "Introduction"
+msgstr ""
+
 msgid "inv"
 msgstr "재고"
 

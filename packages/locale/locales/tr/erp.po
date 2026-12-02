@@ -16305,6 +16305,9 @@ msgstr "İçine"
 msgid "Into {0}"
 msgstr "{0} içine"
 
+msgid "Introduction"
+msgstr ""
+
 msgid "inv"
 msgstr "stok"
 

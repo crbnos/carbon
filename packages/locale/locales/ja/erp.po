@@ -16305,6 +16305,9 @@ msgstr "へ"
 msgid "Into {0}"
 msgstr "{0}に"
 
+msgid "Introduction"
+msgstr ""
+
 msgid "inv"
 msgstr "在庫"
 
