@@ -29,10 +29,6 @@ export const receipt = defineRecord({
         await ui.action("receipt.post").tap();
         await ui.dialog("receipt.post").submit();
       },
-      /** Goes ahead past the warning its posting raised. */
-      async acknowledgeWarning() {
-        await ui.press("Acknowledge & continue", { saves: true });
-      },
       /** Opens the inspection its posting started. */
       async inspect() {
         await app.open(`/x/receipt/${receipt.id}/details`);

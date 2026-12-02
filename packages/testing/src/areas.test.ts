@@ -111,7 +111,7 @@ describe("areasFilter", () => {
     areasFilter(layout, (path) => read(path.replace("/repo/", ""))).filter(
       tests,
       {
-        projectRoot: "/repo/e2e/ui",
+        projectRoot: "/repo/tests/e2e",
         changes: { base: "abc", root: "/repo", files: changed },
         signal: new AbortController().signal,
         log: () => {},

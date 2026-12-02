@@ -16,7 +16,8 @@ test.describe("sales.contract", inOrder, () => {
     const contract = await carbon.contract.create({ customer });
     await contract.assert.matchesEntered();
 
-    await contract.addService({ service: "Thermal Vacuum Test", rate: 250 });
+    const { name } = await carbon.service.create();
+    await contract.addService({ service: name, rate: 250 });
     await contract.confirm();
 
     await contract.assert.hasStatus("Active");
@@ -29,7 +30,8 @@ test.describe("sales.contract", inOrder, () => {
   }) => {
     const customer = await carbon.customer.create();
     const contract = await carbon.contract.create({ customer });
-    await contract.addService({ service: "Thermal Vacuum Test", rate: 250 });
+    const { name } = await carbon.service.create();
+    await contract.addService({ service: name, rate: 250 });
     await contract.confirm();
     const invoice = await contract.invoice();
     await invoice.post();

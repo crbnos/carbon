@@ -16,6 +16,7 @@ import type {
   itemPurchasingValidator,
   partValidator
 } from "~/modules/items/items.models";
+import type { itemInspectionDocumentAssignmentValidator } from "~/modules/quality/quality.models";
 import type { Context } from "../../context.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
@@ -28,6 +29,10 @@ const capitalization = form<
 >("fixedAsset.capitalize");
 const planning =
   form<TestFormInput<typeof itemPlanningValidator>>("part.planning");
+const inspection =
+  form<TestFormInput<typeof itemInspectionDocumentAssignmentValidator>>(
+    "part.inspection"
+  );
 const purchasing =
   form<TestFormInput<typeof itemPurchasingValidator>>("part.purchasing");
 
@@ -69,6 +74,12 @@ export const part = defineRecord({
     },
 
     /** Days it takes to buy. */
+    /** What is received of it waits for an inspection to `plan`. */
+    async requireReceiptInspection(plan: { name: string }) {
+      await app.open(`/x/part/${part.id}/quality`);
+      await ui.save(inspection, { inspectionDocumentId: plan.name });
+    },
+
     async setLeadTime(days: number) {
       await app.open(`/x/part/${part.id}/purchasing`);
       await ui.save(purchasing, { leadTime: days });

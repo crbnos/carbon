@@ -4,14 +4,15 @@
 
 import { test } from "../test.ts";
 
-/** A part of the demo company that is inspected when it is received. */
-const inspected = { readableId: "PCB-BARE-REV3" };
-
 test.describe("quality.inspection", { session: "user" }, () => {
   test("a rejected lot that is used as is goes to its bin", async ({
     carbon
   }) => {
     const supplier = await carbon.approvedSupplier();
+    // A part that is inspected when it is received.
+    const inspected = await carbon.part.create();
+    const plan = await carbon.inspectionPlan.create({ part: inspected });
+    await inspected.requireReceiptInspection(plan);
     const order = await carbon.purchaseOrder.create({ supplier });
     await order.addLine({
       part: inspected,
@@ -21,7 +22,6 @@ test.describe("quality.inspection", { session: "user" }, () => {
     await order.finalize();
     const receipt = await order.receive();
     await receipt.post();
-    await receipt.acknowledgeWarning();
     await receipt.assert.hasStatus("Pending Inspection");
 
     const inspection = await receipt.inspect();

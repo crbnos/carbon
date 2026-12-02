@@ -365,7 +365,7 @@ export function createUi(
       await idle();
       if (isDate(String(value)))
         return fillDate(scope.getByRole("group", label), String(value), label);
-      const box = scope.getByRole("textbox", label);
+      const box = scope.getByRole("textbox", labelled(label));
       await box.fill(String(value));
       await box.press("Tab");
       // One that saves as it is left is busy until the answer lands.
@@ -373,7 +373,7 @@ export function createUi(
     },
     async choose(label, value) {
       await idle();
-      const trigger = scope.getByRole("combobox", label);
+      const trigger = scope.getByRole("combobox", labelled(label));
       await pick(page, trigger, value, label);
       // A list that takes several stays open.
       if ((await trigger.getAttribute("aria-expanded")) === "true") {
@@ -746,6 +746,12 @@ const withShortcut = (text: string) =>
   new RegExp(`^${escaped(text)}( [A-Z⌘⌃⇧⌥]+(\\+\\S+)*)?$`);
 
 /** Matches a name that is `text`, or `text` followed by a space or colon and more. */
+/** Matches a field's name: its label, with the "Optional" a field that may be
+ *  left empty shows after it. */
+function labelled(label: string) {
+  return new RegExp(`^${escaped(label)}( Optional)?$`);
+}
+
 function startsWith(text: string) {
   return new RegExp(`^${escaped(text)}(${/\w$/.test(text) ? "[\\s:]|$" : ""})`);
 }

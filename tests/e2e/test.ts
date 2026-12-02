@@ -16,6 +16,7 @@ import { memo } from "./records/invoicing/memo.ts";
 import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
 import { itemPostingGroup } from "./records/items/item-posting-group.ts";
 import { part } from "./records/items/part.ts";
+import { service } from "./records/items/service.ts";
 import { bulkJobs, job } from "./records/production/job.ts";
 import { operationBatch } from "./records/production/operation-batch.ts";
 import { operation } from "./records/production/operation.ts";
@@ -24,6 +25,7 @@ import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
 import { supplierQuote } from "./records/purchasing/supplier-quote.ts";
 import { supplierType } from "./records/purchasing/supplier-type.ts";
 import { supplier } from "./records/purchasing/supplier.ts";
+import { inspectionPlan } from "./records/quality/inspection-plan.ts";
 import { location } from "./records/resources/location.ts";
 import { process } from "./records/resources/process.ts";
 import { workCenter } from "./records/resources/work-center.ts";
@@ -45,6 +47,7 @@ function bindRecords(context: Context) {
     customerType: bindCreate(customerType, context),
     depreciationRun: bindCreate(depreciationRun, context),
     fixedAsset: bindCreate(fixedAsset, context),
+    inspectionPlan: bindCreate(inspectionPlan, context),
     itemPostingGroup: bindCreate(itemPostingGroup, context),
     job: bindCreate(job, context),
     lease: bindCreate(lease, context),
@@ -61,6 +64,7 @@ function bindRecords(context: Context) {
     rentalAgreement: bindCreate(rentalAgreement, context),
     revenueRun: bindCreate(revenueRun, context),
     salesOrder: bindCreate(salesOrder, context),
+    service: bindCreate(service, context),
     storageUnit: bindCreate(storageUnit, context),
     supplier: bindCreate(supplier, context),
     supplierQuote: bindCreate(supplierQuote, context),

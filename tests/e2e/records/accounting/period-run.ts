@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineRecord, type RecordContext } from "@carbon/testing/helpers";
-import { monthStart } from "../made-up.ts";
 
 /** What a depreciation and a revenue recognition run have alike. */
 const runActions = (page: string, { app, ui }: RecordContext) => ({
@@ -40,16 +39,12 @@ const runActions = (page: string, { app, ui }: RecordContext) => ({
 export const depreciationRun = defineRecord({
   name: "depreciationRun",
 
-  /** The demo company's draft, of the month before it was set up: no other
-   *  can be made beside it. */
+  /** A draft run for the period the page proposes, the company's month. */
   async create({ app, ui }) {
     await app.open("/x/accounting/depreciation-runs");
-    await ui.named("DR000001").tap();
-    return {
-      id: await ui.recordId("depreciation-run"),
-      /** The first day of the month it depreciates. */
-      monthStart: monthStart(await ui.read("Period End"))
-    };
+    await ui.press("New Run");
+    await ui.press("Create Run", { saves: true });
+    return { id: await ui.recordId("depreciation-run") };
   },
 
   actions: (run, context) =>

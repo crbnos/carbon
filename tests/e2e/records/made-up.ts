@@ -18,13 +18,17 @@ import {
 /** A date in the coming months. */
 export const laterDate = () => inDays(faker.number.int({ min: 7, max: 90 }));
 
-/** The demo company's time zone: its today, not this machine's, is the day
- *  the app counts lead times, periods and due dates from. */
+/** The company's time zone, which the setup gives it: its today, not this
+ *  machine's, is the day the app counts lead times, periods and due dates from. */
 const COMPANY_TIME_ZONE = "America/Chicago";
 
 /** The day this many days from the company's today. */
 export const inDays = (days: number) =>
   today(COMPANY_TIME_ZONE).add({ days }).toString();
+
+/** The first day of the company's month. */
+export const thisMonthStart = () =>
+  today(COMPANY_TIME_ZONE).set({ day: 1 }).toString();
 
 /** An address in the United States, which the demo company's rules ask for. */
 export const address = () => ({
@@ -87,27 +91,3 @@ export const monthOf = (date: string) =>
   new DateFormatter("en-US", { month: "short", year: "numeric" }).format(
     parseDate(date).toDate(getLocalTimeZone())
   );
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec"
-];
-
-/** The first day of the month of a date as the app writes it: "Nov 30, 2026"
- *  is 2026-11-01. */
-export function monthStart(written: string) {
-  const [, month, year] = /^(\w{3}) \d{1,2}, (\d{4})$/.exec(written) ?? [];
-  const number = MONTHS.indexOf(month ?? "") + 1;
-  if (!number || !year) throw new Error(`"${written}" is not a date`);
-  return `${year}-${String(number).padStart(2, "0")}-01`;
-}
