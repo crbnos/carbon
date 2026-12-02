@@ -91,7 +91,9 @@ const sourceRoot = process.env.CARBON_TEST_SOURCE_URL;
 export default {
   tests: ["**/*.e2e.ts"],
   // Asks the apps for less motion: an animation a test does not look at
-  // only slows a machine with no GPU (onboarding's background, on CI).
+  // only slows a machine with no GPU (onboarding's background, on CI). The
+  // runner's Chromium draws WebGL on the CPU, and `web()` takes no launch
+  // flags to change that (e2e-inc/e2e#2228).
   targets: [
     {
       engine: web({ reducedMotion: "reduce" }),
@@ -129,7 +131,11 @@ export default {
   // machine, which is about twice as slow, with every step passing.
   timeout: 240_000,
   // A list can take seconds to load while other tests post.
-  assertionTimeout: 15_000
+  assertionTimeout: 15_000,
+  // A run that hangs ends here with its report written, before CI's job limit
+  // (60 minutes) ends it with none. Every test on one of CI's machines takes
+  // about 15 minutes.
+  maxDuration: 30 * 60_000
 } satisfies E2EConfig;
 
 function freePort(): Promise<number> {

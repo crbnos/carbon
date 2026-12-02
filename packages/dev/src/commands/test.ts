@@ -410,6 +410,11 @@ async function e2eSuite(
       "--rm",
       "--name",
       name,
+      // As Playwright's Docker guide says for Chromium: the host's shared
+      // memory, since a container's 64 MB can crash it, and an init process
+      // to reap the browser's children.
+      "--ipc=host",
+      "--init",
       "--network",
       "host",
       "--user",
