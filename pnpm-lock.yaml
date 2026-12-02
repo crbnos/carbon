@@ -3811,9 +3811,15 @@ importers:
       '@types/node':
         specifier: '24'
         version: 24.12.2
+      '@types/picomatch':
+        specifier: 4.0.3
+        version: 4.0.3
       e2e:
         specifier: 0.25.0
         version: 0.25.0(@ai-sdk/anthropic@4.0.65)(@ai-sdk/openai@4.0.78)(ai@7.0.116)
+      picomatch:
+        specifier: 4.0.7
+        version: 4.0.7
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
@@ -10616,6 +10622,9 @@ packages:
 
   '@types/pg@8.15.6':
     resolution: {integrity: sha512-NoaMtzhxOrubeL/7UZuNTrejB4MPAJ0RpxZqXQf2qXuVlTPuG6Y8p4u9dKRaue4yjmC7ZhzVO2/Yyyn25znrPQ==}
+
+  '@types/picomatch@4.0.3':
+    resolution: {integrity: sha512-iG0T6+nYJ9FAPmx9SsUlnwcq1ZVRuCXcVEvWnntoPlrOpwtSTKNDC9uVAxTsC3PUvJ+99n4RpAcNgBbHX3JSnQ==}
 
   '@types/prismjs@1.26.6':
     resolution: {integrity: sha512-vqlvI7qlMvcCBbVe0AKAb4f97//Hy0EBTaiW8AalRnG/xAN5zOiWWyrNqNXeq8+KAuvRewjCVY1+IPxk4RdNYw==}
@@ -24522,6 +24531,8 @@ snapshots:
       '@types/node': 24.12.2
       pg-protocol: 1.13.0
       pg-types: 2.2.0
+
+  '@types/picomatch@4.0.3': {}
 
   '@types/prismjs@1.26.6': {}
 

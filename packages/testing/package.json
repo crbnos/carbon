@@ -6,7 +6,9 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/registry.ts",
-    "./helpers": "./src/helpers.ts"
+    "./areas": "./src/areas.ts",
+    "./helpers": "./src/helpers.ts",
+    "./results-table": "./src/results-table.ts"
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules",
@@ -20,7 +22,9 @@
     "@e2e-dev/web": "0.17.0",
     "@faker-js/faker": "10.6.0",
     "@types/node": "catalog:",
+    "@types/picomatch": "4.0.3",
     "e2e": "0.25.0",
+    "picomatch": "4.0.7",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:",

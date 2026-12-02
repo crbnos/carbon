@@ -7,6 +7,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { areasFilter } from "@carbon/testing/areas";
+import { resultsTable } from "@carbon/testing/results-table";
 import { web } from "@e2e-dev/web";
 import type { E2EConfig } from "e2e";
 
@@ -79,9 +81,31 @@ const builtApps = {
   }
 };
 
+// Where this suite's files can be read at the commit tested, set by CI.
+const sourceRoot = process.env.CARBON_TEST_SOURCE_URL;
+
 export default {
   tests: ["**/*.e2e.ts"],
   targets: [{ engine: web(), app: elsewhere ? { url: elsewhere } : builtApps }],
+  // With --changed-since, only the tests whose modules the change reaches.
+  filters: [
+    areasFilter({
+      suite: "e2e/ui",
+      modules: "apps/erp/app/modules",
+      routes: "apps/erp/app/routes"
+    })
+  ],
+  // The run as it goes, then two pages beside report.json: the long one
+  // (summary.md) and one table (results.md), which CI posts on the pull request.
+  reporters: [
+    "list",
+    "markdown",
+    resultsTable({
+      sourceUrl: sourceRoot
+        ? (file, line) => `${sourceRoot}/${file}#L${line}`
+        : undefined
+    })
+  ],
   // Every test makes its own records, so those of one file can run together.
   fullyParallel: true,
   // One ERP serves them all: on 14 cores, 7 (the default) was slower than 4
