@@ -38,6 +38,8 @@ export type ScrappableEntity = {
   parentEntityId: string | null;
   /** The kit serial it sits in, for a part inside a kit. */
   kitReadableId: string | null;
+  /** Its active pack-out pairing, if any: a scrap names the one it showed. */
+  pairingId: string | null;
 };
 
 export type ScrappableMaterial = {
@@ -332,6 +334,16 @@ async function consumedEntities(
       "a.sourceDocumentId as materialId",
       "ao.trackedEntityId as parentEntityId"
     ])
+    .select((eb) =>
+      eb
+        .selectFrom("jobUnitPairing as p")
+        .select("p.id")
+        .whereRef("p.sourceId", "=", "e.id")
+        .whereRef("p.companyId", "=", "e.companyId")
+        .where("p.releasedAt", "is", null)
+        .limit(1)
+        .as("pairingId")
+    )
     .execute();
   return rows
     .map((row) => ({
@@ -345,6 +357,7 @@ async function consumedEntities(
       quantity: Number(row.quantity),
       parentEntityId: row.parentEntityId ?? null,
       kitReadableId: null,
+      pairingId: row.pairingId ?? null,
       materialId: row.materialId ?? ""
     }))
     .sort(

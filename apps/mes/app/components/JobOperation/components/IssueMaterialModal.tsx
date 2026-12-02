@@ -47,9 +47,11 @@ import { formatDate } from "@carbon/utils/date";
 import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
 import { getItemReadableId } from "@carbon/utils/items";
 import type { Violation } from "@carbon/utils/rules";
+import { displaySerial } from "@carbon/utils/string";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
+import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LuCheck,
@@ -72,13 +74,25 @@ import { issueValidator } from "#/services/models";
 import type { JobMaterial, TrackedInput } from "#/services/types";
 import { useItems } from "#/stores";
 import { path } from "#/utils/path";
-import { parseTravelerCode } from "#/utils/traveler";
+import {
+  captureIssueSerial,
+  issueSerialChildren,
+  parseTravelerCode
+} from "#/utils/traveler";
 import { ShortStockBadge } from "./Materials";
 import { ScrapEntityModal } from "./ScrapEntityModal";
 import type { ScrappableEntity } from "./ScrapTab";
 import { ScrapTab } from "./ScrapTab";
 
 type TrackingType = "Serial" | "Batch" | "Inventory" | "Non-Inventory" | null;
+
+type SerialSelection = {
+  index: number;
+  id: string;
+  observedId?: string;
+  expectedSerial?: string;
+  confirmSerial?: string;
+};
 
 interface ItemDetails {
   id: string;
@@ -154,7 +168,11 @@ export function IssueMaterialModal({
       <ModalContent>
         {/* A scan can open another part while the dialog is open: start over. */}
         <IssueMaterialBody
-          key={props.material?.id}
+          key={JSON.stringify([
+            props.material?.id,
+            props.operationId,
+            props.parentId
+          ])}
           onClose={onClose}
           {...props}
         />
@@ -231,10 +249,11 @@ function IssueMaterialBody({
 
   // Serial number state and options
   // Only the lots of the job's stock stripes: `issue` refuses any other.
-  const { data: serialNumbers } = useSerialNumbers(
-    trackingType === "Serial" ? selectedItemId : undefined,
-    operationId
-  );
+  const { data: serialNumbers, isLoading: loadingSerialStock } =
+    useSerialNumbers(
+      trackingType === "Serial" ? selectedItemId : undefined,
+      operationId
+    );
   // Today in the local timezone — used for "is this entity expired"
   // comparisons throughout the modal. Memoized so we re-derive option
   // lists once a day rather than every render.
@@ -440,7 +459,7 @@ function IssueMaterialBody({
 
   // Serial numbers selection state
   const [selectedSerialNumbers, setSelectedSerialNumbers] = useState<
-    Array<{ index: number; id: string }>
+    SerialSelection[]
   >(
     // A batch material's quantity can be fractional (4.5 plate x 3 units), and
     // Array() throws "Invalid array length" on a non-integer.
@@ -449,37 +468,65 @@ function IssueMaterialBody({
       .map((_, index) => ({ index, id: "" }))
   );
   // A sole usable serial is unambiguous: with one unit to issue and one unit
-  // on the shelf there is nothing to choose, so it is selected (derived, as
-  // for a sole batch below).
+  // on the shelf there is nothing to choose. Snapshot it like any selection.
   // Not once the requirement is met: the modal is then opened to take a unit
   // back, and a pre-filled lot would be one tap from issuing a second one.
   const stillNeeded =
     !material ||
     (material.quantityIssued ?? 0) <
       (material.quantity ?? material.estimatedQuantity ?? Infinity);
-  const issueSerialNumbers = useMemo(
-    () =>
+  const observeSerial = useCallback(
+    (index: number, id: string, pairingScan = false): SerialSelection => ({
+      index,
+      id,
+      ...captureIssueSerial(serialNumbers?.data ?? [], id, pairingScan)
+    }),
+    [serialNumbers?.data]
+  );
+  useEffect(() => {
+    if (
       !isScanning &&
       stillNeeded &&
       (batchId || parentId) &&
       serialOptions.length === 1 &&
       selectedSerialNumbers.length === 1 &&
       !selectedSerialNumbers[0].id
-        ? [{ index: 0, id: serialOptions[0].value }]
-        : selectedSerialNumbers,
-    [
-      isScanning,
-      stillNeeded,
-      batchId,
-      parentId,
-      serialOptions,
-      selectedSerialNumbers
-    ]
+    ) {
+      setSelectedSerialNumbers([observeSerial(0, serialOptions[0].value)]);
+    }
+  }, [
+    isScanning,
+    stillNeeded,
+    batchId,
+    parentId,
+    serialOptions,
+    selectedSerialNumbers,
+    observeSerial
+  ]);
+  const scanRows = loadingSerialStock ? [] : selectedSerialNumbers;
+  // Preserve the piece and label identified by the original scan even if
+  // another station changes which piece bears that label before submission.
+  const resolvedIssueSerials = useMemo(
+    () =>
+      selectedSerialNumbers.map((row) => ({
+        ...row,
+        id: row.observedId ?? row.id
+      })),
+    [selectedSerialNumbers]
   );
+  const pendingSerials = resolvedIssueSerials.filter(
+    (sn): sn is typeof sn & { confirmSerial: string } =>
+      sn.confirmSerial !== undefined
+  );
+  const needsSerialConfirmation = pendingSerials.length > 0;
+  const partName = pendingSerials
+    .map((sn) => displaySerial(sn.confirmSerial))
+    .join(", ");
   const [serialErrors, setSerialErrors] = useState<Record<number, string>>({});
   const [scrapEntityTarget, setScrapEntityTarget] = useState<{
     id: string;
     readableId?: string | null;
+    pairingId?: string;
   } | null>(null);
   const [isScrapEntityOpen, setIsScrapEntityOpen] = useState(false);
   const [scrapEntityKey, setScrapEntityKey] = useState(0);
@@ -695,7 +742,7 @@ function IssueMaterialBody({
       if (!lots.length) return;
       setSelectedSerialNumbers((prev) =>
         prev.map((row, i) =>
-          lots[i] ? { ...row, id: lots[i].trackedEntityId } : row
+          lots[i] ? observeSerial(row.index, lots[i].trackedEntityId) : row
         )
       );
       setActiveTab("select");
@@ -726,7 +773,7 @@ function IssueMaterialBody({
         { index: 0, id: "", quantity: initialQuantity }
       ]);
       setSelectedSerialNumbers((rows) =>
-        rows.map((row) => ({ ...row, id: "" }))
+        rows.map(({ index }) => ({ index, id: "" }))
       );
       setBatchErrors({});
       setSerialErrors({});
@@ -744,10 +791,10 @@ function IssueMaterialBody({
     const byId = new Map(
       (serialNumbers?.data ?? []).map((s) => [s.id, s.expirationDate])
     );
-    return issueSerialNumbers
+    return resolvedIssueSerials
       .filter((s) => s.id && isExpiryPast(byId.get(s.id)))
       .map((s) => s.id);
-  }, [issueSerialNumbers, serialNumbers, isExpiryPast]);
+  }, [resolvedIssueSerials, serialNumbers, isExpiryPast]);
   const expiredBatchIds = useMemo(() => {
     const byId = new Map(
       (batchNumbers?.data ?? []).map((b) => [b.id, b.expirationDate])
@@ -817,7 +864,7 @@ function IssueMaterialBody({
     (value: string, index: number) => {
       if (!value) return "Serial number is required";
       const isDuplicate = selectedSerialNumbers.some(
-        (sn, i) => sn.id === value && i !== index
+        (sn, i) => (sn.observedId ?? sn.id) === value && i !== index
       );
       if (isDuplicate) return "Duplicate serial number";
       const isValid = serialOptions.some((opt) => opt.value === value);
@@ -853,16 +900,13 @@ function IssueMaterialBody({
   );
 
   // Update functions for serial numbers
-  const updateSerialNumber = useCallback(
-    (serialNumber: { index: number; id: string }) => {
-      setSelectedSerialNumbers((prev) => {
-        const newSerialNumbers = [...prev];
-        newSerialNumbers[serialNumber.index] = serialNumber;
-        return newSerialNumbers;
-      });
-    },
-    []
-  );
+  const updateSerialNumber = useCallback((serialNumber: SerialSelection) => {
+    setSelectedSerialNumbers((prev) => {
+      const newSerialNumbers = [...prev];
+      newSerialNumbers[serialNumber.index] = serialNumber;
+      return newSerialNumbers;
+    });
+  }, []);
 
   const addSerialNumber = useCallback(() => {
     setSelectedSerialNumbers((prev) => {
@@ -882,9 +926,9 @@ function IssueMaterialBody({
       const next = fromSuggestion
         ? serialOptions.find((o) => o.value === fromSuggestion.trackedEntityId)
         : serialOptions.find((o) => !used.has(o.value) && !o.isExpired);
-      return [...prev, { index: prev.length, id: next?.value ?? "" }];
+      return [...prev, observeSerial(prev.length, next?.value ?? "")];
     });
-  }, [serialOptions, seedAllocation, canSeedSuggestion]);
+  }, [serialOptions, seedAllocation, canSeedSuggestion, observeSerial]);
 
   const removeSerialNumber = useCallback((indexToRemove: number) => {
     setSelectedSerialNumbers((prev) => {
@@ -1069,8 +1113,15 @@ function IssueMaterialBody({
   }, []);
 
   // Submit handlers
-  const handleSubmitSerial = useCallback(() => {
-    if (issueBlocked) return;
+  function handleSubmitSerial(action: "scan" | "confirm") {
+    if (
+      issueBlocked ||
+      fetcher.state !== "idle" ||
+      (needsSerialConfirmation && !serialNumbers?.pairingDestination)
+    )
+      return;
+    const children = issueSerialChildren(resolvedIssueSerials, action);
+    if (!children) return;
     if (!parentId) {
       toast.error("Parent tracking ID is required for serial tracked items.");
       return;
@@ -1085,7 +1136,7 @@ function IssueMaterialBody({
     let hasErrors = false;
     const newErrors: Record<number, string> = {};
 
-    issueSerialNumbers.forEach((sn) => {
+    resolvedIssueSerials.forEach((sn) => {
       const error = validateSerialNumber(sn.id, sn.index);
       if (error) {
         newErrors[sn.index] = error;
@@ -1105,6 +1156,7 @@ function IssueMaterialBody({
           : {};
       // Per-unit/per-step attribution context (assembly view only).
       const contextFields = {
+        issueId: nanoid(),
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
         ...(unitNumber !== undefined ? { unitNumber } : {})
       };
@@ -1115,10 +1167,7 @@ function IssueMaterialBody({
             materialId: material.id,
             jobOperationId: operationId,
             parentTrackedEntityId: parentId,
-            children: issueSerialNumbers.map((sn) => ({
-              trackedEntityId: sn.id,
-              quantity: 1
-            })),
+            children,
             ...contextFields,
             ...overrideFields,
             ...(overIssueRefusal ? { allowOverIssue: true } : {})
@@ -1127,10 +1176,7 @@ function IssueMaterialBody({
             jobOperationId: operationId,
             itemId: selectedItemId,
             parentTrackedEntityId: parentId,
-            children: issueSerialNumbers.map((sn) => ({
-              trackedEntityId: sn.id,
-              quantity: 1
-            })),
+            children,
             ...contextFields,
             ...overrideFields
           };
@@ -1141,21 +1187,7 @@ function IssueMaterialBody({
         encType: "application/json"
       });
     }
-  }, [
-    issueBlocked,
-    issueSerialNumbers,
-    validateSerialNumber,
-    parentId,
-    material?.id,
-    operationId,
-    selectedItemId,
-    fetcher,
-    hasExpiredSelection,
-    expiryOverrideReason,
-    jobOperationStepId,
-    unitNumber,
-    overIssueRefusal
-  ]);
+  }
 
   const handleSubmitBatch = useCallback(() => {
     if (issueBlocked) return;
@@ -1269,6 +1301,9 @@ function IssueMaterialBody({
     const payload = {
       materialId: material.id,
       parentTrackedEntityId: parentId,
+      pairingId: trackedInputs.find(
+        (input) => selectedTrackedInputs.includes(input.id) && input.pairingId
+      )?.pairingId,
       children: selectedTrackedInputs.map((id) => ({
         trackedEntityId: id,
         quantity: 1
@@ -1280,7 +1315,13 @@ function IssueMaterialBody({
       action: path.to.unconsume,
       encType: "application/json"
     });
-  }, [selectedTrackedInputs, material?.id, parentId, unconsumeFetcher]);
+  }, [
+    selectedTrackedInputs,
+    trackedInputs,
+    material?.id,
+    parentId,
+    unconsumeFetcher
+  ]);
 
   const handleUnconsumeBatch = useCallback(() => {
     const selectedBatches = unconsumedBatches.filter((batch) => batch.id);
@@ -1726,7 +1767,10 @@ function IssueMaterialBody({
                         onScrap={(entity) => {
                           setScrapEntityTarget({
                             id: entity.id,
-                            readableId: entity.readableId
+                            readableId: entity.readableId,
+                            pairingId: trackedInputs.find(
+                              (input) => input.id === entity.id
+                            )?.pairingId
                           });
                           setIsScrapEntityOpen(true);
                           setScrapEntityKey((key) => key + 1);
@@ -1737,7 +1781,10 @@ function IssueMaterialBody({
 
                   <TabsContent value="scan">
                     <div className="flex flex-col gap-4">
-                      {issueSerialNumbers.map((sn, index) => (
+                      {loadingSerialStock && (
+                        <span role="status">{t`Loading...`}</span>
+                      )}
+                      {scanRows.map((sn, index) => (
                         <div
                           key={`${index}-serial-scan`}
                           className="flex flex-col gap-1"
@@ -1751,30 +1798,27 @@ function IssueMaterialBody({
                                   aria-label={t`Serial number ${index + 1}`}
                                   value={sn.id}
                                   onChange={(e) => {
-                                    const newValue =
-                                      parseTravelerCode(e.target.value) ??
-                                      e.target.value;
                                     const newSerialNumbers = [
                                       ...selectedSerialNumbers
                                     ];
-                                    newSerialNumbers[index] = {
+                                    newSerialNumbers[index] = observeSerial(
                                       index,
-                                      id: newValue
-                                    };
+                                      e.target.value,
+                                      !!serialNumbers?.pairingDestination
+                                    );
                                     setSelectedSerialNumbers(newSerialNumbers);
                                   }}
                                   onKeyDown={(e) => {
-                                    // Barcode scanners emit the code then an
-                                    // Enter keystroke — submit the issue on
-                                    // Enter, same as clicking Issue.
+                                    // An identity-only pairing scan still needs the
+                                    // operator to confirm the printed serial below.
                                     if (e.key === "Enter") {
                                       e.preventDefault();
                                       if (!overIssueRefusal)
-                                        handleSubmitSerial();
+                                        handleSubmitSerial("scan");
                                     }
                                   }}
-                                  onBlur={(e) => {
-                                    const newValue = e.target.value;
+                                  onBlur={() => {
+                                    const newValue = sn.observedId ?? sn.id;
                                     const error = validateSerialNumber(
                                       newValue,
                                       index
@@ -1790,6 +1834,7 @@ function IssueMaterialBody({
                                     });
                                     if (!error) {
                                       updateSerialNumber({
+                                        ...sn,
                                         index,
                                         id: newValue
                                       });
@@ -1854,7 +1899,7 @@ function IssueMaterialBody({
 
                   <TabsContent value="select">
                     <div className="flex flex-col gap-4">
-                      {issueSerialNumbers.map((sn, index) => (
+                      {selectedSerialNumbers.map((sn, index) => (
                         <div
                           key={`${index}-serial-select`}
                           className="flex flex-col gap-1"
@@ -1869,10 +1914,10 @@ function IssueMaterialBody({
                                   const newSerialNumbers = [
                                     ...selectedSerialNumbers
                                   ];
-                                  newSerialNumbers[index] = {
+                                  newSerialNumbers[index] = observeSerial(
                                     index,
-                                    id: value
-                                  };
+                                    value
+                                  );
                                   setSelectedSerialNumbers(newSerialNumbers);
                                   const error = validateSerialNumber(
                                     value,
@@ -2000,7 +2045,10 @@ function IssueMaterialBody({
                         onScrap={(entity) => {
                           setScrapEntityTarget({
                             id: entity.id,
-                            readableId: entity.readableId
+                            readableId: entity.readableId,
+                            pairingId: trackedInputs.find(
+                              (input) => input.id === entity.id
+                            )?.pairingId
                           });
                           setIsScrapEntityOpen(true);
                           setScrapEntityKey((key) => key + 1);
@@ -2342,6 +2390,31 @@ function IssueMaterialBody({
                   </AlertDescription>
                 </Alert>
               )}
+              {needsSerialConfirmation &&
+                serialNumbers?.pairingDestination &&
+                activeTab !== "unconsume" && (
+                  <Alert>
+                    <AlertTitle>{t`Serial number`}</AlertTitle>
+                    <AlertDescription>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                        <dt>{t`Scanned`}</dt>
+                        <dd>
+                          {pendingSerials.map((sn) => (
+                            <div key={sn.index}>
+                              {displaySerial(sn.confirmSerial)} · {sn.id}
+                            </div>
+                          ))}
+                        </dd>
+                        <dt>{t`Job`}</dt>
+                        <dd>{serialNumbers.pairingDestination.job}</dd>
+                        <dt>{t`Operation`}</dt>
+                        <dd>{serialNumbers.pairingDestination.operation}</dd>
+                        <dt>{t`Unit`}</dt>
+                        <dd>{parentId}</dd>
+                      </dl>
+                    </AlertDescription>
+                  </Alert>
+                )}
               {overIssueRefusal && activeTab !== "unconsume" && (
                 <Alert variant="warning">
                   <AlertTitle>{overIssueRefusal}</AlertTitle>
@@ -2381,18 +2454,26 @@ function IssueMaterialBody({
                 size="lg"
                 onClick={
                   trackingType === "Serial"
-                    ? handleSubmitSerial
+                    ? () => handleSubmitSerial("confirm")
                     : handleSubmitBatch
                 }
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={
                   issueBlocked ||
+                  (trackingType === "Serial" &&
+                    (loadingSerialStock ||
+                      (needsSerialConfirmation &&
+                        !serialNumbers?.pairingDestination))) ||
                   fetcher.state !== "idle" ||
                   !selectedItemId ||
                   isLoadingItem
                 }
               >
-                {overIssueRefusal ? "Issue anyway" : "Issue"}
+                {needsSerialConfirmation
+                  ? t`Issue ${partName}`
+                  : overIssueRefusal
+                    ? "Issue anyway"
+                    : "Issue"}
               </Button>
             )}
           </ModalFooter>
@@ -2408,6 +2489,7 @@ function IssueMaterialBody({
           parentId={parentId}
           operationId={operationId}
           isMakeToOrder={material?.methodType === "Make to Order"}
+          pairingId={scrapEntityTarget.pairingId}
           onClose={() => setIsScrapEntityOpen(false)}
         />
       )}
@@ -2420,7 +2502,7 @@ function useSerialNumbers(itemId: string | undefined, operationId: string) {
     Awaited<ReturnType<typeof getIssueLotsForItem>>
   >(itemId ? path.to.api.serialNumbers(itemId, operationId) : null);
 
-  return { data: serialNumbersFetcher.data };
+  return serialNumbersFetcher;
 }
 
 // Hook for fetching batch numbers

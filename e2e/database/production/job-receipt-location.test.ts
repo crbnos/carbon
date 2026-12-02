@@ -6,6 +6,7 @@
 // optional) receives into the job's own location and storage unit. Before,
 // the Job Receipt posted with no location, so no location counted the units.
 
+import { keyCaller } from "@e2e/helpers/callers";
 import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -128,5 +129,23 @@ test("a completion to another location keeps it and does not take the job's stor
   );
   expect(await jobReceipts(company, job.jobId)).toEqual([
     { locationId: company.otherLocationId, storageUnitId: null, quantity: 1 }
+  ]);
+});
+
+test("the ERP receipt accepts an omitted destination and returns the committed job status", async ({
+  company: f
+}) => {
+  const job = await jobWithShelf(f, "default-destination");
+  const client = await keyCaller(f, { "production.jobs": "Edit" });
+  const receipt = await client.rpc("receive_job_to_inventory", {
+    p_job_id: job.jobId,
+    p_quantity_complete: 1,
+    p_company_id: f.companyId,
+    p_user_id: USER
+  });
+  expect(receipt.error).toBeNull();
+  expect(receipt.data).toBe(true);
+  expect(await jobReceipts(f, job.jobId)).toEqual([
+    { locationId: f.locationId, storageUnitId: job.shelf, quantity: 1 }
   ]);
 });

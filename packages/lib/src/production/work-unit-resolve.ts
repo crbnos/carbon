@@ -426,7 +426,22 @@ export async function getTrackedEntitiesForOperation(
   client: SupabaseClient<Database>,
   args: OperationUnitRead
 ) {
-  return readOperationUnits<TrackedEntityRow>(client, args, "*");
+  const result = await readOperationUnits<
+    TrackedEntityRow & { pairings: { id: string }[] }
+  >(
+    client,
+    args,
+    "*, pairings:jobUnitPairing!jobUnitPairing_outputId_fkey(id)",
+    true
+  );
+  return {
+    ...result,
+    data:
+      result.data?.map(({ pairings, ...unit }) => ({
+        ...unit,
+        pairingId: pairings?.[0]?.id
+      })) ?? null
+  };
 }
 
 /**
@@ -446,19 +461,21 @@ export async function getOperationUnitAxis(
 async function readOperationUnits<T extends { id: string }>(
   client: SupabaseClient<Database>,
   args: OperationUnitRead,
-  columns: string
+  columns: string,
+  includeActivePair = false
 ) {
   const [entities, scope, outputs, receipts] = await Promise.all([
-    fetchAll<T>(() =>
-      client
+    fetchAll<T>(() => {
+      const query = client
         .from("trackedEntity")
         .select(columns)
         .eq("attributes->>Job Make Method", args.jobMakeMethodId)
         .eq("companyId", args.companyId)
         .order("createdAt", { ascending: true })
         .order("readableId", { ascending: true })
-        .order("id", { ascending: true })
-    ),
+        .order("id", { ascending: true });
+      return includeActivePair ? query.is("pairings.releasedAt", null) : query;
+    }),
     fetchAll<{ trackedEntityId: string }>(() =>
       client
         .from("jobOperationTrackedEntity")

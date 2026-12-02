@@ -115,6 +115,10 @@ function ScrapPartsForm({
   // context.
   const [idempotencyKey] = useState(() => nanoid());
   const [counts, setCounts] = useState<Record<string, number>>({});
+  // The pairing each serial showed when picked: the list can reload meanwhile.
+  const [seenPairings, setSeenPairings] = useState<
+    Record<string, string | null>
+  >({});
   const [pickedReasonId, setPickedReasonId] = useState(() =>
     remembered(LAST_REASON)
   );
@@ -135,8 +139,12 @@ function ScrapPartsForm({
       ? parts[0].key
       : null;
   const countOf = (key: string) => counts[key] ?? (key === startKey ? 1 : 0);
-  const setCount = (key: string, value: number) =>
+  const setCount = (key: string, value: number, pairingId?: string | null) => {
     setCounts((prev) => ({ ...prev, [key]: Math.max(0, value) }));
+    if (pairingId !== undefined && value > 0) {
+      setSeenPairings((prev) => ({ ...prev, [key]: pairingId }));
+    }
+  };
 
   // Untracked parts by count; tracked ones by the serial or batch used.
   const lines = parts.flatMap((part) => [
@@ -153,11 +161,15 @@ function ScrapPartsForm({
         ]
       : []),
     ...part.tracked
-      .map((e) => ({
-        materialId: e.materialId,
-        trackedEntityId: e.trackedEntityId,
-        quantity: countOf(entityKey(e.trackedEntityId))
-      }))
+      .map((e) => {
+        const key = entityKey(e.trackedEntityId);
+        return {
+          materialId: e.materialId,
+          trackedEntityId: e.trackedEntityId,
+          quantity: countOf(key),
+          pairingId: key in seenPairings ? seenPairings[key] : e.pairingId
+        };
+      })
       .filter((line) => line.quantity > 0)
   ]);
   const anyTracked = lines.some((line) => "trackedEntityId" in line);
@@ -314,7 +326,7 @@ function PartRow({
 }: {
   part: ScrappableGroup;
   countOf: (key: string) => number;
-  setCount: (key: string, value: number) => void;
+  setCount: (key: string, value: number, pairingId?: string | null) => void;
 }) {
   const { t } = useLingui();
   const serials = part.tracked.filter((e) => e.trackingType === "Serial");
@@ -370,7 +382,7 @@ function PartRow({
                 key={key}
                 type="button"
                 aria-pressed={picked}
-                onClick={() => setCount(key, picked ? 0 : 1)}
+                onClick={() => setCount(key, picked ? 0 : 1, serial.pairingId)}
                 className={cn(
                   "flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium",
                   picked

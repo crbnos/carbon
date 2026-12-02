@@ -25,6 +25,19 @@
       "tests": ["e2e/database/platform/document-posting-concurrency.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/inventory/inventory.service.ts",
+      "functions": [
+        "lockAverageIssueAndReturnItems",
+        "lockStockPostingUnits",
+        "postInventoryAdjustment"
+      ],
+      "markers": ["const restoredItems = [", "if (expectedSerialSlots.size) {"],
+      "tests": [
+        "e2e/database/inventory/serialized-return-average.test.ts",
+        "e2e/database/inventory/serialized-return-provenance.test.ts"
+      ]
+    },
+    {
       "file": "apps/erp/app/modules/shared/shared.service.ts",
       "functions": ["lockPostable"],
       "tests": ["e2e/database/platform/document-posting-concurrency.test.ts"]

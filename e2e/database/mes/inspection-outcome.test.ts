@@ -6,10 +6,11 @@
 // routes: which serial units they ask the ERP to complete. `fetch` stands in
 // for the ERP's posting endpoint, so a test makes the row a posting would.
 
+import { upsertInspectionSample } from "@carbon/database/quality";
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { interceptErpPostings } from "@e2e/helpers/erp-postings";
 import { holdUnits, raiseIssue } from "@e2e/helpers/job-unit-hold";
-import { mesFloor } from "@e2e/helpers/mes-floor";
+import { mesFloor, pairFloorUnit } from "@e2e/helpers/mes-floor";
 import { employeeSession } from "@e2e/helpers/session";
 import { expect, test } from "@e2e/helpers/test";
 import { action as completePassed } from "@mes/routes/x+/inspection-lot.$id.complete-passed";
@@ -124,6 +125,7 @@ async function inspector(
     ]);
   };
   return {
+    submit,
     accept: () => submit("disposition", { decision: "Accept" }),
     completePassed: () => submit("complete-passed")
   };
@@ -203,6 +205,59 @@ for (const second of ["unsampled", "Pending"] as const) {
   });
 }
 
+test("Accept leaves a one-sample lot open until its second, held output is packed", async ({
+  company,
+  db
+}) => {
+  const lot = await inspectedFloor(company, "unsampled");
+  await db
+    .updateTable("jobMaterial")
+    .set({ requiresSerialTracking: true, quantity: 1 })
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", lot.materialId)
+    .execute();
+  const first = await pairFloorUnit(company, lot, "SN-001");
+  expect(
+    (
+      await upsertInspectionSample(db, {
+        inspectionId: lot.lotId,
+        trackedEntityId: lot.unit(1),
+        status: "Passed",
+        expectedPairingId: first.binding.id,
+        expectedSerial: "SN-001",
+        inspectedBy: USER,
+        companyId: company.companyId
+      })
+    ).error
+  ).toBeNull();
+  const { submit } = await inspector(company, lot);
+  const accept = (pairings: Record<string, string>) =>
+    submit("disposition", {
+      decision: "Accept",
+      pairings: JSON.stringify(pairings)
+    });
+  const selected = { [lot.unit(1)]: first.binding.id };
+  expect(await accept(selected)).toEqual([]);
+  expect(await lotRow(company, lot.lotId)).toEqual({
+    status: "In Progress",
+    acceptedUnitIds: null
+  });
+  const second = await pairFloorUnit(
+    company,
+    { ...lot, unit: () => lot.unit(2) },
+    "SN-002"
+  );
+  // A dialog opened before packing still cannot commit the stale selection.
+  expect(await accept(selected)).toEqual([]);
+  expect(
+    await accept({ ...selected, [lot.unit(2)]: second.binding.id })
+  ).toEqual([[lot.unit(1), lot.sample(1)]]);
+  expect(await lotRow(company, lot.lotId)).toEqual({
+    status: "Passed",
+    acceptedUnitIds: [lot.unit(1), lot.unit(2)]
+  });
+});
+
 test("a disposition of a lot that is already closed completes nothing", async ({
   client,
   company
@@ -250,4 +305,50 @@ test("another company's lot and operation are not found", async ({
     error: null,
     message: "Job operation is not in this company"
   });
+});
+
+test("posts the rejected pack-out unit and its displayed pairing as inspection scrap", async ({
+  company,
+  db
+}) => {
+  const lot = await inspectedFloor(company, "unsampled");
+  const { output, binding } = await pairFloorUnit(company, lot, "SN-001");
+  await db
+    .updateTable("inspectionSample")
+    .set({ status: "Failed" })
+    .where("id", "=", lot.sample(1))
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const { submit } = await inspector(company, lot);
+  await submit("disposition", {
+    decision: "Reject",
+    scrapEntityIds: JSON.stringify([output.id]),
+    scrapReasonId: "damaged",
+    pairings: JSON.stringify({ [output.id]: binding.id })
+  });
+  expect(
+    erp
+      .sentFor(company.companyId)
+      .filter(({ input }) => input.type !== "jobOperationDryRun")
+  ).toMatchObject([
+    {
+      name: "issue",
+      input: {
+        type: "jobOperationScrap",
+        jobOperationId: lot.operationId,
+        trackedEntityId: output.id,
+        pairingId: binding.id,
+        inspectionId: lot.lotId,
+        quantity: 1,
+        scrapReasonId: "damaged"
+      }
+    }
+  ]);
+  expect(
+    await db
+      .selectFrom("productionQuantity")
+      .select("id")
+      .where("jobOperationId", "=", lot.operationId)
+      .execute()
+  ).toEqual([]);
 });

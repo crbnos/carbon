@@ -122,3 +122,47 @@ export async function addActivity(
       .execute();
   });
 }
+
+/** The consumed component and its output display the same serial on a pack-out job. */
+export async function pairFloorUnit(
+  f: Company,
+  floor: Awaited<ReturnType<typeof mesFloor>>,
+  serial: string
+) {
+  const outputId = floor.unit(1);
+  const source = await f.db
+    .insertInto("trackedEntity")
+    .values({
+      readableId: serial,
+      quantity: 1,
+      status: "Consumed",
+      sourceDocument: "Item",
+      sourceDocumentId: f.partId,
+      itemId: f.partId,
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const output = await f.db
+    .updateTable("trackedEntity")
+    .set({ readableId: serial })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", outputId)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const binding = await f.db
+    .insertInto("jobUnitPairing")
+    .values({
+      companyId: f.companyId,
+      jobId: floor.jobId,
+      jobMaterialId: floor.materialId,
+      serial,
+      sourceId: source.id,
+      outputId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return { binding, source, output };
+}

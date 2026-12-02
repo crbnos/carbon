@@ -306,6 +306,11 @@ test("a lot in project stock is refused for a document that ships to a customer"
       })
       .execute();
     await trx
+      .insertInto("salesOrderShipment")
+      .values({ id: orderId, companyId: f.companyId })
+      .onConflict((oc) => oc.column("id").doNothing())
+      .execute();
+    await trx
       .insertInto("salesOrderLine")
       .values({
         id: orderLineId,

@@ -2,7 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { type Database, fetchAllRecords } from "@carbon/database";
+import {
+  getShipmentTracking,
+  getTaggedShipmentTracking,
+  type ShipmentSerialLine
+} from "@carbon/database/shipment-tracking";
 import { ensureFont, PackingSlipPDF } from "@carbon/documents/pdf";
 import {
   collectSectionIds,
@@ -107,7 +112,15 @@ export async function loadPackingSlipDocument(args: {
         .eq("id", shipmentId)
         .eq("companyId", companyId)
         .single(),
-      client.from("shipmentLines").select("*").eq("shipmentId", shipmentId),
+      fetchAllRecords(() =>
+        client
+          .from("shipmentLines")
+          .select("*")
+          .eq("shipmentId", shipmentId)
+          .eq("companyId", companyId)
+          .order("createdAt")
+          .order("id")
+      ),
       serviceRole
         .from("terms")
         .select("salesTerms")
@@ -137,7 +150,7 @@ export async function loadPackingSlipDocument(args: {
     : null;
   const [sections, source, thumbnails] = await Promise.all([
     resolveSections(client, companyId, collectSectionIds(template)),
-    loadSource(client, serviceRole, companyId, shipment),
+    loadSource(client, serviceRole, companyId, shipment, shipmentLines),
     thumbnailClient ? loadThumbnails(thumbnailClient, shipmentLines) : {},
     ensureFont(template.settings.fontFamily)
   ]);
@@ -241,20 +254,6 @@ function getCustomer(client: Client, id: string | null | undefined) {
     .single();
 }
 
-async function getShipmentTracking(
-  client: Client,
-  shipmentId: string,
-  companyId: string
-) {
-  // `@>`, unlike `->>`, is served by the GIN index on attributes.
-  const tracking = await client
-    .from("trackedEntity")
-    .select("id, readableId, attributes")
-    .contains("attributes", { Shipment: shipmentId })
-    .eq("companyId", companyId);
-  return groupByShipmentLine(must(tracking, "tracked entities"));
-}
-
 /**
  * A shipment's tracked entities by shipment line, in the order they were
  * assigned. An entity without a serial or batch number prints its id.
@@ -284,7 +283,8 @@ async function loadSource(
   client: Client,
   serviceRole: Client,
   companyId: string,
-  shipment: Shipment
+  shipment: Shipment,
+  lines: ShipmentSerialLine[]
 ): Promise<SourceProps> {
   const sourceId = shipment.sourceDocumentId ?? "";
 
@@ -309,7 +309,10 @@ async function loadSource(
             shipment.shippingMethodId ??
               salesOrderShipment.data?.shippingMethodId
           ),
-          getShipmentTracking(serviceRole, shipment.id, companyId)
+          getShipmentTracking(serviceRole, shipment.id, companyId, {
+            shipment,
+            lines
+          })
         ]);
       return {
         customer: must(customer, "customer"),
@@ -319,7 +322,9 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntitiesByLine: tracking,
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }
@@ -342,7 +347,7 @@ async function loadSource(
             shipment.shippingMethodId ??
               invoice.salesInvoiceShipment?.shippingMethodId
           ),
-          getShipmentTracking(serviceRole, shipment.id, companyId)
+          getTaggedShipmentTracking(serviceRole, shipment.id, companyId)
         ]);
       return {
         customer: must(customer, "customer"),
@@ -352,7 +357,9 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntitiesByLine: tracking,
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }
@@ -382,7 +389,7 @@ async function loadSource(
             .single(),
           getPaymentTerm(client, order?.paymentTermId),
           getShippingMethod(client, delivery.data?.shippingMethodId),
-          getShipmentTracking(client, shipment.id, companyId)
+          getTaggedShipmentTracking(client, shipment.id, companyId)
         ]);
       return {
         customer: must(supplier, "supplier"),
@@ -392,7 +399,9 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntitiesByLine: tracking,
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }
@@ -404,7 +413,7 @@ async function loadSource(
           .eq("id", sourceId)
           .single(),
         getShippingMethod(client, shipment.shippingMethodId),
-        getShipmentTracking(client, shipment.id, companyId)
+        getTaggedShipmentTracking(client, shipment.id, companyId)
       ]);
       const { transferId, toLocation } = must(transfer, "warehouse transfer");
       return {
@@ -427,7 +436,9 @@ async function loadSource(
         ),
         paymentTerm: NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntitiesByLine: tracking,
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }

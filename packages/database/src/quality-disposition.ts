@@ -10,7 +10,8 @@ import type { Kysely, KyselyDatabase } from "./client.ts";
 import { withTransaction } from "./client.ts";
 import { EPSILON, round } from "./precision.ts";
 import {
-  assertReceiptNotVoided,
+  assertInspectionPairings,
+  lockInspectionSource,
   engineErrResult,
   INSPECTION_CLOSED_STATUSES,
   type InspectionSource,
@@ -57,6 +58,7 @@ export type InspectionDispositionInput = {
   serialAcceptance?: {
     acceptedUnitIds: string[];
     failedUnitIds: string[];
+    pairings?: Record<string, string>;
   };
 };
 
@@ -191,7 +193,7 @@ export async function dispositionInspection(
           `This disposition is only available for ${allowedSources.join(" and ")} inspections`
         );
       }
-      await assertReceiptNotVoided(trx, args.companyId, source, "noKeyUpdate");
+      await lockInspectionSource(trx, args.companyId, source, "noKeyUpdate");
 
       const inspection = await trx
         .selectFrom("inspection")
@@ -306,6 +308,15 @@ export async function dispositionInspection(
       ) {
         throw new Error(
           "The sample verdicts changed. Reload the lot and review the units before accepting it."
+        );
+      }
+      if (acceptance) {
+        await assertInspectionPairings(
+          trx,
+          args.companyId,
+          inspection,
+          acceptance.acceptedUnitIds,
+          { expected: acceptance.pairings, inspectionId: inspection.id }
         );
       }
       const allLotIds = lotEntities.map((e) => e.id);
@@ -755,7 +766,7 @@ export async function dispositionInspection(
               ? {
                   notes: args.notes || args.reason?.trim() || null,
                   dispositionedBy: args.dispositionedBy,
-                  dispositionedAt: nowIso
+                  dispositionedAt: sql<string>`statement_timestamp()`
                 }
               : {}),
             ...(wasOpen &&

@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getTaggedShipmentTracking } from "@carbon/database/shipment-tracking";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
 import { labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import type { LoaderFunctionArgs } from "react-router";
-import { getShipmentTracking } from "~/modules/inventory/inventory.utils";
 import {
   getCompanyLogoForLabel,
   getDocumentTemplateConfig,
@@ -26,7 +26,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [companySettings, shipmentTracking] = await Promise.all([
     api.settings.getCompanySettings({}),
-    getShipmentTracking(client, id, companyId)
+    getTaggedShipmentTracking(client, id, companyId)
   ]);
 
   const url = new URL(request.url);

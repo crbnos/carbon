@@ -15681,17 +15681,35 @@ export async function createDocument(
         userId
       });
 
-      const [shipmentLine] = await inOrder([
-        () => single(db, "shipmentLine", { companyId, id: shipmentLineId })
-      ]);
-
-      if (!shipmentLine.data)
-        throw new NotFoundError("Shipment line not found");
-
       await db.transaction().execute(async (trx) => {
-        const { id: _id, ...data } = shipmentLine.data;
+        const line = await trx
+          .selectFrom("shipmentLine")
+          .innerJoin("shipment", "shipment.id", "shipmentLine.shipmentId")
+          .selectAll("shipmentLine")
+          .select("shipment.status as shipmentStatus")
+          .where("shipment.id", "=", shipmentId)
+          .where("shipment.companyId", "=", companyId)
+          .where("shipmentLine.id", "=", shipmentLineId)
+          .where("shipmentLine.companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!line) throw new NotFoundError("Shipment line not found");
+        const { id: _id, shipmentStatus, ...data } = line;
+        if (shipmentStatus !== "Draft")
+          throw new InvalidInputError("Only a draft shipment can be split.");
+        const remaining = data.shippedQuantity - quantity;
+        if (
+          quantity <= 0 ||
+          remaining < 0 ||
+          (data.requiresSerialTracking &&
+            (!Number.isInteger(quantity) || !Number.isInteger(remaining)))
+        ) {
+          throw new InvalidInputError(
+            "Choose a valid quantity to split from this shipment line."
+          );
+        }
 
-        await trx
+        const split = await trx
           .insertInto("shipmentLine")
           .values({
             ...data,
@@ -15700,20 +15718,41 @@ export async function createDocument(
             shippedQuantity: quantity,
             createdBy: userId
           })
-          .execute();
+          .returning("id")
+          .executeTakeFirstOrThrow();
 
         await trx
           .updateTable("shipmentLine")
           .set({
-            orderQuantity: shipmentLine.data.orderQuantity - quantity,
-            outstandingQuantity:
-              shipmentLine.data.outstandingQuantity - quantity,
-            shippedQuantity: shipmentLine.data.shippedQuantity - quantity,
+            orderQuantity: data.orderQuantity - quantity,
+            outstandingQuantity: data.outstandingQuantity - quantity,
+            shippedQuantity: remaining,
             updatedBy: userId
           })
           .where("id", "=", shipmentLineId)
           .where("companyId", "=", companyId)
           .execute();
+
+        if (data.requiresSerialTracking) {
+          const index = sql<number>`(attributes->>'Shipment Line Index')::integer`;
+          await trx
+            .updateTable("trackedEntity")
+            .set({
+              attributes: sql`attributes || jsonb_build_object(
+              'Shipment Line', ${split.id}::text,
+              'Shipment Line Index', ${index} - ${remaining}::integer)`
+            })
+            .where("companyId", "=", companyId)
+            .where(
+              attributesContain({
+                Shipment: shipmentId,
+                "Shipment Line": shipmentLineId
+              })
+            )
+            .where(index, ">=", remaining)
+            .where(index, "<", data.shippedQuantity)
+            .execute();
+        }
       });
 
       return { id: shipmentLineId };
@@ -16471,6 +16510,7 @@ export interface COGSResult {
   unitCost: number;
   totalCost: number;
   layersConsumed: CostLayer[];
+  identified?: ReadonlyMap<string, { cost: number; quantity: number }>;
 }
 
 export async function calculateCOGS(
@@ -16609,6 +16649,7 @@ export async function calculateCOGS(
       return {
         unitCost: quantity > 0 ? relief.totalCost / quantity : 0,
         totalCost: relief.totalCost,
+        identified: relief.identified,
         layersConsumed: relief.layersConsumed.map((layer) => ({
           costLedgerId: layer.layerId,
           quantityConsumed: layer.quantity,
@@ -17943,17 +17984,36 @@ export function movingAverageUnitCost({
   onHand,
   unitCost,
   quantity,
-  value
+  value,
+  reversingSalesReturn = false
 }: {
   onHand: number;
   unitCost: number;
   quantity: number;
   value: number;
+  reversingSalesReturn?: boolean;
 }): number {
   const held = Math.max(onHand, 0);
   const after = held + quantity;
+  const remainingValue = held * unitCost + value;
+  if (reversingSalesReturn && held > 0 && quantity < 0) {
+    // Compare at the precision of the stored rate: three units received for
+    // 100 carry a rate of 33.33333, even when all 100 can be reversed.
+    const reversesAllValue = equals(round(-value / held), unitCost);
+    if (equals(after, 0) && !reversesAllValue) {
+      throw new InvalidInputError(
+        "Cannot void this return: its booked cost would leave Average inventory value with no stock. Reverse the intervening stock movements first."
+      );
+    }
+    if (after > EPSILON && round(remainingValue / after) < 0) {
+      if (reversesAllValue) return 0;
+      throw new InvalidInputError(
+        "Cannot void this return: its booked cost would leave the remaining stock at a negative Average cost. Reverse the intervening stock movements first."
+      );
+    }
+  }
   if (after <= EPSILON) return unitCost;
-  return (held * unitCost + value) / after;
+  return remainingValue / after;
 }
 
 /** Units and value a posting moves at their own cost, per item. */
@@ -17968,12 +18028,21 @@ export type AverageCostChange = {
  * (`movingAverageUnitCost`); other costing methods are left alone. Call it
  * BEFORE the posting inserts its own item ledger rows: on-hand is read as it
  * stood before them. Locks the cost rows, so two postings of one item
- * average in turn.
+ * average in turn. Returns every item valued by Average for this posting,
+ * including items whose rate stayed the same.
  */
 export async function applyAverageCostChanges(
   trx: Transaction<DB>,
-  { companyId, changes }: { companyId: string; changes: AverageCostChange[] }
-): Promise<void> {
+  {
+    companyId,
+    changes,
+    reversingSalesReturn
+  }: {
+    companyId: string;
+    changes: AverageCostChange[];
+    reversingSalesReturn?: boolean;
+  }
+): Promise<string[]> {
   const byItem = new Map<string, { quantity: number; value: number }>();
   for (const change of changes) {
     const total = byItem.get(change.itemId) ?? { quantity: 0, value: 0 };
@@ -17981,7 +18050,7 @@ export async function applyAverageCostChanges(
     total.value += change.value;
     byItem.set(change.itemId, total);
   }
-  if (byItem.size === 0) return;
+  if (byItem.size === 0) return [];
 
   const averageCosts = await trx
     .selectFrom("itemCost")
@@ -17992,17 +18061,14 @@ export async function applyAverageCostChanges(
     .orderBy("itemId")
     .forUpdate()
     .execute();
-  if (averageCosts.length === 0) return;
+  const averagedItemIds = averageCosts.map((row) => row.itemId);
+  if (averagedItemIds.length === 0) return [];
 
   const onHand = await trx
     .selectFrom("itemLedger")
     .select((eb) => ["itemId", eb.fn.sum<number>("quantity").as("quantity")])
     .where("companyId", "=", companyId)
-    .where(
-      "itemId",
-      "in",
-      averageCosts.map((row) => row.itemId)
-    )
+    .where("itemId", "in", averagedItemIds)
     .groupBy("itemId")
     .execute();
   const onHandByItem = new Map(
@@ -18017,12 +18083,13 @@ export async function applyAverageCostChanges(
         onHand: onHandByItem.get(row.itemId) ?? 0,
         unitCost,
         quantity: change.quantity,
-        value: change.value
+        value: change.value,
+        reversingSalesReturn
       })
     );
     return equals(next, unitCost) ? [] : [{ itemId: row.itemId, next }];
   });
-  if (updates.length === 0) return;
+  if (updates.length === 0) return averagedItemIds;
 
   await trx
     .updateTable("itemCost")
@@ -18041,6 +18108,7 @@ export async function applyAverageCostChanges(
       updates.map((update) => update.itemId)
     )
     .execute();
+  return averagedItemIds;
 }
 export interface BookAdjustmentArgs {
   ledger: {

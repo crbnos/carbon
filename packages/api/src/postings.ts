@@ -66,6 +66,7 @@ export const issueInput = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("jobOperationSerialComplete"),
+    pairingId: z.string().optional(),
     trackedEntityId: z.string(),
     quantity: z.number(),
     jobOperationId: z.string(),
@@ -82,6 +83,8 @@ export const issueInput = z.discriminatedUnion("type", [
     quantity: z.number().positive(),
     scrapReasonId: z.string(),
     trackedEntityId: z.string().optional(),
+    pairingId: z.string().optional(),
+    inspectionId: z.string().optional(),
     notes: z.string().optional(),
     laborProductionEventId: z.string().optional(),
     machineProductionEventId: z.string().optional(),
@@ -116,7 +119,10 @@ export const issueInput = z.discriminatedUnion("type", [
     materialId: z.string(),
     parentTrackedEntityId: z.string(),
     scrapReasonId: z.string(),
-    makeReplacement: z.boolean().optional()
+    makeReplacement: z.boolean().optional(),
+    // The packing pairing shown when Scrap opened, null when none was. A
+    // different pairing now refuses; left out, nothing is compared.
+    pairingId: z.string().nullable().optional()
   }),
   // Scrap untracked parts at an operation (a material's own part, or parts
   // inside a kit) and replace them from the shelf. Retried with the same key,
@@ -132,7 +138,9 @@ export const issueInput = z.discriminatedUnion("type", [
           z.object({
             materialId: z.string(),
             trackedEntityId: z.string(),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            // As on scrapTrackedEntity: the pairing the operator saw.
+            pairingId: z.string().nullable().optional()
           }),
           z.object({
             materialId: z.string(),
@@ -167,6 +175,7 @@ export const issueInput = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("trackedEntitiesToOperation"),
+    issueId: z.string().min(1).max(100).optional(),
     materialId: z.string().optional(),
     jobOperationId: z.string().optional(),
     itemId: z.string().optional(),
@@ -174,6 +183,7 @@ export const issueInput = z.discriminatedUnion("type", [
     children: z.array(
       z.object({
         trackedEntityId: z.string(),
+        expectedSerial: z.string().optional(),
         quantity: z.number()
       })
     ),
@@ -195,6 +205,8 @@ export const issueInput = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("unconsumeTrackedEntities"),
+    // Identifies the binding the operator viewed before giving this unit back.
+    pairingId: z.string().optional(),
     materialId: z.string(),
     parentTrackedEntityId: z.string(),
     children: z.array(

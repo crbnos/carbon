@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Boolean, TextArea, ValidatedForm } from "@carbon/form";
+import { Boolean, Hidden, TextArea, ValidatedForm } from "@carbon/form";
 import {
   Button,
   Modal,
@@ -17,7 +17,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
-import { scrapTrackedEntityValidator } from "#/services/models";
+import { scrapTrackedEntityValidator, UNPAIRED } from "#/services/models";
 import { path } from "#/utils/path";
 import ScrapReason from "./ScrapReason";
 
@@ -33,6 +33,7 @@ export function ScrapEntityModal({
   parentId,
   operationId,
   isMakeToOrder,
+  pairingId,
   open = true,
   onClose
 }: {
@@ -43,6 +44,9 @@ export function ScrapEntityModal({
   /** The operation the scrap is made at; checks the parent is its unit. */
   operationId?: string;
   isMakeToOrder: boolean;
+  /** The packing pairing shown when Scrap opened, if any; the server refuses
+   *  if that changed, a new fit included. */
+  pairingId?: string;
   open?: boolean;
   onClose: () => void;
 }) {
@@ -109,6 +113,7 @@ export function ScrapEntityModal({
           </ModalHeader>
           <ModalBody>
             <VStack spacing={4}>
+              <Hidden name="pairingId" value={pairingId ?? UNPAIRED} />
               <ScrapReason
                 name="scrapReasonId"
                 label={t`Scrap Reason`}
