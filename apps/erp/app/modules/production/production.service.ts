@@ -14527,7 +14527,7 @@ type CapacityReservation = {
 export async function getWorkCenterOutages(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: { workCenterIds: string[]; rangeEnd: number }
+  args: { workCenterIds: string[]; now: number; rangeEnd: number }
 ): Promise<{
   data: Map<string, CalendarWindow[]>;
   error: PostgrestError | null;
@@ -14541,11 +14541,13 @@ export async function getWorkCenterOutages(
     actualStartTime: string | null;
     actualEndTime: string | null;
     createdAt: string;
+    status: Database["public"]["Enums"]["maintenanceDispatchStatus"];
+    oeeImpact: Database["public"]["Enums"]["oeeImpact"];
   }>(() =>
     client
       .from("maintenanceDispatch")
       .select(
-        "id, workCenterId, plannedStartTime, plannedEndTime, actualStartTime, actualEndTime, createdAt"
+        "id, workCenterId, plannedStartTime, plannedEndTime, actualStartTime, actualEndTime, createdAt, status, oeeImpact"
       )
       .eq("companyId", companyId)
       .eq("takesWorkCenterOffline", true)
@@ -14576,6 +14578,7 @@ export async function getWorkCenterOutages(
       dispatches: dispatches.data,
       dispatchWorkCenters: joined.data,
       workCenterIds: args.workCenterIds,
+      now: args.now,
       rangeEnd: args.rangeEnd
     }),
     error: null

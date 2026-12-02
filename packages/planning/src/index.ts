@@ -55,6 +55,7 @@ export {
   type LadderShiftRow,
   resolveLocationWindows,
   resolveWorkCenterWindows,
+  staysDownPastPlannedEnd,
   type WorkCenterAvailabilityInput
 } from "./scheduling/machine-availability.ts";
 export { subtractDates } from "./scheduling/people-utils.ts";

@@ -32,6 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/resources
 - A process and the ability that gates it: `ensureProcessAbility` (`resources.service.ts`).
 - Every training completion, quiz or manager: `recordTrainingCompletion` (`resources.service.ts`).
 - A dispatch's status and the labor it posts: `setMaintenanceDispatchStatus` (`resources.server.ts`).
+- Every work center an offline dispatch takes down, told to re-plan: `notifyDispatchDowntimeChanged` (`resources.service.ts`).
 - Spare parts and their stock: `issueMaintenancePart` (`resources.server.ts`).
 - A location save and the re-plan it triggers: `updateLocation` (`resources.server.ts`).
 
