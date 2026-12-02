@@ -153,7 +153,7 @@ Realtime-enabled. RLS gated on `printing_*` permissions (Printing module). Clean
 - Root `x+/_layout.tsx` loads `getPrinterRoutes` + `companySettings.printing` and mounts
   the provider. Both shells read printer routes as the system: `getPrinterRoutes(serviceRole,
   companyId)` (ERP: `getCarbonServiceRole()`). `get_app_shell` no longer returns
-  `printerRoutes` (`20261202093117_app-shell-without-printers.sql`). So a label printer needs
+  `printerRoutes` (`20261202123349_app-shell-without-printers.sql`). So a label printer needs
   only View on the source document's page, which `x+/print.tsx` checks. Settings › Printing
   (`settings.printing`) only manages printers. Printer names and URLs are readable to every
   employee of the company; the API key is only a flag (`hasApiKey`). Then it mounts

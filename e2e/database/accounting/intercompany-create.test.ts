@@ -109,6 +109,30 @@ test("a user with only Intercompany Create saves a transaction and takes one jou
     targetCompanyId: target,
     status: "Unmatched"
   });
+
+  // Natural-signed: a debit to an Asset and a credit to Revenue are both +125.
+  const lines = await company.db
+    .selectFrom("journalLine")
+    .select(["accountId", "amount"])
+    .where("journalId", "=", journals[0]!.id)
+    .where("companyId", "=", company.companyId)
+    .orderBy("accountId")
+    .execute();
+  expect(
+    Object.fromEntries(lines.map((row) => [row.accountId, Number(row.amount)]))
+  ).toEqual({
+    [company.account("receivables")]: 125,
+    [company.account("sales")]: 125
+  });
+  const control = await company.db
+    .selectFrom("intercompanyEliminationLine")
+    .select(["accountId", "amount"])
+    .where("intercompanyTransactionId", "=", result.data!.id)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(control.map((row) => [row.accountId, Number(row.amount)])).toEqual([
+    [company.account("receivables"), 125]
+  ]);
 });
 
 type Override = (

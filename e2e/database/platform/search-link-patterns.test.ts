@@ -12,7 +12,12 @@ test("returns the materials a Materials viewer may open when parts rank first", 
   company
 }) => {
   const { companyId } = company;
-  // A new company gets its search index table on insert.
+  // CI's test database runs without the search-index triggers, so make the table when missing.
+  await sql`
+    SELECT create_company_search_index(${companyId})
+    WHERE to_regclass(${`public."searchIndex_${companyId}"`}) IS NULL`.execute(
+    db
+  );
   const table = sql.table(`searchIndex_${companyId}`);
   // Three parts that start with the query rank above the one material.
   await sql`

@@ -355,7 +355,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationEmployeeIds,
     locations: locations.data ?? [],
     openClockEntry: openClockEntry?.data
-      ? getOpenClockEntry(client, userId, companyId)
+      ? Promise.resolve(openClockEntry)
       : null,
     effectiveUserId,
     pinnedInUser,

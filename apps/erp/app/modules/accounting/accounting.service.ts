@@ -7137,6 +7137,31 @@ export async function createIntercompanyTransaction(
       .returning("id")
       .executeTakeFirstOrThrow();
 
+    // Journal amounts are natural-signed by account class.
+    const classes = await trx
+      .selectFrom("account")
+      .select(["id", "class"])
+      .where("id", "in", [input.debitAccountId, input.creditAccountId])
+      .where("companyGroupId", "=", input.companyGroupId)
+      .execute();
+    const classOf = (accountId: string) => {
+      const accountClass = classes.find((row) => row.id === accountId)?.class;
+      if (!accountClass) {
+        throw new Error("An intercompany account needs an account class");
+      }
+      return accountClass;
+    };
+    const debitAmount = toStoredAmount(
+      input.amount,
+      0,
+      classOf(input.debitAccountId)
+    );
+    const creditAmount = toStoredAmount(
+      0,
+      input.amount,
+      classOf(input.creditAccountId)
+    );
+
     const journalLineReference = crypto.randomUUID();
     const line = {
       journalId: journal.id,
@@ -7148,13 +7173,14 @@ export async function createIntercompanyTransaction(
     const lines = await trx
       .insertInto("journalLine")
       .values([
-        { ...line, accountId: input.debitAccountId, amount: input.amount },
-        { ...line, accountId: input.creditAccountId, amount: -input.amount }
+        { ...line, accountId: input.debitAccountId, amount: debitAmount },
+        { ...line, accountId: input.creditAccountId, amount: creditAmount }
       ])
-      .returning(["id", "amount"])
+      .returning(["id", "accountId"])
       .execute();
-    // The amount is positive, so the debit line is the one above zero.
-    const debitLine = lines.find((row) => Number(row.amount) > 0);
+    const debitLine = lines.find(
+      (row) => row.accountId === input.debitAccountId
+    );
     if (!debitLine) throw new Error("The debit journal line was not written");
 
     const transaction = await trx
@@ -7183,7 +7209,7 @@ export async function createIntercompanyTransaction(
         role: "Control",
         journalLineId: debitLine.id,
         accountId: input.debitAccountId,
-        amount: input.amount,
+        amount: debitAmount,
         createdBy: input.userId
       })
       .execute();

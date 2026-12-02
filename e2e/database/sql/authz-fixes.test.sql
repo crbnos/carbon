@@ -494,7 +494,7 @@ BEGIN
   BEGIN
     INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES (newbie, admin_type_b, company_a, false);
     RAISE EXCEPTION 'a Users editor added someone on another company''s type through the API';
-  -- The composite key (20261202093115) refuses it, for the API and the server alike.
+  -- The composite key (20261202123347) refuses it, for the API and the server alike.
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
   INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES (newbie, plain_type, company_a, false);

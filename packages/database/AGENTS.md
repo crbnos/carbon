@@ -13,7 +13,7 @@ DB types, Supabase/Kysely clients, audit config, event system types, rate limiti
   (`migration`, `tableName`, `row` as JSONB, `deletedAt`) in the same statement
   (`WITH removed AS (DELETE … RETURNING *) INSERT …`), and prints the count with `RAISE NOTICE`.
   `util` has no API access, so only a direct connection reads it. First used by
-  `20261202093116_console-operator-none-rows.sql`.
+  `20261202123348_console-operator-none-rows.sql`.
 - `scriptRun` is a deliberate exception to the table conventions above: no `companyId`, no
   composite PK, SELECT-only RLS. It is the per-database ledger of one-off scripts that
   `ci/src/migrations.ts` runs after `supabase db push` — see `scripts/one-off/README.md`.

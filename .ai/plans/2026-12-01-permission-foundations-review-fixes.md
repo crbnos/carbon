@@ -7,7 +7,7 @@
 
 | # | Decision |
 |---|---|
-| D1 | Role FK: drop the old single-column `employee_employeeTypeId_fkey` in `20261202093115`. The composite key is the only link. |
+| D1 | Role FK: drop the old single-column `employee_employeeTypeId_fkey` in `20261202123347`. The composite key is the only link. |
 | D2 | MES timesheets: the posting admits your own time on company membership. Another person's time needs Projects › Projects: Edit, the rule the ERP operation uses. The MES keeps posting as the operator. |
 | D3 | Complete and the end scan: the material issue is a side effect of Complete (cross-page rule 3). It posts as the system after the Complete gate passes. The end scan is gated on Complete, as the Complete form is. Reaching the target closes the operation under that gate; only Finish (close early) needs Edit. |
 

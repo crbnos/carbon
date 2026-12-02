@@ -27,9 +27,9 @@ is the separate `job` table from `20240909194622_jobs.sql`).
   This is how a user belongs to multiple companies (one row per company, role can differ per company).
 - **`employee`** — per-company employee record. PK `(id, companyId)`; `id` is the user's id (no FK to `user`).
   `("employeeTypeId", "companyId") → employeeType ("id", "companyId")` (RESTRICT, no update
-  cascade; `employee_employeeTypeId_fkey`, `20261202093115`), `companyId → company.id`,
+  cascade; `employee_employeeTypeId_fkey`, `20261202123347`), `companyId → company.id`,
   `active BOOLEAN DEFAULT FALSE`, `pin` (console mode). Added in `20241208004151_invites.sql`.
-  The composite key is the only link to `employeeType`: `20261202093115` replaced the old
+  The composite key is the only link to `employeeType`: `20261202123347` replaced the old
   single-column key and kept its name, so an embed hinted `employeeType!employee_employeeTypeId_fkey`
   still resolves, and an unhinted one (`employeeType(...)` from `employee`, `employee(...)` from
   `employeeType`) is not ambiguous. The key refuses every new

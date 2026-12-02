@@ -25,7 +25,7 @@ BEGIN
     RETURNING p.*
   )
   INSERT INTO util."migrationDeletedRow" ("migration", "tableName", "row")
-  SELECT '20261202093116_console-operator-none-rows', 'permission', to_jsonb(removed)
+  SELECT '20261202123348_console-operator-none-rows', 'permission', to_jsonb(removed)
   FROM removed;
   GET DIAGNOSTICS deleted = ROW_COUNT;
   RAISE NOTICE 'console-operator-none-rows: % permission row(s) deleted and kept in util."migrationDeletedRow"', deleted;
