@@ -55,6 +55,7 @@ import { datetime } from "@carbon/utils/datetime";
 import { isUniqueViolation } from "@carbon/utils/errors";
 import { getReadableIdWithRevision } from "@carbon/utils/items";
 import { pick } from "@carbon/utils/object";
+import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -5624,17 +5625,21 @@ export async function upsertMethodOperationStep(
       })
 ) {
   if ("createdBy" in methodOperationStep) {
+    const { photoCaptures, ...step } = methodOperationStep;
     return client
       .from("methodOperationStep")
-      .insert(methodOperationStep)
+      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
       .select("id")
       .single();
   }
 
+  const { photoCaptures, ...step } = methodOperationStep;
   return client
     .from("methodOperationStep")
-    .update(sanitize(methodOperationStep))
-    .eq("id", methodOperationStep.id)
+    .update(
+      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+    )
+    .eq("id", step.id)
     .select("id")
     .single();
 }
@@ -5679,6 +5684,7 @@ export async function duplicateMethodOperationStep(
       minValue: src.minValue,
       maxValue: src.maxValue,
       listValues: src.listValues,
+      photoCaptures: src.photoCaptures,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy

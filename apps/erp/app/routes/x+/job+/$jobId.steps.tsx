@@ -13,6 +13,7 @@ import { useLoaderData } from "react-router";
 import { usePanels } from "~/components/Layout";
 import {
   getJobOperationStepRecords,
+  getStepRecordFiles,
   JOB_OPERATION_STEP_RECORDS_PAGING
 } from "~/modules/production/production.service";
 import { JobOperationStepRecordsTable } from "~/modules/production/ui/Jobs";
@@ -38,6 +39,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { limit, cursor, sorts, filters } =
     getGenericQueryFilters(searchParams);
 
+  // A page that cannot be read in full is an error, never a partial page: a
+  // record shown without its photos reads as "no photos were taken".
+  const failed = async (cause: unknown) => {
+    if (cursor) {
+      logger.error("Failed to load a later page of job step records", {
+        companyId,
+        error: cause
+      });
+      return listErrorPage("stepRecords");
+    }
+    throw redirect(
+      path.to.production,
+      await flash(
+        request,
+        error(cause, "Failed to fetch job operation step records")
+      )
+    );
+  };
+
   const stepRecords = await getJobOperationStepRecords(
     client,
     jobId,
@@ -50,23 +70,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       search
     }
   );
-
-  if (stepRecords.error) {
-    if (cursor) {
-      logger.error("Failed to load a later page of job step records", {
-        companyId,
-        error: stepRecords.error
-      });
-      return listErrorPage("stepRecords");
-    }
-    throw redirect(
-      path.to.production,
-      await flash(
-        request,
-        error(stepRecords.error, "Failed to fetch job operation step records")
-      )
-    );
-  }
+  if (stepRecords.error) return failed(stepRecords.error);
 
   const page = toPage(
     stepRecords.data ?? [],
@@ -74,9 +78,27 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     JOB_OPERATION_STEP_RECORDS_PAGING
   );
 
+  // An Inspection record's photos live in their own rows: one read for the page.
+  const files = await getStepRecordFiles(
+    client,
+    page.rows
+      .filter((record) => record.type === "Inspection")
+      .map((record) => record.id),
+    companyId
+  );
+  if (files.error) return failed(files.error);
+
+  const filesByRecord = Map.groupBy(
+    files.data ?? [],
+    (file) => file.stepRecordId
+  );
+
   return {
     count: stepRecords.count ?? 0,
-    stepRecords: page.rows,
+    stepRecords: page.rows.map((record) => ({
+      ...record,
+      files: filesByRecord.get(record.id) ?? []
+    })),
     nextCursor: page.nextCursor
   };
 }

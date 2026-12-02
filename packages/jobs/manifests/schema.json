@@ -2552,7 +2552,8 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures"
       ]
     },
     {
@@ -2743,7 +2744,8 @@
         "hiddenComponentNodeIds",
         "usedInStepId",
         "isSubAssembly",
-        "orientation"
+        "orientation",
+        "photoCaptures"
       ]
     },
     {
@@ -4151,6 +4153,25 @@
         "updatedBy",
         "id",
         "index"
+      ]
+    },
+    {
+      "name": "jobOperationStepRecordFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "stepRecordId",
+        "photoCaptureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -6101,7 +6122,8 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures"
       ]
     },
     {
@@ -6202,7 +6224,8 @@
         "description",
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures"
       ]
     },
     {
@@ -8011,7 +8034,8 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures"
       ]
     },
     {

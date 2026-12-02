@@ -2570,6 +2570,12 @@ msgstr "Una firma es opcional para aprobar"
 msgid "A signature is required to approve"
 msgstr "Se requiere una firma para aprobar"
 
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "Un paso puede tener como máximo {MAX_PHOTO_CAPTURES} fotos"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "Un paso puede tener hasta {MAX_PHOTO_CAPTURES} fotos."
+
 msgid "A step needs a name."
 msgstr "Un paso necesita un nombre."
 
@@ -3491,6 +3497,9 @@ msgstr "Agregar solicitud de pago"
 msgid "Add Permissions"
 msgstr "Agregar Permisos"
 
+msgid "Add photo"
+msgstr "Agregar foto"
+
 msgid "Add Predecessor"
 msgstr "Agregar predecesor"
 
@@ -3517,6 +3526,9 @@ msgstr "Agregar tarifa"
 
 msgid "Add Receipt"
 msgstr "Agregar Recepción"
+
+msgid "Add reference image"
+msgstr "Agregar imagen de referencia"
 
 msgid "Add request"
 msgstr "Agregar solicitud"
@@ -11945,6 +11957,12 @@ msgstr "Cada período se factura el último día, después de que se usen las un
 msgid "Each period is one month, for the month rate."
 msgstr "Cada período es un mes, para la tarifa mensual."
 
+msgid "Each photo needs a different id"
+msgstr "Cada foto necesita un ID distinto"
+
+msgid "Each photo needs a different label"
+msgstr "Cada foto necesita una etiqueta distinta"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "Cada unidad física obtiene su propia entidad rastreada y número único — una entidad, una unidad."
 
@@ -12816,6 +12834,9 @@ msgstr "Inscribir"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "Ingrese un número de lote antes de establecer la fecha de caducidad"
+
+msgid "Enter a label"
+msgstr "Introduzca una etiqueta"
 
 msgid "Enter a quantity"
 msgstr "Introduzca una cantidad"
@@ -16167,9 +16188,6 @@ msgstr "Inspección fallida"
 msgid "Inspection Failed"
 msgstr "Inspección Fallida"
 
-msgid "Inspection file"
-msgstr "Archivo de inspección"
-
 msgid "Inspection In Progress"
 msgstr "Inspección En Curso"
 
@@ -17113,6 +17131,9 @@ msgstr "Seguir editando"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "Mantener fijación de precios existente, solo agregar artículos nuevos"
+
+msgid "Keep full resolution"
+msgstr "Mantener resolución completa"
 
 msgid "Keep Job"
 msgstr "Conservar orden de trabajo"
@@ -21738,6 +21759,9 @@ msgstr "Off — manejado fuera de la sincronización"
 msgid "Off — released revisions stay editable"
 msgstr "Desactivado — las revisiones lanzadas permanecen editables"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "Desactivado: las fotos se reducen a 3000 px para subirlas más rápido."
+
 msgid "Officer"
 msgstr "Oficial"
 
@@ -22169,6 +22193,10 @@ msgstr "Fecha de Apertura"
 msgid "Open Dispatches"
 msgstr "Órdenes de mantenimiento abiertas"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Abrir archivo: {0}"
+
 msgid "Open in Carbon"
 msgstr "Abrir en Carbon"
 
@@ -22249,6 +22277,10 @@ msgstr "Cuentas por pagar abiertas por proveedor y antigüedad"
 
 msgid "Open Person"
 msgstr "Persona abierta"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Abrir foto: {0}"
 
 msgid "Open Project"
 msgstr "Proyecto Abierto"
@@ -22466,6 +22498,9 @@ msgstr "Operadores"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Los operadores pueden usar estaciones de trabajo compartidas con autenticación PIN."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "Los operarios deben tomar cada foto obligatoria antes de poder registrar el paso."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Los operarios ven una advertencia sobre las piezas con número de serie o lote de producción sin emitir, y aun así pueden completar."
@@ -23386,8 +23421,14 @@ msgstr "Teléfono"
 msgid "Phone Number"
 msgstr "Número de Teléfono"
 
+msgid "Photo {number} label"
+msgstr "Etiqueta de la foto {number}"
+
 msgid "Photo uploaded successfully"
 msgstr "Foto cargada exitosamente"
+
+msgid "Photos"
+msgstr "Fotos"
 
 msgid "Physical printers available for assignment."
 msgstr "Impresoras físicas disponibles para asignación."
@@ -26090,6 +26131,12 @@ msgstr "Quitar ruta"
 
 msgid "Remove PDF"
 msgstr "Quitar PDF"
+
+msgid "Remove photo {number}"
+msgstr "Quitar foto {number}"
+
+msgid "Remove reference image"
+msgstr "Quitar imagen de referencia"
 
 msgid "Remove row"
 msgstr "Quitar fila"
@@ -35612,6 +35659,9 @@ msgstr "Ver Recepción"
 msgid "View Receivables"
 msgstr "Ver Cuentas por Cobrar"
 
+msgid "View reference image"
+msgstr "Ver imagen de referencia"
+
 msgid "View replacement purchase order"
 msgstr "Ver orden de compra de reemplazo"
 
@@ -36530,6 +36580,9 @@ msgstr "con {0} contingencia"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "Con {week} y sin {month} ni {day}, el año es el año al que pertenece la semana: el 1 de enero de 2027 está en la semana 53 de 2026."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "Si no hay fotos definidas, el operario puede adjuntar una foto opcional."
 
 msgid "With Previous"
 msgstr "Con la anterior"

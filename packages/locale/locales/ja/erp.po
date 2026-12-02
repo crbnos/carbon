@@ -2570,6 +2570,12 @@ msgstr "承認に署名はオプションです"
 msgid "A signature is required to approve"
 msgstr "承認には署名が必要です"
 
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "1つのステップに登録できる写真は最大{MAX_PHOTO_CAPTURES}枚です"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "1つのステップに追加できる写真は最大{MAX_PHOTO_CAPTURES}枚です。"
+
 msgid "A step needs a name."
 msgstr "ステップには名前が必要です。"
 
@@ -3491,6 +3497,9 @@ msgstr "支払依頼を追加"
 msgid "Add Permissions"
 msgstr "権限を追加"
 
+msgid "Add photo"
+msgstr "写真を追加"
+
 msgid "Add Predecessor"
 msgstr "前任品目を追加"
 
@@ -3517,6 +3526,9 @@ msgstr "率を追加"
 
 msgid "Add Receipt"
 msgstr "領収書を追加"
+
+msgid "Add reference image"
+msgstr "参照画像を追加"
 
 msgid "Add request"
 msgstr "依頼を追加"
@@ -11945,6 +11957,12 @@ msgstr "各期間は最後の日に請求され、個が使用された後です
 msgid "Each period is one month, for the month rate."
 msgstr "各期間は1ヶ月で、月額レートが適用されます。"
 
+msgid "Each photo needs a different id"
+msgstr "各写真には異なるIDが必要です"
+
+msgid "Each photo needs a different label"
+msgstr "各写真には異なるラベルが必要です"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "各物理的な個が独自の追跡対象と一意番号を取得します。1 追跡対象 = 1 個。"
 
@@ -12816,6 +12834,9 @@ msgstr "登録"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "有効期限を設定する前にバッチ番号を入力してください"
+
+msgid "Enter a label"
+msgstr "ラベルを入力"
 
 msgid "Enter a quantity"
 msgstr "数量を入力"
@@ -16167,9 +16188,6 @@ msgstr "検査不合格"
 msgid "Inspection Failed"
 msgstr "検査不合格"
 
-msgid "Inspection file"
-msgstr "検査ファイル"
-
 msgid "Inspection In Progress"
 msgstr "検査中"
 
@@ -17113,6 +17131,9 @@ msgstr "編集を続ける"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "既存の価格設定を保持し、新しい品目のみを追加"
+
+msgid "Keep full resolution"
+msgstr "元の解像度を維持"
 
 msgid "Keep Job"
 msgstr "製造指図を保持"
@@ -21738,6 +21759,9 @@ msgstr "オフ — 同期外で処理"
 msgid "Off — released revisions stay editable"
 msgstr "オフ - リリースされたリビジョンは編集可能なままです"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "オフ：アップロードを速くするため、写真は3000 pxに縮小されます。"
+
 msgid "Officer"
 msgstr "役員"
 
@@ -22169,6 +22193,10 @@ msgstr "開始日"
 msgid "Open Dispatches"
 msgstr "オープン保全指示"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "ファイルを開く: {0}"
+
 msgid "Open in Carbon"
 msgstr "Carbonで開く"
 
@@ -22249,6 +22277,10 @@ msgstr "仕入先・日数別オープン買掛金"
 
 msgid "Open Person"
 msgstr "個人を開く"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "写真を開く：{0}"
 
 msgid "Open Project"
 msgstr "オープンプロジェクト"
@@ -22466,6 +22498,9 @@ msgstr "作業者"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "作業者は PIN 認証で共有ワークステーションを使用できます。"
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "作業者はステップを記録する前に、必須の写真をすべて撮影する必要があります。"
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "作業者には、払出されていないシリアル品およびバッチ品についての警告が表示されますが、完了することはできます。"
@@ -23386,8 +23421,14 @@ msgstr "電話"
 msgid "Phone Number"
 msgstr "電話番号"
 
+msgid "Photo {number} label"
+msgstr "写真{number}のラベル"
+
 msgid "Photo uploaded successfully"
 msgstr "写真が正常にアップロードされました"
+
+msgid "Photos"
+msgstr "写真"
 
 msgid "Physical printers available for assignment."
 msgstr "割り当て可能な物理プリンター。"
@@ -26090,6 +26131,12 @@ msgstr "パスを除去"
 
 msgid "Remove PDF"
 msgstr "PDFを除去"
+
+msgid "Remove photo {number}"
+msgstr "写真{number}を除去"
+
+msgid "Remove reference image"
+msgstr "参照画像を除去"
 
 msgid "Remove row"
 msgstr "行を除去"
@@ -35150,7 +35197,7 @@ msgstr "部品表を使用"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr "{0} の計算原価を使用"
+msgstr "{0}の計算原価を使用"
 
 msgid "Use the record's value"
 msgstr "レコードの値を使用"
@@ -35611,6 +35658,9 @@ msgstr "領収書を表示"
 
 msgid "View Receivables"
 msgstr "売掛金を表示"
+
+msgid "View reference image"
+msgstr "参照画像を表示"
 
 msgid "View replacement purchase order"
 msgstr "交換発注書を表示"
@@ -36530,6 +36580,9 @@ msgstr "{0}の予備費付き"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "{week} を使い、{month} や {day} を使わない場合、年はその週が属する年になります。2027年1月1日は2026年の第53週に含まれます。"
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "写真が指定されていない場合、作業者は任意の写真を1枚添付できます。"
 
 msgid "With Previous"
 msgstr "前工程と同時"
