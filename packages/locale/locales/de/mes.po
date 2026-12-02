@@ -48,8 +48,8 @@ msgstr "(Inaktiv)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - Satz {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · Satz {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {# Foto} other {# Fotos}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Hinter dem Ziel um # Tag} other {Hinter dem Ziel um # Tage}}"
 
+msgid "{done} of {total}"
+msgstr "{done} von {total}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} fehlgeschlagen"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} und {moreParts} weitere"
 
-msgid "{number} of {total} · {label}"
-msgstr "{number} von {total} · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} von {denominator}"
 
@@ -258,9 +258,6 @@ msgstr "{quantity} in diesem Arbeitsgang verbraucht"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} Fertigungsaufträge"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "{requiredDone} von {requiredTotal} Pflichtfotos"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} verschrottet"
@@ -736,6 +733,9 @@ msgstr "Datei auswählen"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Wählen Sie, wie Carbon Sie erreicht."
+
+msgid "Choose Pass or Fail"
+msgstr "Bestanden oder Nicht bestanden auswählen"
 
 msgid "Choose the operation to open for this unit"
 msgstr "Wählen Sie den Arbeitsgang, der für diese Einheit geöffnet werden soll"
@@ -2442,9 +2442,6 @@ msgstr "Bestanden"
 msgid "Passed inspection"
 msgstr "Prüfung bestanden"
 
-msgid "Passed Inspection"
-msgstr "Prüfung bestanden"
-
 msgid "Passkey name"
 msgstr "Passkey-Name"
 
@@ -2484,6 +2481,9 @@ msgstr "Telefon"
 
 msgid "Photo"
 msgstr "Foto"
+
+msgid "Photo (optional)"
+msgstr "Foto (optional)"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Foto {tileNumber}: {tileLabel}, {tileState}"
@@ -2603,9 +2603,6 @@ msgstr "Zurück"
 
 msgid "Preventive"
 msgstr "Vorbeugend"
-
-msgid "Previous"
-msgstr "Zurück"
 
 msgid "Previous step"
 msgstr "Vorheriger Schritt"
@@ -3498,6 +3495,9 @@ msgstr "Foto aufnehmen"
 
 msgid "taken"
 msgstr "aufgenommen"
+
+msgid "Taken"
+msgstr "Aufgenommen"
 
 msgid "Takes the work center offline"
 msgstr "Nimmt den Arbeitsplatz offline"

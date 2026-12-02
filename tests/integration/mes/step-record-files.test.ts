@@ -89,16 +89,22 @@ async function inspectionStep(client: Client, company: Company) {
   /**
    * Records the step as the MES does. The photos are uploaded first unless
    * told otherwise; `filesSent: false` is a page from before step files.
+   * `result: null` sends no Pass/Fail, as an operator who never chose one.
    */
   const record = async (
     files: ReturnType<typeof file>[],
-    { uploaded = true, index = 0, filesSent = true } = {}
+    {
+      uploaded = true,
+      index = 0,
+      filesSent = true,
+      result = "true" as "true" | "false" | null
+    } = {}
   ) => {
     if (uploaded) await upload(files.map((f) => f.path));
     const body = new FormData();
     body.set("jobOperationStepId", stepId);
     body.set("index", String(index));
-    body.set("booleanValue", "true");
+    if (result !== null) body.set("booleanValue", result);
     if (filesSent) body.set("filesSent", "true");
     files.forEach((f, i) => {
       for (const [key, value] of Object.entries(f)) {
@@ -160,6 +166,19 @@ test("an Inspection record missing a required photo is refused and writes nothin
   const step = await inspectionStep(client, company);
   const answer = await step.record([step.file("front", "a")]);
   expect(await toast(answer)).toBe("Take a photo for: Side");
+  expect(await step.rows()).toEqual({ records: [], files: [] });
+});
+
+test("an Inspection record with no Pass or Fail is refused and writes nothing", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  const answer = await step.record(
+    [step.file("front", "a"), step.file("side", "b")],
+    { result: null }
+  );
+  expect(await toast(answer)).toBe("Choose Pass or Fail");
   expect(await step.rows()).toEqual({ records: [], files: [] });
 });
 

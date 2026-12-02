@@ -3527,8 +3527,8 @@ msgstr "Dodaj Stawkę"
 msgid "Add Receipt"
 msgstr "Dodaj Paragon"
 
-msgid "Add reference image"
-msgstr "Dodaj obraz referencyjny"
+msgid "Add reference image: {label}"
+msgstr "Dodaj obraz referencyjny: {label}"
 
 msgid "Add request"
 msgstr "Dodaj wniosek"
@@ -16349,7 +16349,7 @@ msgid "Into {0}"
 msgstr "Do {0}"
 
 msgid "Introduction"
-msgstr ""
+msgstr "Wprowadzenie"
 
 msgid "inv"
 msgstr "inv"
@@ -17793,7 +17793,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "Linia {line}: konto {accountNumber} jest już na linii {firstLine}. Każde konto powinno być na osobnej linii."
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "Pozycja {lineNumber}"
 
 msgid "line {position}"
 msgstr "pozycja {position}"
@@ -23427,6 +23427,9 @@ msgstr "Telefon"
 msgid "Phone Number"
 msgstr "Numer telefonu"
 
+msgid "Photo {number}"
+msgstr "Zdjęcie {number}"
+
 msgid "Photo {number} label"
 msgstr "Etykieta zdjęcia {number}"
 
@@ -25754,6 +25757,9 @@ msgstr "Odniesienie"
 msgid "Reference image"
 msgstr "Obraz referencyjny"
 
+msgid "Reference image: {label}"
+msgstr "Obraz referencyjny: {label}"
+
 msgid "Refresh"
 msgstr "Odśwież"
 
@@ -26141,8 +26147,8 @@ msgstr "Usuń PDF"
 msgid "Remove photo {number}"
 msgstr "Usuń z listy zdjęcie {number}"
 
-msgid "Remove reference image"
-msgstr "Usuń z listy obraz referencyjny"
+msgid "Remove reference"
+msgstr "Usuń z listy referencję"
 
 msgid "Remove row"
 msgstr "Usuń z listy wiersz"
@@ -35665,9 +35671,6 @@ msgstr "Wyświetl Paragon"
 msgid "View Receivables"
 msgstr "Wyświetl należności"
 
-msgid "View reference image"
-msgstr "Wyświetl obraz referencyjny"
-
 msgid "View replacement purchase order"
 msgstr "Wyświetl zamówienie zakupu zastępcze"
 
@@ -36132,6 +36135,9 @@ msgstr "Co to zadanie oznacza"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Co ta wpis czasu reprezentuje — Robocizna (czas operatora), Maszyna (czas obróbki), czy Przezbrojenie (czas przezbrojenia); każda kumuluje się pod inną stawką."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "Co sfotografować, np. widok z góry"
 
 msgid "What to set up"
 msgstr "Co skonfigurować"
