@@ -25,6 +25,9 @@ import {
 } from "./ramp-sync-bill-stage";
 import { recordRampFamilyError } from "./ramp-sync-observability";
 import {
+  finishedRampBillPayment,
+  loadRampBillPaymentPageState,
+  type RampBillPaymentDependencies,
   type RampCardPaymentAccount,
   rampBillPaymentRoute,
   syncRampBillPayment,
@@ -635,6 +638,20 @@ export async function syncRampBillPayments(
   let reconfirmed = 0;
   const unconfigured = new Set<"bank" | "card">();
   const requestWarnings: FailItem[] = [];
+  const baseDeps: Omit<RampBillPaymentDependencies, "getMappedInvoiceId"> = {
+    companyId: ctx.companyId,
+    baseCurrency: ctx.baseCurrency,
+    statementBankAccountId: metadata.statementBankAccountId ?? null,
+    card,
+    db: ctx.db,
+    client: ctx.client,
+    normalizeAmount: (value: unknown, currencyCode: string, label: string) =>
+      normalizeVerifiedMinorAmount(ctx, value, currencyCode, label),
+    getExchangeRate: (currencyCode: string) =>
+      getRampExchangeRate(ctx, currencyCode),
+    invoiceDeepLinkUrl,
+    purchaseOrderDeepLinkUrl
+  };
 
   try {
     for await (const page of ramp.listBills({
@@ -645,10 +662,24 @@ export async function syncRampBillPayments(
       const bills = (page as RampBill[]).filter((bill) =>
         isRampEntityInScope(entityId, bill.entity_id)
       );
-      const requests = await findBillPaymentRequests(
-        ctx,
-        bills.filter((bill) => bill.status === BILL_PAID_STATUS)
+      const paid = bills.filter(
+        (bill) => bill.status === BILL_PAID_STATUS && bill.payment
       );
+      const [requests, pageState] = await Promise.all([
+        findBillPaymentRequests(ctx, paid),
+        loadRampBillPaymentPageState(ctx.db, ctx.companyId, {
+          billIds: paid.map((bill) => bill.id),
+          paymentIds: paid.flatMap((bill) =>
+            bill.payment?.id ? [bill.payment.id] : []
+          )
+        })
+      ]);
+      // The page's bills were all looked up above, so a miss means unmapped.
+      const deps: RampBillPaymentDependencies = {
+        ...baseDeps,
+        getMappedInvoiceId: async (billRemoteId) =>
+          pageState.invoiceIds.get(billRemoteId) ?? null
+      };
       for (const bill of bills) {
         if (rampBillPaymentRoute(bill.payment?.payment_method) === "card") {
           for (const id of bill.payment?.details?.transaction_ids ?? []) {
@@ -670,30 +701,25 @@ export async function syncRampBillPayments(
           continue;
         }
 
-        const deps = {
-          companyId: ctx.companyId,
-          baseCurrency: ctx.baseCurrency,
-          statementBankAccountId: metadata.statementBankAccountId ?? null,
-          card,
-          db: ctx.db,
-          client: ctx.client,
-          getMappedInvoiceId: (billRemoteId: string) =>
-            ctx.mapping.getEntityId("ramp", billRemoteId, "bill"),
-          normalizeAmount: (
-            value: unknown,
-            currencyCode: string,
-            label: string
-          ) => normalizeVerifiedMinorAmount(ctx, value, currencyCode, label),
-          getExchangeRate: (currencyCode: string) =>
-            getRampExchangeRate(ctx, currencyCode),
-          invoiceDeepLinkUrl,
-          purchaseOrderDeepLinkUrl
-        };
         // A bill made from a payment request pays that request; bills
         // pushed before requests existed keep their invoice mapping.
         const request = bill.remote_id
           ? requests.get(bill.remote_id)
           : undefined;
+        // Already in Carbon: confirm again without staging or posting.
+        const finished = finishedRampBillPayment(deps, {
+          paymentRampId: payment.id,
+          postedPaymentId: payment.id
+            ? pageState.postedPaymentIds.get(payment.id)
+            : undefined,
+          invoiceId: pageState.invoiceIds.get(bill.id),
+          request
+        });
+        if (finished) {
+          successful.push(finished);
+          reconfirmed += 1;
+          continue;
+        }
         const outcome = request
           ? await syncRampRequestPayment(deps, bill, payment, request)
           : await syncRampBillPayment(deps, bill, payment);

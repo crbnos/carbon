@@ -655,6 +655,130 @@ export async function syncRampRequestPayment(
   }
 }
 
+/** What a page of Ramp bill payments already has in Carbon. */
+export type RampBillPaymentPageState = {
+  /** Ramp payment id → its Carbon payment, when that payment is Posted. */
+  postedPaymentIds: Map<string, string>;
+  /** Ramp bill id → the Carbon invoice the bill synced to. */
+  invoiceIds: Map<string, string>;
+};
+
+/**
+ * Reads a page's mappings and posted payments in two queries, so a payment
+ * that already synced costs no transaction. A page is at most Ramp's page
+ * size, so both id lists are bounded.
+ */
+export async function loadRampBillPaymentPageState(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  page: { billIds: string[]; paymentIds: string[] }
+): Promise<RampBillPaymentPageState> {
+  const billIds = [...new Set(page.billIds)];
+  const paymentIds = [...new Set(page.paymentIds)];
+  const state: RampBillPaymentPageState = {
+    postedPaymentIds: new Map(),
+    invoiceIds: new Map()
+  };
+  if (billIds.length === 0 && paymentIds.length === 0) return state;
+
+  const mappings = await db
+    .selectFrom("externalIntegrationMapping")
+    .select(["entityType", "entityId", "externalId"])
+    .where("integration", "=", "ramp")
+    .where("companyId", "=", companyId)
+    .where((eb) =>
+      eb.or([
+        ...(paymentIds.length
+          ? [
+              eb.and([
+                eb("entityType", "=", "payment"),
+                eb("externalId", "in", paymentIds)
+              ])
+            ]
+          : []),
+        ...(billIds.length
+          ? [
+              eb.and([
+                eb("entityType", "=", "bill"),
+                eb("externalId", "in", billIds)
+              ])
+            ]
+          : [])
+      ])
+    )
+    .execute();
+
+  const paymentRowByRampId = new Map<string, string>();
+  for (const mapping of mappings) {
+    if (!mapping.externalId) continue;
+    if (mapping.entityType === "bill") {
+      state.invoiceIds.set(mapping.externalId, mapping.entityId);
+    } else {
+      paymentRowByRampId.set(
+        mapping.externalId,
+        mapping.entityId.split(":")[0]!
+      );
+    }
+  }
+  if (paymentRowByRampId.size === 0) return state;
+
+  const posted = await db
+    .selectFrom("payment")
+    .select("id")
+    .where("id", "in", [...new Set(paymentRowByRampId.values())])
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Posted")
+    .execute();
+  const postedIds = new Set(posted.map((row) => row.id));
+  for (const [rampId, paymentRowId] of paymentRowByRampId) {
+    if (postedIds.has(paymentRowId)) {
+      state.postedPaymentIds.set(rampId, paymentRowId);
+    }
+  }
+  return state;
+}
+
+/**
+ * The confirm item for a Ramp bill payment Carbon has already finished, or
+ * null when it still has work to do. A plain bill payment is finished once it
+ * is Posted. A request's payment is finished only once the request is Paid by
+ * it: posting comes before `settlePaymentRequest`, so a run that stopped
+ * between the two must run again.
+ */
+export function finishedRampBillPayment(
+  deps: Pick<
+    RampBillPaymentDependencies,
+    "invoiceDeepLinkUrl" | "purchaseOrderDeepLinkUrl"
+  >,
+  args: {
+    paymentRampId: string | null | undefined;
+    postedPaymentId: string | undefined;
+    invoiceId: string | undefined;
+    request: PaymentRequestRow | undefined;
+  }
+): SyncItem | null {
+  const { paymentRampId, postedPaymentId, request } = args;
+  if (!paymentRampId || !postedPaymentId) return null;
+  if (request) {
+    if (request.status !== "Paid" || request.paymentId !== postedPaymentId) {
+      return null;
+    }
+    return {
+      id: paymentRampId,
+      referenceId: postedPaymentId,
+      deepLinkUrl: request.purchaseInvoiceId
+        ? deps.invoiceDeepLinkUrl(request.purchaseInvoiceId)
+        : deps.purchaseOrderDeepLinkUrl(request.purchaseOrderId!)
+    };
+  }
+  if (!args.invoiceId) return null;
+  return {
+    id: paymentRampId,
+    referenceId: postedPaymentId,
+    deepLinkUrl: deps.invoiceDeepLinkUrl(args.invoiceId)
+  };
+}
+
 /** Sync one Ramp bill payment through the resumable payment stager. */
 export async function syncRampBillPayment(
   deps: RampBillPaymentDependencies,
