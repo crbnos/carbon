@@ -17808,7 +17808,6 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "行 {line}：账户 {accountNumber} 已在行 {firstLine} 上。请将每个账户放在单独的一行。"
 
 msgid "Line {lineNumber}"
-msgstr "第 {lineNumber} 行"
 msgstr "行 {lineNumber}"
 
 msgid "line {position}"

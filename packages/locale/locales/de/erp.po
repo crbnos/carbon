@@ -16364,7 +16364,6 @@ msgid "Into {0}"
 msgstr "In {0}"
 
 msgid "Introduction"
-msgstr "Einführung"
 msgstr "Einleitung"
 
 msgid "inv"
