@@ -72,6 +72,8 @@ const builtApps = {
       // addresses are all this machine's takes it (`allowsBypassSignIn`).
       CARBON_TEST_SIGN_IN: "1",
       BOT_PROTECTION: "none",
+      // Set: the apps are these images, not the checkout's build (serve.ts).
+      CARBON_TEST_IMAGES: process.env.CARBON_TEST_IMAGES ?? "",
       // No mail leaves a run, whatever the checkout's env files can send with.
       RESEND_API_KEY: "",
       SMTP_HOST: "",

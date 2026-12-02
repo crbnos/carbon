@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/registry.ts",
+    "./app-image": "./src/app-image.ts",
     "./areas": "./src/areas.ts",
     "./helpers": "./src/helpers.ts",
     "./results-table": "./src/results-table.ts"

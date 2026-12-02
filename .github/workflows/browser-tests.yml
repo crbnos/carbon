@@ -14,11 +14,24 @@ name: "E2E: browser"
 # write: one reacts and says it started, the other posts the summary the tests
 # wrote (data, never run).
 #
+# No run builds the apps. Each tests the images `Build images` made for its
+# commit (vars.IMAGE_REGISTRY, `carbon/erp` and `carbon/mes`, tagged with the
+# commit), which are what a deployment runs. Every commit on main has them; a
+# pull request's commit has them once Build images was run on its branch. A
+# run for a commit with no images stops at once and says so.
+#
+# Every commit on main is tested when its images are built; no pull request
+# is, unless someone asks.
+#
 # A pull request that changes this workflow runs it too, to prove it. A comment
 # runs the workflow as it is on main.
 on:
   issue_comment:
     types: [created]
+  workflow_run:
+    workflows: ["Build images"]
+    types: [completed]
+    branches: [main]
   pull_request:
     branches: [main]
     paths:
@@ -27,6 +40,10 @@ on:
     inputs:
       folders:
         description: "Folders of e2e/ui to run, space-separated; empty runs them all"
+        required: false
+        default: ""
+      sha:
+        description: "The commit to test (its images must be built); empty is the branch's newest"
         required: false
         default: ""
 
@@ -40,7 +57,8 @@ jobs:
   start:
     name: Start
     if: >-
-      github.event_name != 'issue_comment' || (
+      (github.event_name != 'issue_comment' && github.event_name != 'workflow_run') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (
         github.event.issue.pull_request &&
         (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) &&
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
@@ -63,6 +81,9 @@ jobs:
       # the environment, never inside the script.
       COMMENT: ${{ github.event.comment.body }}
       INPUT_FOLDERS: ${{ inputs.folders }}
+      INPUT_SHA: ${{ inputs.sha }}
+      # Where Build images puts each commit's images.
+      IMAGES: ${{ vars.IMAGE_REGISTRY }}/carbon
     steps:
       - name: Choose the commit and the folders
         id: target
@@ -80,9 +101,15 @@ jobs:
               folders=""
               since="origin/${{ github.base_ref }}"
               ;;
+            workflow_run)
+              pr=""
+              sha="${{ github.event.workflow_run.head_sha }}"
+              folders=""
+              since=""
+              ;;
             *)
               pr=""
-              sha="$GITHUB_SHA"
+              sha="${INPUT_SHA:-$GITHUB_SHA}"
               folders="$INPUT_FOLDERS"
               since=""
               ;;
@@ -101,6 +128,40 @@ jobs:
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
           echo "since=$since" >> "$GITHUB_OUTPUT"
+
+      # Before anything starts: a commit with no images has nothing to test.
+      - name: Find the commit's images
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          PR: ${{ steps.target.outputs.pr }}
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::\"$SHA\" is not a full commit" >&2
+            exit 1
+          fi
+          missing=""
+          for app in erp mes; do
+            docker buildx imagetools inspect "$IMAGES/$app:$SHA" > /dev/null 2>&1 || missing="$missing $app"
+          done
+          [ -z "$missing" ] && exit 0
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          build_url="$GITHUB_SERVER_URL/$GH_REPO/actions/workflows/build-images.yml"
+          echo "::error::No image of$missing for $SHA. Run Build images on its branch, then run this again." >&2
+          gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
+            -f state=failure -f context="E2E: browser" \
+            -f description="No images for this commit" -f target_url="$run_url" > /dev/null
+          if [ -n "$PR" ]; then
+            body=$(printf '<!-- browser-tests -->\n### ⚪ Browser tests did not run\nThere are no images for %s yet. Run [Build images](%s) on this branch, then comment `/e2e` again.\n' \
+              "${SHA:0:10}" "$build_url")
+            id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+              --jq '.[] | select(.body | startswith("<!-- browser-tests -->")) | .id' | tail -1)
+            if [ -n "$id" ]; then
+              gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+            else
+              gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
+            fi
+          fi
+          exit 1
 
       - name: React to the comment
         if: github.event_name == 'issue_comment'
@@ -150,6 +211,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
+      # The apps under test: this commit's images, `{app}` being erp or mes.
+      CARBON_TEST_IMAGES: ${{ vars.IMAGE_REGISTRY }}/carbon/{app}:${{ needs.start.outputs.sha }}
       FOLDERS: ${{ needs.start.outputs.folders }}
       # The tests this change reaches, by the files it changed since the
       # base's branch; empty runs every test.
@@ -183,36 +246,24 @@ jobs:
             echo "CARBON_EDITION=enterprise"
           } > .env
 
-      # Turborepo's cache and the tests' timings (the slowest start first),
-      # kept for the next run. A run writes them in the scope of what it ran
-      # on; they hold builds and durations, nothing a later job runs as code
-      # it did not build itself.
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            .turbo/cache
-            e2e/ui/.e2e/timings.json
-          key: browser-tests-${{ github.sha }}-${{ github.run_id }}
-          restore-keys: browser-tests-
-
-      # None of the three waits for another: the stack is mostly pulling and
-      # migrating, the build mostly compiling.
+      # None of the three waits for another.
       - parallel:
           # Every service the apps use, migrated, with the demo company and
-          # the test user seeded. No dev server: the tests start the built apps.
-          # The committed database types are not written again under the
-          # build (the database tests check they match the migrations).
+          # the test user seeded. No dev server: the tests start the apps'
+          # images. The committed database types are not written again (the
+          # database tests check they match the migrations).
           - name: Start the stack
             run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
-          # Both apps at once, beside the stack and the browser.
-          - name: Build the apps
-            run: pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
+          - name: Pull the apps' images
+            run: |
+              docker pull --quiet "${CARBON_TEST_IMAGES/\{app\}/erp}"
+              docker pull --quiet "${CARBON_TEST_IMAGES/\{app\}/mes}"
           - name: Install the browser
             working-directory: e2e/ui
             run: pnpm exec e2e-web install chromium --with-deps
 
-      # The apps are built: the script's build answers from the cache. A failed
-      # test fails the step; the summary is written either way.
+      # `e2e run` itself, not the `ui` script, which builds the checkout first.
+      # A failed test fails the step; the summary is written either way.
       - name: Run the tests
         id: run
         # No retry: a test that fails once has failed, and a second try of one
@@ -221,16 +272,9 @@ jobs:
         env:
           # Where the result's table links a failed line.
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
-        run: pnpm --filter @carbon/e2e ui $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
-
-      # One shard's: the build is the same in all four.
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        with:
-          path: |
-            .turbo/cache
-            e2e/ui/.e2e/timings.json
-          key: browser-tests-${{ github.sha }}-${{ github.run_id }}
+          E2E_TELEMETRY_DISABLED: "1"
+        working-directory: e2e/ui
+        run: pnpm exec e2e run $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
       - name: Keep the summary and the traces
         if: ${{ !cancelled() }}

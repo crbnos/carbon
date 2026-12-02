@@ -5,17 +5,50 @@
 // What a run starts: the built ERP and the built MES, each as its own server,
 // as they are deployed. e2e starts one command and waits for one address, the
 // ERP's, so the MES is up before the ERP starts.
+//
+// The build is the checkout's (`apps/<app>/build`), or, when CARBON_TEST_IMAGES
+// names them, the images a deployment runs: `registry/carbon/{app}:<commit>`.
+// An image runs on this machine's network, which only Linux gives a container,
+// so that is for CI.
 
 import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { parseEnv } from "node:util";
+import { imageOf, imageRun } from "@carbon/testing/app-image";
 
 const root = resolve(import.meta.dirname, "../..");
 const running: ChildProcess[] = [];
 
-/** Starts `apps/<app>/build` at `url`; when one app stops, so does the run. */
-function start(app: "erp" | "mes", url: string) {
-  const server = spawn(
+const images = process.env.CARBON_TEST_IMAGES;
+
+/** The checkout's env files, as the dev servers read them. */
+function envFiles() {
+  const read = (file: string) =>
+    existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {};
+  return { ...read(`${root}/.env`), ...read(`${root}/.env.local`) };
+}
+
+/** Starts the image of `app` at `url`, with what its build is started with. */
+function startImage(app: "erp" | "mes", url: string, images: string) {
+  const { port } = new URL(url);
+  const { args, env } = imageRun({
+    image: imageOf(images, app),
+    name: `carbon-test-${app}-${port}`,
+    files: envFiles(),
+    run: { ...process.env, PORT: port, VERCEL_URL: url }
+  });
+  // Docker hands the container its signals, so stopping this stops it.
+  return spawn("docker", args, {
+    env: { ...process.env, ...env },
+    stdio: "inherit"
+  });
+}
+
+/** Starts `apps/<app>/build` at `url`. */
+function startBuild(app: "erp" | "mes", url: string) {
+  return spawn(
     process.execPath,
     [
       // The checkout's env files, as the dev servers read them.
@@ -30,6 +63,11 @@ function start(app: "erp" | "mes", url: string) {
       stdio: "inherit"
     }
   );
+}
+
+/** Starts `app` at `url`; when one app stops, so does the run. */
+function start(app: "erp" | "mes", url: string) {
+  const server = images ? startImage(app, url, images) : startBuild(app, url);
   server.on("exit", (code) => {
     stop();
     process.exitCode = code ?? 1;
