@@ -1,4 +1,5 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.20
+# 1.20 is the first frontend with COPY --parents outside labs.
 # Shared build for React Router SSR apps. Build: docker build --build-arg APP=erp -t carbon/erp .
 ARG APP
 # SOURCEMAPS=1 keeps node_modules sourcemaps for a debuggable image. Nothing
@@ -93,7 +94,9 @@ function keep(fromDir, name) {
   if (id.startsWith("..") || kept.has(id)) return;
   kept.add(id);
   const own = require(path.join(link, "package.json"));
-  const deps = { ...own.dependencies, ...own.optionalDependencies };
+  // Peers too: pnpm links them beside the package, and a required one is
+  // loaded like any dependency.
+  const deps = { ...own.dependencies, ...own.optionalDependencies, ...own.peerDependencies };
   for (const dep of Object.keys(deps)) keep(path.join(store, id, "node_modules"), dep);
 }
 
@@ -104,6 +107,23 @@ for (const entry of fs.readdirSync(store)) {
   if (entry === "node_modules" || entry.startsWith(".") || kept.has(entry)) continue;
   fs.rmSync(path.join(store, entry), { recursive: true, force: true });
 }
+
+// A kept package whose link now points at a deleted entry would fail at
+// migrate or seed time; fail the build instead.
+const dangling = [];
+for (const id of kept) {
+  const dir = path.join(store, id, "node_modules");
+  for (const name of fs.readdirSync(dir)) {
+    const names = name.startsWith("@")
+      ? fs.readdirSync(path.join(dir, name)).map((child) => `${name}/${child}`)
+      : [name];
+    for (const linked of names) {
+      const link = path.join(dir, linked);
+      if (fs.lstatSync(link).isSymbolicLink() && !fs.existsSync(link)) dangling.push(`${id} -> ${linked}`);
+    }
+  }
+}
+if (dangling.length > 0) throw new Error(`pruned a kept package's dependency:\n${dangling.join("\n")}`);
 console.log(`kept ${kept.size} store packages`);
 EOF
 RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \
@@ -170,7 +190,8 @@ COPY --from=prod-deps /repo/packages ./packages
 COPY --from=prod-deps /repo/apps/${APP} ./apps/${APP}
 # The server bundle inlines every other workspace package, so only the two
 # that run from source ship: @carbon/serve (`pnpm start`) and @carbon/database
-# (the wait-for-migrations init container).
+# (the wait-for-migrations init container, which loads pg from there; plain
+# node cannot load its TypeScript modules, so no other source is needed).
 COPY packages/serve ./packages/serve
 COPY packages/database ./packages/database
 COPY apps/${APP} ./apps/${APP}
