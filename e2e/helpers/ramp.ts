@@ -67,6 +67,8 @@ export function rampApi() {
   const requests: RampRequest[] = [];
   const api = {
     bills: [] as RampBill[],
+    /** Draft bills, as Carbon created them (`POST /bills/drafts`) or a test put them. */
+    drafts: [] as { id: string; remote_id?: string }[],
     transactions: [] as RampTransaction[],
     /** Purchase orders by id, as Ramp returns them. */
     purchaseOrders: new Map<string, unknown>(),
@@ -90,9 +92,27 @@ export function rampApi() {
       const purchaseOrder = api.purchaseOrders.get(
         url.pathname.split("/").at(-1)!
       );
+      const remoteId = url.searchParams.get("remote_id");
       switch (url.pathname) {
         case "/developer/v1/bills":
-          return Response.json({ data: api.bills });
+          return Response.json({
+            data: remoteId
+              ? api.bills.filter((bill) => bill.remote_id === remoteId)
+              : api.bills
+          });
+        case "/developer/v1/bills/drafts": {
+          if ((init?.method ?? "GET") === "POST") {
+            const draft = {
+              ...(JSON.parse(String(init?.body)) as { remote_id?: string }),
+              id: `draft-${api.drafts.length + 1}`
+            };
+            api.drafts.push(draft);
+            return Response.json(draft);
+          }
+          return Response.json({
+            data: api.drafts.filter((draft) => draft.remote_id === remoteId)
+          });
+        }
         case "/developer/v1/transactions":
           return Response.json({ data: api.transactions });
         case "/developer/v1/accounting/syncs":

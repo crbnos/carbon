@@ -2351,6 +2351,9 @@ msgstr "A readable Supplier ID appears on lists, forms and dropdowns."
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "A readiness check fails. <0>Go to Readiness</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "A Ready request goes to Ramp as its own bill."
+
 msgid "A receipt is created"
 msgstr "A receipt is created"
 
@@ -3488,6 +3491,9 @@ msgstr "Add path"
 msgid "Add Payment"
 msgstr "Add Payment"
 
+msgid "Add payment request"
+msgstr "Add payment request"
+
 msgid "Add Permissions"
 msgstr "Add Permissions"
 
@@ -3523,6 +3529,9 @@ msgstr "Add Receipt"
 
 msgid "Add reference image"
 msgstr "Add reference image"
+
+msgid "Add request"
+msgstr "Add request"
 
 msgid "Add Requirement"
 msgstr "Add Requirement"
@@ -6709,6 +6718,9 @@ msgstr "Cancel Purchase Order"
 msgid "Cancel purchase order {target}"
 msgstr "Cancel purchase order {target}"
 
+msgid "Cancel request"
+msgstr "Cancel request"
+
 msgid "Cancel Request"
 msgstr "Cancel Request"
 
@@ -7409,6 +7421,9 @@ msgstr "Choose the item first"
 
 msgid "Choose the new parent"
 msgstr "Choose the new parent"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "Choose the posted payment that paid this request."
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
@@ -11083,11 +11098,17 @@ msgstr "Deposit for"
 msgid "Deposit for {document} (its invoices only)"
 msgstr "Deposit for {document} (its invoices only)"
 
+msgid "Deposit requests"
+msgstr "Deposit requests"
+
 msgid "Deposit:"
 msgstr "Deposit:"
 
 msgid "Deposits"
 msgstr "Deposits"
+
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "Deposits to pay the supplier before an invoice exists."
 
 msgid "Depot"
 msgstr "Depot"
@@ -12345,6 +12366,10 @@ msgstr "Edit Reason"
 
 msgid "Edit Receipt"
 msgstr "Edit Receipt"
+
+#. placeholder {0}: request.requestNumber
+msgid "Edit request {0}"
+msgstr "Edit request {0}"
 
 msgid "Edit Revision"
 msgstr "Edit Revision"
@@ -18560,8 +18585,18 @@ msgstr "Mark Light Mode"
 msgid "Mark not done"
 msgstr "Mark not done"
 
+msgid "Mark paid"
+msgstr "Mark paid"
+
 msgid "Mark Partial"
 msgstr "Mark Partial"
+
+msgid "Mark Ready"
+msgstr "Mark Ready"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "Mark request {0} paid"
 
 msgid "Mark reviewed"
 msgstr "Mark reviewed"
@@ -19262,6 +19297,9 @@ msgstr "Move {itemName} up"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "Move {itemName} up in {listLabel}"
+
+msgid "Move back to Planned"
+msgstr "Move back to Planned"
 
 msgid "Move batch"
 msgstr "Move batch"
@@ -20236,6 +20274,9 @@ msgstr "No authority"
 msgid "No authorization code was returned"
 msgstr "No authorization code was returned"
 
+msgid "No automatic request: this invoice already has {requestCount} payment requests."
+msgstr "No automatic request: this invoice already has {requestCount} payment requests."
+
 msgid "No available filters"
 msgstr "No available filters"
 
@@ -20910,6 +20951,9 @@ msgstr "No posted journals in this period for this account"
 
 msgid "No posted opening balance"
 msgstr "No posted opening balance"
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "No posted payment to link yet. Post the payment to the supplier on this document first."
 
 msgid "No posted reimbursement lines"
 msgstr "No posted reimbursement lines"
@@ -22128,6 +22172,9 @@ msgstr "Open AR"
 msgid "Open Audit Log"
 msgstr "Open Audit Log"
 
+msgid "Open balance"
+msgstr "Open balance"
+
 msgid "Open batch"
 msgstr "Open batch"
 
@@ -22833,6 +22880,9 @@ msgstr "Page"
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "Page {pdfViewPage} of {documentPageCount}"
 
+msgid "Paid"
+msgstr "Paid"
+
 msgid "Paid Amount:"
 msgstr "Paid Amount:"
 
@@ -23004,6 +23054,9 @@ msgstr "Parts"
 msgid "Parts & items"
 msgstr "Parts & items"
 
+msgid "Parts of the open balance to pay by a date."
+msgstr "Parts of the open balance to pay by a date."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Parts run one after another — e.g. a saw or laser table."
 
@@ -23138,6 +23191,12 @@ msgstr "Payment ID"
 
 msgid "Payment Rate"
 msgstr "Payment Rate"
+
+msgid "Payment requests"
+msgstr "Payment requests"
+
+msgid "Payment Requests"
+msgstr "Payment Requests"
 
 msgid "Payment Rows"
 msgstr "Payment Rows"
@@ -23654,6 +23713,9 @@ msgstr "Planned value"
 
 msgid "Planned value (BCWS)"
 msgstr "Planned value (BCWS)"
+
+msgid "Planned: expected, not yet due"
+msgstr "Planned: expected, not yet due"
 
 msgid "Planning"
 msgstr "Planning"
@@ -25282,6 +25344,12 @@ msgstr "Ready to Finish"
 msgid "ready to keep or revert"
 msgstr "ready to keep or revert"
 
+msgid "Ready: due to pay"
+msgstr "Ready: due to pay"
+
+msgid "Ready: due, send to Ramp"
+msgstr "Ready: due, send to Ramp"
+
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 
@@ -25915,6 +25983,12 @@ msgstr "Remaining"
 msgid "Remaining after split stays on the original row."
 msgstr "Remaining after split stays on the original row."
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 
@@ -26396,6 +26470,12 @@ msgstr "Request {0}"
 msgid "Request a new invite"
 msgstr "Request a new invite"
 
+msgid "Request actions"
+msgstr "Request actions"
+
+msgid "Request added"
+msgstr "Request added"
+
 msgid "Request Approval"
 msgstr "Request Approval"
 
@@ -26405,8 +26485,14 @@ msgstr "Request date"
 msgid "Request Force Delete"
 msgstr "Request Force Delete"
 
+msgid "Request marked paid"
+msgstr "Request marked paid"
+
 msgid "Request Quote"
 msgstr "Request Quote"
+
+msgid "Request updated"
+msgstr "Request updated"
 
 msgid "Requested"
 msgstr "Requested"
@@ -29397,6 +29483,9 @@ msgstr "Showing in {parentCurrency}"
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Showing the first {limit} rows. Search or filter to see the rest."
 
+msgid "Showing the first {PAGE}. Narrow the filter to see more."
+msgstr "Showing the first {PAGE}. Narrow the filter to see more."
+
 msgid "Showing the first 500 lines"
 msgstr "Showing the first 500 lines"
 
@@ -30048,6 +30137,9 @@ msgstr "Still owed"
 
 msgid "Still Owed"
 msgstr "Still Owed"
+
+msgid "Still to request"
+msgstr "Still to request"
 
 msgid "Stock"
 msgstr "Stock"
@@ -33794,6 +33886,9 @@ msgstr "To Location"
 msgid "To next week"
 msgstr "To next week"
 
+msgid "To pay"
+msgstr "To pay"
+
 msgid "To pick"
 msgstr "To pick"
 
@@ -34712,6 +34807,9 @@ msgstr "Unmapped values"
 msgid "Unmatched"
 msgstr "Unmatched"
 
+msgid "Unpaid order total"
+msgstr "Unpaid order total"
+
 msgid "Unpick"
 msgstr "Unpick"
 
@@ -34800,6 +34898,10 @@ msgstr "UoM"
 #. placeholder {0}: formatQuantity(quantityOnHand)
 msgid "Up to {0} {unitOfMeasure}"
 msgstr "Up to {0} {unitOfMeasure}"
+
+#. placeholder {0}: formatter.format(allowance)
+msgid "Up to {0} can still be requested."
+msgstr "Up to {0} can still be requested."
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
