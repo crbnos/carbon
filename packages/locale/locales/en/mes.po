@@ -48,8 +48,8 @@ msgstr "(Inactive)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - Set {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · Set {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {# photo} other {# photos}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 
+msgid "{done} of {total}"
+msgstr "{done} of {total}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} failed"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} and {moreParts} more"
 
-msgid "{number} of {total} · {label}"
-msgstr "{number} of {total} · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} of {denominator}"
 
@@ -258,9 +258,6 @@ msgstr "{quantity} used in this operation"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} jobs"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "{requiredDone} of {requiredTotal} required photos"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} scrapped"
@@ -736,6 +733,9 @@ msgstr "Choose file"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Choose how Carbon reaches you."
+
+msgid "Choose Pass or Fail"
+msgstr "Choose Pass or Fail"
 
 msgid "Choose the operation to open for this unit"
 msgstr "Choose the operation to open for this unit"
@@ -2442,9 +2442,6 @@ msgstr "Passed"
 msgid "Passed inspection"
 msgstr "Passed inspection"
 
-msgid "Passed Inspection"
-msgstr "Passed Inspection"
-
 msgid "Passkey name"
 msgstr "Passkey name"
 
@@ -2484,6 +2481,9 @@ msgstr "Phone"
 
 msgid "Photo"
 msgstr "Photo"
+
+msgid "Photo (optional)"
+msgstr "Photo (optional)"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Photo {tileNumber}: {tileLabel}, {tileState}"
@@ -2603,9 +2603,6 @@ msgstr "Prev"
 
 msgid "Preventive"
 msgstr "Preventive"
-
-msgid "Previous"
-msgstr "Previous"
 
 msgid "Previous step"
 msgstr "Previous step"
@@ -3498,6 +3495,9 @@ msgstr "Take photo"
 
 msgid "taken"
 msgstr "taken"
+
+msgid "Taken"
+msgstr "Taken"
 
 msgid "Takes the work center offline"
 msgstr "Takes the work center offline"

@@ -48,8 +48,8 @@ msgstr "(Pasif)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - Ayarla {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · Set {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {# fotoğraf} other {# fotoğraf}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Hedeften # gün geride} other {Hedeften # gün geride}}"
 
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} başarısız"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ve {moreParts} daha"
 
-msgid "{number} of {total} · {label}"
-msgstr "{number} / {total} · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} içinde {numerator}"
 
@@ -258,9 +258,6 @@ msgstr "Bu operasyonda {quantity} kullanıldı"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} iş emirleri"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "{requiredDone} / {requiredTotal} zorunlu fotoğraf"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} hurda"
@@ -736,6 +733,9 @@ msgstr "Dosya seç"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon'un sizi nasıl ulaştığını seçin."
+
+msgid "Choose Pass or Fail"
+msgstr "Uygun veya Uygun değil seçin"
 
 msgid "Choose the operation to open for this unit"
 msgstr "Bu birim için açılacak operasyonu seçin"
@@ -2442,9 +2442,6 @@ msgstr "Geçti"
 msgid "Passed inspection"
 msgstr "Muayeneden geçti"
 
-msgid "Passed Inspection"
-msgstr "Muayenede Geçti"
-
 msgid "Passkey name"
 msgstr "Geçiş anahtarı adı"
 
@@ -2484,6 +2481,9 @@ msgstr "Telefon"
 
 msgid "Photo"
 msgstr "Fotoğraf"
+
+msgid "Photo (optional)"
+msgstr "Fotoğraf (isteğe bağlı)"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Fotoğraf {tileNumber}: {tileLabel}, {tileState}"
@@ -2603,9 +2603,6 @@ msgstr "Önceki"
 
 msgid "Preventive"
 msgstr "Önleyici"
-
-msgid "Previous"
-msgstr "Önceki"
 
 msgid "Previous step"
 msgstr "Önceki adım"
@@ -3498,6 +3495,9 @@ msgstr "Fotoğraf çek"
 
 msgid "taken"
 msgstr "çekildi"
+
+msgid "Taken"
+msgstr "Çekildi"
 
 msgid "Takes the work center offline"
 msgstr "İş merkezini çevrimdışı alır"

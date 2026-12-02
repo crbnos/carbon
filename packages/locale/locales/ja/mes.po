@@ -48,8 +48,8 @@ msgstr "(無効)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - セット {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · セット {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {#枚の写真} other {#枚の写真}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {目標より#日遅れ}}"
 
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} 件不合格"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ほか {moreParts} 件"
 
-msgid "{number} of {total} · {label}"
-msgstr "{number} / {total} · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} / {denominator}"
 
@@ -258,9 +258,6 @@ msgstr "この工程で使用 {quantity}"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0}件の製造指図"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "必須写真 {requiredDone} / {requiredTotal}"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} 件廃棄"
@@ -736,6 +733,9 @@ msgstr "ファイルを選択"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon があなたに連絡する方法を選択します。"
+
+msgid "Choose Pass or Fail"
+msgstr "合格または不合格を選択"
 
 msgid "Choose the operation to open for this unit"
 msgstr "このユニットを開く工程を選択してください"
@@ -2442,9 +2442,6 @@ msgstr "合格"
 msgid "Passed inspection"
 msgstr "検査合格"
 
-msgid "Passed Inspection"
-msgstr "検査合格"
-
 msgid "Passkey name"
 msgstr "パスキー名"
 
@@ -2484,6 +2481,9 @@ msgstr "電話"
 
 msgid "Photo"
 msgstr "写真"
+
+msgid "Photo (optional)"
+msgstr "写真（任意）"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "写真 {tileNumber}: {tileLabel}、{tileState}"
@@ -2603,9 +2603,6 @@ msgstr "前へ"
 
 msgid "Preventive"
 msgstr "予防保全"
-
-msgid "Previous"
-msgstr "前へ"
 
 msgid "Previous step"
 msgstr "前のステップ"
@@ -3497,6 +3494,9 @@ msgid "Take photo"
 msgstr "写真を撮影"
 
 msgid "taken"
+msgstr "撮影済み"
+
+msgid "Taken"
 msgstr "撮影済み"
 
 msgid "Takes the work center offline"

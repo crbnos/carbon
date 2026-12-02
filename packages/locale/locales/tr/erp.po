@@ -3527,8 +3527,8 @@ msgstr "Oran Ekle"
 msgid "Add Receipt"
 msgstr "Makbuz Ekle"
 
-msgid "Add reference image"
-msgstr "Referans görsel ekle"
+msgid "Add reference image: {label}"
+msgstr "Referans görsel ekle: {label}"
 
 msgid "Add request"
 msgstr "Talep ekle"
@@ -16349,7 +16349,7 @@ msgid "Into {0}"
 msgstr "{0} içine"
 
 msgid "Introduction"
-msgstr ""
+msgstr "Giriş"
 
 msgid "inv"
 msgstr "stok"
@@ -17793,7 +17793,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "Satır {line}: hesap {accountNumber} zaten satır {firstLine}'de var. Her hesabı bir satıra koyun."
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "Satır {lineNumber}"
 
 msgid "line {position}"
 msgstr "satır {position}"
@@ -23427,6 +23427,9 @@ msgstr "Telefon"
 msgid "Phone Number"
 msgstr "Telefon Numarası"
 
+msgid "Photo {number}"
+msgstr "Fotoğraf {number}"
+
 msgid "Photo {number} label"
 msgstr "Fotoğraf {number} etiketi"
 
@@ -25754,6 +25757,9 @@ msgstr "Referans"
 msgid "Reference image"
 msgstr "Referans görseli"
 
+msgid "Reference image: {label}"
+msgstr "Referans görsel: {label}"
+
 msgid "Refresh"
 msgstr "Yenile"
 
@@ -26141,8 +26147,8 @@ msgstr "PDF'yi Kaldır"
 msgid "Remove photo {number}"
 msgstr "Fotoğraf {number} kaldır"
 
-msgid "Remove reference image"
-msgstr "Referans görseli kaldır"
+msgid "Remove reference"
+msgstr "Referansı kaldır"
 
 msgid "Remove row"
 msgstr "Satırı kaldır"
@@ -35665,9 +35671,6 @@ msgstr "Makbuzu Görüntüle"
 msgid "View Receivables"
 msgstr "Alacakları Görüntüle"
 
-msgid "View reference image"
-msgstr "Referans görseli görüntüle"
-
 msgid "View replacement purchase order"
 msgstr "Yedek Satın Alma Siparişini Görüntüle"
 
@@ -36132,6 +36135,9 @@ msgstr "Bu görev ne anlama geliyor"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Bu zaman girişinin neyi temsil ettiği — İşçilik (operatör zamanı), Makine (işleme süresi), veya Hazırlık (değişim zamanı); her biri farklı bir oran altında toplanır."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "Neyin fotoğrafı çekilecek, ör. Üstten görünüm"
 
 msgid "What to set up"
 msgstr "Kurulacak şey"

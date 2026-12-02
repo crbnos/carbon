@@ -3527,8 +3527,8 @@ msgstr "Satz hinzufügen"
 msgid "Add Receipt"
 msgstr "Beleg hinzufügen"
 
-msgid "Add reference image"
-msgstr "Referenzbild hinzufügen"
+msgid "Add reference image: {label}"
+msgstr "Referenzbild hinzufügen: {label}"
 
 msgid "Add request"
 msgstr "Anforderung hinzufügen"
@@ -16349,7 +16349,7 @@ msgid "Into {0}"
 msgstr "In {0}"
 
 msgid "Introduction"
-msgstr ""
+msgstr "Einleitung"
 
 msgid "inv"
 msgstr "Inv"
@@ -17793,7 +17793,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "Position {line}: Konto {accountNumber} ist bereits auf Position {firstLine}. Platzieren Sie jedes Konto auf einer Position."
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "Position {lineNumber}"
 
 msgid "line {position}"
 msgstr "Position {position}"
@@ -23427,6 +23427,9 @@ msgstr "Telefon"
 msgid "Phone Number"
 msgstr "Telefonnummer"
 
+msgid "Photo {number}"
+msgstr "Foto {number}"
+
 msgid "Photo {number} label"
 msgstr "Bezeichnung von Foto {number}"
 
@@ -25754,6 +25757,9 @@ msgstr "Referenz"
 msgid "Reference image"
 msgstr "Referenzbild"
 
+msgid "Reference image: {label}"
+msgstr "Referenzbild: {label}"
+
 msgid "Refresh"
 msgstr "Aktualisieren"
 
@@ -26141,8 +26147,8 @@ msgstr "PDF entfernen"
 msgid "Remove photo {number}"
 msgstr "Foto {number} entfernen"
 
-msgid "Remove reference image"
-msgstr "Referenzbild entfernen"
+msgid "Remove reference"
+msgstr "Referenz entfernen"
 
 msgid "Remove row"
 msgstr "Zeile entfernen"
@@ -35665,9 +35671,6 @@ msgstr "Beleg anzeigen"
 msgid "View Receivables"
 msgstr "Forderungen anzeigen"
 
-msgid "View reference image"
-msgstr "Referenzbild anzeigen"
-
 msgid "View replacement purchase order"
 msgstr "Ersatz-Bestellung anzeigen"
 
@@ -36132,6 +36135,9 @@ msgstr "Was diese Aufgabe bedeutet"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Wofür dieser Zeiteintrag zählt – Personal (Werkerzeit), Maschine (Bearbeitungszeit) oder Rüsten (Umrüstzeit); jede wird unter einer anderen Rate zusammengefasst."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "Was fotografiert werden soll, z. B. Draufsicht"
 
 msgid "What to set up"
 msgstr "Was einzurichten ist"
