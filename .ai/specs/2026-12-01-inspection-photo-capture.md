@@ -6,7 +6,7 @@
 
 ## TLDR
 
-An engineer adds a numbered list of named photos to an Inspection step, for example "Aligned with Weld", "Clocked 90° to right" and "Top View". Each photo is required or optional and can have a reference image that shows the correct shot. A step setting decides if the MES keeps the full-resolution photo or makes it smaller before the upload. In the MES, the operator works through the photos one at a time, with the reference image next to the photo. **Take photo** opens the device camera and **Choose file** opens the file picker. Record stays disabled until every required photo has a file, and the server refuses the record for the same reason. Each photo is a row in a new child table of `jobOperationStepRecord`. That table is the only place an Inspection photo lives, and later work can use it for other inspection files. The ERP job views show every photo with its label. The work ships in 2 PRs. Research: `.ai/research/inspection-photo-capture.md`. Source requests: slide 1 of the customer deck "01 Carbon Integration Requirements" and the customer's "C-OP4 Inspection Images" slide.
+An engineer adds a numbered list of named photos to an Inspection step, for example "Aligned with Weld", "Clocked 90° to right" and "Top View". Each photo is required or optional and can have a reference image that shows the correct shot. A step setting decides if the MES keeps the full-resolution photo or makes it smaller before the upload. In the MES, the operator works through the photos one at a time, with the reference image next to the photo. **Take photo** opens the device camera and **Choose file** opens the file picker. Record stays disabled until every required photo has a file, and the server refuses the record for the same reason. Each photo is a row in a new child table of `jobOperationStepRecord`. That table is the only place an Inspection photo lives, and later work can use it for other inspection files. The ERP job views show every photo with its label. The work ships in 2 PRs. Research: `.ai/research/inspection-photo-capture.md`. Source: a customer request for named inspection photos.
 
 ## Overview diagram
 
@@ -34,7 +34,7 @@ sequenceDiagram
 2. An Inspection step accepts one optional file in `jobOperationStepRecord.value`. Nothing forces the operator to take a photo.
 3. A step cannot ask for photos from more than one angle, and it cannot show the operator what each photo must look like.
 
-The customer's "C-OP4 Inspection Images" slide asks for 6 numbered views in a fixed order:
+A typical request asks for 6 numbered views in a fixed order:
 
 1. Aligned with Weld
 2. Clocked 90° to right
@@ -43,7 +43,7 @@ The customer's "C-OP4 Inspection Images" slide asks for 6 numbered views in a fi
 5. Top View
 6. Down View
 
-Each view has a reference photo that shows the correct shot. A flow station can need 8 views. The customer keeps the photos for first article (FA) and traceability.
+Each view has a reference photo that shows the correct shot. Some parts need 8 views. The photos are kept for first article (FA) and traceability.
 
 ## Proposed Solution
 
@@ -108,7 +108,7 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | Photo capture id | A `nanoid` string in the JSON item, made by the ERP editor | A step file points at a photo capture through it. The id stays the same through every copy. |
 | Where photos live | A new child table `jobOperationStepRecordFile` | User decision. Later work can store torque curves, CSV files and other data points here. Follows ION's `FileAttachment`. |
 | One place for photos | Move existing Inspection photos from `value` into step files in the migration. Write `value = null` on Inspection records. Readers read step files only. | Two places for one photo means every reader handles two shapes. The quality PDF and the customer portal do not read an Inspection `value` today. |
-| Older tablet pages | If an Inspection request has no `files` and has a `value`, the server treats `value` as one file with no photo capture | A tablet with an old page still records a step with no photo captures. A step with a required photo refuses, as it must. |
+| Older tablet pages | If an Inspection request has no `files` and has a `value`, the server treats `value` as one file with no photo capture. The record window sends `filesSent`; a request without it and with no photo keeps the record's photos | A tablet with an old page still records a step with no photo captures, and its Update does not delete a photo it cannot show. A step with a required photo refuses, as it must. |
 | Label on the step file | A `label` column, copied from the photo capture when the operator records the step | The history keeps the label the operator saw. The ERP views and a later export do not need to read the step's JSON. |
 | Re-recording a step | Keep unchanged step files, delete removed ones, insert new ones | Keeps who took each photo and when. That is the audit trail FA needs. |
 | Count rule or named photos | Named photos, each with a required flag | User decision. Research: no product uses a count rule. A count cannot say which angle is missing. |
@@ -120,11 +120,11 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | Batch view | Upload each photo once, then copy it into each other job's folder with the storage `copy` call | User decision. 8 views for 10 jobs is 8 uploads from the phone, not 80. Each job owns its own object, so an undo on one job deletes only that job's copy. |
 | Inspection step with no photo captures | One optional photo | User decision (rule 5). Keeps today's behavior for every existing step. |
 | ERP scope | Show all photos in 3 views. Batch export goes to a later spec. | User decision. |
-| Reference image | An optional `referenceImagePath` on each photo capture, uploaded in the ERP | User decision. The C-OP4 slide and slide 1 ("target image on the left") both show an example shot for each view. The path sits in the JSON item, so every copy path carries it. |
+| Reference image | An optional `referenceImagePath` on each photo capture, uploaded in the ERP | User decision. The request shows an example shot ("target image on the left") for each view. The path sits in the JSON item, so every copy path carries it. |
 | Reference image upload path | `{companyId}/parts/{nanoid}.{ext}`, HEIC converted to JPEG | The step slide upload in `BillOfProcess.tsx` uses this path and this conversion. |
 | Reference image path check | None beyond the zod shape | Each company has its own bucket. The `storage()` wrapper in `@carbon/files` refuses a path under another company. Carbon never deletes a reference image, so a wrong path cannot remove a file. |
 | MES layout | A guided photo sequence, one photo capture at a time | User decision. It fits a phone screen and a list of 8 views. A numbered strip lets the operator go back to any view. |
-| Photo captures for each step | At most 10 | Keeps the numbered strip on one row of a tablet. The C-OP4 slide has 6 views and a flow station needs 8. Only the zod schema holds the limit. |
+| Photo captures for each step | At most 10 | Keeps the numbered strip on one row of a tablet. The six-view example has 6 views and some parts need 8. Only the zod schema holds the limit. |
 | Photo resolution | A **Keep full resolution** switch on the step, off by default. Off: the MES resizes to 3000 px on the long edge, JPEG quality 85. | User decision. A phone photo is 3 MB to 12 MB, and 8 views are close to 100 MB for each unit on shop Wi-Fi. 3000 px is about 0.5 MB to 1.5 MB. An engineer turns the switch on when FA needs full detail. |
 | Resize code | `downscalePhoto` in `@carbon/files/media` decodes with the browser's `createImageBitmap(file, { imageOrientation: "from-image" })`, then scales and encodes on a canvas. `fitWithin` computes the size and has a unit test. | The jSquash decoder ignores the EXIF orientation, so a portrait phone photo was stored sideways (self-review). The browser decoder also needs far less memory than a 50-megapixel WebAssembly buffer. |
 | Native camera | `<input type="file" accept="image/*" capture="environment">` behind **Take photo** | Follows ION, MasterControl Mx and Tulip. No new dependency. |
@@ -134,7 +134,7 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | Storage deletes | Only the nightly `cleanup` job deletes photo objects (`findUnusedInspectionPhotos`) | A delete in the request was one attempt with no retry. The job reads current state, so it is safe to run again, and the browser needs no cleanup code. |
 | One write path | `writeStepRecords` serves the single record and the batch record | One transaction locks the steps, reads the stored objects once, checks every record, then writes records and step files. |
 | Realtime | No broadcast on the new table | The record route writes the step files in the same transaction as the record and sets `updatedAt` on the record. The existing `jobOperationStepRecord` broadcast refreshes the MES. |
-| Cross-company restore | Add `jobOperationStepRecordFile.path` to `STORAGE_PATH_COLUMNS` | The restore then rewrites the photo paths to the new company. |
+| Cross-company restore | Match `jobOperationStepRecordFile.path` by table in `company-backup.transforms.ts`, and rewrite each `referenceImagePath` in `photoCaptures` | `STORAGE_PATH_COLUMNS` is keyed by column name, so a `path` entry would rewrite the `path` of every table. |
 | Copy path proof | A database test in `e2e/database/production/` | A text search proves that a word exists, not that a copy works. Precedent: `e2e/database/production/job-get-method-guard.test.ts`. |
 | MCP and AI tool inputs | Not in this change | Not requested. The 10 `defineServiceFn` step operations keep their inputs. A later change can add `photoCaptures`. |
 | Delivery | 2 PRs. PR 1: everything except the batch photo screen. PR 2: the batch photo screen. | Each PR is easier to review. PR 1 is complete on its own: the batch route refuses a missing required photo, and the batch window sends the operator to the job. |
@@ -280,18 +280,19 @@ erDiagram
   4. No two ids are the same.
 - `parsePhotoCaptures(value)`: returns `{ items, keepFullResolution }` from the stored JSON. Bad items are dropped.
 - `hasRequiredPhoto(value)`.
-- `checkStepFiles({ stepType, photoCaptures, files, legacyValue, pathPrefix })`: the pure required-photo decision. It returns the files to store, with `label` and `sortOrder`, or a refusal message.
+- `checkStepFiles({ stepType, photoCaptures, files, stored, held, pathPrefix })`: the pure required-photo decision. `stored` maps each submitted path to its content type, read with `findStoredContentTypes`. `held` is what the record already stores: a file it holds for the same view skips the folder and storage checks, so a migrated photo in an older folder, or one that is not an image, does not block a re-record. It returns the files to store, with `label` and `sortOrder`, or a refusal message.
+- `submittedStepFiles(files, legacyValue)`: if the request has no files, it turns an older client's `value` into one file with no photo capture.
 
 ### Image resize (`@carbon/files`)
 
-- Add `maxDimension?: number` to `ImageShapeOptions` in `packages/files/src/media/image-pipeline.ts`. If the long edge is larger, `shapeImage` resizes the image so the long edge equals it. If not, it returns the image as it is.
-- Add `downscalePhoto(file: File, maxDimension: number): Promise<File>` to `@carbon/files/media`. It decodes, shapes and encodes as JPEG. If decoding fails, it returns the original file.
+- Add `fitWithin(width, height, maxDimension)` and `downscalePhoto(file: File, maxDimension: number): Promise<File>` to `packages/files/src/media/image.ts` (`@carbon/files/media`). `ImageShapeOptions` does not change.
+- `downscalePhoto` decodes with `createImageBitmap(file, { imageOrientation: "from-image" })`, scales on a canvas and encodes JPEG at quality 85. It returns the original file if decoding fails or it runs outside a browser. A JPEG that already fits keeps its bytes.
 
 ### ERP validation and upserts
 
-- `apps/erp/app/modules/shared/shared.models.ts` adds `photoCapturesInput`, which parses the JSON string from the form with `photoCapturesSchema`.
-- Add `photoCaptures: photoCapturesInput` to `operationStepValidator`, `procedureStepValidator` and `assemblyInstructionStepValidator`.
-- If `type` is not `Inspection`, the validator sets `photoCaptures` to null.
+- `apps/erp/app/modules/shared/shared.models.ts` adds `stepPhotoCapturesInput`, which parses the JSON string from the form with `photoCapturesSchema`.
+- Add `photoCaptures: stepPhotoCapturesInput` to `operationStepValidator`, `procedureStepValidator` and the `assemblyInstructionStepFields` that `assemblyInstructionStepValidator` uses.
+- The validators do not null `photoCaptures`. Each step save calls `photoCapturesColumn(type, photoCaptures)` (`@carbon/utils/photo-captures`): it writes null if `type` is not `Inspection`, and writes nothing if the request sent no list.
 - The step upserts write the parsed object: `upsertProcedureStep`, `upsertMethodOperationStep`, `upsertQuoteOperationStep`, `upsertJobOperationStep`, `upsertAssemblyInstructionStep` and `newAssemblyStepColumns`.
 
 ### Copy paths that need `photoCaptures` by name
@@ -325,10 +326,11 @@ A database test makes an item method with an Inspection step that has photo capt
 - `apps/mes/app/services/models.ts`: add `files` to `stepRecordValidator`. Each item has `path` and an optional `photoCaptureId`.
 - `writeStepRecords` (`operations.service.ts`) is the one write path. `insertAttributeRecord` and `insertBatchStepRecords` call it. In one Kysely transaction it does these steps:
   1. Read the steps with `type`, `operationId` and `photoCaptures`, under a share lock.
-  2. Read the stored objects for every submitted path in one query (`findStoredContentTypes`). An older client's `value` counts as one submitted path.
-  3. Call `checkStepFiles` for each record. If one refuses, write nothing and return the refusal.
-  4. Upsert the records. For an Inspection step, write `value = null`. Set `updatedAt` and `updatedBy`.
-  5. For each record, delete the current-view step files that the new list does not hold, insert the new ones, and update `sortOrder` on the kept ones.
+  2. Lock the records it writes again (`FOR UPDATE`) and read the files they hold. A request without `filesSent` and with no photo (an older page) keeps those files.
+  3. Read the stored objects for every submitted path in one query (`findStoredContentTypes`). An older client's `value` counts as one submitted path.
+  4. Call `checkStepFiles` for each record. If one refuses, write nothing and return the refusal.
+  5. Upsert the records. For an Inspection step, write `value = null`. Set `updatedAt` and `updatedBy`.
+  6. For each record of an Inspection step, delete the current-view step files that the new list does not hold, insert the new ones, and update `sortOrder` on the kept ones.
 - `recordStep` (`step-record.server.ts`) deletes nothing from storage. A replaced photo's object is left for the nightly cleanup.
 
 ### MES delete
@@ -352,16 +354,17 @@ A database test makes an item method with an Inspection step that has photo capt
 
 ### MES loads
 
-- `getJobOperationProcedure` and `getJobAttributesByOperationId` select `jobOperationStepRecord(*, jobOperationStepRecordFile(*))`. `photoCaptures` comes with `*`.
+- `getJobOperationProcedure` and `getJobAttributesByOperationId` select `jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder))`. `photoCaptures` comes with `*`.
 - `getBatchWorkInstructions`: add `photoCaptures` to its explicit column list.
 
 ### ERP reads
 
-- `getJobOperationStepRecords`, the Bill of Process step select, `fetchJobStepRecords` and `fetchActivityStepRecords` add `jobOperationStepRecordFile(*)`.
+- The job **Steps** page reads the photos of its page of records with `getStepRecordFiles`, a separate query paged by `fetchAllByIds`. `fetchJobStepRecords` reads them in a second query that runs beside the records query, and `fetchActivityStepRecords` gets them from `fetchJobStepRecords`. The Bill of Process select (`JOB_OPERATION_DETAIL_COLUMNS`) embeds `jobOperationStepRecordFile(id, path, label, sortOrder)`.
+- `getJobOperationStepRecords` (the published read) returns no files, so an API caller no longer sees an Inspection photo.
 
 ### Backups
 
-- `packages/jobs/src/inngest/functions/tasks/company-backup.ts`: add `jobOperationStepRecordFile.path` to `STORAGE_PATH_COLUMNS`.
+- `company-backup.transforms.ts`: `buildRowTransforms` rewrites `jobOperationStepRecordFile.path` (matched by table) and each `referenceImagePath` in `photoCaptures` (`rewritePhotoCaptureImages`). `STORAGE_PATH_COLUMNS` does not change.
 - `packages/jobs/manifests/schema.json`: the pre-commit hook regenerates it.
 
 ## Closest Sibling
@@ -448,7 +451,7 @@ Deviations from the siblings:
 - [ ] The engineer changes the step type to Checkbox and saves. `photoCaptures` is null in the database.
 - [ ] The ERP editor disables **Add photo** at 10 rows. A POST to the step route with 11 photo captures returns a validation error.
 - [ ] The database test passes: itemToJob, jobToJob, jobToItem and procedureToOperation keep the photo captures with the same ids.
-- [ ] An engineer sets up the C-OP4 example: 6 required photo captures, each with a reference image. In the MES the sequence opens at "1 of 6 · Aligned with Weld" with the reference image on the left.
+- [ ] An engineer sets up the six-view example: 6 required photo captures, each with a reference image. In the MES the sequence opens at "1 of 6 · Aligned with Weld" with the reference image on the left.
 - [ ] On a phone, **Take photo** opens the rear camera. After the upload, the sequence moves to "2 of 6". Tile 1 of the strip shows the photo.
 - [ ] With **Keep full resolution** off, a 4032 × 3024 photo uploads as a 3000 × 2250 JPEG. With it on, the photo uploads at 4032 × 3024.
 - [ ] With 5 of 6 photos set, **Record** is disabled. The window shows "5 of 6 required photos".
@@ -476,19 +479,19 @@ Deviations from the siblings:
 |------|----------|------------|
 | A copy path that lists columns by hand drops `photoCaptures`, so a job loses its required photos | High | The database test covers the 4 main copies. The plan names each of the 10 explicit paths. |
 | The migration that moves photos misses a record or clears a `value` with no step file | Medium | The update clears `value` only where a step file exists. The plan checks the counts before and after on the local database. |
-| A 48-megapixel photo is too large for the phone's memory during the resize | Medium | `downscalePhoto` passes a pixel limit to `decodeImage`. If decoding fails, it uploads the original file. |
+| A 48-megapixel photo is too large for the phone's memory during the resize | Medium | `downscalePhoto` decodes with the browser, which needs far less memory than a WebAssembly buffer. If decoding fails, it uploads the original file. |
 | Phone photos at full resolution are slow on shop Wi-Fi | Medium | **Keep full resolution** is off by default. Each photo uploads as soon as the operator takes it. |
 | An upload with no record leaves an object in storage (a closed tab, a lost connection, a retake, an undo) | Low | The nightly cleanup removes it after 24 hours (rule 20). It leaves the folder of a step that no longer exists. |
-| A tablet with an old page sends `value` and no `files` | Low | The server turns `value` into one step file. A step with a required photo refuses. |
+| A tablet with an old page sends `value` and no `files` | Low | The server turns `value` into one step file. An Update with no photo keeps the record's photos. A step with a required photo refuses. |
 | `capture="environment"` does nothing on a desktop browser | Low | **Take photo** then opens the file picker. **Choose file** and drag-and-drop still work. |
 | A re-record that commits at the same moment as an undo can leave storage objects with no row | Low | No row ever points at a missing object. The nightly cleanup removes the objects. |
 | `procedureToOperation` already drops `listValues`, `fileTypes` and `required` | Low | This change adds `photoCaptures` only. The old gap needs a separate fix. |
 
 ## Out of scope
 
-- Station cameras (USB or IP) and a live camera feed. Slide 1 mentions a CCD camera. A later spec can add these.
+- Station cameras (USB or IP) and a live camera feed. The request mentions a CCD camera. A later spec can add these.
 - Batch query and export of photos.
-- Torque and balancing data (slides 2 to 5). They will use `jobOperationStepRecordFile` in a later spec.
+- Torque and balancing data. They will use `jobOperationStepRecordFile` in a later spec.
 - Photos on the File step type.
 - Showing Inspection photos in the customer portal.
 - `photoCaptures` in the MCP and AI tool inputs.
@@ -508,7 +511,7 @@ Deviations from the siblings:
 - [x] How much ERP viewing belongs in this change? — **Answer:** Show every photo with its label in the job Steps tab, the Bill of Process and Traceability. Batch export goes to a later spec.
 - [x] Where do the photos live? — **Answer:** In a child table of the step record. Later work will put other inspection data points there.
 - [x] How does the operator open the camera on a phone? — **Answer:** Two buttons, **Take photo** (native rear camera) and **Choose file**.
-- [x] Is there a limit on photo captures for each step? — **Answer:** 10. A flow station needs 8.
+- [x] Is there a limit on photo captures for each step? — **Answer:** 10. Some parts need 8.
 - [x] Does a photo capture have a reference image? — **Answer:** Yes, optional. The engineer uploads it in the ERP. The MES shows it next to the operator's photo.
 - [x] How does the operator move through the photo captures? — **Answer:** A guided sequence, one photo capture at a time, with a numbered strip to go back.
 - [x] Does the MES resize photos before the upload? — **Answer:** The engineer decides on each step with **Keep full resolution**. Off by default: 3000 px on the long edge.
@@ -517,7 +520,7 @@ Deviations from the siblings:
 ## Changelog
 
 - 2026-12-01: Created. All 10 open questions resolved with the user before writing.
-- 2026-12-01: Added the reference image for each photo capture and the guided photo sequence in the MES, from the customer's C-OP4 example. Stated the limit of 10 photo captures.
+- 2026-12-01: Added the reference image for each photo capture and the guided photo sequence in the MES, from the six-view example. Stated the limit of 10 photo captures.
 - 2026-12-01: While planning: changed `photoCaptures` from a bare array to an object, so the Kysely spread copies keep working. Moved the shared schema and the required-photo check to `@carbon/utils/photo-captures`. Added `updatedBy`, `updatedAt` and a `createdBy` index to the step file table.
 - 2026-12-01: Code review against the owner's conventions. The server checks each photo against storage (rule 21). A unique `("companyId", "path")` index (rule 22). Storage deletes moved to the nightly cleanup job (rule 20), which removed the request-time deletes and the browser cleanup. One transactional write path, `writeStepRecords`. The migration keeps no function, CHECK constraint or audit index; the photo-move test went with the function. The Steps page fails on a failed photo read. Traceability reads photos in one query.
 - 2026-12-01: Self-review. Resize moved to the browser decoder (EXIF orientation). Photos of removed views are kept as history (rule 18, user decision). The record window keeps the photos of a record that is still saving. The photo move became a tested function and moves only path values. The restore rewrites `referenceImagePath`. Database tests cover the assembly sync and the photo move.

@@ -2918,6 +2918,8 @@ type StepRecordInput = {
   booleanValue?: boolean;
   userValue?: string;
   files: StepFileInput[];
+  /** The page sent every photo the record keeps. An older page sends none. */
+  filesSent?: boolean;
 };
 
 const RECORD_VALUE_COLUMNS = [
@@ -2960,6 +2962,47 @@ async function writeStepRecords(
         .execute();
       const stepById = new Map(steps.map((step) => [step.id, step]));
 
+      // The records written again, locked before their photos are read: a
+      // photo a record already holds stays as it is, wherever it is stored.
+      const recordKey = (jobOperationStepId: string, index: number) =>
+        `${jobOperationStepId}\n${index}`;
+      const existingRecords = await trx
+        .selectFrom("jobOperationStepRecord")
+        .select(["id", "jobOperationStepId", "index"])
+        .where("companyId", "=", companyId)
+        .where((eb) =>
+          eb.or(
+            records.map((record) =>
+              eb.and([
+                eb("jobOperationStepId", "=", record.jobOperationStepId),
+                eb("index", "=", record.index)
+              ])
+            )
+          )
+        )
+        .orderBy("id")
+        .forUpdate()
+        .execute();
+      const heldFiles =
+        existingRecords.length === 0
+          ? []
+          : await trx
+              .selectFrom("jobOperationStepRecordFile")
+              .select(["stepRecordId", "path", "photoCaptureId"])
+              .where(
+                "stepRecordId",
+                "in",
+                existingRecords.map((record) => record.id)
+              )
+              .where("companyId", "=", companyId)
+              .execute();
+      const heldByRecord = new Map(
+        existingRecords.map((existing) => [
+          recordKey(existing.jobOperationStepId, existing.index),
+          heldFiles.filter((file) => file.stepRecordId === existing.id)
+        ])
+      );
+
       const submitted = records.map((record) =>
         submittedStepFiles(record.files, record.value)
       );
@@ -2974,16 +3017,40 @@ async function writeStepRecords(
           !step ||
           (args.operationIds && !args.operationIds.has(step.operationId))
         ) {
-          throw new StepRecordRefusal("Job operation step not found");
+          log.warning("writeStepRecords: step not found in company or batch", {
+            companyId,
+            jobOperationStepId: record.jobOperationStepId
+          });
+          throw new StepRecordRefusal(
+            args.operationIds
+              ? "A step is not part of this batch"
+              : "Job operation step not found"
+          );
         }
-        // An older client's `value` is a photo only on an Inspection step.
+        const held =
+          heldByRecord.get(
+            recordKey(record.jobOperationStepId, record.index)
+          ) ?? [];
+        const sentFiles = submitted[i] ?? [];
+        // An older page sends no photos, or its one photo as the value
+        // (`submittedStepFiles`). With neither, its re-record keeps the
+        // record's photos; only the record window removes one.
+        const keepsHeldFiles =
+          args.keepUnsentValues && !record.filesSent && sentFiles.length === 0;
         const files =
-          step.type === "Inspection" ? (submitted[i] ?? []) : record.files;
+          step.type !== "Inspection"
+            ? record.files
+            : keepsHeldFiles
+              ? held.filter((file) =>
+                  isCurrentStepFile(step.photoCaptures, file.photoCaptureId)
+                )
+              : sentFiles;
         const check = checkStepFiles({
           stepType: step.type,
           photoCaptures: step.photoCaptures,
           files,
           stored,
+          held,
           pathPrefix: `${companyId}/job/${step.operationId}/${step.id}/`
         });
         if (!check.ok) throw new StepRecordRefusal(check.refusal);
@@ -3037,9 +3104,11 @@ async function writeStepRecords(
       await writeStepFiles(trx, {
         companyId,
         userId,
+        // Only an Inspection step's photos change: a step whose type has
+        // changed since keeps the photos it was recorded with.
         records: checked.flatMap(({ step, files }) => {
           const stepRecordId = recordIdByStep.get(step.id);
-          return stepRecordId
+          return stepRecordId && step.type === "Inspection"
             ? [{ stepRecordId, files, photoCaptures: step.photoCaptures }]
             : [];
         })

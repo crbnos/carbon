@@ -102,7 +102,7 @@ This survey looks at how 7 products set up required photos on a shop-floor step.
 ### Tulip
 
 - **Tulip Vision** uses USB and IP cameras that a Camera Configuration assigns to a Station. **Run Device Function → Take a Picture** saves a snapshot to a variable. Vision needs the Windows Player.
-- This is the closest pattern to the station camera (CCD) on slide 1 of the customer deck.
+- This is the closest pattern to the station camera (CCD) a customer asked about.
 - A completion record stores the user, the station, the times and the app version.
 
 ### MasterControl Mx
@@ -130,7 +130,7 @@ This survey looks at how 7 products set up required photos on a shop-floor step.
 3. **Store each capture file as a row in a new child table of `jobOperationStepRecord`.** Each row holds the path, the capture id (null for an extra photo), the file name, the content type, `createdBy` and `createdAt`. This follows ION's `FileAttachment`. It is the general table the user wants for future data points, for example torque curves and CSV files.
 4. **Block the step record on the server and in the UI until every required capture has a file.** This follows ION and 1factory. The MES record window disables Record. The record route refuses a request with a required capture missing, so an old client cannot skip the check.
 5. **Keep pass/fail as the Inspection step's `booleanValue`.** This follows ION and SAP. The existing non-conformance flow stays the same.
-6. **Open the native camera with `<input type="file" accept="image/*" capture="environment">`.** Show a "Choose file" button next to it. This follows ION, Mx and Tulip's Photo Input Options. Station cameras (Tulip Vision) stay out of scope. The spec lists them as a later phase for the CCD on slide 1.
+6. **Open the native camera with `<input type="file" accept="image/*" capture="environment">`.** Show a "Choose file" button next to it. This follows ION, Mx and Tulip's Photo Input Options. Station cameras (Tulip Vision) stay out of scope. The spec lists them as a later phase for a station CCD camera.
 7. **Keep `jobOperationStepRecord.value` set to the first capture file's path.** The ERP job records, the quality PDF and traceability then keep working without a change.
 
 The spec must resolve 4 questions:

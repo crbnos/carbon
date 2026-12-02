@@ -86,16 +86,20 @@ async function inspectionStep(client: Client, company: Company) {
       .execute();
   };
 
-  /** Records the step as the MES does. The photos are uploaded first unless told otherwise. */
+  /**
+   * Records the step as the MES does. The photos are uploaded first unless
+   * told otherwise; `filesSent: false` is a page from before step files.
+   */
   const record = async (
     files: ReturnType<typeof file>[],
-    { uploaded = true, index = 0 } = {}
+    { uploaded = true, index = 0, filesSent = true } = {}
   ) => {
     if (uploaded) await upload(files.map((f) => f.path));
     const body = new FormData();
     body.set("jobOperationStepId", stepId);
     body.set("index", String(index));
     body.set("booleanValue", "true");
+    if (filesSent) body.set("filesSent", "true");
     files.forEach((f, i) => {
       for (const [key, value] of Object.entries(f)) {
         body.set(`files[${i}].${key}`, value);
@@ -331,4 +335,17 @@ test("a photo of a view the engineer later removed stays with the record on a re
     ])
   );
   expect(files).toHaveLength(2);
+});
+
+test("an older page's re-record that sends no photo keeps the record's photos", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  await step.record([step.file("front", "a"), step.file("side", "b")]);
+  const before = await step.rows();
+
+  await step.record([], { filesSent: false });
+
+  expect((await step.rows()).files).toEqual(before.files);
 });

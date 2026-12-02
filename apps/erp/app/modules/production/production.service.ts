@@ -2555,12 +2555,15 @@ export async function getStepRecordFiles(
   companyId: string
 ) {
   if (stepRecordIds.length === 0) return { data: [], error: null };
-  return client
-    .from("jobOperationStepRecordFile")
-    .select("id, stepRecordId, path, label, sortOrder")
-    .in("stepRecordId", stepRecordIds)
-    .eq("companyId", companyId)
-    .order("sortOrder");
+  return fetchAllByIds(stepRecordIds, (batch) =>
+    client
+      .from("jobOperationStepRecordFile")
+      .select("id, stepRecordId, path, label, sortOrder")
+      .in("stepRecordId", batch)
+      .eq("companyId", companyId)
+      .order("sortOrder")
+      .order("id")
+  );
 }
 
 type StepTimingStep = {

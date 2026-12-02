@@ -553,18 +553,24 @@ export const cleanupFunction = inngest.createFunction(
         limit: 1000
       });
       const byBucket = Map.groupBy(unused, (object) => object.bucket);
+      let failed = false;
       for (const [bucket, objects] of byBucket) {
         const removed = await serviceRole.storage
           .from(bucket)
           .remove(objects.map((object) => object.name));
         if (removed.error) {
+          failed = true;
           logger.error("Error pruning unused inspection photos", {
             bucket,
             error: removed.error
           });
         }
       }
-      logger.info("Pruned unused inspection photos", { count: unused.length });
+      if (!failed) {
+        logger.info("Pruned unused inspection photos", {
+          count: unused.length
+        });
+      }
     });
   }
 );

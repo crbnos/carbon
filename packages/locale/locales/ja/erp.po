@@ -22146,6 +22146,10 @@ msgstr "開始日"
 msgid "Open Dispatches"
 msgstr "オープン保全指示"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "ファイルを開く: {0}"
+
 msgid "Open in Carbon"
 msgstr "Carbonで開く"
 

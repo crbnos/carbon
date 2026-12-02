@@ -22146,6 +22146,10 @@ msgstr "खुली तारीख"
 msgid "Open Dispatches"
 msgstr "खुले रखरखाव कार्य"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "फ़ाइल खोलें: {0}"
+
 msgid "Open in Carbon"
 msgstr "Carbon में खोलें"
 

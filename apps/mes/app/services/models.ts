@@ -146,7 +146,10 @@ export const stepRecordValidator = z.object({
     .text(z.enum(["true", "false"]).transform((val) => val === "true"))
     .optional(),
   userValue: zfd.text(z.string().optional()),
-  files: stepFiles
+  files: stepFiles,
+  // The record window sends every photo the record keeps, so a photo it does
+  // not send is removed. An older page sends none, and the record keeps its own.
+  filesSent: zfd.checkbox({ trueValue: "true" })
 });
 
 // The record window starts a Measurement step empty, so recording one needs a

@@ -22146,6 +22146,10 @@ msgstr "Open Date"
 msgid "Open Dispatches"
 msgstr "Open Dispatches"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Open file: {0}"
+
 msgid "Open in Carbon"
 msgstr "Open in Carbon"
 

@@ -839,6 +839,7 @@ function RecordBody({
               name="booleanValue"
               value={booleanControlled ? "true" : "false"}
             />
+            <Hidden name="filesSent" value="true" />
             {photoFiles.map((photo, i) => (
               <Fragment key={photo.path}>
                 <input

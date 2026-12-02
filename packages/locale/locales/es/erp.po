@@ -22146,6 +22146,10 @@ msgstr "Fecha de Apertura"
 msgid "Open Dispatches"
 msgstr "Órdenes de mantenimiento abiertas"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Abrir archivo: {0}"
+
 msgid "Open in Carbon"
 msgstr "Abrir en Carbon"
 

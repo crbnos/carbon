@@ -22146,6 +22146,10 @@ msgstr "Açılış Tarihi"
 msgid "Open Dispatches"
 msgstr "Açık Bakım emirleri"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Dosyayı aç: {0}"
+
 msgid "Open in Carbon"
 msgstr "Carbon'da Aç"
 

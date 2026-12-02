@@ -29,8 +29,8 @@ import {
 const client = getTestServiceRoleClient();
 const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
 
-// The customer's C-OP4 slide: 6 numbered views, 2 with a reference image.
-const C_OP4 = {
+// A six-view inspection: 6 numbered views, 2 with a reference image.
+const SIX_VIEWS = {
   keepFullResolution: false,
   items: [
     "Aligned with Weld",
@@ -104,7 +104,7 @@ test.beforeAll(async ({ db }) => {
         operationId: operation.id,
         name: "Inspection images",
         type: "Inspection",
-        photoCaptures: C_OP4,
+        photoCaptures: SIX_VIEWS,
         companyId: f.companyId,
         createdBy: USER
       })
@@ -157,7 +157,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
       parts: allParts
     });
     expect(await jobInspectionSteps(first.jobId)).toEqual([
-      { photoCaptures: C_OP4 }
+      { photoCaptures: SIX_VIEWS }
     ]);
 
     const second = await createJob(f, "second");
@@ -168,7 +168,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
       parts: allParts
     });
     expect(await jobInspectionSteps(second.jobId)).toEqual([
-      { photoCaptures: C_OP4 }
+      { photoCaptures: SIX_VIEWS }
     ]);
 
     // jobToItem's target is the item's make method, not the item.
@@ -196,7 +196,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
       .where("makeMethod.itemId", "=", madeItemId)
       .where("methodOperationStep.type", "=", "Inspection")
       .execute();
-    expect(itemSteps).toEqual([{ photoCaptures: C_OP4 }]);
+    expect(itemSteps).toEqual([{ photoCaptures: SIX_VIEWS }]);
   });
 
   test("a procedure applied to a job operation", async () => {
@@ -218,7 +218,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
           procedureId: row.id,
           name: "Inspection images",
           type: "Inspection",
-          photoCaptures: C_OP4,
+          photoCaptures: SIX_VIEWS,
           companyId: f.companyId,
           createdBy: USER
         })
@@ -232,7 +232,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
       targetId: target.operationId
     });
     expect(await jobInspectionSteps(target.jobId)).toEqual([
-      { photoCaptures: C_OP4 }
+      { photoCaptures: SIX_VIEWS }
     ]);
   });
 
@@ -264,7 +264,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
           assemblyInstructionId: row.id,
           title: "Inspection images",
           type: "Inspection",
-          photoCaptures: C_OP4,
+          photoCaptures: SIX_VIEWS,
           sortOrder: 1,
           companyId: f.companyId,
           createdBy: USER
@@ -280,7 +280,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
       userId: USER
     });
     expect(await jobInspectionSteps(target.jobId)).toEqual([
-      { photoCaptures: C_OP4 }
+      { photoCaptures: SIX_VIEWS }
     ]);
   });
 });

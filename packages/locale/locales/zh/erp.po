@@ -22146,6 +22146,10 @@ msgstr "打开日期"
 msgid "Open Dispatches"
 msgstr "未结维护工单"
 
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "打开文件：{0}"
+
 msgid "Open in Carbon"
 msgstr "在 Carbon 中打开"
 

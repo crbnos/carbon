@@ -718,7 +718,6 @@ export function rewriteTrackedEntityReceiptRefs(
   return typeof attributes === "string" ? JSON.stringify(next) : next;
 }
 
-/** A document's changed row values are keyed by record ids that a restore changes. */
 /**
  * An Inspection step's `photoCaptures` (`{ items: [{ referenceImagePath }] }`)
  * names storage paths inside JSON, which no column rule reaches. Each
@@ -745,6 +744,7 @@ export function rewritePhotoCaptureImages(
   return typeof photoCaptures === "string" ? JSON.stringify(next) : next;
 }
 
+/** A document's changed row values are keyed by record ids that a restore changes. */
 export function rewriteDocumentEditRowKeys(
   settings: unknown,
   idRewrite: ReadonlyMap<string, string>

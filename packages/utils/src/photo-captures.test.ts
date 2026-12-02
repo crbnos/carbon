@@ -15,8 +15,8 @@ import {
 
 const prefix = "co_1/job/op_1/step_1/";
 
-// The customer's C-OP4 slide: 6 required views in a fixed order.
-const cop4Labels = [
+// A six-view inspection: 6 required views in a fixed order.
+const sixViewLabels = [
   "Aligned with Weld",
   "Clocked 90° to right",
   "Clocked 180° to right",
@@ -30,8 +30,8 @@ const capture = (id: string, label: string, required = true): PhotoCapture => ({
   required,
   referenceImagePath: null
 });
-const cop4 = {
-  items: cop4Labels.map((label, i) => capture(`pc_${i + 1}`, label)),
+const sixViews = {
+  items: sixViewLabels.map((label, i) => capture(`pc_${i + 1}`, label)),
   keepFullResolution: false
 };
 const fileFor = (
@@ -45,6 +45,7 @@ const check = (args: {
   photoCaptures: unknown;
   files: StepFileInput[];
   stored?: Map<string, string | null>;
+  held?: { path: string; photoCaptureId: string | null }[];
 }) =>
   checkStepFiles({
     stepType: "Inspection",
@@ -54,9 +55,9 @@ const check = (args: {
   });
 
 describe("checkStepFiles", () => {
-  it("stores the C-OP4 photos in list order with their labels", () => {
+  it("stores six photos in list order with their labels", () => {
     const result = check({
-      photoCaptures: cop4,
+      photoCaptures: sixViews,
       files: ["pc_6", "pc_5", "pc_4", "pc_3", "pc_2", "pc_1"].map((id) =>
         fileFor(id)
       )
@@ -78,7 +79,7 @@ describe("checkStepFiles", () => {
   it("names every missing required photo, in list order", () => {
     expect(
       check({
-        photoCaptures: cop4,
+        photoCaptures: sixViews,
         files: ["pc_1", "pc_2", "pc_3", "pc_4"].map((id) => fileFor(id))
       })
     ).toEqual({ ok: false, refusal: "Take a photo for: Top View, Down View" });
@@ -155,7 +156,7 @@ describe("checkStepFiles", () => {
   it("refuses a record value in place of required photos", () => {
     expect(
       check({
-        photoCaptures: cop4,
+        photoCaptures: sixViews,
         files: submittedStepFiles([], `${prefix}old-photo.png`)
       })
     ).toEqual({ ok: false, refusal: "A photo is not part of this step" });
@@ -185,10 +186,45 @@ describe("checkStepFiles", () => {
     ).toEqual({ ok: true, files: [] });
   });
 
+  it("keeps a file the record already holds for the same view, wherever it is stored and whatever its type", () => {
+    const older = { path: "co_1/job/op_1/report.pdf", photoCaptureId: null };
+    expect(
+      check({
+        photoCaptures: null,
+        files: [older],
+        stored: new Map([[older.path, "application/pdf"]]),
+        held: [older]
+      })
+    ).toEqual({
+      ok: true,
+      files: [
+        {
+          path: older.path,
+          photoCaptureId: null,
+          label: "Photo",
+          fileName: "report.pdf",
+          contentType: "application/pdf",
+          sortOrder: 0
+        }
+      ]
+    });
+    // Held for no view of this step: it is checked like any upload.
+    expect(
+      check({
+        photoCaptures: {
+          items: [capture("a", "Front")],
+          keepFullResolution: false
+        },
+        files: [{ path: older.path, photoCaptureId: "a" }],
+        held: [older]
+      })
+    ).toEqual({ ok: false, refusal: "A photo is not part of this step" });
+  });
+
   it("refuses two photos for one view", () => {
     expect(
       check({
-        photoCaptures: cop4,
+        photoCaptures: sixViews,
         files: [fileFor("pc_1", "a.jpg"), fileFor("pc_1", "b.jpg")]
       })
     ).toEqual({ ok: false, refusal: "Take one photo for each view" });
@@ -232,7 +268,7 @@ describe("photoCapturesSchema", () => {
 
 describe("stepPhotoCaptures", () => {
   it("clears the list when the step is no longer an Inspection", () => {
-    expect(stepPhotoCaptures("Checkbox", cop4)).toBeNull();
+    expect(stepPhotoCaptures("Checkbox", sixViews)).toBeNull();
   });
 
   it("leaves the stored list alone when the save did not send one", () => {
@@ -254,15 +290,15 @@ describe("stepPhotoCaptures", () => {
 
 describe("isCurrentStepFile", () => {
   it("is current while the step still lists its view", () => {
-    expect(isCurrentStepFile(cop4, "pc_3")).toBe(true);
+    expect(isCurrentStepFile(sixViews, "pc_3")).toBe(true);
   });
 
   it("is history once the engineer removed its view", () => {
-    expect(isCurrentStepFile(cop4, "pc_removed")).toBe(false);
+    expect(isCurrentStepFile(sixViews, "pc_removed")).toBe(false);
   });
 
   it("treats the single optional photo as history once the step lists views", () => {
-    expect(isCurrentStepFile(cop4, null)).toBe(false);
+    expect(isCurrentStepFile(sixViews, null)).toBe(false);
     expect(isCurrentStepFile(null, null)).toBe(true);
   });
 

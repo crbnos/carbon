@@ -178,16 +178,27 @@ function isUnderPrefix(path: string, pathPrefix: string): boolean {
  * storage holds for the submitted paths (path to content type): a photo counts
  * only if its object exists and is an image, whatever the client claims.
  * `pathPrefix` is the step's own folder
- * (`${companyId}/job/${operationId}/${stepId}/`).
+ * (`${companyId}/job/${operationId}/${stepId}/`). `held` is what the record
+ * already stores: a file it holds for the same view is kept as it is, so an
+ * older upload outside the folder, or one that is not an image, does not
+ * block a re-record.
  */
 export function checkStepFiles(args: {
   stepType: ProcedureStepType;
   photoCaptures: unknown;
   files: StepFileInput[];
   stored: ReadonlyMap<string, string | null>;
+  held?: readonly { path: string; photoCaptureId: string | null }[];
   pathPrefix: string;
 }): { ok: true; files: StepFileToStore[] } | { ok: false; refusal: string } {
-  const { stepType, photoCaptures, files, stored, pathPrefix } = args;
+  const {
+    stepType,
+    photoCaptures,
+    files,
+    stored,
+    held = [],
+    pathPrefix
+  } = args;
   const refuse = (refusal: string) => ({ ok: false as const, refusal });
 
   if (stepType !== "Inspection") {
@@ -204,8 +215,11 @@ export function checkStepFiles(args: {
   const bySlot = new Map<string | null, StepFileInput>();
   for (const file of files) {
     const id = file.photoCaptureId || null;
+    const isHeld = held.some(
+      (h) => h.path === file.path && (h.photoCaptureId || null) === id
+    );
     if (
-      !isUnderPrefix(file.path, pathPrefix) ||
+      (!isHeld && !isUnderPrefix(file.path, pathPrefix)) ||
       !slots.some((slot) => slot.id === id)
     ) {
       return refuse(NOT_PART_OF_STEP);
@@ -217,10 +231,12 @@ export function checkStepFiles(args: {
           : "This step takes one photo"
       );
     }
-    const contentType = stored.get(file.path);
-    if (contentType === undefined) return refuse("A photo was not uploaded");
-    if (!contentType?.startsWith("image/")) {
-      return refuse("A photo is not an image");
+    if (!isHeld) {
+      const contentType = stored.get(file.path);
+      if (contentType === undefined) return refuse("A photo was not uploaded");
+      if (!contentType?.startsWith("image/")) {
+        return refuse("A photo is not an image");
+      }
     }
     bySlot.set(id, file);
   }

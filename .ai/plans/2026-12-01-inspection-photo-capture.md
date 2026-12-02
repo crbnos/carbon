@@ -113,7 +113,7 @@
    6. Collect the labels of the required photo captures that have no file. If the list is not empty, refuse `Take a photo for: ${labels.join(", ")}`.
    7. Return the files sorted by photo capture order, with `sortOrder` 0, 1, 2.
 7. In `photo-captures.test.ts`, test `checkStepFiles` with hand-written cases:
-   1. The C-OP4 list (6 required) with 6 files in reverse order returns `ok`, in list order, with the right labels.
+   1. The six-view list (6 required) with 6 files in reverse order returns `ok`, in list order, with the right labels.
    2. The same list with "Top View" and "Down View" missing returns "Take a photo for: Top View, Down View".
    3. An optional photo capture with no file returns `ok`.
    4. A step with no photo captures and 1 file returns `ok` with label "Photo". With 2 files it refuses.
@@ -300,7 +300,7 @@ grep -c "photoCaptures" apps/erp/app/modules/shared/shared.models.ts apps/erp/ap
 
 2. If a path builds the value in a way that is not a plain copy of the column, STOP and report.
 3. Do not add `listValues`, `fileTypes` or `required` to `procedureToOperation`. That older gap is out of scope.
-4. Write the database test. Use the helpers of the precedent (`createCompany`, `seed`, `createJob`). Use the C-OP4 list with 6 items, 2 with a `referenceImagePath`. Assert that `photoCaptures` equals the source object after each copy:
+4. Write the database test. Use the helpers of the precedent (`createCompany`, `seed`, `createJob`). Use the six-view list with 6 items, 2 with a `referenceImagePath`. Assert that `photoCaptures` equals the source object after each copy:
    1. An item method with the Inspection step, copied to a job (itemToJob).
    2. That job copied to a new job (jobToJob).
    3. That job's method saved back to a new item (jobToItem).
@@ -588,7 +588,7 @@ pnpm db:check:backups
 1. Run `/auth`, then `/test` against the spec's PR 1 Acceptance Criteria.
 2. Follow `.ai/lessons.md`, "Browser-testing MES flows that write data": delete the rows, reload, then check the database after each action.
 3. Cover these flows:
-   1. Set up the C-OP4 example on a method Inspection step: 6 required photos, 2 with reference images. Leave **Keep full resolution** off.
+   1. Set up the six-view example on a method Inspection step: 6 required photos, 2 with reference images. Leave **Keep full resolution** off.
    2. Make a job from that item. Query `jobOperationStep."photoCaptures"` and confirm 6 items with the same ids.
    3. In the MES, open the step. Confirm "1 of 6 · Aligned with Weld" and the reference image.
    4. Upload a 4032 × 3024 JPEG with **Choose file**. Download the stored object and confirm it is 3000 × 2250.
