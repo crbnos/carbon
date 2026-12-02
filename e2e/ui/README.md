@@ -22,6 +22,8 @@ pnpm --filter @carbon/e2e ui:watch purchasing   # in a browser you can watch, on
 pnpm --filter @carbon/e2e ui:watch purchasing --step   # and one step at a time, when you press a key
 ```
 
+On a pull request, comment `/e2e` to run every test in CI, or `/e2e sales purchasing` for some folders (an owner, member or collaborator of the repository). The result comes back as one comment on the pull request, edited on each run, with a "Browser tests" status on the commit and the traces in the run's artifacts (`.github/workflows/browser-tests.yml`).
+
 Run it through that script: it turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).
 
 The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut). In a production build that needs `CARBON_TEST_SIGN_IN=1`, which the run sets, and works only where the apps and the database API are all on this machine.
