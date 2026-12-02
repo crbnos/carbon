@@ -7,8 +7,8 @@
     "clean": "rimraf .turbo node_modules",
     "database": "vitest run",
     "lint": "oxlint --fix",
-    "ui": "turbo run build --filter=erp --filter=mes --output-logs=errors-only && cd ui && E2E_TELEMETRY_DISABLED=1 e2e run",
-    "ui:watch": "pnpm run ui --headed --workers 1"
+    "ui": "crbn test --browser --",
+    "ui:watch": "crbn test --browser --headed -- --workers 1"
   },
   "devDependencies": {
     "@carbon/api": "workspace:*",

@@ -248,8 +248,7 @@ async function databaseSuite(
 /** The Playwright image of the version the e2e runner drives. */
 function runnerImage(root: string): string {
   const fromE2e = createRequire(join(root, "e2e/package.json"));
-  const web = fromE2e.resolve("@e2e-dev/web/package.json");
-  const fromWeb = createRequire(web);
+  const fromWeb = createRequire(fromE2e.resolve("@e2e-dev/web"));
   const { version } = JSON.parse(
     readFileSync(fromWeb.resolve("playwright-core/package.json"), "utf8")
   ) as { version: string };
