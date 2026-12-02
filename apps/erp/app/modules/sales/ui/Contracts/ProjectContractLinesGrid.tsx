@@ -27,6 +27,7 @@ import {
   EditableText
 } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -55,7 +56,6 @@ import {
 } from "./contractGrid";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
 import ContractLineForm from "./ContractLineForm";
-import ContractMoney from "./ContractMoney";
 import type { Contract, ContractLine } from "./types";
 
 type BillingMethod = (typeof contractBillingMethods)[number];
@@ -300,10 +300,7 @@ const ProjectContractLinesGrid = ({
           row.original.fundedAmount === null ? (
             <Dash />
           ) : (
-            <ContractMoney
-              value={row.original.fundedAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.fundedAmount} currency={currencyCode} />
           )
       },
       {
@@ -317,10 +314,7 @@ const ProjectContractLinesGrid = ({
           row.original.ceilingAmount === null ? (
             <Dash />
           ) : (
-            <ContractMoney
-              value={row.original.ceilingAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.ceilingAmount} currency={currencyCode} />
           )
       },
       {
@@ -341,10 +335,7 @@ const ProjectContractLinesGrid = ({
         cell: ({ row }) =>
           row.original.billingMethod === "Fixed" ? (
             <span className="font-medium">
-              <ContractMoney
-                value={row.original.rate}
-                currencyCode={currencyCode}
-              />
+              <Money value={row.original.rate} currency={currencyCode} />
             </span>
           ) : (
             <Dash />
@@ -429,10 +420,7 @@ const ProjectContractLinesGrid = ({
             {props.row.fundedAmount === null ? (
               <Dash />
             ) : (
-              <ContractMoney
-                value={props.row.fundedAmount}
-                currencyCode={currencyCode}
-              />
+              <Money value={props.row.fundedAmount} currency={currencyCode} />
             )}
           </ReadOnlyCell>
         ),

@@ -6,7 +6,10 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/registry.ts",
-    "./helpers": "./src/helpers.ts"
+    "./app-image": "./src/app-image.ts",
+    "./areas": "./src/areas.ts",
+    "./helpers": "./src/helpers.ts",
+    "./results-table": "./src/results-table.ts"
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules",
@@ -16,11 +19,13 @@
   },
   "devDependencies": {
     "@carbon/config": "workspace:*",
-    "@carbon/database": "workspace:*",
-    "@e2e-dev/web": "0.16.1",
+    "@carbon/utils": "workspace:*",
+    "@e2e-dev/web": "0.17.0",
     "@faker-js/faker": "10.6.0",
-    "@supabase/supabase-js": "catalog:",
-    "e2e": "0.24.0",
+    "@types/node": "catalog:",
+    "@types/picomatch": "4.0.3",
+    "e2e": "0.25.0",
+    "picomatch": "4.0.7",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:",

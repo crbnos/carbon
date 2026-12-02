@@ -86,7 +86,7 @@ Consequences:
   can split a batch across work centers. There is no model for the
   simultaneous-vs-sequential physics of batch resources: today's planned
   duration is hardcoded "shared setup + **summed** labor/machine"
-  (`.claude/rules/mes-job-operation-ui.md`), i.e. it silently assumes every
+  (`apps/mes/app/components/JobOperation/AGENTS.md`), i.e. it silently assumes every
   batch is sequential and over-estimates every furnace/oven load.
 
 ## Proposed Solution

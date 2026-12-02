@@ -244,7 +244,7 @@ there is a verdict.
 ## UI Changes
 
 The MES line feed route keeps the queue page archetype and replaces the card
-grid with a horizontal lane strip. Follow `.claude/rules/mes-job-operation-ui.md`
+grid with a horizontal lane strip. Follow `apps/mes/app/components/JobOperation/AGENTS.md`
 for MES density and touch targets. Take screenshots with
 `node scripts/harness-shot.mjs --app mes`.
 

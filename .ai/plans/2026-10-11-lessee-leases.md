@@ -1169,7 +1169,7 @@ pnpm --filter @carbon/server-functions test -- post-lease
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — run types, Lease Run source, Lease Liabilities report, lessee open items
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` — rental rows post in lease runs
 - Modify: `apps/erp/app/modules/invoicing/AGENTS.md` (if present) — the Lease line type
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — purchase option creates an asset
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — purchase option creates an asset
 - Create: `docs/content/docs/reference/leases.mdx`
 - Modify: `docs/content/docs/reference/rental-agreements.mdx`, `accounting.mdx` — lease runs
 - Modify: `docs/content/src/glossary/terms.ts` — Lease (lessee), Right-of-Use Asset, Lease Liability, Lease Run

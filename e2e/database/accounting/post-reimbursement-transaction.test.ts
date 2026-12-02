@@ -16,7 +16,7 @@ type Fixture = Reimbursement;
 
 // The one assertion that matters most: the entry the GL actually stored
 // balances. `journalEntries` derives totalDebits/totalCredits from account
-// class AND amount sign (lessons.md), so this proves the natural-balance signs
+// class AND amount sign, so this proves the natural-balance signs
 // are right — not merely that the numbers add up.
 async function assertBalancedJournal(f: Fixture, journalId: string | null) {
   const entry = await f.db

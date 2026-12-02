@@ -1,15 +1,11 @@
 # Functionality — what a Carbon screen must let people DO
 
-A screen that looks like Carbon but can't be worked on is a mock-up, not a Carbon screen.
-Users live in these pages all day: they change a quantity, fix a price, move a date, add a
-line, confirm the order, ship it. **Design the capabilities first, then the look.** Every
-archetype below has a capability contract — the things users expect because every sibling
-page gives them. Read the exemplar's *routes*, not just its components: the functionality
-lives in the route actions, the fetcher contracts and the lock helpers.
+A screen that looks like Carbon but can't be worked on is a mock-up, not a Carbon screen. Users live in these pages all day: they change a quantity, fix a price, move a date, add a line, confirm the order, ship it. **Design the capabilities first, then the look.** Every archetype below has a capability contract — the things users expect because every sibling page gives them. Read the exemplar's _routes_, not just its components: the functionality lives in the route actions, the fetcher contracts and the lock helpers.
 
 Paths are relative to `apps/erp/app/`.
 
 ## Contents
+
 1. How to use this file (the capability pass)
 2. Document workspace contract (Archetype B)
 3. Item / master record contract (Archetypes C and D)
@@ -21,25 +17,17 @@ Paths are relative to `apps/erp/app/`.
 
 ## 1. The capability pass (do this before layout)
 
-1. **List the user's jobs** on this screen as verbs: "change the quantity of a line",
-   "add a line", "confirm the order", "see what has shipped", "attach the customer PO".
-2. **Take the archetype contract below** and tick every row that applies. A row you skip
-   needs a reason in the brief ("RMA has no notes — sibling has none").
-3. **For each job, name where it happens and what it calls**: the surface (explorer row menu,
-   line card, Properties field, header button), the component, and the *existing* route
-   action / service it posts to (`path.to.*` helper, verified). If no endpoint exists, the
-   job needs one — say so in the brief; don't render a control that goes nowhere.
+1. **List the user's jobs** on this screen as verbs: "change the quantity of a line", "add a line", "confirm the order", "see what has shipped", "attach the customer PO".
+2. **Take the archetype contract below** and tick every row that applies. A row you skip needs a reason in the brief ("RMA has no notes — sibling has none").
+3. **For each job, name where it happens and what it calls**: the surface (explorer row menu, line card, Properties field, header button), the component, and the _existing_ route action / service it posts to (`path.to.*` helper, verified). If no endpoint exists, the job needs one — say so in the brief; don't render a control that goes nowhere.
 4. **Mark what locks it** (`is{Entity}Locked(status)`, permission, revision release lock).
 
-A new screen built on an existing record type reuses that record's real endpoints —
-`update.tsx` bulk routes, `$id.new`, `$lineId.details` actions, status/confirm routes. A new
-UI calling the old actions is how Carbon evolves a page without forking its domain rules
-(sales rules, lock guards, MRP triggers, exchange-rate derivation all live in those actions).
+A new screen built on an existing record type reuses that record's real endpoints — `update.tsx` bulk routes, `$id.new`, `$lineId.details` actions, status/confirm routes. A new UI calling the old actions is how Carbon evolves a page without forking its domain rules (sales rules, lock guards, MRP triggers, exchange-rate derivation all live in those actions).
 
 ## 2. Document workspace (Archetype B) — users must be able to…
 
 | # | Capability | Canonical pattern | Exemplar |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Add a line | Explorer footer "Add Line Item" (+ `EXPLORER_SHORTCUTS.addLine`) opens `<XLineForm type="modal">` (a `ModalCard` in modal mode) posting to `$id.new` | `modules/sales/ui/SalesOrder/SalesOrderExplorer.tsx:259-302`, `routes/x+/sales-order+/$orderId.new.tsx` |
 | 2 | Open a line and **edit it in place** — item, quantity, price, dates, tax/shipping/add-ons | Explorer row navigates to `$id.$lineId.details`; the SAME line form renders as a collapsible Card (`ModalCard type="card"`), explicit Save, followed by the line's related cards | `routes/x+/sales-order+/$orderId.$lineId.details.tsx:285-373`, `SalesOrderLineForm.tsx:587-845` |
 | 3 | Delete a line | Explorer row ⋮ → confirm modal → `$lineId.delete` guarded by `requireUnlocked` | `SalesOrderExplorer.tsx:430-440`, `$orderId.$lineId.delete.tsx:48-54` |
@@ -58,14 +46,12 @@ UI calling the old actions is how Carbon evolves a page without forking its doma
 | 16 | Delete the document | ⋯ last item, destructive, `ConfirmDelete`, disabled when locked | `SalesOrderHeader.tsx:348-359` |
 | 17 | Get rule feedback | `useRuleViolations` wraps the line form fetcher | `SalesOrderLineForm.tsx:113-120` |
 
-The details pane (no line selected) is a stack of **working** cards: state → Summary →
-Notes → Documents → the header's form cards (shipping, payment). The line pane is: line form
-card → line notes → line-specific cards (jobs, shipments, method, costing) → documents.
+The details pane (no line selected) is a stack of **working** cards: state → Summary → Notes → Documents → the header's form cards (shipping, payment). The line pane is: line form card → line notes → line-specific cards (jobs, shipments, method, costing) → documents.
 
 ## 3. Item / master record (Archetypes C, D) — users must be able to…
 
 | # | Capability | Canonical pattern | Exemplar |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Switch facets by URL | route tabs from a `use{Entity}Navigation` hook into `DetailsTopbar` (gated by role/permission/record state, ⌘⇧ shortcuts) | `modules/items/ui/Parts/usePartNavigation.tsx:35-97`, `components/Layout/Navigation/DetailsTopbar.tsx` |
 | 2 | Edit attributes inline | Properties autosave → `path.to.bulkUpdateItems` (`{items, field, value}`), toast on error | `PartProperties.tsx:173-202`, `routes/x+/items+/update.tsx` |
 | 3 | Edit grouped settings | a Card per concern with `ValidatedForm` + explicit Save; one action routed by `intent` | `ItemManufacturingForm.tsx`, `routes/x+/part+/$itemId.details.tsx:179-238` |
@@ -80,35 +66,18 @@ card → line notes → line-specific cards (jobs, shipments, method, costing) �
 
 ## 4. Wiring patterns (reuse them exactly)
 
-- **Autosave a field**: per-field `ValidatedForm` (validator = one zod field) around an
-  `inline` form field; `onChange`/`onBlur` → `onUpdate(field, value)` → `useFetcher().submit`
-  to the bulk update route; `useEffect` toasts `fetcher.data.error`. Skip the post when the
-  value didn't change.
-- **Explicit-save card**: `ValidatedForm` + zod validator from `{module}.models.ts` +
-  `Card` + `CardFooter <Submit>`; the route action validates with
-  `validator(schema).validate(formData)`, calls the service, `throw redirect(...)` with
-  flash on success (`.claude/rules/conventions-forms.md`).
-- **Line form, two containers**: one component, `type="modal" | "card"`, wrapped by
-  `ModalCardProvider`; create in a modal from the explorer, edit as a card in the content
-  pane (`packages/react/src/ModalCard.tsx`).
-- **Status transition**: `useFetcher` or `Confirm action={path.to.xStatus(id)}` with a hidden
-  `status` input; the route checks permissions and the transition.
-- **Optimistic state**: read `fetcher.formData` / `useFetchers()` for pending values rather
-  than local state (`BillOfMaterial.tsx:1366-1389`).
-- **Where a real page's form component can be reused, reuse it** (the line form, the notes,
-  the documents card). Redesigning a page means rearranging and improving the experience —
-  it does not mean re-implementing validated forms and domain rules from scratch.
+- **Autosave a field**: per-field `ValidatedForm` (validator = one zod field) around an `inline` form field; `onChange`/`onBlur` → `onUpdate(field, value)` → `useFetcher().submit` to the bulk update route; `useEffect` toasts `fetcher.data.error`. Skip the post when the value didn't change.
+- **Explicit-save card**: `ValidatedForm` + zod validator from `{module}.models.ts` + `Card` + `CardFooter <Submit>`; the route action validates with `validator(schema).validate(formData)`, calls the service, `throw redirect(...)` with flash on success (`.claude/rules/conventions-forms.md`).
+- **Line form, two containers**: one component, `type="modal" | "card"`, wrapped by `ModalCardProvider`; create in a modal from the explorer, edit as a card in the content pane (`packages/react/src/ModalCard.tsx`).
+- **Status transition**: `useFetcher` or `Confirm action={path.to.xStatus(id)}` with a hidden `status` input; the route checks permissions and the transition.
+- **Optimistic state**: read `fetcher.formData` / `useFetchers()` for pending values rather than local state (`BillOfMaterial.tsx:1366-1389`).
+- **Where a real page's form component can be reused, reuse it** (the line form, the notes, the documents card). Redesigning a page means rearranging and improving the experience — it does not mean re-implementing validated forms and domain rules from scratch.
 
 ## 5. Locks
 
-- The client asks the model helper: `isSalesOrderLocked`, `isQuoteLocked`,
-  `isPurchaseOrderLocked`, `isSalesReturnOrderLocked` (`modules/sales/sales.models.ts:1094`,
-  `modules/purchasing/purchasing.models.ts`), plus `permissions.can("update", module)`.
-  Locked forms get `isDisabled`; explorers disable Add/Delete.
-- The server enforces it: `requireUnlocked` (redirect + flash) and `requireUnlockedBulk`
-  (error object for bulk updates) in `utils/lockedGuard.server.ts:23-67`.
-- Items: revision release lock and change-notice draft lock (`BillOfMaterial.tsx:194-198`,
-  `ReleaseLockAlert.tsx`, `items.server.ts:202-230`); a lock icon tooltip explains why.
+- The client asks the model helper: `isSalesOrderLocked`, `isQuoteLocked`, `isPurchaseOrderLocked`, `isSalesReturnOrderLocked` (`modules/sales/sales.models.ts:1094`, `modules/purchasing/purchasing.models.ts`), plus `permissions.can("update", module)`. Locked forms get `isDisabled`; explorers disable Add/Delete.
+- The server enforces it: `requireUnlocked` (redirect + flash) and `requireUnlockedBulk` (error object for bulk updates) in `utils/lockedGuard.server.ts:23-67`.
+- Items: revision release lock and change-notice draft lock (`BillOfMaterial.tsx:194-198`, `ReleaseLockAlert.tsx`, `items.server.ts:202-230`); a lock icon tooltip explains why.
 - A locked control stays visible and says why (tooltip or the status pill itself).
 
 ## 6. Never acceptable
@@ -116,5 +85,4 @@ card → line notes → line-specific cards (jobs, shipments, method, costing) �
 - A read-only rendition of a page whose sibling is editable ("sample", "preview", "v1").
 - Disabled placeholder buttons standing in for actions you didn't wire.
 - New UI that re-implements a mutation the record's existing route already performs.
-- Dropping a capability the sibling has (notes, documents, reorder, audit log) without
-  saying why in the brief.
+- Dropping a capability the sibling has (notes, documents, reorder, audit log) without saying why in the brief.

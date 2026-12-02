@@ -67,8 +67,8 @@ Owed formula (final): `owed = (jobMaterial.estimatedQuantity ÷ job.quantity) ×
   - Optional ERP PickingListLines "Returned" column.
 
 - [x] **T7 — Docs/rules sync**
-  - `.claude/rules/traceability-model.md` (pick→consume→return paragraph),
-    `.claude/rules/inventory-system.md`, `.ai/lessons.md` entry (quantityPicked decrement
+  - `apps/erp/app/modules/inventory/docs/traceability-model.md` (pick→consume→return paragraph),
+    `apps/erp/app/modules/inventory/docs/inventory-system.md`, `.ai/lessons.md` entry (quantityPicked decrement
     trips status trigger — use quantityReturned for returns).
 
 ## Gate (after user runs `pnpm db:migrate`)

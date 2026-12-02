@@ -10,12 +10,14 @@ import {
   createJob,
   journalLinesOf,
   newJournals,
+  seed,
   stampCutover,
   unwrap
 } from "@e2e/helpers/company";
 import { stockPart } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
 import { createProjectCompany } from "@e2e/helpers/project";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
@@ -265,4 +267,201 @@ test("closing a capital job still clears its WIP, project rows and all", async (
     ]
   );
   expect(await wipOf(f, job.jobId)).toEqual(0);
+});
+
+for (const status of ["Closed", "Cancelled"] as const) {
+  test(`completing a ${status} job is refused and receives nothing`, async ({
+    company
+  }) => {
+    await stockPart(company, 10);
+    const job = await createJob(company, "1");
+    await issueTwoParts(company, job);
+    await sql`SELECT complete_job_to_inventory(${job.jobId}, ${1}::numeric, ${null}, ${company.locationId}, ${company.companyId}, ${"system"})`.execute(
+      company.db
+    );
+    await company.db
+      .updateTable("job")
+      .set({ status })
+      .where("id", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    // Closing writes off the WIP: a later receipt would bring units in at
+    // about zero cost and send the job back to Completed.
+    if (status === "Closed") {
+      await closeJob(company.service, { jobId: job.jobId });
+    }
+
+    await expect(
+      sql`SELECT complete_job_to_inventory(${job.jobId}, ${2}::numeric, ${null}, ${company.locationId}, ${company.companyId}, ${"system"})`.execute(
+        company.db
+      )
+    ).rejects.toThrow(/cannot be completed/);
+
+    expect(
+      await company.db
+        .selectFrom("job")
+        .select(["status", "quantityReceivedToInventory"])
+        .where("id", "=", job.jobId)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ status, quantityReceivedToInventory: 1 });
+    const received = await company.db
+      .selectFrom("itemLedger")
+      .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
+      .where("companyId", "=", company.companyId)
+      .where("itemId", "=", company.assemblyId)
+      .executeTakeFirstOrThrow();
+    expect(Number(received.quantity)).toEqual(1);
+  });
+}
+
+/** A Ready job whose one operation, its last, is Ready to be marked Done. */
+async function readyJob(company: Company) {
+  const job = await createJob(company, "1");
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("job")
+      .set({ status: "Ready" })
+      .where("id", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await trx
+      .updateTable("jobOperation")
+      .set({ status: "Ready" })
+      .where("id", "=", job.operationId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  return job;
+}
+
+/** The operation's status, the job's status and receipt, and the job's
+ *  receipt ledger rows. */
+async function finishState(
+  company: Company,
+  job: Awaited<ReturnType<typeof readyJob>>
+) {
+  const operation = await company.db
+    .selectFrom("jobOperation")
+    .select("status")
+    .where("id", "=", job.operationId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const row = await company.db
+    .selectFrom("job")
+    .select(["status", "quantityReceivedToInventory"])
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const receipts = await company.db
+    .selectFrom("itemLedger")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("documentId", "=", job.jobId)
+    .execute();
+  return {
+    operation: operation.status,
+    job: row.status,
+    quantityReceivedToInventory: Number(row.quantityReceivedToInventory),
+    receipts: receipts.length
+  };
+}
+
+// Planned: a status the trigger's first, unlocked gate refuses (no batch), so
+// the gate under the lock must refuse it too.
+for (const status of ["Closed", "Cancelled", "Planned"] as const) {
+  test(`marking the last operation Done while the job moves to ${status} keeps the job ${status} and the Done`, async ({
+    company,
+    connect
+  }) => {
+    const closer = await connect();
+    const operator = await connect();
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let holding: Promise<void> | undefined;
+    let finishing: Promise<unknown> | undefined;
+    try {
+      const job = await readyJob(company);
+      const closerPid = await backendPid(closer);
+      const operatorPid = await backendPid(operator);
+
+      // The close holds the job lock and has set the status, uncommitted.
+      let held!: () => void;
+      const isHeld = new Promise<void>((resolve) => {
+        held = resolve;
+      });
+      holding = closer.transaction().execute(async (trx) => {
+        await trx
+          .selectFrom("job")
+          .select("id")
+          .where("id", "=", job.jobId)
+          .where("companyId", "=", company.companyId)
+          .forUpdate()
+          .executeTakeFirstOrThrow();
+        await trx
+          .updateTable("job")
+          .set({ status })
+          .where("id", "=", job.jobId)
+          .where("companyId", "=", company.companyId)
+          .execute();
+        held();
+        await released;
+      });
+      void holding.catch(() => undefined);
+      await Promise.race([isHeld, holding]);
+
+      // The Done trigger reads Ready without a lock, then waits on the job
+      // lock the close holds.
+      finishing = operator
+        .updateTable("jobOperation")
+        .set({ status: "Done" })
+        .where("id", "=", job.operationId)
+        .where("companyId", "=", company.companyId)
+        .execute();
+      void finishing.catch(() => undefined);
+      await waitUntilBlocked(company.db, closerPid, operatorPid, () => false);
+      release();
+      await holding;
+
+      await expect(finishing).resolves.toBeDefined();
+      expect(await finishState(company, job)).toEqual({
+        operation: "Done",
+        job: status,
+        quantityReceivedToInventory: 0,
+        receipts: 0
+      });
+    } finally {
+      release();
+      await holding?.catch(() => undefined);
+      await finishing?.catch(() => undefined);
+    }
+  });
+}
+
+test("marking the last operation of a Closed job Done keeps the job Closed and receives nothing", async ({
+  company
+}) => {
+  const job = await readyJob(company);
+  await company.db
+    .updateTable("job")
+    .set({ status: "Closed" })
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  await company.db
+    .updateTable("jobOperation")
+    .set({ status: "Done" })
+    .where("id", "=", job.operationId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  expect(await finishState(company, job)).toEqual({
+    operation: "Done",
+    job: "Closed",
+    quantityReceivedToInventory: 0,
+    receipts: 0
+  });
 });

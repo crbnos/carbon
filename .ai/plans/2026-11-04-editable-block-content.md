@@ -581,7 +581,7 @@ pnpm --filter @carbon/documents test -- productLabelZPL.test.ts
 **Depends on:** 7–19
 **Files:**
 - Modify: `packages/locale/locales/*/erp.po` (generated)
-- Modify: `.claude/rules/document-template-customizer.md`
+- Modify: `packages/documents/docs/document-template-customizer.md`
 - Modify: `packages/documents/AGENTS.md`
 
 **Steps:**
@@ -599,7 +599,7 @@ pnpm --filter @carbon/documents test -- productLabelZPL.test.ts
 ```bash
 git -C . status --short packages/locale | head
 # Expected: modified erp.po files
-grep -n "Editable texts" .claude/rules/document-template-customizer.md
+grep -n "Editable texts" packages/documents/docs/document-template-customizer.md
 # Expected: one match
 ```
 

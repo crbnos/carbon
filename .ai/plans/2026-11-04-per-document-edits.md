@@ -320,7 +320,7 @@ pnpm exec turbo run typecheck --filter=erp --concurrency=1   # Expected: 2 succe
 
 **Depends on:** Tasks 1–10
 **Steps:**
-1. Add a "Edits to one document" section to `.claude/rules/document-template-customizer.md` (table, merge point, lock, modal).
+1. Add a "Edits to one document" section to `packages/documents/docs/document-template-customizer.md` (table, merge point, lock, modal).
 2. `pnpm lingui:extract` then `pnpm lingui:clean`.
 3. `pnpm exec biome check` on changed files; `@carbon/documents` tests; erp tests for the editor folder.
 

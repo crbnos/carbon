@@ -52,7 +52,7 @@ rows, so it tolerated the problem instead of preventing it. The edge-function fi
 - [~] Task 18: Committed manifest vintages — **REVERTED 2026-08-25** by Task 24/25, replaced by one self-maintaining `schema.json` (spec D6)
 - [~] Task 19: Scheduled exports + expiry — **REVERTED 2026-08-25** by Tasks 22/23 (no scheduled exports, no expiry, no cron at all — spec D7)
 - [ ] Task 20: Browser verification of the whole backup flow
-- [x] Task 21: Correct `.claude/rules/company-backup-restore.md`
+- [x] Task 21: Correct `packages/jobs/src/backups/AGENTS.md`
 - [x] Task 22: Remove the expiry date from the Backups list
 - [x] Task 23: Delete the nightly backup-maintenance job, its registrations, and both constants
 - [x] Task 24: Rename the vintage to `schema.json` and rewrite the manifests README
@@ -932,7 +932,7 @@ land in either order.
 
 2. `VINTAGES_DIR` becomes `packages/jobs/manifests` (was
    `packages/database/supabase/backups/manifests` — that directory is documented as
-   dormant in `.claude/rules/company-backup-restore.md` and must not gain a live
+   dormant in `packages/jobs/src/backups/AGENTS.md` and must not gain a live
    reader). Resolve it from `import.meta.dirname`, not from the repo root.
 
 3. Main flow, in this order:
@@ -994,7 +994,7 @@ land in either order.
 7. Delete `.github/workflows/backup-compatibility.yml`. There is no CI half of this
    any more, so the `workflow_dispatch` stub with the blocker in its header is dead
    weight that documents a design we no longer have. The two honest limits of the
-   local design go in `.claude/rules/company-backup-restore.md` (Task 21) instead:
+   local design go in `packages/jobs/src/backups/AGENTS.md` (Task 21) instead:
    a hook is bypassable with `--no-verify`, so this is a safety net rather than a
    gate; and it reads the LIVE schema, so it is only as good as the developer's
    `pnpm db:migrate` — which step 3's pending-migration skip makes visible rather
@@ -1253,11 +1253,11 @@ is what CI covers).
 
 ---
 
-## Task 21: Correct `.claude/rules/company-backup-restore.md`
+## Task 21: Correct `packages/jobs/src/backups/AGENTS.md`
 
 **Depends on:** none
 **Files:**
-- Modify: `.claude/rules/company-backup-restore.md`
+- Modify: `packages/jobs/src/backups/AGENTS.md`
 
 **Steps:**
 1. Replace the single-`.carbon.json.gz` NDJSON description with the current
@@ -1277,7 +1277,7 @@ is what CI covers).
 
 **Verify:**
 ```bash
-grep -c "carbon.json.gz" .claude/rules/company-backup-restore.md
+grep -c "carbon.json.gz" packages/jobs/src/backups/AGENTS.md
 # Expected: 0, or only inside an explicit "retired format" note
 ```
 
@@ -1789,7 +1789,7 @@ grep -n '\-\-stage' .husky/pre-commit
 **Depends on:** Tasks 1–5
 
 **Files:**
-- Modify: `.claude/rules/company-backup-restore.md`
+- Modify: `packages/jobs/src/backups/AGENTS.md`
 - Modify: `.ai/docs/backup-durability-simple.md`
 - Modify: `.ai/docs/backup-durability-eli5.html`
 - Modify: `.ai/plans/2026-08-25-backup-durability.md`
@@ -1799,7 +1799,7 @@ grep -n '\-\-stage' .husky/pre-commit
 
 **Steps:**
 
-1. `.claude/rules/company-backup-restore.md`:
+1. `packages/jobs/src/backups/AGENTS.md`:
    - Delete the whole `## Nightly housekeeping — backup-maintenance.ts` section.
    - In `## The drift check — pnpm db:check:backups`, replace the paragraph
      describing "committed schema vintages in `packages/jobs/manifests/`" and
@@ -1848,7 +1848,7 @@ grep -n '\-\-stage' .husky/pre-commit
 **Verify:**
 ```bash
 cd /Users/aashu/work/carbon/carbon
-grep -rn "vintage\|--write\|BACKUP_RETENTION_DAYS\|BACKUP_MAX_AGE_DAYS\|backup-maintenance\|expiry date" .claude/rules/company-backup-restore.md packages/jobs/AGENTS.md AGENTS.md .ai/docs/backup-durability-simple.md .ai/docs/backup-durability-eli5.html
+grep -rn "vintage\|--write\|BACKUP_RETENTION_DAYS\|BACKUP_MAX_AGE_DAYS\|backup-maintenance\|expiry date" packages/jobs/src/backups/AGENTS.md packages/jobs/AGENTS.md AGENTS.md .ai/docs/backup-durability-simple.md .ai/docs/backup-durability-eli5.html
 # Expected: no output
 ```
 

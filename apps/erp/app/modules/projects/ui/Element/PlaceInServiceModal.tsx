@@ -25,8 +25,8 @@ import { useEffect, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Combobox, DatePicker, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import type {
   PlaceInServiceResult,
   loader as placeInServiceLoader
@@ -73,10 +73,6 @@ function PlaceInServiceBody({
   const { t } = useLingui();
   const permissions = usePermissions();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
-
   const loadFetcher = useFetcher<typeof placeInServiceLoader>();
   // Closes when every selected asset went into service; a refusal keeps the
   // modal open with its reason.
@@ -194,7 +190,10 @@ function PlaceInServiceBody({
                         )}
                       </label>
                       <span className="tabular-nums">
-                        {currencyFormatter.format(asset.cipTotal)}
+                        <Money
+                          value={asset.cipTotal}
+                          currency={company.baseCurrencyCode}
+                        />
                       </span>
                     </li>
                   ))}
@@ -226,7 +225,10 @@ function PlaceInServiceBody({
                       {targetClass?.name ?? t`the selected class`} ·{" "}
                       <Trans>Credit</Trans> {asset.className} ·{" "}
                       <span className="tabular-nums">
-                        {currencyFormatter.format(asset.cipTotal)}
+                        <Money
+                          value={asset.cipTotal}
+                          currency={company.baseCurrencyCode}
+                        />
                       </span>
                     </p>
                   ))}

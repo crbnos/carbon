@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LuChevronDown } from "react-icons/lu";
 import { BottomBar } from "~/components/Layout/Mobile/ChromeSlots";
 import { useSetAppBarOverride } from "~/components/Layout/Mobile/useAppBarOverride";
+import Money from "~/components/Money";
 import { useUrlParams } from "~/hooks";
 import type { fieldMappings } from "~/modules/shared/imports.models";
 import type { InfiniteRows, ServerExportLinks } from "../../types";
@@ -113,6 +114,7 @@ export type CompactListProps<T> = {
     label: ReactNode;
     value: number;
     formatter?: (value: number) => string;
+    currency?: string;
   }[];
 };
 
@@ -509,7 +511,13 @@ function CompactTotals({
 }) {
   const [open, setOpen] = useState(false);
   const formatTotal = (total: (typeof totals)[number]) =>
-    total.formatter ? total.formatter(total.value) : format(total.value);
+    total.currency ? (
+      <Money value={total.value} currency={total.currency} />
+    ) : total.formatter ? (
+      total.formatter(total.value)
+    ) : (
+      format(total.value)
+    );
   const first = totals[0]!;
 
   return (

@@ -32,7 +32,7 @@
     ]
   },
   // Formats JSON, the apps' app/, e2e/, ci/checks' and the packages' src/ TypeScript,
-  // the docs site and the contrib examples. Everything else is ignored, even when named on the
+  // the docs site, the contrib examples and the agent guides. Everything else is ignored, even when named on the
   // command line.
   "ignorePatterns": [
     "*",
@@ -53,6 +53,14 @@
     "!contrib/building/examples/**/*.tsx",
     "!contrib/building/examples/**/*.css",
     "!contrib/building/examples/**/*.webmanifest",
+    // Agent guides: every AGENTS.md, the rules, the skills and .ai's docs.
+    "!**/AGENTS.md",
+    "!.claude/rules/**/*.md",
+    "!apps/**/docs/*.md",
+    "!packages/**/docs/*.md",
+    "!.claude/skills/**/*.md",
+    "!.ai/README.md",
+    "!.ai/docs/**/*.md",
     "/.vscode/",
     "docs/lib/*.generated.ts",
     "docs/.source/",
@@ -63,5 +71,14 @@
     "**/mcp*/lib/tool-metadata.json",
     // One line per operation keeps a changed schema a one-line hunk.
     "**/mcp*/lib/tool-manifest.digest.json"
+  ],
+  // Agent Markdown is read by a model on every load, so it is formatted for few tokens:
+  // one line per paragraph, and a table wider than printWidth is printed without padding.
+  // Code fences and frontmatter are left as written.
+  "overrides": [
+    {
+      "files": ["**/*.md"],
+      "options": { "proseWrap": "never", "embeddedLanguageFormatting": "off" }
+    }
   ]
 }

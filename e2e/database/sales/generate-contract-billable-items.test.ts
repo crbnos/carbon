@@ -181,3 +181,52 @@ test("a Cost Plus line is refused", async ({ db }) => {
     "Cost Plus items come from the Project Revenue feature"
   );
 });
+
+test("an unallowable cost is never billed, at posting or by the backfill", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
+  const project = await company.addProject("una", "UNA");
+  const material = (amount: number, unallowable: boolean) => ({
+    projectId: project.projectId,
+    projectElementId: project.childId,
+    costType: "Material" as const,
+    amount,
+    unallowable
+  });
+  // Posted before the contract exists: the backfill bills the allowable one.
+  const [backfilled] = await company.post([
+    material(200, false),
+    material(300, true)
+  ]);
+  const { lineId } = await company.addContract({
+    key: "tm",
+    projectId: project.projectId,
+    projectElementId: project.rootId,
+    materialHandlingPercent: 0.1
+  });
+  // Posted under the live line: posting bills the allowable one.
+  const [posted] = await company.post([
+    material(100, false),
+    material(400, true)
+  ]);
+
+  const result = await invokePosting(
+    handlesOf(company.ctx),
+    "generate-contract-billable-items",
+    { customerContractLineId: lineId, through: "2026-03-01" },
+    generateContractBillableItems
+  );
+
+  expect(result).toEqual({ data: { generated: 1 }, error: null });
+  const items = await company.items(project.projectId);
+  expect(
+    new Map(items.map((item) => [item.projectLedgerId, Number(item.amount)]))
+  ).toEqual(
+    // Cost plus 10% material handling.
+    new Map([
+      [posted!.id, 110],
+      [backfilled!.id, 220]
+    ])
+  );
+});

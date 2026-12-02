@@ -5,6 +5,8 @@ name: Checks
 on:
   pull_request:
     branches: [main]
+    # ready_for_review: "Working files" below only runs on a ready pull request.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -65,6 +67,19 @@ jobs:
       - run: pnpm exec oxfmt --check
       - name: Conformance checks
         run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
+      # A plan, run log or review is committed on its branch so another worktree
+      # or session can pick the work up, and deleted before the merge so main
+      # never holds one. A draft may carry them; a ready pull request may not.
+      # HEAD^1 is the base (see the checkout above).
+      - name: Working files
+        if: ${{ !cancelled() && !github.event.pull_request.draft }}
+        run: |
+          added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- .ai/plans .ai/reviews ':(glob).ai/runs/*.md')
+          if [ -n "$added" ]; then
+            echo "::error::This pull request adds working files. Copy what a reviewer needs into the PR body, then delete them:"
+            echo "$added"
+            exit 1
+          fi
       # A warning, never a failure: when the pull request changes a
       # race-protected function (ci/checks/guarded-code.json), it names
       # the database tests that prove its fix.

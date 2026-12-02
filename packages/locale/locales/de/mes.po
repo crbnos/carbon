@@ -182,6 +182,9 @@ msgstr "{completed} von {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} bestandene Einheit(en) werden abgeschlossen."
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr "{count, plural, one {# Foto} other {# Fotos}}"
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Hinter dem Ziel um # Tag} other {Hinter dem Ziel um # Tage}}"
 
@@ -231,6 +234,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} und {moreParts} weitere"
 
+msgid "{number} of {total} · {label}"
+msgstr "{number} von {total} · {label}"
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} von {denominator}"
 
@@ -252,6 +258,9 @@ msgstr "{quantity} in diesem Arbeitsgang verbraucht"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} Fertigungsaufträge"
+
+msgid "{requiredDone} of {requiredTotal} required photos"
+msgstr "{requiredDone} von {requiredTotal} Pflichtfotos"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} verschrottet"
@@ -722,6 +731,9 @@ msgstr "Wähle eine Option"
 msgid "Choose avatar"
 msgstr "Avatar auswählen"
 
+msgid "Choose file"
+msgstr "Datei auswählen"
+
 msgid "Choose how Carbon reaches you."
 msgstr "Wählen Sie, wie Carbon Sie erreicht."
 
@@ -1039,6 +1051,7 @@ msgstr "Stillstand"
 msgid "Down for maintenance"
 msgstr "Zur Instandhaltung außer Betrieb"
 
+#. placeholder {0}: block.dispatchReadableId
 #. placeholder {0}: workCenter.blockingDispatchReadableId
 msgid "Down for maintenance · {0}"
 msgstr "Zur Instandhaltung außer Betrieb · {0}"
@@ -1077,6 +1090,9 @@ msgstr "Zeichnen Sie es, oder laden Sie ein Bild davon hoch."
 msgid "Drop an image of your signature"
 msgstr "Legen Sie ein Bild Ihrer Signatur ab"
 
+msgid "Drop one image file"
+msgstr "Eine Bilddatei ablegen"
+
 msgid "Due"
 msgstr "Fällig"
 
@@ -1110,6 +1126,9 @@ msgstr "Dauer"
 
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Die Ausgabe jedes Fertigungsauftrags ist seine eigene Charge – halten Sie die Teile jedes Fertigungsauftrags getrennt."
+
+msgid "Earlier photos"
+msgstr "Frühere Fotos"
 
 msgid "Edit"
 msgstr "Bearbeiten"
@@ -1261,6 +1280,7 @@ msgstr "Fehler beim Hochladen von {0}"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "Fehler beim Hochladen der Datei: {0}"
 
@@ -2306,6 +2326,13 @@ msgstr "Artikelbild öffnen"
 msgid "Open Jobs"
 msgstr "Offene Fertigungsaufträge"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Foto öffnen: {0}"
+
+msgid "Open photo: {label}"
+msgstr "Foto öffnen: {label}"
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2343,11 +2370,17 @@ msgstr "Von Werker durchgeführt"
 msgid "Optional"
 msgstr "Optional"
 
+msgid "optional, not taken"
+msgstr "optional, nicht aufgenommen"
+
 msgid "Options"
 msgstr "Optionen"
 
 msgid "or"
 msgstr "oder"
+
+msgid "or drop a photo here"
+msgstr "oder Foto hier ablegen"
 
 msgid "Or enter this secret manually:"
 msgstr "Oder geben Sie dieses Geheimnis manuell ein:"
@@ -2448,6 +2481,12 @@ msgstr "Prozentual"
 
 msgid "Phone"
 msgstr "Telefon"
+
+msgid "Photo"
+msgstr "Foto"
+
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr "Foto {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "Foto erfolgreich hochgeladen"
@@ -2564,6 +2603,9 @@ msgstr "Zurück"
 
 msgid "Preventive"
 msgstr "Vorbeugend"
+
+msgid "Previous"
+msgstr "Zurück"
 
 msgid "Previous step"
 msgstr "Vorheriger Schritt"
@@ -2736,14 +2778,26 @@ msgstr "Teilweise aufzeichnen"
 msgid "Record sections"
 msgstr "Abschnitte des Datensatzes"
 
+msgid "Record this step from each job"
+msgstr "Diesen Schritt in jedem Fertigungsauftrag erfassen"
+
 msgid "Recorded"
 msgstr "Aufgezeichnet"
 
 msgid "Reduced"
 msgstr "Reduziert"
 
+msgid "Reference"
+msgstr "Referenz"
+
 msgid "Reference image"
 msgstr "Referenzbild"
+
+msgid "Reference image: {label}"
+msgstr "Referenzbild: {label}"
+
+msgid "Reference: {label}"
+msgstr "Referenz: {label}"
 
 msgid "Registration failed"
 msgstr "Registrierung fehlgeschlagen"
@@ -2813,6 +2867,9 @@ msgstr "Einen 6-stelligen Code aus einer Authentifizierungs-App bei der Anmeldun
 msgid "Required"
 msgstr "Erforderlich"
 
+msgid "required, not taken"
+msgstr "erforderlich, nicht aufgenommen"
+
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Erforderlich: {quantityToPick}{unitSuffix}"
 
@@ -2833,6 +2890,9 @@ msgstr "Erfasste Ergebnisse: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "Erfasste Ergebnisse: {done}. Übersprungene Werte: {skipped}."
+
+msgid "Retake"
+msgstr "Neu aufnehmen"
 
 msgid "Retry Completion"
 msgstr "Fertigstellung wiederholen"
@@ -3430,6 +3490,15 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr "Foto aufnehmen für: {missingPhotoLabels}"
+
+msgid "Take photo"
+msgstr "Foto aufnehmen"
+
+msgid "taken"
+msgstr "aufgenommen"
+
 msgid "Takes the work center offline"
 msgstr "Nimmt den Arbeitsplatz offline"
 
@@ -3501,6 +3570,9 @@ msgstr "Die Werte verstoßen gegen eine Regel für diesen Datensatz."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Die Werte verstoßen gegen die Regel \"{constraint}\"."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr "Ihre Ansichten wurden aus diesem Schritt entfernt. Sie bleiben beim Datensatz."
 
 msgid "Theme"
 msgstr "Design"
@@ -3835,6 +3907,9 @@ msgstr "Hochgeladen: {0}"
 msgid "Uploading {0}"
 msgstr "{0} wird hochgeladen"
 
+msgid "Uploading photo"
+msgstr "Foto wird hochgeladen"
+
 msgid "Use a different account"
 msgstr "Verwenden Sie ein anderes Konto"
 
@@ -3871,6 +3946,9 @@ msgstr "Anzeigen oder Öffnen"
 
 msgid "View Traceability"
 msgstr "Rückverfolgbarkeit anzeigen"
+
+msgid "Wait for the photo to upload"
+msgstr "Warten, bis das Foto hochgeladen ist"
 
 msgid "Waiting"
 msgstr "Wartend"
@@ -3952,6 +4030,9 @@ msgstr "Ihr Konto ist noch nicht Teil eines Unternehmens. Schließen Sie das Onb
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Ihre Organisation erfordert eine Authentifizierungs-App. Richten Sie sie in Carbon ein und kommen Sie dann hierher zurück."
+
+msgid "Your photo"
+msgstr "Ihr Foto"
 
 msgid "Your profile could not be loaded."
 msgstr "Ihr Profil konnte nicht geladen werden."

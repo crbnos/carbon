@@ -9,6 +9,9 @@ import type { TestIdName } from "./registry.ts";
  *  process's name, whatever id the form then posts. */
 export type FieldValue = string | number | boolean;
 
+/** For a picker: one of those it lists, whichever faker chooses. */
+export const any = Symbol("any of the picker's own");
+
 /** Values by field; one given as undefined is left as it is. */
 export type FieldValues = Record<string, FieldValue | undefined>;
 

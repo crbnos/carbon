@@ -15,6 +15,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import {
@@ -76,6 +77,7 @@ const CustomerContactForm = ({
     >
       <DrawerContent>
         <ValidatedForm
+          data-testid={getTestId("form", "customer.contact")}
           validator={
             requireEmail
               ? customerContactEmailRequiredValidator

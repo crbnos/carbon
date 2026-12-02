@@ -31,6 +31,9 @@ msgstr ", {residual}% 残差"
 msgid ", {years}yr"
 msgstr ", {years}年"
 
+msgid ", rounded. Show the exact amount"
+msgstr "，已取整。显示精确金额"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\"在所选表面上不可用。请选择另一个字段。"
@@ -1892,6 +1895,9 @@ msgstr "外协人员是具有特定技能和可用工时的供应商联系人。
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "将已过账的工时移至另一个计费号的更正。在 DCAA 模式中，它总是需要审批，并且提出请求的人无法批准。"
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "切换时录入的成本。修改该成本需要具备更新会计设置的权限。"
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "提前退货对应的 <0/> 贷项凭证也会生成草稿。"
 
@@ -2345,6 +2351,9 @@ msgstr "可读的供应商ID出现在列表、表单和下拉列表中。"
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "准备检查失败。<0>转到准备就绪</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "就绪状态的请求将作为独立账单提交至 Ramp。"
+
 msgid "A receipt is created"
 msgstr "收据已创建"
 
@@ -2560,6 +2569,12 @@ msgstr "签名对于审批是可选的"
 
 msgid "A signature is required to approve"
 msgstr "签名对于审批是必需的"
+
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "每个步骤最多可有 {MAX_PHOTO_CAPTURES} 张照片"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "一个步骤最多可包含 {MAX_PHOTO_CAPTURES} 张照片。"
 
 msgid "A step needs a name."
 msgstr "步骤需要一个名称。"
@@ -3476,8 +3491,14 @@ msgstr "添加路径"
 msgid "Add Payment"
 msgstr "添加付款"
 
+msgid "Add payment request"
+msgstr "添加付款请求"
+
 msgid "Add Permissions"
 msgstr "添加权限"
+
+msgid "Add photo"
+msgstr "添加照片"
 
 msgid "Add Predecessor"
 msgstr "添加前驱物料"
@@ -3505,6 +3526,12 @@ msgstr "添加费率"
 
 msgid "Add Receipt"
 msgstr "添加收据"
+
+msgid "Add reference image"
+msgstr "添加参考图片"
+
+msgid "Add request"
+msgstr "添加请求"
 
 msgid "Add Requirement"
 msgstr "添加要求"
@@ -6543,6 +6570,9 @@ msgstr "CAD 模型"
 msgid "Calculate from BOM"
 msgstr "从BOM计算"
 
+msgid "Calculated <0/>"
+msgstr "计算值 <0/>"
+
 msgid "Calculated finished-good expiry"
 msgstr "计算成品有效期"
 
@@ -6687,6 +6717,9 @@ msgstr "取消采购订单"
 
 msgid "Cancel purchase order {target}"
 msgstr "取消采购订单 {target}"
+
+msgid "Cancel request"
+msgstr "取消请求"
 
 msgid "Cancel Request"
 msgstr "取消请求"
@@ -7388,6 +7421,9 @@ msgstr "先选择物料"
 
 msgid "Choose the new parent"
 msgstr "选择新的父项"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "选择已过账且用于支付此请求的付款。"
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "选择此合同开票的服务。每个作为循环行添加，您可以在网格中定价"
@@ -8537,6 +8573,9 @@ msgstr "复制里程碑、要素、链接和计划物料、人工和成本"
 
 msgid "Copy"
 msgstr "复制"
+
+msgid "Copy {plain}"
+msgstr "复制 {plain}"
 
 msgid "Copy agreement number"
 msgstr "复制协议编号"
@@ -11059,11 +11098,17 @@ msgstr "保证金 用于"
 msgid "Deposit for {document} (its invoices only)"
 msgstr "为{document}定金（仅其发票）"
 
+msgid "Deposit requests"
+msgstr "预付款请求"
+
 msgid "Deposit:"
 msgstr "押金:"
 
 msgid "Deposits"
 msgstr "押金"
+
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "在发票生成前向供应商支付的预付款。"
 
 msgid "Depot"
 msgstr "仓库"
@@ -11912,6 +11957,12 @@ msgstr "每个周期在其最后一天开具发票，在单位使用之后。"
 msgid "Each period is one month, for the month rate."
 msgstr "每个周期为一个月,按月费率计算。"
 
+msgid "Each photo needs a different id"
+msgstr "每张照片需要不同的 ID"
+
+msgid "Each photo needs a different label"
+msgstr "每张照片需要不同的标签"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "每个物理件获得其自己的追踪实体和唯一编号——一个实体，一个件。"
 
@@ -12315,6 +12366,10 @@ msgstr "编辑原因"
 
 msgid "Edit Receipt"
 msgstr "编辑收据"
+
+#. placeholder {0}: request.requestNumber
+msgid "Edit request {0}"
+msgstr "编辑请求 {0}"
 
 msgid "Edit Revision"
 msgstr "编辑修订版本"
@@ -12780,6 +12835,9 @@ msgstr "注册"
 msgid "Enter a batch number before setting the expiration date"
 msgstr "在设置到期日期前输入生产批次号"
 
+msgid "Enter a label"
+msgstr "输入标签"
+
 msgid "Enter a quantity"
 msgstr "输入数量"
 
@@ -13206,6 +13264,9 @@ msgstr "这次运行生产的所有产品都进入一个批次。车间无法更
 
 msgid "Evidence"
 msgstr "证据"
+
+msgid "Exact amount"
+msgstr "精确金额"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "超过 {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB 总限制 — 删除一些附件进行发送。"
@@ -16127,9 +16188,6 @@ msgstr "检验不合格"
 msgid "Inspection Failed"
 msgstr "检验不合格"
 
-msgid "Inspection file"
-msgstr "检验文件"
-
 msgid "Inspection In Progress"
 msgstr "检验进行中"
 
@@ -16289,6 +16347,9 @@ msgstr "至"
 #. placeholder {0}: newParent.name
 msgid "Into {0}"
 msgstr "到 {0}"
+
+msgid "Introduction"
+msgstr ""
 
 msgid "inv"
 msgstr "库存"
@@ -17074,6 +17135,9 @@ msgstr "继续编辑"
 msgid "Keep existing pricing, only add new items"
 msgstr "保留现有定价，仅添加新物料"
 
+msgid "Keep full resolution"
+msgstr "保留原始分辨率"
+
 msgid "Keep Job"
 msgstr "保留工单"
 
@@ -17728,6 +17792,9 @@ msgstr "行 {line} 没有账户编号。"
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "行 {line}：账户 {accountNumber} 已在行 {firstLine} 上。请将每个账户放在单独的一行。"
 
+msgid "Line {lineNumber}"
+msgstr ""
+
 msgid "line {position}"
 msgstr "第{position}行"
 
@@ -18229,6 +18296,15 @@ msgstr "MACRS资产类别"
 msgid "Made"
 msgstr "已生产"
 
+msgid "Made parts are left off picking lists"
+msgstr "自制零件不列入拣货单"
+
+msgid "Made parts are picked from stock"
+msgstr "自制零件从库存中拣货"
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr "自制零件来自各自的行，因此下达时生成的拣货单不包含它们。当成品子装配件存放在货架上时开启此选项。"
+
 msgid "Magic link"
 msgstr "魔法链接"
 
@@ -18515,8 +18591,18 @@ msgstr "标记浅色模式"
 msgid "Mark not done"
 msgstr "标记为未完成"
 
+msgid "Mark paid"
+msgstr "标记为已付款"
+
 msgid "Mark Partial"
 msgstr "标记为部分"
+
+msgid "Mark Ready"
+msgstr "标记为就绪"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "将请求 {0} 标记为已付款"
 
 msgid "Mark reviewed"
 msgstr "标记为已审查"
@@ -19217,6 +19303,9 @@ msgstr "将{itemName}上移"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "在{listLabel}中将{itemName}上移"
+
+msgid "Move back to Planned"
+msgstr "退回至已计划"
 
 msgid "Move batch"
 msgstr "移动批次"
@@ -20191,6 +20280,9 @@ msgstr "无税务部门"
 msgid "No authorization code was returned"
 msgstr "未返回授权代码"
 
+msgid "No automatic request: this invoice already has {requestCount} payment requests."
+msgstr "不自动生成请求：此发票已有 {requestCount} 个付款请求。"
+
 msgid "No available filters"
 msgstr "没有可用的筛选器"
 
@@ -20865,6 +20957,9 @@ msgstr "此期间此账户没有已过账的凭证"
 
 msgid "No posted opening balance"
 msgstr "没有已过账的期初余额"
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "尚无可关联的已过账付款。请先在此文件上向供应商过账付款。"
 
 msgid "No posted reimbursement lines"
 msgstr "没有已过账报销行"
@@ -21670,6 +21765,9 @@ msgstr "关闭 — 在同步外处理"
 msgid "Off — released revisions stay editable"
 msgstr "关闭 — 已下达修订版保持可编辑"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "关闭：照片将缩小至 3000 px，以加快上传速度。"
+
 msgid "Officer"
 msgstr "主管"
 
@@ -22080,6 +22178,9 @@ msgstr "未结应收账款"
 msgid "Open Audit Log"
 msgstr "打开审计日志"
 
+msgid "Open balance"
+msgstr "未付余额"
+
 msgid "Open batch"
 msgstr "未结生产批次"
 
@@ -22097,6 +22198,10 @@ msgstr "打开日期"
 
 msgid "Open Dispatches"
 msgstr "未结维护工单"
+
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "打开文件：{0}"
 
 msgid "Open in Carbon"
 msgstr "在 Carbon 中打开"
@@ -22178,6 +22283,10 @@ msgstr "按供应商和期限打开应付款项"
 
 msgid "Open Person"
 msgstr "打开个人"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "打开照片：{0}"
 
 msgid "Open Project"
 msgstr "未结项目"
@@ -22395,6 +22504,9 @@ msgstr "操作员"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "操作员可以使用带有PIN身份验证的共享工作站。"
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "操作员必须拍摄每张必需的照片后才能记录该步骤。"
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "操作员会看到未发料的序列号和批次零件的警告，但仍可完成。"
@@ -22618,6 +22730,9 @@ msgstr "委外加工"
 msgid "Outstanding"
 msgstr "未清结"
 
+msgid "over <0/>"
+msgstr "超过 <0/>"
+
 msgid "Over estimate first"
 msgstr "优先显示超额估计"
 
@@ -22770,6 +22885,9 @@ msgstr "页面"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "第 {pdfViewPage} 页，共 {documentPageCount} 页"
+
+msgid "Paid"
+msgstr "已付款"
 
 msgid "Paid Amount:"
 msgstr "已支付金额："
@@ -22942,6 +23060,9 @@ msgstr "零件"
 msgid "Parts & items"
 msgstr "零件和物料"
 
+msgid "Parts of the open balance to pay by a date."
+msgstr "在某一日期前需支付的未付余额部分。"
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "零件逐一运行 — 例如锯床或激光台。"
 
@@ -23076,6 +23197,12 @@ msgstr "付款ID"
 
 msgid "Payment Rate"
 msgstr "付款汇率"
+
+msgid "Payment requests"
+msgstr "付款请求"
+
+msgid "Payment Requests"
+msgstr "付款请求"
 
 msgid "Payment Rows"
 msgstr "付款行"
@@ -23300,8 +23427,14 @@ msgstr "电话"
 msgid "Phone Number"
 msgstr "电话号码"
 
+msgid "Photo {number} label"
+msgstr "照片 {number} 标签"
+
 msgid "Photo uploaded successfully"
 msgstr "照片上传成功"
+
+msgid "Photos"
+msgstr "照片"
 
 msgid "Physical printers available for assignment."
 msgstr "可用于分配的物理打印机。"
@@ -23374,6 +23507,9 @@ msgstr "从库中选择现有规则或创建新规则以开始对此项目强制
 
 msgid "Pick List"
 msgstr "拣货单"
+
+msgid "Pick made parts on release"
+msgstr "下达时自制零件拣货"
 
 msgid "Pick one of its fields"
 msgstr "选择其中一个字段"
@@ -23583,6 +23719,9 @@ msgstr "计划值"
 
 msgid "Planned value (BCWS)"
 msgstr "计划值(BCWS)"
+
+msgid "Planned: expected, not yet due"
+msgstr "已计划：预计中，尚未到期"
 
 msgid "Planning"
 msgstr "计划"
@@ -25211,6 +25350,12 @@ msgstr "可完工"
 msgid "ready to keep or revert"
 msgstr "就绪保存或恢复"
 
+msgid "Ready: due to pay"
+msgstr "就绪：已到期，待付款"
+
+msgid "Ready: due, send to Ramp"
+msgstr "就绪：已到期，发送至 Ramp"
+
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "实际订单首先消耗其本周的需求预测，然后消耗公司时间窗口内较早和较晚周次的需求预测，因此预测和实际需求永远不会同时为相同的物料单位进行计划。"
 
@@ -25844,6 +25989,12 @@ msgstr "剩余"
 msgid "Remaining after split stays on the original row."
 msgstr "拆分后的剩余部分保留在原始行上。"
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr "按最早到期日排序的供应商剩余余额。已计划的请求为提醒，就绪的请求待付款。"
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr "按最早到期日排序的供应商剩余余额。已计划的请求为提醒，就绪的请求将发送至 Ramp。"
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "重新计量凭证（确认时检查生效日期和分类）："
 
@@ -25986,6 +26137,12 @@ msgstr "移除路径"
 
 msgid "Remove PDF"
 msgstr "移除 PDF"
+
+msgid "Remove photo {number}"
+msgstr "移除照片 {number}"
+
+msgid "Remove reference image"
+msgstr "移除参考图片"
 
 msgid "Remove row"
 msgstr "移除行"
@@ -26319,6 +26476,12 @@ msgstr "请求{0}"
 msgid "Request a new invite"
 msgstr "请求新邀请"
 
+msgid "Request actions"
+msgstr "请求操作"
+
+msgid "Request added"
+msgstr "请求已添加"
+
 msgid "Request Approval"
 msgstr "请求审批"
 
@@ -26328,8 +26491,14 @@ msgstr "请求日期"
 msgid "Request Force Delete"
 msgstr "请求强制删除"
 
+msgid "Request marked paid"
+msgstr "请求已标记为已付款"
+
 msgid "Request Quote"
 msgstr "请求报价"
+
+msgid "Request updated"
+msgstr "请求已更新"
 
 msgid "Requested"
 msgstr "已申请"
@@ -27555,6 +27724,9 @@ msgstr "保存方法"
 msgid "Save signature"
 msgstr "保存签名"
 
+msgid "Save Step"
+msgstr "保存步骤"
+
 msgid "Save the form you're editing"
 msgstr "保存您正在编辑的表单"
 
@@ -28569,9 +28741,6 @@ msgstr "已接收的序列号"
 msgid "Serial numbers to return"
 msgstr "要退货的序列号"
 
-msgid "Serial or Batch"
-msgstr "序列号或批次"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "序列号或批次跟踪必需"
 
@@ -29320,6 +29489,9 @@ msgstr "显示货币：{parentCurrency}"
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "仅显示前 {limit} 行。请搜索或筛选以查看其余行。"
 
+msgid "Showing the first {PAGE}. Narrow the filter to see more."
+msgstr "仅显示前 {PAGE} 条。缩小筛选范围以查看更多。"
+
 msgid "Showing the first 500 lines"
 msgstr "显示前500行"
 
@@ -29972,6 +30144,9 @@ msgstr "仍欠"
 msgid "Still Owed"
 msgstr "仍欠"
 
+msgid "Still to request"
+msgstr "尚待请求"
+
 msgid "Stock"
 msgstr "库存"
 
@@ -30195,6 +30370,9 @@ msgstr "风格默认"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "看板输出在看板表中显示的样式"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr "子装配件及其他自制零件与工单的其他零件一同从货架拣货。"
 
 msgid "Sub-assembly"
 msgstr "子组件"
@@ -31773,8 +31951,8 @@ msgstr "八大纪律质量方法，通过不合格工作流的任务建模，而
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "对此成本中心负责的员工 — 当启用采购订单审批时，他们是针对其发生的支出的批准人。"
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "启用将重置每个物料的库存为启用日期的现有数量，使用以下单位成本。评审每个平均成本物料的成本。"
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "启用后，每个物料的库存将按切换日期的现有数量重置，并采用下方的单位成本。请检查每个物料的成本：除非您另行录入成本，否则先进先出（FIFO）或后进先出（LIFO）的物料将以其成本层的价值开始。"
 
 msgid "The end date of the lease"
 msgstr "租赁的终止日期"
@@ -32822,8 +33000,8 @@ msgstr "机器人的用户名"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "此组中的用户；组范围的权限和通知适用于每个成员，用户可以属于多个组（有效权限是并集）。"
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "启用前的成本层的价值。"
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "切换日期之前的成本层价值：<0/>"
 
 msgid "The values break a rule on this record."
 msgstr "这些值违反了此记录上的规则。"
@@ -33713,6 +33891,9 @@ msgstr "至位置"
 
 msgid "To next week"
 msgstr "至下周"
+
+msgid "To pay"
+msgstr "待付款"
 
 msgid "To pick"
 msgstr "拣货"
@@ -34632,6 +34813,9 @@ msgstr "未映射的值"
 msgid "Unmatched"
 msgstr "未匹配"
 
+msgid "Unpaid order total"
+msgstr "未付订单总计"
+
 msgid "Unpick"
 msgstr "取消拣选"
 
@@ -34720,6 +34904,10 @@ msgstr "计量单位"
 #. placeholder {0}: formatQuantity(quantityOnHand)
 msgid "Up to {0} {unitOfMeasure}"
 msgstr "最多 {0} {unitOfMeasure}"
+
+#. placeholder {0}: formatter.format(allowance)
+msgid "Up to {0} can still be requested."
+msgstr "最多还可请求 {0}。"
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35012,6 +35200,10 @@ msgstr "使用子装配体"
 
 msgid "Use the Bill of Materials"
 msgstr "使用物料清单"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr "对 {0} 使用计算成本"
 
 msgid "Use the record's value"
 msgstr "使用记录的值"
@@ -35472,6 +35664,9 @@ msgstr "查看收据"
 
 msgid "View Receivables"
 msgstr "查看应收款项"
+
+msgid "View reference image"
+msgstr "查看参考图片"
 
 msgid "View replacement purchase order"
 msgstr "查看替换采购订单"
@@ -36391,6 +36586,9 @@ msgstr "含{0}应急储备"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "使用 {week} 且不含 {month} 或 {day} 时，年份为该周所属的年份：2027年1月1日属于2026年第53周。"
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "未列出照片时，操作员可附加一张可选照片。"
 
 msgid "With Previous"
 msgstr "同上一个"

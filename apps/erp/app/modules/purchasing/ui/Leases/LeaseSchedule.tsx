@@ -18,6 +18,7 @@ import {
 import { Trans } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { path } from "~/utils/path";
 import type {
   Lease,
@@ -42,6 +43,7 @@ const LeaseSchedule = ({
   schedule,
   journals
 }: LeaseScheduleProps) => {
+  const baseCurrency = useBaseCurrency();
   const currencyCode = lease.currencyCode;
   const journalById = new Map(
     journals.map((journal) => [journal.id, journal.journalEntryId])
@@ -112,36 +114,39 @@ const LeaseSchedule = ({
                 <Td className="text-right whitespace-nowrap">
                   <Money
                     value={row.paymentAmount}
-                    currencyCode={currencyCode}
+                    currency={currencyCode ?? baseCurrency}
                   />
                 </Td>
                 <Td className="text-right whitespace-nowrap">
                   <Money
                     value={row.interestAmount}
-                    currencyCode={currencyCode}
+                    currency={currencyCode ?? baseCurrency}
                   />
                 </Td>
                 <Td className="text-right whitespace-nowrap">
                   <Money
                     value={row.closingLiability}
-                    currencyCode={currencyCode}
+                    currency={currencyCode ?? baseCurrency}
                   />
                 </Td>
                 {isOperating && (
                   <Td className="text-right whitespace-nowrap">
-                    <Money value={row.leaseCost} currencyCode={currencyCode} />
+                    <Money
+                      value={row.leaseCost}
+                      currency={currencyCode ?? baseCurrency}
+                    />
                   </Td>
                 )}
                 <Td className="text-right whitespace-nowrap">
                   <Money
                     value={row.rouAmortization}
-                    currencyCode={currencyCode}
+                    currency={currencyCode ?? baseCurrency}
                   />
                 </Td>
                 <Td className="text-right whitespace-nowrap">
                   <Money
                     value={row.closingRouAsset}
-                    currencyCode={currencyCode}
+                    currency={currencyCode ?? baseCurrency}
                   />
                 </Td>
                 <Td className="whitespace-nowrap">

@@ -39,7 +39,8 @@ import {
   Th,
   Thead,
   Tr,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import type { ChartConfig } from "@carbon/react/Chart";
 import {
@@ -504,16 +505,13 @@ export default function PurchaseDashboard() {
         : 0
       : ((total - previousTotal) / previousTotal) * 100;
 
-  const formatValue = (value: number) => {
-    if (
-      ["purchaseOrderAmount", "purchaseInvoiceAmount"].includes(
-        selectedKpiData.key
-      )
-    ) {
-      return currencyFormatter.format(value);
-    }
-    return numberFormatter.format(value);
-  };
+  const isMoneyKpi = ["purchaseOrderAmount", "purchaseInvoiceAmount"].includes(
+    selectedKpiData.key
+  );
+  const formatValue = (value: number) =>
+    isMoneyKpi
+      ? currencyFormatter.format(value)
+      : numberFormatter.format(value);
 
   const formattedTotal = formatValue(total);
   const kpiLabel = kpiLabels[selectedKpiData.key];
@@ -665,7 +663,11 @@ export default function PurchaseDashboard() {
               ) : (
                 <>
                   <p className="text-3xl font-medium tracking-tighter">
-                    {formatValue(total)}
+                    {isMoneyKpi ? (
+                      <MoneyText value={total} formatter={currencyFormatter} />
+                    ) : (
+                      numberFormatter.format(total)
+                    )}
                   </p>
                   {percentageChange >= 0 ? (
                     <Badge variant="green">

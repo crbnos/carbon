@@ -57,7 +57,10 @@ import {
   pageById,
   userActor
 } from "@carbon/database/access";
-import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
+import {
+  backdatedPostingDateRefusal,
+  isBeforeCutover
+} from "@carbon/database/accounting-cutover-dates";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import {
   type KyselyDatabase as DB,
@@ -251,6 +254,7 @@ import {
 import { getMethod } from "~/modules/production/production.service";
 import {
   purchaseOrderLineRemainingToInvoice,
+  readDefaultPurchaseOrderSupplierParties,
   SUPPLIER_CONTACT_EMAIL_REQUIRED
 } from "~/modules/purchasing/purchasing.models";
 import { getLocationsList } from "~/modules/resources/resources.service";
@@ -403,6 +407,11 @@ export async function getBase64ImageFromSupabase(
 
 export async function getCountries(client: SupabaseClient<Database>) {
   return client.from("country").select("*").order("name");
+}
+
+/** Every ISO currency, by name. */
+export async function getCurrencyCodes(client: SupabaseClient<Database>) {
+  return client.from("currencyCode").select("code, name").order("name");
 }
 
 /**
@@ -12688,6 +12697,23 @@ export async function createDocument(
           throw new Error(supplierPayments.error.message);
         if (supplierShipping.error)
           throw new Error(supplierShipping.error.message);
+        const supplierParties = await readDefaultPurchaseOrderSupplierParties(
+          {
+            suppliers: Promise.resolve(suppliers),
+            shippings: Promise.resolve(supplierShipping),
+            // `many` throws; the defaults are best-effort, so a throw reads as a failed read.
+            locations: many(
+              db,
+              "supplierLocation",
+              { supplierId: Array.from(supplierIds), companyId },
+              { columns: ["id", "supplierId"] }
+            ).then(
+              (result) => result,
+              (error: unknown) => ({ data: null, error })
+            )
+          },
+          { companyId, jobId }
+        );
 
         // A supplier with no configured currency means "the company's own
         // base currency" (rate 1 by definition) -- never a hardcoded USD,
@@ -12756,6 +12782,7 @@ export async function createDocument(
                 : purchaseOrdersBySupplierId[supplier];
 
             if (!purchaseOrderId) {
+              const party = supplierParties.get(supplier);
               const supplierInteraction = await trx
                 .insertInto("supplierInteraction")
                 .values({
@@ -12782,6 +12809,8 @@ export async function createDocument(
                   purchaseOrderId: nextSequence,
                   status: "Draft",
                   supplierId: supplier,
+                  supplierContactId: party?.supplierContactId ?? null,
+                  supplierLocationId: party?.supplierLocationId ?? null,
                   jobId: jobId,
                   jobReadableId: job.data?.jobId,
                   companyId: companyId,
@@ -15204,6 +15233,8 @@ export async function createDocument(
       if (existingShipmentId && !shipment.data)
         throw new NotFoundError("Shipment not found");
       const hasShipment = !!shipment.data?.id;
+      if (hasShipment && shipment.data!.status !== "Draft")
+        throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
 
       // Group jobs by sales order line ID
       const jobsBySalesOrderLine = (jobs.data || []).reduce<
@@ -16946,6 +16977,11 @@ export class FixedAssetWrites {
     this.patches.set(assetId, { ...this.patches.get(assetId), ...set });
   }
 
+  /** Does this posting change an asset? */
+  get staged(): boolean {
+    return this.patches.size > 0 || this.writes.length > 0;
+  }
+
   defer(write: Write): void {
     this.writes.push(write);
   }
@@ -17024,13 +17060,32 @@ export async function resolveAccountingPeriod(
       "closedAt"
     ])
     .where("companyId", "=", companyId);
-  let period = await periods
+  const requested = periods
     .where("startDate", "<=", requestedDate)
     .where("endDate", ">=", requestedDate)
     .orderBy("startDate")
-    .orderBy("id")
-    .forUpdate()
-    .executeTakeFirst();
+    .orderBy("id");
+  const isCurrent = async (candidate: {
+    startDate: string;
+    endDate: string;
+  }) => {
+    const today = datetime
+      .today(await resolveCompanyTimeZone(db, companyId))
+      .toString();
+    return candidate.startDate <= today && candidate.endDate >= today;
+  };
+  const found = mode === "current" ? await requested.executeTakeFirst() : null;
+  const activates =
+    found && found.status !== "Active" ? await isCurrent(found) : false;
+
+  // A close waits for a share of the row, and two postings can hold one at
+  // once. Alone with the row, a posting that then waits for its journal number
+  // deadlocks with one that has its number and writes its journal, whose
+  // trigger takes a share. Only the month's first posting, which activates the
+  // period, takes it alone.
+  let period = await (
+    activates ? requested.forUpdate() : requested.forShare()
+  ).executeTakeFirst();
 
   const isClosed =
     period &&
@@ -17044,7 +17099,7 @@ export async function resolveAccountingPeriod(
       .where("closedAt", "is", null)
       .orderBy("startDate")
       .orderBy("id")
-      .forUpdate()
+      .forShare()
       .executeTakeFirst();
     if (!period) {
       throw new Error(
@@ -17106,24 +17161,26 @@ export async function resolveAccountingPeriod(
     }
   }
 
-  if (mode === "current" && period.status !== "Active") {
-    const today = datetime
-      .today(await resolveCompanyTimeZone(db, companyId))
-      .toString();
-    if (period.startDate <= today && period.endDate >= today) {
-      await db
-        .updateTable("accountingPeriod")
-        .set({ status: "Inactive" })
-        .where("companyId", "=", companyId)
-        .where("status", "=", "Active")
-        .execute();
-      await db
-        .updateTable("accountingPeriod")
-        .set({ status: "Active" })
-        .where("companyId", "=", companyId)
-        .where("id", "=", period.id)
-        .execute();
-    }
+  // A period that stopped being Active since it was found, with only a share of
+  // it held, is left for the next posting to activate.
+  if (
+    mode === "current" &&
+    period.status !== "Active" &&
+    (activates || !found) &&
+    (await isCurrent(period))
+  ) {
+    await db
+      .updateTable("accountingPeriod")
+      .set({ status: "Inactive" })
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Active")
+      .execute();
+    await db
+      .updateTable("accountingPeriod")
+      .set({ status: "Active" })
+      .where("companyId", "=", companyId)
+      .where("id", "=", period.id)
+      .execute();
   }
   return {
     id: period.id,
@@ -17141,6 +17198,58 @@ export async function getAccountingPeriodForDate(
   date: string
 ) {
   return (await resolveAccountingPeriod(db, companyId, date, "historical")).id;
+}
+
+const BACKDATED_POSTING_DATE_MESSAGES = {
+  afterToday: "The posting date cannot be after today.",
+  accountingEnabled: "Accounting is enabled. A document posts on today's date."
+} as const;
+
+/**
+ * The past date a caller asked to post on, or null when the post takes
+ * today's: a company loads its open items on their own dates
+ * before its accounting cutover.
+ * `postingStatus` is the status the posting read before its transaction, so
+ * `assertPostingStatusUnchanged` inside it also refuses an enable in between.
+ */
+export function backdatedPostingDate(
+  ctx: ServiceContext,
+  args: {
+    requested: string | undefined;
+    today: string;
+    postingStatus: AutomaticJournalStatus;
+  }
+): string | null {
+  const { requested, today, postingStatus } = args;
+  if (!requested || requested === today) return null;
+  const refusal = backdatedPostingDateRefusal(
+    requested,
+    today,
+    postingStatus === "Posted"
+  );
+  if (refusal) {
+    throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES[refusal]);
+  }
+  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+    throw new ForbiddenError(
+      "Posting on a past date needs Edit on Journal Entries."
+    );
+  }
+  return requested;
+}
+
+/**
+ * The date a void's rows take. Before the cutover it is the document's own
+ * date: the enable drops what is dated before the cutover and keeps the rest,
+ * so a void on a later date would be kept without the posting it reverses.
+ */
+export function voidPostingDate(args: {
+  documentPostingDate: string | null;
+  today: string;
+  postingStatus: AutomaticJournalStatus;
+}): string {
+  const { documentPostingDate, today, postingStatus } = args;
+  return (postingStatus === "Provisional" && documentPostingDate) || today;
 }
 
 /** Pass the same business day used by the caller's journal and ledger rows. */

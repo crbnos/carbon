@@ -15,6 +15,7 @@ import {
   isStorageNotFound,
   isUnsafeStoragePath,
   normalizeStorageSegment,
+  previewFileAccess,
   safeStorageFileName,
   storage,
   storageErrorStatus
@@ -480,6 +481,36 @@ describe("storageErrorStatus", () => {
   it("is undefined when there is no status", () => {
     expect(storageErrorStatus(new Error("offline"))).toBeUndefined();
     expect(storageErrorStatus(null)).toBeUndefined();
+  });
+});
+
+describe("previewFileAccess", () => {
+  // Who may read /file/preview/<bucket>/<path>, called from company co1.
+  it.each([
+    // The caller's own bucket, by its id and by the alias stored links use.
+    ["co1", "co1/parts/drawing.pdf", "company"],
+    ["private", "co1/parts/drawing.pdf", "company"],
+    ["private", "co1%2Fparts%2Fdrawing.pdf", "company"],
+    // Two buckets every company shares.
+    ["public", "co1/logo.png", "shared"],
+    ["temp-staging", "co1/models/raw.step", "shared"],
+    ["public", "avatars/co1/me.png", "shared"],
+    // Another company's file, even from a bucket the caller may name.
+    ["co1", "co2/parts/drawing.pdf", "foreignPath"],
+    ["private", "co2/parts/drawing.pdf", "foreignPath"],
+    ["public", "co2/logo.png", "foreignPath"],
+    ["temp-staging", "co2/models/raw.step", "foreignPath"],
+    ["co2", "co2/parts/drawing.pdf", "foreignPath"],
+    // The company id must be a whole segment, not part of a name.
+    ["co2", "co2/parts/co1.pdf", "foreignPath"],
+    ["private", "co12/parts/drawing.pdf", "foreignPath"],
+    ["private", "xco1/parts/drawing.pdf", "foreignPath"],
+    ["private", "co1", "foreignPath"],
+    // Another company's bucket, whatever the path says.
+    ["co2", "co1/parts/drawing.pdf", "foreignBucket"],
+    ["co2", "co2/parts/co1/drawing.pdf", "foreignBucket"]
+  ] as const)("%s/%s is %s", (bucket, path, access) => {
+    expect(previewFileAccess({ companyId: "co1", bucket, path })).toBe(access);
   });
 });
 

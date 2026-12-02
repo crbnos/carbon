@@ -2,15 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { handlesOf } from "@e2e/helpers/handles";
 import {
   type InvoicedCompany,
   createInvoicedCompany
 } from "@e2e/helpers/payment";
+import { backendPid } from "@e2e/helpers/row-lock-race";
 import { holdInDraftRun } from "@e2e/helpers/run";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
+  lockRecognitionProposals,
+  previewRevenueRecognitionRun,
   proposeRevenueRecognitionRunInput,
   proposeRevenueRecognitionRun,
   recalculateRevenueRecognitionRun
@@ -401,4 +405,93 @@ test("recalculating a lease Draft re-claims rental rows only", async ({
   expect(
     (await runLines(company, runId)).map((line) => line.scheduleId)
   ).toEqual([ids.rentA, ids.rentB].sort());
+});
+
+/** Waits until `count` connections are queued behind `blockerPid`, directly or
+ *  behind another waiter. */
+async function waitForBlockedConnections(
+  db: Kysely<KyselyDatabase>,
+  blockerPid: number,
+  count: number
+) {
+  const deadline = performance.now() + 15_000;
+  while (performance.now() < deadline) {
+    const { rows } = await sql<{ blocked: number }>`
+      WITH RECURSIVE waiting AS (
+        SELECT ${blockerPid}::int AS pid
+        UNION
+        SELECT a.pid FROM pg_stat_activity a, waiting w
+        WHERE w.pid = ANY(pg_blocking_pids(a.pid))
+      )
+      SELECT count(*)::int - 1 AS blocked FROM waiting
+    `.execute(db);
+    if ((rows[0]?.blocked ?? 0) >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`Expected ${count} connections to wait for the held lock`);
+}
+
+test("recalculating a Draft while the period is previewed does not deadlock", async ({
+  connect,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const blocker = await connect();
+  const recalculating = await connect();
+  const previewing = await connect();
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let holding: Promise<void> | undefined;
+  try {
+    const ids = await deferrals(company, [
+      { key: "sep-15", scheduledDate: "2026-09-15", amount: 100 }
+    ]);
+    const runId = await holdInDraftRun(db, company.companyId, [ids["sep-15"]]);
+    const blockerPid = await backendPid(blocker);
+
+    // A proposal in flight holds the proposal lock, so the recalculation
+    // and the preview both queue up before either takes the second lock.
+    let held!: () => void;
+    const isHeld = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    holding = blocker.transaction().execute(async (trx) => {
+      await lockRecognitionProposals(trx, company.companyId);
+      held();
+      await released;
+    });
+    await isHeld;
+
+    const handles = (conn: Kysely<KyselyDatabase>) =>
+      handlesOf({ db: conn, companyId: company.companyId, userId: "system" });
+    const recalculation = invokePosting(
+      handles(recalculating),
+      "recalculate-revenue-recognition-run",
+      { runId },
+      recalculateRevenueRecognitionRun
+    );
+    await waitForBlockedConnections(db, blockerPid, 1);
+    const preview = invokePosting(
+      handles(previewing),
+      "preview-revenue-recognition-run",
+      { periodEnd: "2026-09-30", type: "Revenue Recognition" as const },
+      previewRevenueRecognitionRun
+    );
+    await waitForBlockedConnections(db, blockerPid, 2);
+    release();
+    await holding;
+
+    const [recalculated, previewed] = await Promise.all([
+      recalculation,
+      preview
+    ]);
+    expect([recalculated.error, previewed.error]).toEqual([null, null]);
+    expect(previewed.data).toEqual({ count: 0, amount: 0 });
+  } finally {
+    // A failed wait must not leave the proposal lock held past the test.
+    release();
+    await holding?.catch(() => undefined);
+  }
 });

@@ -1,107 +1,81 @@
 # @carbon/utils
 
-Pure utility functions shared across all Carbon packages and apps. Covers accounting, arrays, BOM, dates, numeric precision and formatting, math, strings, status helpers, the storage/sales rule engine, URL manipulation, and more.
+Pure helpers shared by every app and package: dates, formatting, errors, the rule engine, themes, and the planning, rental and lease math.
 
-## Always
+## The rules are the test titles
 
-- Import a utility from the module that defines it (`@carbon/utils/date`, `@carbon/utils/arrays`) — never duplicate utility logic in app code. There is no index to import from: with one, changing any module here reran every test that imported any other, all 391 database test files included.
-- Use `sanitize(obj)` to strip empty values before Supabase insert/update operations.
-- Use domain-specific helpers where they exist: `formatCurrency()` for money, `getStatus()` for status resolution, `getBomLevel()` for BOM traversal.
-- Keep utilities **pure** — no side effects, no database calls, no env access (except `isBrowser` check). The `async` module is the one exception to "no side effects": it schedules work the caller hands it and holds the host's lifetime hook. Runtime deps are the ones in `package.json`; `@carbon/database` is among them only for the pure subpaths listed under Never.
+```bash
+cd packages/utils && pnpm exec vitest list
+```
 
-## Ask First
+- One database test proves a helper against SQL: `e2e/database/planning/planning-sizing-parity.test.ts`. Other database tests import helpers from here but test their own module.
+- There are no browser tests of this package.
 
-- Adding new dependencies — this package is imported everywhere; new deps increase bundle size across all apps.
-- Modifying `rules.ts` / `field-registry.ts` / `rules-schema.ts` — the rule-evaluation engine (condition AST compiler, operators, field registry) and its zod mirror. The `Operator` union is shared with `@carbon/workflows`; the evaluator gates real inventory transactions and sales-document lines. Used by storage rules (`~/modules/inventory`) and sales rules (`~/modules/sales`) across ERP and MES.
-- Changing `Edition` enum or `isBrowser` detection — used by `@carbon/env` and auth logic.
+## Rules no test proves yet
+
+- A stored theme name that is no theme has no colors and renders the default (`isThemeName`). No test names `isThemeName`.
+- No module here imports `@carbon/database` at runtime outside its pure subpaths. No check or test reads the imports.
+
+## Where to start reading
+
+`src/` paths are in this package. One file is one module; `src/` is the list.
+
+- Is there already a helper: the file names in `src/`, then `src/arrays.ts`, `src/string.ts`, `src/object.ts`.
+- Display and input of a number: `src/format.ts`.
+- A date on the server: `src/datetime.ts`. A date anywhere: `src/date.ts`.
+- Why a call failed, as data: `describeCause` (`packages/utils/src/error-reason.ts`).
+- Bounded parallel work and work a request leaves running: `src/async.ts`.
+- The rule engine: `src/rules.ts`, `src/field-registry.ts`, `src/rules-schema.ts`.
+
+## Domain terms
+
+- No index — import from the module that defines the helper (`@carbon/utils/date`). With an index, a change to one module reran the tests of every importer of any module.
+- Pure subpaths — precision, currency, posting, ledger and lease-month math live in `@carbon/database` (`@carbon/database/precision`, `@carbon/database/ledger`), because its journal builders need them and it cannot import this package. Import them from there.
+- Kind, not digits — a call site picks a format kind and never a digit count. Money (`moneyFormatOptions`): the currency's decimals are the floor and the ceiling. A per-unit rate (`rateFormatOptions`): they are the floor only, and the ceiling is `SCALE`. See `.claude/rules/numeric-precision.md`.
+- `async` — one object. `all` and `allSettled` take functions, not promises: a promise is already running. `background` is the only way to leave work running after a response; a bare unawaited promise can be cut off by the host.
+- Client IP — `getClientIp` reads the last `X-Forwarded-For` entry, the one a caller cannot forge. The request host is caller-influenced: compare with it, never build a link from it.
+- `redirect` — goes to a path on this origin only; anything else lands on the home page. `redirectExternal` leaves the origin with a URL the server built. `safePath` is for a destination that is stored, not redirected to.
+- Stored names — a theme preset name (`THEME_PRESETS`) and an avatar style (`GENERATED_AVATAR_STYLES`) are stored in browsers and user rows. Only add; a rename or a removal drops what users chose.
+- `Operator` — the condition vocabulary of `src/rules.ts`. Storage rules, sales rules and workflows share it, and the evaluator gates real inventory transactions and sales lines.
+- Planning sizing — `computePlanningOrders` takes `todayDate` as input and reads no clock. The MRP engine and the item planning tab size an order through it, and it must match the SQL `calculate_quantity_to_order`.
+- `requireAffected` — a single-record write that changed no row is an error with `NOT_APPLIED_CODE`, not a silent success.
 
 ## Never
 
-- Import server-only packages (`@carbon/auth`, `@carbon/database`, `@carbon/kv`) at runtime from here — `@carbon/utils` must remain client-safe (type-only `@carbon/database` imports for the generated `Database` types are fine). The one exception is the pure `@carbon/database` subpaths `./precision`, `./accounting-currency`, `./accounting-posting`, `./sales-posting-amounts`, `./ledger` and `./lease-months` (lease months from a commencement day, read by `lease-math` and the Monthly rental cycle): import them from there. They live in `@carbon/database` because its posting journal builders need them and `@carbon/database` cannot import this package (the two would form a turbo cycle). Keep their dependency graphs pure.
-- Add IO — no network, file, or database access (the one exception is `supabase.ts`, typed wrappers around a client the caller passes in). The `async` helpers orchestrate promises the caller supplies; they perform no IO themselves. File/image handling lives in `@carbon/files`, not here.
-- Duplicate what already exists — check the table below before adding a new utility.
-- Add an `index.ts`, or re-export one module from another.
+- Add an `index.ts`.
+- Import `@carbon/auth`, `@carbon/kv` or the `@carbon/database` root at runtime. This package runs in the browser. A type-only import is fine.
+- Add IO: no network, file or database call. `src/supabase.ts` only wraps a client the caller passes in. File and image code belongs in `@carbon/files`.
+- Add `node:crypto` or another Node-only import. `src/hash.ts` is the browser-safe hash.
+- Add a dependency without asking. Every app bundles this package.
 
-## Validation Commands
+## How it connects
+
+- @carbon/database — this package depends on it, never the reverse. `src/revenue-schedule.ts`, `src/rental-periods.ts` and `src/lessor-lease.ts` re-export database modules of the same name.
+- @carbon/env — depends on this package, so code here reads `process.env` itself when it must (`TRUSTED_PROXIES`).
+- @carbon/react — holds the browser half of mode, theme and text size (`useMode`, `useThemeValue`, `useUiScale`). This package holds the cookie and color math.
+- @carbon/ee — the workflow definition types import `Operator`.
+- erp, mes — register Vercel's `waitUntil` with `onBackground` in `entry.server.tsx`. The checks `no-raw-redirect`, `no-raw-forwarded-headers` and `no-raw-rounding` send app code to the helpers here.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/utils test        # Runs rule-engine tests etc.
-pnpm --filter @carbon/utils typecheck
+pnpm exec turbo run typecheck --filter=@carbon/utils
 ```
 
-## Key Modules
+## Design records
 
-| Module | Provides |
-|--------|----------|
-| `accounting` | Currency formatting, financial calculations; re-exports the ledger helpers (`AccountType`, `credit`, `debit`, …) from `@carbon/database/ledger` |
-| `@carbon/database/accounting-currency` | Explicit foreign-per-base conversion and settlement FX |
-| `@carbon/database/accounting-posting` | Original journal role vocabulary: `classifyAccountingPostingRole` maps a journal line's description by EXACT match — `Accounts Receivable`/`IC Receivables` → Receivables, `Accounts Payable`/`IC Payables` → Payables, `Shipping Revenue`, `Sales Account` — and returns `null` for anything else, which is how a `VOID: …` reversal line falls out (there is no explicit void branch) |
-| `payment-funding` | Shared effective-settlement, invoice/funding balance reducers and exact document-principal allocation; a source with a deposit `scope` funds only requests whose invoice bills that rental agreement / sales order / customer contract (`fundingScopeCovers`, `fundableDocumentAmounts`); callers own tenant/status/reservation queries |
-| `@carbon/database/sales-posting-amounts` | Pure sales component normalization and posting calculations |
-| `batch-compatibility` / `batch-time-split` / `batch-pick-split` | Job-operation batching: per-process compatibility rules, proportional time split + completion planning, pro-rata material pick split across members |
-| `batch-split` / `batch-merge` | Tracked-entity record builders: `buildBatchSplitRecords` / `buildMergeRecords` and the one split gate `isFullDraw`; `buildBatchMergeRecords` for a deliberate lot merge (see `.claude/rules/traceability-model.md`) |
-| `entity-drain` | `settleQuantity` / `statusAfterQuantityChange` — round, refuse a negative, and flip a drained lot to `Consumed` |
-| `pick-guards` | `resolvePick` / `assertEntityCoversPick` / `PickGuardError` (a 400) — a pick accumulates onto the line's running total |
-| `resolve-tracked-entity-bin` | The bin a tracked entity holds stock in, by net on-hand per bin |
-| `resolve-return-cost` / `purchase-cost-adjustment` | Sales-return re-entry unit cost; invoice-vs-receipt variance split across FIFO layers (inventory vs PPV) |
-| `journal-dimensions` / `intercompany-capture` | Automatic `journalLineDimension` rows for posted journal lines; intercompany posting-line classification |
-| `short-close` | Short-close-aware billable / remaining-to-invoice PO line quantities |
-| `calculate-due-date` | `calculateDueDate` / `DEFAULT_PAYMENT_TERM` — an invoice's due date from its payment term (shared by the ERP and invoice posting) |
-| `revenue-schedule` | Re-exports `@carbon/database/revenue-schedule` (moved there so the contract revenue planner and the demo dataset share it): ISO-date arithmetic on `YYYY-MM-DD` strings (`parseIsoDate`, `formatIsoDate`, `daysInMonth`, `monthEnd`, `daysBetweenInclusive`, `addDays`) and `spreadStraightLine` (a revenue schedule spread over days with cumulative rounding) — used by `postSalesInvoice` (`invoicing.service.ts`, ported from the `post-sales-invoice` server function)'s deferrals and the rental/lease modules |
-| `wbs` | WBS codes of a project's element tree: `computeWbsCodes` (derived codes, pinned codes kept, duplicates reported), `childWbsCode`, `isValidWbsCode`, `isWbsNumbered` |
-| `wbs-templates` | MIL-STD-881F starter WBS (`WBS_TEMPLATES`, Appendix B, A, C, F, levels 1–3), `wbsTemplate`, `wbsTemplateParentCode` |
-| `rental-periods` | Rental billing period math for the three cycles (Calendar Month, Monthly from the start date, 28 Days): `rateCharge`, `periodCharge`, `calendarMonthCharge`, `monthlyCharge` / `monthlyPeriodEnd` (Monthly periods from `@carbon/database/lease-months`, added from the start so a 31st clamps and returns), `defaultRentalRates` (a unit's starting rate per frequency: customer → customer type → item), `billingHorizon`, `generateRentalBillingPeriods` (create / recut / early-return adjustments against persisted periods). Shared by `postRentalAgreement` and `createRentalInvoices` (ported into the ERP's `sales.service.ts`) and the rest of the ERP |
-| `lessor-lease` | ASC 842 lessor math: `presentValue`, `classifyLessorLease`, `buildLessorSchedule`, `wholeMonthsInTerm`, `rentalTermMonths` (term months by cycle — a Monthly term counts the months its billing cuts), `leasePaymentTerms`, `certainPurchaseOption`, `classifyRentalLine`, `salesTypeRequirementError` (end date, fair value, whole billing periods), `earnsInterest` (whether a lease schedule month books interest — the recognition run reads it). One function for the ERP's Draft preview and what activation stores |
-| `rental-invoice-plan` | Invoice automation's pure planner: `planRentalInvoices` (one combined invoice under `Draft Only` or `Manual`, else rent + a held charges invoice; holds for early-return credits and re-bills of a voided invoice), `planAgreementRentalInvoices` (an agreement's due periods and charges → its invoice lines, early-return adjustments left out), `rentalInvoiceTotals`, `rentLineDescription`, `effectiveInvoiceAutomation`, `invoiceAutomationPosts` (false for `Draft Only` and `Manual`: the modes where a person posts every invoice; `sellRentalUnit`, `invoice-automate` and `findInvoicesToAutomate` read it), the hold messages, and the `InvoiceAutomation` type. Drafting and the Next Invoice preview both plan through it. Used by `createRentalInvoices` (`sales.service.ts`, ported from the `create-rental-invoices` server function) and the invoice automation job |
-| `async` | The `async` object: `Promise.all`, `Promise.allSettled` and `items.map` with a limit on how many run at once (`DEFAULT_CONCURRENCY`, 8, unless `{ concurrency }` says otherwise). `map(items, mapper)` follows p-map, `all(tasks)` and `allSettled(tasks)` take FUNCTIONS (a promise is already running) and keep the tuple's types, `limit(n)` follows p-limit. After a failure `map` / `all` start nothing further. Database calls inside a request need no limit of their own — the client `requirePermissions` returns has at most 8 in flight. `background(task, onError)` is fire-and-forget with a required error handler. `onBackground(hook)` registers what keeps the process alive for that work — both apps register Vercel's `waitUntil` in `entry.server.tsx` — so use `background` (never a bare unawaited promise) for anything a request leaves running |
-| `error-reason` | Why a call failed, as data (`FailureReason`: a `code` and its `values`): `describeCause(cause)` reads a Supabase or Postgres error, a RAISE's text (also one raised under a constraint code), a thrown `Error`, a building block's hand-written `{ message }`, a zod error, a string, or a result that already carries a `reason`, and gives null for anything else; `databaseReason` (the SQLSTATE mapping `databaseRefusal` in `@carbon/api` uses); `reasonText` (its English); `isFailureReason`. The browser renders a reason with `<ErrorReason>` (`@carbon/react`) |
-| `require-affected` | `requireAffected(query)`: a single-record write given `.select("id")` that changed no row (RLS skipped it, or the record is gone) returns an error with code `NOT_APPLIED_CODE` instead of silent success |
-| `errors` | `getErrorMessage(error, fallback)` — the error's own message, else the caller's copy (postings leave `message` empty for data-layer failures so the fallback wins); `isUniqueViolation(error)` / `isForeignKeyViolation(error)` — the Postgres SQLSTATE checks (23505 / 23503) on a Supabase result or a thrown Kysely error; `getDatabaseErrorMessage(error, fallback, { duplicate?, referenced? })` — the caller's copy for the constraint Postgres named |
-| `avatar` | Generated-avatar values in `user.avatarUrl` (`dicebear:<style>:<seed>[:<rrggbb>]` — the optional background is lowercase hex without `#`, absent = the style's own): `GENERATED_AVATAR_STYLES` (only ever add — a removed style's existing avatars fall back to initials), `parseGeneratedAvatar`, `formatGeneratedAvatar`, `isGeneratedAvatar`, `newGeneratedAvatar(style?, background?)`, `normalizeAvatarBackground` (picker input → stored form), `avatarSrc(value, toUrl)` (a stored value → an `<img>` `src`, used by every app's `Avatar` wrapper), and what a user may store (`isOwnAvatarUpload`, `isAllowedAvatarValue`). Rendering lives in `@carbon/react` |
-| `signature` | `SIGNATURES_BUCKET` and `isOwnSignaturePath(userId, path)` — the one check that a signature file sits in the user's own folder; the profile write, the approval snapshot and the PO PDF all apply it |
-| `arrays` | Array manipulation, grouping, deduplication |
-| `bom` | Bill of Materials traversal and level computation |
-| `date` | Date formatting, parsing, range helpers (uses `@internationalized/date`); `HOUR_MS`/`DAY_MS` millisecond constants for instant arithmetic |
-| `datetime` | Server-side date derivation with mandatory explicit timezone: `timestamp()`, `today(tz)`, `now(tz)`, `businessDay(instant, tz)`, `weekBounds(tz, offset?, anchor?)` (DST-safe Monday→Sunday instant bounds), `weekNumber(date)`. DST/exotic-zone stress suite in `datetime.test.ts` (gap/overlap disambiguation, midnight-skipping zones, 167/169h weeks, ±30/45-min offsets). Pair with `getCompanyTimeZone` / `getLocationTimeZone` from `@carbon/database` |
-| `headers` | Request facts from the proxy in front of the app: `getClientIp` (LAST `X-Forwarded-For` entry — the one a caller cannot forge; the ALB appends to a caller's header), `getRequestProtocol`, `getRequestHost`, `getRequestOrigin` (the public origin — `request.url` is the internal one behind the proxy). The host is caller-influenced behind the ALB: compare with it, never build a link someone else opens from it (use `getAppUrl()`). Raw reads are refused by `no-raw-forwarded-headers`. Also `getPreferenceHeaders` (locale, platform) |
-| `inspection-entry` | The inspection grids' pure rules (ERP and MES): `inspectionGridLayouts` / `defaultInspectionGridLayout`, the `localStorage` keys, `formatToleranceLimits` / `formatSpecLabel`, `parseClipboardGrid` / `planPaste` (a pasted block onto cells by layout), `parseMeasurementToken` (both decimal marks; an ambiguous `1,234` is refused), `parseAttributeToken`, `passAllTargets`, `compareSamplesByCreation` / `placeSamples` (which sample each grid position shows: sticky for the page, never `samples[index]`) |
-| `hash` | The repo's stable content hashes — `fnv1a32`/`fnv1a64` (cache and idempotency keys) and `getBucket`. Browser-safe; never add `node:crypto` here |
-| `math` | `clamp`/`lerp`/`inverseLerp` only — it re-exports nothing |
-| `mode` | Light / dark / system. `getModeFromCookies` resolves the root loader's `mode` (what to render) and `modePreference` (what the user chose): the explicit `mode` cookie wins, else the OS hint cookie, else light. `colorSchemeHintScript` is the inline `<head>` script that writes the OS hint and reloads once when a `system` user was rendered in the wrong mode. The browser-side halves (`useMode`, `useModePreference`, `getSystemMode`) live in `@carbon/react` |
-| `planning-sizing` | `computePlanningOrders` — reorder-quantity sizing for the four reordering policies (`ComputePlanningOrdersInput` — `{ reorderingPolicy, periods, projections, todayDate, params: PlanningSizingParams }` — in, `PlanningOrderSuggestion[]` out). Pure and clock-free (`todayDate` is injected). Also `orderSizingRules(policyName, params)` — how ONE order of a policy is sized (per-order quantity, daily vs spread, maximum, minimum, multiples) — shared by MRP's change actions and the planning pages: `splitIntoOrders` (a week's summed action back into its orders; `lotSizeBatches` is the batch case) and `reducedOrderQuantity` (a Decrease's floor and multiples). Shared by the MRP engine and the item planning tab's `ItemReorderPolicy`, so both size an order the same way; `planning-sizing.test.ts` pins it against hand-computed results of the SQL `calculate_quantity_to_order` |
-| `planning-time-fence` | The MRP v2 planning time fence, shared by the MRP engine and the planning drawers so the drawer's Fence marker matches what MRP holds: `resolvePlanningTimeFenceDays(item, location)` (item value, else location, else 0; an explicit item 0 opts out; negative or unreadable = 0), `planningTimeFenceDate(today, days)`, `isPlannedOrderHeld(order, days, today)` (Firm always; Planned when the fence is above 0 and its release date is on or before the fence date). Calendar days, `@internationalized/date`. Pinned by `planning-time-fence.test.ts` |
-| `@carbon/database/precision` | The whole numeric-precision API: `SCALE`, `EPSILON`, `RoundingMode`, `round`, `distributeRoundingResidual`, `scrapAllowance`, `applyRate`, `deriveRate`, `isBalanced`, `assertBalanced` |
-| `format` | The ONLY place display/input digit counts are chosen: `moneyFormatOptions` (settlement — the currency's decimals are floor AND ceiling), `rateFormatOptions` (per-unit RATE — those decimals are only the floor, ceiling is `SCALE`), the `PERCENT_FORMAT` / `PERCENT_POINTS_FORMAT` / `SCALE_FORMAT` constants, `cldrCurrencyDecimals`, their `format*` helpers, and `INPUT_FORMAT` / `INPUT_STEP` for editable fields. Call sites pick a KIND, never a digit count |
-| `themes` | `Theme` is any theme: a color theme, a seasonal one, or a preset or custom theme (`colors` set, see `theme-colors`). `isThemeName` is what a browser may store (`themeColorValidator` uses it), `presetThemes` the presets as themes, and `storedTheme` / `themeByName` also resolve a `custom:` name. The everyday `themes` (every picker lists them all year) and `seasonalThemes` (each in its own file, typed `SeasonalTheme`: an `available` window; none ships today). Every theme carries its `mesh` colors. In season a seasonal theme replaces every theme for everyone until they pick another. `resolveTheme(name, { date, seasonalOff })` (what to render for a stored name; `seasonalOff` is the seasonal theme the browser picked away from), `pickableThemes` (what a picker lists: the in-season seasonal theme first, then `themes`), `seasonalThemeNow`, `themeForRequest` (the theme to render for a request's cookies and page: seasonal only where `isAppPath` holds, `/x`, so public pages keep the brand), `themeCookieWrites` (the cookies a pick writes, as data; each app's `setTheme` serializes them with its cookie domain), `THEME_COOKIE` / `SEASONAL_OFF_COOKIE`, `storedTheme` (the stored everyday theme, falling back to `DEFAULT_THEME_NAME`), `themeByName` (any theme by name, for rendering a name already resolved), `isSeasonalTheme`, `isInSeason`. A seasonal theme declares everything about itself, so removing it touches no caller |
-| `ui-scale` | Text size and density, two separate choices stored per browser like the mode (`TEXT_SIZE_COOKIE`, `DENSITY_COOKIE`; anything unknown is `default`). `TEXT_SIZES` (Smaller 14 to Larger 20 px at a 16 px default) and `DENSITIES` (Compact 0.875, Default 1, Comfortable 1.125), `textSizeValidator` / `densityValidator`, `getUiScaleFromCookies`, and `uiScaleStyle` (the `<html>` style: the text size sets the root font size and divides Tailwind's `--spacing` by the same factor so the layout holds still; the density multiplies `--spacing` alone). Unlike browser zoom, text and layout move separately. The browser half (`useUiScale`, `useDensityScale`) lives in `@carbon/react`; a height kept in px (a virtual list row) multiplies by `useDensityScale` |
-| `theme-colors` | The `colors` of a theme: a theme that carries `colors` colors the app's frame (the `NavRail` and the gutter around the content card), the module sidebar, and lightly the page. Pure color math, no cookies: `themes.ts` turns each of `THEME_PRESETS` (7 gradient and 9 solid presets; names are theme names, so never rename one) into a theme in `presetThemes`, and a `custom:<base>:<highlight>:<g\|s>` theme name into a custom one, so all of it is stored in the one `theme` cookie. `parseThemeColors` is the ONLY reader of a custom value: it reaches a `style` attribute, so anything that is not a preset name or that exact custom shape has no `colors`. A gradient is built in OKLCH, never sRGB (an sRGB blend of distant hues goes grey, and a straight OKLab line still does between opposite hues): `gradientFlow` makes 3 stops (the base, a calm midpoint, a deep and muted end in the highlight's hue, tuned to sampled reference colors) and moves every stop, the base included (`frameBase`), until the rail's label reads at AA; `themeBackground` mirrors them round the top-left to bottom-right diagonal (`to top right`: the base on the diagonal, the end in the other 2 corners). `frame` and `rail` are per mode: light mode keeps the picked colors (muted, and only as dark as the rail's labels need for AA: `labelReadsOn` measures the label as drawn, the text at 70% (`LABEL_ALPHA`, `text-foreground/70` in `NavRail`), in whole bytes; every frame and gradient stop goes through `readableUnder`, which falls back to black or white, so any custom color reads; a gradient stop is also checked along the sRGB blend from the stop before it, which a browser paints and which can dip below both stops; the rail's `--muted-foreground`, for group titles and trailing icons, is the text at the same 70%), and dark mode's `deepFrame` deepens them to a fixed depth (OKLab L 0.336) unless already deeper or a light frame; the rail's text is fixed by the picked color (dark on a light frame, else white); and a dark sidebar's selected item is the highlight leaning towards the frame's hue, deepened until white text reads at 6:1 — both fitted to sampled reference colors. `themeStyle` (`frame` for `SidebarProvider`; `rail` for the desktop `NavRail`: transparent, with the theme variables re-set inside it and a translucent selected tile; `content`, per mode, the page's surface and text variables tinted with the frame's hue, for `<html>`; `panel`, per mode, a stronger tint for the ERP module sidebar (`CollapsibleSidebar`); `tone`, dark or light, which picks the rail's logo), `themeAccent` (the accent of a theme with colors: `--primary` / `--primary-foreground` / `--ring` from the highlight, white text unless the highlight is too light for it, the fill moved until its text reads at AA and it stands out from the page at 3:1; `themes.ts` lays it over the default theme's `cssVars`), `themeTextColors` (text picked by WCAG contrast; `theme-colors.test.ts` holds every preset, and 400 seeded custom themes, to 4.5:1 for the rail's labels (on every stop and between them) and group titles, and every preset on the panel and page, in both modes), `themeMesh`. The browser half (`useThemeValue`, `useThemeStyle`, `useThemeContent`, `setThemePreview`) lives in `@carbon/react`. Spec: `.ai/specs/2026-11-03-theme-colors.md` |
-| `string` | Slugify, truncate, camelCase/titleCase conversions |
-| `items` | Item lookups and `getReadableIdWithRevision` (`readableId.revision`) |
-| `revalidate` | `shouldRevalidate` predicates: `isSearchParamOnlyNavigation` (the root loader only; layouts do not skip their loaders, see `coding-conventions.md` → Routes) and `isRootActionPost` (a POST to `/`, which writes appearance cookies only). Every appearance save submits with `ROOT_ACTION_SAVE` (`/`, `defaultShouldRevalidate: false`); the ERP and MES roots export `rootShouldRevalidate` (re-runs for it, skips a search-param-only navigation), and a shell or page with its own `shouldRevalidate` wraps it in `deferRootActionPost`, so the save re-runs only the root loader |
-| `trailing-call` | `createTrailingCall(delayMs, onDue)`: calls `onDue` with the latest scheduled value once `delayMs` pass with no newer one; `take()` cancels it and hands back the pending value (the theme editor's color drag saves through it) |
-| `prefetch` | `prefetchCacheMiddleware` — root `middleware` of every app: a prefetch response (`Sec-Purpose: prefetch`) gets `private, max-age=5`, so the click reuses it instead of asking again and waiting behind it. Navigations and revalidations stay uncached |
-| `redirect` | `redirect(to, init?)` — the only redirect a loader or action uses: a path on this origin, anything else lands on the home page (`no-raw-redirect` check); `redirectExternal(url, init?)` to leave the origin on purpose with a URL the server built; `safePath(to, fallback)` for a destination that is stored or forwarded rather than redirected to. `redirectBeforeLoaders(loader)` — route middleware for an index route that only redirects, so the redirect runs before its parents' loaders |
-| `status` | Status resolution, status color mapping |
-| `rules` | Rule engine: condition AST, the shared `Operator` vocabulary, JIT-compiled evaluator + surfaces for storage rules and sales rules |
-| `rule-filters` | Item scoping for broadcast rules (`ItemFilter`, `ruleAppliesToItem`, `toItemFilter`) — family-neutral, split out of `rules.ts` |
-| `rules-schema` | Zod mirror of the rule AST (`conditionAstSchema`, `conditionAstFormField`, `RULE_OPERATORS`/`RULE_MATCH_KINDS`/`RULE_SEVERITIES`). Shared by both ERP rule form validators so neither module imports the other |
-| `supabase` | Typed Supabase query helpers |
-| `types` | Shared TypeScript types (`Edition`, generic utility types, `TrackedEntityAttributes`) |
-| `field-registry` | Fields a rule may test, which operators each one allows, and which fields the builder/evaluator may reference |
-| `labels` | Human-readable label generation |
-| `url` | URL construction and manipulation |
+- Numeric precision: `.claude/rules/numeric-precision.md`
+- Dates: `.claude/rules/date-handling.md`
+- Inspection photos: `.ai/specs/2026-12-01-inspection-photo-capture.md`
+- Theme colors: `.ai/specs/2026-11-03-theme-colors.md`
+- Themes and seasons: Theme system, below.
 
-## Numeric precision
+## Theme system
 
-Every price, rate, quantity and amount follows the standard in
-`.claude/rules/numeric-precision.md`: internal values at `SCALE = 5`, settlement
-values at the currency's `decimalPlaces` (the DB column, authoritative over
-Intl/CLDR), rounding only at persist / display / compare. Three checks in
-`@carbon/checks` enforce it (`no-raw-rounding`, `no-inline-fraction-digits`,
-`no-derived-percent-column`) and they scan this package.
-
-## Cross-References
-
-- `packages/env/` — imports `Edition` and `isBrowser` from this package
-- `packages/database/` — service functions use `sanitize()` from here
-- `apps/erp/`, `apps/mes/` — primary consumers of all utility functions
+- The choice is a `theme` cookie per browser, never a database column. Each app's `getTheme` (`services/theme.server.ts`) resolves the theme to render through `themeForRequest` and `resolveTheme`.
+- An unknown stored name renders the default (`DEFAULT_THEME_NAME`). Removing a theme needs no migration.
+- Test a stored name with `isThemeName`. Read the theme to render in the browser with `useThemeValue()`.
+- Define themes in `packages/utils/src/themes.ts` (`themes`, `presetThemes`, `seasonalThemes`). A theme supplies HSL values for the CSS variables and its four `mesh` colors per mode.
+- A theme with colors (`Theme.colors`: the presets and `custom:<base>:<highlight>:<g|s>`) takes its accent from its highlight (`themeAccent`) and colors the app frame, the module sidebar and the page (`packages/utils/src/theme-colors.ts`). It never touches `--primary` or the status colors.
+- A seasonal theme shows only inside the signed-in app (`isAppPath`), and replaces every theme for anyone who has not picked another while it is in season (`isInSeason`, its `available` window). Picking another theme in the app sets `SEASONAL_OFF_COOKIE`. What a pick writes is `themeCookieWrites`.
+- Keep a seasonal theme in its own `<name>-theme.ts` file that declares everything about it on the `SeasonalTheme` object. Remove it by deleting that file, its `seasonalThemes` entry and its export. To preview one, widen its window.

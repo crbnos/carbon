@@ -26,6 +26,7 @@ import {
   EditableNumber
 } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -43,7 +44,6 @@ import { contractScheduleRevenueMethods } from "../../sales.models";
 import ContractAmountsModal from "./ContractAmountsModal";
 import { contractLineName, lineColumnKey } from "./contractGrid";
 import { Remaining } from "./ContractInvoiceGrid";
-import ContractMoney from "./ContractMoney";
 import type { ContractLine, ContractRouteData } from "./types";
 
 type ContractRevenueGridProps = Pick<
@@ -186,7 +186,7 @@ const ContractRevenueGrid = ({
         cell: ({ row }) => {
           const value = row.original[lineColumnKey(index)];
           return typeof value === "number" ? (
-            <ContractMoney value={value} currencyCode={currencyCode} />
+            <Money value={value} currency={currencyCode} />
           ) : (
             <span className="text-muted-foreground">—</span>
           );
@@ -203,10 +203,7 @@ const ContractRevenueGrid = ({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
-              value={row.original.total}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.total} currency={currencyCode} />
           </span>
         ),
         footer: () => (

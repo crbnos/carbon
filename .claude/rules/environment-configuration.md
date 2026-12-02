@@ -1,265 +1,72 @@
 ---
 description: How environment variables are defined, validated, and consumed across Carbon apps and packages
 paths:
-  - "apps/**"
+  - "apps/*/app/root.tsx"
+  - "apps/*/app/entry.*.tsx"
   - "packages/env/**"
   - "packages/auth/**"
   - ".env*"
   - "scripts/setup-env-files.ts"
 ---
 
-# Environment Configuration
+# Environment configuration
 
-## Source of truth
+Applies when you add, read or set an environment variable, or touch `.env`, `.env.local` or the app URLs. The package itself (`getEnv`, validation, flags) is described in `packages/env/AGENTS.md`.
 
-All env access lives in `packages/env/src/index.ts` (the `@carbon/env`
-package). `@carbon/config` and `@carbon/auth/config/env` both just
-`export * from "@carbon/env"`, and `@carbon/auth`'s root index re-exports it, so
-`import { SUPABASE_URL } from "@carbon/auth"` and `from "@carbon/auth/config"`
-both resolve here. Prefer importing the exported constant over reading
-`process.env` directly.
+## Do
 
-```typescript
-import { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } from "@carbon/auth";
-```
+- Declare a variable once in `packages/env/src/schema.ts`: group, one-line description, `type`, `secret`, `browser`, `required`, `aliases`. The description there is the documentation; do not repeat it elsewhere.
+- Read a variable through its exported constant from `@carbon/env`. `@carbon/auth` and `@carbon/config` re-export it.
+- Rename a variable by keeping the old name as an alias, and the old export as a deprecated constant.
+- Make a variable public in three steps: `browser: true` in the schema, return it from `getBrowserEnv()` (typecheck fails until you do), and add it to the `env` object of each app's root loader (`apps/erp/app/root.tsx`, `apps/mes/app/root.tsx`).
+- Before you make a variable `required: "error"`, set it in every deployment: `sst.config.ts`, `packages/dev/src/env.ts`, `.env.example` and the Vercel projects (`packages/env/src/vercel-production.json`). Ask first.
+- A managed (AWS) deployment value comes from `ci/src/deploy.ts` and is forwarded by `sst.config.ts`. A value that is not on the workspace row is forwarded from the deploying process's environment.
+- Put only real secrets in `.env` (OAuth, Stripe, email, AI keys). `crbn up` writes ports, URLs, dev Supabase keys, Redis and Inngest settings to `.env.local`, which overrides `.env`.
+- To keep a `.env` value over the generated one, end its line with `#force`. The key is then left out of `.env.local`.
+- To add a key that `crbn up` copies from `.env` into `.env.local`, add it to `FROM_DOT_ENV` (`packages/dev/src/env.ts`).
+- Build every server Supabase client on the public `SUPABASE_URL`; its `fetch` sends the call to `SUPABASE_INTERNAL_URL`. When the server itself fetches a signed link, pass the link through `internalSupabaseUrl`. Links handed to a user stay public.
+- Keep OAuth `state` in the one signed cookie: `issueOAuthState` (pass the request, so other integrations' pending states survive) and `consumeOAuthState`, or `consumeOAuthStateByValue` for the shared workflow-piece callback. It is signed with `SESSION_SECRET`.
+- Derive anything stable from `SESSION_SECRET` at run time, as `getVapidDetails` does. Rotating `SESSION_SECRET` rotates the push keys; browsers re-subscribe on their next visit.
+- Build the SMTP transport on first send, never at import, so an instance with no mail settings boots (`packages/lib/src/email.server.ts`).
+- A self-hosted or preview MES must set `ERP_URL`: MES posts to the ERP at `erpPostingUrl`, not at `getAppUrl()`, which on a preview is MES itself.
+- Restart or redeploy after changing `MAINTENANCE_MODE`; it is read at start.
 
-Every variable is declared once in `packages/env/src/schema.ts`: group, one-line
-description, optional zod `type`, `secret`, `browser`, `required` and `aliases`.
-`getEnv(name)` reads one — its own name first, then its deprecated aliases
-(`APP_URL` ← `VERCEL_URL`, `APP_ENV` ← `VERCEL_ENV`, `DATABASE_URL` ←
-`SUPABASE_DB_URL`, `AI_API_KEY` ← `OPENAI_API_KEY`).
-- Server reads `process.env`; browser reads `window.env`, and a `secret`
-  variable reads as `""` there.
-- `validateEnv` (`validate.ts`) runs once at module load on the server and
-  `formatReport` prints every problem together, grouped as Required, Invalid and
-  half-configured features, plus the features that are off. A secret's value is
-  never printed.
-- `required: "error"` throws that report. `required: "warn"`, an invalid type and
-  a half-configured feature (some of a group's `needed` variables set, not all)
-  are only printed for now and become errors in the next release.
-- Not validated under Vitest or with `SKIP_ENV_VALIDATION` set.
-- The `deployments-set-required-env` check (`@carbon/checks`) reads what
-  `sst.config.ts`, `crbn up` and the Vercel projects set and fails when any
-  would hit a startup error.
+## Never
 
-`window.env` is populated by `getBrowserEnv()`, injected via an inline script in
-each app's `root.tsx` (`apps/erp/app/root.tsx`, `apps/mes/app/root.tsx`). Only the
-keys listed in `getBrowserEnv()` are exposed client-side.
+- Never read `process.env` in app or package code. The exceptions read their own variables: the OpenTelemetry SDK (`OTEL_*`) and Docker Compose.
+- Never edit `.env.local` by hand. `crbn up` and `crbn migrate` rewrite it (`writeStackEnv`).
+- Never put a dev port, URL, or a Supabase, Redis or Inngest dev value in `.env`.
+- Never return a secret from `getBrowserEnv()`.
+- Never add a per-integration OAuth state secret. The cookie covers every integration.
+- Never generate the push key pair at build time. Images are published per commit, so it would rotate and ship the private key.
+- Never delete a push subscription on a 401 or 403. Apple answers 403 for a token it refuses, so every Safari row would go.
+- Never add `SAML_ENABLED` or `SAML_PRIVATE_KEY` to `@carbon/env`. They live in the root `.env` and reach GoTrue through Compose substitution (`GOTRUE_SAML_*`); `crbn up` and `crbn reload` preload the files first (`loadEnvFiles`).
+- Never give the self-host stack a production `.env` with secrets. It uses Swarm secrets; see `contrib/deploying/AGENTS.md`.
 
-## Env files & dev workflow
+## Enforced by a check
 
-- `.env` — genuine secrets only (OAuth, Stripe, Resend, AI keys). Gitignored.
-  Template is `.env.example`.
-- `.env.local` — **generated by `crbn up`** (`writeStackEnv` in
-  `packages/dev/src/env.ts`; `crbn migrate` writes it too on a worktree's first run);
-  "Do not edit by hand". Holds per-worktree ports, portless `*.dev` URLs,
-  dev Supabase keys, Redis/Inngest dev settings, `DEV_BYPASS_EMAIL`,
-  `ASSEMBLER_SERVICE_URL`/`_API_KEY`, plus the keys in `FROM_DOT_ENV`
-  (`packages/dev/src/env.ts`) copied from `.env` (a key with a fallback is always
-  written; one without only when set). Vite / React Router auto-load it on top of
-  `.env`, with `.env.local` overriding.
-- **`#force` escape hatch** — end a line in `.env` with a `#force` comment
-  (e.g. `ASSEMBLER_SERVICE_URL=https://… #force`) and `writeEnv`
-  (`packages/dev/src/env.ts`) omits that key from the generated `.env.local`,
-  so the `.env` value wins. Survives regeneration (the marker lives in `.env`,
-  which crbn never writes). Use it to point a local stack at a remote service.
-- Self-hosting? The Swarm stack does **not** use a prod `.env` for secrets — it
-  uses Docker Swarm secrets + non-secret `contrib/deploying/simple-docker-caddy/.env`.
-  See [the self-host deployment README](../../contrib/deploying/simple-docker-caddy/README.md).
-- `scripts/setup-env-files.ts` symlinks the root `.env` (and `.env.local` if
-  present) into `apps/*` and packages `database`, `jobs`, `kv`.
+- Every deployment sets each startup-required variable: `deployments-set-required-env`.
 
-## Key vars by domain (names verified in code)
+## Copy from
 
-**Supabase / DB** — `SUPABASE_URL`, `SUPABASE_ANON_KEY` (public),
-`SUPABASE_SERVICE_ROLE_KEY` (required, secret), `SUPABASE_DB_URL` (required,
-secret), `SUPABASE_JWT_SECRET` (optional), plus
-`SUPABASE_AUTH_EXTERNAL_{GOOGLE,AZURE}_CLIENT_ID/SECRET` for OAuth.
-`SUPABASE_INTERNAL_URL` (optional, server-only) is the in-cluster address the
-server's own Supabase calls go to; unset, it is `SUPABASE_URL`. supabase-js
-builds a signed link from its client's address and has no option for another,
-so server clients (`packages/auth/src/lib/supabase/client.ts`) are built on the
-public `SUPABASE_URL` and their `fetch` sends each call to the internal address.
-Every signed link can be handed out as is. When the server fetches a signed link
-itself, the link goes through `internalSupabaseUrl` (`@carbon/env`). That happens
-for email attachments (`sendCompanyEmail`), the staged backup and the assembler
-(`internalizeStorageUrl`). PDF logos use the internal address and email logos
-use the public one (`withPdfLogos` / `withEmailLogos`, `@carbon/lib`).
+- A variable with an alias: `APP_URL` in `packages/env/src/schema.ts`.
+- A public variable end to end: `RAMP_CLIENT_ID` (schema, `getBrowserEnv`, `apps/erp/app/root.tsx`, `ci/src/deploy.ts`, `sst.config.ts`).
+- An OAuth start and callback: `apps/erp/app/routes/api+/integrations.$id.connect.ts` and `apps/erp/app/routes/api+/integrations.connections.callback.ts`.
+- A server fetch of a signed link: `internalizeStorageUrl` in `packages/env/src/index.ts`.
 
-**Redis** — `REDIS_URL` (required, secret).
+## Terms
 
-**Jobs (Inngest)** — `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY` (required unless
-`INNGEST_DEV` is set). Dev also uses `INNGEST_DEV`, `INNGEST_BASE_URL`,
-`INNGEST_SERVE_HOST`, `INNGEST_TLS_HOST`.
+- `.env` — real secrets, gitignored; the template is `.env.example`. `scripts/setup-env-files.ts` symlinks it (and `.env.local`) into each app and into `packages/database`, `jobs` and `kv`.
+- `.env.local` — generated per worktree. Vite and React Router load it over `.env`.
+- App URLs — `getAppUrl()` and `getMESUrl()`. Production uses `ERP_URL` and `MES_URL`, falling back to the Carbon Cloud hosts by `CONTROLLED_ENVIRONMENT`. A preview derives from `APP_URL` (alias `VERCEL_URL`). Dev uses the URLs `crbn up` wrote, else `localhost`.
+- Maintenance mode — `MAINTENANCE_MODE=true` makes `maintenanceMiddleware` answer every request with a 503; `/health` still answers 200.
+- System status — `SYSTEM_STATUS_URL` is a JSON document (`systemStatusValidator`) the shell reads through `getSystemStatus` for an announcement. Unset means no request.
+- Feature flags source — `CARBON_FLAGS_ENDPOINT`: an `https:` endpoint is shared through Redis; a `data:` URL, written by `ci/src/deploy.ts`, loads once. Unset means every flag is its default.
 
-**Auth / session** — `SESSION_SECRET` (required; also signs the short-lived,
-single-use `carbon-oauth-state` cookie in `@carbon/auth/oauth-state.server`),
-`AUTH_COOKIE_SUFFIX` (optional; suffixes the auth cookie names when another deployment
-shares `DOMAIN` — EU sets `eu`, see `authentication-system.md`), `AUTH_PROVIDERS`
-(`email,google,azure,passkey,sso`; gate via `isAuthProviderEnabled`),
-`CLOUDFLARE_TURNSTILE_SITE_KEY` / `_SECRET_KEY`, `RATE_LIMIT`. `IS_VERCEL` reads
-Vercel's own `VERCEL=1`. `BOT_PROTECTION` (`botid` | `turnstile` | `none`, unset = BotID for
-Cloud on Vercel, else Turnstile if keyed) picks the login bot check (see
-`authentication-system.md`).
-`SAML_ENABLED` / `SAML_PRIVATE_KEY` are NOT `@carbon/env` vars — they live in
-root `.env` and reach GoTrue via docker-compose substitution (`GOTRUE_SAML_*`).
-Both `crbn up` and `crbn reload` preload `.env.local` then `.env` into
-process.env (`loadEnvFiles`, `packages/dev/src/env.ts`) before invoking compose so these survive a recreate; see the
-`crbn reload` lesson in `.ai/lessons.md`.
+## See also
 
-**Stripe** — `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-`STRIPE_CONNECT_WEBHOOK_SECRET` (all optional), `STRIPE_BYPASS_COMPANY_IDS`,
-`STRIPE_BYPASS_USER_IDS`. The two webhook secrets are distinct: the platform
-endpoint (`/api/webhook/stripe`, billing) and the Connect endpoint
-(`/api/webhook/stripe-connect`, connected-account events) are signed separately.
-
-**Email** — `SMTP_HOST`, `SMTP_PORT` (465 = implicit TLS, 587 = STARTTLS,
-default 587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (default
-`Carbon <no-reply@carbon.ms>`). All optional — unset disables email sending.
-Optional `RESEND_API_KEY` (marketing contacts; also a legacy SMTP fallback via
-smtp.resend.com when `SMTP_*` is unset) and `RESEND_AUDIENCE_ID`. A company
-whose Email integration picks Resend, SMTP or Gmail sends its own mail through
-that account instead (`sendCompanyEmail`, `packages/jobs/src/email/`); these
-variables then carry only Carbon's own mail and companies without one.
-
-**Push** — no env vars. `getVapidDetails()` (`@carbon/env/push.server`,
-server-only because it imports `node:crypto`) derives the VAPID pair from
-`SESSION_SECRET` with HKDF-SHA256 (salt `carbon`, info `web-push-vapid/<n>`,
-the first `n` whose 32 bytes are a valid P-256 scalar) and memoizes it. The
-subject is `getAppUrl()` when it is https, else `mailto:` + `SUPPORT_EMAIL`.
-Every browser subscription is bound to the public key, so the pair must be
-stable: never generate it at build time (images are published per commit, which
-would rotate it and ship the private key). Rotating `SESSION_SECRET` rotates the
-pair — each browser re-subscribes on its next visit
-(`useRestoreBrowserNotifications`); until then, a push to an old-key row gets
-401 (WNS) or 403 (FCM), and `send-push` logs a warning and keeps the row. It
-never deletes on those codes: Apple answers 403 for a token it refuses, which
-would remove every Safari row. The hash, salt and info label are frozen —
-`push.server.test.ts` pins a known answer.
-`isPushConfigured()` is false only without `SESSION_SECRET` (a
-`SKIP_ENV_VALIDATION` script). The public key reaches the browser through the
-account notifications loader and the app shell loader (`pushPublicKey`), not
-`getBrowserEnv()`.
-
-**Integrations (all optional)** — Ramp (`RAMP_CLIENT_ID`, public and exposed by
-`getBrowserEnv()` for the authorize URL; `RAMP_CLIENT_SECRET`, server-only for code
-exchange/token refresh), Slack (`SLACK_BOT_TOKEN`, `SLACK_CLIENT_ID`,
-`SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`,
-`SLACK_OAUTH_REDIRECT_URL` — one Slack app serves the Assistant and workflow steps; the value may still name the legacy `/api/integrations/slack/oauth` path, which forwards to the connections callback), Onshape (two Onshape apps, no shared variable:
-`ONSHAPE_CLIENT_ID/SECRET` + `ONSHAPE_OAUTH_REDIRECT_URL` for the `onshape` sync
-integration, `ONSHAPE_V2_CLIENT_ID/SECRET` + `ONSHAPE_V2_OAUTH_REDIRECT_URL` for the
-`onshape-v2` panel. `crbn up` writes `ONSHAPE_V2_OAUTH_REDIRECT_URL`
-into `.env.local` from the stack's `ERP_URL`, so each worktree host must be registered
-on the panel's Onshape app, or pinned in `.env` with `#force`), Google (`GOOGLE_CLIENT_ID`, public and exposed by
-`getBrowserEnv()` so the Google Calendar and Gmail cards can show "Coming soon";
-`GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URL` — one Google app serves both
-workflow pieces; its own `google` feature group, so a half-set app is reported), Xero, QuickBooks, Jira (each `*_CLIENT_ID/SECRET`,
-plus webhook/redirect/state secrets), `EXCHANGE_RATES_API_KEY`,
-`GOOGLE_PLACES_API_KEY`, AI keys `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`.
-
-Ramp intentionally has no separate `RAMP_STATE_SECRET`. `issueOAuthState()` /
-`issueOAuthStates()` store a random nonce plus `{integrationId,userId,companyId,expiresAt}`
-per integration (keyed by `integrationId`, 1 h lifetime, a still-fresh one is reused) in
-one signed HttpOnly cookie backed by `SESSION_SECRET`; pass the request so other
-integrations' pending states survive. `consumeOAuthState()` validates all fields and
-removes that integration's entry on every attempt (the cookie is destroyed once empty).
-The integrations page loader issues none (pinned by `integrations.oauth-state.test.ts`).
-An integration with an `oauth` config (Ramp, Xero, QuickBooks, Jira) starts at
-`api+/integrations.$id.connect.ts` (`startOAuthConnect` in `useIntegrationInstall.ts`
-navigates there): it issues the state with the chosen install `mode` as an extra and
-redirects to the authorize URL it builds server-side. Onshape's
-`api+/integrations.onshape.install.ts` issues its own (via `beginOnshapeAuthorization`,
-`@carbon/ee/onshape.server`), Onshape Government's is issued by the integration settings
-save — its OAuth client is the customer's private app, not an env var — and each callback
-consumes it.
-Slack and every other workflow piece use the same cookie:
-`api+/integrations.connections.$piece.connect.ts` issues the state with the account
-`name` and an optional `connectionId` as extras, and `api+/integrations.connections.callback.ts`
-consumes it with `consumeOAuthStateByValue`, since one callback serves every piece. Managed deployment propagates both Ramp OAuth
-vars through `ci/src/deploy.ts` → `sst.config.ts` → the ERP service only.
-
-**Analytics / config** — `POSTHOG_API_HOST`, `POSTHOG_PROJECT_PUBLIC_KEY`
-(optional, public), `CARBON_EDITION` (`community|cloud|enterprise|test` →
-`CarbonEdition`), `CONTROLLED_ENVIRONMENT` (ITAR flag), `INTEGRATION_EARLY_ACCESS_USER_IDS` (server-only, comma-separated user ids that can install an `internalOnly` integration on Cloud; a fallback beside the `integration-early-access` flag until a flags source is live), `DEFAULT_LANGUAGE`
-(default `en`), `GTM_URL`, `GTM_EVENTS_API_SECRET_KEY`.
-
-**Maintenance and status (both optional, server-only)** — `MAINTENANCE_MODE=true`
-makes `maintenanceMiddleware` (`@carbon/auth/middleware/maintenance.server`, in
-every app's root `middleware`, after `security`) answer every request with a 503:
-a page renders the root ErrorBoundary's 503 screen, an open tab gets the same
-screen on its next navigation, and a resource route (API, MCP, webhooks,
-`/api/inngest`) returns a bare 503 with `Retry-After: 300` so the caller retries.
-`/health` answers 200 `{ status: "maintenance" }` without probing the database,
-so the load balancer keeps the tasks. The flag is read at start: changing it
-needs a restart or redeploy. `SYSTEM_STATUS_URL` is a JSON document the app
-reads for `{ latestVersion?, announcement? }` (`systemStatusValidator`,
-`@carbon/lib/system-status`); unset means no request is made, on any edition.
-`getSystemStatus()` caches it in Redis for 5 minutes (a failure for 1), each
-app serves it at `api+/system-status`, and the shell shows the announcement
-with `AnnouncementBar` (`@carbon/react`). `latestVersion` is returned but not
-shown — Carbon has no version to compare it with. Neither variable is on the
-`workspaces` row, so `ci/src/deploy.ts` does not set them; `sst.config.ts`
-forwards them from the deploying process's environment.
-
-**Feature flags (both optional, server-only)** — `CARBON_FLAGS_ENDPOINT` is a
-flagd JSON document (`@carbon/env/flags.server`, spec
-`.ai/specs/2026-10-28-feature-flags.md`); `CARBON_FLAGS_HEADERS` holds its
-request headers in the `OTEL_EXPORTER_OTLP_HEADERS` format (`secret: true`, it
-carries the token). An `https:` endpoint is the Carbon Cloud source: each ERP
-and MES process reads the shared copy in Redis (`redisFlagsStore`, `@carbon/kv`,
-hash `flags:<scope>`) every 10 s and, when that copy is older than 60 s, one
-process fetches the source under a lease. A `data:` endpoint loads
-once: `ci/src/deploy.ts` fetches each AWS workspace's document at deploy time
-(`workspaces.flags_endpoint` / `flags_token`, 32 KiB cap for the task
-definition) and passes it as a `data:` URL, and `sst.config.ts` forwards it.
-Unset means every flag answers its registry default (`packages/env/src/flags.ts`).
-Read flags only with `flags.*` / `evaluateBrowserFlags` and, in React,
-`useFeatureFlags().feature(key)` (`@carbon/react`), never with an
-OpenFeature client.
-
-**Tracing (all optional)** — the standard OpenTelemetry variables, read raw by
-the OTel SDK (not `@carbon/env`): `OTEL_EXPORTER_OTLP_ENDPOINT` (or
-`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) turns server tracing on,
-`OTEL_EXPORTER_OTLP_HEADERS` carries the backend's auth, and
-`OTEL_SERVICE_NAME` / `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG` tune it.
-Unset = no tracing. See `packages/logger/AGENTS.md` → Tracing. The Rust assembler
-reads the same variables (`apps/assembler/AGENTS.md` → Tracing).
-
-**Deployment** — `APP_URL` (this app's own origin, optional; `VERCEL_URL` is its
-deprecated alias), `APP_ENV` (`production | preview | development`; alias
-`VERCEL_ENV`, defaults to `NODE_ENV`), `NODE_ENV`. `ERP_URL` /
-`MES_URL` drive `getAppUrl()` / `getMESUrl()`.
-
-## URL resolution
-
-`getAppUrl()` / `getMESUrl()`: in prod (`VERCEL_ENV` or `NODE_ENV` =
-`production`) return `ERP_URL`/`MES_URL`, falling back to `itar.carbon.ms` /
-`app.carbon.ms` based on `CONTROLLED_ENVIRONMENT`. In preview, derive from
-`VERCEL_URL`. In dev, honor the `ERP_URL`/`MES_URL` that `crbn up` wrote into
-`.env.local` (portless `*.dev` hostnames), else `localhost:3000`/`3001`.
-
-MES posts to the ERP over HTTP (`erpPostingUrl`, `apps/mes/app/services/erp.ts`)
-and does not use `getAppUrl()` for it: on a preview that is MES itself. It takes
-`ERP_URL`; without it, `localhost:3000` in local dev and `app.carbon.ms` /
-`itar.carbon.ms` on Carbon Cloud production (`CARBON_EDITION=cloud`, not a
-preview). Anywhere else a posting fails with a configuration error, so a
-self-hosted or preview MES needs `ERP_URL`.
-
-## Gotchas
-
-- Validation runs at **module load**. Missing `SUPABASE_SERVICE_ROLE_KEY`,
-  `DATABASE_URL` (or `SUPABASE_DB_URL`), `REDIS_URL`, `SESSION_SECRET`, or the
-  Inngest keys without `INNGEST_DEV`, stops boot. Missing `SUPABASE_URL`,
-  `SUPABASE_ANON_KEY`, and outside Cloud in production `ERP_URL`, `MES_URL` and
-  `SMTP_FROM`, is a warning for now. `POSTHOG_*` and `APP_URL` are optional.
-- Email is deliberately lazy: `packages/lib/src/email.server.ts` builds the
-  SMTP transport on first send, never at import, so a deployment with no mail
-  config boots fine and `sendEmail` no-ops.
-- Only keys in `getBrowserEnv()` reach the client; adding a public var means
-  `browser: true` in the schema, adding it there (typecheck enforces this), AND
-  adding it to each app's root-loader `env` object.
-- Don't put ports/URLs/Supabase/Redis/Inngest dev values in `.env` — `crbn up`
-  owns them via `.env.local`, which overrides `.env`.
-
-<!-- UNVERIFIED: BINDERY_PRESS_API_KEY is read in env/index.ts but absent from all .env*
-example files — purpose/owner not confirmed. -->
+- `packages/env/AGENTS.md` — `getEnv`, validation, the browser guard, flags
+- `packages/dev/AGENTS.md` — what `crbn up` writes
+- `.claude/rules/authentication-system.md` — `AUTH_COOKIE_SUFFIX`, `BOT_PROTECTION`
+- `.claude/rules/sst-deployment-infrastructure.md` — managed deployments
+- `packages/logger/AGENTS.md` — tracing variables

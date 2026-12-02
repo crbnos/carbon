@@ -10,6 +10,7 @@ import type {
   SupplierPriceMap
 } from "@carbon/database/supplier-part-price";
 import { TiptapText } from "@carbon/files/markdown";
+import { photoCapturesSchema } from "@carbon/utils/photo-captures";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
@@ -345,6 +346,13 @@ export const stepListValues = z
   .transform((values) => values.filter((value) => value.trim() !== ""))
   .optional();
 
+/**
+ * An Inspection step's named photos (`@carbon/utils/photo-captures`). The form
+ * posts the whole object as JSON; the step save turns it into what is stored
+ * with `stepPhotoCaptures`.
+ */
+export const stepPhotoCapturesInput = jsonInput(photoCapturesSchema.optional());
+
 export const operationStepValidator = z
   .object({
     id: zfd.text(z.string().optional()),
@@ -361,6 +369,7 @@ export const operationStepValidator = z
     minValue: zfd.numeric(z.number().min(0).optional()),
     maxValue: zfd.numeric(z.number().min(0).optional()),
     listValues: stepListValues,
+    photoCaptures: stepPhotoCapturesInput,
     sortOrder: zfd.numeric(z.number().min(0).optional())
   })
   .refine(
@@ -495,7 +504,11 @@ export const savedViewValidator = z.object({
 export const savedViewStateValidator = z.object({
   columnOrder: z.array(z.string()),
   columnPinning: z.any(),
-  columnVisibility: z.record(z.string(), z.boolean()),
+  // Views saved before the fix hold a user id for createdBy/updatedBy; the table shows those columns.
+  columnVisibility: z.record(
+    z.string(),
+    z.unknown().transform((visible) => visible !== false)
+  ),
   filters: z.array(z.string()).optional(),
   sorts: z.array(z.string()).optional()
 });

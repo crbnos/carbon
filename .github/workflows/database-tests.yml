@@ -1,4 +1,4 @@
-name: Database tests
+name: "E2E: database"
 
 # The database tests (e2e/database) need a local database, so Checks' Test
 # job, which has none, never runs them. This boots a

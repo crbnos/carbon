@@ -31,6 +31,9 @@ msgstr ", {residual}% остаточная"
 msgid ", {years}yr"
 msgstr ", {years}год"
 
+msgid ", rounded. Show the exact amount"
+msgstr ", округлено. Показать точную сумму"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" недоступно на выбранной поверхности (поверхностях). Выберите другое поле."
@@ -1892,6 +1895,9 @@ msgstr "Подрядчик — контактное лицо поставщик�
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Исправление, которое перемещает проведенное время на другой номер расчета. В режиме DCAA оно всегда ожидает утверждения, и лицо, которое его попросило, не может его утвердить."
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "Себестоимость, введённая для перехода. Изменить её можно только при праве доступа на изменение настроек бухгалтерии."
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "Черновик кредит-ноты на <0/> за досрочный возврат также будет создан."
 
@@ -2345,6 +2351,9 @@ msgstr "Читаемый идентификатор поставщика ото�
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "Проверка готовности не пройдена. <0>Перейти к Готовности</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "Запрос «Готов» передаётся в Ramp как отдельная счет-фактура."
+
 msgid "A receipt is created"
 msgstr "Квитанция создана"
 
@@ -2560,6 +2569,12 @@ msgstr "Подпись необязательна для утверждения"
 
 msgid "A signature is required to approve"
 msgstr "Подпись необходима для утверждения"
+
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "Шаг может содержать не более {MAX_PHOTO_CAPTURES} фото"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "Шаг может содержать до {MAX_PHOTO_CAPTURES} фото."
 
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
@@ -3476,8 +3491,14 @@ msgstr "Добавить путь"
 msgid "Add Payment"
 msgstr "Добавить платеж"
 
+msgid "Add payment request"
+msgstr "Добавить запрос на оплату"
+
 msgid "Add Permissions"
 msgstr "Добавить права доступа"
+
+msgid "Add photo"
+msgstr "Добавить фото"
 
 msgid "Add Predecessor"
 msgstr "Добавить предшественника"
@@ -3505,6 +3526,12 @@ msgstr "Добавить ставку"
 
 msgid "Add Receipt"
 msgstr "Добавить приходную накладную"
+
+msgid "Add reference image"
+msgstr "Добавить эталонное изображение"
+
+msgid "Add request"
+msgstr "Добавить запрос"
 
 msgid "Add Requirement"
 msgstr "Добавить требование"
@@ -6543,6 +6570,9 @@ msgstr "3D модель"
 msgid "Calculate from BOM"
 msgstr "Рассчитать из BOM"
 
+msgid "Calculated <0/>"
+msgstr "Расчётная <0/>"
+
 msgid "Calculated finished-good expiry"
 msgstr "Рассчитанный срок годности готовой продукции"
 
@@ -6687,6 +6717,9 @@ msgstr "Отмена Заказа поставщику"
 
 msgid "Cancel purchase order {target}"
 msgstr "Отменить заказ поставщику {target}"
+
+msgid "Cancel request"
+msgstr "Отмена запроса"
 
 msgid "Cancel Request"
 msgstr "Отмена запроса"
@@ -7388,6 +7421,9 @@ msgstr "Сначала выберите номенклатуру"
 
 msgid "Choose the new parent"
 msgstr "Выберите нового родителя"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "Выберите проведённый платеж, которым оплачен этот запрос."
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "Выберите услуги, которые этот контракт выставляет. Каждая добавляется как повторяющаяся строка, цену которой вы можете устанавливать в таблице."
@@ -8537,6 +8573,9 @@ msgstr "Копирует вехи, элементы, связи и заплан�
 
 msgid "Copy"
 msgstr "Копировать"
+
+msgid "Copy {plain}"
+msgstr "Копировать {plain}"
 
 msgid "Copy agreement number"
 msgstr "Скопировать номер договора"
@@ -11059,11 +11098,17 @@ msgstr "Залог для"
 msgid "Deposit for {document} (its invoices only)"
 msgstr "Авансовый платеж для {document} (только его счета)"
 
+msgid "Deposit requests"
+msgstr "Запросы на авансовые платежи"
+
 msgid "Deposit:"
 msgstr "Депозит:"
 
 msgid "Deposits"
 msgstr "Авансовые платежи"
+
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "Авансовые платежи поставщику до появления счета-фактуры."
 
 msgid "Depot"
 msgstr "Склад"
@@ -11912,6 +11957,12 @@ msgstr "На каждый период выставляется счет в ег
 msgid "Each period is one month, for the month rate."
 msgstr "Каждый период — один месяц, по месячной ставке."
 
+msgid "Each photo needs a different id"
+msgstr "У каждого фото должен быть свой ID"
+
+msgid "Each photo needs a different label"
+msgstr "У каждого фото должна быть своя метка"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "Каждая физическая единица получает свой отслеживаемый объект и уникальный номер — один объект, одна единица."
 
@@ -12315,6 +12366,10 @@ msgstr "Изменить Причину"
 
 msgid "Edit Receipt"
 msgstr "Изменить Поступление"
+
+#. placeholder {0}: request.requestNumber
+msgid "Edit request {0}"
+msgstr "Изменить запрос {0}"
 
 msgid "Edit Revision"
 msgstr "Изменить Ревизию"
@@ -12780,6 +12835,9 @@ msgstr "Зарегистрировать"
 msgid "Enter a batch number before setting the expiration date"
 msgstr "Введите номер серии перед установкой даты истечения срока"
 
+msgid "Enter a label"
+msgstr "Введите подпись"
+
 msgid "Enter a quantity"
 msgstr "Введите количество"
 
@@ -13206,6 +13264,9 @@ msgstr "Всё, что производится в этом цикле, попа
 
 msgid "Evidence"
 msgstr "Доказательство"
+
+msgid "Exact amount"
+msgstr "Точная сумма"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Превышает {PO_EMAIL_ATTACHMENT_LIMIT_MB} МБ всего — удалите некоторые вложения для отправки."
@@ -16127,9 +16188,6 @@ msgstr "Контроль не пройден"
 msgid "Inspection Failed"
 msgstr "Контроль не пройден"
 
-msgid "Inspection file"
-msgstr "Файл контроля"
-
 msgid "Inspection In Progress"
 msgstr "Контроль в работе"
 
@@ -16289,6 +16347,9 @@ msgstr "В"
 #. placeholder {0}: newParent.name
 msgid "Into {0}"
 msgstr "В {0}"
+
+msgid "Introduction"
+msgstr ""
 
 msgid "inv"
 msgstr "инв"
@@ -17074,6 +17135,9 @@ msgstr "Продолжить редактирование"
 msgid "Keep existing pricing, only add new items"
 msgstr "Сохранить существующее ценообразование, добавить только новую номенклатуру"
 
+msgid "Keep full resolution"
+msgstr "Сохранять полное разрешение"
+
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
 
@@ -17728,6 +17792,9 @@ msgstr "Строка {line} не имеет номера счета."
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Строка {line}: счет {accountNumber} уже находится на строке {firstLine}. Поместите каждый счет на одну строку."
 
+msgid "Line {lineNumber}"
+msgstr ""
+
 msgid "line {position}"
 msgstr "строка {position}"
 
@@ -18229,6 +18296,15 @@ msgstr "Класс имущества MACRS"
 msgid "Made"
 msgstr "Изготовлено"
 
+msgid "Made parts are left off picking lists"
+msgstr "Изготовленные детали не включаются в листы отбора"
+
+msgid "Made parts are picked from stock"
+msgstr "Изготовленные детали отбираются со склада"
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr "Изготовленные детали поступают отдельной строкой, поэтому лист отбора, сформированный при запуске в работу, их не включает. Включите, если готовые подсборки хранятся на полке."
+
 msgid "Magic link"
 msgstr "Волшебная ссылка"
 
@@ -18515,8 +18591,18 @@ msgstr "Логотип в светлом режиме"
 msgid "Mark not done"
 msgstr "Отметить как не готово"
 
+msgid "Mark paid"
+msgstr "Отметить как оплаченный"
+
 msgid "Mark Partial"
 msgstr "Отметить частично"
+
+msgid "Mark Ready"
+msgstr "Отметить «Готов»"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "Отметить запрос {0} как оплаченный"
 
 msgid "Mark reviewed"
 msgstr "Отметить как проверенное"
@@ -19217,6 +19303,9 @@ msgstr "Переместить {itemName} вверх"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "Переместить {itemName} вверх в {listLabel}"
+
+msgid "Move back to Planned"
+msgstr "Вернуть в статус «Запланировано»"
 
 msgid "Move batch"
 msgstr "Переместить партию"
@@ -20191,6 +20280,9 @@ msgstr "Нет органа власти"
 msgid "No authorization code was returned"
 msgstr "Код авторизации не был возвращен"
 
+msgid "No automatic request: this invoice already has {requestCount} payment requests."
+msgstr "Автоматический запрос не создан: у этого счета-фактуры уже есть запросов на оплату: {requestCount}."
+
 msgid "No available filters"
 msgstr "Нет доступных фильтров"
 
@@ -20865,6 +20957,9 @@ msgstr "Нет проведенных операций в этом период�
 
 msgid "No posted opening balance"
 msgstr "Нет проведенного открывающего баланса"
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "Проведённого платежа для связи пока нет. Сначала проведите платеж поставщику по этому документу."
 
 msgid "No posted reimbursement lines"
 msgstr "Нет проведенных строк возмещения"
@@ -21670,6 +21765,9 @@ msgstr "Отключено — обработано вне синхрониза�
 msgid "Off — released revisions stay editable"
 msgstr "Отключено — выпущенные ревизии остаются редактируемыми"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "Выкл.: фото уменьшаются до 3000 px для более быстрой загрузки."
+
 msgid "Officer"
 msgstr "Офицер"
 
@@ -22080,6 +22178,9 @@ msgstr "Открытая дебиторская задолженность"
 msgid "Open Audit Log"
 msgstr "Открыть журнал аудита"
 
+msgid "Open balance"
+msgstr "Неоплаченный остаток"
+
 msgid "Open batch"
 msgstr "Открытая серия"
 
@@ -22097,6 +22198,10 @@ msgstr "Дата открытия"
 
 msgid "Open Dispatches"
 msgstr "Открыть Заявки на техобслуживание"
+
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Открыть файл: {0}"
 
 msgid "Open in Carbon"
 msgstr "Открыть в Carbon"
@@ -22178,6 +22283,10 @@ msgstr "Открытая кредиторская задолженность п�
 
 msgid "Open Person"
 msgstr "Открытое физическое лицо"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Открыть фото: {0}"
 
 msgid "Open Project"
 msgstr "Открытый проект"
@@ -22395,6 +22504,9 @@ msgstr "Операторы"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Операторы могут использовать общие рабочие станции с аутентификацией по PIN."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "Операторы должны сделать каждое обязательное фото, прежде чем смогут зафиксировать шаг."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Операторы видят предупреждение о невыданных деталях с серийными номерами и сериями, но всё равно могут завершить."
@@ -22618,6 +22730,9 @@ msgstr "Кооперация"
 msgid "Outstanding"
 msgstr "Неоплаченные"
 
+msgid "over <0/>"
+msgstr "свыше <0/>"
+
 msgid "Over estimate first"
 msgstr "Превышение сметы сначала"
 
@@ -22770,6 +22885,9 @@ msgstr "Страница"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "Страница {pdfViewPage} из {documentPageCount}"
+
+msgid "Paid"
+msgstr "Оплачено"
 
 msgid "Paid Amount:"
 msgstr "Оплаченная сумма:"
@@ -22942,6 +23060,9 @@ msgstr "Детали"
 msgid "Parts & items"
 msgstr "Детали и товары"
 
+msgid "Parts of the open balance to pay by a date."
+msgstr "Части неоплаченного остатка, которые нужно оплатить к определённой дате."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Детали работают одна за другой — например, на пиле или лазерном столе."
 
@@ -23076,6 +23197,12 @@ msgstr "ID платежа"
 
 msgid "Payment Rate"
 msgstr "Валютный курс платежа"
+
+msgid "Payment requests"
+msgstr "Запросы на оплату"
+
+msgid "Payment Requests"
+msgstr "Запросы на оплату"
 
 msgid "Payment Rows"
 msgstr "Строки платежей"
@@ -23300,8 +23427,14 @@ msgstr "Телефон"
 msgid "Phone Number"
 msgstr "Номер телефона"
 
+msgid "Photo {number} label"
+msgstr "Подпись фото {number}"
+
 msgid "Photo uploaded successfully"
 msgstr "Фото успешно загружено"
+
+msgid "Photos"
+msgstr "Фото"
 
 msgid "Physical printers available for assignment."
 msgstr "Физические принтеры, доступные для назначения."
@@ -23374,6 +23507,9 @@ msgstr "Выберите существующее правило из библи
 
 msgid "Pick List"
 msgstr "Список подбора"
+
+msgid "Pick made parts on release"
+msgstr "Отбирать изготовленные детали при запуске в работу"
 
 msgid "Pick one of its fields"
 msgstr "Выберите одно из его полей"
@@ -23583,6 +23719,9 @@ msgstr "Запланированная стоимость"
 
 msgid "Planned value (BCWS)"
 msgstr "Запланированная стоимость (BCWS)"
+
+msgid "Planned: expected, not yet due"
+msgstr "Запланировано: ожидается, срок ещё не наступил"
 
 msgid "Planning"
 msgstr "Планирование"
@@ -25211,6 +25350,12 @@ msgstr "Готовы к завершению"
 msgid "ready to keep or revert"
 msgstr "готово к сохранению или восстановлению"
 
+msgid "Ready: due to pay"
+msgstr "Готов: к оплате"
+
+msgid "Ready: due, send to Ramp"
+msgstr "Готов: срок наступил, отправить в Ramp"
+
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "Реальные заказы сначала потребляют прогноз потребности на их собственную неделю, затем на более ранние и более поздние недели в пределах окна компании, поэтому прогноз и фактическая потребность никогда не планируются для одних и тех же единиц одновременно."
 
@@ -25844,6 +25989,12 @@ msgstr "Остаток"
 msgid "Remaining after split stays on the original row."
 msgstr "Остаток после разделения остается в исходной строке."
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы подлежат оплате."
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы передаются в Ramp."
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Операция переоценки (дата вступления в силу и классификация проверяются при подтверждении):"
 
@@ -25986,6 +26137,12 @@ msgstr "Убрать путь"
 
 msgid "Remove PDF"
 msgstr "Убрать PDF"
+
+msgid "Remove photo {number}"
+msgstr "Убрать фото {number}"
+
+msgid "Remove reference image"
+msgstr "Убрать эталонное изображение"
 
 msgid "Remove row"
 msgstr "Убрать строку"
@@ -26319,6 +26476,12 @@ msgstr "Задание переиспечатывания создано"
 msgid "Request a new invite"
 msgstr "Запросить новое приглашение"
 
+msgid "Request actions"
+msgstr "Действия с запросом"
+
+msgid "Request added"
+msgstr "Запрос добавлен"
+
 msgid "Request Approval"
 msgstr "Запросить утверждение"
 
@@ -26328,8 +26491,14 @@ msgstr "Дата запроса"
 msgid "Request Force Delete"
 msgstr "Принудительное удаление запроса"
 
+msgid "Request marked paid"
+msgstr "Запрос отмечен как оплаченный"
+
 msgid "Request Quote"
 msgstr "Запросить коммерческое предложение"
+
+msgid "Request updated"
+msgstr "Запрос обновлён"
 
 msgid "Requested"
 msgstr "Запрошено"
@@ -27555,6 +27724,9 @@ msgstr "Сохранить метод"
 msgid "Save signature"
 msgstr "Сохранить подпись"
 
+msgid "Save Step"
+msgstr "Сохранить шаг"
+
 msgid "Save the form you're editing"
 msgstr "Сохранить редактируемую форму"
 
@@ -28569,9 +28741,6 @@ msgstr "Принятые серийные номера"
 msgid "Serial numbers to return"
 msgstr "Серийные номера для возврата"
 
-msgid "Serial or Batch"
-msgstr "Серийный номер или партия"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "Требуется отслеживание по серийному номеру или партии"
 
@@ -29320,6 +29489,9 @@ msgstr "Отображение в {parentCurrency}"
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Показаны первые {limit} строк. Используйте поиск или фильтр, чтобы увидеть остальные."
 
+msgid "Showing the first {PAGE}. Narrow the filter to see more."
+msgstr "Показаны первые {PAGE}. Уточните фильтр, чтобы увидеть больше."
+
 msgid "Showing the first 500 lines"
 msgstr "Показано первые 500 строк"
 
@@ -29972,6 +30144,9 @@ msgstr "Все еще задолжено"
 msgid "Still Owed"
 msgstr "Все еще задолжено"
 
+msgid "Still to request"
+msgstr "Ещё не запрошено"
+
 msgid "Stock"
 msgstr "Запас"
 
@@ -30195,6 +30370,9 @@ msgstr "По умолчанию для стиля"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "Стиль вывода канбана для отображения в таблице Канбана"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr "Подсборки и другие изготовленные детали отбираются с полки вместе с остальными деталями производственного заказа."
 
 msgid "Sub-assembly"
 msgstr "Подузел"
@@ -31773,8 +31951,8 @@ msgstr "Метод качества восьми дисциплин, модел�
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Сотрудник, ответственный за этот центр затрат — когда утверждения заказов поставщику включены, они являются утверждающим лицом для расходов, проведенных по нему."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "Включение переносит запас каждой номенклатуры в её количество в наличии на дату перехода по себестоимости ниже. Просмотрите себестоимость каждой номенклатуры со средней стоимостью."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "Включение сбрасывает запас каждой номенклатуры до количества на складе на дату перехода, по себестоимости за единицу ниже. Проверьте себестоимость каждой номенклатуры: номенклатура с ФИФО или LIFO открывается по стоимости своих слоев себестоимости, если вы не введёте другую себестоимость."
 
 msgid "The end date of the lease"
 msgstr "Дата окончания аренды"
@@ -32822,8 +33000,8 @@ msgstr "Имя пользователя бота"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "Пользователи в этой группе; права доступа и уведомления уровня группы применяются к каждому члену, и пользователи могут принадлежать к нескольким группам (эффективные права доступа — объединение)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "Стоимость слоев себестоимости, датированных до переходной даты."
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "Стоимость слоев себестоимости с датой до перехода: <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "Значения нарушают правило для этой записи."
@@ -33713,6 +33891,9 @@ msgstr "На локацию"
 
 msgid "To next week"
 msgstr "На следующую неделю"
+
+msgid "To pay"
+msgstr "К оплате"
 
 msgid "To pick"
 msgstr "К отбору"
@@ -34632,6 +34813,9 @@ msgstr "Неотображенные значения"
 msgid "Unmatched"
 msgstr "Несопоставленный"
 
+msgid "Unpaid order total"
+msgstr "Неоплаченная часть итого заказа"
+
 msgid "Unpick"
 msgstr "Отменить выбор"
 
@@ -34720,6 +34904,10 @@ msgstr "УИ"
 #. placeholder {0}: formatQuantity(quantityOnHand)
 msgid "Up to {0} {unitOfMeasure}"
 msgstr "До {0} {unitOfMeasure}"
+
+#. placeholder {0}: formatter.format(allowance)
+msgid "Up to {0} can still be requested."
+msgstr "Ещё можно запросить до {0}."
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35012,6 +35200,10 @@ msgstr "Использовать под-сборку"
 
 msgid "Use the Bill of Materials"
 msgstr "Использовать спецификацию"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr "Использовать расчётную себестоимость для {0}"
 
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
@@ -35472,6 +35664,9 @@ msgstr "Просмотр квитанции"
 
 msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
+
+msgid "View reference image"
+msgstr "Просмотр эталонного изображения"
 
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
@@ -36391,6 +36586,9 @@ msgstr "с {0} резервом"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "Если в формате есть {week}, но нет {month} и {day}, год — это год, к которому относится неделя: 1 января 2027 года входит в 53-ю неделю 2026 года."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "Если фото не указаны, оператор может прикрепить одно необязательное фото."
 
 msgid "With Previous"
 msgstr "С предыдущим"
