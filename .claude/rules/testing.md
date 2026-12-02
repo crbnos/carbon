@@ -24,7 +24,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - A decision, calculation, parser or plan: a pure core test beside the code (`foo.ts` → `foo.test.ts`).
 - Anything whose truth is in Postgres (posting, RLS, triggers, RPC results, ordering): a database test in `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql`.
 - A structural rule across many files ("every migration…", "no file imports…"): a conformance check in `ci/checks`.
-- A user flow across pages: a browser test in `e2e/ui/<module>/*.e2e.ts`. Run it by hand with `pnpm --filter @carbon/e2e ui`; CI does not run it.
+- A user flow across pages: a browser test in `e2e/ui/<module>/*.e2e.ts`. CI does not run it: run `pnpm --filter @carbon/e2e ui` (or with paths, `sales/`) before you open a PR.
 - "My change works": scratch, never committed. Driving the app with `/test` is scratch too.
 
 ## Do

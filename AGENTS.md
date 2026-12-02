@@ -30,6 +30,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
+- Before you open a PR that changes app or package code, run the browser tests with the stack up (`crbn up`): `pnpm --filter @carbon/e2e ui` (about 3 minutes), or pass the paths the change reaches (`sales/`). Put the result in the PR's Evidence. CI does not run them.
 - Never claim work is done before running the verification and reading its output.
 - After a correction, make the mistake impossible: a check in `@carbon/checks`, a test, or a comment saying why.
 - Knowledge no check can see goes beside the code: the `AGENTS.md` or a feature guide. A convention for all code is a rule.
