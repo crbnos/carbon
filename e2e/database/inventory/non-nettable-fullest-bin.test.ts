@@ -38,8 +38,8 @@ describe("fullest bin guess", () => {
   let warehouse: string;
   let quarantine: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     warehouse = `${f.prefix}-warehouse`;
     quarantine = `${f.prefix}-quarantine`;
     await seed(f, async (trx) => {

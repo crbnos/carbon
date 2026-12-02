@@ -199,35 +199,35 @@ End-to-end tests find elements by `data-testid`, never by label, text or CSS.
 Labels change with the copy and with the language; a test id changes only when
 someone changes it on purpose. Every id is in one typed list, `TestRegistry`
 in `packages/testing/src/registry.ts`, which the app and the tests both read
-through `getRegistryId(key)` from `@carbon/testing`. A key that is not in the
-list does not compile. There are five kinds:
+through `getTestId(kind, name)` from `@carbon/testing`. A name that is not listed
+under its kind does not compile. The kinds:
 
 | Id | Goes on | Example |
 |---|---|---|
 | `field:<name>` | a form field's group; automatic (see `conventions-forms.md`, Test ids) | `field:supplierId` |
-| `action:<record>.<verb>` | the button or menu item that starts an action on a record | `action:purchase-order.finalize` |
+| `action:<record>.<verb>` | the button or menu item that starts an action on a record | `action:purchaseOrder.finalize` |
 | `action:submit` | the button that goes ahead in a form or a dialog; automatic on `Submit` | `action:submit` |
 | `dialog:<record>.<verb>` | a modal's or drawer's content (`ModalContent`, `DrawerContent`) | `dialog:receipt.post` |
-| `form:<record>` | a `ValidatedForm`, only where one screen can show two forms | `form:purchase-order-line` |
+| `form:<record>` | a `ValidatedForm` a test fills, beside its validator | `form:purchaseOrder.line` |
 
 ```tsx
 // The app
-<Button data-testid={getRegistryId("purchaseOrder.finalize")} onClick={open}>
+<Button data-testid={getTestId("action", "purchaseOrder.finalize")} onClick={open}>
 
 // A test (through `ui` from `@carbon/testing/helpers`)
-await ui.action(getRegistryId("purchaseOrder.finalize")).tap()
-await ui.dialog(getRegistryId("purchaseOrder.finalizeDialog")).submit()
+await ui.action("purchaseOrder.finalize").tap()
+await ui.dialog("purchaseOrder.finalize").submit()
 ```
 
-- `<record>` is the record's name in kebab case, singular (`purchase-order`,
-  `receipt`); `<verb>` is what the user does (`finalize`, `add-line`,
-  `request-approval`). A shared dialog is named for what it is
-  (`dialog:approval.decide`, `dialog:rule-violation`).
-- Add the id to `TestRegistry` under the key `<record>.<name>` and pass
-  `getRegistryId("<record>.<name>")`. Never
-  type an id as a string at the element: the `no-literal-test-id` check
-  (`@carbon/checks`) fails it. A renamed id then breaks the typecheck of the
-  app and of every test that uses it, not a test run.
+- `<record>` is the record's name in camel case, singular (`purchaseOrder`,
+  `receipt`); `<verb>` is what the user does (`finalize`, `addLine`,
+  `requestApproval`). A shared dialog is named for what it is
+  (`dialog:approval.decide`, `dialog:ruleViolation`).
+- Add the name to `TestRegistry` under its kind, with the test that uses it, and
+  pass `getTestId(kind, name)`. The `unused-test-id` check fails a name that no
+  element has or no test uses, and `no-literal-test-id` an id typed as a string
+  at the element (`@carbon/checks`). A renamed id then breaks the typecheck of
+  the app and of every test that uses it, not a test run.
 - A shared component that swallows unknown props takes the id as a prop and
   puts it on its main element (`SplitButton`'s `data-testid`).
 - One id is one element on a screen. Where the same action shows twice (the

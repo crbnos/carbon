@@ -31,8 +31,8 @@ describe("stock transfer pick stock check", () => {
   let binA: string;
   let binB: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
     await seed(f, (trx) =>

@@ -21,7 +21,9 @@ import { useMemo } from "react";
 import { LuBanknote, LuClock, LuHandCoins } from "react-icons/lu";
 import { Link } from "react-router";
 import { DateTime, MetricCard } from "~/components";
-import { useCurrencyFormatter } from "~/hooks";
+import HeadlineMoney from "~/components/HeadlineMoney";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { useCustomers, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import PaymentStatus from "../Payment/PaymentStatus";
@@ -81,7 +83,7 @@ const AgingCard = ({
   tieOut,
   showTieOut,
   bucketLabels,
-  format
+  currency
 }: {
   title: React.ReactNode;
   icon: React.ReactNode;
@@ -89,7 +91,7 @@ const AgingCard = ({
   tieOut: TieOut;
   showTieOut: boolean;
   bucketLabels: string[];
-  format: (n: number) => string;
+  currency: string;
 }) => {
   const buckets = [
     { label: <Trans>Current</Trans>, value: totals.current },
@@ -122,7 +124,9 @@ const AgingCard = ({
             {buckets.map((b, i) => (
               <Tr key={i}>
                 <Td>{b.label}</Td>
-                <Td className="text-right tabular-nums">{format(b.value)}</Td>
+                <Td className="text-right">
+                  <Money value={b.value} currency={currency} />
+                </Td>
               </Tr>
             ))}
             {totals.unapplied !== 0 ? (
@@ -130,8 +134,8 @@ const AgingCard = ({
                 <Td>
                   <Trans>Unapplied</Trans>
                 </Td>
-                <Td className="text-right tabular-nums">
-                  {format(totals.unapplied)}
+                <Td className="text-right">
+                  <Money value={totals.unapplied} currency={currency} />
                 </Td>
               </Tr>
             ) : null}
@@ -139,8 +143,8 @@ const AgingCard = ({
               <Td>
                 <Trans>Total</Trans>
               </Td>
-              <Td className="text-right tabular-nums">
-                {format(totals.total)}
+              <Td className="text-right">
+                <Money value={totals.total} currency={currency} />
               </Td>
             </Tr>
           </Tbody>
@@ -158,7 +162,7 @@ const AgingCard = ({
               </Status>
             ) : (
               <Status color="red">
-                <span className="tabular-nums">{format(tieOut.variance)}</span>
+                <Money value={tieOut.variance} currency={currency} />
               </Status>
             )
           ) : (
@@ -181,8 +185,7 @@ const InvoicingDashboard = ({
   recentPayments
 }: InvoicingDashboardProps) => {
   const { t } = useLingui();
-  const currencyFormatter = useCurrencyFormatter();
-  const format = (n: number) => currencyFormatter.format(n);
+  const baseCurrency = useBaseCurrency();
   const [customers] = useCustomers();
   const [suppliers] = useSuppliers();
 
@@ -223,7 +226,9 @@ const InvoicingDashboard = ({
               <MetricCard
                 icon={<LuHandCoins />}
                 title={<Trans>AR Outstanding</Trans>}
-                value={format(ar.total)}
+                value={
+                  <HeadlineMoney value={ar.total} currency={baseCurrency} />
+                }
                 to={path.to.receivables}
                 linkLabel={t`View Receivables`}
                 description={t`${ar.count} customers with a balance`}
@@ -232,7 +237,9 @@ const InvoicingDashboard = ({
               <MetricCard
                 icon={<LuClock />}
                 title={<Trans>AR Overdue</Trans>}
-                value={format(arOverdue)}
+                value={
+                  <HeadlineMoney value={arOverdue} currency={baseCurrency} />
+                }
                 description={
                   ar.total > 0
                     ? t`${arOverduePct}% of receivables`
@@ -247,7 +254,9 @@ const InvoicingDashboard = ({
               <MetricCard
                 icon={<LuHandCoins />}
                 title={<Trans>AP Outstanding</Trans>}
-                value={format(ap.total)}
+                value={
+                  <HeadlineMoney value={ap.total} currency={baseCurrency} />
+                }
                 to={path.to.payables}
                 linkLabel={t`View Payables`}
                 description={t`${ap.count} suppliers with a balance`}
@@ -256,7 +265,9 @@ const InvoicingDashboard = ({
               <MetricCard
                 icon={<LuClock />}
                 title={<Trans>AP Overdue</Trans>}
-                value={format(apOverdue)}
+                value={
+                  <HeadlineMoney value={apOverdue} currency={baseCurrency} />
+                }
                 description={
                   ap.total > 0
                     ? t`${apOverduePct}% of payables`
@@ -279,7 +290,7 @@ const InvoicingDashboard = ({
               tieOut={arTieOut}
               showTieOut={accountingSetUp}
               bucketLabels={bucketLabels}
-              format={format}
+              currency={baseCurrency}
             />
           )}
           {can.payables && (
@@ -290,7 +301,7 @@ const InvoicingDashboard = ({
               tieOut={apTieOut}
               showTieOut={accountingSetUp}
               bucketLabels={bucketLabels}
-              format={format}
+              currency={baseCurrency}
             />
           )}
         </div>
@@ -370,8 +381,12 @@ const InvoicingDashboard = ({
                               <Trans>To supplier</Trans>
                             )}
                           </Td>
-                          <Td className="text-right tabular-nums">
-                            {currencyFormatter.format(Number(p.totalAmount))}
+                          {/* In the payment's own currency */}
+                          <Td className="text-right">
+                            <Money
+                              value={p.totalAmount}
+                              currency={p.currencyCode}
+                            />
                           </Td>
                           <Td>
                             <PaymentStatus status={p.status ?? undefined} />

@@ -87938,6 +87938,168 @@ export default {
         tags: ["changeOrderRequiredAction"]
       }
     },
+    "/accountingCutoverItemCost": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.unitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/accountingCutoverItemCost"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.accountingCutoverItemCost"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.unitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.unitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.accountingCutoverItemCost"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
+      }
+    },
     "/nonConformanceType": {
       get: {
         parameters: [
@@ -122196,6 +122358,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -122567,6 +122732,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -122890,6 +123058,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -185718,6 +185889,62 @@ export default {
       },
       type: "object"
     },
+    accountingCutoverItemCost: {
+      required: [
+        "id",
+        "companyId",
+        "itemId",
+        "unitCost",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('acic'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        unitCost: {
+          format: "numeric",
+          type: "number"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     nonConformanceType: {
       required: ["id", "name", "createdAt", "createdBy", "customFields"],
       properties: {
@@ -202398,7 +202625,8 @@ export default {
         "sequenceWeekNumbering",
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
-        "holdUnitsWithOpenIssues"
+        "holdUnitsWithOpenIssues",
+        "pickMadePartsOnRelease"
       ],
       properties: {
         id: {
@@ -202955,6 +203183,11 @@ export default {
             "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
           format: "timestamp with time zone",
           type: "string"
+        },
+        pickMadePartsOnRelease: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -249794,6 +250027,63 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.accountingCutoverItemCost": {
+      name: "accountingCutoverItemCost",
+      description: "accountingCutoverItemCost",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/accountingCutoverItemCost"
+      }
+    },
+    "rowFilter.accountingCutoverItemCost.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.unitCost": {
+      name: "unitCost",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.nonConformanceType": {
       name: "nonConformanceType",
       description: "nonConformanceType",
@@ -268998,6 +269288,12 @@ export default {
       name: "lastMrpRunStartedAt",
       description:
         "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.pickMadePartsOnRelease": {
+      name: "pickMadePartsOnRelease",
       required: false,
       in: "query",
       type: "string"

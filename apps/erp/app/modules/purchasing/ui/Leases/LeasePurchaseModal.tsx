@@ -195,7 +195,7 @@ const LeasePurchaseModal = ({
                     <span className="text-xs font-medium text-muted-foreground">
                       <Trans>Purchase Price</Trans>
                     </span>
-                    <Money value={0} currencyCode={currencyCode} />
+                    <Money value={0} currency={currencyCode} />
                   </VStack>
                 </>
               ) : (

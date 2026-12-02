@@ -13,12 +13,12 @@ import {
   seed,
   USER
 } from "@e2e/helpers/company";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { updateJobBatchNumber } from "~/modules/production/production.server";
 
-const serviceRole = localServiceRoleClient();
+const serviceRole = getTestServiceRoleClient();
 
 // The trackedEntity write needs an inventory page under RLS and the field
 // needs Edit on production.jobs only: touching the caller's client fails the
@@ -37,8 +37,8 @@ describe("updateJobBatchNumber", () => {
   let jobId: string;
   let otherJobId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     jobId = (await createJob(f, "1")).jobId;
     otherJobId = (await createJob(f, "2")).jobId;
   });

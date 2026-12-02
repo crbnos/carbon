@@ -21,7 +21,7 @@ import {
   useFormControl,
   VStack
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithoutRef } from "react";
 import { forwardRef, useId, useRef } from "react";
@@ -78,7 +78,7 @@ const ArrayNumeric = forwardRef<HTMLInputElement, FormArrayNumericProps>(
 
     return (
       <FormControl
-        {...getFieldProps(name, "list")}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
       >
@@ -171,7 +171,7 @@ const ArrayNumericInput = ({
 
   return (
     <FormControl
-      {...getFieldProps(name, "list")}
+      data-testid={getTestId("field", name)}
       isInvalid={!!error}
       isRequired
     >

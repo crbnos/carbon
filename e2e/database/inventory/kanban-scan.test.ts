@@ -10,11 +10,11 @@ import {
   USER,
   createWorkCenter
 } from "@e2e/helpers/company";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { scanKanban } from "~/modules/inventory/inventory.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function context(company: Company) {
   return createServiceContext({

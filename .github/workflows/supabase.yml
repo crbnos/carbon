@@ -44,6 +44,9 @@ jobs:
           version: latest
 
       - name: Install dependencies
+        env:
+          # The pull request checked this lockfile against it.
+          pnpm_config_minimum_release_age: 0
         run: pnpm install --frozen-lockfile
 
       # `supabase functions deploy` bundles inside the CLI's edge-runtime image,

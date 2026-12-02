@@ -6,7 +6,12 @@
 
 import { useState } from "react";
 import type { ApiSamples } from "@/lib/api-types";
-import { DEFAULT_API_BASE, applyBase, applyConfig, useApiConfig } from "./config-context";
+import {
+  DEFAULT_API_BASE,
+  applyBase,
+  applyConfig,
+  useApiConfig
+} from "./config-context";
 import { HostPlaceholder } from "./host-placeholder";
 import { MethodBadge } from "./method-badge";
 
@@ -14,7 +19,7 @@ const LANGS: { key: keyof ApiSamples; label: string }[] = [
   { key: "curl", label: "cURL" },
   { key: "javascript", label: "JavaScript" },
   { key: "python", label: "Python" },
-  { key: "go", label: "Go" },
+  { key: "go", label: "Go" }
 ];
 
 function CopyButton({ text }: { text: string }) {
@@ -38,7 +43,7 @@ function CopyButton({ text }: { text: string }) {
  *  chevron so it reads as one calm control instead of a row of tabs. */
 function LangSelect({
   value,
-  onChange,
+  onChange
 }: {
   value: keyof ApiSamples;
   onChange: (v: keyof ApiSamples) => void;
@@ -52,7 +57,11 @@ function LangSelect({
         className="cursor-pointer appearance-none rounded-md border border-ed-dark-line-2 bg-ed-dark-surface py-1 pl-2.5 pr-[26px] font-mono text-ed-12 text-ed-text-faint transition-colors hover:border-ed-dark-line-3 hover:text-white focus:border-ed-dark-line-3 focus:outline-none"
       >
         {LANGS.map((l) => (
-          <option key={l.key} value={l.key} className="bg-ed-dark-bg text-ed-text-faint">
+          <option
+            key={l.key}
+            value={l.key}
+            className="bg-ed-dark-bg text-ed-text-faint"
+          >
             {l.label}
           </option>
         ))}
@@ -91,7 +100,7 @@ export function CodePanel({
   method,
   fullPath,
   response,
-  responseHtml,
+  responseHtml
 }: {
   samples: ApiSamples;
   highlighted: Record<keyof ApiSamples, string>;
@@ -125,11 +134,19 @@ export function CodePanel({
           <LangSelect value={lang} onChange={setLang} />
         </div>
         <div className="relative">
-          <CopyButton text={applyConfig(samples[lang], base, apiKey, false, appBase)} />
+          <CopyButton
+            text={applyConfig(samples[lang], base, apiKey, false, appBase)}
+          />
           <div
             className="api-shiki"
             dangerouslySetInnerHTML={{
-              __html: applyConfig(highlighted[lang], base, apiKey, true, appBase),
+              __html: applyConfig(
+                highlighted[lang],
+                base,
+                apiKey,
+                true,
+                appBase
+              )
             }}
           />
         </div>

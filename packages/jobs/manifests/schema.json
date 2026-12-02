@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261130063142",
+  "schemaVersion": "20261202062318",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-30T08:17:58.049Z",
+  "exportedAt": "2026-12-02T08:04:58.089Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -525,7 +525,8 @@
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
-        "lastMrpRunStartedAt"
+        "lastMrpRunStartedAt",
+        "pickMadePartsOnRelease"
       ]
     },
     {
@@ -2650,6 +2651,20 @@
       "name": "userToCompany",
       "rows": 0,
       "columns": ["userId", "companyId", "role"]
+    },
+    {
+      "name": "accountingCutoverItemCost",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "unitCost",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "assemblyComponentMapping",

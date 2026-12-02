@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Project } from "ts-morph";
 import { describe, expect, it } from "vitest";
+import { openInMemoryProgram } from "../../../../../../../scripts/lib/program";
 import { buildServiceFnTools } from "../../../../../../../scripts/lib/service-fn-metadata";
 
 // A stand-in for defineServiceFn: the reader keys on the call's name and reads
@@ -18,12 +18,11 @@ export declare function defineServiceFn<I, R>(definition: {
 `;
 
 function toolsFor(files: Record<string, string>) {
-  const project = new Project({ useInMemoryFileSystem: true });
-  project.createSourceFile("/m/helper.ts", HELPER);
-  for (const [name, text] of Object.entries(files)) {
-    project.createSourceFile(name, text);
-  }
-  return buildServiceFnTools(project, "/m/router.ts");
+  using open = openInMemoryProgram(
+    { "/m/helper.ts": HELPER, ...files },
+    "/m/router.ts"
+  );
+  return buildServiceFnTools(open.program, "/m/router.ts");
 }
 
 const PRODUCTION = `

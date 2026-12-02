@@ -48,6 +48,7 @@ import {
 } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { Hidden, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
 import type { ProjectCostType } from "~/modules/projects/projects.models";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
@@ -64,7 +65,6 @@ import {
   ContractLineBillingFields,
   useBillingMethodLabels
 } from "./ContractLineBillingFields";
-import ContractMoney from "./ContractMoney";
 import ContractRateCeilings, {
   type CeilingPool,
   type ContractRateCeiling
@@ -352,17 +352,14 @@ function ContractLineBillableItems({
                     {formatQuantity(Number(item.quantity))}
                   </Td>
                   <Td className="text-right whitespace-nowrap">
-                    <ContractMoney
+                    <Money
                       value={item.unitPrice}
-                      currencyCode={currencyCode}
+                      currency={currencyCode}
                       rate
                     />
                   </Td>
                   <Td className="text-right whitespace-nowrap">
-                    <ContractMoney
-                      value={item.amount}
-                      currencyCode={currencyCode}
-                    />
+                    <Money value={item.amount} currency={currencyCode} />
                   </Td>
                   <Td>
                     <BillableItemStatus status={item.status} />

@@ -7,7 +7,7 @@ import {
   useField as useRvfField,
   useFormContext as useRvfFormContext
 } from "@rvf/react";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useInternalFormContext } from "./internal/formContext";
 import { formById } from "./internal/formRegistry";
 import type {
@@ -142,14 +142,26 @@ export const useField = (
  * The value starts as the field's default value.
  */
 export const useControlField = <T>(name: string) => {
-  const form = useRvfFormContext<any>();
-  const value = form.value(name) as T;
+  const form = useLatestForm();
+  const value = form.current.value(name) as T;
   const setValue = useCallback(
-    (next: T) => writeControlledValue(form, name, next),
+    (next: T) => writeControlledValue(form.current, name, next),
     [form, name]
   );
   return [value, setValue] as const;
 };
+
+/**
+ * The surrounding form's API in a ref. RVF returns a new API object whenever
+ * the form's state changes, so a callback built on it changes with every
+ * write, and an effect keyed on that callback writes again, forever.
+ */
+function useLatestForm() {
+  const form = useRvfFormContext<any>();
+  const latest = useRef(form);
+  latest.current = form;
+  return latest;
+}
 
 /** Sets a controlled field, and marks it dirty and touched when it differs from its default. */
 function writeControlledValue(form: FormApi<any>, name: string, next: unknown) {
@@ -179,9 +191,10 @@ export const useFieldOfForm = <T>(formId: string, name: string) =>
 
 /** A setter for any field's value in the surrounding form. */
 export const useUpdateControlledField = () => {
-  const form = useRvfFormContext<any>();
+  const form = useLatestForm();
   return useCallback(
-    (name: string, value: unknown) => form.setValue(name, value as never),
+    (name: string, value: unknown) =>
+      form.current.setValue(name, value as never),
     [form]
   );
 };

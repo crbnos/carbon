@@ -11,18 +11,8 @@ import {
   moduleMacrosOnly
 } from "@carbon/dev/vite";
 import { lingui } from "@lingui/vite-plugin";
-import { globSync } from "tinyglobby";
 import { configDefaults, defineConfig } from "vitest/config";
-
-const tests = globSync(["database/**/*.test.ts"], { cwd: import.meta.dirname });
-// Mocking a module, stubbing a global or writing process.env changes what
-// every later import sees; a file that does gets modules of its own.
-const isolates = (file: string) =>
-  /\bvi\.(mock|doMock|stubGlobal|stubEnv)\(|process\.env(\.\w+|\[[^\]]+\])\s*=(?!=)|delete process\.env/.test(
-    readFileSync(`${import.meta.dirname}/${file}`, "utf8")
-  );
-const isolated = tests.filter(isolates);
-const shared = tests.filter((file) => !isolates(file));
+import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 // A database test does real work against Postgres and PostgREST, and on a CI
 // runner a test that takes 2 seconds alone has taken more than 5. Vitest's
@@ -30,14 +20,13 @@ const shared = tests.filter((file) => !isolates(file));
 const DATABASE_TIMEOUT = 60_000;
 // Each worker loads the app's modules and takes its own connections. Past three
 // they get in each other's way: on 14 cores, 13 took 79 seconds, 3 took 49.
-const DATABASE_WORKERS = 3;
-// Vitest runs projects with different worker limits in separate groups.
-const DATABASE_GROUP = { groupOrder: 1 };
+const DATABASE_WORKERS = 5;
 // Supabase's hook on creating or dropping a trigger or policy locks storage.buckets and
 // realtime.messages to the end of the transaction, so a test that does
 // deadlocks with every other test's company and broadcast. They run after the
 // rest, one at a time.
 const ALONE = [
+  "database/platform/authz-helpers.test.ts",
   "database/platform/authz-sync.test.ts",
   "database/platform/event-attachments.test.ts"
 ];
@@ -53,7 +42,7 @@ const localStackEnv = (): Record<string, string> => {
     readFileSync(file, "utf8")
   );
   if (!PORT_API || !SUPABASE_SERVICE_ROLE_KEY) return {};
-  const url = `http://localhost:${PORT_API}`;
+  const url = `http://127.0.0.1:${PORT_API}`;
   return {
     SUPABASE_URL: url,
     SUPABASE_INTERNAL_URL: url,
@@ -62,32 +51,31 @@ const localStackEnv = (): Record<string, string> => {
   };
 };
 const databaseEnv = localStackEnv();
+// What every project shares: a file's own environment (`helpers/environment.ts`),
+// and loaded modules. Loading the app's modules afresh for each file was nearly
+// all of the suite's time: the tests ran in 24 of its 400 seconds on CI.
 const database = {
+  environment: "./helpers/environment.ts",
+  isolate: false,
   testTimeout: DATABASE_TIMEOUT,
   hookTimeout: DATABASE_TIMEOUT,
-  maxWorkers: DATABASE_WORKERS,
-  sequence: DATABASE_GROUP,
-  env: databaseEnv
+  // @carbon/env throws at import time when these are unset; tests that
+  // transitively import a module barrel (e.g. modules/shared) hit it.
+  // Stub values that satisfy "is set" without enabling any side-effects.
+  env: {
+    INNGEST_SIGNING_KEY: "test",
+    INNGEST_EVENT_KEY: "test",
+    // Nothing listens there, so a request a test did not stub fails on every
+    // machine, whatever runs on the developer's port 80.
+    SUPABASE_URL: "http://127.0.0.1:9",
+    SUPABASE_ANON_KEY: "test",
+    SUPABASE_SERVICE_ROLE_KEY: "test",
+    SUPABASE_API_URL: "http://127.0.0.1:9",
+    SESSION_SECRET: "test",
+    REDIS_URL: "redis://stub.invalid",
+    ...databaseEnv
+  }
 };
-// Most database tests build their own company, so the tests of one file can
-// run at the same time: they spend most of their time waiting on Postgres. A
-// file whose tests share something (a hook's fixture, a module-level `let`, a
-// spy or fake clock) runs its tests in order, and so does one that uses
-// `expect.poll` or `expect.soft`, which look up the one running test.
-const sharesStateAcrossTests = (file: string) =>
-  /\b(beforeAll|beforeEach|afterAll|afterEach)\(|^let |\bvi\.(spyOn|useFakeTimers|setSystemTime)\(|\.mock(Implementation|ReturnValue|ResolvedValue|RejectedValue)|\.(poll|soft)\(/m.test(
-    readFileSync(`${import.meta.dirname}/${file}`, "utf8")
-  );
-
-// Commercial features are off in the community edition, which an unset
-// CARBON_EDITION reads as when `@carbon/env` loads. A file that tests one says
-// `// @edition enterprise`, and those files share modules loaded with it set.
-const isEnterprise = (file: string) =>
-  /^\/\/ @edition enterprise\b/m.test(
-    readFileSync(`${import.meta.dirname}/${file}`, "utf8")
-  );
-const databaseShared = shared.filter((file) => !ALONE.includes(file));
-const databaseCommunity = databaseShared.filter((file) => !isEnterprise(file));
 
 // `--changed` (CI's Database tests on a pull request) runs only the test
 // files that import a changed file. A database test's result also depends on
@@ -105,7 +93,6 @@ const filesEveryTestDependsOn = [
   // Which versions of the dependencies install, and how.
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  ".npmrc",
   "patches/**",
   // The Node that runs the tests, in CI.
   ".nvmrc",
@@ -115,7 +102,24 @@ const filesEveryTestDependsOn = [
   ".github/workflows/database-tests.yml"
 ];
 
-export default defineConfig({
+/**
+ * Vitest's own order, with the files of one environment next to each other. A
+ * worker whose next file wants another environment ends, and the one that
+ * replaces it loads the app again: 53 workers in a run instead of 17.
+ */
+class ByEnvironment extends BaseSequencer {
+  override async sort(files: TestSpecification[]) {
+    const environment = ({ moduleId }: TestSpecification) =>
+      /@vitest-environment-options (.*)/.exec(
+        readFileSync(moduleId, "utf8")
+      )?.[1] ?? "";
+    const sorted = await super.sort(files);
+    return [...Map.groupBy(sorted, environment).values()].flat();
+  }
+}
+
+// How the app under test is compiled.
+const app = {
   // Compile Lingui macros in .ts modules as the app does, so a service that
   // reads a `msg` table can be imported without stubbing the macro. Components
   // (.tsx) keep their tests' own `@lingui/react/macro` mocks: compiled, the
@@ -126,62 +130,32 @@ export default defineConfig({
   ],
   resolve: {
     tsconfigPaths: true
-  },
+  }
+};
+
+export default defineConfig({
   test: {
-    // Each test file loading the app's modules afresh was nearly all of the
-    // suite's time: the tests ran in 24 of its 400 seconds on CI. Files
-    // that mock, stub or set the environment for nothing share loaded
-    // modules instead; a file that does keeps its own, since a module
-    // another file loaded first would ignore it.
+    sequence: { sequencer: ByEnvironment },
     projects: [
       {
-        extends: true,
-        test: {
-          name: "database isolated",
-          include: isolated.filter((file) => !ALONE.includes(file)),
-          ...database
-        }
-      },
-      {
-        extends: true,
+        ...app,
         test: {
           name: "database",
-          include: databaseCommunity.filter(
-            (file) => !sharesStateAcrossTests(file)
-          ),
-          isolate: false,
+          include: ["database/**/*.test.ts"],
+          exclude: [...configDefaults.exclude, ...ALONE],
           ...database,
-          sequence: { concurrent: true, ...DATABASE_GROUP }
+          maxWorkers: DATABASE_WORKERS,
+          sequence: { groupOrder: 1 }
         }
       },
       {
-        extends: true,
-        test: {
-          name: "database sequential",
-          include: databaseCommunity.filter(sharesStateAcrossTests),
-          isolate: false,
-          ...database
-        }
-      },
-      {
-        extends: true,
+        ...app,
         test: {
           name: "database alone",
           include: ALONE,
           ...database,
           maxWorkers: 1,
-          sequence: { groupOrder: 2 },
-          env: { ...databaseEnv, CARBON_EDITION: "enterprise" }
-        }
-      },
-      {
-        extends: true,
-        test: {
-          name: "database enterprise",
-          include: databaseShared.filter(isEnterprise),
-          isolate: false,
-          ...database,
-          env: { ...databaseEnv, CARBON_EDITION: "enterprise" }
+          sequence: { groupOrder: 2 }
         }
       }
     ],
@@ -193,21 +167,7 @@ export default defineConfig({
       ...filesEveryTestDependsOn.map((path) => `${repo}/${path}`)
     ],
     passWithNoTests: true,
-    globalSetup: ["./helpers/inngest-receiver.ts", "./helpers/setup.ts"],
-    // @carbon/env throws at import time when these are unset; tests that
-    // transitively import a module barrel (e.g. modules/shared) hit it.
-    // Stub values that satisfy "is set" without enabling any side-effects.
-    env: {
-      INNGEST_SIGNING_KEY: "test",
-      INNGEST_EVENT_KEY: "test",
-      // Nothing listens there, so a request a test did not stub fails on every
-      // machine, whatever runs on the developer's port 80.
-      SUPABASE_URL: "http://127.0.0.1:9",
-      SUPABASE_ANON_KEY: "test",
-      SUPABASE_SERVICE_ROLE_KEY: "test",
-      SUPABASE_API_URL: "http://127.0.0.1:9",
-      SESSION_SECRET: "test",
-      REDIS_URL: "redis://stub.invalid"
-    }
+    // Once for the run; a project that extended this config would run it again.
+    globalSetup: ["./helpers/setup.ts"]
   }
 });

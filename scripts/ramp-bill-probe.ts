@@ -24,7 +24,7 @@
  * Read-only. Every Ramp call is a GET; nothing in Carbon is written.
  *
  * Usage:
- *   pnpm exec tsx scripts/ramp-bill-probe.ts <companyId> <purchaseInvoiceId>
+ *   pnpm exec oxnode scripts/ramp-bill-probe.ts <companyId> <purchaseInvoiceId>
  */
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";

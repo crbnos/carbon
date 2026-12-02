@@ -8,13 +8,13 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { beforeEach, describe } from "vitest";
 import { transferCompanyOwnership } from "~/modules/settings/settings.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const prefix = testId();
 const ids = {
@@ -66,9 +66,9 @@ const ownerOfOurGroup = async () =>
       .executeTakeFirstOrThrow()
   ).ownerId;
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
-  db = fileDb;
+  db = connection;
   await db.transaction().execute(async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);

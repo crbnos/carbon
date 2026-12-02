@@ -49,12 +49,13 @@ import { Enumerable } from "~/components/Enumerable";
 import { EnumerableGroup } from "~/components/EnumerableGroup";
 import { useProcesses } from "~/components/Form/Process";
 import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
-  useCurrencyFormatter,
   usePermissions,
   useUrlParams,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import type { WorkCenter } from "~/modules/resources/types";
@@ -99,7 +100,7 @@ const WorkCentersTable = memo(
     const [selectedWorkCenter, setSelectedWorkCenter] =
       useState<WorkCenter | null>(null);
 
-    const formatter = useCurrencyFormatter();
+    const baseCurrency = useBaseCurrency();
     const processes = useProcesses();
 
     const onActivate = (data: WorkCenter) => {
@@ -244,7 +245,12 @@ const WorkCentersTable = memo(
           accessorKey: "laborRate",
           header: t`Labor Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.laborRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.laborRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -254,7 +260,12 @@ const WorkCentersTable = memo(
           accessorKey: "machineRate",
           header: t`Machine Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.machineRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.machineRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -264,7 +275,12 @@ const WorkCentersTable = memo(
           accessorKey: "overheadRate",
           header: t`Overhead Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.overheadRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.overheadRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -314,9 +330,9 @@ const WorkCentersTable = memo(
       locations,
       departments,
       people,
-      formatter,
       customColumns,
-      t
+      t,
+      baseCurrency
     ]);
 
     const renderContextMenu = useCallback<(row: WorkCenter) => JSX.Element>(

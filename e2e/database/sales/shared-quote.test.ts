@@ -13,8 +13,8 @@ let f: Company;
 let quoteId: string;
 let linkId: string;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
   quoteId = crypto.randomUUID();
   linkId = crypto.randomUUID();
 

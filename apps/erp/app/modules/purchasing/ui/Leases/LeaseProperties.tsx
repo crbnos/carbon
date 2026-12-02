@@ -298,7 +298,7 @@ const LeaseProperties = () => {
             <Trans>Payment</Trans>
           </span>
           <span>
-            <Money value={lease.paymentAmount} currencyCode={currencyCode} />
+            <Money value={lease.paymentAmount} currency={currencyCode} />
             {Number(lease.assetCount ?? 0) > 1 && (
               <span className="text-muted-foreground">
                 {" "}

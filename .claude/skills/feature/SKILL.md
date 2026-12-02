@@ -20,7 +20,7 @@ selects which phases to run, drives them in order, and keeps the run record.
 | 2 | Design + spec | `/spec-writing` | `.ai/specs/{date}-{slug}.md` | optional | 🛑 every Open Question resolved |
 | 3 | Plan | `/plan` | `.ai/plans/{date}-{slug}.md` | **always** | 🛑 plan approved |
 | 4 | Build | `/execute` | commits on the feature branch | **always** | all tasks verified + committed |
-| 5 | Browser verify | `/test` | pass/fail table + playbooks | optional | every user-facing flow passes |
+| 5 | Browser verify | `/test` | pass/fail table + the flows that need a browser test | optional | every user-facing flow passes |
 | 6 | Review | `/self-review` | Must fix / Risks / Suggestions | optional | Must-fix items resolved |
 
 `/plan` and `/execute` are non-negotiable — you cannot build without a plan, and

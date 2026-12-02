@@ -50,11 +50,12 @@ import { useFetcher, useSearchParams } from "react-router";
 import { ReadOnlyField, ReadOnlyFields } from "~/components";
 import Empty from "~/components/Empty";
 import Confirm from "~/components/Modals/Confirm/Confirm";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
-  useQuantityFormatter
+  useQuantityFormatter,
+  useBaseCurrency
 } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import type {
@@ -653,7 +654,7 @@ function MilestoneDrawer({
   onDelete: () => void;
 }) {
   const { t } = useLingui();
-  const formatMoney = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
   const { formatDate } = useDateFormatter();
   const isCompleted = milestone.group === "Completed";
@@ -718,10 +719,13 @@ function MilestoneDrawer({
                       "text-red-500"
                   )}
                 >
-                  {formatMoney.format(milestone.actualCost)} /{" "}
-                  {milestone.budget > 0
-                    ? formatMoney.format(milestone.budget)
-                    : "—"}
+                  <Money value={milestone.actualCost} currency={baseCurrency} />{" "}
+                  /{" "}
+                  {milestone.budget > 0 ? (
+                    <Money value={milestone.budget} currency={baseCurrency} />
+                  ) : (
+                    "—"
+                  )}
                 </span>
               </ReadOnlyField>
             </ReadOnlyFields>

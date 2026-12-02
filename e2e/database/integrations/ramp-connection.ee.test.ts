@@ -11,7 +11,7 @@ import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import { getRampIntegration } from "@carbon/ee/ramp.server";
 import { rampHealthcheck, rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, vi } from "vitest";
+import { afterAll, describe, vi } from "vitest";
 // Not in the package's exports.
 import { createCompany, type Company } from "@e2e/helpers/company";
 import { type Db } from "@e2e/helpers/database";
@@ -66,6 +66,7 @@ vi.stubGlobal(
     }
   }
 );
+afterAll(() => vi.unstubAllGlobals());
 
 async function twoCompanies(
   db: Db,

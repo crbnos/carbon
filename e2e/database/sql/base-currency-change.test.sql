@@ -8,7 +8,7 @@
 --   4. a change outside the ERP's change path, or by an API role, is refused
 --      even when nothing blocks it.
 -- Run from the repository root against an existing migrated local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
 --   -f e2e/database/sql/base-currency-change.test.sql
 -- All fixtures are confined to the rolled-back transaction.
 \set ON_ERROR_STOP on

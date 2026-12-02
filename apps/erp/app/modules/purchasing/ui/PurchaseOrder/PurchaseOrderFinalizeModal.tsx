@@ -16,7 +16,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
@@ -61,7 +61,7 @@ const PurchaseOrderFinalizeModal = ({
       }
     }}
   >
-    <ModalContent data-testid={getRegistryId("purchaseOrder.finalizeDialog")}>
+    <ModalContent data-testid={getTestId("dialog", "purchaseOrder.finalize")}>
       <PurchaseOrderFinalizeBody onClose={onClose} {...props} />
     </ModalContent>
   </Modal>
@@ -169,7 +169,7 @@ const PurchaseOrderFinalizeBody = ({
           <Trans>Cancel</Trans>
         </Button>
         <Button
-          data-testid={getRegistryId("submit")}
+          data-testid={getTestId("action", "submit")}
           type="submit"
           isDisabled={
             !!refusal || (notificationType === "Email" && contactMissingEmail)

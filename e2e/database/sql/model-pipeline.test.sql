@@ -5,7 +5,7 @@
 -- Run from the repository root against an existing local database that has at
 -- least one company with a user and the Vault secret `inngest_event_url`
 -- (`crbn up` sets it):
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/model-pipeline.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/model-pipeline.test.sql
 -- A sent event is a row in `net.http_request_queue`. pg_net reads that table
 -- only after a commit, and everything here is rolled back, so nothing is sent.
 \set ON_ERROR_STOP on

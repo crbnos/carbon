@@ -24,9 +24,9 @@ import {
 import { useFetcher, useNavigate } from "react-router";
 import { Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { path } from "~/utils/path";
 import { visibleFleetStatuses } from "../../accounting.models";
 import type { getFleetAssets } from "../../accounting.service";
@@ -55,10 +55,6 @@ const FleetAssetsTable = memo(
     const fetcher = useFetcher();
     const permissions = usePermissions();
     const { company } = useUser();
-    const currencyFormatter = useCurrencyFormatter({
-      currency: company.baseCurrencyCode
-    });
-
     const columns = useMemo<ColumnDef<FleetAssetRow>[]>(
       () => [
         {
@@ -126,8 +122,12 @@ const FleetAssetsTable = memo(
         {
           accessorKey: "netBookValue",
           header: t`Net Book Value`,
-          cell: ({ row }) =>
-            currencyFormatter.format(Number(row.original.netBookValue ?? 0)),
+          cell: ({ row }) => (
+            <Money
+              value={Number(row.original.netBookValue ?? 0)}
+              currency={company.baseCurrencyCode}
+            />
+          ),
           meta: {
             icon: <LuCircleDollarSign />
           }
@@ -148,7 +148,7 @@ const FleetAssetsTable = memo(
           }
         }
       ],
-      [currencyFormatter, t]
+      [t, company.baseCurrencyCode]
     );
 
     const renderContextMenu = useCallback(

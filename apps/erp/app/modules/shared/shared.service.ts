@@ -57,7 +57,10 @@ import {
   pageById,
   userActor
 } from "@carbon/database/access";
-import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
+import {
+  backdatedPostingDateRefusal,
+  isBeforeCutover
+} from "@carbon/database/accounting-cutover-dates";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import {
   type KyselyDatabase as DB,
@@ -251,6 +254,7 @@ import {
 import { getMethod } from "~/modules/production/production.service";
 import {
   purchaseOrderLineRemainingToInvoice,
+  readDefaultPurchaseOrderSupplierParties,
   SUPPLIER_CONTACT_EMAIL_REQUIRED
 } from "~/modules/purchasing/purchasing.models";
 import { getLocationsList } from "~/modules/resources/resources.service";
@@ -12688,6 +12692,23 @@ export async function createDocument(
           throw new Error(supplierPayments.error.message);
         if (supplierShipping.error)
           throw new Error(supplierShipping.error.message);
+        const supplierParties = await readDefaultPurchaseOrderSupplierParties(
+          {
+            suppliers: Promise.resolve(suppliers),
+            shippings: Promise.resolve(supplierShipping),
+            // `many` throws; the defaults are best-effort, so a throw reads as a failed read.
+            locations: many(
+              db,
+              "supplierLocation",
+              { supplierId: Array.from(supplierIds), companyId },
+              { columns: ["id", "supplierId"] }
+            ).then(
+              (result) => result,
+              (error: unknown) => ({ data: null, error })
+            )
+          },
+          { companyId, jobId }
+        );
 
         // A supplier with no configured currency means "the company's own
         // base currency" (rate 1 by definition) -- never a hardcoded USD,
@@ -12756,6 +12777,7 @@ export async function createDocument(
                 : purchaseOrdersBySupplierId[supplier];
 
             if (!purchaseOrderId) {
+              const party = supplierParties.get(supplier);
               const supplierInteraction = await trx
                 .insertInto("supplierInteraction")
                 .values({
@@ -12782,6 +12804,8 @@ export async function createDocument(
                   purchaseOrderId: nextSequence,
                   status: "Draft",
                   supplierId: supplier,
+                  supplierContactId: party?.supplierContactId ?? null,
+                  supplierLocationId: party?.supplierLocationId ?? null,
                   jobId: jobId,
                   jobReadableId: job.data?.jobId,
                   companyId: companyId,
@@ -16946,6 +16970,11 @@ export class FixedAssetWrites {
     this.patches.set(assetId, { ...this.patches.get(assetId), ...set });
   }
 
+  /** Does this posting change an asset? */
+  get staged(): boolean {
+    return this.patches.size > 0 || this.writes.length > 0;
+  }
+
   defer(write: Write): void {
     this.writes.push(write);
   }
@@ -17141,6 +17170,58 @@ export async function getAccountingPeriodForDate(
   date: string
 ) {
   return (await resolveAccountingPeriod(db, companyId, date, "historical")).id;
+}
+
+const BACKDATED_POSTING_DATE_MESSAGES = {
+  afterToday: "The posting date cannot be after today.",
+  accountingEnabled: "Accounting is enabled. A document posts on today's date."
+} as const;
+
+/**
+ * The past date a caller asked to post on, or null when the post takes
+ * today's: a company loads its open items on their own dates
+ * before its accounting cutover.
+ * `postingStatus` is the status the posting read before its transaction, so
+ * `assertPostingStatusUnchanged` inside it also refuses an enable in between.
+ */
+export function backdatedPostingDate(
+  ctx: ServiceContext,
+  args: {
+    requested: string | undefined;
+    today: string;
+    postingStatus: AutomaticJournalStatus;
+  }
+): string | null {
+  const { requested, today, postingStatus } = args;
+  if (!requested || requested === today) return null;
+  const refusal = backdatedPostingDateRefusal(
+    requested,
+    today,
+    postingStatus === "Posted"
+  );
+  if (refusal) {
+    throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES[refusal]);
+  }
+  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
+    throw new ForbiddenError(
+      "Posting on a past date needs Edit on Journal Entries."
+    );
+  }
+  return requested;
+}
+
+/**
+ * The date a void's rows take. Before the cutover it is the document's own
+ * date: the enable drops what is dated before the cutover and keeps the rest,
+ * so a void on a later date would be kept without the posting it reverses.
+ */
+export function voidPostingDate(args: {
+  documentPostingDate: string | null;
+  today: string;
+  postingStatus: AutomaticJournalStatus;
+}): string {
+  const { documentPostingDate, today, postingStatus } = args;
+  return (postingStatus === "Provisional" && documentPostingDate) || today;
 }
 
 /** Pass the same business day used by the caller's journal and ledger rows. */

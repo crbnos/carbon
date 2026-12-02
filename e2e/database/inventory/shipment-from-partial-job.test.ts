@@ -250,8 +250,8 @@ describe("shipment from a partly built job", () => {
     return { itemId, jobId, salesOrderId, salesOrderLineId, unitIds };
   }
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     projectId = `${f.prefix}-project`;
     await seed(f, async (trx) => {
       await trx

@@ -52,7 +52,7 @@ const shiftOf = (company: Company, id: string) =>
 
 /** What the scheduler was told changed. */
 const notices = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId }))
+  receivedEvents({ companyId: company.companyId })
     .filter(({ name }) => name === "carbon/schedule.inputs.changed")
     .map(({ data }) => [data.kind, data.entityId]);
 

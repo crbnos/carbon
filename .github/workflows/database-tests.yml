@@ -13,10 +13,15 @@ name: Database tests
 # e2e/vitest.config.ts). A manual run and the nightly run on main run the
 # whole suite.
 #
-# Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
-# nothing else. The schemas GoTrue, Storage and Realtime would build are loaded
-# from packages/dev/docker/service-schemas.sql, which Database types checks.
-# The nightly run boots those services and leaves their triggers on.
+# Only Postgres, PostgREST behind the gateway, and Redis run (`crbn e2e`): the
+# tests reach nothing else. The schemas GoTrue, Storage and Realtime would build
+# are loaded from packages/dev/docker/service-schemas.sql, which Service schemas
+# checks. The nightly run leaves on the triggers no test reads.
+#
+# The same database says whether the committed types and swagger schema match
+# the migrations, so `crbn up` does not have to regenerate them on every boot. The
+# Catalog and Lingui checks (check.yml) hold the workflow catalog and its labels
+# to the committed swagger schema.
 on:
   pull_request:
     branches: [main]
@@ -25,13 +30,17 @@ on:
       - "apps/mes/**"
       - "e2e/**"
       - "packages/**"
+      - "ci/checks/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
-      - ".npmrc"
       - "patches/**"
       - ".nvmrc"
       - "lingui.config.js"
+      - "scripts/generate-db-types.ts"
+      - "scripts/generate-swagger-docs.ts"
+      - "scripts/lib/generate-db-types.ts"
+      - "scripts/lib/swagger-schema.ts"
       - ".github/workflows/database-tests.yml"
       - "!**/*.md"
   workflow_dispatch:
@@ -54,11 +63,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      CARBON_DEV_YES: "1"
-      # The stack's name; otherwise taken from the checkout directory.
-      CARBON_WORKTREE: ci-db
-      # localhost URLs: portless asks for sudo to bind its proxy.
-      CARBON_PORTLESS: "0"
+      # What the migrations and the generators below write.
+      GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
       CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
     steps:
@@ -71,35 +77,35 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # In the background while the workspace installs: pulling and booting them
-      # was over half of building the database. crbn waits for what has not
-      # arrived, and pulls again what failed here.
+      # While the workspace installs. crbn waits for what has not arrived, and
+      # pulls again what failed here.
       - name: Pull the database's images
-        working-directory: packages/dev/docker
-        env:
-          # Only `extra_hosts` reads these, and compose wants them non-empty.
-          DOMAIN: localhost
-          INNGEST_TLS_HOST: localhost
-        run: |
-          nohup docker compose -f docker-compose.shared.yml pull postgres redis > /dev/null 2>&1 &
-          nohup docker compose -f docker-compose.dev.yml pull postgrest api-gw > /dev/null 2>&1 &
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      # Restore only: Dependency cache (dependency-cache.yml) saves it on
-      # main.
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            docs/node_modules
-            packages/*/node_modules
-          key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            node-modules-
+        background: true
+        continue-on-error: true
+        run: docker compose -f packages/dev/docker/docker-compose.e2e.yml pull --quiet
+      - parallel:
+          - uses: pnpm/action-setup@v6
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
       - run: pnpm install --frozen-lockfile
+
+      # A deploy applies a migration dated before main's newest after it, and a
+      # new database before it, so the two can differ.
+      - name: Migrations come after main's
+        if: github.event_name == 'pull_request'
+        run: pnpm --silent --filter @carbon/checks migration-order HEAD^1
+
+      # A pull request that changes no migration, and nothing that writes or
+      # reads the files, cannot change them.
+      - name: Choose whether the generated files are checked
+        run: |
+          if [ -z "$CHANGED" ] || ! git diff --quiet HEAD^1 -- \
+            packages/database/supabase/migrations packages/dev pnpm-lock.yaml \
+            $GENERATED scripts/generate-db-types.ts scripts/generate-swagger-docs.ts \
+            scripts/lib .github/workflows/database-tests.yml
+          then echo "CHECK_GENERATED=1" >> "$GITHUB_ENV"; fi
 
       # A change that affects no test file does not build the database. The list
       # goes to a file, not a pipe, so a vitest that fails fails the step.
@@ -111,11 +117,24 @@ jobs:
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
       # An empty database with every migration, PostgREST on it, and the triggers
-      # no test reads turned off. The nightly run also boots GoTrue, Storage and
-      # Realtime and leaves their triggers on. Hands SUPABASE_DB_URL to the tests.
+      # no test reads turned off, but for the nightly run. Hands SUPABASE_DB_URL
+      # to the next steps.
       - name: Build the test database
-        if: env.TEST_FILES != '0'
-        run: packages/dev/bin/crbn migrate --for-tests ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
+        if: env.TEST_FILES != '0' || env.CHECK_GENERATED
+        run: packages/dev/bin/crbn e2e ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
+
+      # Before the tests, which add tables of their own to the schema.
+      - name: Committed types and swagger match the migrations
+        if: env.CHECK_GENERATED
+        run: |
+          pnpm run generate:types
+          pnpm run generate:swagger
+          if ! git diff --quiet -- $GENERATED || [ -n "$(git ls-files --others -- $GENERATED)" ]; then
+            git --no-pager diff --stat -- $GENERATED
+            git --no-pager diff -- $GENERATED | head -200
+            echo "::error::The committed database types or swagger schema do not match the migrations. Against a migrated database with the stack up (crbn up), run pnpm generate:types, pnpm generate:swagger, pnpm generate:workflow-catalog, then pnpm run lingui:extract && pnpm run lingui:clean, and commit what changed." >&2
+            exit 1
+          fi
 
       - name: Database tests
         if: env.TEST_FILES != '0'

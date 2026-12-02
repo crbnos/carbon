@@ -14,7 +14,7 @@ import {
   postSuppliesInvoice
 } from "@e2e/helpers/documents";
 import { createReimbursement } from "@e2e/helpers/reimbursement";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import {
@@ -30,7 +30,7 @@ import {
   sendPostedSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 /** The operation's context, as the system on behalf of the test user. */
 function contextOf(f: Pick<Company, "db" | "companyId" | "groupId">) {
