@@ -1161,6 +1161,7 @@ DECLARE
   v_ledger_id TEXT;
   v_layer_cost NUMERIC;
   v_layer_cost_left NUMERIC;
+  v_job_status "jobStatus";
 BEGIN
   PERFORM assert_company_access(p_company_id);
 
@@ -1172,10 +1173,10 @@ BEGIN
   -- receipt delta.
   SELECT "itemId", "quantityReceivedToInventory", "jobId", "locationId", "salesOrderLineId", "companyId",
          "fixedAssetClassId", "fixedAssetId", "consumeToProject", "projectId", "projectElementId",
-         "receiveToProjectStock", "planningGroupId"
+         "receiveToProjectStock", "planningGroupId", status
   INTO STRICT v_item_id, v_prior_quantity_received, v_job_id_readable, v_job_location_id, v_sales_order_line_id, v_job_company_id,
               v_job_asset_class_id, v_job_asset_id, v_consume_to_project, v_project_id, v_project_element_id,
-              v_receive_to_project_stock, v_planning_group_id
+              v_receive_to_project_stock, v_planning_group_id, v_job_status
   FROM "job"
   WHERE id = p_job_id
   FOR UPDATE;
@@ -1196,6 +1197,12 @@ BEGIN
   -- company's ledger/journal.
   IF p_company_id IS NULL OR v_job_company_id IS DISTINCT FROM p_company_id THEN
     RAISE EXCEPTION 'Job % does not belong to company %', p_job_id, COALESCE(p_company_id, '<null>');
+  END IF;
+
+  -- A Closed job's WIP is written off and a Cancelled job's picks are
+  -- returned: receiving into either would bring units in at no cost.
+  IF v_job_status IN ('Closed', 'Cancelled') THEN
+    RAISE EXCEPTION 'Job % is %, so it cannot be completed', v_job_id_readable, v_job_status;
   END IF;
 
   -- A caller that names no location receives into the job's own location. A

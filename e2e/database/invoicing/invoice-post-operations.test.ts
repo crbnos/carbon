@@ -8,6 +8,11 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
 import { type Company, seed, USER } from "@e2e/helpers/company";
+import {
+  payInvoice,
+  postServiceInvoice,
+  postSuppliesInvoice
+} from "@e2e/helpers/documents";
 import { createReimbursement } from "@e2e/helpers/reimbursement";
 import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
@@ -15,9 +20,15 @@ import { postReimbursementTransaction } from "~/modules/accounting/accounting.se
 import {
   payReimbursement,
   postPurchaseInvoice,
-  postSalesInvoice
+  postSalesInvoice,
+  voidPurchaseInvoice,
+  voidSalesInvoice
 } from "~/modules/invoicing/invoicing.server";
-import { sendPostedSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import {
+  PURCHASE_INVOICE_SETTLED_VOID_ERROR,
+  SALES_INVOICE_SETTLED_VOID_ERROR,
+  sendPostedSalesInvoice
+} from "~/modules/invoicing/invoicing.service";
 
 const client = getTestServiceRoleClient();
 
@@ -344,4 +355,66 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
   expect(
     applied.map((row) => [row.targetReimbursementId, Number(row.sourceAmount)])
   ).toEqual([[reimbursement.reimbursementId, 620]]);
+});
+
+test("the sales void operation refuses a settled invoice before the posting runs", async ({
+  company
+}) => {
+  const invoiceId = await postServiceInvoice(company);
+  await payInvoice(company, invoiceId);
+
+  const result = await voidSalesInvoice(contextOf(company), { invoiceId });
+
+  expect(result.error?.category).toBe("rule");
+  expect(result.error?.message).toBe(SALES_INVOICE_SETTLED_VOID_ERROR);
+  expect((await salesInvoiceRow(company, invoiceId)).status).not.toBe("Voided");
+});
+
+test("the purchase void operation refuses a settled invoice before the posting runs", async ({
+  company
+}) => {
+  const invoiceId = await postSuppliesInvoice(company);
+  // A posted disbursement that only writes the invoice off.
+  const paymentId = `${company.prefix}-disbursement`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("payment")
+      .values({
+        id: paymentId,
+        paymentId: "PAY-2",
+        paymentType: "Disbursement",
+        supplierId: company.supplierId,
+        paymentDate: company.today,
+        postingDate: company.today,
+        currencyCode: "USD",
+        totalAmount: 0,
+        exchangeRate: 1,
+        bankAccount: company.account("bank"),
+        status: "Posted",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("invoiceSettlement")
+      .values({
+        paymentId,
+        targetPurchaseInvoiceId: invoiceId,
+        sourceAmount: 0,
+        appliedAmount: 0,
+        writeOffAmount: 60,
+        sourceExchangeRate: 1,
+        targetExchangeRate: 1,
+        appliedDate: company.today,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+
+  const result = await voidPurchaseInvoice(contextOf(company), { invoiceId });
+
+  expect(result.error?.category).toBe("rule");
+  expect(result.error?.message).toBe(PURCHASE_INVOICE_SETTLED_VOID_ERROR);
+  expect(await purchaseInvoiceStatus(company, invoiceId)).not.toBe("Voided");
 });
