@@ -1108,9 +1108,12 @@ function IssueMaterialBody({
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
         ...(unitNumber !== undefined ? { unitNumber } : {})
       };
+      // The route resolves the unit on this operation, so every unit issue
+      // names the operation, a material line's too.
       const payload = material?.id
         ? {
             materialId: material.id,
+            jobOperationId: operationId,
             parentTrackedEntityId: parentId,
             children: issueSerialNumbers.map((sn) => ({
               trackedEntityId: sn.id,
@@ -1206,6 +1209,7 @@ function IssueMaterialBody({
         : material?.id
           ? {
               materialId: material.id,
+              jobOperationId: operationId,
               parentTrackedEntityId: parentId,
               children: issueBatchNumbers.map((bn) => ({
                 trackedEntityId: bn.id,

@@ -18247,6 +18247,15 @@ msgstr "MACRS资产类别"
 msgid "Made"
 msgstr "已生产"
 
+msgid "Made parts are left off picking lists"
+msgstr ""
+
+msgid "Made parts are picked from stock"
+msgstr ""
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr ""
+
 msgid "Magic link"
 msgstr "魔法链接"
 
@@ -23395,6 +23404,9 @@ msgstr "从库中选择现有规则或创建新规则以开始对此项目强制
 
 msgid "Pick List"
 msgstr "拣货单"
+
+msgid "Pick made parts on release"
+msgstr ""
 
 msgid "Pick one of its fields"
 msgstr "选择其中一个字段"
@@ -30216,6 +30228,9 @@ msgstr "风格默认"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "看板输出在看板表中显示的样式"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr ""
 
 msgid "Sub-assembly"
 msgstr "子组件"

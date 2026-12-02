@@ -18247,6 +18247,15 @@ msgstr "MACRS Property Class"
 msgid "Made"
 msgstr "Made"
 
+msgid "Made parts are left off picking lists"
+msgstr "Made parts are left off picking lists"
+
+msgid "Made parts are picked from stock"
+msgstr "Made parts are picked from stock"
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+
 msgid "Magic link"
 msgstr "Magic link"
 
@@ -23395,6 +23404,9 @@ msgstr "Pick an existing rule from the library or create a new one to start enfo
 
 msgid "Pick List"
 msgstr "Pick List"
+
+msgid "Pick made parts on release"
+msgstr "Pick made parts on release"
 
 msgid "Pick one of its fields"
 msgstr "Pick one of its fields"
@@ -30216,6 +30228,9 @@ msgstr "Style default"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "Style of kanban output to show in the Kanban table"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
 
 msgid "Sub-assembly"
 msgstr "Sub-assembly"
