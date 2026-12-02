@@ -34,13 +34,7 @@ export interface ResultsTableOptions {
   sourceUrl?: (file: string, line: number) => string;
 }
 
-const ICONS: Record<string, string> = {
-  passed: "🟢",
-  failed: "🔴",
-  flaky: "🟡",
-  interrupted: "⚪",
-  skipped: "⚪"
-};
+const ICONS: Record<string, string> = { failed: "🔴", flaky: "🟡" };
 
 /** `1m 05s`, `42s`. */
 function duration(ms: number) {
@@ -96,10 +90,12 @@ export function renderResultsTable(
 ) {
   const { run } = report;
   const ran = run.results.filter((result) => result.status !== "skipped");
-  const failed = ran.filter((result) => result.status === "failed");
   const flaky = ran.filter((result) => result.status === "flaky");
-  const rest = ran.filter(
-    (result) => !failed.includes(result) && !flaky.includes(result)
+  const rest = ran.filter((result) => result.status === "passed");
+  // Whatever did not pass has failed: a test that timed out or was cut short
+  // has its own status, and a run with one is not green.
+  const failed = ran.filter(
+    (result) => !rest.includes(result) && !flaky.includes(result)
   );
 
   const counts = [
@@ -115,22 +111,20 @@ export function renderResultsTable(
     lines.push("", "| | Test | Why | Time |", "|:-:|---|---|--:|");
     for (const result of [...failed, ...flaky]) {
       lines.push(
-        `| ${ICONS[result.status]} | ${nameOf(result)} | ${causeOf(result, options)} | ${duration(timeOf(result))} |`
+        `| ${ICONS[result.status] ?? "🔴"} | ${nameOf(result)} | ${causeOf(result, options) || cell(result.status)} | ${duration(timeOf(result))} |`
       );
     }
   }
   if (rest.length > 0) {
     lines.push(
       "",
-      `<details><summary>${rest.every((result) => result.status === "passed") ? `${rest.length} passed` : `${rest.length} more`}</summary>`,
+      `<details><summary>${rest.length} passed</summary>`,
       "",
       "| | Test | Time |",
       "|:-:|---|--:|"
     );
     for (const result of rest) {
-      lines.push(
-        `| ${ICONS[result.status] ?? "⚪"} | ${nameOf(result)} | ${duration(timeOf(result))} |`
-      );
+      lines.push(`| 🟢 | ${nameOf(result)} | ${duration(timeOf(result))} |`);
     }
     lines.push("", "</details>");
   }

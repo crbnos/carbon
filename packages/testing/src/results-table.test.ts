@@ -71,6 +71,15 @@ describe("renderResultsTable", () => {
   });
 });
 
+describe("a test that timed out", () => {
+  it("makes the run red, in the rows of what failed", () => {
+    const timedOut: TableResult = { ...passed, status: "timed-out" };
+    const table = renderResultsTable(report([passed, timedOut]));
+    expect(table).toContain("### 🔴 Browser tests: 1 failed, 1 passed");
+    expect(table).toContain("| timed-out | 20s |");
+  });
+});
+
 describe("mergeReports", () => {
   it("is every shard's results, with the time of the slowest", () => {
     const slow = report([failed]);
