@@ -20,7 +20,7 @@ import {
   stampCutover,
   USER
 } from "@e2e/helpers/company";
-import { withRefusedWrites } from "@e2e/helpers/database";
+import { withRefusedWrites, type Connect } from "@e2e/helpers/database";
 import { receivedEvents } from "@e2e/helpers/inngest-receiver";
 import { expect, test } from "@e2e/helpers/test";
 import {
@@ -723,10 +723,12 @@ test("no PDF is filed for a Draft, or for another company's invoice", async ({
 const email = (
   t: TwoCompanies,
   { client } = jobClient(),
-  f: Company = t.company
+  f: Company = t.company,
+  db = f.db
 ) =>
   emailPostedInvoice({
     client,
+    db,
     companyId: t.company.companyId,
     invoiceId: invoiceId(f)
   });
@@ -812,6 +814,30 @@ async function expectSendError(
   expect(await invoiceOf(t.company)).toMatchObject({ ...NOT_SENT, sendError });
 }
 
+// Each sender holds the send lock on a connection of its own, as the daily
+// job, invoice-automate and a person's Send do.
+test("emails the invoice once when two sends run at once", async ({
+  companies,
+  company: f,
+  connect
+}) => {
+  await posted(f);
+  await receivables(f, "ar@acme.com");
+  const sentTo = "ap@buyer.com, ops@acme.com, ar@acme.com";
+  const [one, two] = await Promise.all([connect(), connect()]);
+
+  const results = await Promise.all([
+    email(companies, jobClient(), f, one),
+    email(companies, jobClient(), f, two)
+  ]);
+
+  expect(smtp.received).toHaveLength(1);
+  expect(results).toEqual(
+    expect.arrayContaining([{ emailed: true, sentTo }, { emailed: false }])
+  );
+  expect(await invoiceOf(f)).toMatchObject({ sentTo, sendError: null });
+});
+
 test("an invoice contact with no email is said on the invoice", async ({
   companies,
   company
@@ -847,13 +873,15 @@ test("mail the server refuses is said on the invoice", async ({
 });
 
 // Without `sentAt` it reads as unsent, and a Send would email it again.
-test("an email whose sent stamp failed is an error, not a clean send", async ({
+test("an email whose sent stamp failed is a send error in Needs Review, not a clean send", async ({
   companies,
   company
 }) => {
   await posted(company);
   const result = await email(companies, jobClient({ refuseStamp: true }));
   expect(smtp.received).toHaveLength(1);
+  // Not a clean send: the invoice shows "Not sent" with why, and a person
+  // decides whether to Send it again.
   await expectSendError(
     companies,
     result,
@@ -865,13 +893,17 @@ test("an email whose sent stamp failed is an error, not a clean send", async ({
 // Stripe
 // ---------------------------------------------------------------------------
 
-const viaStripe = (t: TwoCompanies, f: Company = t.company) =>
+const viaStripe = (t: TwoCompanies, f: Company = t.company, db = f.db) =>
   sendPostedInvoiceViaStripe({
     client: jobClient().client,
-    db: f.db,
+    db,
     companyId: t.company.companyId,
     invoiceId: invoiceId(f)
   });
+
+/** A job's pool: the send lock holds one connection while the Stripe invoice
+ *  link is written on another. */
+const jobPool = (connect: Connect) => connect({ maxConnections: 2 });
 
 /** `f`'s connected account. */
 const connectStripe = (
@@ -921,14 +953,16 @@ const sentInvoices = () =>
 test("a posted invoice goes through our Stripe account to its customer, and is stamped sent", async ({
   companies,
   company: f,
+  connect,
   otherCompany
 }) => {
   await posted(f);
   await connectStripe(f);
   await connectStripe(otherCompany);
   await linkStripe(f, "customer", f.customerId, "cus_ours");
+  const db = await jobPool(connect);
 
-  expect(await viaStripe(companies)).toEqual({
+  expect(await viaStripe(companies, f, db)).toEqual({
     emailed: true,
     sentTo: "Stripe"
   });
@@ -949,8 +983,40 @@ test("a posted invoice goes through our Stripe account to its customer, and is s
   expect(await stripeLinksOf(f)).toEqual([{ externalId: "in_1" }]);
 
   // Never twice.
-  expect(await viaStripe(companies)).toEqual({ emailed: false });
+  expect(await viaStripe(companies, f, db)).toEqual({ emailed: false });
   expect(sentInvoices()).toHaveLength(1);
+});
+
+test("sends through Stripe once when two sends run at once", async ({
+  companies,
+  company: f,
+  connect
+}) => {
+  await posted(f);
+  await connectStripe(f);
+  await linkStripe(f, "customer", f.customerId, "cus_ours");
+  const [one, two] = await Promise.all([jobPool(connect), jobPool(connect)]);
+
+  const results = await Promise.all([
+    viaStripe(companies, f, one),
+    viaStripe(companies, f, two)
+  ]);
+
+  expect(
+    stripeApi.requests.filter(({ path }) => path === "POST /v1/invoices")
+  ).toHaveLength(1);
+  expect(sentInvoices()).toHaveLength(1);
+  expect(results).toEqual(
+    expect.arrayContaining([
+      { emailed: true, sentTo: "Stripe" },
+      { emailed: false }
+    ])
+  );
+  expect(await invoiceOf(f)).toMatchObject({
+    sentTo: "Stripe",
+    sendError: null
+  });
+  expect(await stripeLinksOf(f)).toEqual([{ externalId: "in_1" }]);
 });
 
 // The first send's stamp was lost: a second would bill the customer twice.

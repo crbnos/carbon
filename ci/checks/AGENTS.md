@@ -56,7 +56,7 @@ fails on any violation the committed baseline does not list.
   `src/conformance/authz/journal-reads.json` (file → function → `reason`,
   `knownGap`), because every new reader of journal records adds an entry there
   and reviewers read the reasons as data. A function that also writes journal
-  records (a posting) needs no entry. It fails an entry whose function no
+  records (a posting), or locks them `FOR UPDATE` to write them, needs no entry. It fails an entry whose function no
   longer reads journal records, or that writes them.
 - **Keep a check self-contained.** The gate runs the checks on worker threads,
   each taking the next check when it finishes one, so two checks may run in

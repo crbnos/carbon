@@ -212,7 +212,8 @@ Journal Entries. The `journal-reads-reviewed` check (`@carbon/checks`) fails eve
 `ci/checks/src/conformance/authz/journal-reads.json`: gate it on Journal Entries, or add the
 entry with the reason (`knownGap: true` when it does expose records, such as the period close
 checklist, which lists Draft journal numbers to Accounting Periods View). A function that also
-writes journal records (a posting or a void) needs no entry: its reads serve the write. The
+writes journal records (a posting or a void), or locks them (`forUpdate` / `forNoKeyUpdate`) to
+write them, needs no entry: its reads serve the write. The
 check keys on the function that holds the read, so an entry's reason names the gate of each
 caller.
 

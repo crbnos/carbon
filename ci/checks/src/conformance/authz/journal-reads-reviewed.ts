@@ -14,7 +14,7 @@ import { lineOf } from "../../sources/text";
 // Journal RLS stays module-wide on purpose (reports and close checks read it under other pages), so a
 // journal read under another page's gate shows records to a person with None on Journal Entries. Each
 // such reader needs a reviewed entry in `journal-reads.json`; a function that also writes journal
-// records (a posting or a void) needs none.
+// records (a posting or a void), or locks them to write them, needs none.
 export const journalReadsReviewed = defineCheck({
   id: "journal-reads-reviewed",
   description:
@@ -80,6 +80,7 @@ export const journalReadsReviewed = defineCheck({
       "mergeInto"
     ]);
     const SUPABASE_WRITES = new Set(["insert", "update", "upsert", "delete"]);
+    const KYSELY_LOCKS = new Set(["forUpdate", "forNoKeyUpdate"]);
     // An embed: `journalLine(`, `journal!inner(`, `journal:journalId(`.
     const EMBED = /(?:^|[\s,(])(?:(\w+):)?(\w+)(?:!\w+)?\s*\(/g;
     const JOURNAL_FK = /^(?:journal|\w+Journal)(?:Line)?Id$/;
@@ -311,6 +312,15 @@ export const journalReadsReviewed = defineCheck({
             const table = tableOf(node.arguments[0]);
             if (!table || !TABLES.has(table)) return;
             if (KYSELY_WRITES.has(chainRoot(node) ?? "")) return;
+            if (
+              name === "selectFrom" &&
+              chainAbove(node, ancestors).some(({ name }) =>
+                KYSELY_LOCKS.has(name)
+              )
+            ) {
+              writers.add(functionName(ancestors, node));
+              return;
+            }
             const chain = name === "from" ? chainAbove(node, ancestors) : [];
             if (chain.some(({ name }) => SUPABASE_WRITES.has(name)))
               writers.add(functionName(ancestors, node));

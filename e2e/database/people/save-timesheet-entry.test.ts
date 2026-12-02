@@ -897,3 +897,159 @@ test("The job is part of a cell's key", async ({ db }) => {
   expect(Number((await f.entry(shop.data!.entryId!)).hours)).toEqual(2);
   expect(Number((await f.entry(plain.data!.entryId!)).hours)).toEqual(3);
 });
+
+/** Waits until `count` connections are queued behind `blockerPid`, directly or
+ *  behind another waiter. */
+async function waitForBlockedConnections(
+  db: Db,
+  blockerPid: number,
+  count: number
+) {
+  const deadline = performance.now() + 15_000;
+  while (performance.now() < deadline) {
+    const { rows } = await sql<{ blocked: number }>`
+      WITH RECURSIVE waiting AS (
+        SELECT ${blockerPid}::int AS pid
+        UNION
+        SELECT a.pid FROM pg_stat_activity a, waiting w
+        WHERE w.pid = ANY(pg_blocking_pids(a.pid))
+      )
+      SELECT count(*)::int - 1 AS blocked FROM waiting
+    `.execute(db);
+    if ((rows[0]?.blocked ?? 0) >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`Expected ${count} connections to wait for the held lock`);
+}
+
+/** Holds the project `FOR UPDATE` on `blocker` until `release` is called, so
+ *  each save's insert waits on its foreign key. */
+async function holdProject(blocker: Db, projectId: string) {
+  const {
+    rows: [blockerPid]
+  } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(
+    blocker
+  );
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held!: () => void;
+  const isHeld = new Promise<void>((resolve) => {
+    held = resolve;
+  });
+  const holding = blocker.transaction().execute(async (trx) => {
+    await trx
+      .selectFrom("project")
+      .select("id")
+      .where("id", "=", projectId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    held();
+    await released;
+  });
+  await isHeld;
+  return { blockerPid: blockerPid!.pid, release, holding };
+}
+
+test("two saves of one empty cell at once write one entry", async ({
+  db,
+  connect
+}) => {
+  const f = await createTimesheet(db, "Standard");
+  const [blocker, first, second] = await Promise.all([
+    connect(),
+    connect(),
+    connect()
+  ]);
+  // Holding the project makes each save's insert wait on its foreign key,
+  // so both have looked for the cell before either writes it.
+  const hold = await holdProject(blocker, f.projectId);
+  try {
+    const saves = [first, second].map((db) =>
+      invokePosting(
+        handlesOf({ ...f.ctx, db }),
+        "save-timesheet-entry",
+        { ...f.cell, entryDate: day(-5), hours: 6 },
+        saveTimesheetEntry
+      )
+    );
+    await waitForBlockedConnections(f.db, hold.blockerPid, 2);
+    hold.release();
+    await hold.holding;
+    const results = await Promise.all(saves);
+
+    expect(results.map((result) => result.error)).toEqual([null, null]);
+    const entries = await f.db
+      .selectFrom("timesheetEntry")
+      .select("hours")
+      .where("companyId", "=", f.companyId)
+      .where("employeeId", "=", f.cell.employeeId)
+      .where("entryDate", "=", day(-5))
+      .execute();
+    expect(entries.map((entry) => Number(entry.hours))).toEqual([6]);
+  } finally {
+    hold.release();
+    await hold.holding.catch(() => {});
+  }
+});
+
+test("saves of two cells on one day do not wait on each other", async ({
+  db,
+  connect
+}) => {
+  const f = await createTimesheet(db, "Standard");
+  const [blocker, first, second] = await Promise.all([
+    connect(),
+    connect(),
+    connect()
+  ]);
+  const hold = await holdProject(blocker, f.projectId);
+  try {
+    // The two cells differ only by research role. Each save reaches its
+    // insert and waits on the held project, not on the other save's lock.
+    const saves = (
+      [
+        [first, "Direct Research"],
+        [second, "Direct Support"]
+      ] as const
+    ).map(([db, rdActivityRole]) =>
+      invokePosting(
+        handlesOf({ ...f.ctx, db }),
+        "save-timesheet-entry",
+        { ...f.cell, entryDate: day(-5), hours: 6, rdActivityRole },
+        saveTimesheetEntry
+      )
+    );
+    const deadline = performance.now() + 15_000;
+    let direct = 0;
+    while (direct < 2 && performance.now() < deadline) {
+      const { rows } = await sql<{ blocked: number }>`
+        SELECT count(*)::int AS blocked FROM pg_stat_activity
+        WHERE ${hold.blockerPid}::int = ANY(pg_blocking_pids(pid))
+      `.execute(f.db);
+      direct = rows[0]?.blocked ?? 0;
+      if (direct < 2) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(direct).toBe(2);
+    hold.release();
+    await hold.holding;
+    const results = await Promise.all(saves);
+
+    expect(results.map((result) => result.error)).toEqual([null, null]);
+    const entries = await f.db
+      .selectFrom("timesheetEntry")
+      .select("rdActivityRole")
+      .where("companyId", "=", f.companyId)
+      .where("employeeId", "=", f.cell.employeeId)
+      .where("entryDate", "=", day(-5))
+      .execute();
+    expect(entries.map((entry) => entry.rdActivityRole).sort()).toEqual([
+      "Direct Research",
+      "Direct Support"
+    ]);
+  } finally {
+    hold.release();
+    await hold.holding.catch(() => {});
+  }
+});

@@ -356,6 +356,9 @@ export const postPickingInput = z.discriminatedUnion("type", [
   })
 ]);
 
+/** Optional posting date for an invoice or memo loaded before accounting setup. */
+export const backdatedPostingDateInput = z.iso.date().optional();
+
 export const postInventoryAdjustmentInput = z
   .object({
     adjustmentType: z.enum([

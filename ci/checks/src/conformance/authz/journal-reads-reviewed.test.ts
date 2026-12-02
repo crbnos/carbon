@@ -151,6 +151,15 @@ describe("journal-reads-reviewed", () => {
     ).toMatchObject([{ file: LIST, snippet: `${SERVICE}: voidDocument` }]);
   });
 
+  // A lock is taken to write the rows (a reversal, a void); it shows them to no one.
+  it.each(["forUpdate", "forNoKeyUpdate"])(
+    "needs no entry for a read that locks journals with %s",
+    (lock) => {
+      const locker = `async function lockJournals(trx, ids) {\n  return trx.selectFrom("journal").select(["id", "status"]).where("id", "in", ids).${lock}().execute();\n}\n`;
+      expect(find(locker)).toEqual([]);
+    }
+  );
+
   it("keeps a reader whose sibling function writes journals", () => {
     const file = `export async function reader(db) {\n  return db.selectFrom("journal").selectAll().execute();\n}\nexport async function writer(db) {\n  return db.insertInto("journal").values({}).execute();\n}\n`;
     expect(find(file).map((v) => v.snippet)).toEqual([
