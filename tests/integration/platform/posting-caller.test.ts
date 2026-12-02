@@ -9,10 +9,10 @@ import type { Database } from "@carbon/database";
 import { type PageGate, pageById } from "@carbon/database/access";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { insertCompany } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
 import {

@@ -5,14 +5,14 @@
 // Staging a Ramp bill payment, and the card transactions a card-paid bill
 // claims.
 
-import { USER } from "@tests/helpers/company";
-import { type Db } from "@tests/helpers/database";
-import { createRampCompany } from "@tests/helpers/ramp";
-import { expect, test } from "@tests/helpers/test";
 import {
   CARD_BILL_PAYMENT_ENTITY,
   stageRampPaymentDraft
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment";
+import { USER } from "@tests/helpers/company";
+import { type Db } from "@tests/helpers/database";
+import { createRampCompany } from "@tests/helpers/ramp";
+import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 
 async function createPayable(db: Db) {

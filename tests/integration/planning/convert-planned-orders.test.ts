@@ -10,7 +10,12 @@
 // Which planned order a document takes is `matchPlannedOrdersToDocuments`,
 // tested in production.service.test.ts; these cases pin the reads and writes.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import {
   type PlanningWeek,
   seedJob,

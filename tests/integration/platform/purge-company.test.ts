@@ -5,14 +5,6 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { chunkArray } from "@carbon/utils/arrays";
 import {
-  createCompany,
-  type Company,
-  stampCutover
-} from "@tests/helpers/company";
-import { type Db } from "@tests/helpers/database";
-import { receiveFromPurchaseOrder } from "@tests/helpers/documents";
-import { expect, test } from "@tests/helpers/test";
-import {
   dropCompanyTables,
   dropOrphanCompanyTables,
   purgeCompany
@@ -21,6 +13,14 @@ import {
   canSetReplicationRole,
   getCompanyTableCatalog
 } from "@packages/jobs/src/inngest/functions/tasks/company-backup";
+import {
+  createCompany,
+  type Company,
+  stampCutover
+} from "@tests/helpers/company";
+import { type Db } from "@tests/helpers/database";
+import { receiveFromPurchaseOrder } from "@tests/helpers/documents";
+import { expect, test } from "@tests/helpers/test";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
 

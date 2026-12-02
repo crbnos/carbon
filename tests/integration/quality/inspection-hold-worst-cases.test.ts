@@ -10,7 +10,12 @@ import {
   upsertInspectionSample
 } from "@carbon/database/quality";
 import { idsWithLiveStockHistory } from "@carbon/database/receipt-serials";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";

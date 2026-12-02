@@ -5,10 +5,10 @@
 // Sales orders use up the forecast that foresaw them, so a run plans for each
 // customer once. How far an order reaches for forecast is the company's window.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
-import { expect, test } from "@tests/helpers/test";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
+import { type Company, seed, USER } from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
 
 type Client = Parameters<typeof runMrp>[0];
 

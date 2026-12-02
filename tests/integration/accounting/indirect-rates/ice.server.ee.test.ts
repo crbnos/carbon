@@ -7,8 +7,8 @@
 // Every ICE schedule against the local database: each reader runs its SQL,
 // and Schedules A, B, G and H read the seeded values back.
 
-import { createBillingCompany } from "@tests/helpers/project-billing";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createBillingCompany } from "@tests/helpers/project-billing";
 
 import { ICE_SCHEDULES } from "@carbon/ee/indirect-rates";
 import { buildIceSchedule } from "@carbon/ee/indirect-rates.server";

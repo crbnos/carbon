@@ -6,10 +6,10 @@
 // billing periods, or changes nothing. A rental that is really a sale also
 // takes the unit off the register. Cancelling frees the units again.
 
+import { endOfMonth, parseDate } from "@internationalized/date";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { endOfMonth, parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import {
   activateRentalAgreement,

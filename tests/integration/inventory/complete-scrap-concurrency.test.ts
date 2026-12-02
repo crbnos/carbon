@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { insertProductionQuantityIfCurrent } from "@mes/services/production-quantity.server";
 import {
   createJob,
   seed,
@@ -14,7 +15,6 @@ import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { holdUnits, serialJob } from "@tests/helpers/job-unit-hold";
 import { expect, test } from "@tests/helpers/test";
-import { insertProductionQuantityIfCurrent } from "@mes/services/production-quantity.server";
 import { sql, type Transaction } from "kysely";
 import { vi } from "vitest";
 import { issueMaterial } from "~/modules/inventory/inventory.service";

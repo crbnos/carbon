@@ -4,9 +4,9 @@
 
 import { randomUUID } from "node:crypto";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { loadBuildable } from "@packages/planning/src/promising/buildable";
 import { locationOf } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { loadBuildable } from "@packages/planning/src/promising/buildable";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
 

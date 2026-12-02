@@ -11,9 +11,6 @@ import {
   resolveSyncConfig
 } from "@carbon/ee/accounting";
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
-import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
-import { expect, test } from "@tests/helpers/test";
 import {
   drainSyncOperations,
   loadChargePolicyInputs,
@@ -21,6 +18,9 @@ import {
   resolveMemoJournalParty,
   resolvePaymentJournalFamily
 } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
+import { type TwoCompanies } from "@tests/helpers/callers";
+import { type Company, seed, USER } from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 
 const put = <T extends keyof KyselyDatabase & string>(

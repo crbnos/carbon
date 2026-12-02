@@ -11,7 +11,12 @@ import {
   createServiceContext,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { pageClaims } from "@tests/helpers/page-claims";
 import {

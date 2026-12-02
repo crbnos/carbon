@@ -9,10 +9,10 @@
 // invoiced before the cutover that a later schedule line takes off.
 
 import { getCutoverOpenItems } from "@carbon/database/accounting-cutover-reads";
+import { parseDate } from "@internationalized/date";
 import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
 import { USER, seed } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { parseDate } from "@internationalized/date";
 
 test("the opening lease liability counts each payment once, by its invoice", async ({
   db

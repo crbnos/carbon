@@ -10,10 +10,10 @@ import {
   createConnection,
   disconnectConnection
 } from "@carbon/ee/integrations/connections";
+import { resolvePieceAuth } from "@packages/jobs/src/workflows/integrations/piece-auth";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { resolvePieceAuth } from "@packages/jobs/src/workflows/integrations/piece-auth";
 import { afterAll, beforeAll, vi } from "vitest";
 
 const CALENDAR = "google-calendar";

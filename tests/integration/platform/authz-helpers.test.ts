@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, test as base } from "@tests/helpers/test";
 import { syncAuthz } from "@packages/database/src/authz/sync";
+import { expect, test as base } from "@tests/helpers/test";
 import { describe } from "vitest";
 
 const fn = (name: string, body = "SELECT 1") =>

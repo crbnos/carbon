@@ -12,6 +12,7 @@ import {
 } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { ExpandedClaims } from "@carbon/database/access";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   createCompany,
   type Company,
@@ -22,7 +23,6 @@ import {
 import { pageClaims } from "@tests/helpers/page-claims";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { describe } from "vitest";
 import { JOB_LOCKED_MESSAGE } from "~/modules/production/production.models";
 import * as production from "~/modules/production/production.server";

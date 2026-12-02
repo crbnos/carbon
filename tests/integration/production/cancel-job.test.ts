@@ -11,6 +11,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { createClient } from "@supabase/supabase-js";
 import {
   type Company,
   createJob,
@@ -22,7 +23,6 @@ import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { createClient } from "@supabase/supabase-js";
 import { postPicking } from "~/modules/inventory/inventory.service";
 import { cancelJob } from "~/modules/production/production.server";
 import { invokePosting } from "~/modules/shared/shared.service";

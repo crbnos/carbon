@@ -6,7 +6,12 @@
 // and reads the computed field "searchLines" (migration *_deep-list-search.sql)
 // through the same service the list page calls.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { getPurchaseOrders } from "~/modules/purchasing/purchasing.service";

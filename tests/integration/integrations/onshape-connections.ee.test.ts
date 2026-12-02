@@ -7,13 +7,13 @@
 // Onshape tenant would be arbitrary.
 
 // Not in the package's server exports.
-import { createCompany, type Company } from "@tests/helpers/company";
-import { type Db } from "@tests/helpers/database";
-import { expect, test } from "@tests/helpers/test";
 import {
   getConflictingOnshapeConnection,
   getOnshapePanelIntegration
 } from "@packages/ee/src/onshape/lib/connection";
+import { createCompany, type Company } from "@tests/helpers/company";
+import { type Db } from "@tests/helpers/database";
+import { expect, test } from "@tests/helpers/test";
 
 type Id =
   | "onshape"

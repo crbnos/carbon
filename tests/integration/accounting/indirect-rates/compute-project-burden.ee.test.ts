@@ -7,9 +7,9 @@
 // The burden run and the burden billing run against the local database.
 
 import { registerPostings } from "@carbon/api/postings.server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Db } from "@tests/helpers/database";
 import { createBillingCompany } from "@tests/helpers/project-billing";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { postings } from "~/modules/postings.server";
 
 import {

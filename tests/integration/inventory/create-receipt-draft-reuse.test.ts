@@ -6,7 +6,12 @@
 // order's oldest Draft receipt, not start another one.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";

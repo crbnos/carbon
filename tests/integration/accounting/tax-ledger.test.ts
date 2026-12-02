@@ -6,6 +6,7 @@
 // (.ai/specs/2026-10-16-multi-jurisdiction-tax.md, "The tax subledger"), and a
 // void negates those rows.
 
+import { parseDate } from "@internationalized/date";
 import {
   type Company,
   journalLinesOf,
@@ -17,7 +18,6 @@ import {
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
-import { parseDate } from "@internationalized/date";
 import {
   getTaxLiability,
   getTaxLiabilityBaseTotals,

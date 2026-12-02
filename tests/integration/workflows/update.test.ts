@@ -13,13 +13,13 @@ import {
   primitiveValue,
   type RuntimeValue
 } from "@carbon/ee/workflows";
+import { runUpdateAction } from "@packages/jobs/src/workflows/actions/update";
 import {
   clientRefusingWritesTo,
   type TwoCompanies
 } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { runUpdateAction } from "@packages/jobs/src/workflows/actions/update";
 import { sql } from "kysely";
 
 const action = (id: string) =>

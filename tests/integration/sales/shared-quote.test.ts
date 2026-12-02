@@ -5,7 +5,12 @@
 // The share link is the only credential, so
 // what getSharedQuote returns is what anyone holding the link gets.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { getSharedQuote } from "~/modules/sales/sales.service";
 

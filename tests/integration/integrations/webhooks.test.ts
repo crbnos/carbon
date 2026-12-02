@@ -10,18 +10,21 @@
 import { createHmac } from "node:crypto";
 import { persistIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import {
+  recordedLogs,
+  recordLogs
+} from "@packages/logger/src/log-test-fixture";
+import {
   createCompany,
   type Company,
   createWorkCenter
 } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
-import { receivedEvents, refusingEvents } from "@tests/helpers/inngest-receiver";
+import {
+  receivedEvents,
+  refusingEvents
+} from "@tests/helpers/inngest-receiver";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import {
-  recordedLogs,
-  recordLogs
-} from "@packages/logger/src/log-test-fixture";
 import { afterEach, describe, vi } from "vitest";
 
 const { action: jira } = await import("~/routes/api+/webhook.jira.$companyId");

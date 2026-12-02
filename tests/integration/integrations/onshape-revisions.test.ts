@@ -4,11 +4,11 @@
 
 // The Carbon item a released Onshape revision goes onto, through PostgREST as
 // the service role. A release never creates an item.
+import { matchBackfillRevisions } from "@packages/jobs/src/inngest/functions/integrations/onshape-backfill";
+import { matchReleasedRevision } from "@packages/jobs/src/inngest/functions/integrations/onshape-revision-sync";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { matchBackfillRevisions } from "@packages/jobs/src/inngest/functions/integrations/onshape-backfill";
-import { matchReleasedRevision } from "@packages/jobs/src/inngest/functions/integrations/onshape-revision-sync";
 
 const itemId = (company: Company, readableId: string, revision: string) =>
   `${company.prefix}-${readableId}-${revision}`;

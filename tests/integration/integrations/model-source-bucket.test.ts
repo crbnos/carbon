@@ -6,9 +6,9 @@
 // The lookup reads on the jobs' own connection, so the object is committed.
 
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
+import { resolveModelSourceBucket } from "@packages/jobs/src/inngest/functions/tasks/assembler-client";
 import { type Db, testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { resolveModelSourceBucket } from "@packages/jobs/src/inngest/functions/tasks/assembler-client";
 import { sql } from "kysely";
 import { describe } from "vitest";
 

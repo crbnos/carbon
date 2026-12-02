@@ -6,9 +6,9 @@
 // service role. Invoices are not swept: they reach Ramp through their payment
 // requests, selected by status in the ramp-payment-requests step.
 import type { KyselyDatabase } from "@carbon/database/client";
+import { loadRampOutboundCandidates } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-outbound";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { loadRampOutboundCandidates } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-outbound";
 import { type Insertable, sql } from "kysely";
 
 type Order = Insertable<KyselyDatabase["purchaseOrder"]>;

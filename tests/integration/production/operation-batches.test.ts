@@ -12,6 +12,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { createClient } from "@supabase/supabase-js";
 import {
   type Company,
   createJob,
@@ -21,7 +22,6 @@ import {
   USER
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { createClient } from "@supabase/supabase-js";
 import {
   createBatch,
   dissolveBatches,

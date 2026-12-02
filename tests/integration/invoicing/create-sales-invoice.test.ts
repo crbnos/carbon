@@ -5,10 +5,10 @@
 // A sales invoice made from an order or from one of its shipments bills what
 // no invoice bills yet, at the order's terms and the tax in force on its date.
 
+import { parseDate } from "@internationalized/date";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
-import { parseDate } from "@internationalized/date";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import {
   createSalesInvoiceFromSalesOrder,

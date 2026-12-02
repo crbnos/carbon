@@ -6,7 +6,12 @@
 // The People board splits one person's shift across stations, so the board
 // keeps one row per person, day, shift and station.
 
-import { createCompany, type Company, USER, seed } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  USER,
+  seed
+} from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";

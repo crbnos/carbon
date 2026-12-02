@@ -9,7 +9,12 @@
 // its check, the entity's quantity and the ledger agree.
 
 import type { KyselyTx } from "@carbon/database/client";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";

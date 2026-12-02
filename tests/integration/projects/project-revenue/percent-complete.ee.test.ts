@@ -11,6 +11,7 @@
 
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
 import { datetime } from "@carbon/utils/datetime";
+import { endOfMonth } from "@internationalized/date";
 import { type Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -18,7 +19,6 @@ import {
   createBillingCompany
 } from "@tests/helpers/project-billing";
 import { expect, test } from "@tests/helpers/test";
-import { endOfMonth } from "@internationalized/date";
 import {
   postRevenueRecognitionRun,
   proposeRevenueRecognitionRun

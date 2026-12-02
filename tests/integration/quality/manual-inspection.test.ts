@@ -12,7 +12,12 @@ import {
   dispositionInspection,
   upsertInspectionSample
 } from "@carbon/database/quality";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { countUnits } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";

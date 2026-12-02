@@ -11,13 +11,13 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { OeeProvider, OeeStateChange } from "@carbon/ee/oee";
+import { syncOeeDevice } from "@packages/jobs/src/inngest/functions/integrations/oee-sync-device";
 import {
   type Connect,
   connectWithoutTriggers,
   testId
 } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { syncOeeDevice } from "@packages/jobs/src/inngest/functions/integrations/oee-sync-device";
 import { CompiledQuery } from "kysely";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 

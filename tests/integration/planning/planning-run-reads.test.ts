@@ -8,11 +8,16 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { COMMON_SEGMENT } from "@carbon/database/mrp-engine";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
-import { expect, test } from "@tests/helpers/test";
 import { itemLocationSegmentKey } from "@packages/planning/src/mrp/open-supply-orders";
 import { loadSegmentOnHand } from "@packages/planning/src/mrp/planning-actions";
 import { loadResponsibleEmployeeResolver } from "@packages/planning/src/mrp/responsible-employee";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
 import type { Transaction } from "kysely";
 import { describe } from "vitest";
 

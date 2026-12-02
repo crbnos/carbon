@@ -11,7 +11,11 @@
 
 import type { TwoCompanies } from "@tests/helpers/callers";
 import { type Company, USER } from "@tests/helpers/company";
-import { type Connect, type Db, withoutTriggers } from "@tests/helpers/database";
+import {
+  type Connect,
+  type Db,
+  withoutTriggers
+} from "@tests/helpers/database";
 import { backendPid } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";

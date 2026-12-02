@@ -31,10 +31,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 // Not in the package's exports: only its own flows may delete a provider.
+import { findOrphanedSsoProviders } from "@packages/ee/src/sso/provisioning.server";
 import { insertCompany, seed } from "@tests/helpers/company";
 import { testId, connectLocalTestDatabase } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { findOrphanedSsoProviders } from "@packages/ee/src/sso/provisioning.server";
 
 // `@carbon/env` reads these as it loads, so they are set before any import.
 const dns = vi.hoisted(() => {

@@ -8,11 +8,11 @@
 // file is read.
 
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
+import { loader as mes } from "@mes/routes/api+/model.download.$modelUploadId";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { loader as mes } from "@mes/routes/api+/model.download.$modelUploadId";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 import { loader as erp } from "~/routes/api+/model.download.$modelUploadId";

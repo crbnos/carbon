@@ -5,7 +5,12 @@
 // The maintenance dashboard counts dispatches
 // across every location, so the list its cards open must read the same rows.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { maintenanceDispatchesList } from "~/utils/list-registry/resources.server";

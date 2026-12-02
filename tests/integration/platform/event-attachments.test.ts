@@ -4,7 +4,6 @@
 
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
-import { expect, test } from "@tests/helpers/test";
 import {
   type Attachment,
   type Attachments,
@@ -15,6 +14,7 @@ import {
   renderFor,
   syncAttachments
 } from "@packages/database/src/event-system/attachments-sync";
+import { expect, test } from "@tests/helpers/test";
 import type { Client } from "pg";
 import { describe } from "vitest";
 

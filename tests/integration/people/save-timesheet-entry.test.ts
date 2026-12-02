@@ -6,7 +6,10 @@ import { datetime } from "@carbon/utils/datetime";
 import { TIMESHEET_REFUSAL_NOT_DRAFT } from "@carbon/utils/timekeeping";
 import { type Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
-import { PROJECT_TEST_USER, createProjectCompany } from "@tests/helpers/project";
+import {
+  PROJECT_TEST_USER,
+  createProjectCompany
+} from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import {

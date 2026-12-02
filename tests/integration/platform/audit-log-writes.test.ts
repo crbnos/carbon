@@ -7,14 +7,14 @@
 
 import type { Database } from "@carbon/database";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
-import type { createCompany } from "@tests/helpers/company";
-import { expect, test } from "@tests/helpers/test";
 import {
   type AuditPayload,
   writeAuditEvent,
   writeCompanyAudit
 } from "@packages/jobs/src/inngest/functions/events/audit";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { createCompany } from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
 import { type Kysely, sql } from "kysely";
 
 const entry = {

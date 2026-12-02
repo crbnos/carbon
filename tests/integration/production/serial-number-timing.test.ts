@@ -15,6 +15,7 @@ import {
   resolveSerialNumberTiming,
   type SerialNumberTiming
 } from "@carbon/database/sequence";
+import { now } from "@internationalized/date";
 import {
   createCompany,
   type Company,
@@ -32,7 +33,6 @@ import {
   getTestServiceRoleClient
 } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { now } from "@internationalized/date";
 import { sql } from "kysely";
 import { describe, vi } from "vitest";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";

@@ -6,9 +6,9 @@
 // A lock a run holds on one connection while it works on another hung a run
 // on a one-connection pool. A fixture's pool has one connection.
 
+import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { sql } from "kysely";
 
 test("an MRP run needs one connection and leaves no lock on it", async ({

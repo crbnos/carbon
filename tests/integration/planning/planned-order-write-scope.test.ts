@@ -8,10 +8,6 @@
 // the write was running.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
-import { type PlanningWeek, seedPlanningWeeks } from "@tests/helpers/planning";
-import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
-import { expect, test } from "@tests/helpers/test";
 import {
   readPlannedOrderSnapshot,
   writePlannedOrderDiff
@@ -20,6 +16,15 @@ import {
   type GeneratedPlannedOrder,
   plannedOrderNaturalKey
 } from "@packages/planning/src/mrp/planned-orders";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
+import { type PlanningWeek, seedPlanningWeeks } from "@tests/helpers/planning";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import { expect, test } from "@tests/helpers/test";
 import type { Insertable } from "kysely";
 import { describe } from "vitest";
 

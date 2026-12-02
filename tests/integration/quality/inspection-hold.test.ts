@@ -8,7 +8,12 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
 import { describeCause, reasonText } from "@carbon/utils/error-reason";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import {
   draftReceiptFromPurchaseOrder,
   receiveFromPurchaseOrder

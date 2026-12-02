@@ -8,7 +8,12 @@
 // cover stays on the action, which projectPeg_planned_check allows only as a
 // Soft peg. Every moved peg is superseded, never updated in place.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";

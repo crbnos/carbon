@@ -6,7 +6,12 @@
 // part's own thumbnail so the render shows is a part edit.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test as base } from "@tests/helpers/test";

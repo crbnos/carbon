@@ -6,6 +6,7 @@
 // completed. The MES reads which lots from the batch, never from the form: the
 // merge runs as the system. What reaches the ERP is asserted, not posted.
 
+import { action } from "@mes/routes/x+/batch.$batchId.complete";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { seedLot } from "@tests/helpers/lot-stock";
@@ -16,7 +17,6 @@ import {
 } from "@tests/helpers/operation-batch";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
-import { action } from "@mes/routes/x+/batch.$batchId.complete";
 import { afterAll, beforeAll, vi } from "vitest";
 
 let erp: ReturnType<typeof interceptErpPostings>;

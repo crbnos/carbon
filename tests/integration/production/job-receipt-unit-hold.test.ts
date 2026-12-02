@@ -8,7 +8,12 @@
 // units are, and it follows once its issue is closed. A completion names no
 // unit (a finish by hand, the ERP's Complete), so the receipt itself decides.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import { holdUnits, raiseIssue, serialJob } from "@tests/helpers/job-unit-hold";

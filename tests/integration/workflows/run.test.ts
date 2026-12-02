@@ -7,14 +7,14 @@
 // A run as the queue and the builder start one. No JWT secret is set, so the
 // owner's client cannot be made: a run that gets as far as acting as its owner
 // crashes there, and one that does not was stopped first.
-import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
-import { expect, test } from "@tests/helpers/test";
 import {
   executeWorkflowRun,
   type RunPayload
 } from "@packages/jobs/src/workflows/engine/execute";
 import { executeManualWorkflowRun } from "@packages/jobs/src/workflows/engine/manual";
+import { type TwoCompanies } from "@tests/helpers/callers";
+import { type Company, seed, USER } from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 
 const NO_OWNER = "SUPABASE_JWT_SECRET is required for user-scoped clients";

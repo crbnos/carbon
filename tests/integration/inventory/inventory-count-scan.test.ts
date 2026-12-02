@@ -5,7 +5,12 @@
 // // Scanning units into a Draft inventory count: each row of the spec's scan
 // table (.ai/specs/2026-10-30-inventory-count-tracked-units.md).
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { countUnits, draftCount } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";

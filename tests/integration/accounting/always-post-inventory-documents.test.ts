@@ -8,6 +8,7 @@
 // in the period of the posting date after it.
 
 import type { Database } from "@carbon/database";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   expectPostedJournals,
   expectProvisionalJournals,
@@ -21,7 +22,6 @@ import {
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { expect, test } from "@tests/helpers/test";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   postInventoryCount,
   postStockMovementCorrection

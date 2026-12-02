@@ -7,16 +7,16 @@
 
 import type { Database } from "@carbon/database";
 import type { RampBill } from "@carbon/ee/ramp.server";
-import { seed, USER } from "@tests/helpers/company";
-import { type Db, withRefusedWrites } from "@tests/helpers/database";
-import { loseNextOutcome, rampApi, createRamp } from "@tests/helpers/ramp";
-import { expect, test } from "@tests/helpers/test";
 import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import {
   type RampBillDraft,
   stageOrResumeRampBill
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill-stage";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { seed, USER } from "@tests/helpers/company";
+import { type Db, withRefusedWrites } from "@tests/helpers/database";
+import { loseNextOutcome, rampApi, createRamp } from "@tests/helpers/ramp";
+import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 

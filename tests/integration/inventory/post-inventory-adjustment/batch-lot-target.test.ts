@@ -6,7 +6,12 @@
 // An adjustment lands on the lot and bin of the row it names. Batch numbers
 // are not unique per lot, so a number never stands in for the lot it names.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";

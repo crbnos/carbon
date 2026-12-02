@@ -4,10 +4,10 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
 import {
   duplicateMethodOperationStep,

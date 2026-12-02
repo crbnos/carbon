@@ -6,7 +6,12 @@
 // sample, so nothing is scanned; a lot that samples some of its units does not.
 
 import { prefillInspectionSamples } from "@carbon/database/quality";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { countUnits } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";

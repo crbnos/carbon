@@ -5,6 +5,7 @@
 // A depreciation run from Draft to books and back. A run covers every month
 // since the last posted one, and posts each in its own period.
 
+import { endOfMonth, parseDate } from "@internationalized/date";
 import {
   insertCompany,
   newCompany,
@@ -15,7 +16,6 @@ import {
 import type { Db } from "@tests/helpers/database";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { endOfMonth, parseDate } from "@internationalized/date";
 import {
   createDepreciationRun,
   postDepreciationRun,

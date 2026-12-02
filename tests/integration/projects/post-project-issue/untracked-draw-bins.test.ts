@@ -10,7 +10,10 @@
 
 import { seed } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
-import { createProjectCompany, PROJECT_TEST_USER } from "@tests/helpers/project";
+import {
+  createProjectCompany,
+  PROJECT_TEST_USER
+} from "@tests/helpers/project";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { postProjectIssue } from "~/modules/projects/projects.service";

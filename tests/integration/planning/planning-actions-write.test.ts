@@ -7,7 +7,14 @@
 // for an order a person deleted after the run read it.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import type { PlanningActionCandidate } from "@packages/planning/src/mrp/planning-action-types";
+import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import {
   type PlanningWeek,
@@ -18,8 +25,6 @@ import {
 } from "@tests/helpers/planning";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
-import type { PlanningActionCandidate } from "@packages/planning/src/mrp/planning-action-types";
-import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
 import type { Transaction } from "kysely";
 import { describe } from "vitest";
 

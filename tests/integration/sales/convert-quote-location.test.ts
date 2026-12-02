@@ -6,9 +6,9 @@
 // converts to a sales order with a location on the order, its lines and its
 // shipment: the company's first location.
 //
+import { parseDate } from "@internationalized/date";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { parseDate } from "@internationalized/date";
 import {
   convertDocument,
   invokePosting

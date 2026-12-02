@@ -30,7 +30,9 @@ export const testId = () =>
 /** The running test file, from the database tests' folder. */
 function testFile(): string {
   const path = expect.getState().testPath ?? "";
-  return path.slice(path.indexOf("tests/integration/") + "tests/integration/".length);
+  return path.slice(
+    path.indexOf("tests/integration/") + "tests/integration/".length
+  );
 }
 
 /** Every trigger runs on a fixture's connection, as it does in production.

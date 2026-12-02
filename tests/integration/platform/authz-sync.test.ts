@@ -4,7 +4,6 @@
 
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
-import { expect, test as base } from "@tests/helpers/test";
 import { manifest as authzManifest } from "@packages/database/src/authz/manifest";
 import {
   inCompany,
@@ -12,6 +11,7 @@ import {
   policies
 } from "@packages/database/src/authz/rules";
 import { syncAuthz } from "@packages/database/src/authz/sync";
+import { expect, test as base } from "@tests/helpers/test";
 import { describe } from "vitest";
 
 /** A table of the test's own. */

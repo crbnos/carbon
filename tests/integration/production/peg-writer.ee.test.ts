@@ -5,11 +5,11 @@
 // The peg writer against the local database, in its own planning group.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import type { GroupPegInput } from "@packages/ee/src/pegging/mrp-pegging";
+import { writeGroupPegs } from "@packages/ee/src/pegging/peg-writer";
 import { createCompany, seed, USER } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import type { GroupPegInput } from "@packages/ee/src/pegging/mrp-pegging";
-import { writeGroupPegs } from "@packages/ee/src/pegging/peg-writer";
 
 type Group = {
   companyId: string;

@@ -13,12 +13,17 @@ import {
 import { sql } from "kysely";
 import { afterAll, describe, vi } from "vitest";
 // Not in the package's exports.
-import { createCompany, type Company, USER, seed } from "@tests/helpers/company";
-import { type Db } from "@tests/helpers/database";
-import { expect, test } from "@tests/helpers/test";
 import { RampClient } from "@packages/ee/src/ramp/lib/client";
 import { RampIntegrationMetadataSchema } from "@packages/ee/src/ramp/lib/models";
 import { RampProvider } from "@packages/ee/src/ramp/lib/provider";
+import {
+  createCompany,
+  type Company,
+  USER,
+  seed
+} from "@tests/helpers/company";
+import { type Db } from "@tests/helpers/database";
+import { expect, test } from "@tests/helpers/test";
 
 type RampOrder = {
   id: string;

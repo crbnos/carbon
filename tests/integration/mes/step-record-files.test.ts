@@ -8,12 +8,12 @@
 
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
-import { type Company, seed, USER } from "@tests/helpers/company";
-import { mesFloor } from "@tests/helpers/mes-floor";
-import { expect, test } from "@tests/helpers/test";
 import { now } from "@internationalized/date";
 import { deleteAttributeRecord } from "@mes/services/operations.service";
 import { recordStep } from "@mes/services/step-record.server";
+import { type Company, seed, USER } from "@tests/helpers/company";
+import { mesFloor } from "@tests/helpers/mes-floor";
+import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
 
 type Client = Parameters<typeof recordStep>[0]["client"];

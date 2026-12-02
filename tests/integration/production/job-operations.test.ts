@@ -14,7 +14,10 @@ import {
   USER,
   createWorkCenter
 } from "@tests/helpers/company";
-import { receivedEvents, refusingEvents } from "@tests/helpers/inngest-receiver";
+import {
+  receivedEvents,
+  refusingEvents
+} from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { unreachable } from "@tests/helpers/test-context";
 import { describe } from "vitest";

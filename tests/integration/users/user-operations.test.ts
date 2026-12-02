@@ -9,13 +9,16 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { ExpandedClaims } from "@carbon/database/access";
+import { createClient } from "@supabase/supabase-js";
 import { insertCompany } from "@tests/helpers/company";
 import { testId, type Db } from "@tests/helpers/database";
-import { receivedEvents, refusingEvents } from "@tests/helpers/inngest-receiver";
+import {
+  receivedEvents,
+  refusingEvents
+} from "@tests/helpers/inngest-receiver";
 import { pageClaims } from "@tests/helpers/page-claims";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { createClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import {
   bulkUpdatePermissions,

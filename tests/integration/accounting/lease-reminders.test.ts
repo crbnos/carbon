@@ -5,13 +5,13 @@
 // The daily job's lease writes: stamping the reminded dates, and expiring the
 // leases that have run their course.
 
-import { type Company, USER } from "@tests/helpers/company";
-import { expect, test } from "@tests/helpers/test";
 import {
   dueLeaseReminders,
   expireLeases,
   stampLeaseReminders
 } from "@packages/jobs/src/invoicing/lease-reminders";
+import { type Company, USER } from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 
 /** An Active lease with one Active asset; `rouLeft` is the asset's last

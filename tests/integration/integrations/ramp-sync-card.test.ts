@@ -6,6 +6,12 @@
 // it. Ramp's API is the one fake; the post is the app's own.
 
 import type { RampTransaction } from "@carbon/ee/ramp.server";
+import {
+  createAndPostTransaction,
+  syncRampCharges
+} from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-card";
+import { stageOrResumeRampCharge } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-card-stage";
+import { CARD_BILL_PAYMENT_ENTITY } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment";
 import { USER } from "@tests/helpers/company";
 import { payInvoice, postServiceInvoice } from "@tests/helpers/documents";
 import {
@@ -15,12 +21,6 @@ import {
   createRamp
 } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
-import {
-  createAndPostTransaction,
-  syncRampCharges
-} from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-card";
-import { stageOrResumeRampCharge } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-card-stage";
-import { CARD_BILL_PAYMENT_ENTITY } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 
 let api: ReturnType<typeof rampApi>;

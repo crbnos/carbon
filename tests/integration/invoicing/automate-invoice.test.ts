@@ -12,17 +12,6 @@ import { createServer } from "node:http";
 import { registerPostings } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { type TwoCompanies } from "@tests/helpers/callers";
-import {
-  createCompany,
-  type Company,
-  seed,
-  stampCutover,
-  USER
-} from "@tests/helpers/company";
-import { withRefusedWrites, type Connect } from "@tests/helpers/database";
-import { receivedEvents } from "@tests/helpers/inngest-receiver";
-import { expect, test } from "@tests/helpers/test";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -37,6 +26,17 @@ import {
 } from "@packages/jobs/src/invoicing/automate-invoice";
 import { stripe } from "@packages/stripe/src/stripe.server";
 import { createClient } from "@supabase/supabase-js";
+import { type TwoCompanies } from "@tests/helpers/callers";
+import {
+  createCompany,
+  type Company,
+  seed,
+  stampCutover,
+  USER
+} from "@tests/helpers/company";
+import { withRefusedWrites, type Connect } from "@tests/helpers/database";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
+import { expect, test } from "@tests/helpers/test";
 import {
   type Insertable,
   Kysely,

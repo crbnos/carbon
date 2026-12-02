@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { datetime } from "@carbon/utils/datetime";
+import { parseDate } from "@internationalized/date";
 import { locationOf, seed } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -10,7 +11,6 @@ import {
   createProjectCompany
 } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
-import { parseDate } from "@internationalized/date";
 import { postShipment as postShipmentBody } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 

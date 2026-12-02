@@ -9,13 +9,6 @@
 // posted.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
-import { withRefusedWrites } from "@tests/helpers/database";
-import { interceptErpPostings } from "@tests/helpers/erp-postings";
-import { receivedEvents } from "@tests/helpers/inngest-receiver";
-import { holdUnits, raiseIssue } from "@tests/helpers/job-unit-hold";
-import { addActivity, mesFloor } from "@tests/helpers/mes-floor";
-import { expect, test } from "@tests/helpers/test";
 import {
   completeOperationQuantity,
   scrapOperationQuantity
@@ -33,6 +26,13 @@ import { productionEventAction } from "@mes/services/production-event.server";
 import { completeAllSteps, recordStep } from "@mes/services/step-record.server";
 import { issueTravelerUnit } from "@mes/services/traveler.server";
 import { SELECT_UNIT_FIRST } from "@mes/services/work-unit.server";
+import { type Company, seed, USER } from "@tests/helpers/company";
+import { withRefusedWrites } from "@tests/helpers/database";
+import { interceptErpPostings } from "@tests/helpers/erp-postings";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
+import { holdUnits, raiseIssue } from "@tests/helpers/job-unit-hold";
+import { addActivity, mesFloor } from "@tests/helpers/mes-floor";
+import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterAll, beforeAll, vi } from "vitest";
 

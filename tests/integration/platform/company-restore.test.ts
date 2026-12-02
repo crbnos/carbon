@@ -7,15 +7,6 @@
 
 import { CHANGE_LOGGED_TABLES } from "@carbon/database/realtime-tables";
 import { rebuildDerivedGroups } from "@carbon/jobs/backups";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
-import {
-  payInvoice,
-  postServiceInvoice,
-  receiveFromPurchaseOrder,
-  shipSalesOrder,
-  stockPart
-} from "@tests/helpers/documents";
-import { expect, test } from "@tests/helpers/test";
 import {
   buildScopeFilter,
   type Catalog,
@@ -33,6 +24,15 @@ import {
 import { loadSubstrateIds } from "@packages/jobs/src/inngest/functions/tasks/company-backup.transforms";
 import { buildCompanyBackup } from "@packages/jobs/src/inngest/functions/tasks/company-export";
 import { wipeAndLoad } from "@packages/jobs/src/inngest/functions/tasks/company-restore";
+import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  payInvoice,
+  postServiceInvoice,
+  receiveFromPurchaseOrder,
+  shipSalesOrder,
+  stockPart
+} from "@tests/helpers/documents";
+import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterAll, beforeAll, vi } from "vitest";
 

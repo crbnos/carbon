@@ -2,12 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { parseDate } from "@internationalized/date";
 import { locationOf } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
-import { PROJECT_TEST_USER, createProjectCompany } from "@tests/helpers/project";
+import {
+  PROJECT_TEST_USER,
+  createProjectCompany
+} from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
-import { parseDate } from "@internationalized/date";
 import {
   submitTimesheetWeek,
   TIMESHEET_REVIEW_PENDING

@@ -6,7 +6,12 @@
 // location, from a storage unit there that holds the draw. Runs against the
 // local database; skipped without one.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   type LotStockRow,

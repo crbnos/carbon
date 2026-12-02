@@ -6,6 +6,7 @@
 // database's. `postingDate` defaults to CURRENT_DATE, which is UTC's: a posting
 // that leaves it out is a day off for part of every day.
 
+import { today } from "@internationalized/date";
 import {
   type Company,
   createJob,
@@ -21,7 +22,6 @@ import {
 import { handlesOf } from "@tests/helpers/handles";
 import { seedLot } from "@tests/helpers/lot-stock";
 import { expect, test } from "@tests/helpers/test";
-import { today } from "@internationalized/date";
 import { sql } from "kysely";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";

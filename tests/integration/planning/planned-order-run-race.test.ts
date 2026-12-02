@@ -10,11 +10,6 @@
 // The run and the person are on two connections, as they are in production.
 
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
-import { systemServiceOf } from "@tests/helpers/handles";
-import { seedPlanningWeeks } from "@tests/helpers/planning";
-import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
-import { expect, test as base } from "@tests/helpers/test";
 import {
   PlannedOrdersChangedError,
   type PlannedOrderSnapshot,
@@ -27,6 +22,16 @@ import {
   plannedOrderNaturalKey
 } from "@packages/planning/src/mrp/planned-orders";
 import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
+import { systemServiceOf } from "@tests/helpers/handles";
+import { seedPlanningWeeks } from "@tests/helpers/planning";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import { expect, test as base } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { firmPlannedOrder } from "~/modules/production/production.server";
 import { convertPlannedOrdersForActions } from "~/modules/production/production.service";

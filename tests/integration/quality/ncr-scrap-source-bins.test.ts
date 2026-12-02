@@ -8,7 +8,12 @@
 // then the other bins, fullest first. Before, it always booked "no storage
 // unit", which went negative while the real bin kept its stock.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { closeIssue } from "~/modules/quality/quality.service";

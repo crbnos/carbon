@@ -6,9 +6,17 @@
 // MCP caller reaches the operation, not the page. Runs against the local stack
 // (SUPABASE_DB_URL and its PostgREST); skipped without one.
 
-import { createCompany, type Company, seed, USER } from "@tests/helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
-import { createProjectCompany, PROJECT_TEST_USER } from "@tests/helpers/project";
+import {
+  createProjectCompany,
+  PROJECT_TEST_USER
+} from "@tests/helpers/project";
 import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";

@@ -7,6 +7,8 @@
 // another company keeps, and when an older run saves nothing.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { persistLocationWrites } from "@packages/planning/src/scheduling/persist-location";
+import type { JobWrites } from "@packages/planning/src/scheduling/run-overlay";
 import {
   createCompany,
   type Company,
@@ -16,8 +18,6 @@ import {
   createWorkCenter
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { persistLocationWrites } from "@packages/planning/src/scheduling/persist-location";
-import type { JobWrites } from "@packages/planning/src/scheduling/run-overlay";
 import type { Insertable } from "kysely";
 import { describe } from "vitest";
 

@@ -13,10 +13,10 @@ import {
   persistIntegrationSecrets,
   resolveIntegrationSecrets
 } from "@carbon/ee/integrations/secrets";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createCompany, type Company } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe } from "vitest";
 
 const LINEAR = "linear";

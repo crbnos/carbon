@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createCompany, seed, USER } from "@tests/helpers/company";
 import {
   type Db,
@@ -19,7 +20,6 @@ import {
 } from "@tests/helpers/database";
 import { getTestApiKeyClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { vi } from "vitest";
 import {

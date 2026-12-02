@@ -12,6 +12,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createCompany,
   type Company,
@@ -21,7 +22,6 @@ import {
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";

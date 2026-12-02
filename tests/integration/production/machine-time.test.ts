@@ -6,9 +6,9 @@ import {
   endSensorMachineTime,
   recordManualMachinePress
 } from "@carbon/database/machine-time";
+import { parseAbsolute } from "@internationalized/date";
 import { type Db, testId, withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { parseAbsolute } from "@internationalized/date";
 import { sql } from "kysely";
 import { describe } from "vitest";
 

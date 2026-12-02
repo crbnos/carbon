@@ -9,11 +9,11 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
 import { RENTAL_HOLD_EARLY_INVOICE } from "@carbon/utils/rental-invoice-plan";
+import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { seed } from "@tests/helpers/company";
 import { createRental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { sql } from "kysely";
 import * as sales from "~/modules/sales/sales.server";
 import {

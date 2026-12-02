@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import {
@@ -12,7 +13,6 @@ import {
 } from "@tests/helpers/job-unit-hold";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { assignSerialNumbers } from "~/modules/production/production.service";
 import {
