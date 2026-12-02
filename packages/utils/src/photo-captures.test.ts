@@ -41,7 +41,7 @@ const fileFor = (
 
 // Storage holds every submitted path as a JPEG unless a case says otherwise.
 const check = (args: {
-  stepType?: string;
+  stepType?: Parameters<typeof checkStepFiles>[0]["stepType"];
   photoCaptures: unknown;
   files: StepFileInput[];
   stored?: Map<string, string | null>;

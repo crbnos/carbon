@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
 import { z } from "zod";
+
+type ProcedureStepType = Database["public"]["Enums"]["procedureStepType"];
 
 /**
  * The named photos an Inspection step asks for, stored as JSON on the step.
@@ -96,7 +99,7 @@ export function parsePhotoCaptures(value: unknown): PhotoCaptures {
  * keeps a list, and an empty list with no setting is stored as null.
  */
 export function stepPhotoCaptures(
-  type: string | null | undefined,
+  type: ProcedureStepType | null | undefined,
   value: PhotoCaptures | null | undefined
 ): PhotoCaptures | null | undefined {
   if (type != null && type !== "Inspection") return null;
@@ -108,7 +111,7 @@ export function stepPhotoCaptures(
 
 /** `stepPhotoCaptures` as a spread for a step insert or update. */
 export function photoCapturesColumn(
-  type: string | null | undefined,
+  type: ProcedureStepType | null | undefined,
   value: PhotoCaptures | null | undefined
 ): { photoCaptures?: PhotoCaptures | null } {
   const photoCaptures = stepPhotoCaptures(type, value);
@@ -178,7 +181,7 @@ function isUnderPrefix(path: string, pathPrefix: string): boolean {
  * (`${companyId}/job/${operationId}/${stepId}/`).
  */
 export function checkStepFiles(args: {
-  stepType: string;
+  stepType: ProcedureStepType;
   photoCaptures: unknown;
   files: StepFileInput[];
   stored: ReadonlyMap<string, string | null>;
