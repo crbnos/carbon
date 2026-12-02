@@ -80,10 +80,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # The migrated database's snapshot image, as main's runs saved it for these
-      # migrations: loading it takes seconds, building it about a minute. Only
-      # main saves it (integration-tests.yml), so a pull request's code never
-      # writes an image another run loads.
+      # The migrated database's snapshot image: loading it takes seconds,
+      # building it about a minute. Main saves one when a migration lands
+      # (test-snapshot.yml). A pull request that changes what it is made from
+      # has none there, so its own run saves one: GitHub lets a run restore
+      # only what its own branch or its base saved, so that image reaches this
+      # pull request's later runs and no other.
       - name: Restore the database snapshot
         id: snapshot
         # While the tools and the workspace install; waited for before the load.
@@ -164,12 +166,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # Main's runs keep the snapshot image they built, for the runs after them.
+      # A run keeps the snapshot image it built, for the runs after it: main's
+      # for every pull request, a pull request's for itself.
       - name: Save the database snapshot
         id: save-snapshot
-        if: >-
-          ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-          && steps.snapshot.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outputs.cache-hit != 'true' }}
         run: |
           image=$(docker images crbn-test-db --format '{{.Repository}}:{{.Tag}}' | head -1)
           if [ -n "$image" ]; then

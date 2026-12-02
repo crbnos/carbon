@@ -5,8 +5,9 @@ name: "Test snapshot"
 # from. The integration and browser tests restore it by the same key, so only
 # a pull request that itself changes a migration builds one.
 #
-# Only this workflow and the nightly integration run save it: both run main's
-# code, so a pull request's code never writes an image another run loads.
+# What is saved here, on main, is restored by every pull request, so only
+# main's code may write it. A pull request's run saves its own snapshot too,
+# which GitHub keeps to that pull request.
 on:
   push:
     branches: [main]
