@@ -341,7 +341,9 @@ jobs:
       # Neither waits for the other.
       - parallel:
           # Every service the apps use, migrated, with the demo company and
-          # the test user seeded. No dev server: the tests start the apps'
+          # the test user seeded, then analyzed (a new database has no
+          # statistics, and a query planned without them can time out).
+          # No dev server: the tests start the apps'
           # images. The committed database types are not written again (the
           # database tests check they match the migrations).
           - name: Start the stack
