@@ -6,9 +6,9 @@ import { describe, expect, it } from "vitest";
 import type { SourceFile } from "../../check";
 import { noClaudeMd } from "./no-claude-md";
 
-const found = (guides: SourceFile[]) =>
+const found = (guides: SourceFile[], local: string[] = []) =>
   noClaudeMd
-    .find({ repo: { guides, tracked: [], generated: [] } })
+    .find({ repo: { guides, tracked: [], generated: [] }, local })
     .map((v) => v.message);
 
 const guide = (file: string, contents = "@AGENTS.md\n") => ({
@@ -42,5 +42,18 @@ describe("no-claude-md", () => {
         guide("packages/kv/NOT-CLAUDE.md")
       ])
     ).toEqual([]);
+  });
+
+  it("no-claude-md flags a local file git does not track, and names a tracked one once", () => {
+    expect(
+      found(
+        [guide("packages/kv/CLAUDE.md")],
+        ["packages/kv/CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md"]
+      )
+    ).toEqual([
+      "Delete packages/kv/CLAUDE.md and put its content in packages/kv/AGENTS.md: one CLAUDE.md stops Claude Code reading every AGENTS.md at or below packages/kv.",
+      "Delete your local CLAUDE.local.md (git does not track it, so no pull removes it): it stops Claude Code reading every AGENTS.md at or below the repo root (all of them). Put what it says in AGENTS.md, or in ~/.claude/CLAUDE.md if it is only for you.",
+      "Delete your local .claude/CLAUDE.md (git does not track it, so no pull removes it): it stops Claude Code reading every AGENTS.md at or below the repo root (all of them). Put what it says in AGENTS.md, or in ~/.claude/CLAUDE.md if it is only for you."
+    ]);
   });
 });

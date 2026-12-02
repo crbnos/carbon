@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# install-skills.sh — Copy rules and skills into other AI tool harnesses
+# install-skills.sh — Copy skills into other AI tool harnesses
 #
-# Source of truth: .claude/rules/ and .claude/skills/ (tracked in git)
+# Source of truth: .claude/skills/ (tracked in git)
 # Targets: .codex/ (Codex/OpenAI) — regenerated copies, gitignored
+#
+# Rules are NOT copied. Codex reads AGENTS.md itself, and its .codex/rules/ folder
+# holds command-policy `.rules` files, not Markdown. Copies made by an older version
+# of this script are gitignored, so no pull removes them: this script deletes them.
 #
 # Runs automatically via `pnpm prepare` or manually: `pnpm install-skills`
 #
 # Usage:
-#   install-skills.sh                     # install all rules + all skills
-#   install-skills.sh --skills-only       # skills only (no rules)
-#   install-skills.sh --rules-only        # rules only (no skills)
+#   install-skills.sh                     # install all skills
 #   install-skills.sh --list              # show available skills
-#   install-skills.sh --clean             # remove all copied harness dirs
+#   install-skills.sh --clean             # remove the copied skills
 #   install-skills.sh --help              # show usage
 
 set -euo pipefail
@@ -22,8 +24,6 @@ SOURCE_DIR="$REPO_ROOT/.claude"
 # Harnesses to generate from the .claude/ source of truth.
 TARGETS=("$REPO_ROOT/.codex")
 
-INSTALL_RULES=true
-INSTALL_SKILLS=true
 CLEAN=false
 LIST=false
 
@@ -31,8 +31,7 @@ LIST=false
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --skills-only)  INSTALL_RULES=false;  shift ;;
-    --rules-only)   INSTALL_SKILLS=false; shift ;;
+    --skills-only)  shift ;; # kept for old callers: skills are all it installs
     --clean)        CLEAN=true;           shift ;;
     --list)         LIST=true;            shift ;;
     --help|-h)
@@ -45,45 +44,54 @@ done
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
+# Delete the Markdown rule copies an older version of this script made. Only
+# `*.md` goes: a `.rules` command-policy file a developer wrote stays.
+remove_stale_rule_copies() {
+  local dir="$1/rules"
+  [ -d "$dir" ] || return 0
+  local removed=0
+  for copy in "$dir"/*.md; do
+    [ -f "$copy" ] || continue
+    rm -f "$copy"
+    removed=$((removed + 1))
+  done
+  rmdir "$dir" 2>/dev/null || true
+  if [ "$removed" -gt 0 ]; then
+    echo "  ✓ Removed $removed stale rule copies from $(basename "$1")/rules/"
+  fi
+}
+
 copy_tree() {
-  local src="$1"      # .claude/rules or .claude/skills
-  local dest="$2"     # .codex/rules or .codex/skills
-  local label="$3"    # "rules" or "skills"
+  local src="$1"      # .claude/skills
+  local dest="$2"     # .codex/skills
+  local label="$3"    # "skills"
   local harness_name="$4"
 
   rm -rf "$dest"
   mkdir -p "$dest"
 
   local count=0
-  if [ "$label" = "rules" ]; then
-    for rule in "$src"/*.md; do
-      [ -f "$rule" ] || continue
-      cp "$rule" "$dest/$(basename "$rule")"
-      count=$((count + 1))
-    done
-  else
-    for skill_dir in "$src"/*/; do
-      [ -d "$skill_dir" ] || continue
-      local name
-      name=$(basename "$skill_dir")
-      [ -f "$skill_dir/SKILL.md" ] || continue
+  for skill_dir in "$src"/*/; do
+    [ -d "$skill_dir" ] || continue
+    local name
+    name=$(basename "$skill_dir")
+    [ -f "$skill_dir/SKILL.md" ] || continue
 
-      # Guard: frontmatter must start on line 1 and its name must match the dir.
-      # (A comment above the frontmatter breaks description parsing in harnesses.)
-      if [ "$(head -n 1 "$skill_dir/SKILL.md")" != "---" ]; then
-        echo "  ⚠ $name: SKILL.md does not start with '---' frontmatter on line 1" >&2
-      else
-        local fm_name
-        fm_name=$(sed -n '2,10s/^name:[[:space:]]*//p' "$skill_dir/SKILL.md" | head -n 1)
-        if [ -n "$fm_name" ] && [ "$fm_name" != "$name" ]; then
-          echo "  ⚠ $name: frontmatter name '$fm_name' does not match directory name" >&2
-        fi
+    # Guard: frontmatter must start on line 1 and its name must match the dir.
+    # (A comment above the frontmatter breaks description parsing in harnesses.)
+    if [ "$(head -n 1 "$skill_dir/SKILL.md")" != "---" ]; then
+      echo "  ⚠ $name: SKILL.md does not start with '---' frontmatter on line 1" >&2
+    else
+      local fm_name
+      fm_name=$(sed -n '2,10s/^name:[[:space:]]*//p' "$skill_dir/SKILL.md" | head -n 1)
+      if [ -n "$fm_name" ] && [ "$fm_name" != "$name" ]; then
+        echo "  ⚠ $name: frontmatter name '$fm_name' does not match directory name" >&2
       fi
+    fi
 
-      cp -R "$skill_dir" "$dest/$name"
-      count=$((count + 1))
-    done
-  fi
+    cp -R "$skill_dir" "$dest/$name"
+    count=$((count + 1))
+  done
 
   echo "  ✓ $count $label → $harness_name/$label/"
 }
@@ -103,12 +111,11 @@ fi
 
 if $CLEAN; then
   for harness in "${TARGETS[@]}"; do
-    for label in rules skills; do
-      if [ -d "$harness/$label" ]; then
-        rm -rf "$harness/$label"
-        echo "  ✓ Cleaned $(basename "$harness")/$label/"
-      fi
-    done
+    remove_stale_rule_copies "$harness"
+    if [ -d "$harness/skills" ]; then
+      rm -rf "$harness/skills"
+      echo "  ✓ Cleaned $(basename "$harness")/skills/"
+    fi
   done
   exit 0
 fi
@@ -119,12 +126,8 @@ echo "Installing from .claude/ →"
 
 for harness in "${TARGETS[@]}"; do
   harness_name=$(basename "$harness")
-  if $INSTALL_RULES; then
-    copy_tree "$SOURCE_DIR/rules" "$harness/rules" "rules" "$harness_name"
-  fi
-  if $INSTALL_SKILLS; then
-    copy_tree "$SOURCE_DIR/skills" "$harness/skills" "skills" "$harness_name"
-  fi
+  remove_stale_rule_copies "$harness"
+  copy_tree "$SOURCE_DIR/skills" "$harness/skills" "skills" "$harness_name"
 done
 
 echo "Done."

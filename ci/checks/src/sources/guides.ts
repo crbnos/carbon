@@ -107,6 +107,21 @@ export function loadRuleGlobs(root: string): RuleGlob[] {
   );
 }
 
+/**
+ * Every `CLAUDE.md` and `CLAUDE.local.md` on disk, tracked or not, at any
+ * depth, `.claude/CLAUDE.md` included. Git removes a tracked file on a pull but
+ * never an untracked or ignored one, so a developer's own copy is found only
+ * here. Other worktrees (`.claude/worktrees/`) are their own repos and are
+ * skipped.
+ */
+export function loadLocalClaudeMd(root: string): string[] {
+  return globSync(["**/CLAUDE.md", "**/CLAUDE.local.md"], {
+    cwd: root,
+    dot: true,
+    ignore: ["**/node_modules/**", "**/.git/**", ".claude/worktrees/**"]
+  }).sort();
+}
+
 /** Each glob of a markdown file's `paths:` frontmatter, with its 1-based line. */
 export function frontmatterPaths(
   contents: string
