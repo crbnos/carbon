@@ -9,7 +9,7 @@ cd packages/testing && pnpm exec vitest list
 ```
 
 - These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`) and the results table (`src/results-table.ts`). No test in `e2e/database/` covers this package.
-- The helpers are exercised by the browser flows in `e2e/ui/`. CI runs them on main, and on a PR only when someone comments `/e2e` (`.github/workflows/browser-tests.yml`).
+- The helpers are exercised by the browser flows in `e2e/ui/`. CI runs them only when asked: a `/e2e` comment on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
 - The test id rules are checks, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/conformance/ui/no-literal-test-id.ts`.
 
 ## Rules no test proves yet
