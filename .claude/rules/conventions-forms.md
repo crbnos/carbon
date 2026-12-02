@@ -9,402 +9,84 @@ paths:
 
 # Forms Conventions
 
-Forms in Carbon follow a three-part pattern: **zod validator** (module `.models.ts`)
-→ **form component** (`ValidatedForm` in `ui/`) → **route action** (validate +
-service call + redirect).
+Applies when you build a form: a zod validator in `.models.ts`, a `ValidatedForm` component in `ui/`, and the route action that checks the request and calls one service function. The design of a form (layout, labels, copy) is in `.claude/skills/carbon-design/references/forms.md`.
 
-Real reference examples (current code):
+## Do: the mechanics
 
-- `apps/erp/app/modules/accounting/ui/PaymentTerms/PaymentTermForm.tsx` + route
-  actions `apps/erp/app/routes/x+/accounting+/payment-terms.new.tsx` (create) and
-  `payment-terms.$paymentTermId.tsx` (edit).
-- `apps/erp/app/modules/resources/ui/WorkCenters/WorkCenterForm.tsx` +
-  `apps/erp/app/routes/x+/resources+/work-centers.new.tsx`.
-- `apps/erp/app/modules/inventory/ui/StorageRules/StorageRuleForm.tsx` (uses
-  `.superRefine`, `zfd.checkbox`, `zfd.repeatableOfType`; its validator lives in
-  the module's one `inventory.models.ts`).
-
-## File Locations
-
-| Piece | ERP Location | MES Location |
-|-------|-------------|-------------|
-| Validator | `app/modules/{module}/{module}.models.ts` | `app/services/models.ts` |
-| Form UI | `app/modules/{module}/ui/{Feature}/{Feature}Form.tsx` | Inline in route or `app/components/` |
-| Create action | `app/routes/x+/{module}+/{resource}.new.tsx` | `app/routes/x+/{resource}.tsx` |
-| Edit action | `app/routes/x+/{module}+/{resource}.${id}.tsx` | same route |
-| Form fields | `~/components/Form` (re-exports `@carbon/form` + domain selectors) | `@carbon/form` directly |
-
-Import fields from the barrel `~/components/Form`, not deep `@carbon/form` paths.
-The barrel re-exports every base field from `@carbon/form` plus the ERP domain
-selectors (`apps/erp/app/components/Form/index.ts`).
-
-## 1. Validator (zod schema)
-
-Define in the module's `.models.ts`. **Import is `import { z } from "zod"` and
-`import { zfd } from "zod-form-data"`** - there is NO `@carbon/form` schema helper;
-the schema is plain zod. Use `zfd` to coerce raw `FormData` strings into the right
-types.
-
-```typescript
-import { z } from "zod";
-import { zfd } from "zod-form-data";
-
-export const thingValidator = z.object({
-  id: zfd.text(z.string().optional()),               // optional id (create vs edit)
-  name: z.string().min(1, { message: "Name is required" }),
-  type: z.enum(thingTypes, {                          // enum with custom message
-    errorMap: () => ({ message: "Type is required" })
-  }),
-  quantity: zfd.numeric(z.number().min(0)),           // number from FormData
-  isActive: zfd.checkbox(),                           // checkbox boolean
-  notes: zfd.text(z.string().optional()),             // optional text
-  tags: zfd.repeatableOfType(z.string()).optional(),  // repeated form field → array
-});
-```
-
-### Validator rules
-
-| Field type | Use |
-|------------|-----|
-| Optional string | `zfd.text(z.string().optional())` |
-| Number from FormData | `zfd.numeric(z.number())` |
-| Checkbox boolean | `zfd.checkbox()` |
-| Repeated field → array | `zfd.repeatableOfType(z.string())` |
-| Enum | `z.enum(values, { errorMap: () => ({ message }) })` |
-| Required array | `z.array(z.string().min(1)).min(1, { message })` |
-| Cross-field | `.refine()` / `.superRefine()` on the object |
-
-## 2. Form Component
-
-The core is `ValidatedForm` wrapping the fields. The **`validator` prop takes the
-raw zod schema directly** (e.g. `validator={thingValidator}`), NOT a wrapped
-validator - wrapping with `validator(schema)` happens only in the route action.
-
-Real forms typically: wrap in a `ModalDrawer*` container (`@carbon/react`), pass a
-`useFetcher()` to the form, set `className="flex flex-col h-full"`, and use Lingui
-``t`...` `` for labels. Containers vary (Drawer, Modal, Card, inline) - match
-neighboring routes.
-
-```typescript
-import { ValidatedForm } from "@carbon/form";
-import {
-  Button,
-  HStack,
-  ModalDrawer,
-  ModalDrawerBody,
-  ModalDrawerContent,
-  ModalDrawerFooter,
-  ModalDrawerHeader,
-  ModalDrawerProvider,
-  ModalDrawerTitle,
-  VStack
-} from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
-import { useFetcher } from "react-router";
-import type { z } from "zod";
-import {
-  CustomFormFields,
-  Hidden,
-  Input,
-  Select,
-  Submit
-} from "~/components/Form";
-import { usePermissions } from "~/hooks";
-import { thingValidator } from "~/modules/things/things.models";
-import { path } from "~/utils/path";
-
-type ThingFormProps = {
-  initialValues: z.infer<typeof thingValidator>;
-  type?: "modal" | "drawer";
-  open?: boolean;
-  onClose: () => void;
-};
-
-const ThingForm = ({ initialValues, type = "drawer", open, onClose }: ThingFormProps) => {
-  const { t } = useLingui();
-  const permissions = usePermissions();
-  const fetcher = useFetcher<{}>();
-
-  const isEditing = initialValues.id !== undefined;
-  const isDisabled = isEditing
-    ? !permissions.can("update", "things")
-    : !permissions.can("create", "things");
-
-  return (
-    <ModalDrawerProvider type={type}>
-      <ModalDrawer open={open} onOpenChange={(o) => { if (!o) onClose?.(); }}>
-        <ModalDrawerContent>
-          <ValidatedForm
-            validator={thingValidator}
-            method="post"
-            action={isEditing ? path.to.thing(initialValues.id!) : path.to.newThing}
-            defaultValues={initialValues}
-            fetcher={fetcher}
-            className="flex flex-col h-full"
-          >
-            <ModalDrawerHeader>
-              <ModalDrawerTitle>{isEditing ? t`Edit Thing` : t`New Thing`}</ModalDrawerTitle>
-            </ModalDrawerHeader>
-            <ModalDrawerBody>
-              <Hidden name="id" />
-              <Hidden name="type" value={type} />
-              <VStack spacing={4}>
-                <Input name="name" label={t`Name`} />
-                <Select name="type" label={t`Type`} options={typeOptions} />
-                <CustomFormFields table="thing" />
-              </VStack>
-            </ModalDrawerBody>
-            <ModalDrawerFooter>
-              <HStack>
-                <Submit isDisabled={isDisabled}>{t`Save`}</Submit>
-                <Button size="md" variant="solid" onClick={() => onClose?.()}>
-                  {t`Cancel`}
-                </Button>
-              </HStack>
-            </ModalDrawerFooter>
-          </ValidatedForm>
-        </ModalDrawerContent>
-      </ModalDrawer>
-    </ModalDrawerProvider>
-  );
-};
-```
-
-### Form component rules
-
-- Type props with `z.infer<typeof validator>`.
-- `validator={rawZodSchema}` - pass the schema directly.
-- Include `<Hidden name="id" />` for edit support; `<Hidden name="type" value={type} />`
-  when the action branches on `modal` vs page submission.
-- `<CustomFormFields table="{tableName}" />` renders per-table custom fields.
-- `VStack spacing={4}` for vertical layout; `grid grid-cols-1 lg:grid-cols-3
-  gap-x-8 gap-y-4` for multi-column.
-- Permission check drives `isDisabled` on `<Submit>`.
-- **A submit button must disable while its own submission is in flight.** Inside a
-  `ValidatedForm` use `<Submit>`, which disables on `isSubmitting`; the form itself
-  also drops a re-entrant submit, so the two together make a double POST impossible.
-  On a `fetcher.Form` / `<Form>` bind the button yourself —
-  `isLoading={fetcher.state !== "idle"}` (on `@carbon/react`'s `Button`, `isLoading`
-  disables as well as spins), or `navigation.formAction === <action>` for a
-  navigation form. Every extra click is a whole extra POST: `fetcher.submit` aborts
-  the previous browser request, but the server action it started runs to completion
-  — nothing reads `request.signal`. A slow action (render a PDF, post a ledger entry,
-  email a customer) is exactly where this bites, and the missing spinner is what
-  invites the second click. Enforced by `no-unguarded-submit` (`@carbon/checks`);
-  note that an `isDisabled` bound to something that is not a submit-state signal
-  does NOT count.
-- Pass `fetcher` from `useFetcher()` when the form is a drawer/modal (so loading
-  state and action data flow through the fetcher); plain page forms may omit it.
-
-## 3. Route Action
-
-A route action checks the request, then makes ONE service-function call, then
-returns its result. The write and every check it needs live in the service
-function (`<module>.server.ts`), so the API, MCP and workflows run the same logic.
-See `module-files.md`.
-
-```typescript
-import { respond } from "@carbon/api/carbon.server";
-import { authorize } from "@carbon/auth/auth.server";
-import { validator } from "@carbon/form";
-import type { ActionFunctionArgs } from "react-router";
-import { thingValidator } from "~/modules/things/things.models";
-import { setCustomFields } from "~/utils/form";
-import { path } from "~/utils/path";
-
-export async function action(args: ActionFunctionArgs) {
-  const input = await validator(thingValidator).request(args, {
-    params: ["thingId"] // only for an edit route
-  });
-  if ("invalid" in input) return input.invalid;
-
-  const { api } = await authorize(args.request);
-  const result = await api.things.updateThing({
-    ...input.data,
-    id: input.params.thingId,
-    customFields: input.formData ? setCustomFields(input.formData) : undefined
-  });
-
-  // A fetcher form: return the result; `useAction` toasts an error.
-  return result;
-  // A navigating form instead: flash the error, or `message`, and redirect.
-  // return respond(args.request, result).redirect(path.to.things, {
-  //   message: "Thing saved"
-  // });
-}
-```
-
-### Route action rules
-
-| Step | Pattern |
-|------|---------|
-| Check the request | `validator(schema).request(args, { method?, params? })` (`@carbon/form`): the method (default POST, else 405), the named route params (400), then the body (form data or JSON). Pass no schema when the action reads no body |
-| Invalid body | `if ("invalid" in input) return input.invalid` (the 422 `validationError`) |
-| Auth | `authorize(args.request)` (`@carbon/auth/auth.server`) authenticates the caller. The service function's `permission` is the gate, so the action passes no gate of its own |
-| One call | `api.<module>.<name>(input)`. No write in the route itself (a `.from(...)` write, Kysely, `invokePosting`): the `route-action-shape` check fails it |
-| Custom fields | `setCustomFields(input.formData)` (`~/utils/form`) when the body is form data |
-| Fetcher form | `return result` |
-| Navigating form | `return respond(args.request, result).redirect(to, { message, onError })`. A refused save posted from the action's own page stays on the form with `{ formError }`, which `ValidatedForm` shows inline; one posted from another page (a button to an action-only route) redirects to `onError ?? to` (`staysOnForm`, `@carbon/api`) |
-
-Actions return **plain objects** or `data(value, init)`. Do NOT use `json(...)` -
-that is the old Remix helper and is not used here.
-
-### Legacy shape
-
-Many actions still call a building block directly. They keep the old order until
-their module migrates: `assertIsPost(request)` → `authorize(request, { create | update: "module" })`
-→ `const formData = await request.formData()` → `validator(schema).validate(formData)`
-→ `return validationError(validation.error)` on failure → the service call →
-`return data({}, await flash(request, error(...)))` on failure, or
-`throw redirect(path, await flash(request, success(...)))` on success (a modal
-branch may `return data(row, { status: 201 })`). Do not write new actions this way.
-
-## 4. Route Default Export
-
-Page (non-modal) routes export a default component that renders the form:
-
-```typescript
-export default function NewThingRoute() {
-  const initialValues = { name: "", type: "Default" as const };
-  return <ThingForm initialValues={initialValues} />;
-}
-```
-
-Edit routes load data in the loader and pass it through:
-
-```typescript
-export default function EditThingRoute() {
-  const { thing } = useLoaderData<typeof loader>();
-  return <ThingForm initialValues={thing} />;
-}
-```
-
-Drawer/modal forms are often rendered by a parent list route instead of having
-their own default export; the route file may then be action-only.
-
-## Available Form Components
-
-### Base fields (`@carbon/form`, re-exported by `~/components/Form`)
-
-Source: `packages/form/src/components/`.
-
-| Component | Notable props | Use for |
-|-----------|---------------|---------|
-| `Input` / `InputControlled` | `name, label, prefix?, suffix?` | Text |
-| `Number` / `NumberControlled` | `name, label, formatOptions?, minValue?, maxValue?` | Numeric with steppers |
-| `TextArea` / `TextAreaControlled` | `name, label` | Multi-line |
-| `Select` / `SelectControlled` | `name, label, options: {label,value}[]` | Dropdown |
-| `Combobox` | `name, label, options` | Searchable dropdown |
-| `CreatableCombobox` | `name, label, options, onCreateOption?` | Searchable + create |
-| `MultiSelect` / `CreatableMultiSelect` | `name, label, options` | Multi-select |
-| `Boolean` | `name, label, description?` | Switch/toggle |
-| `Radios` | `name, label, options` | Radio buttons |
-| `DatePicker` / `DateTimePicker` / `TimePicker` | `name, label` | Date / time |
-| `Timezone` | `name, label` | Timezone select |
-| `Hidden` | `name, value?` | Hidden field |
-| `Password` | `name, label` | Password with toggle |
-| `PhoneInput` | `name, label` | Phone |
-| `InputOTP` | `name` | OTP code |
-| `Array` / `ArrayNumeric` | `name, label` | Dynamic list fields |
-| `Submit` / `DefaultDisabledSubmit` | `isDisabled?, withBlocker?` | Submit button |
-| `ChoiceCardGroup` | `options` | Card-style choice group |
-
-### Domain selectors (`~/components/Form` only)
-
-Combobox/CreatableCombobox wrappers that auto-load options from stores - use these
-instead of a raw `Combobox` when the entity matches. Current set
-(`apps/erp/app/components/Form/index.ts`):
-
-`Abilities`, `Ability`, `Account` (+`AccountControlled`), `AddressAutocomplete`,
-`AssetClass`, `Color`, `ConversionFactor`, `CostCenter`, `Currency`, `Customer`,
-`CustomerContact`, `CustomerLocation`, `CustomerStatus`, `Customers`,
-`CustomerType`, `CustomerTypes`, `CustomFormFields`, `DefaultMethodType`,
-`Department`, `EmailRecipients`, `EmojiPicker`, `Employee`, `Employees`, `Item`,
-`ItemPostingGroup`, `Items`, `Location`, `MaterialType`, `Part`, `PaymentTerm`,
-`Procedure`, `Process`, `Processes`, `Sequence`, `SequenceOrCustomId`, `Service`,
-`ShelfLifeStartProcess`, `ShelfLifeStartTiming`, `Shift`, `ShippingMethod`,
-`StandardFactor`, `StorageTypes`, `StorageUnit`, `Supplier`, `SupplierContact`,
-`SupplierLocation`, `SupplierProcess`, `SupplierStatus`, `Suppliers`,
-`SupplierType`, `Tags`, `Tool`, `UnitHint`, `UnitOfMeasure`, `User`, `Users`,
-`WorkCenter`, `WorkCenters`.
+- Put an ERP validator in `app/modules/{module}/{module}.models.ts`, and an MES one in `apps/mes/app/services/models.ts`.
+- Put an ERP form in `app/modules/{module}/ui/{Feature}/{Feature}Form.tsx`. An MES form sits in its route or in `apps/mes/app/components/`.
+- Put the create action in `app/routes/x+/{module}+/{resource}.new.tsx` and the edit action in `{resource}.$id.tsx`.
+- Write the schema in plain zod: `import { z } from "zod"` and `import { zfd } from "zod-form-data"`.
+- Coerce form data with `zfd`: `zfd.text(z.string().optional())` for optional text, `zfd.numeric(z.number())` for a number, `zfd.checkbox()` for a boolean, `zfd.repeatableOfType(z.string())` for a repeated field.
+- Give an enum its message with zod 4's option: `z.enum(values, { error: "Type is required" })`.
+- Write a required array as `z.array(z.string().min(1)).min(1, { message })`, and a cross-field rule with `.refine()` or `.superRefine()` on the object.
+- Import a validator from its file (`~/modules/{module}/{module}.models`). Modules have no barrel.
+- In the ERP, import fields from `~/components/Form`. It re-exports `@carbon/form` and adds the domain selectors. Other apps import from `@carbon/form`.
+- Use a domain selector (`Customer`, `Item`, `Location`, …) instead of a raw `Combobox` when the entity matches.
+- Pass the raw schema to `ValidatedForm`: `validator={thingValidator}`. The `validator(...)` wrapper is for actions.
+- Type form props with `z.infer<typeof thingValidator>`.
+- Add `<Hidden name="id" />` for edit support, and `<Hidden name="type" value={type} />` when the action branches on a modal versus a page submission.
+- Render `<CustomFormFields table="{tableName}" />` when the table has custom fields, and save them in the action with `setCustomFields(input.formData)` (`~/utils/form`).
+- Drive `isDisabled` on `<Submit>` from a permission check.
+- Inside a `ValidatedForm`, submit with `<Submit>`. On a `fetcher.Form` or `<Form>`, bind the button to the submission: `isLoading={fetcher.state !== "idle"}`, or `navigation.formAction` for a navigation form.
+- Pass a `fetcher` to a form in a drawer or modal. A plain page form may omit it.
+- Lay fields out with `VStack spacing={4}`, or `grid grid-cols-1 lg:grid-cols-3 gap-x-8 gap-y-4` for columns.
+- Match the container (drawer, modal, card, inline) of the neighbouring routes.
+- Label with Lingui (`t` from `useLingui()`).
+- Use `path.to.*` from `~/utils/path` for every URL.
+- In the action, check the request with `validator(schema).request(args, { method?, params? })` (`@carbon/form`). Pass no schema when the action reads no body. Return `input.invalid` when it is there.
+- Authenticate with `authorize(args.request)`. The service function's `permission` is the gate, so the action passes no gate of its own.
+- Make one service-function call, `api.<module>.<name>(input)`, and return its result from a fetcher form. From a navigating form, return `respond(args.request, result).redirect(to, { message, onError })`.
+- Return plain objects or `data(value, init)` from an action.
+- React to an action's result with `useAction` from `@carbon/query` (`onSuccess`, `onError`), not an effect on `fetcher.data`.
+- A page route's default export renders the form with initial values; an edit route passes the loader's row. A drawer or modal form rendered by its list route may leave its own route action-only.
+- Build enum options from the const array: `thingTypes.map((t) => ({ label: t, value: t }))`.
 
 ### Test ids
 
-The whole scheme (actions, dialogs, forms) is in `conventions-ui.md`, Test ids.
-The shared `Submit` carries `getTestId("action", "submit")` (`action:submit`).
+- Every field's group (its `FormControl`) carries `data-testid="field:<name>"`, where `<name>` is the field's key in the validator. A test fills it through `@carbon/testing` by the role it holds: a `textbox`, a `switch` or a `combobox`. A field with none of those cannot be filled by a test or a screen reader.
+- A field component that renders its own `FormControl` gives it `data-testid={getTestId("field", name)}`.
+- A `FormControl` that only wraps another field (a label over a `Process` select) gets no id.
+- An item of `Array` or `ArrayNumeric` is `field:<name>[<index>]` or `field:<name>.<index>`, like the input's name.
+- The shared `Submit` carries `getTestId("action", "submit")`. The rest of the scheme is in `conventions-ui.md`, Test ids.
 
-Every field's group (its `FormControl`) carries `data-testid="field:<name>"`,
-where `<name>` is the field's key in the validator. A test fills it through
-`@carbon/testing`, by the role of what the group holds: a `textbox`, a `switch`
-or a `combobox`. A field with none of those cannot be filled, by a test or with a
-screen reader.
+## Never
 
-```ts
-type PartInput = TestFormInput<typeof partValidator>;
-const newPart = form<PartInput>("part"); // its ValidatedForm has getTestId("form", "part")
-await ui.save(newPart, { name: "Bracket", unitCost: 4.5 });
-```
+- Never parse request input with `.parse()` or `safeParse` in a ValidatedForm action. Use `validator`.
+- Never answer an action with `json(...)`. Use `data`.
+- Never write to the database in a route action. Call the service function.
+- Never write a new action in the legacy shape (`assertIsPost`, a permission gate in the route, then `validator(schema).validate(formData)` and a flash redirect). Many remain; leave them until their module moves.
+- Never export a `clientAction` or name the lists a form changes: `createInvalidationMiddleware` in the app root marks every cached loader stale after any action.
+- Never find a field in a test by its label or placeholder.
+- Never write a test id as a string.
+- Never unmount a field of a form whose action saves the whole record (a closed fold, a conditional card): the save clears its column. Hide it and keep it mounted, as `FormFold` does.
 
-- A test never finds a field by its label or placeholder: both change with
-  the copy and with the language.
-- A field component that renders its own `FormControl` gives it
-  `data-testid={getTestId("field", name)}` (`@carbon/testing`). Never write the id as a
-  string: the helper is the one place that names it.
-- A `FormControl` that only wraps another field (a label over a `Process`
-  select) gets no id; the inner field has its own.
-- An item of `Array` / `ArrayNumeric` is `field:<name>[<index>]` /
-  `field:<name>.<index>`, the same as the input's name.
+## Enforced by a check
 
-## Common Patterns
+- `no-unguarded-submit`: a submit button disables while its submission is in flight. An `isDisabled` bound to anything else does not count.
+- `route-action-shape`: no client, Kysely or `invokePosting` write in an ERP route.
+- `form-field-budget`: a form with more than 14 fields groups them (`FormGroup`, `FormFold`) or steps them.
+- `no-default-on-effects`: use `.prefault()` when a default must run through a schema with transforms.
+- `no-literal-test-id`: a `data-testid` comes from `@carbon/testing`.
+- `lingui-macro-misuse`: translate with `useLingui().t` or `<Trans>`.
 
-### Dependent fields
+## Copy from
 
-```typescript
-const [categoryId, setCategoryId] = useState(initialValues.categoryId ?? "");
-
-<AccountCategory name="categoryId" onChange={(cat) => setCategoryId(cat?.id ?? "")} />
-<AccountSubcategory name="subcategoryId" accountCategoryId={categoryId} />
-```
-<!-- UNVERIFIED: AccountCategory/AccountSubcategory selectors not present in the
-current `~/components/Form/index.ts` export list; pattern shape is correct but
-those exact component names may have changed. -->
-
-### Enum options from const array
-
-```typescript
-const typeOptions = thingTypes.map((t) => ({ label: t, value: t }));
-<Select name="type" label="Type" options={typeOptions} />
-```
-
-### Cache invalidation
-
-Nothing to write. The root client middleware (`createInvalidationMiddleware`,
-`@carbon/query`) marks every cached loader entry stale after any action, so a
-form's route does not export a `clientAction` and does not name the lists it
-changes. See `clientAction-patterns.md`.
-
-### Reacting to the result
-
-Use `useAction` from `@carbon/query` instead of `useFetcher` plus an effect that
-watches `fetcher.data`:
-
-```typescript
-const fetcher = useAction<typeof action>({
-  onSuccess: () => onClose(),
-  onError: (data) => toast.error(data.message)
-});
-// <ValidatedForm fetcher={fetcher} …> or fetcher.submit(…), as before
-```
+- Form, create and edit actions: `apps/erp/app/modules/accounting/ui/PaymentTerms/PaymentTermForm.tsx`, `apps/erp/app/routes/x+/accounting+/payment-terms.new.tsx`, `payment-terms.$paymentTermId.tsx` (same folder).
+- Another pair: `apps/erp/app/modules/resources/ui/WorkCenters/WorkCenterForm.tsx` and `apps/erp/app/routes/x+/resources+/work-centers.new.tsx`.
+- `.superRefine`, `zfd.checkbox`, `zfd.repeatableOfType`: `apps/erp/app/modules/inventory/ui/StorageRules/StorageRuleForm.tsx` and its validator in `apps/erp/app/modules/inventory/inventory.models.ts`.
+- Action with a validator, a field error and a redirect: `apps/erp/app/routes/x+/job+/$jobId.details.tsx`.
+- The fields: `packages/form/src/components/`. The domain selectors: `apps/erp/app/components/Form/index.ts`.
+- A test filling a form: `TestFormInput` in `e2e/ui/records/items/part.ts`.
 
 ## Checklist
 
-- [ ] Zod validator in `{module}.models.ts` (`import { z } from "zod"` + `zfd`)
-- [ ] Validator imported from `~/modules/{module}/{module}.models` (modules have no barrel)
-- [ ] Form component with `ValidatedForm`, raw schema in `validator` prop
-- [ ] Props typed with `z.infer<typeof validator>`; `<Hidden name="id" />` present
-- [ ] Route action: `validator(schema).request(args, …)` → `authorize(request)` →
-      one service-function call → return the result or `respond(...).redirect(...)`
-- [ ] `setCustomFields(formData)` + `<CustomFormFields table="..." />` if the
-      table has custom fields
-- [ ] Path helpers in `~/utils/path` (use `path.to.*`, never hardcoded URLs)
-- [ ] Container matches neighboring routes (ModalDrawer, Card, inline, etc.)
+- [ ] Validator in `{module}.models.ts`, imported from that file
+- [ ] `ValidatedForm` with the raw schema, props typed with `z.infer`, `<Hidden name="id" />`
+- [ ] Action: `validator(schema).request(args, …)`, `authorize(args.request)`, one service-function call, then the result or `respond(...).redirect(...)`
+- [ ] Custom fields saved and rendered when the table has them
+- [ ] Container matches the neighbouring routes
+
+## See also
+
+- `packages/form/AGENTS.md`, `.claude/rules/module-files.md` (route actions), `.claude/rules/conventions-ui.md`

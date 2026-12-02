@@ -1,105 +1,66 @@
 # @carbon/testing
 
-The helpers Carbon's end-to-end tests are written with, and what the app shares with them. No tests, records or runner live here: they are in `e2e/ui/` (see `e2e/ui/README.md`).
+The helpers Carbon's browser tests are written with, the test ids the app shares with them, and the pieces CI uses to split and report a browser run. No tests, records or runner live here: they are in `e2e/ui/`.
 
-| Export | What it is | Who imports it |
-| --- | --- | --- |
-| `@carbon/testing` | `getTestId(kind, name)` for test ids, over the names in `TestRegistry`, and `appStateAttributes`. No imports of its own. | the app and tests |
-| `@carbon/testing/helpers` | `form`, `TestFormInput`, `any`, `test` and `expect` (e2e's, with `ui` in every test), `faker`, `defineRecord`, `bindCreate`, `bindRecord`, `unique` | tests and records |
+## The rules are the test titles
 
-| Layer | File | What it does |
-| --- | --- | --- |
-| `ui` | `src/ui.ts` | Fills fields and forms by test id, presses buttons by name; reads what a page shows by text, role and name; waits for the app to be idle before each step and for a submission's answer after a submit |
-| `defineRecord` | `src/record.ts` | Declares one record: how it is made (`create`), what a user can do to it (`actions`) and, under `assert`, what its pages must show |
-| `test` | `src/helpers.ts` | e2e's, with `ui`; a suite extends it with its records as `carbon` |
-
-## How a record and a test read
-
-```ts
-type PartInput = TestFormInput<typeof partValidator>;
-const newPart = form<PartInput>("part");
-
-export const part = defineRecord({
-  name: "part",
-  async create({ app, ui }, input: PartInput = {}) {
-    const entered = {
-      id: unique("P").replace(" ", "-"),
-      name: faker.commerce.productName(),
-      description: faker.commerce.productDescription(),
-      ...input
-    };
-    await app.open("/x/part/new");
-    await ui.save(newPart, entered);
-    return { id: await ui.recordId("part"), entered };
-  },
-  actions: (part, { app, ui }) => ({
-    async setCost(cost: CostInput) { /* … */ },
-    assert: {
-      async hasName(name: string) {
-        await app.open(`/x/part/${part.id}/details`);
-        await ui.in("region", "Properties").sees(name);
-      }
-    }
-  })
-});
-
-const test = base.extend<{ carbon: Carbon }>({
-  carbon: async ({ app, ui }, use) => {
-    await use({ part: bindCreate(part, { app, ui }) });
-  }
-});
-
-test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon }) => {
-  const part = await carbon.part.create({ name: "Graded part" });
-  await part.assert.hasName("Graded part");
-});
+```bash
+cd packages/testing && pnpm exec vitest list
 ```
 
-## Always
+- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`) and the results table (`src/results-table.ts`). No test in `e2e/database/` covers this package.
+- The helpers are exercised by the browser flows in `e2e/ui/`. CI runs them only when asked: a `/e2e` comment on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
+- The test id rules are checks, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/conformance/ui/no-literal-test-id.ts`.
 
-- **Keep tests and records out of this package.** It holds what every suite shares; the tests and records are in `e2e/ui/`.
-- **Fill a form by its test id**, `ui.save(newPart, { … })`: the form by its name in `TestRegistry`, a field by its validator key.
-- **Press what is not a field by what it reads**: `ui.press("Finalize")`, and `ui.press("Finalize", { saves: true })` for the press that posts. `ui.type(label, value)` and `ui.choose(label, value)` are for a box or list that is in no form of its own, `ui.enter(row, column, value)` for a cell of a grid. Give a button an `action` id only when its name cannot single it out, or two screens give it different names. An open dialog hides the page behind it, so its button needs no `dialog` id to be found.
-- **Read the app as a person does**, with no test id: `ui.sees("Posted")` for a text on the page, `ui.status().sees("Posted")` inside a part of the page by its role and name, `ui.in("listitem", { holding: name })` for the line that holds a text. When a page has no name for the part a check needs, give it one a screen reader would use too (`role="group"` with an `aria-label`), never an id. `ui.status()`, `ui.properties()` and `ui.line(text)` are the parts every record page has; `ui.in(role, name)` reaches any other.
-- **Add a name to `TestRegistry` when a test first needs it**, `<record>.<verb>` under its kind, then put it on the element: `data-testid={getTestId("action", "purchaseOrder.finalize")}`. Add it in the same change as the test that uses it: the `unused-test-id` check (`@carbon/checks`) fails a name no element has or no test uses.
-- **Do and check what a person would.** A test opens a page, clicks, types and reads what the page shows: `ui.form("supplier").shows(entered)`, `ui.status().sees("Posted")`. There is no database here: what no page shows is tested in `e2e/database`.
-- **Let a picker choose for itself** where the test does not care: `supplierTypeId: any`. `ui.save` returns what it entered, with what was picked.
-- **Fill the whole form**, as a user would. A record's `create` makes up with `faker` what the test does not say, and returns it as `entered`; a test proves the app kept it: `await part.assert.matches(part.entered)`. Leave at the form's default what decides what happens next (currency, tracking, storage, tax): a test that needs another says so. Quantities and prices a test checks are written in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`. Emails and websites are on `example.com`, so nothing is sent to anyone.
-- **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once by its name, `form<PartInput>("part")`. The id goes on the `ValidatedForm`, next to the validator: `data-testid={getTestId("form", "part")}`. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
-- **Say whether a tap submits.** `saves: true` (`tap({ waitForSubmission: true })` on an action) for a button that posts a form (saves, approves, receives); a plain press for one that only opens a dialog or drawer in the page (Add Line Item, Finalize, Post). `ui` waits for that submission, not for any request: the page loads data on its own too. Waiting for a submission that never comes fails after 30 seconds.
+## Rules no test proves yet
 
-## Ask First
+- `ui` waits for the page to be idle before each step (`createUi`).
+- A press that saves fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
+- A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
 
-- Renaming or removing an id: a fork's tests use it.
-- Adding a dependency or an export.
+## Where to start reading
+
+- Test id names and kinds: `TestRegistry`, `getTestId` in `src/registry.ts`.
+- Filling forms, pressing buttons and reading pages: the `Ui` interface and `createUi` in `src/ui.ts`.
+- Declaring a record and giving it to a test: `defineRecord`, `bindCreate`, `bindRecord` in `src/record.ts`.
+- What every test gets (`ui`): `test` in `src/helpers.ts`.
+- A form's input type from the app's validator: `TestFormInput`, `form`, `any` in `src/form.ts`.
+- Finished records to copy: `e2e/ui/records/`.
+
+## Domain terms
+
+- Record — one kind of thing a test makes (a part, an order). Its `create` fills the whole form, makes up with `faker` what the test does not say, and returns it as `entered`.
+- Action — what a user can do to a record. It opens the page it works on and acts as a person does.
+- Assert — under `assert`, what a record's pages must show (`part.assert.hasName`). It reads the page, never the database.
+- Test id — `<record>.<verb>` under a kind (action, dialog, form). An id is for what a test fills, and for the few buttons no name singles out. A field is found by its validator key.
+- Press — a button, tab or radio is found by what it reads (`ui.press("Finalize")`). `saves: true` for the press that posts a form; a plain press for one that only opens a dialog or drawer.
+- Settings — `test` reads `CARBON_TEST_SEED`. `e2e/ui/e2e.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
+- A run makes new records with unique names and leaves them in the company.
 
 ## Never
 
-- Type a test id as a string at the element. The `no-literal-test-id` check (`@carbon/checks`) fails it.
-- Give an element a test id so a test can read it. An id is for what a test fills, and for the few buttons no name singles out.
-- Find an element by CSS. If a check cannot be written with text, role or name, add `ui.css(selector)` with that check, as the last resort; it is not there until one needs it.
-- Sleep or wait for a fixed time. Wait for `ui.idle()`, a submission's answer, or a locator.
-- Import `@carbon/testing/helpers` from app code: it loads e2e.
+- Type a test id as a string at the element. Add the name to `TestRegistry` in the change that adds the test, and use `getTestId`.
+- Give an element a test id so a test can read it. Read it by its text, role and name (`ui.sees`, `ui.status().sees`, `ui.in`).
+- Find an element by CSS.
+- Sleep or wait a fixed time. Wait for `idle`, a submission or a locator.
+- Import `@carbon/testing/helpers` from app code. It loads the test runner. App code imports `@carbon/testing` only.
+- Read or change the database from a browser test. What no page shows is tested in `e2e/database/`.
 
-## Where the tests are
+## How it connects
 
-A test is an `e2e/ui/**/*.e2e.ts` file. It imports `test` and `expect` from `e2e/ui/test.ts`, which has every record as `carbon`, and uses `{ session: "user" }`, the session `sign-in.setup.e2e.ts` saves. Nothing lists the files: the config finds them.
+- apps and UI packages (`apps/erp`, `apps/mes`, `packages/form`, `packages/react`, `packages/ee`) import `getTestId` from the root export. `src/registry.ts` imports nothing, so it is safe in the browser.
+- e2e/ui imports the helpers. `e2e/ui/test.ts` extends `test` with every record as `carbon`.
+- CI imports `./areas`, `./app-image` and `./results-table` to pick, start and report a browser run.
+- This package must not import app code. A validator is imported by the record, with `import type`.
+- Renaming or removing a test id breaks a fork's tests. Ask first.
 
-## What a test needs from where it runs
-
-`test` reads `CARBON_TEST_SEED` (faker's). `e2e/ui/e2e.config.ts` sets it, with `CARBON_TEST_MES_URL` and `CARBON_TEST_EMAIL` (a user who belongs to one company; the run signs them in through the login page with the `DEV_BYPASS_EMAIL` shortcut), from the checkout's `.env.local` by default, and starts the built ERP and MES in production mode for the run.
-
-A suite runs e2e from this package's own install: `test` registers with that copy of e2e, so a second copy would never see the tests.
-
-Each run makes new records with unique ids in that company and leaves them there.
-
-## Validation Commands
+## Typecheck
 
 ```bash
-pnpm exec turbo run typecheck test --filter=@carbon/testing
+pnpm exec turbo run typecheck --filter=@carbon/testing
 ```
 
-## Cross-References
+## Design records
 
-- `.claude/rules/conventions-ui.md` → Test ids: the scheme and its rules
-- `.claude/rules/conventions-forms.md` → Test ids: form fields
+- `e2e/ui/README.md` — how a run is set up and started.
+- `.claude/rules/conventions-ui.md` (Test ids), `.claude/rules/conventions-forms.md` (Test ids), `.claude/rules/testing.md`.

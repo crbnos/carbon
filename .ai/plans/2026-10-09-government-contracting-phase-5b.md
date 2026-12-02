@@ -37,7 +37,7 @@ Brad decided on 2026-10-09 that Phase 5b is commercial (spec decision 18, Q1). F
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/projects-system.md`, `packages/server-functions/AGENTS.md` and `apps/erp/app/modules/accounting/AGENTS.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `packages/server-functions/AGENTS.md` and `apps/erp/app/modules/accounting/AGENTS.md` before Task 1.
 - Before Task 1, run the checks below. If one prints nothing, STOP and report the missing artifact.
 
 ```bash
@@ -1242,9 +1242,9 @@ pnpm --filter erp build
 
 **Depends on:** 20
 **Files:**
-- Create: `.claude/rules/indirect-rates.md`
+- Create: `packages/ee/src/indirect-rates/AGENTS.md`
 - Modify: `.claude/rules/commercial-licensing.md` — the rollout list
-- Modify: `.claude/rules/projects-system.md`
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/implemented/2026-10-09-government-contracting.md`
 
@@ -1428,7 +1428,7 @@ ls .ai/playbooks/government-contracting-phase-5b.md
   5. 🛑 `pnpm --filter erp build` fails with "Server-only module referenced by client", and the cause is outside Phase 5b: `packages/planning/src/mrp/mrp.ts` imports `@carbon/ee/plan.server` and `planning-actions.ts` imports `@carbon/ee/pegging.server` (dynamic imports, Projects Phase 3, `1b80ed58f5`). The ERP's client graph reaches `@carbon/planning` through `purchasing.service.ts` and `production.service.ts`. No 5b commit touches `packages/planning`. With those 2 imports bypassed in the working tree only (then restored), the build passes, so 5b adds no server-only import to the client graph. The fix belongs to Phase 3 and is left for Brad.
   6. `pnpm db:check:backups`: `schema.json` restorable. `pnpm db:check:datasets`: all four pass.
 - Task 21:
-  1. `.claude/rules/indirect-rates.md` also tracks the `indirect-rates` job, the Indirect Rates UI folder and the `indirect-*` routes in its `paths:`, so the rule loads where the pages are edited.
+  1. `packages/ee/src/indirect-rates/AGENTS.md` also tracks the `indirect-rates` job, the Indirect Rates UI folder and the `indirect-*` routes in its `paths:`, so the rule loads where the pages are edited.
   2. `government-contracting.md` said Phases 5b–5d were not built. It now points to `indirect-rates.md` for 5b.
   3. The spec's *Data Model Changes* also gains `projectLedger.burdenFiscalYear` (B8), which the 5b migration adds. Phase 5b is marked done in the status line, *Delivery phases* and the changelog; the acceptance criteria stay unticked until the browser check.
   4. `cd docs && pnpm typecheck` passes.

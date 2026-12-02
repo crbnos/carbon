@@ -150,6 +150,6 @@ pnpm --silent db:check:datasets            # Expected: validator clean ×5; appl
 1. Run `pnpm exec biome check` on the changed files.
 2. Run the typecheck for `@carbon/database`, `@carbon/utils`, `erp` and `@carbon/jobs`.
 3. Run `pnpm db:check:datasets`. If the local DB is down, report that the DB layer was skipped.
-4. Update `DS/AGENTS.md` and `.claude/rules/onboarding-company-templates.md` where they list what the datasets seed.
+4. Update `DS/AGENTS.md` and `packages/database/src/datasets/docs/onboarding-company-templates.md` where they list what the datasets seed.
 
 **Out of scope:** committing (the user commits on request).

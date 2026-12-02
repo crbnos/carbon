@@ -1,43 +1,31 @@
 # Design-language review — run before calling any UI work done
 
-This review is **mandatory** for every piece of UI designed or built with this skill. It is a
-self-critique loop, not a formality: find the gaps, fix them, re-run until clean.
+This review is **mandatory** for every piece of UI designed or built with this skill. It is a self-critique loop, not a formality: find the gaps, fix them, re-run until clean.
 
 ## How to run it
 
-1. **Re-read the design brief** you wrote at the start (archetype, sibling exemplar, reuse /
-   extend / create decisions).
-2. **Open the sibling exemplar again** and compare side by side — structure, header, actions,
-   states, copy. Differences must be intentional and justified.
-3. **Walk the checklist below.** For every item answer PASS / FIX / N/A. Every FIX gets changed
-   now, not listed as a follow-up.
+1. **Re-read the design brief** you wrote at the start (archetype, sibling exemplar, reuse / extend / create decisions).
+2. **Open the sibling exemplar again** and compare side by side — structure, header, actions, states, copy. Differences must be intentional and justified.
+3. **Walk the checklist below.** For every item answer PASS / FIX / N/A. Every FIX gets changed now, not listed as a follow-up.
 4. **Grep your diff** for the mechanical red flags (§3).
-5. **Render it and use it in a real browser (§4).** Not optional when a dev server can run.
-   Walk the states: empty, one row, many rows, long text, locked, no permission, error, dark
-   mode, 1440 / 1024 / 390 px (ERP) or tablet (MES). Perform every capability in the brief.
+5. **Render it and use it in a real browser (§4).** Not optional when a dev server can run. Walk the states: empty, one row, many rows, long text, locked, no permission, error, dark mode, 1440 / 1024 / 390 px (ERP) or tablet (MES). Perform every capability in the brief.
 6. Repeat 3–5 until everything is PASS or a justified N/A. Then write the review summary (§5).
 
 ## 1. The eight questions (answer in one line each)
 
-0. **Can a user do their job here?** Walk the capability table from the brief: can each job
-   be done on this screen, the way the sibling page lets them? Anything read-only that the
-   sibling lets them change is a FIX.
-1. **Does this feel like Carbon?** Put it next to the sibling screen: would a user notice a
-   different hand?
-2. **Is the information hierarchy consistent?** Identity first; one primary; metadata recedes;
-   structure / work / metadata in their zones.
-3. **Did we introduce a new pattern unnecessarily?** For each new component or layout: which
-   existing one was rejected, and why?
-4. **Could an existing Carbon pattern solve this better?** (archetype, overlay, list shape,
-   Status, Enumerable, Empty, BarProgress, ConfirmDelete…)
+0. **Can a user do their job here?** Walk the capability table from the brief: can each job be done on this screen, the way the sibling page lets them? Anything read-only that the sibling lets them change is a FIX.
+1. **Does this feel like Carbon?** Put it next to the sibling screen: would a user notice a different hand?
+2. **Is the information hierarchy consistent?** Identity first; one primary; metadata recedes; structure / work / metadata in their zones.
+3. **Did we introduce a new pattern unnecessarily?** For each new component or layout: which existing one was rejected, and why?
+4. **Could an existing Carbon pattern solve this better?** (archetype, overlay, list shape, Status, Enumerable, Empty, BarProgress, ConfirmDelete…)
 5. **Are spacing, typography, icons, controls and states consistent?**
-6. **Does the interaction behave the way a Carbon user expects?** URL state, keyboard, where
-   create opens, where actions live, save model, destructive flow.
+6. **Does the interaction behave the way a Carbon user expects?** URL state, keyboard, where create opens, where actions live, save model, destructive flow.
 7. **Did any generic SaaS reflex slip in?** Check `anti-patterns.md` §1 line by line.
 
 ## 2. Checklist
 
 ### Functionality
+
 - [ ] Every row of the archetype contract in `functionality.md` is implemented or skipped with a reason
 - [ ] Values users change (qty, price, dates, customer, terms) are editable where shown — line form card, Properties autosave, or form card
 - [ ] Every control posts to a real, verified endpoint; no disabled placeholders or dead buttons
@@ -46,6 +34,7 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Each capability was exercised once in the browser
 
 ### Layout robustness
+
 - [ ] Flex rows: text column `flex-1 min-w-0`, text `truncate`/`line-clamp-1` on `w-full` children, fixed parts `shrink-0`
 - [ ] Trailing hover actions absolutely positioned over a `pr-*` reserve; nothing overlaps text
 - [ ] IDs and money never wrap (`whitespace-nowrap`); long descriptions truncate with `TruncatedTooltipText`
@@ -57,6 +46,7 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Screenshots at 1440 / 1024 / 390 px checked, with the longest real names in the data
 
 ### Structure
+
 - [ ] Correct archetype (`page-archetypes.md`) and matches its exemplar's shape
 - [ ] Identity (readable ID / thumbnail / avatar) visible, copyable where the sibling allows, linked
 - [ ] Meaningful view state lives in the URL (route or search params)
@@ -65,6 +55,7 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Breadcrumbs via route `handle`; paths via `path.to.*`; module registered in submodules / search / Create menu when applicable
 
 ### Actions
+
 - [ ] Exactly one primary per surface; in headers it's the next lifecycle step
 - [ ] Destructive actions are last in a menu, `destructive`, confirmed with `ConfirmDelete`/`Confirm`
 - [ ] Permission-gated controls disabled, not hidden; locked states disable in place
@@ -73,6 +64,7 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Shortcuts use named constants; ⌘↵ saves; no bare letters in MES
 
 ### Visual
+
 - [ ] Tokens only — no raw grays, no hex, no arbitrary sizes; hue only for meaning
 - [ ] Type roles right: serif only for page titles; `text-sm` body; `text-xs` muted labels; `font-medium` emphasis
 - [ ] Spacing on the 4/8/16 rhythm; content widths capped like siblings
@@ -81,11 +73,13 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Works in dark mode and a non-zinc theme
 
 ### Grounding
+
 - [ ] Every import, prop, `path.to.*` helper, hook and schema column used was opened and confirmed in source
 - [ ] Every "same as / copied from X" claim is an import of X or an exact quote of it
 - [ ] Domain special cases are handled with the domain's own predicates (deadline types, lock helpers, nullable dates, multi-currency), and each has a designed rendering
 
 ### Data
+
 - [ ] Lists use the shared `Table` with icons on every column, Title Case translated headers, identity column pinned
 - [ ] Record lists inside drawers/modals/cards are tables (`TableBase` primitives or compact `Table`), not div stacks — with Hyperlink IDs and the entity's Status wrapper
 - [ ] Comparison tables put the things being chosen in rows and the criteria in sortable columns
@@ -95,6 +89,7 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Status colors from `status-colors.ts`, chosen by lifecycle position; wrapper translates labels
 
 ### States
+
 - [ ] Empty (lifecycle vs no results), loading (skeleton of real shape / `isLoading`), error (toast / inline), locked, no permission, plan-gated — each designed and honest
 - [ ] Nothing can be mistaken for another state (empty vs failed, editable vs read-only, pending vs done)
 - [ ] Every overlay/panel that fetches on open has loading (skeleton), error, and empty states — and never shows stale rows from a previous selection
@@ -102,6 +97,7 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Hover reveals also reveal on focus; focus visible everywhere
 
 ### Forms
+
 - [ ] Right container for the record's rank; one form component with swappable shell
 - [ ] Layout: drawer single column; card grid 2→3 cols; custom fields last; long text below
 - [ ] Size: count the visible fields — flat up to ~8, `FormGroup`s to ~14, steps beyond or when an early choice decides the rest (`forms.md` §4a); no holes where a field is hidden; defaults folded
@@ -109,12 +105,14 @@ self-critique loop, not a formality: find the gaps, fix them, re-run until clean
 - [ ] Explicit Save vs autosave per the rule
 
 ### Copy
+
 - [ ] Title Case names things; sentence case says things
 - [ ] Patterns match `content-and-copy.md` (Add X, New/Edit X, Failed to…, No X yet, This cannot be undone.)
 - [ ] Every string (incl. aria-labels, toasts, tooltips, placeholders) through Lingui, whole sentences, `<Plural>` for plurals
 - [ ] User's words, not table names
 
 ### Motion & a11y
+
 - [ ] Property-scoped transitions 150–200ms, press not hover, `initial={false}`, `motion-reduce` fallback
 - [ ] Keyboard path through the main flow; drag & drop has a keyboard sensor
 - [ ] MES: ≥44px targets, nothing hover-only, one dominant action
@@ -139,8 +137,8 @@ grep -nE '<div[^>]*(divide-y|grid-cols-\[)' $FILES                 # record list
 grep -nE 'font-headline|size="h[123]"' $FILES                      # serif only for the page title
 grep -nE 'isDisabled(\s|>|$)|isDisabled=\{true\}' $FILES           # hard-disabled controls → wired action or a real lock condition
 ```
-(`grep -P` may be needed for the lookahead on some systems; if unavailable, grep
-`react-icons/` and inspect.) Every hit is either fixed or justified in the summary.
+
+(`grep -P` may be needed for the lookahead on some systems; if unavailable, grep `react-icons/` and inspect.) Every hit is either fixed or justified in the summary.
 
 ## 4. Browser verification (how)
 
@@ -154,12 +152,8 @@ agent-browser set viewport 1024 800 && agent-browser screenshot <scratchpad>/102
 agent-browser set viewport 390 844  && agent-browser screenshot <scratchpad>/390.png
 agent-browser snapshot -i                          # refs for clicking/filling to exercise capabilities
 ```
-To change a number in a react-aria field, `click` it, `press Meta+a`, then `type` — `fill`
-can append to the existing value (3 → "34"). Re-read the field from `snapshot -i` before saving,
-and confirm the saved value in the database or the reloaded page. Revert every test edit.
-Pick records with the longest names, the most lines and a locked status. After each
-capability (edit qty, change a date, add/delete a line, transition), re-screenshot and confirm
-the page reflects it. Fix, re-render, re-look. Include what you exercised in the summary.
+
+To change a number in a react-aria field, `click` it, `press Meta+a`, then `type` — `fill` can append to the existing value (3 → "34"). Re-read the field from `snapshot -i` before saving, and confirm the saved value in the database or the reloaded page. Revert every test edit. Pick records with the longest names, the most lines and a locked status. After each capability (edit qty, change a date, add/delete a line, transition), re-screenshot and confirm the page reflects it. Fix, re-render, re-look. Include what you exercised in the summary.
 
 ## 5. Review summary (write this at the end)
 

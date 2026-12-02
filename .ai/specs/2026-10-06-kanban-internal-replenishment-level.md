@@ -50,7 +50,7 @@ Two more facts shape the design:
 
 ## Background: what exists today
 
-Read `.claude/rules/kanban-system.md` first. In short:
+Read `apps/erp/app/modules/inventory/docs/kanban-system.md` first. In short:
 
 | Surface | Today |
 |---|---|

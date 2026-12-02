@@ -1457,18 +1457,18 @@ If a typecheck fails inside turbo, re-run the failing package's typecheck direct
 
 **Depends on:** Tasks 1–8
 **Files:**
-- Create: `.claude/rules/workflow-matcher.md`
+- Create: `packages/jobs/src/workflows/docs/workflow-matcher.md`
 - Modify: `.ai/specs/2026-07-30-workflows-matcher.md` — changelog + affected sections
-- Modify: `packages/workflows/AGENTS.md`, `packages/jobs/AGENTS.md`, `.claude/rules/event-system.md`, `.claude/rules/workflow-event-system.md`, `.claude/rules/workflow-event-catalog.md`
+- Modify: `packages/workflows/AGENTS.md`, `packages/jobs/AGENTS.md`, `.claude/rules/event-system.md`, `.claude/rules/workflow-event-system.md`, `packages/ee/src/workflows/docs/workflow-event-catalog.md`
 
 **Steps:**
-1. New rule `.claude/rules/workflow-matcher.md` with frontmatter `paths: ["packages/jobs/src/workflows/**", "packages/jobs/src/inngest/functions/workflows/**", "packages/workflows/src/sync.ts"]`. Content (ground every claim in the committed code): the announcement→event-ids→subscribers→origin→loop-guards→run-row pipeline; the two entry points over one `matchAndQueue` core; `sourceEventId` forms (`pgmq:<msgId>`, `moment:<momentId>`, `schedule:<workflowId>:<dueAtIso>` reserved for phase 6); the dedupe key and the Inngest event id; the reconciler's home in `@carbon/workflows` (and why not `@carbon/database` — the turbo cycle); the act-as-owner constraint (a workflow action writes through the owner-scoped client or it is untagged and invisible to loop protection); the stub consumer being phase 4's replacement point.
+1. New rule `packages/jobs/src/workflows/docs/workflow-matcher.md` with frontmatter `paths: ["packages/jobs/src/workflows/**", "packages/jobs/src/inngest/functions/workflows/**", "packages/workflows/src/sync.ts"]`. Content (ground every claim in the committed code): the announcement→event-ids→subscribers→origin→loop-guards→run-row pipeline; the two entry points over one `matchAndQueue` core; `sourceEventId` forms (`pgmq:<msgId>`, `moment:<momentId>`, `schedule:<workflowId>:<dueAtIso>` reserved for phase 6); the dedupe key and the Inngest event id; the reconciler's home in `@carbon/workflows` (and why not `@carbon/database` — the turbo cycle); the act-as-owner constraint (a workflow action writes through the owner-scoped client or it is untagged and invisible to loop protection); the stub consumer being phase 4's replacement point.
 2. Spec updates in `.ai/specs/2026-07-30-workflows-matcher.md`: set Status to `Implemented on feat/automation — pending e2e sign-off` (or `Implemented` if Task 11 ran), rewrite §D's file paths to `packages/workflows/src/sync.ts`, drop the `@carbon/database/workflow` export claim, and append a changelog line: reconciler moved to `@carbon/workflows` at plan time because a `@carbon/database → @carbon/workflows` dependency would cycle with the existing devDependency and Turborepo rejects package cycles; signatures unchanged.
 3. `packages/workflows/AGENTS.md`: document `sync.ts` (the two sync functions + two derive helpers, the kysely type-only devDependency rule, "callers authorize first — Kysely bypasses RLS").
 4. `packages/jobs/AGENTS.md`: in the Event System Handlers table change the WORKFLOW row purpose from "Workflow dispatch (stub)" to the matcher description, and add `carbon/workflow-moment.raised` → `workflow-moment` and `carbon/workflow-run.queued` → `workflow-run` (stub) rows.
 5. `.claude/rules/event-system.md`: update the WORKFLOW handler row (remove the `<!-- UNVERIFIED: body is still a stub/no-op -->`), document the new dispatch payload (`msgId`, `companyId`, `actorId`, `workflowRunId`, `data`), the `workflowRunId` field on `QueueMessage` + where it comes from (JWT claim via the new migration), and the restored `pk_join` pairing.
 6. `.claude/rules/workflow-event-system.md`: WORKFLOW row in the use-case table is no longer "(handler body is a stub — see below)"; note the per-row WORKFLOW dispatch shape now forwards `companyId`/`actorId`/`workflowRunId`.
-7. `.claude/rules/workflow-event-catalog.md`: "**Nothing consumes it yet** — phase 3 adds the listener" is now false — the listener is `workflow-moment`; `raiseMoment` now mints `momentId` (nanoid) used as payload field + Inngest event id.
+7. `packages/ee/src/workflows/docs/workflow-event-catalog.md`: "**Nothing consumes it yet** — phase 3 adds the listener" is now false — the listener is `workflow-moment`; `raiseMoment` now mints `momentId` (nanoid) used as payload field + Inngest event id.
 
 **Verify:**
 ```bash

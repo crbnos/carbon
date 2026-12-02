@@ -467,7 +467,7 @@ grep -n "consumedValues" apps/erp/app/modules/production/ui/DemandProjection/Dem
 **Depends on:** Task 4 (describe reality, not intent)
 **Files:**
 - Modify: `docs/content/docs/reference/forecast.mdx` — the additive-demand paragraph + stale paths. (CORRECTED during execution: the plan originally named `apps/erp/app/modules/agent/kb/docs/reference/forecast.md`, but the agent knowledge base is baked from `docs/content/**` at build time per `.claude/rules/agent-knowledge-base.md` — edit the source page; nothing is generated or committed separately.)
-- Modify: `.claude/rules/mrp-system.md` — run-flow inputs + new settings
+- Modify: `packages/planning/docs/mrp-system.md` — run-flow inputs + new settings
 - Modify: `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md` — changelog note
 - Modify: `.ai/specs/implemented/2026-09-11-demand-forecast-consumption.md` — changelog + status
 
@@ -479,7 +479,7 @@ grep -n "consumedValues" apps/erp/app/modules/production/ui/DemandProjection/Dem
 
 **Verify:**
 ```bash
-grep -n "consumedQuantity" docs/content/docs/reference/forecast.mdx .claude/rules/mrp-system.md
+grep -n "consumedQuantity" docs/content/docs/reference/forecast.mdx packages/planning/docs/mrp-system.md
 # Expected: both files describe the consumption model
 grep -c "added in full alongside" docs/content/docs/reference/forecast.mdx
 # Expected: 0

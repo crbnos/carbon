@@ -229,7 +229,7 @@ Left as-is: revenue-recognition toggle ON; October 2026 Locked; runs RR000001/RR
 - Commit: 9d2cf1fcab (HEAD at the time the browser run started; 7cf5f42130 when the task was handed over)
 - URL: https://erp.revenue-recognition-rentals-spec.dev (company "Carbon Development", timezone UTC)
 - Mode: verify only — no code changes, no DB writes outside the UI; SQL cross-checks are read-only via `pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -tAc`
-- Plan: `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I Task 31; spec `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I §2; rule `.claude/rules/fixed-asset-lifecycle.md`
+- Plan: `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I Task 31; spec `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I §2; rule `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
 - Browser: isolated `agent-browser` session `AGENT_BROWSER_SESSION=revrec-lagos-b`, dev-bypass login as test@carbon.ms
 - Environment note: the ERP Vite dev server (pid 27897, `crbn up --all --no-migrate --no-regen`) was mid cold-compile when the run started; `/login` returned no bytes for ~50 min (99 % CPU in rolldown workers) and the first request completed after 294 s, after which the app answered in ~0.1 s.
 
