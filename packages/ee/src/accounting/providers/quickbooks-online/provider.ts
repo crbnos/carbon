@@ -15,7 +15,7 @@ import {
   replacementCreateKey
 } from "../../core/create-key";
 import { ProviderID } from "../../core/models";
-import { TAX_DIRECTIONS, type TaxRateOption } from "../../core/tax-mapping";
+import type { TaxDirection, TaxRateOption } from "../../core/tax-mapping";
 import {
   parseQboTrialBalance,
   type QboTrialBalanceResponse,
@@ -39,7 +39,11 @@ import {
   HTTPClient,
   type HttpResponse
 } from "../../core/utils";
-import { qboTaxOptions } from "./entities/invoice-tax";
+import {
+  loadQboInvoiceTaxCatalog,
+  qboTaxDirections,
+  qboTaxOptions
+} from "./entities/invoice-tax";
 import { buildQboPaymentSyncChange } from "./entities/payment";
 import {
   parseQboDate,
@@ -1417,23 +1421,37 @@ export class QboProvider extends BaseProvider {
   }
 
   /**
-   * The tax-rate mapping tab's options, both directions: the active tax
-   * codes with exactly one rate in that direction's list (`qboTaxOptions`).
-   * Throws an AccountingApiError when a catalog read fails, so the settings
+   * The tax-rate mapping tab's options (`qboTaxOptions`) and the directions
+   * the company maps (`qboTaxDirections`: sales only in the US). Throws when
+   * a catalog read fails or the company has no country, so the settings
    * drawer can say the read failed rather than show an empty list.
    */
-  async listTaxRateOptions(): Promise<TaxRateOption[]> {
-    const [codes, rates] = await Promise.all([
-      this.query<Qbo.TaxCode>("TaxCode"),
-      this.query<Qbo.TaxRate>("TaxRate")
-    ]);
-    const catalog = {
-      taxCodes: codes.filter((code) => code.Active !== false),
-      taxRates: rates.filter((rate) => rate.Active !== false)
+  async listTaxRateOptions(): Promise<{
+    options: TaxRateOption[];
+    directions: readonly TaxDirection[];
+  }> {
+    const catalog = await loadQboInvoiceTaxCatalog(this);
+    const directions = qboTaxDirections(catalog.country);
+    return {
+      options: directions.flatMap((direction) =>
+        qboTaxOptions(catalog, direction)
+      ),
+      directions
     };
-    return TAX_DIRECTIONS.flatMap((direction) =>
-      qboTaxOptions(catalog, direction)
-    );
+  }
+
+  /**
+   * The directions the company maps tax codes in (`qboTaxDirections`), from
+   * the company's country. Throws when the company profile cannot be read.
+   */
+  async listTaxDirections(): Promise<readonly TaxDirection[]> {
+    const company = await this.getCompanyInfo();
+    if (!company?.Country) {
+      throw new Error(
+        "Cannot resolve QuickBooks tax jurisdiction: company country is missing"
+      );
+    }
+    return qboTaxDirections(company.Country);
   }
 
   /**

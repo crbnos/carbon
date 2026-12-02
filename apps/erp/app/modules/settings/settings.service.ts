@@ -139,6 +139,8 @@ import {
   type RilletProvider,
   SYNC_OPERATION_ALLOWED_TRANSITIONS,
   SyncOperationStatusSchema,
+  TAX_DIRECTIONS,
+  type TaxDirection,
   type TaxRateOption,
   toXeroTaxRateOptions,
   XERO_MAX_JOURNAL_DIMENSION_SLOTS,
@@ -9931,49 +9933,103 @@ export const TAX_RATE_MAPPING_PROVIDERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The provider's active tax rates as mapping options, both directions. Xero's
- * read returns [] on failure, and an organisation always has active rates,
- * so an empty Xero list sets `optionsError` like a thrown read. The settings
- * drawer shows what loaded; saving a mapping refuses when the read fails.
+ * The provider's active tax rates as mapping options, and the directions the
+ * company maps codes in (both, except sales only for a US QuickBooks company).
+ * Xero's read returns [] on failure, and an organisation always has active
+ * rates, so an empty Xero list sets `optionsError` like a thrown read. The
+ * settings drawer shows what loaded; saving a mapping refuses when the read
+ * fails.
  */
 export async function getProviderTaxRateOptions(
   client: SupabaseClient<Database>,
   companyId: string,
   integrationId: string
-): Promise<{ options: TaxRateOption[]; optionsError: boolean }> {
+): Promise<{
+  options: TaxRateOption[];
+  optionsError: boolean;
+  directions: readonly TaxDirection[];
+}> {
   try {
-    const providerId =
-      integrationId === ProviderID.XERO
-        ? ProviderID.XERO
-        : ProviderID.QUICKBOOKS;
-    const accountingIntegration = await getAccountingIntegration(
+    const provider = await getTaxMappingProvider(
       client,
       companyId,
-      providerId
+      integrationId
     );
-    const provider = getProviderIntegration(
-      client,
-      companyId,
-      providerId,
-      accountingIntegration.metadata
-    );
-    if (providerId === ProviderID.XERO) {
-      const rates = await (provider as XeroProvider).listTaxRates();
+    if (provider.id === ProviderID.XERO) {
+      const rates = await provider.client.listTaxRates();
       // listTaxRates answers [] on failure; an organisation always has rates.
       return {
         options: toXeroTaxRateOptions(rates),
-        optionsError: rates.length === 0
+        optionsError: rates.length === 0,
+        directions: TAX_DIRECTIONS
       };
     }
-    const options = await (provider as QboProvider).listTaxRateOptions();
-    return { options, optionsError: false };
+    const { options, directions } = await provider.client.listTaxRateOptions();
+    return { options, optionsError: false, directions };
   } catch (err) {
     getLogger("erp", "settings", "tax-rates").error(
       "Failed to load provider tax rates",
       { companyId, integrationId, error: err }
     );
-    return { options: [], optionsError: true };
+    return { options: [], optionsError: true, directions: TAX_DIRECTIONS };
   }
+}
+
+/**
+ * The directions the company maps tax codes in, for the sync switch's gate:
+ * both for Xero, read from the company's country for QuickBooks (sales only
+ * in the US, which has no purchase tax).
+ */
+export async function getProviderTaxDirections(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<
+  | { data: readonly TaxDirection[]; error: null }
+  | { data: null; error: unknown }
+> {
+  if (integrationId === ProviderID.XERO) {
+    return { data: TAX_DIRECTIONS, error: null };
+  }
+  try {
+    const provider = await getTaxMappingProvider(
+      client,
+      companyId,
+      integrationId
+    );
+    if (provider.id === ProviderID.XERO) {
+      return { data: TAX_DIRECTIONS, error: null };
+    }
+    return { data: await provider.client.listTaxDirections(), error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+}
+
+async function getTaxMappingProvider(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<
+  | { id: typeof ProviderID.XERO; client: XeroProvider }
+  | { id: typeof ProviderID.QUICKBOOKS; client: QboProvider }
+> {
+  const providerId =
+    integrationId === ProviderID.XERO ? ProviderID.XERO : ProviderID.QUICKBOOKS;
+  const accountingIntegration = await getAccountingIntegration(
+    client,
+    companyId,
+    providerId
+  );
+  const provider = getProviderIntegration(
+    client,
+    companyId,
+    providerId,
+    accountingIntegration.metadata
+  );
+  return providerId === ProviderID.XERO
+    ? { id: ProviderID.XERO, client: provider as XeroProvider }
+    : { id: ProviderID.QUICKBOOKS, client: provider as QboProvider };
 }
 
 // Strict backflush gaps. Each count and its drawer list share one query, the

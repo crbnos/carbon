@@ -525,7 +525,11 @@ revenue, so it cannot mirror Carbon's posting. Spec:
     worth 4,800 USD went in as 4,416 USD on a US sandbox, 2026-11-30).
   - QBO (`resolveQboInvoiceTax`, `invoice-tax.ts`): a component with a Carbon
     tax code uses its mapped QuickBooks code (`resolveQboLineTax`). A legacy
-    component (no code) matches its percentage to one active single-rate code.
+    component (no code) matches its percentage to one active single-rate code
+    (in the US, a code whose rates sum to it). A US code is a tax group of one
+    or more rates (`qboUsSalesRates`): each line's tax is split across its
+    rates (in proportion, residual one minor unit at a time) and each rate is
+    one `TaxLine` on the line's whole net.
     US line `TAX`/`NON` values are documented protocol markers, so an
     untaxed US invoice does not require catalog marker rows. Nonzero US
     transaction tax rates and all non-US line codes still resolve from the
@@ -877,8 +881,18 @@ A Carbon tax code maps to one provider tax rate per direction: a Xero
   failure) → `toXeroTaxRateOptions` (a rate is a sales option unless
   `CanApplyToRevenue` is false, a purchase option unless `CanApplyToExpenses` is
   false; each option carries `reportTaxType` and `canApplyTo` by account
-  class). QBO `listTaxRateOptions` → `qboTaxOptions`: active codes with exactly
-  one rate in the direction's list; tax groups are not offered.
+  class). QBO `listTaxRateOptions` → `qboTaxOptions`: outside the US, active
+  codes with exactly one rate in the direction's list, no tax groups. A US
+  company returns every sales tax code as a group (`TaxGroup: true`, even one
+  rate), so in the US every active sales code whose rates are each on the
+  amount (`qboUsSalesRates`) is offered at the sum of its rates, and no
+  purchase code: QuickBooks US has no purchase tax, and its bills, purchase
+  orders and vendor credits read no mapping. `qboTaxDirections(country)` says
+  which directions a company maps (sales only in the US); the Tax Rates tab
+  shows the purchase rate as "Not needed" and the sync gate requires sales
+  mappings only (`getProviderTaxDirections`, read from the company profile
+  when sync is turned on).
+  <!-- UNVERIFIED: no US sandbox has accepted an invoice with a mapped tax group yet, nor one with Automated Sales Tax on -->
 - **Used-but-unmapped** (`loadTaxCodeUsage` + `computeUnmappedTaxCodes`,
   wrapped by `getUnmappedTaxCodes`): one statement with an EXISTS per source
   table per code (each on the table's `taxCodeId` index). A code, retired
@@ -888,7 +902,8 @@ A Carbon tax code maps to one provider tax rate per direction: a Xero
   it. It is used for purchases when `supplierTax`, `supplierQuoteLinePrice`,
   `purchaseOrderLine`, `purchaseInvoiceLine` or a supplier `memo` names it.
   Items and locations do not count. A Reverse Charge code needs no purchase
-  mapping. The fallback row is never required.
+  mapping, and no code does for a US QuickBooks company (`directions`). The
+  fallback row is never required.
 - **Resolution** (`core/provider-tax.ts` `resolveProviderTaxRate`, shared by
   Xero `resolveXeroTaxType` and QBO `resolveQboLineTax`):
   1. A line with a code uses the code's mapping for the direction; an untaxed
@@ -942,10 +957,6 @@ A Carbon tax code maps to one provider tax rate per direction: a Xero
   today, so the match would propose a zero rate.
 - **Sync gate**: `update-sync-enabled` refuses ON while `getUnmappedTaxCodes` is
   non-empty (see "The sync switch" above).
-- **Open gap (QBO US)**: a US QuickBooks company returns every user-defined
-  sales tax code as a tax group (`TaxGroup: true`, even a single-rate code), and
-  `qboTaxOptions` offers no groups, so a US company that uses Carbon tax codes
-  gets no options and cannot turn sync on (seen on a US sandbox, 2026-11-30).
 - **Deferred (Phase 2, needs an accountant)**: the non-recoverable remainder of
   a partly recoverable purchase goes out at `NONE` (UK box 7 understated), and
   a reverse-charge bill reports nothing in boxes 1, 4 and 7.

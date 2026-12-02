@@ -3298,9 +3298,23 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       // A document whose code has no mapping parks with UNMAPPED_TAX_CODES.
       // Rillet maps no tax codes.
       if (service.TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) {
+        // A US QuickBooks company maps sales codes only: it has no purchase tax.
+        const directions = await service.getProviderTaxDirections(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          integrationId
+        );
+        if (directions.error || !directions.data) {
+          return ctx.error(
+            "internal",
+            "Failed to read the provider's tax settings",
+            directions.error
+          );
+        }
         const unmappedTaxCodes = await getUnmappedTaxCodes(ctx.asSystem.pg, {
           companyId: ctx.company.id,
-          integration: integrationId
+          integration: integrationId,
+          directions: directions.data
         });
         if (unmappedTaxCodes.error || !unmappedTaxCodes.data) {
           return ctx.error(

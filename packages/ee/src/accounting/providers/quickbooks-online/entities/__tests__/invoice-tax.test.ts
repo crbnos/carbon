@@ -14,6 +14,7 @@ import {
   type QboInvoiceTaxCatalog,
   QboTaxContext,
   qboNonTaxableCode,
+  qboTaxDirections,
   qboTaxOptions,
   resolveQboInvoiceTax,
   resolveQboPurchaseTaxLines
@@ -292,7 +293,9 @@ describe("QuickBooks native invoice tax", () => {
   ])(
     "rejects %s tax setup without inventing an account/code or rate",
     (kind) => {
-      const remote = catalog();
+      // A US code with several rates is a group charged at their sum, so a
+      // multi-rate code is refused outside the US only.
+      const remote = catalog(kind === "compound" ? "GB" : "US");
       if (kind === "missing") remote.taxRates = [];
       if (kind === "duplicate")
         remote.taxCodes.push({ ...remote.taxCodes[0]!, Id: "duplicate" });
@@ -593,6 +596,198 @@ describe("QuickBooks mapped tax codes on sales documents", () => {
       TxnTaxCodeRef: { value: "state" },
       TotalTax: 16
     });
+  });
+});
+
+/**
+ * A US company: QuickBooks returns each sales tax code as a group, here a
+ * 7.25% California code (6% state + 1.25% county) and a one-rate 5% code.
+ */
+function usGroupCatalog(): QboInvoiceTaxCatalog {
+  const group = (Id: string, Name: string, rates: string[]): Qbo.TaxCode => ({
+    Id,
+    Name,
+    Active: true,
+    Taxable: true,
+    TaxGroup: true,
+    SalesTaxRateList: {
+      TaxRateDetail: rates.map((value) => ({
+        TaxRateRef: { value },
+        TaxTypeApplicable: "TaxOnAmount"
+      }))
+    }
+  });
+  return {
+    country: "US",
+    taxCodes: [
+      group("ca", "California", ["state", "county"]),
+      group("five", "Five", ["five-rate"]),
+      // A code charged on another tax is not simple, so never offered.
+      {
+        ...group("compound", "Compound", ["state"]),
+        SalesTaxRateList: {
+          TaxRateDetail: [
+            {
+              TaxRateRef: { value: "state" },
+              TaxTypeApplicable: "TaxOnTax",
+              TaxOnTaxOrder: 1
+            }
+          ]
+        }
+      }
+    ],
+    taxRates: [
+      { Id: "state", Name: "CA State", RateValue: 6, Active: true },
+      { Id: "county", Name: "CA County", RateValue: 1.25, Active: true },
+      { Id: "five-rate", Name: "Five", RateValue: 5, Active: true }
+    ]
+  };
+}
+
+/** One 80.00 line at 7.25% (5.80 tax), an untaxed add-on and shipping. */
+function usGroupDocument(taxCodeId: string | null): SalesDocumentComponents {
+  const source = codedDocument();
+  source.components[0] = {
+    ...source.components[0]!,
+    taxPercent: 0.0725,
+    taxAmount: 5.8,
+    taxCodeId
+  };
+  source.totalTax = 5.8;
+  return source;
+}
+
+const CA_MAPPING = buildTaxCodeMappingLookup([
+  {
+    taxCodeId: "tc_ca",
+    direction: "sales",
+    externalId: "ca",
+    externalName: "California",
+    externalRate: 0.0725
+  }
+]);
+
+describe("QuickBooks US tax groups", () => {
+  it("maps sales codes only in the US", () => {
+    expect(qboTaxDirections("US")).toEqual(["sales"]);
+    expect(qboTaxDirections("GB")).toEqual(["sales", "purchase"]);
+  });
+
+  it("offers each simple US sales group at the sum of its rates, and no purchase codes", () => {
+    expect(qboTaxOptions(usGroupCatalog(), "sales")).toEqual([
+      { id: "ca", name: "California", rate: 0.0725, direction: "sales" },
+      { id: "five", name: "Five", rate: 0.05, direction: "sales" }
+    ]);
+    expect(qboTaxOptions(usGroupCatalog(), "purchase")).toEqual([]);
+  });
+
+  it("sends a mapped group as the transaction code with one tax line per rate", () => {
+    const result = resolveQboInvoiceTax({
+      document: usGroupDocument("tc_ca"),
+      catalog: usGroupCatalog(),
+      mappings: CA_MAPPING
+    });
+    expect(Object.fromEntries(result.lineTaxCodeRefs)).toEqual({
+      merch: { value: "TAX" },
+      nontax: { value: "NON" },
+      header: { value: "NON" }
+    });
+    // 80.00 at 6% is 4.80 and at 1.25% is 1.00: together the line's 5.80.
+    expect(result.txnTaxDetail).toEqual({
+      TxnTaxCodeRef: { value: "ca" },
+      TotalTax: 5.8,
+      TaxLine: [
+        {
+          Amount: 4.8,
+          DetailType: "TaxLineDetail",
+          TaxLineDetail: {
+            TaxRateRef: { value: "state" },
+            NetAmountTaxable: 80,
+            PercentBased: true,
+            TaxPercent: 6
+          }
+        },
+        {
+          Amount: 1,
+          DetailType: "TaxLineDetail",
+          TaxLineDetail: {
+            TaxRateRef: { value: "county" },
+            NetAmountTaxable: 80,
+            PercentBased: true,
+            TaxPercent: 1.25
+          }
+        }
+      ]
+    });
+  });
+
+  it("splits a line's tax so the rates' amounts add up to it", () => {
+    // 1.00 at 0.5% + 0.5% is 0.01: each rate alone rounds to 0.01.
+    const remote: QboInvoiceTaxCatalog = {
+      ...usGroupCatalog(),
+      taxRates: [
+        { Id: "state", RateValue: 0.5, Active: true },
+        { Id: "county", RateValue: 0.5, Active: true },
+        { Id: "five-rate", RateValue: 5, Active: true }
+      ]
+    };
+    const source = usGroupDocument("tc_ca");
+    source.components = [
+      {
+        ...source.components[0]!,
+        netAmount: 1,
+        unitAmount: 1,
+        taxPercent: 0.01,
+        taxAmount: 0.01
+      }
+    ];
+    source.totalTax = 0.01;
+    const result = resolveQboInvoiceTax({
+      document: source,
+      catalog: remote,
+      mappings: buildTaxCodeMappingLookup([
+        {
+          taxCodeId: "tc_ca",
+          direction: "sales",
+          externalId: "ca",
+          externalName: "California",
+          externalRate: 0.01
+        }
+      ])
+    });
+    const amounts = result.txnTaxDetail?.TaxLine?.map((line) => line.Amount);
+    expect(amounts?.slice().sort()).toEqual([0, 0.01]);
+    expect(result.txnTaxDetail?.TotalTax).toBe(0.01);
+  });
+
+  it("matches an uncoded line's percentage to a group by the sum of its rates", () => {
+    const result = resolveQboInvoiceTax({
+      document: usGroupDocument(null),
+      catalog: usGroupCatalog()
+    });
+    expect(result.txnTaxDetail).toMatchObject({
+      TxnTaxCodeRef: { value: "ca" },
+      TotalTax: 5.8
+    });
+    expect(result.txnTaxDetail?.TaxLine).toHaveLength(2);
+  });
+
+  it("refuses a mapped code QuickBooks charges on another tax", () => {
+    expect(() =>
+      resolveQboInvoiceTax({
+        document: usGroupDocument("tc_ca"),
+        catalog: usGroupCatalog(),
+        mappings: buildTaxCodeMappingLookup([
+          {
+            taxCodeId: "tc_ca",
+            direction: "sales",
+            externalId: "compound",
+            externalName: "Compound",
+            externalRate: 0.06
+          }
+        ])
+      })
+    ).toThrow(/UNMAPPED_TAX_CODES/);
   });
 });
 
