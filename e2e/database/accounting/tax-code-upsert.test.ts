@@ -5,9 +5,9 @@
 // Saving a tax code never rewrites another code's component: an id the code
 // does not own is inserted as a new component.
 
+import { type Company, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { upsertTaxCode } from "~/modules/accounting/accounting.service";
-import { type Company, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const taxCode = (id: string | undefined, name: string) => ({
   id,

@@ -2,23 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A Project Issue with no storage unit chosen takes stock from the bins that
 // hold it, never "no storage unit" by default, and never a quarantine bin. A
 // serial or batch is taken from the bin it is in. A Return with no bin goes
 // back to the bins the issues drew from.
 
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sql } from "kysely";
+import { seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany, PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import {
   invokePosting,
   lockUntrackedDraws
 } from "~/modules/shared/shared.service";
-import { seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany, PROJECT_TEST_USER } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 type F = Awaited<ReturnType<typeof createProjectCompany>>;
 
@@ -467,33 +466,6 @@ test("an issue with no storage unit does not take an inactive pick method defaul
   expect(await issueRows(f, itemId)).toEqual([[bin("A"), -3, null]]);
 });
 
-async function backendPid(db: Kysely<KyselyDatabase>) {
-  const { rows } = await sql<{
-    pid: number;
-  }>`SELECT pg_backend_pid() AS pid`.execute(db);
-  return rows[0]!.pid;
-}
-
-async function waitForBlockedConnection(
-  db: Kysely<KyselyDatabase>,
-  blockerPid: number,
-  waitingPid: number
-) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-          AND pid = ${waitingPid}
-      ) AS blocked
-    `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
-}
-
 // Two Returns that read the same outstanding issues would both give back to
 // the newest bin; the draw lock makes the second read the first's row.
 test("a return with no storage unit waits on the item's draw lock before it reads the issues", async ({
@@ -557,7 +529,7 @@ test("a return with no storage unit waits on the item's draw lock before it read
       direction: "Return"
     });
     void returning.catch(() => {});
-    await waitForBlockedConnection(monitor, holderPid, returnPid);
+    await waitUntilBlocked(monitor, holderPid, returnPid);
 
     release();
     await holding;

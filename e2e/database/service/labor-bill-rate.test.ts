@@ -7,20 +7,20 @@
 // the rate is locked once the estimate is sent.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import {
+  type ServiceCompany,
+  createServiceCompany
+} from "@e2e/helpers/service-job";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   createServiceJob,
   updateServiceJob
 } from "~/modules/service/service.server";
-import { PROJECT_TEST_USER } from "../../helpers/project";
-import {
-  type ServiceCompany,
-  createServiceCompany
-} from "../../helpers/service-job";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function contextFor(f: ServiceCompany) {
   return createServiceContext({

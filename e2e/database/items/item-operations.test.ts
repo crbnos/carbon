@@ -6,11 +6,11 @@
 // the published item operations write, and refuse, read back from the rows.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { type Insertable, sql } from "kysely";
 import { describe } from "vitest";
 import * as items from "~/modules/items/items.server";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 /** The saved row's id: the operation is typed for one row or several. */
 const idOf = (data: { id: string } | { id: string }[] | null) =>

@@ -8,8 +8,16 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { claimsFor } from "@carbon/database/access";
-import { sql } from "kysely";
+import { type Company, seed, USER } from "@e2e/helpers/company";
 import "~/modules/carbon.server";
+import { withRefusedWrites } from "@e2e/helpers/database";
+import { employeeSession } from "@e2e/helpers/session";
+import {
+  getTestAnonClient,
+  getTestServiceRoleClient
+} from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
 import {
   activateMethodVersion,
   createMethodVersion
@@ -20,14 +28,9 @@ import {
 } from "~/modules/items/items.service";
 import { ensureDraftMakeMethod } from "~/modules/settings/settings.service";
 import { action as activate } from "~/routes/x+/items+/methods+/versions.activate.$id";
-import { type Company, seed, USER } from "../../helpers/company";
-import { withRefusedWrites } from "../../helpers/database";
-import { employeeSession } from "../../helpers/session";
-import { localAnonClient, localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
-const system = localServiceRoleClient();
-const refused = localAnonClient();
+const system = getTestServiceRoleClient();
+const refused = getTestAnonClient();
 
 const PINS = [
   { id: "pin-1", x: 0.25, y: 0.5, color: "#ef4444" },

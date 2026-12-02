@@ -2,13 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A return shipment (to the supplier or back to the customer) booked each
 // serial or batch row at the shipment line's bin, often no storage unit, so
 // that bin went negative while the bin the unit was moved to kept it. A unit
 // now leaves the bin it holds stock in, as a sales order shipment does; a
 // partial batch splits there, and the void puts it back there.
 
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -16,15 +25,6 @@ import {
   trackedShipmentSourceBins
 } from "~/modules/inventory/inventory.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 describe("return shipment tracked bins", () => {
   let f: Company;
@@ -33,8 +33,8 @@ describe("return shipment tracked bins", () => {
   let received: string;
   let moved: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     serialItemId = `${f.prefix}-serial`;
     batchItemId = `${f.prefix}-batch`;
     received = `${f.prefix}-received`;

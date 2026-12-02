@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createInvoicedCompany } from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
-import { createInvoicedCompany } from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
 
 test("independent concurrent invoice consumers cannot overspend one posted credit source", async ({
   connect,
@@ -161,23 +162,19 @@ for (const type of ["post", "void"] as const) {
       });
       // Prevent an early rejection from becoming unhandled while monitoring locks.
       void running.catch(() => {});
-      const deadline = performance.now() + 10000;
-      let blocked = false;
-      while (performance.now() < deadline) {
-        const {
-          rows: [state]
-        } = await sql<{
-          blocked: boolean;
-        }>`SELECT cardinality(pg_blocking_pids(${workerPid!.pid})) > 0 AS blocked`.execute(
-          monitor
-        );
-        if (state?.blocked) {
-          blocked = true;
-          break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      expect(blocked).toBe(true);
+      await vi.waitUntil(
+        async () => {
+          const {
+            rows: [state]
+          } = await sql<{
+            blocked: boolean;
+          }>`SELECT cardinality(pg_blocking_pids(${workerPid!.pid})) > 0 AS blocked`.execute(
+            monitor
+          );
+          return state?.blocked;
+        },
+        { timeout: 10_000, interval: 20 }
+      );
       release();
       await holding;
       await running;

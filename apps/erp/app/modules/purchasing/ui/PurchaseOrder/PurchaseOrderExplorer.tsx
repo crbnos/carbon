@@ -20,7 +20,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
@@ -199,7 +199,7 @@ export default function PurchaseOrderExplorer() {
             <>
               <Button
                 className="flex-1"
-                data-testid={getRegistryId("purchaseOrder.addLine")}
+                data-testid={getTestId("action", "purchaseOrder.addLine")}
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
                   isDisabled ||

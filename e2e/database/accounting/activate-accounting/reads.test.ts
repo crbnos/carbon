@@ -17,6 +17,16 @@ import {
 } from "@carbon/database/accounting-cutover-reads";
 import { REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION } from "@carbon/database/accounting-posting";
 import { datetime } from "@carbon/utils/datetime";
+import {
+  createUnbookedCompany,
+  insertEmployee,
+  payOutReimbursement,
+  postReimbursementOf
+} from "@e2e/helpers/accounting-activation";
+import { TIME_ZONE, unwrap, USER, seed } from "@e2e/helpers/company";
+import type { Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   postReceipt,
@@ -28,16 +38,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import {
-  createUnbookedCompany,
-  insertEmployee,
-  payOutReimbursement,
-  postReimbursementOf
-} from "../../../helpers/accounting-activation";
-import { TIME_ZONE, unwrap, USER, seed } from "../../../helpers/company";
-import type { Db } from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
 
 type Fixture = Awaited<ReturnType<typeof createCutoverReads>>;
 
@@ -594,6 +594,8 @@ test("open items, inventory and Migration Clearing at the cutover", async ({
       name: "Bracket",
       quantity: 6,
       unitCost: 10,
+      layerUnitCost: 10,
+      costOverridden: false,
       costingMethod: "FIFO",
       inventoryAccountId: cutoverReads.account("inventory")
     }

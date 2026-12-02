@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The company's promised
 // date rule on finalize and approval, and the Shipping card's dates on a
 // released order.
@@ -10,12 +12,11 @@ import {
   getPostgresClient,
   type KyselyDatabase
 } from "@carbon/database/client";
+import { createBuyer, type Buyer } from "@e2e/helpers/purchasing";
+import { expect, test } from "@e2e/helpers/test";
 import { PostgresDriver, sql } from "kysely";
 import { Pool } from "pg";
-import { createBuyer, type Buyer } from "../../helpers/purchasing";
-import { expect, test } from "../../helpers/test";
 
-// @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import("~/modules/purchasing/purchasing.server");

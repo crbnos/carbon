@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createUnbookedCompany } from "@e2e/helpers/accounting-activation";
+import { USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { repointStandInLines } from "~/modules/accounting/accounting.service";
-import { createUnbookedCompany } from "../../../helpers/accounting-activation";
-import { USER } from "../../../helpers/company";
-import { expect, test } from "../../../helpers/test";
 
 // A sales invoice to a sister company posted before the cutover with an empty
 // shipping revenue default: its shipping line stands in on retained

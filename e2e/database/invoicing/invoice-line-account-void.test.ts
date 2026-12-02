@@ -7,19 +7,21 @@
 // starts while a change is writing waits for it, rather than reversing only
 // the lines it read before the change committed.
 
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
-import { sql } from "kysely";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import {
+  postServiceInvoice,
+  postSuppliesInvoice
+} from "@e2e/helpers/documents";
+import { handlesOf, systemServiceOf } from "@e2e/helpers/handles";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import {
   changeInvoiceLineAccount,
   postPurchaseInvoice,
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { postServiceInvoice, postSuppliesInvoice } from "../../helpers/documents";
-import { handlesOf, systemServiceOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 // The service invoice posts 100 to Sales, the supplies invoice 60 to Supplies.
 const SIDES = [
@@ -109,33 +111,6 @@ function signal() {
   return { promise, resolve };
 }
 
-async function backendPid(db: Kysely<KyselyDatabase>) {
-  const { rows } = await sql<{
-    pid: number;
-  }>`SELECT pg_backend_pid() AS pid`.execute(db);
-  return rows[0]!.pid;
-}
-
-async function waitForBlockedConnection(
-  db: Kysely<KyselyDatabase>,
-  blockerPid: number,
-  waitingPid: number
-) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-          AND pid = ${waitingPid}
-      ) AS blocked
-    `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
-}
-
 for (const { side, from, control, amount } of SIDES) {
   test(`a ${side} invoice void reverses a line account change with the posting`, async ({
     company
@@ -204,12 +179,12 @@ for (const { side, from, control, amount } of SIDES) {
         { side, invoiceId, lineId, accountId: to }
       );
       void changing.catch(() => {});
-      await waitForBlockedConnection(monitor, holderPid, changerPid);
+      await waitUntilBlocked(monitor, holderPid, changerPid);
 
       voiding = voidInvoice(company, side, invoiceId);
       void voiding.catch(() => {});
       // The void waits on the invoice the change holds.
-      await waitForBlockedConnection(monitor, changerPid, voidPid);
+      await waitUntilBlocked(monitor, changerPid, voidPid);
 
       release.resolve();
       await holding;

@@ -15,7 +15,7 @@
 --   4. the `leases` view: a Draft lease has no next due date, and the count,
 --      payment and classification cover the active assets of a running lease.
 -- Run from the repository root against an existing migrated local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
 --   -f e2e/database/sql/lease-api-guards.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
 \set ON_ERROR_STOP on

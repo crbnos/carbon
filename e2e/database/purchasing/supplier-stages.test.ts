@@ -2,15 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // Supplier stages: who
 // reads them, and what deleting one leaves behind.
 
+import { testId } from "@e2e/helpers/database";
+import { type Buyer, createBuyer } from "@e2e/helpers/purchasing";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { testId } from "../../helpers/database";
-import { type Buyer, createBuyer } from "../../helpers/purchasing";
-import { expect, test } from "../../helpers/test";
 
-// @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import("~/modules/purchasing/purchasing.server");

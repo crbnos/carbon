@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { getJobRequestItems } from "@mes/services/material-request.service";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 /** A job whose operation calls for two lines of one part, a tool, a kit of a
  *  gasket and a made bracket, and a subassembly with a part of its own. */

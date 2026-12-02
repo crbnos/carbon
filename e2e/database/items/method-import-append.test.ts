@@ -7,13 +7,13 @@
 // there, and refuses the versions the BOM and BOP editors refuse. Skips
 // without a local database.
 
+import { insertCompany, seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { LOCKED_REVISION_MESSAGE } from "~/modules/items/items.service";
 import { importMethods } from "~/modules/shared/shared.service";
 import type { MethodRowsAdded } from "~/modules/shared/types";
-import { insertCompany, seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

@@ -2,20 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The customer portal is an open link, so what
 // its reads return is what anyone holding the link sees.
 
-import { describe } from "vitest";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
 
-// @edition enterprise: the portal is a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).
 
 const { getJobOperationFileRecord } =
@@ -31,9 +32,9 @@ let filePath: string;
 let checkboxPath: string;
 let portalId: string;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
-  other = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
+  other = await createCompany(db);
   operationId = (await createJob(f, "1")).operationId;
   otherOperationId = (await createJob(f, "2")).operationId;
   filePath = `${f.companyId}/job/${operationId}/step/abc/photo.png`;

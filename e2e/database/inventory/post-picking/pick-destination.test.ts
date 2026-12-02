@@ -5,12 +5,12 @@
 // A release picking list can have lines with no lineside destination: a pick
 // takes it from the operation's work center at pick time.
 
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { postPicking as postPickingBody } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Db } from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 

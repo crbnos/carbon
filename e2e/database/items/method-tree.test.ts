@@ -5,10 +5,10 @@
 // The method tree read
 // through PostgREST, which returns at most 1000 rows a request (max_rows).
 
+import { createBuyer } from "@e2e/helpers/purchasing";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { createBuyer } from "../../helpers/purchasing";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const { getMethodTree, getMethodTreeArray } =
   await import("~/modules/items/items.service");
@@ -19,7 +19,7 @@ test("the method tree reads every row past the row cap and keeps the made copy",
   db
 }) => {
   const buyer = await createBuyer(db);
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   const top = `${buyer.ids.item}-top`;
   const sub = `${buyer.ids.item}-sub`;
   const part = `${buyer.ids.item}-part`;

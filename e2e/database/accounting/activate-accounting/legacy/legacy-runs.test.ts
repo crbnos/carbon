@@ -17,12 +17,6 @@ import {
   updateCutoverAccumulatedDepreciation
 } from "@carbon/database/accounting-cutover-reads";
 import { round } from "@carbon/database/precision";
-import { endOfMonth, parseDate } from "@internationalized/date";
-import { sql } from "kysely";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { postShipment } from "~/modules/inventory/inventory.service";
-import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
-import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import {
   type UnbookedCompany,
   glBalance,
@@ -30,10 +24,16 @@ import {
   legacyDocumentCounts,
   moveBeforeCutover,
   createUnbookedCompany
-} from "../../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../../helpers/company";
-import { handlesOf } from "../../../../helpers/handles";
-import { expect, test } from "../../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { endOfMonth, parseDate } from "@internationalized/date";
+import { sql } from "kysely";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 test("enabling accounting writes legacy depreciation and scrap journals again, and the opening takes out the depreciation after the cutover", async ({
   db
 }) => {

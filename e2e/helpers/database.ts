@@ -8,9 +8,16 @@
 // the app's client reads with, in node-postgres' process-wide registry.
 import "@carbon/database/client";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { Kysely, PostgresDialect, type RawBuilder, sql } from "kysely";
-import { type Client, Pool, type PoolClient } from "pg";
+import {
+  Kysely,
+  PostgresDialect,
+  type RawBuilder,
+  sql,
+  type Transaction
+} from "kysely";
+import { type Client, Pool } from "pg";
 import { expect, inject } from "vitest";
+import { localDatabaseUrl } from "./database-url";
 
 export type Db = Kysely<KyselyDatabase>;
 
@@ -20,99 +27,10 @@ export type Db = Kysely<KyselyDatabase>;
 export const testId = () =>
   `${inject("run")}-${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
 
-/** The test worker's connections. A new connection starts cold: Postgres
- *  compiles every trigger, foreign-key cascade and posting function again for
- *  it, and a company delete takes five times as long on one as on a
- *  connection that has deleted a company before. Fixtures lease these. */
-let workerConnections: Pool | undefined;
-
-function warmConnections(databaseUrl: string): Pool {
-  workerConnections ??= new Pool({
-    connectionString: databaseUrl,
-    // No cap of its own: a test holding a lock on one connection while it
-    // waits for a second would deadlock with tests waiting on that lock.
-    // max_connections is the limit.
-    max: Infinity,
-    // The next test takes a connection within milliseconds. Idle ones close
-    // soon: every worker holding its peak would use up max_connections and
-    // shut PostgREST out.
-    idleTimeoutMillis: 1_000,
-    allowExitOnIdle: true
-  });
-  return workerConnections;
-}
-
 /** The running test file, from the database tests' folder. */
 function testFile(): string {
   const path = expect.getState().testPath ?? "";
   return path.slice(path.indexOf("e2e/database/") + "e2e/database/".length);
-}
-
-/** Puts back what a test may have left on a connection: an open
- *  transaction, temp tables and views, settings and session advisory locks. */
-async function resetConnection(client: PoolClient): Promise<void> {
-  await client.query("ROLLBACK");
-  await client.query(
-    "DISCARD TEMP; RESET ALL; SELECT pg_advisory_unlock_all()"
-  );
-}
-
-/** `size` of the worker's connections, as a pool of that size: each is taken
- *  by the first query that needs it, and a query waits while all are busy. `end` resets them and gives them back;
- *  one that fails its reset is closed. */
-function lease(size: number) {
-  // Each leased connection's own release, which gives it back to the worker.
-  const leased = new Map<PoolClient, PoolClient["release"]>();
-  const free: PoolClient[] = [];
-  const waiting: ((client: PoolClient) => void)[] = [];
-  let opening = 0;
-  const giveBack = (client: PoolClient) => {
-    const next = waiting.shift();
-    if (next) next(client);
-    else free.push(client);
-  };
-  return {
-    async connect(): Promise<PoolClient> {
-      const ready = free.pop();
-      if (ready) return ready;
-      if (leased.size + opening >= size) {
-        return new Promise((resolve) => waiting.push(resolve));
-      }
-      const connections = warmConnections(localDatabaseUrl());
-      opening += 1;
-      const client = await connections.connect().finally(() => {
-        opening -= 1;
-      });
-      leased.set(client, client.release);
-      client.release = () => giveBack(client);
-      // pg_stat_activity then names the test file holding each connection.
-      await client.query("SELECT set_config('application_name', $1, false)", [
-        testFile()
-      ]);
-      return client;
-    },
-    async end(): Promise<void> {
-      await Promise.all(
-        [...leased].map(async ([client, returnToWorker]) => {
-          try {
-            await resetConnection(client);
-            returnToWorker();
-          } catch (error) {
-            returnToWorker(error instanceof Error ? error : true);
-          }
-        })
-      );
-      leased.clear();
-    }
-  };
-}
-
-function localDatabaseUrl(): string {
-  const databaseUrl = process.env.SUPABASE_DB_URL;
-  if (!databaseUrl) {
-    throw new Error("These regressions require a local SUPABASE_DB_URL");
-  }
-  return databaseUrl;
 }
 
 /** Every trigger runs on a fixture's connection, as it does in production.
@@ -123,61 +41,59 @@ function localDatabaseUrl(): string {
  * share one transaction's connection in production. */
 export async function connectLocalTestDatabase({
   maxConnections = 1
-}: { maxConnections?: number } = {}) {
+}: { maxConnections?: number } = {}): Promise<Db> {
   return new Kysely<KyselyDatabase>({
-    dialect: new PostgresDialect({
-      pool: lease(maxConnections)
-    })
+    dialect: new PostgresDialect({ pool: openPool(maxConnections) })
   });
 }
+
+/** The worker's connection, as the environment opened it. */
+export const workerDatabase = (): Db =>
+  new Kysely<KyselyDatabase>({
+    dialect: new PostgresDialect({ pool: globalThis.databaseConnection })
+  });
+
+const openPool = (max: number) =>
+  new Pool({
+    connectionString: localDatabaseUrl(),
+    max,
+    application_name: testFile()
+  });
 
 /** Opens a connection that closes itself: the test's `connect` fixture. */
 export type Connect = typeof connectLocalTestDatabase;
 
-/** BEGIN, COMMIT and ROLLBACK as a savepoint of the transaction already open. */
-const NESTED_TRANSACTION = {
-  begin: "SAVEPOINT nested",
-  start: "SAVEPOINT nested",
-  commit: "RELEASE SAVEPOINT nested",
-  rollback: "ROLLBACK TO SAVEPOINT nested; RELEASE SAVEPOINT nested"
-};
+/** Runs `fn` in one transaction with foreign keys and triggers off, for rows
+ *  that need nothing behind them. */
+export const withoutTriggers = <T>(
+  db: Db,
+  fn: (trx: Transaction<KyselyDatabase>) => Promise<T>
+): Promise<T> =>
+  db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    return fn(trx);
+  });
 
-function nested(statement: unknown): unknown {
-  if (typeof statement !== "string") return statement;
-  const transaction = /^\s*(begin|start|commit|rollback)\b(?!\s+to\b)/i.exec(
-    statement
-  )?.[1];
-  return transaction
-    ? NESTED_TRANSACTION[
-        transaction.toLowerCase() as keyof typeof NESTED_TRANSACTION
-      ]
-    : statement;
+/** A connection of the test's own with foreign keys and triggers off for its
+ *  whole life, for rows that need nothing behind them while the code under test
+ *  writes to them. */
+export async function connectWithoutTriggers(connect: Connect): Promise<Db> {
+  const db = await connect();
+  await sql`SET session_replication_role = replica`.execute(db);
+  return db;
 }
 
-/** Opens a transaction on a connection of its own, and `rollback` which ends
- *  it. A transaction the code under test opens, on `db` or on `client`, is a
- *  savepoint inside it. */
-export async function openTransaction() {
-  const connection = lease(1);
-  const outer = await connection.connect();
-  const client = Object.assign(Object.create(outer), {
-    release: () => undefined,
-    query: (statement: unknown, ...rest: unknown[]) =>
-      Reflect.apply(outer.query, outer, [nested(statement), ...rest])
-  });
-  const db = new Kysely<KyselyDatabase>({
+/** Kysely over a `pg` client, for what must share its session. */
+export const databaseOver = (client: Client): Db =>
+  new Kysely<KyselyDatabase>({
     dialect: new PostgresDialect({
-      pool: { connect: async () => client, end: async () => undefined }
+      pool: {
+        // The client is the test's: Kysely gives it back to nobody.
+        connect: async () => Object.assign(client, { release() {} }),
+        end: async () => undefined
+      }
     })
   });
-  await outer.query("BEGIN");
-  // Giving the connection back rolls it back.
-  return {
-    db,
-    client: client as Client,
-    rollback: () => connection.end()
-  };
-}
 
 /**
  * Runs `fn` with `db`'s writes to `table` refused where `refused` holds, so a

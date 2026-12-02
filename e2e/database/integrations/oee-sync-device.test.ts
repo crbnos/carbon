@@ -5,19 +5,21 @@
 // One OEE device's sync: the read window it asks the provider for, and the
 // Machine time it writes under the device lock.
 //
-// Fixtures are inserted with `session_replication_role = replica` (foreign
-// keys and triggers off): the load interceptor does not run, so the work
+// Each test's connection has foreign keys and triggers off: the load interceptor does not run, so the work
 // center's loaded operation is set directly. The provider is the one fake (it
 // is the HTTP boundary), and the wall clock is pinned.
 
-import { randomUUID } from "node:crypto";
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { OeeProvider, OeeStateChange } from "@carbon/ee/oee";
+import {
+  type Connect,
+  connectWithoutTriggers,
+  testId
+} from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { syncOeeDevice } from "@packages/jobs/src/inngest/functions/integrations/oee-sync-device";
-import type { Kysely } from "kysely";
-import type { Client } from "pg";
+import { CompiledQuery } from "kysely";
 import { afterEach, beforeEach, describe, vi } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 type Row = Record<string, unknown>;
 
@@ -28,9 +30,12 @@ const iso = (column: string) =>
 const now = "2026-10-13T12:00:00.000Z";
 const mappedAt = "2026-10-13T08:00:00.000Z";
 
-function deviceIn(db: Kysely<KyselyDatabase>, client: Client) {
-  const run = randomUUID().slice(0, 8);
-  const id = (name: string) => `t-${run}-${name}`;
+async function deviceIn(connect: Connect) {
+  const db = await connectWithoutTriggers(connect);
+  const query = (text: string, values: unknown[] = []) =>
+    db.executeQuery<Row>(CompiledQuery.raw(text, values));
+  const run = testId();
+  const id = (name: string) => `${run}-${name}`;
   const companyId = id("company");
   const workCenterId = id("wc");
   const deviceId = id("device");
@@ -55,7 +60,6 @@ function deviceIn(db: Kysely<KyselyDatabase>, client: Client) {
     device?: Row;
     operation?: Row;
   } = {}) {
-    await client.query("SET LOCAL session_replication_role = replica");
     // The load lives in workCenterLoad; a seeded load is written there.
     const { loadedJobOperationId, loadedAt, ...workCenterColumns } = workCenter;
     await insert("workCenter", {
@@ -73,7 +77,7 @@ function deviceIn(db: Kysely<KyselyDatabase>, client: Client) {
     // Triggers are off here, so the load the interceptor would write is
     // seeded directly.
     if (loadedJobOperationId && loadedAt) {
-      await client.query(
+      await query(
         `INSERT INTO "workCenterLoad" ("companyId", "workCenterId", "jobOperationId", "loadedAt")
          VALUES ($1, $2, $3, $4)`,
         [companyId, workCenterId, loadedJobOperationId, loadedAt]
@@ -128,7 +132,7 @@ function deviceIn(db: Kysely<KyselyDatabase>, client: Client) {
   }
 
   async function machineEvents() {
-    const result = await client.query(
+    const result = await query(
       `SELECT "jobOperationId", "createdBy", "employeeId",
             ${iso("startTime")} AS "startTime", ${iso("endTime")} AS "endTime"
      FROM "productionEvent"
@@ -140,7 +144,7 @@ function deviceIn(db: Kysely<KyselyDatabase>, client: Client) {
   }
 
   async function unattributedTime() {
-    const result = await client.query(
+    const result = await query(
       `SELECT ${iso("startTime")} AS "startTime", ${iso("endTime")} AS "endTime"
      FROM "unattributedMachineTime"
      WHERE "workCenterId" = $1
@@ -151,7 +155,7 @@ function deviceIn(db: Kysely<KyselyDatabase>, client: Client) {
   }
 
   async function deviceState() {
-    const result = await client.query(
+    const result = await query(
       `SELECT "currentState", ${iso("appliedThrough")} AS "appliedThrough",
             ${iso("lastEventAt")} AS "lastEventAt"
      FROM "workCenterDevice" WHERE "id" = $1`,
@@ -161,7 +165,7 @@ function deviceIn(db: Kysely<KyselyDatabase>, client: Client) {
   }
 
   return {
-    client,
+    query,
     id,
     companyId,
     workCenterId,
@@ -188,12 +192,9 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("reads a first sync from 24 hours before the mapping", async ({
-    transaction
+    connect
   }) => {
-    const { seed, fakeProvider, sync } = await deviceIn(
-      transaction.db,
-      transaction.client
-    );
+    const { seed, fakeProvider, sync } = await deviceIn(connect);
     await seed();
     const { provider, windows } = fakeProvider([]);
 
@@ -205,12 +206,9 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("reads a later sync from 10 minutes before the last event", async ({
-    transaction
+    connect
   }) => {
-    const { seed, fakeProvider, sync } = await deviceIn(
-      transaction.db,
-      transaction.client
-    );
+    const { seed, fakeProvider, sync } = await deviceIn(connect);
     await seed({
       device: {
         lastSyncedAt: "2026-10-13T11:58:00.000Z",
@@ -227,7 +225,7 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("opens a system Machine event on the loaded operation when the machine runs", async ({
-    transaction
+    connect
   }) => {
     const {
       operationId,
@@ -237,7 +235,7 @@ describe("syncOeeDevice against a migrated database", () => {
       machineEvents,
       unattributedTime,
       deviceState
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     await seed({
       workCenter: {
         loadedJobOperationId: operationId,
@@ -281,7 +279,7 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("does not plan a change stored at or before appliedThrough", async ({
-    transaction
+    connect
   }) => {
     const {
       id,
@@ -293,7 +291,7 @@ describe("syncOeeDevice against a migrated database", () => {
       sync,
       machineEvents,
       deviceState
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     await seed({
       workCenter: {
         loadedJobOperationId: operationId,
@@ -343,10 +341,10 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("writes no time for a device removed while the provider was read", async ({
-    transaction
+    connect
   }) => {
     const {
-      client,
+      query,
       deviceId,
       operationId,
       seed,
@@ -354,7 +352,7 @@ describe("syncOeeDevice against a migrated database", () => {
       sync,
       machineEvents,
       unattributedTime
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     await seed({
       workCenter: {
         loadedJobOperationId: operationId,
@@ -377,7 +375,7 @@ describe("syncOeeDevice against a migrated database", () => {
         }
       ],
       async () => {
-        await client.query(`DELETE FROM "workCenterDevice" WHERE "id" = $1`, [
+        await query(`DELETE FROM "workCenterDevice" WHERE "id" = $1`, [
           deviceId
         ]);
       }
@@ -390,10 +388,10 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("closes an open system event where its Canceled operation was unloaded", async ({
-    transaction
+    connect
   }) => {
     const {
-      client,
+      query,
       id,
       companyId,
       workCenterId,
@@ -404,7 +402,7 @@ describe("syncOeeDevice against a migrated database", () => {
       sync,
       machineEvents,
       unattributedTime
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     // Canceling the operation at 10:45 ended its load there.
     await seed({
       operation: {
@@ -426,7 +424,7 @@ describe("syncOeeDevice against a migrated database", () => {
       type: "Machine",
       startTime: "2026-10-13T10:00:00.000Z"
     });
-    await client.query(
+    await query(
       `INSERT INTO "workCenterLoad" ("companyId", "workCenterId", "jobOperationId", "loadedAt", "unloadedAt")
        VALUES ($1, $2, $3, $4, $5)`,
       [
@@ -459,7 +457,7 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("records a run reported after the operator's press as unattributed, up to the press", async ({
-    transaction
+    connect
   }) => {
     const {
       id,
@@ -471,7 +469,7 @@ describe("syncOeeDevice against a migrated database", () => {
       sync,
       machineEvents,
       unattributedTime
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     // The machine started at 11:00; the operator pressed Start at 11:03,
     // before the provider reported the run.
     await seed({
@@ -525,7 +523,7 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("records nothing for a late run that an operator's event already holds", async ({
-    transaction
+    connect
   }) => {
     const {
       id,
@@ -536,7 +534,7 @@ describe("syncOeeDevice against a migrated database", () => {
       fakeProvider,
       sync,
       unattributedTime
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     // The operator ran Machine time from 10:30 and pressed Pause at 11:03.
     await seed({
       device: {
@@ -577,10 +575,10 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("gives a run reported after a press to the operation loaded when it started", async ({
-    transaction
+    connect
   }) => {
     const {
-      client,
+      query,
       id,
       companyId,
       workCenterId,
@@ -591,7 +589,7 @@ describe("syncOeeDevice against a migrated database", () => {
       sync,
       machineEvents,
       unattributedTime
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     // X was loaded from 10:00. The machine started at 11:00; at 11:03 the
     // operator pressed Start on Y, which loaded Y, before the provider
     // reported the run.
@@ -616,7 +614,7 @@ describe("syncOeeDevice against a migrated database", () => {
       processId: id("process"),
       status: "In Progress"
     });
-    await client.query(
+    await query(
       `INSERT INTO "workCenterLoad" ("companyId", "workCenterId", "jobOperationId", "loadedAt", "unloadedAt")
        VALUES ($1, $2, $3, $4, $5)`,
       [
@@ -665,7 +663,7 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("queues the time a machine runs on after a Pause, up to its stop", async ({
-    transaction
+    connect
   }) => {
     const {
       id,
@@ -676,7 +674,7 @@ describe("syncOeeDevice against a migrated database", () => {
       fakeProvider,
       sync,
       unattributedTime
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     // The operator ran Machine time from 10:30 and pressed Pause at 11:03;
     // the machine, running since 10:00, stopped at 11:30.
     await seed({
@@ -721,10 +719,10 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("deletes closed unattributed time shorter than the minimum", async ({
-    transaction
+    connect
   }) => {
     const { workCenterId, insert, seed, fakeProvider, sync, unattributedTime } =
-      await deviceIn(transaction.db, transaction.client);
+      await deviceIn(connect);
     await seed({
       device: {
         currentState: "Idle",
@@ -756,10 +754,10 @@ describe("syncOeeDevice against a migrated database", () => {
   });
 
   test("records the time between two presses no sync saw, and clears the press marker", async ({
-    transaction
+    connect
   }) => {
     const {
-      client,
+      query,
       id,
       workCenterId,
       deviceId,
@@ -769,7 +767,7 @@ describe("syncOeeDevice against a migrated database", () => {
       fakeProvider,
       sync,
       unattributedTime
-    } = await deviceIn(transaction.db, transaction.client);
+    } = await deviceIn(connect);
     // The machine runs from 09:00. The operator paused at 10:00 and started
     // again at 10:10, with no sync between.
     await seed({
@@ -809,7 +807,7 @@ describe("syncOeeDevice against a migrated database", () => {
         endTime: "2026-10-13T10:10:00.000Z"
       }
     ]);
-    const marker = await client.query(
+    const marker = await query(
       `SELECT "unplannedPressAt" FROM "workCenterDevice" WHERE "id" = $1`,
       [deviceId]
     );

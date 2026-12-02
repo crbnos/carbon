@@ -6,9 +6,9 @@ import { createHash } from "node:crypto";
 import type { Actor } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { claims, testContext } from "./test-context";
 import { type Company, USER } from "./company";
-import { localApiKeyClient } from "./supabase";
+import { getTestApiKeyClient } from "./supabase";
+import { claims, testContext } from "./test-context";
 
 type Held = Parameters<typeof claims>[0];
 type Handles = Omit<
@@ -18,7 +18,10 @@ type Handles = Omit<
 
 /** The caller's client is the service role: the operation's own filters are
  *  what keeps another company's rows out. */
-export function callersOf(f: Company, client: SupabaseClient<Database>) {
+export function callersOf(
+  f: Pick<Company, "companyId" | "groupId" | "db">,
+  client: SupabaseClient<Database>
+) {
   const company = { id: f.companyId, groupId: f.groupId };
   const context = (actor: Actor, handles: Handles = {}) =>
     testContext({
@@ -104,7 +107,7 @@ export async function keyCaller(
       })) as never
     )
     .execute();
-  return localApiKeyClient(rawKey);
+  return getTestApiKeyClient(rawKey);
 }
 
 /** The service role's client, whose requests PostgREST answers with an error

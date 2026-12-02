@@ -9,6 +9,13 @@
 // Project WIP row to relieve. Audit `.ai/runs/2026-10-22-project-accounting-audit.md` (C2).
 
 import { datetime } from "@carbon/utils/datetime";
+import { seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  createProjectCompany,
+  type ProjectCompany
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   loadProgressLines,
@@ -20,10 +27,6 @@ import {
 } from "~/modules/inventory/inventory.service";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany, type ProjectCompany } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 

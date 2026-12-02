@@ -36,14 +36,22 @@ async function startOrEnd({ request }: ActionFunctionArgs) {
     request,
     {}
   );
+  const serviceRole = getCarbonServiceRole();
   return productionEventAction(
     {
       client,
-      serviceRole: getCarbonServiceRole(),
+      serviceRole,
       db: getDatabaseClient,
       permitted: async (gate) => holdsGate(permissions, gate, companyId),
       numberUnit: assignSerialNumberOnFirstTouch,
-      generateFirstArticles: generateFirstArticlesForStartedJob
+      // A Start that moves a Draft or Planned job In Progress releases it:
+      // create its first article lots, as every release does.
+      onJobReleased: (jobId) =>
+        generateFirstArticlesForStartedJob(serviceRole, {
+          jobId,
+          companyId,
+          userId
+        })
     },
     { request, companyId, userId }
   );

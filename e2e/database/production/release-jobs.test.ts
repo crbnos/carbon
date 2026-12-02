@@ -5,20 +5,20 @@
 // // Releasing and planning jobs and batches: what is released, skipped or
 // refused, and what each step leaves behind when a later one fails.
 
-import { sql } from "kysely";
-import { describe } from "vitest";
-import * as production from "~/modules/production/production.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { clientRefusing } from "../../helpers/callers";
+import { clientRefusing } from "@e2e/helpers/callers";
 import {
   type Company,
   createJob,
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { withRefusedWrites } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { withRefusedWrites } from "@e2e/helpers/database";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import * as production from "~/modules/production/production.server";
 
 const JOBS = { "production.jobs": "all" } as const;
 const BATCHES = {
@@ -665,7 +665,7 @@ describe("releaseBatches", () => {
       [foreign.batchId]: "Planned"
     });
     expect(
-      (await receivedEvents({ companyId: company.companyId }))
+      receivedEvents({ companyId: company.companyId })
         .filter(({ name }) => name === "carbon/schedule.inputs.changed")
         .map(({ data }) => data.entityId)
     ).toEqual([ready.workCenterId]);

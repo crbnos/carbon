@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // Entering and reading the
 // indirect rates: whose rows a write touches, and what it refuses.
 
@@ -16,14 +17,14 @@ import {
   upsertIndirectPool,
   upsertIndirectPoolAccount
 } from "@carbon/ee/indirect-rates.server";
-import { describe } from "vitest";
-import { type Db } from "../../../helpers/database";
+import { type Db } from "@e2e/helpers/database";
 import {
   type ProjectCompany,
   PROJECT_TEST_USER as USER,
   createProjectCompany
-} from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
 
 type RateType = "Provisional" | "Target" | "Final" | "Actual";
 const YEAR = 2026;

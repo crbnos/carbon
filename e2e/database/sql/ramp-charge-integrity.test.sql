@@ -1,7 +1,7 @@
 -- Charge tenant integrity, lifecycle immutability, and line/header
 -- serialization contract.
 -- Run from the repository root against an existing migrated local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
 --   -f e2e/database/sql/ramp-charge-integrity.test.sql
 -- All data fixtures and mutations are rolled back.
 \set ON_ERROR_STOP on

@@ -3,24 +3,24 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // A service job draws a serial or lot from stock at the job's location, from
-// a storage unit there that holds the draw. 
-import { describe } from "vitest";
-import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
+// a storage unit there that holds the draw.
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   type LotStockRow,
   lotStock,
   lotStripesIn,
   seedLot
-} from "../../../helpers/lot-stock";
-import { PROJECT_TEST_USER } from "../../../helpers/project";
-import { raceBehindRowLock } from "../../../helpers/row-lock-race";
+} from "@e2e/helpers/lot-stock";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { raceBehindRowLock } from "@e2e/helpers/row-lock-race";
 import {
   type ServiceCompany,
   createServiceCompany
-} from "../../../helpers/service-job";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("a service job's lot draw", () => {
   let f: ServiceCompany;
@@ -31,8 +31,8 @@ describe("a service job's lot draw", () => {
   let binB: string;
   let otherBin: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createServiceCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createServiceCompany(db);
     ({ itemId, locationId } = await f.addStockedItem("spare", {
       quantity: 0,
       unitCost: 10
@@ -167,7 +167,9 @@ describe("a service job's lot draw", () => {
 
   // Two jobs, so the job lock does not order the draws. Read before the other
   // wrote, both split the same 10 and the lot booked -12.
-  test("lets one of two concurrent draws of a lot take its quantity", async () => {
+  test("lets one of two concurrent draws of a lot take its quantity", async ({
+    connect
+  }) => {
     const { id: lotId, readableId } = await lot([
       { locationId, storageUnitId: binA, quantity: 10 }
     ]);
@@ -177,6 +179,7 @@ describe("a service job's lot draw", () => {
     ];
 
     const results = await raceBehindRowLock(
+      connect,
       { table: "trackedEntity", id: lotId },
       [first!, second!].map(
         (job) => (db: ServiceCompany["db"]) =>

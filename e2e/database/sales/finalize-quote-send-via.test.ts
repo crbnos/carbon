@@ -4,15 +4,15 @@
 
 // Finalizing a quote keeps the Send Via picked (`quote.sendViaEmail`), which
 // the Won drawer starts the order's Send Via from.
-// 
+//
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { finalizeQuote } from "~/modules/sales/sales.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
 });
 
 // A Draft quote with the given stored Send Via. Returns its id.

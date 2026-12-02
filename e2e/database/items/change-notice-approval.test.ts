@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// @edition enterprise
-// 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
+//
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as items from "~/modules/items/items.server";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 /** A change notice in a company whose rule gates its implementation. */
 async function gatedNotice(

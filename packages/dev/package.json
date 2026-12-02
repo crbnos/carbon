@@ -43,7 +43,7 @@
     "@types/node": "catalog:",
     "@types/pg": "^8.11.6",
     "rimraf": "5.0.10",
-    "tsx": "4.21.0",
+    "@oxc-node/cli": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

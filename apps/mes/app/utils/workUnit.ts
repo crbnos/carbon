@@ -17,64 +17,15 @@
 // names it, and it is never the next unit or the one left. A unit the
 // operator picked stays on screen when it goes on hold, so they see why.
 
-import type { Database } from "@carbon/database";
-import { isUnitOnHold, type UnitHolds } from "./unitHold";
+import type { UnitLike } from "@carbon/lib/production/shop-floor";
 
-type UnitLike = {
-  id: string;
-  inOperationScope?: boolean;
-  completedOperationId?: string;
-  attributes?: unknown;
-  status?: string | null;
-};
-
-/** The marker records the unit index, including index zero. Legacy scalar
- * attributes carry no operation marker. */
-export function completedAtOperation(
-  unit: Pick<UnitLike, "attributes" | "completedOperationId">,
-  operationId: string
-): boolean {
-  const { attributes } = unit;
-  return (
-    unit.completedOperationId === operationId ||
-    (attributes !== null &&
-      typeof attributes === "object" &&
-      Object.prototype.hasOwnProperty.call(
-        attributes,
-        `Operation ${operationId}`
-      ))
-  );
-}
-
-/** Keep the step-record order. Completed units consume capacity. A blocked
- * serial remains visible for review and leaves its place available to a replacement. */
-export function operationUnits<T extends UnitLike>(
-  entities: T[],
-  unitCount: number | null | undefined,
-  quality?: { operationId: string; holds: UnitHolds | undefined }
-): T[] {
-  const inScope = entities.filter(
-    (entity) => entity.inOperationScope !== false
-  );
-  if (!unitCount || unitCount <= 0 || inScope.length <= unitCount)
-    return inScope;
-  if (!quality) return inScope.slice(0, unitCount);
-  const completedHere = (unit: T) =>
-    completedAtOperation(unit, quality.operationId);
-  let remaining = unitCount - inScope.filter(completedHere).length;
-  return inScope.filter((unit) => {
-    if (
-      completedHere(unit) ||
-      isUnitOnHold(quality.holds, unit.id) ||
-      unit.status === "Consumed" ||
-      unit.status === "Scrapped"
-    )
-      return true;
-    if (remaining <= 0) return false;
-    remaining--;
-    return true;
-  });
-}
+// The two rules the server's `resolveWorkUnit` reads too live in @carbon/lib.
+export {
+  completedAtOperation,
+  isSerialEntityIncompleteForOperation,
+  operationUnits,
+  type SerialEntityForSelection
+} from "@carbon/lib/production/shop-floor";
 
 export type WorkUnitState = {
   /** The operator's pick or scan. `review`: the unit was done here when picked. */
@@ -230,37 +181,4 @@ export function serialUnitSelection<T extends UnitLike>({
       state.asked ||
       (canPick && state.closedOn !== (state.pick?.unitId ?? null))
   };
-}
-
-export type SerialEntityForSelection = Pick<
-  Database["public"]["Tables"]["trackedEntity"]["Row"],
-  "attributes" | "status"
-> & {
-  /**
-   * False when the operation applies to other units only (a rework copy
-   * scoped to the units sent into it). Set by `getTrackedEntitiesForOperation`;
-   * absent means the operation applies to every unit.
-   */
-  inOperationScope?: boolean;
-  completedOperationId?: string;
-};
-
-/**
- * A serial tracked entity is still "incomplete" for a job operation when its
- * attributes and production genealogy carry no completion here and it has
- * not been consumed. Shared by the serial auto-selection (routes) and the manual
- * serial picker (`useOperation`) so both agree on "done for this operation".
- */
-export function isSerialEntityIncompleteForOperation(
-  entity: SerialEntityForSelection,
-  jobOperationId: string
-): boolean {
-  // Scrapped is terminal like Consumed — a scrapped unit is never a work
-  // candidate; its replacement is the spawned Reserved entity.
-  return (
-    entity.inOperationScope !== false &&
-    !completedAtOperation(entity, jobOperationId) &&
-    entity.status !== "Consumed" &&
-    entity.status !== "Scrapped"
-  );
 }

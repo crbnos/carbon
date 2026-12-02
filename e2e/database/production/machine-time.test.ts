@@ -2,19 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { randomUUID } from "node:crypto";
-import type { KyselyDatabase } from "@carbon/database/client";
 import {
   endSensorMachineTime,
   recordManualMachinePress
 } from "@carbon/database/machine-time";
+import { type Db, testId, withoutTriggers } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { parseAbsolute } from "@internationalized/date";
-import { type Kysely, sql } from "kysely";
+import { sql } from "kysely";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
-// Fixtures are inserted with `session_replication_role = replica` (foreign
-// keys and triggers off), so a Machine event needs no job behind it.
+// Fixtures are inserted with foreign keys and triggers off, so a Machine event
+// needs no job behind it.
 
 type Row = Record<string, unknown>;
 
@@ -22,23 +21,33 @@ const before = "2026-10-13T08:00:00.000Z";
 const at = "2026-10-13T09:00:00.000Z";
 const after = "2026-10-13T09:30:00.000Z";
 
-/** The test's own work center and its events, in `db`'s transaction. */
-async function stationIn(db: Kysely<KyselyDatabase>) {
-  await sql`SET LOCAL session_replication_role = replica`.execute(db);
-  const run = randomUUID().slice(0, 8);
-  const id = (name: string) => `t-${run}-${name}`;
+/** The test's own work center and its events. */
+async function stationIn(db: Db) {
+  const run = testId();
+  const id = (name: string) => `${run}-${name}`;
   const companyId = id("company");
   const workCenterId = id("wc");
   const operator = id("operator");
+  await db
+    .insertInto("user")
+    .values(
+      [operator, id("other-operator")].map((userId) => ({
+        id: userId,
+        email: `${userId}@example.com`
+      }))
+    )
+    .execute();
 
   const insert = (
     table: "productionEvent" | "unattributedMachineTime" | "workCenterDevice",
     given: Row
   ) =>
-    db
-      .insertInto(table)
-      .values({ companyId, createdBy: "system", ...given } as never)
-      .execute();
+    withoutTriggers(db, (trx) =>
+      trx
+        .insertInto(table)
+        .values({ companyId, createdBy: "system", ...given } as never)
+        .execute()
+    );
 
   return {
     id,
@@ -113,9 +122,9 @@ async function stationIn(db: Kysely<KyselyDatabase>) {
 describe("machine time against a migrated database", () => {
   describe("recordManualMachinePress", () => {
     test("ends open unattributed time at the press, so it is not counted twice", async ({
-      transaction
+      db
     }) => {
-      const station = await stationIn(transaction.db);
+      const station = await stationIn(db);
       await station.device();
       await station.unattributed("running");
       await station.unattributed("later", { startTime: after });
@@ -139,9 +148,9 @@ describe("machine time against a migrated database", () => {
     });
 
     test("records the press: never earlier than the last one, and keeps the earliest unplanned one", async ({
-      transaction
+      db
     }) => {
-      const station = await stationIn(transaction.db);
+      const station = await stationIn(db);
       await station.device();
       // A late press with an earlier time must not move the latest back.
       await station.press({ pressedAt: at });
@@ -152,16 +161,16 @@ describe("machine time against a migrated database", () => {
     });
 
     test("takes the press time under the lock when none is given", async ({
-      transaction
+      db
     }) => {
-      const station = await stationIn(transaction.db);
+      const station = await stationIn(db);
       await station.device();
       const result = await station.press();
       expect(() => parseAbsolute(result.pressedAt, "UTC")).not.toThrow();
     });
 
-    test("ends another operator's Machine event", async ({ transaction }) => {
-      const station = await stationIn(transaction.db);
+    test("ends another operator's Machine event", async ({ db }) => {
+      const station = await stationIn(db);
       await station.device();
       await station.machineEvent("operator", { createdBy: station.operator });
 
@@ -174,9 +183,9 @@ describe("machine time against a migrated database", () => {
     });
 
     test("does not end an event that starts after the press", async ({
-      transaction
+      db
     }) => {
-      const station = await stationIn(transaction.db);
+      const station = await stationIn(db);
       await station.device();
       await station.machineEvent("later", { startTime: after });
 
@@ -186,9 +195,9 @@ describe("machine time against a migrated database", () => {
     });
 
     test("ends Machine events on a work center with no device", async ({
-      transaction
+      db
     }) => {
-      const station = await stationIn(transaction.db);
+      const station = await stationIn(db);
       await station.machineEvent("running");
 
       const result = await station.press({ pressedAt: at });
@@ -198,9 +207,9 @@ describe("machine time against a migrated database", () => {
     });
 
     test("leaves unattributed time on a work center with no device", async ({
-      transaction
+      db
     }) => {
-      const station = await stationIn(transaction.db);
+      const station = await stationIn(db);
       await station.unattributed("running");
 
       const result = await station.press({ pressedAt: at });
@@ -214,9 +223,9 @@ describe("machine time against a migrated database", () => {
 
   describe("endSensorMachineTime", () => {
     test("ends the sensor's open time and leaves the operator's", async ({
-      transaction
+      db
     }) => {
-      const station = await stationIn(transaction.db);
+      const station = await stationIn(db);
       await station.device();
       await station.machineEvent("sensor");
       await station.machineEvent("operator", { createdBy: station.operator });

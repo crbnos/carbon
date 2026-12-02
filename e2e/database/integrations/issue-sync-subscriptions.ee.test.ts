@@ -6,8 +6,8 @@
 // or Jira install of one company listens to.
 
 import { ensureIssueSyncSubscriptions } from "@carbon/ee/issue-sync.server";
-import { type Company } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+import { type Company } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 
 const subscriptions = (company: Company) =>
   company.db

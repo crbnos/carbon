@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The budget check of a
 // project charge: what counts as committed and actual, whose rows it reads,
 // and what it refuses.
@@ -12,14 +13,14 @@ import {
   buildAcwpExport,
   checkBudgetAvailability
 } from "@carbon/ee/project-control.server";
-import { describe } from "vitest";
-import { type Db } from "../../helpers/database";
+import { type Db } from "@e2e/helpers/database";
 import {
   type ProjectCompany,
   PROJECT_TEST_USER as USER,
   createProjectCompany
-} from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
 
 /** The check reads no plan row in Enterprise; it has no use for a client. */
 const noClient = {} as never;

@@ -2,7 +2,7 @@
 -- the routing's final operations (sync_finish_job_operation) — once, however the
 -- routing ends.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/job-completion-terminal-operations.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/job-completion-terminal-operations.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '60s';

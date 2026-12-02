@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { updateShift } from "~/modules/people/people.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 async function shift(company: Company) {
   const id = `${company.prefix}-shift`;
@@ -52,7 +52,7 @@ const shiftOf = (company: Company, id: string) =>
 
 /** What the scheduler was told changed. */
 const notices = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId }))
+  receivedEvents({ companyId: company.companyId })
     .filter(({ name }) => name === "carbon/schedule.inputs.changed")
     .map(({ data }) => [data.kind, data.entityId]);
 

@@ -4,6 +4,8 @@
 
 // Which rows a backup leaves out, and which a purge deletes for good. The SQL
 // runs on tables of the test's own, on its own connection.
+import { type Connect, type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import type { TableInfo } from "@packages/jobs/src/backups/schema";
 import {
   computeScopeExclusions,
@@ -12,8 +14,6 @@ import {
   purgeScopeViolations
 } from "@packages/jobs/src/backups/scope";
 import { sql } from "kysely";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 type Rows = Record<string, Record<string, string | null>[]>;
 
@@ -69,7 +69,12 @@ const CATALOG = [
 const byName = new Map(CATALOG.map((one) => [one.name, one]));
 
 /** The catalog's tables, holding `rows`, on a connection of the test's own. */
-async function withTables(db: Db, rows: Rows, run: (db: Db) => Promise<void>) {
+async function withTables(
+  connect: Connect,
+  rows: Rows,
+  run: (db: Db) => Promise<void>
+) {
+  const db = await connect();
   for (const { name, columns } of CATALOG) {
     await sql`CREATE TEMP TABLE ${sql.id(name)} (${sql.join(
       columns.map((column) => sql`${sql.id(column.name)} text`)
@@ -160,8 +165,10 @@ const CORRUPT: Rows = {
   ]
 };
 
-test("the guard counts each escaping reference, and each row once", ({ db }) =>
-  withTables(db, CORRUPT, async (db) => {
+test("the guard counts each escaping reference, and each row once", ({
+  connect
+}) =>
+  withTables(connect, CORRUPT, async (db) => {
     const { violations, rowsByTable } = await findExportScopeViolationsDetailed(
       db,
       ...args
@@ -192,9 +199,9 @@ test("the guard counts each escaping reference, and each row once", ({ db }) =>
   }));
 
 test("an export leaves out the rows that escape, and the rows under them", ({
-  db
+  connect
 }) =>
-  withTables(db, CORRUPT, async (db) => {
+  withTables(connect, CORRUPT, async (db) => {
     const exclusions = await computeScopeExclusions(db, ...args);
     expect(Object.fromEntries(exclusions.excludedIds)).toEqual({
       scopeJob: ["bad-job", "bad-job-2"],
@@ -219,17 +226,17 @@ test("an export leaves out the rows that escape, and the rows under them", ({
     ]);
   }));
 
-test("a sound company leaves nothing out", ({ db }) =>
-  withTables(db, { scopeItem: ITEMS }, async (db) => {
+test("a sound company leaves nothing out", ({ connect }) =>
+  withTables(connect, { scopeItem: ITEMS }, async (db) => {
     const exclusions = await computeScopeExclusions(db, ...args);
     expect(exclusions.perTable).toEqual([]);
     expect([...exclusions.predicates.keys()]).toEqual([]);
   }));
 
 test("a purge deletes exactly those rows, and none of another company's", ({
-  db
+  connect
 }) =>
-  withTables(db, CORRUPT, async (db) => {
+  withTables(connect, CORRUPT, async (db) => {
     const { deleted } = await purgeScopeViolations(db, ...args);
     // Children first.
     expect(deleted).toEqual([
@@ -245,9 +252,11 @@ test("a purge deletes exactly those rows, and none of another company's", ({
   }));
 
 // A group's rows are its other companies' too, and a delete is for good.
-test("a purge that would delete a group's rows deletes nothing", ({ db }) =>
+test("a purge that would delete a group's rows deletes nothing", ({
+  connect
+}) =>
   withTables(
-    db,
+    connect,
     {
       ...CORRUPT,
       scopeCurrency: [
@@ -264,10 +273,10 @@ test("a purge that would delete a group's rows deletes nothing", ({ db }) =>
   ));
 
 test("a restore drops the rows whose parent is gone, and no reference to a live one", ({
-  db
+  connect
 }) =>
   withTables(
-    db,
+    connect,
     {
       scopeItem: ITEMS,
       scopeJob: [

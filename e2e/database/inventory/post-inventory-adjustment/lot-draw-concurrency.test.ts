@@ -2,21 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // An adjustment reads the lot's stock before its transaction, then locks the
 // lot. A draw that commits in between (a maintenance or service issue, a
 // pick) must count: the adjustment reads the lot again under the lock, so
 // its check, the entity's quantity and the ledger agree.
 
 import type { KyselyTx } from "@carbon/database/client";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { type Connect } from "@e2e/helpers/database";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import { postInventoryAdjustment as postInventoryAdjustmentBody } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../../helpers/company";
-import { type Connect } from "../../../helpers/database";
-import { backendPid, waitUntilBlocked } from "../../../helpers/row-lock-race";
-import { expect, test } from "../../../helpers/test";
 
 type Input = Parameters<typeof postInventoryAdjustmentBody>[1];
 
@@ -26,8 +26,8 @@ describe("an adjustment during a draw", () => {
   let otherBin: string;
   let scrapReasonId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     bin = `${f.prefix}-bin`;
     otherBin = `${f.prefix}-other-bin`;
     await seed(f, (trx) =>

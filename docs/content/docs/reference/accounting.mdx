@@ -131,9 +131,17 @@ On the first day of each month Carbon proposes a draft run of each type for the 
 
 Setting up accounting opens your books in Carbon at a **cutover date**.
 
+**Loading open receivables and payables from another system.** Before you set up accounting, the API and MCP operations `postSalesInvoice`, `postPurchaseInvoice` and `postMemo` accept an optional `postingDate` (`YYYY-MM-DD`). To include an open item in your opening balances, post it on a date before the cutover you plan to choose. Omitting the date posts the document today.
+
+- A past date requires Edit on **Journal Entries** as well as permission to post the document. Future dates are refused. After accounting setup the document can post only on today's date.
+- A backdated invoice keeps the issue date and due date you supplied. If the issue date is missing or later than the posting date, Carbon uses the posting date. A backdated memo keeps its memo date.
+- Use a Service line on a sales invoice, or a G/L Account or Service line on a purchase invoice. Backdated invoices cannot move stock, change a fixed asset, bill an order line, lease, rental, service job, project or customer contract, or defer revenue. A backdated memo cannot credit a return order, rental or customer contract.
+- For a partly paid invoice, post the original invoice and record each payment on its own payment date.
+- To correct a standalone migration invoice, memo or payment before accounting setup, void it and load a replacement. The void takes the original posting date so the entries cancel in the opening balances. If a payment application was later removed, the void also reverses that change on its own date. If any line on a sales or purchase invoice affects stock or costing, Carbon dates the entire reversal today.
+
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
 
-Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button. You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an item's unit cost on the Inventory step needs permission to update parts.
+Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button. You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an Average item's unit cost on the Inventory step needs permission to update parts, because it changes the item. Editing a FIFO or LIFO item's cost there needs permission to update accounting setup.
 
 <Screenshot label="Set Up Accounting wizard: the Readiness step with the cutover date picker and the readiness checklist" caption="Every check must pass before you can continue." />
 
@@ -151,7 +159,7 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 - **No posted opening balance**: the company has no Posted Opening Balance journal.
 </Step>
 <Step>
-**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. You can edit the unit cost of an Average item only. A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, and a Standard item opens at its standard cost. The page totals the opening value per inventory account.
+**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. An Average item opens at its unit cost, and editing it changes the item's unit cost. A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, unless you enter another cost. The page then marks the row **Edited** and shows the layer value in its tooltip; the reset button goes back to the layer value. An entered cost changes only the opening stock value, never the item's own unit cost. A Standard item opens at its standard cost and cannot be edited. The page totals the opening value per inventory account.
 </Step>
 <Step>
 **Fixed assets.** Each asset on the books the day before the cutover, with its cost, accumulated depreciation and net book value as of that day. No depreciation run happens before the cutover, so enter each asset's accumulated depreciation here.
@@ -271,6 +279,15 @@ The setup wizard is `x+/accounting+/activation.tsx` with one route per step (`ac
 
 ### "Set up accounting before you post journals, runs or period closes."
 The company has no cutover date. Manual journals, reversals, depreciation runs and disposals, revenue recognition and lease runs, intercompany matching and eliminations, and period lock and close all wait for the setup.
+
+### "The posting date cannot be after today." / "Accounting is enabled. A document posts on today's date."
+An invoice or memo can post on a past date only before accounting setup. Omit `postingDate` to post today.
+
+### "Posting on a past date needs Edit on Journal Entries."
+The caller needs Edit on Journal Entries in addition to permission to post the invoice or memo.
+
+### "This memo is already posted on … To post it on another date, void it and create a replacement draft."
+The requested posting date differs from the posted memo's date. Before accounting setup, void the memo and post a new draft with the corrected date.
 
 ### "Accounting was just set up. Post the document again."
 Accounting was set up while this document was posting, so its journal status changed under it. Post it again; it now posts as Posted.

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 // Native <details>: works without JS and stays open-able from find-in-page.
 export function Accordion({
   title,
-  children,
+  children
 }: {
   title: string;
   children: ReactNode;

@@ -31,6 +31,9 @@ msgstr ", {residual}% résiduel"
 msgid ", {years}yr"
 msgstr ", {years}an"
 
+msgid ", rounded. Show the exact amount"
+msgstr ", arrondi. Afficher le montant exact"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "« {0} » n'est pas disponible sur la ou les surfaces sélectionnées. Choisissez un autre champ."
@@ -1894,6 +1897,9 @@ msgstr "Un prestataire est un contact fournisseur ayant des compétences particu
 
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Une correction qui déplace le temps comptabilisé vers un autre numéro de charge. En mode DCAA, elle attend toujours une approbation, et la personne qui l'a demandée ne peut pas l'approuver."
+
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "Un coût saisi pour la bascule. Le modifier nécessite l'autorisation de mettre à jour le paramétrage de la comptabilité."
 
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "Un avoir de <0/> pour le retour anticipé est également préparé."
@@ -6605,6 +6611,9 @@ msgstr "Modèle CAO"
 msgid "Calculate from BOM"
 msgstr "Calculer à partir du BOM"
 
+msgid "Calculated <0/>"
+msgstr ""
+
 msgid "Calculated finished-good expiry"
 msgstr "Péremption du produit fini calculée"
 
@@ -8635,6 +8644,9 @@ msgstr "Copie les jalons, éléments, liens et matériaux, main-d'œuvre et coû
 
 msgid "Copy"
 msgstr "Copier"
+
+msgid "Copy {plain}"
+msgstr "Copier {plain}"
 
 msgid "Copy agreement number"
 msgstr "Copier le numéro d'accord"
@@ -13380,6 +13392,9 @@ msgstr "Tout ce que cette exécution fabrique se retrouve dans un lot. L'atelier
 
 msgid "Evidence"
 msgstr "Preuve"
+
+msgid "Exact amount"
+msgstr "Montant exact"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Dépasse {PO_EMAIL_ATTACHMENT_LIMIT_MB} Mo au total — supprimez certaines pièces jointes pour envoyer."
@@ -18483,6 +18498,15 @@ msgstr "Classe de Propriété MACRS"
 msgid "Made"
 msgstr "Fabriqué"
 
+msgid "Made parts are left off picking lists"
+msgstr ""
+
+msgid "Made parts are picked from stock"
+msgstr ""
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr ""
+
 msgid "Magic link"
 msgstr "Lien magique"
 
@@ -22944,6 +22968,9 @@ msgstr "Sous-traitance"
 msgid "Outstanding"
 msgstr "En attente"
 
+msgid "over <0/>"
+msgstr "au-delà de <0/>"
+
 msgid "Over estimate first"
 msgstr "Dépassement en premier"
 
@@ -23709,6 +23736,9 @@ msgstr "Choisissez une règle existante de la bibliothèque ou créez-en une nou
 
 msgid "Pick List"
 msgstr "Liste de prélèvement"
+
+msgid "Pick made parts on release"
+msgstr ""
 
 msgid "Pick one of its fields"
 msgstr "Choisissez l'un de ses champs"
@@ -27956,6 +27986,9 @@ msgstr "Enregistrer la méthode"
 msgid "Save signature"
 msgstr "Enregistrer la signature"
 
+msgid "Save Step"
+msgstr "Enregistrer l'étape"
+
 msgid "Save the form you're editing"
 msgstr "Enregistrer le formulaire que vous modifiez"
 
@@ -28983,9 +29016,6 @@ msgstr "Numéros de série réceptionnés"
 
 msgid "Serial numbers to return"
 msgstr "Numéros de série à retourner"
-
-msgid "Serial or Batch"
-msgstr "Série ou lot"
 
 msgid "Serial or Batch Tracking Required"
 msgstr "Suivi en série ou par lot requis"
@@ -30630,6 +30660,9 @@ msgstr "Par défaut du style"
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "Style de sortie kanban à afficher dans le tableau Kanban"
 
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr ""
+
 msgid "Sub-assembly"
 msgstr "Sous-ensemble"
 
@@ -32216,8 +32249,8 @@ msgstr "La méthode de qualité en huit disciplines, modélisée avec les tâche
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "L'employé responsable de ce centre de coûts — lorsque les approbations de bons de commande sont activées, c'est l'approbateur des dépenses enregistrées contre lui."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "L'activation réinitialise le stock de chaque article à sa quantité disponible à la date de basculement, au coût unitaire ci-dessous. Vérifiez le coût de tous les articles en méthode Moyenne."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "L'activation remet le stock de chaque article à sa quantité en main à la date de bascule, au coût unitaire ci-dessous. Vérifiez le coût de chaque article : un article FIFO ou LIFO démarre à la valeur de ses couches de coût, sauf si vous saisissez un autre coût."
 
 msgid "The end date of the lease"
 msgstr "La date de fin de la location"
@@ -33280,8 +33313,8 @@ msgstr "Le nom d'utilisateur du bot"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "Les utilisateurs de ce groupe ; les autorisations et notifications de portée groupe s'appliquent à chaque membre, et les utilisateurs peuvent appartenir à plusieurs groupes (les autorisations effectives sont l'union)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "La valeur des couches de coût datées avant la date de basculement."
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "La valeur des couches de coût datées avant la bascule : <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "Les valeurs enfreignent une règle sur cet enregistrement."
@@ -35479,6 +35512,10 @@ msgstr "Utiliser le sous-ensemble"
 
 msgid "Use the Bill of Materials"
 msgstr "Utiliser la nomenclature"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "Utiliser la valeur de l'enregistrement"

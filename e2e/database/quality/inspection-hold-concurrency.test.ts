@@ -3,31 +3,31 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { dispositionInspection } from "@carbon/database/quality";
-import { sql } from "kysely";
-import { describe } from "vitest";
-import { postReceipt } from "~/modules/inventory/inventory.service";
-import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   seed,
   USER,
   unwrap
-} from "../../helpers/company";
+} from "@e2e/helpers/company";
 import {
   draftReceiptFromPurchaseOrder,
   receiveFromPurchaseOrder
-} from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 describe("concurrent inspection decisions", () => {
   let f: Company;
   let inspectionUnit: string;
   let rejectedUnit: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     inspectionUnit = `${f.prefix}-qc`;
     rejectedUnit = `${f.prefix}-mrb`;
     await seed(f, async (trx) => {

@@ -2,31 +2,31 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The Issue dialog consumed a batch kit into a job again each time it was
 // submitted: a job that needed one kit took three, and the kit rack lost two
 // kits that never left it. An issue past the requirement is now refused until
 // the operator confirms it.
 
-import { describe } from "vitest";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("tracked issue requirement", () => {
   let f: Company;
   let kitItemId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     kitItemId = `${f.prefix}-kit`;
     await seed(f, async (trx) => {
       await trx

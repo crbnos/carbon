@@ -9,6 +9,8 @@
 // match. Runs against the local stack (database and PostgREST); skips without.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { createMethodImport } from "@e2e/helpers/method-import";
+import { expect, test } from "@e2e/helpers/test";
 import type { Kysely } from "kysely";
 import { nanoid } from "nanoid";
 import { describe } from "vitest";
@@ -28,8 +30,6 @@ import {
   operationStepValidator,
   operationToolValidator
 } from "~/modules/shared/shared.models";
-import { createMethodImport } from "../../helpers/method-import";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

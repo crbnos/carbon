@@ -5,11 +5,11 @@
 // Which companies a scheduled job runs for. Both read every company, so each
 // case asks about the test's own.
 import type { KyselyDatabase } from "@carbon/database/client";
+import { type Company, stampCutover, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { companiesWithPlanningWork } from "@packages/jobs/src/inngest/functions/scheduled/mrp-companies";
 import { companiesToPropose } from "@packages/jobs/src/inngest/functions/scheduled/revenue-recognition-proposal";
 import { type Insertable, sql, type Transaction } from "kysely";
-import { type Company, stampCutover, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Table = keyof KyselyDatabase & string;
 type Row = { [T in Table]: [T, Partial<Insertable<KyselyDatabase[T]>>] }[Table];

@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 test("issuing stock to an Expense project relieves FIFO cost to the project, and a return reverses it at the issue's cost", async ({
   db

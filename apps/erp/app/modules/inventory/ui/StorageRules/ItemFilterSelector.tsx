@@ -13,7 +13,7 @@ import {
   ToggleGroup,
   ToggleGroupItem
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion } from "motion/react";
 import { LuBox, LuDroplet, LuFilter, LuLayers, LuWrench } from "react-icons/lu";
@@ -45,7 +45,7 @@ function ItemTypesField() {
   const selected = value ?? [];
 
   return (
-    <FormControl {...getFieldProps(name, "choice-select")} isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <FormLabel htmlFor={name}>
         <Trans>Item types</Trans>
       </FormLabel>

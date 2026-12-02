@@ -7,20 +7,20 @@
 // project stock transfer after the cutover moves its re-costed cost at cost.
 
 import { round } from "@carbon/database/precision";
-import { sql } from "kysely";
-import {
-  buildCostLedgerRow,
-  buildItemLedgerRow
-} from "~/modules/shared/shared.service";
 import {
   enableWithStockAtTen,
   type UnbookedCompany,
   moveBeforeCutover,
   receiveFiveParts,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, seed } from "../../../helpers/company";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, seed } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import {
+  buildCostLedgerRow,
+  buildItemLedgerRow
+} from "~/modules/shared/shared.service";
 
 async function addProject(company: UnbookedCompany) {
   const project = await company.db

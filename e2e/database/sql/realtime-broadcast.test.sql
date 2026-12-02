@@ -2,7 +2,7 @@
 -- may join a topic, and what table_changes_since answers
 -- (20261004191247_realtime-broadcast, 20261004200418_table-change-log).
 -- Run from the repository root against an existing local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/realtime-broadcast.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/realtime-broadcast.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 BEGIN;

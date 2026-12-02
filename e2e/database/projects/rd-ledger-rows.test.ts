@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The R&D tax report's ledger rows: funded research gives no credit, so each
 // row says whether its project's contract pays for it.
 
-import { describe } from "vitest";
-import { getRdLedgerRows } from "~/modules/projects/projects.service";
 import {
   createBillingCompany,
   type BillingCompany
-} from "../../helpers/project-billing";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { getRdLedgerRows } from "~/modules/projects/projects.service";
 
 let f: BillingCompany;
 
@@ -74,8 +74,8 @@ const rows = (companyId = f.companyId) =>
   getRdLedgerRows(f.db, { companyId, from: "2026-01-01", to: "2026-12-31" });
 
 describe("getRdLedgerRows", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createBillingCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createBillingCompany(db);
   });
 
   for (const [billingMethod, researchFunded, funded] of [

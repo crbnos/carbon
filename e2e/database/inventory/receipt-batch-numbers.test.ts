@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { type Company, seed, USER, unwrap } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { updateReceiptLines } from "~/modules/inventory/inventory.server";
 import { invokeCreate } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 /** A purchase order with one batch line and one serial line. */
 async function purchaseOrder(company: Company) {
@@ -170,7 +170,7 @@ test("a generated batch follows its line's received quantity while the receipt i
     .where("receiptId", "=", receiptId)
     .where("itemId", "=", batchItemId)
     .executeTakeFirstOrThrow();
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   const ctx = createServiceContext({
     actor: { type: "system", onBehalfOf: USER },
     company: { id: company.companyId, groupId: company.groupId },

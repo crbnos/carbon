@@ -4,9 +4,9 @@
 
 // The sales order PDF prints its Ship To from the `salesOrderLocations` view:
 // the drop-ship location when the order drop-ships, and nothing otherwise.
-// 
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+//
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 
 /** Two sites of the fixture's customer, one order per drop-ship setting
  *  whose header names the yard and whose shipment names the job site, and a

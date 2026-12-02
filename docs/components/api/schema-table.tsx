@@ -51,10 +51,6 @@ function typeNames(node: JsonSchemaNode): string[] {
   return node.type ? [String(node.type)] : [];
 }
 
-function isPlainObjectSchema(node: JsonSchemaNode): boolean {
-  return typeNames(node).includes("object") || node.properties != null;
-}
-
 /** The value schema of a `Record<string, T>` (zod emits `additionalProperties`). */
 function recordValueSchema(node: JsonSchemaNode): JsonSchemaNode | null {
   const additional = node.additionalProperties;
@@ -96,13 +92,14 @@ export function typeLabel(node: JsonSchemaNode): string {
 }
 
 /** Child rows to reveal when a row is expanded, or null when it is a leaf. */
-function childrenOf(
-  node: JsonSchemaNode
-): { properties: Record<string, JsonSchemaNode>; required: Set<string> } | null {
+function childrenOf(node: JsonSchemaNode): {
+  properties: Record<string, JsonSchemaNode>;
+  required: Set<string>;
+} | null {
   if (node.properties && Object.keys(node.properties).length > 0) {
     return {
       properties: node.properties,
-      required: new Set(node.required ?? []),
+      required: new Set(node.required ?? [])
     };
   }
   // Array of objects — drill into the element shape.
@@ -110,7 +107,7 @@ function childrenOf(
   if (item?.properties && Object.keys(item.properties).length > 0) {
     return {
       properties: item.properties,
-      required: new Set(item.required ?? []),
+      required: new Set(item.required ?? [])
     };
   }
   // Record whose values are objects.
@@ -118,7 +115,7 @@ function childrenOf(
   if (value?.properties && Object.keys(value.properties).length > 0) {
     return {
       properties: value.properties,
-      required: new Set(value.required ?? []),
+      required: new Set(value.required ?? [])
     };
   }
   return null;
@@ -128,9 +125,11 @@ function childrenOf(
 function constraints(node: JsonSchemaNode): string[] {
   const out: string[] = [];
   if (node.minimum !== undefined) out.push(`min ${node.minimum}`);
-  if (node.exclusiveMinimum !== undefined) out.push(`> ${node.exclusiveMinimum}`);
+  if (node.exclusiveMinimum !== undefined)
+    out.push(`> ${node.exclusiveMinimum}`);
   if (node.maximum !== undefined) out.push(`max ${node.maximum}`);
-  if (node.exclusiveMaximum !== undefined) out.push(`< ${node.exclusiveMaximum}`);
+  if (node.exclusiveMaximum !== undefined)
+    out.push(`< ${node.exclusiveMaximum}`);
   if (node.minLength !== undefined) out.push(`min length ${node.minLength}`);
   if (node.maxLength !== undefined) out.push(`max length ${node.maxLength}`);
   if (node.minItems !== undefined) out.push(`min items ${node.minItems}`);
@@ -187,7 +186,7 @@ function SchemaRow({
   node,
   required,
   depth,
-  lookups,
+  lookups
 }: {
   name: string;
   node: JsonSchemaNode;
@@ -223,7 +222,9 @@ function SchemaRow({
             required
           </span>
         ) : (
-          <span className="text-ed-11 font-medium text-ed-ink/48">optional</span>
+          <span className="text-ed-11 font-medium text-ed-ink/48">
+            optional
+          </span>
         )}
         {node.default !== undefined && (
           <span className="font-mono text-ed-11 text-ed-ink/48">
@@ -314,7 +315,7 @@ function sortByRequired(
 
 export function SchemaTable({
   schema,
-  lookups,
+  lookups
 }: {
   schema: unknown;
   /** Field → the operations that list its ids (top-level fields only). */

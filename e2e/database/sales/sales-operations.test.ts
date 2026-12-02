@@ -2,16 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // Sales
 // rules are a commercial feature: what they hold back, and what a digital
 // quote's link may still do.
 
+import { clientRefusing } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as sales from "~/modules/sales/sales.server";
-import { clientRefusing } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const SALES = { sales: "all" } as const;
 

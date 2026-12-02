@@ -2,16 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Closing an NCR writes off an untracked Scrap or Return to Supplier row (not
 // from an inspection) from the bins that hold the stock: held units first,
 // then the other bins, fullest first. Before, it always booked "no storage
 // unit", which went negative while the real bin kept its stock.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { closeIssue } from "~/modules/quality/quality.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Disposition = "Scrap" | "Return to Supplier";
 
@@ -21,8 +21,8 @@ describe("NCR scrap source bins", () => {
   let binB: string;
   let quarantine: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-q`;

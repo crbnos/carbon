@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
-import { describe } from "vitest";
-import { getJobReleaseReadiness } from "~/modules/production/production.service";
+//
 import {
   type Company,
   createJob,
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { getJobReleaseReadiness } from "~/modules/production/production.service";
 
 // PostgREST returns at most this many rows per request (`max_rows`).
 const ROW_CAP = 1000;

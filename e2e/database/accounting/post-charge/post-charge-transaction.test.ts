@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createCharge } from "@e2e/helpers/charge";
+import { seed } from "@e2e/helpers/company";
+import { withRefusedWrites } from "@e2e/helpers/database";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postChargeTransaction } from "~/modules/accounting/accounting.service";
-import { createCharge } from "../../../helpers/charge";
-import { seed } from "../../../helpers/company";
-import { withRefusedWrites } from "../../../helpers/database";
-import { createProjectCompany } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 test("posting creates a missing month from the stored transaction date", async ({
   db

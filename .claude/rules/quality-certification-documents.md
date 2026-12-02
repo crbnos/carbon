@@ -306,19 +306,21 @@ path first refuses a job `jobReleaseProblems` names, which includes
 The job status route no longer releases: Ready from Paused is `resumeJob`, In
 Progress is `reopenJob` (from Cancelled or Completed), and neither generates.
 
-**MES auto-start is a release too.** `autoStartJobAndOperation`
-(`apps/mes/app/services/operations.service.ts`, from `startProductionEvent`)
-moves the job to In Progress when an operator starts a production event. It
-writes Draft/Planned → In Progress and Ready → In Progress as two guarded
-updates; a row back from the first (`.in("status", ["Draft", "Planned"])
-.select("id")`) is the proof THIS start released the job, and only then does
-it call the route's `onJobReleased` callback — Ready → In Progress is an
-ordinary start, generated at its release already. The callback is
-`generateFirstArticlesForStartedJob` (`apps/mes/app/services/quality.server.ts`;
-`operations.service.ts` is browser-bundled and cannot hold the Kysely client),
-passed by `x+/event.tsx` and `x+/start.$operationId.tsx`: the same
-`createFirstArticleInspections` with the company-timezone today, best-effort
-(logged, never fails the start). It does **not** run the blocker — the
+**A Start that moves a Draft or Planned job is a release too.** After a
+Start commits, `markUnreleasedJobInProgress`
+(`packages/lib/src/production/event-writes.ts`) writes Draft/Planned → In
+Progress as the service role (a batch member can start while its job is
+unreleased). A row back from that guarded update (`.in("status", ["Draft",
+"Planned"]).select("id")`) is the proof THIS Start released the job, and only
+then does `afterStart` call `onJobReleased` from the write deps
+(`EventWriteDeps`); Ready → In Progress is the event insert's own rule, an
+ordinary start, generated at its release already. The MES passes
+`generateFirstArticlesForStartedJob` (`apps/mes/app/services/quality.server.ts`)
+from `x+/event.tsx` (through `productionEventAction`) and the kanban Start
+(`startOperationByScan`); the ERP's `production_startOperationTimer` passes
+`afterJobsReleased`. Both run `createFirstArticleInspections` with the
+company-timezone today, best-effort (logged, never fails the Start). Pinned by
+`packages/lib/src/production/timer.test.ts`. It does **not** run the blocker — the
 operator is already working. A part with no plan instead shows a
 "First article plan missing for {part}" banner on the MES job page and on the
 operation view of its make method (`getFirstArticlePlansMissingForJob`:

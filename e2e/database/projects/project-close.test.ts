@@ -9,13 +9,13 @@
 // a project that still holds stock, has a borrow not paid back, or has an
 // asset under construction.
 
-import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
-import { closeProject } from "~/modules/projects/projects.service";
 import {
   type BillingCompany,
   createBillingCompany
-} from "../../helpers/project-billing";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
+import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
+import { closeProject } from "~/modules/projects/projects.service";
 
 type Project = { projectId: string; rootId: string; childId: string };
 

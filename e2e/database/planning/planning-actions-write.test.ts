@@ -2,26 +2,26 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The worklist an MRP run writes: only its own company's actions, and none
 // for an order a person deleted after the run read it.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import type { PlanningActionCandidate } from "@packages/planning/src/mrp/planning-action-types";
-import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
-import type { Transaction } from "kysely";
-import { describe } from "vitest";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { type Connect } from "../../helpers/database";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { type Connect } from "@e2e/helpers/database";
 import {
   type PlanningWeek,
   seedJob,
   seedPlannedOrder,
   seedPlanningAction,
   seedPlanningWeeks
-} from "../../helpers/planning";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/planning";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
+import type { PlanningActionCandidate } from "@packages/planning/src/mrp/planning-action-types";
+import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
+import type { Transaction } from "kysely";
+import { describe } from "vitest";
 
 let f: Company;
 let other: Company;
@@ -150,9 +150,9 @@ async function purchaseOrderLine(of: Company, key: string): Promise<string> {
 }
 
 describe("writePlanningActions", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
-    other = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
+    other = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 1, "2290-01-01");
     week = seeded[0]!;
   });

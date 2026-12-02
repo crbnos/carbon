@@ -178,13 +178,18 @@ export async function insertAccountDefaults(
   otherwise: string,
   named: Partial<Record<keyof AccountDefault, string | null>> = {}
 ) {
+  // The record is a FROM item, built once. Written `(record).*` in the SELECT
+  // list, Postgres builds it again for each of its 76 columns.
   await sql`
     INSERT INTO "accountDefault"
-    SELECT (jsonb_populate_record(NULL::"accountDefault",
+    SELECT defaults.*
+    FROM jsonb_populate_record(NULL::"accountDefault",
       (SELECT jsonb_object_agg(attname, ${otherwise}::text) FROM pg_attribute
         WHERE attrelid = '"accountDefault"'::regclass AND attnum > 0
           AND NOT attisdropped AND attnotnull)
-      || ${JSON.stringify({ ...named, companyId })}::jsonb)).*`.execute(db);
+      || ${JSON.stringify({ ...named, companyId })}::jsonb) AS defaults`.execute(
+    db
+  );
 }
 
 /** A location's row. */

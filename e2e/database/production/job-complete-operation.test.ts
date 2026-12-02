@@ -7,20 +7,20 @@
 // backflushed, and the operation is finished once it reaches its target.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { describe } from "vitest";
-import { completeOperation } from "~/modules/production/production.server";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { completeOperation } from "~/modules/production/production.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function contextFor(company: Company) {
   return createServiceContext({

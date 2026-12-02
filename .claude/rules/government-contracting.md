@@ -390,7 +390,7 @@ supplier-level contract research rate and a PBA code field need a schema change.
 
 ## Known gaps
 
-- Browser-verified 2026-10-12 (playbooks `government-contracting-phase-5a.md`, `-5d.md`). Not
+- Browser-verified 2026-10-12. Not
   verified in the browser: the upgrade overlay on a Community company.
 - **Open: shop labor under DCAA** (`.ai/plans/2026-10-21-project-contracts.md`, Execution
   notes, Tasks 33–34):

@@ -6,6 +6,14 @@
 // value beside it): the operation, its units in order, what is already
 // complete here, and the units on hold, all of one company.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import {
+  holdUnits,
+  raiseIssue,
+  raiseIssueOnUnit
+} from "@e2e/helpers/job-unit-hold";
+import { addActivity, mesFloor } from "@e2e/helpers/mes-floor";
+import { expect, test } from "@e2e/helpers/test";
 import { childrenConsumedInto } from "@mes/services/operations.service";
 import { readUnitHolds } from "@mes/services/unit-hold.server";
 import {
@@ -13,14 +21,6 @@ import {
   SELECT_UNIT_FIRST
 } from "@mes/services/work-unit.server";
 import { createClient } from "@supabase/supabase-js";
-import { type Company, seed, USER } from "../../helpers/company";
-import {
-  holdUnits,
-  raiseIssue,
-  raiseIssueOnUnit
-} from "../../helpers/job-unit-hold";
-import { addActivity, mesFloor } from "../../helpers/mes-floor";
-import { expect, test } from "../../helpers/test";
 
 type Client = Parameters<typeof resolveWorkUnit>[0]["client"];
 type Resolve = Partial<Parameters<typeof resolveWorkUnit>[0]>;

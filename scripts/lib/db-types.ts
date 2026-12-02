@@ -13,12 +13,12 @@ import * as fs from "fs";
 import * as path from "path";
 
 const TYPES_FILE = path.resolve(
-  __dirname,
+  import.meta.dirname,
   "../../packages/database/src/types.ts"
 );
 // The generated `Constants` block (enum values) lives in its own file.
 const CONSTANTS_FILE = path.resolve(
-  __dirname,
+  import.meta.dirname,
   "../../packages/database/src/constants.ts"
 );
 

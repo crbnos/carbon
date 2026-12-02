@@ -8,6 +8,17 @@
 // consumed silently.
 
 import { getNonNettableTrackedEntityIds } from "@carbon/database";
+import {
+  createCompany,
+  type Company,
+  createJob,
+  seed,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -21,25 +32,14 @@ import {
   invokePosting,
   updatePickMethodDefaultStorageUnitIfNeeded
 } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  createJob,
-  seed,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 describe("fullest bin guess", () => {
   let f: Company;
   let warehouse: string;
   let quarantine: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     warehouse = `${f.prefix}-warehouse`;
     quarantine = `${f.prefix}-quarantine`;
     await seed(f, async (trx) => {

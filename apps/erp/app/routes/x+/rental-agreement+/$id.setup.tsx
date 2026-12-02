@@ -10,8 +10,9 @@ import { LuPlay } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useMatches, useParams } from "react-router";
 import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
 import { SetupFooter, SetupFrame } from "~/components/Setup";
-import { useCurrencyFormatter, usePermissions, useRouteData } from "~/hooks";
+import { usePermissions, useRouteData, useBaseCurrency } from "~/hooks";
 import type {
   RentalAgreementRouteData,
   RentalAgreementSetupStep
@@ -57,6 +58,7 @@ function useCurrentStep(): RentalAgreementSetupStep {
 }
 
 export default function RentalAgreementSetupRoute() {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { id } = useParams();
   if (!id) throw new Error("Could not find id");
@@ -67,10 +69,6 @@ export default function RentalAgreementSetupRoute() {
   const step = useCurrentStep();
   const permissions = usePermissions();
   const activate = useDisclosure();
-  const formatter = useCurrencyFormatter({
-    currency: routeData?.rentalAgreement.currencyCode ?? undefined
-  });
-
   if (!routeData) return null;
   const { rentalAgreement, lines, leaseInputs, leasePolicy } = routeData;
   const readableId = rentalAgreement.rentalAgreementId ?? "";
@@ -115,7 +113,12 @@ export default function RentalAgreementSetupRoute() {
                     <Trans>Monthly Rent</Trans>
                   </span>
                   <span className="font-medium tabular-nums">
-                    {formatter.format(monthlyRent)}
+                    <Money
+                      value={monthlyRent}
+                      currency={
+                        routeData?.rentalAgreement.currencyCode ?? baseCurrency
+                      }
+                    />
                   </span>
                 </span>
               )}

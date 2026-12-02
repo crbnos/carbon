@@ -36,11 +36,11 @@ import {
   TextArea
 } from "~/components/Form";
 import Grid from "~/components/Grid";
+import Money from "~/components/Money";
 import { useCellSave } from "~/components/Setup";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
   useUser
@@ -198,7 +198,6 @@ function LaborRatesGrid({
   const { t } = useLingui();
   const today = useCompanyToday();
   const save = useCellSave();
-  const formatRate = useCurrencyFormatter({ rate: true });
   const { formatDate } = useDateFormatter();
   const { company } = useUser();
   const currencyCode = company.baseCurrencyCode;
@@ -301,7 +300,11 @@ function LaborRatesGrid({
             </span>
           ) : (
             <span className="block text-right tabular-nums">
-              {formatRate.format(row.original.costRate)}
+              <Money
+                value={row.original.costRate}
+                currency={currencyCode}
+                rate
+              />
             </span>
           )
       },
@@ -317,12 +320,16 @@ function LaborRatesGrid({
             <span className="block text-right text-muted-foreground">—</span>
           ) : (
             <span className="block text-right tabular-nums">
-              {formatRate.format(row.original.billRate)}
+              <Money
+                value={row.original.billRate}
+                currency={currencyCode}
+                rate
+              />
             </span>
           )
       }
     ],
-    [t, formatDate, formatRate]
+    [t, formatDate, currencyCode]
   );
 
   return (

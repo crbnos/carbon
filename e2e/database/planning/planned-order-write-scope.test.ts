@@ -2,12 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Which rows an MRP run's planned-order write may touch: its own company's
 // Planned rows at the locations it planned, and no row a person firmed while
 // the write was running.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { type PlanningWeek, seedPlanningWeeks } from "@e2e/helpers/planning";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import {
   readPlannedOrderSnapshot,
   writePlannedOrderDiff
@@ -18,10 +22,6 @@ import {
 } from "@packages/planning/src/mrp/planned-orders";
 import type { Insertable } from "kysely";
 import { describe } from "vitest";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { type PlanningWeek, seedPlanningWeeks } from "../../helpers/planning";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
 
 type PlannedOrderRow = Insertable<KyselyDatabase["plannedOrder"]>;
 
@@ -122,9 +122,9 @@ async function ordersOf(companyId: string) {
 }
 
 describe("writePlannedOrderDiff", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
-    other = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
+    other = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 1, "2291-01-01");
     week = seeded[0]!;
   });

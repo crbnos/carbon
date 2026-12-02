@@ -29,9 +29,9 @@ import { DateTime, EmployeeAvatar, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { JournalEntrySourceTypeIcon } from "~/components/Icons";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { usePeople } from "~/stores/people";
 import { path } from "~/utils/path";
 import {
@@ -63,9 +63,6 @@ const JournalEntriesTable = memo(
     const permissions = usePermissions();
     const { company } = useUser();
     const [people] = usePeople();
-    const currencyFormatter = useCurrencyFormatter({
-      currency: company.baseCurrencyCode
-    });
     const [selectedEntry, setSelectedEntry] =
       useState<JournalEntryListItem | null>(null);
     const deleteModal = useDisclosure();
@@ -169,8 +166,12 @@ const JournalEntriesTable = memo(
         {
           accessorKey: "totalDebits",
           header: t`Debits`,
-          cell: ({ row }) =>
-            currencyFormatter.format(Number(row.original.totalDebits)),
+          cell: ({ row }) => (
+            <Money
+              value={Number(row.original.totalDebits)}
+              currency={company.baseCurrencyCode}
+            />
+          ),
           meta: {
             mobile: "P2",
             icon: <LuCircleDollarSign />
@@ -179,8 +180,12 @@ const JournalEntriesTable = memo(
         {
           accessorKey: "totalCredits",
           header: t`Credits`,
-          cell: ({ row }) =>
-            currencyFormatter.format(Number(row.original.totalCredits)),
+          cell: ({ row }) => (
+            <Money
+              value={Number(row.original.totalCredits)}
+              currency={company.baseCurrencyCode}
+            />
+          ),
           meta: {
             icon: <LuCircleDollarSign />
           }
@@ -241,7 +246,7 @@ const JournalEntriesTable = memo(
         }
       ];
       return defaultColumns;
-    }, [currencyFormatter, people, t]);
+    }, [people, t, company.baseCurrencyCode]);
 
     const renderContextMenu = useCallback(
       (row: JournalEntryListItem) => {

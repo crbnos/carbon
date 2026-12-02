@@ -21,7 +21,7 @@ function getHighlighter() {
         "java",
         "csharp",
         "json"
-      ],
+      ]
     });
   }
   return highlighterPromise;
@@ -36,7 +36,7 @@ const LANG: Record<string, string> = {
   ruby: "ruby",
   java: "java",
   csharp: "csharp",
-  json: "json",
+  json: "json"
 };
 
 /** Highlight a code sample to themed HTML at build time (server-only). */
@@ -45,6 +45,6 @@ export async function highlight(code: string, key: string): Promise<string> {
   const highlighter = await getHighlighter();
   return highlighter.codeToHtml(code, {
     lang: LANG[key] ?? "bash",
-    theme: "github-dark-default",
+    theme: "github-dark-default"
   });
 }

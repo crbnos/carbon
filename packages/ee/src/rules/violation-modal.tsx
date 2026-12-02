@@ -12,7 +12,7 @@ import {
   ModalOverlay,
   ModalTitle
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import type { Violation } from "@carbon/utils/rules";
 import { useMemo } from "react";
 import { LuOctagonAlert, LuTriangleAlert } from "react-icons/lu";
@@ -60,7 +60,7 @@ export default function RuleViolationModal({
       }}
     >
       <ModalOverlay />
-      <ModalContent data-testid={getRegistryId("ruleViolation.dialog")}>
+      <ModalContent data-testid={getTestId("dialog", "ruleViolation")}>
         <ModalHeader>
           <ModalTitle>
             <span className="flex items-center gap-2">
@@ -101,7 +101,7 @@ export default function RuleViolationModal({
           </Button>
           <Button
             variant={hasError ? "destructive" : "solid"}
-            data-testid={getRegistryId("submit")}
+            data-testid={getTestId("action", "submit")}
             onClick={onAcknowledge}
             isDisabled={hasError || isSubmitting}
             isLoading={isSubmitting}

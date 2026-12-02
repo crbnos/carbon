@@ -31,8 +31,8 @@
       "unknown"
     ]
   },
-  // Formats JSON, the apps' app/ and test/ and the packages' src/ TypeScript, and the
-  // contrib examples. Everything else is ignored, even when named on the
+  // Formats JSON, the apps' app/, e2e/, ci/checks' and the packages' src/ TypeScript,
+  // the docs site and the contrib examples. Everything else is ignored, even when named on the
   // command line.
   "ignorePatterns": [
     "*",
@@ -40,7 +40,11 @@
     "!**/*.json",
     "!apps/**/app/**/*.ts",
     "!apps/**/app/**/*.tsx",
-    "!apps/**/test/**/*.ts",
+    "!docs/**/*.mjs",
+    "!docs/**/*.ts",
+    "!docs/**/*.tsx",
+    "!e2e/**/*.ts",
+    "!ci/checks/src/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
     "!contrib/building/examples/**/*.js",
@@ -50,6 +54,8 @@
     "!contrib/building/examples/**/*.css",
     "!contrib/building/examples/**/*.webmanifest",
     "/.vscode/",
+    "docs/lib/*.generated.ts",
+    "docs/.source/",
     "packages/database/src/types.ts",
     "packages/database/src/constants.ts",
     "**/mcp*/lib/tools/",

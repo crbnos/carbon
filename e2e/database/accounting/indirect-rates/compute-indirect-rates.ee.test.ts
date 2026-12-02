@@ -2,15 +2,16 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The rate run against the local database: it reads the YTD GL and project
 // ledger cost, and writes the Actual rates, the statement and the period run.
 
-import { testId } from "../../../helpers/database";
+import { testId } from "@e2e/helpers/database";
 
 import { computeIndirectRates } from "@carbon/ee/indirect-rates.server";
-import { insertCompany, seed } from "../../../helpers/company";
-import { expect, test } from "../../../helpers/test";
+import { insertCompany, seed } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 
 const USER = "system";
 

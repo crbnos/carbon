@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise","SMTP_USER":"","SMTP_FROM":"Carbon <no-reply@carbon.ms>","TENANT_TYPE":"single","STRIPE_SECRET_KEY":"sk_test_local"}
+
 // What the recurring-billing job does to an invoice with no one to ask: post
 // it, file its PDF, and send it by email or Stripe. The rules, the posting and
 // the document are the real ones. Mail goes to an SMTP server here, Stripe's
@@ -10,6 +12,17 @@ import { createServer } from "node:http";
 import { registerPostings } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import {
+  createCompany,
+  type Company,
+  seed,
+  stampCutover,
+  USER
+} from "@e2e/helpers/company";
+import { withRefusedWrites } from "@e2e/helpers/database";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -34,17 +47,6 @@ import {
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { postings } from "~/modules/postings.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { type TwoCompanies } from "../../helpers/callers";
-import {
-  createCompany,
-  type Company,
-  seed,
-  stampCutover,
-  USER
-} from "../../helpers/company";
-import { withRefusedWrites } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 // Read once, at import.
 const smtp = await vi.hoisted(async () => {
@@ -52,11 +54,6 @@ const smtp = await vi.hoisted(async () => {
   const server = await startSmtp();
   vi.stubEnv("SMTP_HOST", server.host);
   vi.stubEnv("SMTP_PORT", String(server.port));
-  vi.stubEnv("SMTP_USER", "");
-  vi.stubEnv("SMTP_FROM", "Carbon <no-reply@carbon.ms>");
-  vi.stubEnv("TENANT_TYPE", "single");
-  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
-  vi.stubEnv("CARBON_EDITION", "enterprise");
   return server;
 });
 
@@ -392,7 +389,7 @@ const post = (t: TwoCompanies, f: Company = t.company, db = f.db) =>
   });
 
 const momentsOf = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId })).filter(
+  receivedEvents({ companyId: company.companyId }).filter(
     ({ data }) => data.moment === "invoicing.salesInvoicePosted"
   );
 

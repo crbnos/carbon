@@ -4,11 +4,11 @@
 
 // The traceability reads run as the service role, so row-level security does
 // not bound them: each id must be proven to be the caller's company's.
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { employeeSession } from "@e2e/helpers/session";
+import { expect, test } from "@e2e/helpers/test";
 import { loader as expand } from "~/routes/api+/traceability.expand";
 import { loader as sidebar } from "~/routes/api+/traceability.sidebar";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { employeeSession } from "../../helpers/session";
-import { expect, test } from "../../helpers/test";
 
 const traceabilityViewer = async (company: Company) =>
   (

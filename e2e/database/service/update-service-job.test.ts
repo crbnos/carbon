@@ -7,17 +7,17 @@
 // return or on an asset, and the location of a job with issued parts.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { describe } from "vitest";
-import { updateServiceJob } from "~/modules/service/service.server";
-import { PROJECT_TEST_USER } from "../../helpers/project";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
 import {
   type ServiceCompany,
   createServiceCompany
-} from "../../helpers/service-job";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/service-job";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { updateServiceJob } from "~/modules/service/service.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function contextFor(f: ServiceCompany) {
   return createServiceContext({

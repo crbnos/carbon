@@ -20,7 +20,7 @@ import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
 import { LuCircleCheck, LuCircleMinus } from "react-icons/lu";
 import Money from "~/components/Money";
-import { useDrawerItem, usePermissions } from "~/hooks";
+import { useDrawerItem, usePermissions, useBaseCurrency } from "~/hooks";
 import {
   LeaseClassificationOverrideModal,
   RemoveClassificationOverride
@@ -102,6 +102,7 @@ export function LeaseClassificationPreview({
   payments,
   policy
 }: LeaseClassificationPreviewProps) {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { locale } = useLocale();
   const permissions = usePermissions();
@@ -339,7 +340,7 @@ export function LeaseClassificationPreview({
               <Td className="text-right">
                 <Money
                   value={asset.preview.pvPayments}
-                  currencyCode={lease.currencyCode}
+                  currency={lease.currencyCode ?? baseCurrency}
                 />
               </Td>
               {canOverride && (

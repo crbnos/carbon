@@ -6,14 +6,14 @@
 // unit stays the customer's: it is never credited, and the whole-RMA
 // replacement leaves it out (it is replaced from its own line).
 
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { createReturnsCompany } from "@e2e/helpers/service-return";
+import { expect, test } from "@e2e/helpers/test";
 import {
   createReplacementSalesOrder,
   createSalesReturnOrderCredit,
   getCreditableQuantities
 } from "~/modules/sales/sales.service";
-import { PROJECT_TEST_USER } from "../../helpers/project";
-import { createReturnsCompany } from "../../helpers/service-return";
-import { expect, test } from "../../helpers/test";
 
 test("an RMA's Service and Warranty lines are not creditable, and the whole-RMA replacement leaves them out", async ({
   client,

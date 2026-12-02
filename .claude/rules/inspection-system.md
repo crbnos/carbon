@@ -224,7 +224,7 @@ ON DELETE SET NULL) and no PDF; each feature names its PMI item
   `inspectionDocument_part_model_key`. A re-optimise never rewrites an edited
   plan; a new model on the item makes a new plan and leaves the old one (and its
   assignments) alone. No plan is made when no characteristic results.
-- **Item delete** (`deleteItemsWithPriceBreaks`) first calls
+- **Item delete** (`deleteItems`) first calls
   `deleteUnusedPmiInspectionPlans` (`@carbon/database/quality`), which deletes
   the items' PMI plans no `inspection` used, so an automatic plan never trips
   `partId`'s RESTRICT; a used one still refuses the delete. Pinned, with

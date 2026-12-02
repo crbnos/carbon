@@ -8,20 +8,21 @@
 // either writes. The line's counter must still count both documents.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sql } from "kysely";
-import { postReceipt } from "~/modules/inventory/inventory.service";
-import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
-import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { type Connect } from "../../helpers/database";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { type Connect } from "@e2e/helpers/database";
 import {
   draftReceiptFromPurchaseOrder,
   shipSalesOrder,
   stockPart
-} from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { createReturnsCompany } from "../../helpers/service-return";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createReturnsCompany } from "@e2e/helpers/service-return";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { vi } from "vitest";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 async function backendPid(db: Kysely<KyselyDatabase>) {
   const { rows } = await sql<{
@@ -37,9 +38,9 @@ async function waitUntilWaiting(
   pids: number[],
   holders: number[] = []
 ) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ waiting: number }>`
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ waiting: number }>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity
       WHERE pid = ANY(${pids}::int[])
         AND (
@@ -48,10 +49,10 @@ async function waitUntilWaiting(
           OR pg_blocking_pids(pid) && ${holders}::int[]
         )
     `.execute(db);
-    if (rows[0]?.waiting === pids.length) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected the connections to wait for the held lock");
+      return rows[0]?.waiting === pids.length;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
 }
 
 type Result = { error: unknown };

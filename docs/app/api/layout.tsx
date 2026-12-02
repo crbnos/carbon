@@ -3,13 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ReactNode } from "react";
-import { ContextualNav } from "@/components/api/contextual-nav";
 import { ApiConfigProvider } from "@/components/api/config-context";
 import { Configurator } from "@/components/api/configurator";
+import { ContextualNav } from "@/components/api/contextual-nav";
 import { MainHeader } from "@/components/main-header";
 import { NavScrollChevron } from "@/components/nav-scroll-chevron";
-import { navTree } from "@/lib/api-data";
-import { toolsNavTree } from "@/lib/tools-data";
 
 /**
  * One layout for the whole API surface — one header entry, one configurator, and
@@ -21,7 +19,7 @@ function ApiSidebar() {
   return (
     <>
       <Configurator />
-      <ContextualNav operations={toolsNavTree} tree={navTree} />
+      <ContextualNav />
     </>
   );
 }

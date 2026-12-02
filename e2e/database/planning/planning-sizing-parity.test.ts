@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The planning lists sort by the SQL calculate_quantity_to_order; MRP sizes
 // its orders with computePlanningOrders. Both must order the same quantity.
 
@@ -10,9 +10,9 @@ import {
   computePlanningOrders,
   type PlanningSizingParams
 } from "@carbon/utils/planning-sizing";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 type Case = {
   policy: string;

@@ -2,28 +2,26 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { randomUUID } from "node:crypto";
-import type { KyselyDatabase } from "@carbon/database/client";
 import {
   getRecentInspectionGauges,
   RECENT_INSPECTION_GAUGE_LIMIT,
   recordInspectionGauge
 } from "@carbon/database/quality";
-import { type Kysely, sql } from "kysely";
+import { type Db, testId, withoutTriggers } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
-// Fixtures are inserted with `session_replication_role = replica` (foreign
-// keys and triggers off), so a lot needs no job, item or document behind it;
+// Fixtures are inserted with foreign keys and triggers off, so a lot needs no job, item or document behind it;
 // the engine's own queries then run on real Postgres.
 
 type Row = Record<string, unknown>;
 
-/** The test's own ids and company pair, in `db`'s transaction. */
-async function lotsIn(db: Kysely<KyselyDatabase>) {
+/** The test's own ids and company pair. */
+function lotsIn(db: Db) {
   // The tables' ids are globally unique, so every id is unique to this test.
-  const run = randomUUID().slice(0, 8);
-  const id = (name: string) => `t-${run}-${name}`;
+  const run = testId();
+  const id = (name: string) => `${run}-${name}`;
 
   // The NOT NULL columns each fixture table needs that the tests don't vary.
   const required = {
@@ -52,20 +50,21 @@ async function lotsIn(db: Kysely<KyselyDatabase>) {
     jobOperation: (): Row => ({ jobId: id("job"), processId: id("process") })
   };
 
-  async function insert(table: keyof typeof required, rows: Row[]) {
-    for (const given of rows) {
-      await db
-        .insertInto(table)
-        .values({
-          ...required[table](String(given.id)),
-          createdBy: "system",
-          ...given
-        } as never)
-        .execute();
-    }
-  }
+  // One row at a time: they do not name the same columns.
+  const insert = (table: keyof typeof required, rows: Row[]) =>
+    withoutTriggers(db, async (trx) => {
+      for (const given of rows) {
+        await trx
+          .insertInto(table)
+          .values({
+            ...required[table](String(given.id)),
+            createdBy: "system",
+            ...given
+          } as never)
+          .execute();
+      }
+    });
 
-  await sql`SET LOCAL session_replication_role = replica`.execute(db);
   return {
     db,
     id,
@@ -75,7 +74,7 @@ async function lotsIn(db: Kysely<KyselyDatabase>) {
   };
 }
 
-type Lots = Awaited<ReturnType<typeof lotsIn>>;
+type Lots = ReturnType<typeof lotsIn>;
 
 describe("inspection gauges against a migrated database", () => {
   // ─── recordInspectionGauge ────────────────────────────────────────────────
@@ -155,15 +154,13 @@ describe("inspection gauges against a migrated database", () => {
             companyId: companyA,
             userId: "system"
           }),
-        // now() is the outer transaction's start, so "stamped by the
-        // database" reads as equal to it.
         async planRow(planId = plan) {
           const { rows } = await sql<Row>`
             SELECT "gaugeId",
                    "gaugeRecordedAt" IS NOT NULL AS "recorded",
-                   "gaugeRecordedAt" = now() AS "recordedNow",
+                   "gaugeRecordedAt" > now() - interval '1 minute' AS "recordedNow",
                    "updatedBy",
-                   "updatedAt" = now() AS "updatedNow"
+                   "updatedAt" = "gaugeRecordedAt" AS "updatedNow"
             FROM "inspectionSamplingPlan" WHERE id = ${planId}`.execute(db);
           return rows[0]!;
         }
@@ -171,9 +168,9 @@ describe("inspection gauges against a migrated database", () => {
     }
 
     test("records a gauge of the feature's required type, stamped now()", async ({
-      transaction
+      db
     }) => {
-      const lots = await lotsIn(transaction.db);
+      const lots = lotsIn(db);
       const { record, planRow } = await lot(lots);
       const result = await record(lots.id("caliper"));
       expect(result).toEqual({
@@ -192,8 +189,8 @@ describe("inspection gauges against a migrated database", () => {
       });
     });
 
-    test("refuses a gauge of a different type", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("refuses a gauge of a different type", async ({ db }) => {
+      const lots = lotsIn(db);
       const { record, planRow } = await lot(lots);
       const result = await record(lots.id("mic"));
       expect(result.error?.message).toBe(
@@ -202,10 +199,8 @@ describe("inspection gauges against a migrated database", () => {
       expect((await planRow()).gaugeId).toBeNull();
     });
 
-    test("accepts any type when the feature names none", async ({
-      transaction
-    }) => {
-      const lots = await lotsIn(transaction.db);
+    test("accepts any type when the feature names none", async ({ db }) => {
+      const lots = lotsIn(db);
       const { record, planRow } = await lot(lots);
       const result = await record(lots.id("mic"), {
         inspectionFeatureId: lots.id("ftr-any")
@@ -214,24 +209,24 @@ describe("inspection gauges against a migrated database", () => {
       expect((await planRow(lots.id("plan-any"))).gaugeId).toBe(lots.id("mic"));
     });
 
-    test("refuses an inactive gauge", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("refuses an inactive gauge", async ({ db }) => {
+      const lots = lotsIn(db);
       const { record, planRow } = await lot(lots);
       const result = await record(lots.id("retired"));
       expect(result.error?.message).toBe("Gauge is inactive");
       expect((await planRow()).gaugeId).toBeNull();
     });
 
-    test("refuses another company's gauge", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("refuses another company's gauge", async ({ db }) => {
+      const lots = lotsIn(db);
       const { record, planRow } = await lot(lots);
       const result = await record(lots.id("caliper-b"));
       expect(result.error?.message).toBe("Gauge not found");
       expect((await planRow()).gaugeId).toBeNull();
     });
 
-    test("refuses another company's lot", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("refuses another company's lot", async ({ db }) => {
+      const lots = lotsIn(db);
       const { record, planRow } = await lot(lots);
       const result = await record(lots.id("caliper"), {
         inspectionId: lots.id("lot-b")
@@ -241,23 +236,25 @@ describe("inspection gauges against a migrated database", () => {
     });
 
     test("refuses a plan row that belongs to another company", async ({
-      transaction
+      db
     }) => {
-      const lots = await lotsIn(transaction.db);
+      const lots = lotsIn(db);
       const { record, planRow, plan } = await lot(lots);
-      await lots.db
-        .updateTable("inspectionSamplingPlan")
-        .set({ companyId: lots.companyB })
-        .where("id", "=", plan)
-        .execute();
+      await withoutTriggers(db, (trx) =>
+        trx
+          .updateTable("inspectionSamplingPlan")
+          .set({ companyId: lots.companyB })
+          .where("id", "=", plan)
+          .execute()
+      );
       const result = await record(lots.id("caliper"));
       expect(result.error?.message).toBe("Inspection feature not found");
       expect((await planRow()).gaugeId).toBeNull();
     });
 
     for (const status of ["Passed", "Failed", "Partial"]) {
-      test(`refuses a ${status} (closed) lot`, async ({ transaction }) => {
-        const lots = await lotsIn(transaction.db);
+      test(`refuses a ${status} (closed) lot`, async ({ db }) => {
+        const lots = lotsIn(db);
         const { record, planRow } = await lot(lots, status);
         const result = await record(lots.id("caliper"));
         expect(result.error?.message).toBe("Inspection is closed");
@@ -265,8 +262,8 @@ describe("inspection gauges against a migrated database", () => {
       });
     }
 
-    test("clears the gauge and its recorded time", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("clears the gauge and its recorded time", async ({ db }) => {
+      const lots = lotsIn(db);
       const { record, planRow } = await lot(lots);
       await record(lots.id("caliper"));
       const result = await record(null);
@@ -278,22 +275,22 @@ describe("inspection gauges against a migrated database", () => {
   // ─── Deleting a recorded gauge (20261001022340) ───────────────────────────
 
   describe("deleting a gauge recorded on a lot", () => {
-    // The delete's ON DELETE SET NULL re-checks every foreign key of a plan
-    // row inserted in this transaction, so these fixtures need a company and
-    // feature behind them.
+    // The delete runs with triggers on, over a company and feature that exist.
     async function recordedOn(t: Lots, status: string) {
       const { db, id, insert, companyA: companyId } = t;
       const gauge = id("recorded");
-      await db
-        .insertInto("company")
-        .values({
-          id: companyId,
-          name: companyId,
-          companyGroupId: companyId,
-          baseCurrencyCode: "USD",
-          timezone: "UTC"
-        })
-        .execute();
+      await withoutTriggers(db, (trx) =>
+        trx
+          .insertInto("company")
+          .values({
+            id: companyId,
+            name: companyId,
+            companyGroupId: companyId,
+            baseCurrencyCode: "USD",
+            timezone: "UTC"
+          })
+          .execute()
+      );
       await insert("inspectionFeature", [{ id: id("ftr"), companyId }]);
       await insert("inspection", [
         { id: id("lot"), companyId, status, sourceDocument: "Receipt" }
@@ -310,25 +307,23 @@ describe("inspection gauges against a migrated database", () => {
       await insert("gauge", [
         { id: gauge, companyId, gaugeTypeId: id("gt-caliper") }
       ]);
-      // Fixtures go in with triggers off; the delete must run with them on.
-      await sql`SET LOCAL session_replication_role = origin`.execute(db);
-      return () =>
-        db
+      return (on: Db = db) =>
+        on
           .deleteFrom("gauge")
           .where("id", "=", gauge)
           .executeTakeFirstOrThrow();
     }
 
     for (const status of ["Passed", "Failed", "Partial"]) {
-      test(`is refused when the lot is ${status}`, async ({ transaction }) => {
-        const lots = await lotsIn(transaction.db);
+      test(`is refused when the lot is ${status}`, async ({ db }) => {
+        const lots = lotsIn(db);
         const deleteGauge = await recordedOn(lots, status);
         await expect(deleteGauge()).rejects.toMatchObject({ code: "23503" });
       });
     }
 
-    test("clears the gauge from an open lot", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("clears the gauge from an open lot", async ({ db }) => {
+      const lots = lotsIn(db);
       const deleteGauge = await recordedOn(lots, "In Progress");
       await deleteGauge();
       const row = await lots.db
@@ -339,13 +334,14 @@ describe("inspection gauges against a migrated database", () => {
       expect(row.gaugeId).toBeNull();
     });
 
-    test("lets a company wipe through", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("lets a company wipe through", async ({ db }) => {
+      const lots = lotsIn(db);
       const deleteGauge = await recordedOn(lots, "Passed");
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(lots.db);
-      await expect(deleteGauge()).resolves.toEqual({
-        numDeletedRows: BigInt(1)
+      const wipe = db.transaction().execute(async (trx) => {
+        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+        return deleteGauge(trx);
       });
+      await expect(wipe).resolves.toEqual({ numDeletedRows: BigInt(1) });
     });
   });
 
@@ -441,46 +437,44 @@ describe("inspection gauges against a migrated database", () => {
     }
 
     test("lists a Job Operation lot's work-center gauges, most recent use first", async ({
-      transaction
+      db
     }) => {
-      const lots = await lotsIn(transaction.db);
+      const lots = lotsIn(db);
       const { recent } = await history(lots);
       expect(await recent("lot")).toEqual([lots.id("g-old"), lots.id("g-new")]);
     });
 
-    test("treats every receipt lot as one station", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("treats every receipt lot as one station", async ({ db }) => {
+      const lots = lotsIn(db);
       const { recent } = await history(lots);
       expect(await recent("receipt-lot")).toEqual([lots.id("g-receipt")]);
     });
 
     test("has no history for an operation without a work center", async ({
-      transaction
+      db
     }) => {
-      const lots = await lotsIn(transaction.db);
+      const lots = lotsIn(db);
       const { recent } = await history(lots);
       expect(await recent("nowc")).toEqual([]);
     });
 
     test("has no station for a lot whose operation is another company's", async ({
-      transaction
+      db
     }) => {
-      const lots = await lotsIn(transaction.db);
+      const lots = lotsIn(db);
       const { recent } = await history(lots);
       expect(await recent("cross-op")).toEqual([]);
     });
 
-    test("returns nothing for another company's lot", async ({
-      transaction
-    }) => {
-      const lots = await lotsIn(transaction.db);
+    test("returns nothing for another company's lot", async ({ db }) => {
+      const lots = lotsIn(db);
       const { recent } = await history(lots);
       expect(await recent("receipt-b")).toEqual([]);
       expect(await recent("lot-b")).toEqual([]);
     });
 
-    test("keeps the newest gauges up to the limit", async ({ transaction }) => {
-      const lots = await lotsIn(transaction.db);
+    test("keeps the newest gauges up to the limit", async ({ db }) => {
+      const lots = lotsIn(db);
       const { recent, used } = await history(lots);
       const days = Array.from(
         { length: RECENT_INSPECTION_GAUGE_LIMIT + 2 },

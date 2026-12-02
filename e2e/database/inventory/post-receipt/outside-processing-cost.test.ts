@@ -6,13 +6,9 @@
 // reaches finished goods at completion, the asset at attachment, or the
 // variance at close.
 
-import { sql } from "kysely";
-import { postAssetTransfer } from "~/modules/accounting/accounting.service";
-import { closeJob } from "~/modules/production/production.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { seed, unwrap } from "../../../helpers/company";
-import { stockPart } from "../../../helpers/documents";
-import { handlesOf } from "../../../helpers/handles";
+import { seed, unwrap } from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   allTenAtFifty,
   assetUnderConstruction,
@@ -21,8 +17,12 @@ import {
   outsideProcessingOrder,
   receive,
   wipAccount
-} from "../../../helpers/outside-processing";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/outside-processing";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { postAssetTransfer } from "~/modules/accounting/accounting.service";
+import { closeJob } from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 test("a job's cost takes only its own outside processing receipts", async ({
   company,

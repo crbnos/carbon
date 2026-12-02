@@ -6,19 +6,19 @@
 // the job and schedule board operations write, and refuse, read back from the
 // rows, and whether the scheduler is told.
 
-import { describe } from "vitest";
-import * as production from "~/modules/production/production.server";
-import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
-import { unreachable } from "../../helpers/test-context";
-import { clientRefusing, keyCaller } from "../../helpers/callers";
+import { clientRefusing, keyCaller } from "@e2e/helpers/callers";
 import {
   type Company,
   createJob,
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { receivedEvents, refusingEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
+import { unreachable } from "@e2e/helpers/test-context";
+import { describe } from "vitest";
+import * as production from "~/modules/production/production.server";
 
 const JOBS = { "production.jobs": "all" } as const;
 const PRIORITIES = { "production.priorities": ["view", "update"] } as const;
@@ -69,7 +69,7 @@ const operationOf = (company: Company, id: string) =>
     .executeTakeFirstOrThrow();
 
 const scheduleNotices = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId })).filter(
+  receivedEvents({ companyId: company.companyId }).filter(
     ({ name }) => name === "carbon/schedule.inputs.changed"
   ).length;
 

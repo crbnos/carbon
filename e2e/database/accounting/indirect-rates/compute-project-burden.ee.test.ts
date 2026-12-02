@@ -2,21 +2,22 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The burden run and the burden billing run against the local database.
 
 import { registerPostings } from "@carbon/api/postings.server";
+import { type Db } from "@e2e/helpers/database";
+import { createBillingCompany } from "@e2e/helpers/project-billing";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { postings } from "~/modules/postings.server";
-import { type Db } from "../../../helpers/database";
-import { createBillingCompany } from "../../../helpers/project-billing";
 
 import {
   BURDEN_PERIOD_NOT_LOCKED,
   computeBurdenBilling,
   computeProjectBurden
 } from "@carbon/ee/indirect-rates.server";
-import { expect, test } from "../../../helpers/test";
+import { expect, test } from "@e2e/helpers/test";
 
 // The burden run posts its rows through `post-project-burden`, which the app
 // registers at start: the test registers the ERP's postings the same way.

@@ -6,19 +6,19 @@
 // location, from a storage unit there that holds the draw. Runs against the
 // local database; skipped without one.
 
-import { describe } from "vitest";
-import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   type LotStockRow,
   lotStock,
   lotStripesIn,
   seedLot
-} from "../../../helpers/lot-stock";
-import { raceBehindRowLock } from "../../../helpers/row-lock-race";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/lot-stock";
+import { raceBehindRowLock } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("a maintenance dispatch's lot draw", () => {
   let f: Company;
@@ -29,8 +29,8 @@ describe("a maintenance dispatch's lot draw", () => {
   let otherBin: string;
   let projectId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     itemId = `${f.prefix}-spare`;
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
@@ -212,7 +212,9 @@ describe("a maintenance dispatch's lot draw", () => {
 
   // Read before the other wrote, both split the same 10 and the lot booked
   // -12.
-  test("lets one of two concurrent draws of a lot take its quantity", async () => {
+  test("lets one of two concurrent draws of a lot take its quantity", async ({
+    connect
+  }) => {
     const { id: lotId, readableId } = await lot([
       { locationId: f.locationId, storageUnitId: binA, quantity: 10 }
     ]);
@@ -220,6 +222,7 @@ describe("a maintenance dispatch's lot draw", () => {
     const take = (db: Company["db"]) =>
       draw([{ trackedEntityId: lotId, quantity: 6 }], db);
     const results = await raceBehindRowLock(
+      connect,
       { table: "trackedEntity", id: lotId },
       [take, take]
     );

@@ -324,7 +324,7 @@ function profileArgs(opts?: StackSize): string[] {
 // Exported for tests: the `docker compose … up -d` argv.
 export function buildUpArgs(
   stack: StackRef,
-  opts?: StackSize & { services?: string[]; noDeps?: boolean }
+  opts?: StackSize & { services?: string[] }
 ): string[] {
   const args = devArgs(stack, "--env-file", ".env.local");
   // When specific services are requested, don't activate profiles — compose
@@ -333,7 +333,6 @@ export function buildUpArgs(
   // --remove-orphans: a worktree that switched to shared mode stops its old
   // private containers. Their volumes stay.
   args.push("up", "-d", "--remove-orphans");
-  if (opts?.noDeps) args.push("--no-deps");
   if (opts?.services) args.push(...opts.services);
   return args;
 }
@@ -349,7 +348,7 @@ export function buildDownArgs(stack: StackRef): string[] {
 
 export async function bootStack(
   stack: StackRef,
-  opts?: StackSize & { services?: string[]; noDeps?: boolean }
+  opts?: StackSize & { services?: string[] }
 ) {
   if (stack.mode === "isolated") {
     await assertPgMajor(

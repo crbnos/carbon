@@ -2,6 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise","AUTH_PROVIDERS":"email,sso"}
+
 // Which connection answers
 // for an email domain, what proving or dropping a domain does to the sign-in
 // identities, and which accounts a refused sign-in may delete. Only DNS and
@@ -29,18 +31,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 // Not in the package's exports: only its own flows may delete a provider.
+import { insertCompany, seed } from "@e2e/helpers/company";
+import { testId, connectLocalTestDatabase } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { findOrphanedSsoProviders } from "@packages/ee/src/sso/provisioning.server";
-import { insertCompany, seed } from "../../helpers/company";
-import {
-  testId,
-  connectLocalTestDatabase
-} from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 // `@carbon/env` reads these as it loads, so they are set before any import.
 const dns = vi.hoisted(() => {
-  vi.stubEnv("CARBON_EDITION", "enterprise");
-  vi.stubEnv("AUTH_PROVIDERS", "email,sso");
   return { txt: new Map<string, string>(), lookups: [] as string[] };
 });
 

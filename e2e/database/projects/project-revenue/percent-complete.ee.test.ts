@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The commercial Percent Complete synthesizer through the real revenue
 // recognition proposal: the spec's Phase 4b cases (Percent Complete, the next
 // month's catch-up, the ceiling, the loss provision), a rebuilt month that
@@ -10,6 +11,13 @@
 
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
 import { datetime } from "@carbon/utils/datetime";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  type BillingCompany,
+  createBillingCompany
+} from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
 import { endOfMonth } from "@internationalized/date";
 import {
   postRevenueRecognitionRun,
@@ -17,13 +25,6 @@ import {
 } from "~/modules/accounting/accounting.service";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Db } from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
-import {
-  type BillingCompany,
-  createBillingCompany
-} from "../../../helpers/project-billing";
-import { expect, test } from "../../../helpers/test";
 
 async function createCompany(db: Db) {
   const f = await createBillingCompany(db);

@@ -2,19 +2,14 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @vitest-environment-options {"CARBON_EDITION":"cloud","STRIPE_BYPASS_COMPANY_IDS":""}
+
 // The plan gate on Carbon
 // Cloud, the one edition where it reads the company's plan.
 
 import { companyHasFeature } from "@carbon/ee/plan.server";
-import { vi } from "vitest";
-import { createCompany } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
-
-// `@carbon/env` reads these as it loads, so they are set before any import.
-vi.hoisted(() => {
-  vi.stubEnv("CARBON_EDITION", "cloud");
-  vi.stubEnv("STRIPE_BYPASS_COMPANY_IDS", "");
-});
+import { createCompany } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 
 test("companyHasFeature answers by each company's own plan, or by its Carbon owner, whatever the caller's client may read", async ({
   client,

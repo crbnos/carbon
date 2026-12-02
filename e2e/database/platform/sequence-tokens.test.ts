@@ -6,8 +6,8 @@ import {
   interpolateSequenceDate,
   weekNumberings
 } from "@carbon/database/sequence-tokens";
+import { expect, test } from "@e2e/helpers/test";
 import { CalendarDateTime, parseDate, toZoned } from "@internationalized/date";
-import { expect, test } from "../../helpers/test";
 
 // With a month or a day, the year is the calendar year; without, the week's.
 const DATE_FORMAT = "%{yyyy}|%{yy}|%{mm}|%{ww}|%{dd}|%{hh}|%{ss}";

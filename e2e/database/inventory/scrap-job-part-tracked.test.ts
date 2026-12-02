@@ -2,23 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Scrapping tracked parts at an operation: the serial or batch that was used
 // is the one scrapped, its cost leaves WIP, and the job needs a replacement
 // scanned in.
 
-import { describe } from "vitest";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("scrap tracked job parts", () => {
   let f: Company;
@@ -26,8 +26,8 @@ describe("scrap tracked job parts", () => {
   let batchItemId: string;
   let reasonId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     serialItemId = `${f.prefix}-tube`;
     batchItemId = `${f.prefix}-wire`;
     await seed(f, async (trx) => {

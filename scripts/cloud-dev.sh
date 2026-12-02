@@ -155,7 +155,7 @@ pull_images() {
   fi
   # crbn's own dockerd start and image list: the images a default `crbn up`
   # boots, pulled when missing, retried while the registry throttles.
-  if pnpm exec tsx --eval '
+  if pnpm exec oxnode --eval '
     import { ensureDockerRunning, pullDefaultImages } from "./packages/dev/src/services/compose.ts";
     ensureDockerRunning()
       .then(() => pullDefaultImages(process.cwd()))

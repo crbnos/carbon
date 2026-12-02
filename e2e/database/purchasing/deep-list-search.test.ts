@@ -6,6 +6,8 @@
 // and reads the computed field "searchLines" (migration *_deep-list-search.sql)
 // through the same service the list page calls.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { getPurchaseOrders } from "~/modules/purchasing/purchasing.service";
 import {
@@ -13,16 +15,14 @@ import {
   searchLinesOf,
   searchTerms
 } from "~/utils/search";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 let other: Company;
 let purchaseOrderId: string;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
-  other = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
+  other = await createCompany(db);
   purchaseOrderId = `${f.prefix}-po-search`;
   await seed(f, async (trx) => {
     const interaction = await trx

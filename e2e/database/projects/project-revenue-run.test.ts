@@ -9,14 +9,14 @@
 // (A1, A2, A3).
 
 import {
+  type BillingCompany,
+  createBillingCompany
+} from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
+import {
   postRevenueRecognitionRun,
   proposeRevenueRecognitionRun
 } from "~/modules/accounting/accounting.service";
-import {
-  type BillingCompany,
-  createBillingCompany
-} from "../../helpers/project-billing";
-import { expect, test } from "../../helpers/test";
 
 /** The proposal on the system's service context, so a failure surfaces
  *  with its own message. */

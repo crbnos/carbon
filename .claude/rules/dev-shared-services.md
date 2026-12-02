@@ -212,7 +212,8 @@ types read.
 | `crbn remove` | Drops the database and the tenant with the stack. |
 | `crbn prune` | Also drops each `wt_` database that no live slot owns, and the old private volumes of worktrees now in shared mode. |
 | `crbn prune --all` | Drops every `wt_` database and stops `crbn-shared`. |
-| `crbn migrate` | Runs against `wt_<slug>`. Without the service schemas, it boots `gotrue` and `realtime` first. With `CI` set (GitHub's runners), it boots only `postgres`, `storage` and `redis` of `crbn-shared` plus `gotrue` and `realtime`, applies every migration, then starts `postgrest` and `api-gw` and leaves them running. `--for-tests` (CI only) boots neither `storage`, `gotrue` nor `realtime`, and turns off the triggers no database test reads. |
+| `crbn migrate` | Runs against `wt_<slug>`. Without the service schemas, it boots `gotrue` and `realtime` first. With `CI` set (GitHub's runners), it boots only `postgres` and `storage` of `crbn-shared` plus `gotrue` and `realtime`. |
+| `crbn e2e` | Builds the database the e2e database tests run on in a project of its own (`crbn-e2e`, `docker-compose.e2e.yml`): no container, network, volume or port of a worktree's. |
 | `crbn restore` | Restores into `wt_<slug>`. It passes `PORT_DB` and `DB_NAME` to the script. |
 | Hibernation | Stops the worktree containers only. |
 

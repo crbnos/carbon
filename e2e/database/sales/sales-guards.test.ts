@@ -6,14 +6,14 @@
 // with ids from the caller's body, so each must refuse another company's rows.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import * as sales from "~/modules/sales/sales.server";
-import { seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 // Two companies, in groups of their own, each with a customer, a part and a
 // sales RFQ of one line.

@@ -13,11 +13,11 @@ import {
   type RuntimeValue,
   type SearchCriterion
 } from "@carbon/ee/workflows";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { runSearch } from "@packages/jobs/src/workflows/actions/search";
 import { type Insertable, sql } from "kysely";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Order = Partial<Insertable<KyselyDatabase["purchaseOrder"]>>;
 

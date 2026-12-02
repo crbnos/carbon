@@ -7,6 +7,14 @@
 // journal for it: the reimbursement already did.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { seed } from "@e2e/helpers/company";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import {
+  type ServiceCompany,
+  createServiceCompany
+} from "@e2e/helpers/service-job";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -15,16 +23,8 @@ import {
   upsertServiceJobCharge
 } from "~/modules/service/service.server";
 import { isChargeCostLinkTaken } from "~/modules/service/service.service";
-import { seed } from "../../helpers/company";
-import { PROJECT_TEST_USER } from "../../helpers/project";
-import {
-  type ServiceCompany,
-  createServiceCompany
-} from "../../helpers/service-job";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function contextFor(f: ServiceCompany) {
   return createServiceContext({

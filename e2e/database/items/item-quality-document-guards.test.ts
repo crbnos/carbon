@@ -6,17 +6,17 @@
 // document operations refuse, read back from the rows they would have written.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { insertCompany, locationOf, seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as documents from "~/modules/documents/documents.server";
 import * as items from "~/modules/items/items.server";
 import * as itemsService from "~/modules/items/items.service";
 import * as quality from "~/modules/quality/quality.server";
-import { insertCompany, locationOf, seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const prefix = testId();
 const ids = {
@@ -51,9 +51,9 @@ const ctx = () =>
     }
   });
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
-  db = fileDb;
+  db = connection;
   const createdBy = "system";
   await seed({ db }, async (trx) => {
     for (const [companyId, groupId, locationId] of [

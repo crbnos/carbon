@@ -6,11 +6,11 @@
 // quote, order or return order takes references to its own company's records
 // only, as a sales rule takes its own items.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as sales from "~/modules/sales/sales.server";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const SALES = { sales: "all" } as const;
 

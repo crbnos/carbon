@@ -7,6 +7,9 @@
 // item's receipt assignment to it.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import * as quality from "~/modules/quality/quality.server";
 import {
@@ -15,11 +18,8 @@ import {
   deleteInspectionDocument,
   replaceInspectionDocumentParameters
 } from "~/modules/quality/quality.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const WORK_INSTRUCTION = {
   type: "doc",

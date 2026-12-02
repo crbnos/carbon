@@ -5,15 +5,15 @@
 // The maintenance dashboard counts dispatches
 // across every location, so the list its cards open must read the same rows.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { maintenanceDispatchesList } from "~/utils/list-registry/resources.server";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
   const dispatch = (
     key: string,
     locationId: string,

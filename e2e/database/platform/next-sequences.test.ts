@@ -2,46 +2,43 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { KyselyDatabase } from "@carbon/database/client";
 import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
-import { type Kysely, sql } from "kysely";
+import { type Db, testId, withoutTriggers } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const table = "sequenceTest";
 
 /** A sequence at 5 that steps by 2, in a company of its own. The company is
  *  inserted with foreign keys and triggers off, so it needs no group. */
-async function sequenceIn(db: Kysely<KyselyDatabase>) {
+async function sequenceIn(db: Db) {
   const companyId = `${testId()}-company`;
-  await sql`SET LOCAL session_replication_role = replica`.execute(db);
-  await db
-    .insertInto("company")
-    .values({
-      id: companyId,
-      name: companyId,
-      companyGroupId: companyId,
-      baseCurrencyCode: "USD",
-      timezone: "America/New_York"
-    })
-    .execute();
-  await db
-    .insertInto("sequence")
-    .values({
-      table,
-      name: "Sequence test",
-      prefix: "SQ-",
-      suffix: "-X",
-      next: 5,
-      size: 4,
-      step: 2,
-      companyId
-    })
-    .execute();
-  await sql`SET LOCAL session_replication_role = origin`.execute(db);
+  await withoutTriggers(db, async (trx) => {
+    await trx
+      .insertInto("company")
+      .values({
+        id: companyId,
+        name: companyId,
+        companyGroupId: companyId,
+        baseCurrencyCode: "USD",
+        timezone: "America/New_York"
+      })
+      .execute();
+    await trx
+      .insertInto("sequence")
+      .values({
+        table,
+        name: "Sequence test",
+        prefix: "SQ-",
+        suffix: "-X",
+        next: 5,
+        size: 4,
+        step: 2,
+        companyId
+      })
+      .execute();
+  });
   return {
-    db,
     companyId,
     async storedNext() {
       const row = await db
@@ -57,9 +54,9 @@ async function sequenceIn(db: Kysely<KyselyDatabase>) {
 
 describe("getNextSequences against a migrated database", () => {
   test("allocates count numbers in order, one step apart, in one increment", async ({
-    transaction
+    db
   }) => {
-    const { db, companyId, storedNext } = await sequenceIn(transaction.db);
+    const { companyId, storedNext } = await sequenceIn(db);
     const numbers = await db
       .transaction()
       .execute((trx) => getNextSequences(trx, table, companyId, 3));
@@ -68,9 +65,9 @@ describe("getNextSequences against a migrated database", () => {
   });
 
   test("continues where getNextSequences stopped, one number at a time", async ({
-    transaction
+    db
   }) => {
-    const { db, companyId, storedNext } = await sequenceIn(transaction.db);
+    const { companyId, storedNext } = await sequenceIn(db);
     const [batch, single] = await db
       .transaction()
       .execute(async (trx) => [
@@ -82,8 +79,8 @@ describe("getNextSequences against a migrated database", () => {
     expect(await storedNext()).toBe(11);
   });
 
-  test("allocates nothing for a count of zero", async ({ transaction }) => {
-    const { db, companyId, storedNext } = await sequenceIn(transaction.db);
+  test("allocates nothing for a count of zero", async ({ db }) => {
+    const { companyId, storedNext } = await sequenceIn(db);
     const numbers = await db
       .transaction()
       .execute((trx) => getNextSequences(trx, table, companyId, 0));

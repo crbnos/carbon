@@ -4,7 +4,8 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
-import { connectLocalTestDatabase } from "./database";
+import { vi } from "vitest";
+import type { Connect } from "./database";
 
 type Db = Kysely<KyselyDatabase>;
 
@@ -23,21 +24,21 @@ export async function waitUntilBlocked(
   monitor: Db,
   blocker: number,
   waiter: number,
-  finished: () => boolean
+  finished: () => boolean = () => false
 ) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    if (finished()) return;
-    const { rows } = await sql<{ blocked: boolean }>`
+  await vi.waitUntil(
+    async () => {
+      if (finished()) return true;
+      const { rows } = await sql<{ blocked: boolean }>`
       SELECT EXISTS (
         SELECT 1 FROM pg_stat_activity
         WHERE pid = ${waiter} AND ${blocker} = ANY(pg_blocking_pids(pid))
       ) AS blocked
     `.execute(monitor);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("The post never waited on the lock");
+      return rows[0]?.blocked;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
 }
 
 /** Runs every post at once, each on its own connection, while another
@@ -46,13 +47,12 @@ export async function waitUntilBlocked(
  *  without a lock of their own on that row, each acts on the same stale read.
  *  Returns the posts' results in order. */
 export async function raceBehindRowLock<T>(
+  connect: Connect,
   row: { table: "trackedEntity"; id: string },
   posts: Array<(db: Db) => Promise<T>>
 ): Promise<T[]> {
-  const holder = await connectLocalTestDatabase();
-  const connections = await Promise.all(
-    posts.map(() => connectLocalTestDatabase())
-  );
+  const holder = await connect();
+  const connections = await Promise.all(posts.map(() => connect()));
   const started: Promise<T>[] = [];
   try {
     const pids = await Promise.all(connections.map(backendPid));
@@ -61,21 +61,18 @@ export async function raceBehindRowLock<T>(
         trx
       );
       started.push(...posts.map((post, i) => post(connections[i]!)));
-      for (let attempt = 0; ; attempt++) {
-        const waiting = await sql<{ count: number }>`
+      await vi.waitUntil(
+        async () => {
+          const waiting = await sql<{ count: number }>`
           SELECT count(*)::int AS count FROM pg_stat_activity
           WHERE pid = ANY(${pids}) AND wait_event_type = 'Lock'`.execute(trx);
-        if (waiting.rows[0]!.count === posts.length) break;
-        if (attempt > 200) {
-          throw new Error("The posts never all waited on a lock");
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
+          return waiting.rows[0]!.count === posts.length;
+        },
+        { timeout: 15_000, interval: 25 }
+      );
     });
     return await Promise.all(started);
   } finally {
     await Promise.allSettled(started);
-    await Promise.all(connections.map((db) => db.destroy()));
-    await holder.destroy();
   }
 }

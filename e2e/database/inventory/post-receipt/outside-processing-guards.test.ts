@@ -5,13 +5,8 @@
 // What an outside processing order refuses: a receipt for a Closed job, a
 // close while it is still to receive, and a job whose cost is its project's.
 
-import { postAssetTransfer } from "~/modules/accounting/accounting.service";
-import { postReceipt } from "~/modules/inventory/inventory.service";
-import { closeJob } from "~/modules/production/production.server";
-import { createPurchaseOrderLine } from "~/modules/purchasing/purchasing.server";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { createJob, seed, USER } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
+import { createJob, seed, USER } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   assetUnderConstruction,
   completeJob,
@@ -20,9 +15,14 @@ import {
   outsideProcessingOrder,
   receive,
   wipAccount
-} from "../../../helpers/outside-processing";
-import { operationContext } from "../../../helpers/supabase";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/outside-processing";
+import { operationContext } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { postAssetTransfer } from "~/modules/accounting/accounting.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { closeJob } from "~/modules/production/production.server";
+import { createPurchaseOrderLine } from "~/modules/purchasing/purchasing.server";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 test("a closed job refuses an outside processing receipt", async ({
   company

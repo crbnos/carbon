@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Planning's Make / Order settles the Make / Order actions it answers, and in
 // the same transaction converts the planned orders the jobs or PO lines stand
 // for: the one an order names (`plannedOrderId`), else one of the settled
@@ -10,12 +10,7 @@
 // Which planned order a document takes is `matchPlannedOrdersToDocuments`,
 // tested in production.service.test.ts; these cases pin the reads and writes.
 
-import { describe } from "vitest";
-import {
-  convertPlannedOrdersForActions,
-  settleNewSupplyPlanningActions
-} from "~/modules/production/production.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
 import {
   type PlanningWeek,
   seedJob,
@@ -23,8 +18,13 @@ import {
   seedPlanningAction,
   seedPlanningWeeks,
   seedScrapRate
-} from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import {
+  convertPlannedOrdersForActions,
+  settleNewSupplyPlanningActions
+} from "~/modules/production/production.service";
 
 let f: Company;
 let week1: PlanningWeek;
@@ -155,8 +155,8 @@ async function read(id: string, fixture: Company = f) {
 }
 
 describe("convertPlannedOrdersForActions", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 2, "2299-01-01");
     [week1, week2] = seeded;
   });

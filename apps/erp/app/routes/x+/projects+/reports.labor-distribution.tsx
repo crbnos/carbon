@@ -151,7 +151,7 @@ export default function LaborDistributionReportRoute() {
       (value: (row: Row) => number | null): ColumnDef<Row>["cell"] =>
       ({ row }) => (
         <NumberCell bold={row.original.isTotal}>
-          {format.money(value(row.original))}
+          {format.amount(value(row.original))}
         </NumberCell>
       );
     return [

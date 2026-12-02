@@ -2,6 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
+import { expect, test } from "@e2e/helpers/test";
 import {
   type Attachment,
   type Attachments,
@@ -14,7 +17,6 @@ import {
 } from "@packages/database/src/event-system/attachments-sync";
 import type { Client } from "pg";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 // Each event trigger with its oid: a trigger that was dropped and created
 // again has the same definition and a new oid.

@@ -2,12 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A serial leaves the bin it is actually in. A sales shipment booked it against
 // the line's bin, and a stock transfer pick took it from wherever it sat, so a
 // bin it was never in went negative while the real bin kept a unit that had
 // already left.
 
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -15,15 +24,6 @@ import {
   postStockTransfer
 } from "~/modules/inventory/inventory.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 describe("tracked entity source bin", () => {
   let f: Company;
   let serialItemId: string;
@@ -31,8 +31,8 @@ describe("tracked entity source bin", () => {
   let aftersales: string;
   let readyToSell: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     serialItemId = `${f.prefix}-serial`;
     batchItemId = `${f.prefix}-batch`;
     aftersales = `${f.prefix}-aftersales`;

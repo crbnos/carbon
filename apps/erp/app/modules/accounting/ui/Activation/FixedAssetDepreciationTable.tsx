@@ -20,11 +20,12 @@ import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePermissions,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { path } from "~/utils/path";
 import { accountingActivationGate } from "../../accounting.models";
@@ -44,7 +45,7 @@ export default function FixedAssetDepreciationTable({
   /** The wizard's cutover date, which a save is made against. */
   cutoverDate: string;
 }) {
-  const formatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const totalCost = round(assets.reduce((sum, asset) => sum + asset.cost, 0));
   const totalDepreciation = round(
     assets.reduce((sum, asset) => sum + asset.accumulatedDepreciation, 0)
@@ -96,13 +97,16 @@ export default function FixedAssetDepreciationTable({
             <Trans>Total</Trans>
           </Th>
           <Th className="text-right tabular-nums">
-            {formatter.format(totalCost)}
+            <Money value={totalCost} currency={baseCurrency} />
           </Th>
           <Th className="text-right tabular-nums">
-            {formatter.format(totalDepreciation)}
+            <Money value={totalDepreciation} currency={baseCurrency} />
           </Th>
           <Th className="text-right tabular-nums">
-            {formatter.format(round(totalCost - totalDepreciation))}
+            <Money
+              value={round(totalCost - totalDepreciation)}
+              currency={baseCurrency}
+            />
           </Th>
         </Tr>
       </Tfoot>
@@ -118,7 +122,7 @@ function FixedAssetDepreciationRow({
   cutoverDate: string;
 }) {
   const { t } = useLingui();
-  const formatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const { company } = useUser();
   const currencyDecimals = useCurrencyDecimals(company.baseCurrencyCode);
   const permissions = usePermissions();
@@ -146,7 +150,7 @@ function FixedAssetDepreciationRow({
         />
       </Td>
       <Td className="text-right tabular-nums">
-        {formatter.format(asset.cost)}
+        <Money value={asset.cost} currency={baseCurrency} />
       </Td>
       <Td className="text-right">
         <NumberField
@@ -191,7 +195,10 @@ function FixedAssetDepreciationRow({
         </NumberField>
       </Td>
       <Td className="text-right tabular-nums">
-        {formatter.format(round(asset.cost - asset.accumulatedDepreciation))}
+        <Money
+          value={round(asset.cost - asset.accumulatedDepreciation)}
+          currency={baseCurrency}
+        />
       </Td>
     </Tr>
   );

@@ -6,7 +6,9 @@
   "scripts": {
     "clean": "rimraf .turbo node_modules",
     "database": "vitest run",
-    "lint": "oxlint --fix"
+    "lint": "oxlint --fix",
+    "ui": "turbo run build --filter=erp --filter=mes --concurrency=1 --output-logs=errors-only && cd ui && E2E_TELEMETRY_DISABLED=1 e2e run",
+    "ui:watch": "pnpm run ui --headed --workers 1"
   },
   "devDependencies": {
     "@carbon/api": "workspace:*",
@@ -19,15 +21,17 @@
     "@carbon/files": "workspace:*",
     "@carbon/jobs": "workspace:*",
     "@carbon/kv": "workspace:*",
+    "@carbon/testing": "workspace:*",
     "@carbon/utils": "workspace:*",
+    "@e2e-dev/web": "0.16.1",
     "@internationalized/date": "catalog:",
     "@lingui/vite-plugin": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@types/pg": "8.15.6",
+    "e2e": "0.24.0",
     "kysely": "catalog:",
     "nanoid": "catalog:",
     "pg": "8.20.0",
-    "tinyglobby": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",

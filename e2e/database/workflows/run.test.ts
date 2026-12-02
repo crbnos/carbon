@@ -2,27 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise","SUPABASE_JWT_SECRET":""}
+
 // A run as the queue and the builder start one. No JWT secret is set, so the
 // owner's client cannot be made: a run that gets as far as acting as its owner
 // crashes there, and one that does not was stopped first.
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import {
   executeWorkflowRun,
   type RunPayload
 } from "@packages/jobs/src/workflows/engine/execute";
 import { executeManualWorkflowRun } from "@packages/jobs/src/workflows/engine/manual";
 import { sql } from "kysely";
-import { afterAll, beforeEach, vi } from "vitest";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
-
-vi.hoisted(() => {
-  vi.stubEnv("SUPABASE_JWT_SECRET", "");
-  vi.stubEnv("CARBON_EDITION", "enterprise");
-});
-
-beforeEach(() => vi.stubEnv("SUPABASE_JWT_SECRET", ""));
-afterAll(() => vi.unstubAllEnvs());
 
 const NO_OWNER = "SUPABASE_JWT_SECRET is required for user-scoped clients";
 const logger = { info: () => undefined, error: () => undefined };
