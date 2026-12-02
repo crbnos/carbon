@@ -80,7 +80,7 @@ DECLARE
   v_moved text; v_received text; v_receipt text; v_line text; v_unit text; v_returned text;
   v_pair text; v_shipped text; v_shipment text; v_ship_line text; v_chosen text;
   v_lot text; v_job text; v_message text;
-  v_kit text; v_parent text; v_kit_user text; v_seeded text; v_fraction text;
+  v_kit text; v_parent text; v_kit_user text; v_seeded text; v_fraction text; v_half text;
 BEGIN
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Tracking type test', 'system') RETURNING id INTO v_group_id;
   INSERT INTO company (name, "companyGroupId", "baseCurrencyCode", timezone)
@@ -318,7 +318,7 @@ BEGIN
     'The running job''s material must take Serial';
 
   -- (t) It is still refused when a running job makes a unit of more than one
-  -- (an unsplit seed), or needs part of a unit, and for any other change.
+  -- (an unsplit seed) or part of one, or needs part of a unit, and for any other change.
   v_seeded := pg_temp.item(v_company_id, 'TT-SEEDED', 'Batch');
   v_job := pg_temp.job(v_company_id, v_location_id, v_seeded, v_plain, 'TT-J6', 'Ready');
   INSERT INTO "trackedEntity" (quantity, status, "sourceDocument", "sourceDocumentId", "itemId", attributes, "companyId", "createdBy")
@@ -327,6 +327,15 @@ BEGIN
   ASSERT pg_temp.refusal(format(
     $$UPDATE item SET "itemTrackingType" = 'Serial' WHERE id = %L$$, v_seeded)) LIKE 'TT-SEEDED is on released jobs%',
     'A running job making a seed of 3 must refuse Batch to Serial';
+
+  v_half := pg_temp.item(v_company_id, 'TT-HALF', 'Batch');
+  v_job := pg_temp.job(v_company_id, v_location_id, v_half, v_plain, 'TT-J8', 'Ready');
+  INSERT INTO "trackedEntity" (quantity, status, "sourceDocument", "sourceDocumentId", "itemId", attributes, "companyId", "createdBy")
+    SELECT 0.5, 'Available', 'Item', v_half, v_half, jsonb_build_object('Job', v_job, 'Job Make Method', jmm.id), v_company_id, 'system'
+    FROM "jobMakeMethod" jmm WHERE jmm."jobId" = v_job AND jmm."parentMaterialId" IS NULL;
+  ASSERT pg_temp.refusal(format(
+    $$UPDATE item SET "itemTrackingType" = 'Serial' WHERE id = %L$$, v_half)) LIKE 'TT-HALF is on released jobs%',
+    'A running job making half a unit must refuse Batch to Serial: a serial job completes whole units only';
 
   v_fraction := pg_temp.item(v_company_id, 'TT-FRACTION', 'Batch');
   v_job := pg_temp.job(v_company_id, v_location_id, v_parent, v_fraction, 'TT-J7', 'In Progress');

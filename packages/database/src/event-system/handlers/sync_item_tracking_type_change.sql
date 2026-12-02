@@ -111,8 +111,9 @@ BEGIN
   -- Batch to Serial is the exception when the job holds the item only as
   -- single units: the copy is rewritten below in the same statement, and a lot
   -- of one unit is a serial number. A running job therefore does not block it
-  -- when every unit of the assembly it makes is one unit (an unsplit seed of
-  -- several is not), and when each material of the item needs whole units.
+  -- when every unit of the assembly it makes is a whole unit of at most one (an
+  -- unsplit seed of several, or part of a unit, is not: a serial job completes
+  -- whole units only), and when each material of the item needs whole units.
   SELECT o."readableIdWithRevision" AS "item",
          (array_agg(DISTINCT j."jobId"))[1:5] AS "jobs",
          count(DISTINCT j.id) AS "jobCount"
@@ -141,7 +142,7 @@ BEGIN
               WHERE te."companyId" = jmm."companyId"
                 AND te."itemId" = n.id
                 AND te.attributes->>'Job Make Method' = jmm.id
-                AND te.quantity > 1
+                AND (te.quantity > 1 OR te.quantity <> trunc(te.quantity))
             )
           )
       )
