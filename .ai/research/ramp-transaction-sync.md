@@ -181,4 +181,4 @@ posted card transaction becomes in Carbon.
 - `apps/erp/app/routes/x+/settings+/integrations.$id.tsx` · `apps/erp/app/routes/api+/webhook.rillet.$companyId.ts` · `integrations.xero.oauth.ts`
 - Migrations: `20230924004608_accounts-payable.sql`, `20260630093809_ar-ap-payments.sql`, `20260128140000` (externalIntegrationMapping), `20260817122916` (secret vault)
 - `packages/database/supabase/functions/{post-purchase-invoice,post-payment,convert}/`
-- Rules: `.claude/rules/accounting-sync-handlers.md`, `.claude/rules/event-system.md`, `.claude/rules/customer-supplier-database-schema.md`
+- Rules: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `.claude/rules/event-system.md`, `apps/erp/app/modules/sales/docs/customer-supplier-database-schema.md`

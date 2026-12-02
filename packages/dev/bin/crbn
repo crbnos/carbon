@@ -351,8 +351,8 @@ _checkout_pr_no_gh() {
 }
 
 # Provision the freshly-created worktree via `crbn init`: sets the canonical
-# slug, syncs `.env`/copy-files from main, and links .ai skills into
-# .claude/.codex (all gitignored, so a fresh worktree has none). Run inside the
+# slug, syncs `.env`/copy-files from main, and removes stale
+# `.codex/` skill copies. Run inside the
 # worktree so it reads package.json#crbn.copy from main via --git-common-dir.
 # All output goes to stderr to keep stdout reserved for the eval'd `cd` line.
 do_post_create() {

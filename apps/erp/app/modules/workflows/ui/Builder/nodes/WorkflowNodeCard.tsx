@@ -60,7 +60,7 @@ function WorkflowNodeCardImpl({ id, type, data, selected }: NodeProps) {
   const meta = NODE_KIND_META[node.type];
   // Once an app is chosen, the node wears that app's own logo instead of the
   // generic plug. An integration's card id IS the piece name (by design — see
-  // workflow-integrations.md), so the settings grid's logo is reused verbatim.
+  // packages/jobs/src/workflows/docs/workflow-integrations.md), so the settings grid's logo is reused verbatim.
   const PieceLogo =
     node.type === "integration" && node.data.piece
       ? getIntegrationConfigById(node.data.piece as IntegrationID)?.logo

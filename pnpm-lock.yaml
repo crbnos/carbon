@@ -499,6 +499,15 @@ importers:
         specifier: 4.60.1
         version: 4.60.1
 
+  .claude:
+    devDependencies:
+      apollo-skills:
+        specifier: github:apollographql/skills#f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d
+        version: https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d
+      database-skills:
+        specifier: github:planetscale/database-skills#f6ed002d03084cb39c01d1d58904d47a36f5322a
+        version: https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a
+
   apps/academy:
     dependencies:
       '@carbon/auth':
@@ -11266,6 +11275,10 @@ packages:
     resolution: {integrity: sha512-KMReFUr0B4t+D+OBkjR3KYqvocp2XaSzO55UcB6mgQMd3KbcE+mWTyvVV7D/zsdEbNnV6acZUutkiHQXvTr1Rw==}
     engines: {node: '>= 8'}
 
+  apollo-skills@https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d:
+    resolution: {gitHosted: true, integrity: sha512-K08UqoWDZuwklN+fW+yt+HIRxQ+ctsGUc1kUU1aLokrz4tZoCgEr05J1MQ3LWA0Q5fNDIKfI6Q5xy5W8gFr7Jw==, tarball: https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d}
+    version: 1.0.0
+
   archiver-utils@2.1.0:
     resolution: {integrity: sha512-bEL/yUb/fNNiNTuUz979Z0Yg5L+LzLxGJz8x79lYmR54fmTIb6ob/hNQgkQnIUDWIFjZVQwl9Xs356I6BAMHfw==}
     engines: {node: '>= 6'}
@@ -12212,6 +12225,10 @@ packages:
   data-view-byte-offset@1.0.1:
     resolution: {integrity: sha512-BS8PfmtDGnrgYdOonGZQdLZslWIeCGFP9tpan0hi1Co2Zr2NKADsvGYA8XxuG/4UWgJ6Cjtv+YJnB6MM69QGlQ==}
     engines: {node: '>= 0.4'}
+
+  database-skills@https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a:
+    resolution: {gitHosted: true, integrity: sha512-JvgkVEvVHxjeUBv60saikJZqkjMAbOWMEnKlQJaZtZAEiODDhq1p5MyhopA+876b64B5BzrRHmsWR6MnqsLlaQ==, tarball: https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a}
+    version: 0.0.0
 
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
@@ -25296,6 +25313,8 @@ snapshots:
       normalize-path: 3.0.0
       picomatch: 2.3.2
 
+  apollo-skills@https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d: {}
+
   archiver-utils@2.1.0:
     dependencies:
       glob: 7.2.3
@@ -26281,6 +26300,8 @@ snapshots:
       call-bound: 1.0.4
       es-errors: 1.3.0
       is-data-view: 1.0.2
+
+  database-skills@https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a: {}
 
   dayjs@1.11.23: {}
 

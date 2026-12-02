@@ -2284,10 +2284,10 @@ surfaces it; deleting it is deliberately not in scope.
 - Modify: `apps/erp/app/modules/workflows/AGENTS.md`
 - Modify: `packages/workflows/AGENTS.md`
 - Modify: `packages/jobs/AGENTS.md`
-- Modify: `.claude/rules/workflow-event-catalog.md`
-- Modify: `.claude/rules/workflow-engine.md`
-- Modify: `.claude/rules/workflow-matcher.md`
-- Modify: `.claude/rules/workflow-actions.md`
+- Modify: `packages/ee/src/workflows/docs/workflow-event-catalog.md`
+- Modify: `packages/jobs/src/workflows/docs/workflow-engine.md`
+- Modify: `packages/jobs/src/workflows/docs/workflow-matcher.md`
+- Modify: `packages/jobs/src/workflows/docs/workflow-actions.md`
 - Modify: `.ai/specs/2026-08-19-workflow-improvements-round-2.md` — changelog + status
 - Modify: `.ai/plans/automation/pending-changes.md` — mark round 2 done
 
@@ -2308,13 +2308,13 @@ surfaces it; deleting it is deliberately not in scope.
    Also record the new `CatalogInput.linkify` flag and `RuntimeContext.linkFor`.
 3. `packages/jobs/AGENTS.md` — two stale lines to fix while here: it claims `update.ts` "also
    exports `toPlainValue`" (it lives in `actions/values.ts`), and the same claim appears in
-   `.claude/rules/workflow-actions.md`. Fix both, and add the custom-field merge RPC to the
+   `packages/jobs/src/workflows/docs/workflow-actions.md`. Fix both, and add the custom-field merge RPC to the
    update-action description.
-4. `.claude/rules/workflow-event-catalog.md` — it says "6 reference-only" entities; the code has
+4. `packages/ee/src/workflows/docs/workflow-event-catalog.md` — it says "6 reference-only" entities; the code has
    7 (it omits `nonConformanceType`). Fix that count, and add the custom-field event id shape.
-5. `.claude/rules/workflow-matcher.md` — record that `computeEventIds` derives custom-field ids
+5. `packages/jobs/src/workflows/docs/workflow-matcher.md` — record that `computeEventIds` derives custom-field ids
    from the diff key and stays company-blind.
-6. `.claude/rules/workflow-engine.md` — record the `custom-fields` step and the per-run overlay.
+6. `packages/jobs/src/workflows/docs/workflow-engine.md` — record the `custom-fields` step and the per-run overlay.
 7. Update the spec's Status from `Draft — awaiting review` to `Implemented`, and append a
    changelog entry dated the day the work lands noting anything that diverged from the design.
    If nothing diverged, say so explicitly.
@@ -2323,7 +2323,7 @@ surfaces it; deleting it is deliberately not in scope.
 
 **Verify:**
 ```bash
-grep -rn "toPlainValue" packages/jobs/AGENTS.md .claude/rules/workflow-actions.md
+grep -rn "toPlainValue" packages/jobs/AGENTS.md packages/jobs/src/workflows/docs/workflow-actions.md
 # Expected: no line claiming it is exported from update.ts
 grep -n "WorkflowLockAlert" apps/erp/app/modules/workflows/AGENTS.md
 # Expected: one hit, and the file exists

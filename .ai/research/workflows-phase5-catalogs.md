@@ -153,7 +153,7 @@ Two systems, **neither signs anything**.
 (`user`, `jobOperation`, `salesInvoice`, `purchaseInvoice`, `location`).
 `watch` keys are bound to the table by `ColumnOf<T>`, so a renamed column fails to compile.
 
-Known constraints from `.claude/rules/workflow-event-catalog.md`:
+Known constraints from `packages/ee/src/workflows/docs/workflow-event-catalog.md`:
 
 - Stored document totals (`purchaseOrder.orderTotal`) live only on **views**, which carry no
   trigger and are not dot-readable — they were explicitly deferred to phase-5 Entity operations.

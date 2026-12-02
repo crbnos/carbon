@@ -785,9 +785,9 @@ pnpm db:check:datasets
 
 **Depends on:** 1–19
 **Files:**
-- Modify: `.claude/rules/projects-system.md` — a *WBS codes* section (computed codes, pin, renumber, templates, CSV, MSPDI)
-- Create: `.claude/rules/contract-financing.md` — the financing model, gates, the deposit scope and the SF 1443 lines; `paths:` for `packages/ee/src/contract-financing/**` and the financing routes
-- Modify: `.claude/rules/government-contracting.md` — a pointer to `contract-financing.md`
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md` — a *WBS codes* section (computed codes, pin, renumber, templates, CSV, MSPDI)
+- Create: `packages/ee/src/contract-financing/AGENTS.md` — the financing model, gates, the deposit scope and the SF 1443 lines; `paths:` for `packages/ee/src/contract-financing/**` and the financing routes
+- Modify: `apps/erp/app/modules/projects/docs/government-contracting.md` — a pointer to `contract-financing.md`
 - Modify: `apps/erp/app/modules/projects/AGENTS.md`, `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/accounting/AGENTS.md` (the deposit scope)
 - Modify: `AGENTS.md` — Task Router row for contract financing
 - Modify: `docs/content/docs/reference/projects.mdx`, `docs/content/docs/reference/government-contracting.mdx`

@@ -142,7 +142,7 @@ Owns `apps/erp/app/modules/accounting/**` (except `ui/useAccountingSubmodules.ts
 `apps/erp/app/routes/x+/accounting+/**`, `apps/erp/app/routes/x+/revenue-recognition-run+/**`,
 `apps/erp/app/routes/x+/reports+/lease-liabilities.tsx`, `packages/server-functions/src/lib/run-type.ts`,
 `packages/ee/src/accounting/core/models.ts` (read only unless needed),
-`.claude/rules/accounting-sync-handlers.md`, `apps/erp/app/modules/accounting/AGENTS.md`,
+`packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `apps/erp/app/modules/accounting/AGENTS.md`,
 `.ai/specs/**`, `docs/content/docs/reference/accounting.mdx`.
 - Risk: D6; report requires `view: purchasing` too (or shows a notice); a
   "lease run not posted through X" banner when the latest posted month is before

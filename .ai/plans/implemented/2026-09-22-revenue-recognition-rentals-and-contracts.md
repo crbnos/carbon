@@ -987,7 +987,7 @@ pnpm exec turbo run typecheck --filter=erp && pnpm run lint
 
 **Depends on:** 29
 **Files:**
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — replace `disposalAccountId` with the gain/loss columns (migration `20260717031529`); add Acquire path 3 (Make: `complete_job_to_inventory` job→asset), CIP (attach / complete / capitalize), transfers, `Under Construction`, fleet register, out of service, work-center link, `post-asset-transfer`; `paths:` gains `packages/database/supabase/functions/post-asset-transfer/**`
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — replace `disposalAccountId` with the gain/loss columns (migration `20260717031529`); add Acquire path 3 (Make: `complete_job_to_inventory` job→asset), CIP (attach / complete / capitalize), transfers, `Under Construction`, fleet register, out of service, work-center link, `post-asset-transfer`; `paths:` gains `packages/database/supabase/functions/post-asset-transfer/**`
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` (tables `fixedAssetTransfer`, `fixedAssetCipCost`, `fleetAssets`; new service functions), `apps/erp/app/modules/production/AGENTS.md` (job completion: newest migration name, the asset branch and its two guards), `apps/erp/app/modules/inventory/AGENTS.md` (the Capitalize row action)
 - Modify: `docs/content/docs/reference/fixed-assets.mdx` — new **Make** acquisition path, CIP, fleet register, out of service; update the callout that says Carbon keeps no link between a work center and an asset; use the `carbon-docs` skill
 - Modify: `packages/glossary/src/terms.ts` — `rental-fleet`, `construction-in-progress`, `make-to-asset`, `out-of-service`
@@ -1328,7 +1328,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** 43, 44
 **Files:**
-- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Rentals sub-area: tables, services, edge function, the `Rental` invoice line type, deposits), `apps/erp/app/modules/invoicing/AGENTS.md` (Rental lines, `payment.rentalAgreementId/salesOrderId`, `CUSTOMER_DEPOSIT_DESCRIPTION`), `apps/erp/app/modules/accounting/AGENTS.md` (accruals, utilization), `.claude/rules/fixed-asset-lifecycle.md` (fleet statuses On Rent/Reserved), `.claude/rules/accounting-sync-handlers.md` (note: a Rental invoice line has no item; provider mappers must send it as an account-costed line to the deferred-revenue account — Xero by account code; for QBO/Rillet run the plan-stage spike and, where a provider cannot represent it, exclude the document with a reason code and rely on the `Revenue Recognition` journals; record the outcome per provider)
+- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Rentals sub-area: tables, services, edge function, the `Rental` invoice line type, deposits), `apps/erp/app/modules/invoicing/AGENTS.md` (Rental lines, `payment.rentalAgreementId/salesOrderId`, `CUSTOMER_DEPOSIT_DESCRIPTION`), `apps/erp/app/modules/accounting/AGENTS.md` (accruals, utilization), `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` (fleet statuses On Rent/Reserved), `packages/ee/src/accounting/docs/accounting-sync-handlers.md` (note: a Rental invoice line has no item; provider mappers must send it as an account-costed line to the deferred-revenue account — Xero by account code; for QBO/Rillet run the plan-stage spike and, where a provider cannot represent it, exclude the document with a reason code and rely on the `Revenue Recognition` journals; record the outcome per provider)
 - Create: `docs/content/docs/reference/rental-agreements.mdx` + entry in `docs/content/docs/reference/meta.json` next to `sales-orders`; glossary terms `rental-agreement`, `on-rent`, `cycle-billing`, `best-rate`, `customer-deposit`, `contract-asset`, `deferred-revenue`
 - Copy from (precedent): `docs/content/docs/reference/sales-orders.mdx`, `fixed-assets.mdx` (StatusFlow component)
 
@@ -1518,7 +1518,7 @@ pnpm exec turbo run typecheck --filter=erp && pnpm run lint
 
 **Depends on:** 53, 54
 **Files:**
-- Modify: `docs/content/docs/reference/rental-agreements.mdx` (classification, sales-type commencement, purchase option, residual return), `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/accounting/AGENTS.md` (`rentalLeaseScheduleLine`, net investment report), `.claude/rules/accounting-sync-handlers.md` (`'Lease'` policy), glossary terms `sales-type-lease`, `net-investment-in-leases`, `purchase-option`
+- Modify: `docs/content/docs/reference/rental-agreements.mdx` (classification, sales-type commencement, purchase option, residual return), `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/accounting/AGENTS.md` (`rentalLeaseScheduleLine`, net investment report), `packages/ee/src/accounting/docs/accounting-sync-handlers.md` (`'Lease'` policy), glossary terms `sales-type-lease`, `net-investment-in-leases`, `purchase-option`
 - Modify: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I changelog — record the plan-level decisions 1–7 and any deviation found during execution; move to `.ai/specs/implemented/` only after Task 56 passes
 
 **Verify:**
@@ -4033,7 +4033,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Modify: `packages/database/src/datasets/data/{satellite,robotics,precision,motor}/sales.ts`
 - Modify: `packages/database/src/datasets/tiers/04-sales.ts` — after the sales-return block (~L465)
 - Modify: `packages/database/src/datasets/coverage.ts` — floors
-- Copy from (precedent): the sales-return block in `04-sales.ts` (`nextSequence(ctx, "salesReturnOrder")`, `insertId`); `.claude/rules/onboarding-company-templates.md` (offsets, never `Date`)
+- Copy from (precedent): the sales-return block in `04-sales.ts` (`nextSequence(ctx, "salesReturnOrder")`, `insertId`); `packages/database/src/datasets/docs/onboarding-company-templates.md` (offsets, never `Date`)
 
 **Steps:**
 1. `ContractSpec`:
@@ -4982,7 +4982,7 @@ pnpm exec turbo run typecheck --filter=erp
 **Depends on:** Tasks 1–14
 **Files:**
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — the Revenue recognition paragraph and the functions list
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — `depreciationRunLine`, the routes list, and the "What a run should hold" bullet
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — `depreciationRunLine`, the routes list, and the "What a run should hold" bullet
 
 **Steps:**
 1. Describe D1 to D5 in each file, one or two sentences each.
@@ -4992,7 +4992,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Verify:**
 ```bash
-grep -c "reverseDepreciationRun\|deferredTaxJournalId" apps/erp/app/modules/accounting/AGENTS.md .claude/rules/fixed-asset-lifecycle.md
+grep -c "reverseDepreciationRun\|deferredTaxJournalId" apps/erp/app/modules/accounting/AGENTS.md apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md
 # Expected: at least 1 in each file
 ```
 

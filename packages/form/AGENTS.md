@@ -1,69 +1,62 @@
 # @carbon/form
 
-Form system — `ValidatedForm`, field components, validation helpers, and server-side utilities for zod + FormData workflows.
+The form system: `ValidatedForm`, the field components, and the helpers a route action checks a request with. Schemas are plain zod.
 
-## Always
+## The rules are the test titles
 
-- **Validators use `zod` + `zod-form-data`** (`z` from `"zod"`, `zfd` from `"zod-form-data"`). There is no `@carbon/form` schema helper — schemas are plain zod.
-- **Pass raw zod schema to `ValidatedForm`** via `validator={mySchema}`. The `validator()` wrapper is only used in route actions: `validator(schema).request(args, …)` (legacy: `validator(schema).validate(formData)`).
-- **Import fields from `~/components/Form`** in apps (barrel re-exports all `@carbon/form` fields + domain selectors). Never import deep paths from `@carbon/form/src/components/...`.
-- **A field component that renders its own `FormControl` gives it `data-testid={getTestId("field", name)}`** (from `@carbon/testing`). End-to-end tests find the field by it, and fill it by the role of what it holds (see `.claude/rules/conventions-forms.md` → Test ids).
-- **Include `<Hidden name="id" />` and `<CustomFormFields table="..." />`** in edit forms. Type form props with `z.infer<typeof validator>`.
-- **Route action pattern**: check the request first with `validator(schema?).request(args, { method?, params? })`: the method (default POST, else a 405), the named route params (a 400), then the body (form data or JSON). It returns `{ data, params, formData }` or `{ invalid }` (the `validationError` to return). Without a schema it reads no body. Then make one service-function call through `authorize(request)` and return its result (see `.claude/rules/conventions-forms.md`).
-- **Legacy actions** (not yet migrated) run `assertIsPost` → `requirePermissions` → `validator(schema).validate(formData)` → service call → `flash`/`redirect`, returning `validationError(validation.error)` on failure. Do not write new ones.
+```bash
+cd packages/form && pnpm exec vitest list
+```
 
-## Ask First
+- `src/behavior/` holds the rules of a rendered form: when errors show, what a submit does, defaults, the unsaved-changes prompt.
+- `src/zod.test.ts` holds the rules of `validator` and its `request` call.
+- No test in `e2e/database/` covers this package. The browser flows in `e2e/ui/` fill real forms; they are run by hand, not in CI.
 
-- Adding new field components to `src/components/`
-- Changing `ValidatedForm` props or internal state management
-- Modifying the `server.ts` exports (`validationError`, `validator`)
+## Rules no test proves yet
+
+- A field component that renders its own `FormControl` gives it `getTestId("field", name)`. Browser tests find the field by it.
+- `validationError` is the answer an action returns for an invalid body.
+
+## Where to start reading
+
+- The form itself: `ValidatedForm` in `src/ValidatedForm.tsx`.
+- Checking an action's request: `validator` in `src/zod.ts`.
+- The fields: `src/components/index.ts`.
+- Filling other fields from a lookup after a pick: `useAutofillQuery`.
+- Whether a field shows as optional: `isFieldOptional`.
+- A test's rendered form: `src/behavior/renderForm.tsx`.
+
+## Domain terms
+
+- Validator — a zod schema built with `z` and `zfd`. A form takes the schema itself. The `validator` wrapper is for route actions only.
+- Request check — `validator(schema).request(args, options)` checks the method, then the named route params, then the body (form data or JSON). It answers the parsed data or `invalid`, which the action returns as it is. Without a schema it reads no body.
+- Legacy action — an action that calls `assertIsPost`, checks permissions and then validates form data by hand. Many remain. Do not write new ones.
+- Controlled field — the `*Controlled` variant of a field takes its value from the caller. The plain one keeps its own.
+- Form barrel — the ERP imports fields from `~/components/Form`, which adds the domain selectors (customer, item, location). Other apps import from `@carbon/form`.
+- Edit form — carries a hidden `id` and `CustomFormFields` for its table.
 
 ## Never
 
-- Use `json()` in route actions — use `data(value, init)` instead (Remix `json` helper is deprecated)
-- Use `schema.parse()` or `schema.safeParse()` in actions — use `validator(schema).request(args)`
-- Import `{ t }` from `@lingui/core/macro` — use `useLingui` from `@lingui/react/macro` in components
+- Parse a body with the schema's own `parse` or `safeParse` in an action. Use `validator`.
+- Answer an action with `json`. Use `data`.
+- Import a file under `@carbon/form/src/`.
+- Import `t` from `@lingui/core/macro` in a component. Use `useLingui`.
+- Add a field component, or change `ValidatedForm` props or the exports of `src/server.ts`, without asking.
 
-## Validation Commands
+## How it connects
+
+- apps (`apps/erp`, `apps/mes`, `apps/academy`, `apps/starter`) and `packages/account` render its forms and check requests with it.
+- @carbon/react — the layout and overlay components a form sits in. This package depends on it, never the reverse.
+- @carbon/testing — the test ids on fields.
+- @carbon/query — `useAutofillQuery` runs its lookups through it.
+- An action makes one service-function call through `authorize` after the request check.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/form typecheck
-pnpm --filter @carbon/form test
-pnpm --filter @carbon/form lint
+pnpm exec turbo run typecheck --filter=@carbon/form
 ```
 
-## Key Patterns
+## Design records
 
-```typescript
-// Validator (in module .models.ts)
-import { z } from "zod";
-import { zfd } from "zod-form-data";
-export const thingValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  name: z.string().min(1, { message: "Name is required" }),
-  quantity: zfd.numeric(z.number().min(0)),
-  isActive: zfd.checkbox(),
-});
-
-// Form component
-import { ValidatedForm } from "@carbon/form";
-import { Hidden, Input, Number, Submit } from "~/components/Form";
-<ValidatedForm validator={thingValidator} method="post" action={path} fetcher={fetcher}>
-
-// Route action
-import { validator } from "@carbon/form";
-const input = await validator(thingValidator).request(args, { params: ["thingId"] });
-if ("invalid" in input) return input.invalid;
-const { api } = await authorize(args.request); // @carbon/auth/auth.server
-return api.things.updateThing({ ...input.data, id: input.params.thingId });
-```
-
-## Available Field Components
-
-`Input`, `Number`, `Select`, `Combobox`, `CreatableCombobox`, `MultiSelect`, `Boolean`, `TextArea`, `DatePicker`, `DateTimePicker`, `TimePicker`, `Timezone`, `Hidden`, `Password`, `PhoneInput`, `Radios`, `Array`, `Submit` — plus `*Controlled` variants for `Input`, `Number`, `Select`, `TextArea`.
-
-## Cross-References
-
-- `.claude/rules/conventions-forms.md` — full forms conventions, validator rules, action patterns, checklist
-- `@carbon/react` — layout and overlay components (`ModalDrawer`, `VStack`, `Button`)
-- `apps/erp/app/components/Form/` — domain selectors (Customer, Employee, Item, Location, etc.)
+- `.claude/rules/conventions-forms.md` — validators, actions, the checklist.
