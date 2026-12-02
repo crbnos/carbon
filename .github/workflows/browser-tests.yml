@@ -318,44 +318,22 @@ jobs:
               package-manager-cache: false
       - run: pnpm install --frozen-lockfile
 
-      # crbn makes every key of the stack but the session's, which it and the
-      # built apps read from .env. The tests cover the enterprise edition's
-      # features (approvals, rules, accounting), which a local stack runs
-      # without a licence.
-      - name: Write the stack's settings
-        run: |
-          {
-            echo "SESSION_SECRET=$(openssl rand -hex 32)"
-            echo "CARBON_EDITION=enterprise"
-          } > .env
-
-      # Neither waits for the other.
-      - parallel:
-          # Every service the apps use, migrated, with the demo company and
-          # the test user seeded, then analyzed (a new database has no
-          # statistics, and a query planned without them can time out).
-          # No dev server: the tests start the apps'
-          # images. The committed database types are not written again (the
-          # database tests check they match the migrations).
-          - name: Start the stack
-            run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
-          - name: Install the browser
-            working-directory: tests/e2e
-            run: pnpm exec e2e-web install chromium --with-deps
-
-      # `e2e run` itself, not the `ui` script, which builds the checkout first.
-      # A failed test fails the step; the summary is written either way.
+      # crbn test brings its own stack (Postgres from a snapshot of the migrated
+      # database, and the services the apps use), serves the images pulled
+      # above against it, and runs the tests in Playwright's runner image, so
+      # nothing installs a browser. The setup onboards a new company. No retry:
+      # a test that fails once has failed. A shard of a small selection can
+      # have no test.
       - name: Run the tests
         id: run
-        # No retry: a test that fails once has failed, and a second try of one
-        # that cannot pass doubles its time.
-        # A shard of a small selection can have no test.
         env:
           # Where the result's table links a failed line.
-          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
-          E2E_TELEMETRY_DISABLED: "1"
-        working-directory: tests/e2e
-        run: pnpm exec e2e run $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
+        run: >-
+          packages/dev/bin/crbn test --e2e
+          --erp-image "$CARBON_TEST_ERP_IMAGE"
+          --mes-image "$CARBON_TEST_MES_IMAGE"
+          -- $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
       - name: Keep the summary and the traces
         if: ${{ !cancelled() }}
@@ -399,7 +377,7 @@ jobs:
       # Node runs the TypeScript as it is: nothing is installed.
       - name: Make the table
         env:
-          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
         run: |
           mkdir report
           node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
