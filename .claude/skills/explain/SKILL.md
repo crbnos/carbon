@@ -1,6 +1,6 @@
 ---
 name: explain
-description: 'Use to "explain this spec/plan", "make it readable" or "visualize the plan": renders a .ai/ spec, plan or research file as an HTML page beside it. For a pull request use /pr-explainer.'
+description: 'Use to "explain this spec/plan", "make it readable" or "visualize the plan": renders a .ai/ spec, plan or research file as an HTML page beside it.'
 ---
 
 # explain — turn a spec or plan into a page a human can understand fast

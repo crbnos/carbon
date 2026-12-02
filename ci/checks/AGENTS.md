@@ -73,6 +73,5 @@ The other tools are the `scripts` of `package.json`.
 
 ## Design records
 
-- Finding a repeated mistake and proving a check on it: `.claude/skills/find-repeated-mistakes/SKILL.md`
 - The rules the concurrency checks enforce: `.claude/rules/concurrency.md`
 - Test house style: `.claude/rules/testing.md`

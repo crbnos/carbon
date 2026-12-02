@@ -93,20 +93,17 @@ Rules, by area:
 
 Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.
 
-- `feature`: research to execution
 - `research`: competitor research
 - `spec-writing`: a new spec
 - `grill`: stress-test a design
 - `plan`: a plan from a spec
 - `execute`: run an approved plan
 - `conductor`: feature build loop
-- `root-cause`: read-only bug analysis
-- `debugging-difficult-bugs`: runtime instrumentation
+- `root-cause`: bug analysis before any fix
 - `fix`: a bug from diagnosis to commit
 - `test-driven-development`: test-first work
 - `check-and-commit`: pre-commit gate
 - `self-review`: your branch before a PR
-- `improve`: repo audit into plans
 
 ## Architecture Quick Reference
 

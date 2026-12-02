@@ -22,7 +22,7 @@ Applies to any code that changes a status, a running total or a row another requ
 - When a protocol has several actors (a post and a void, a completion and a backflush, a close and a reopen), prove it with a database test that opens two connections. One holds the lock; the other runs the second writer and must wait or be refused. One connection serializes the writers and passes on the bug.
 - Prove a retried external create with a database test that runs it twice.
 - Register a fixed function and its test in `ci/checks/guarded-code.json`. A pull request that changes it then gets a CI warning that names the test.
-- When the same mistake keeps coming back, run the `find-repeated-mistakes` skill to turn it into a check.
+- When the same mistake keeps coming back, turn it into a check in `@carbon/checks` (`ci/checks/AGENTS.md`).
 - When a check flags a write that is safe for a reason it cannot see (a lock in a helper in another file, a claim on another column), restructure so the check can see it, or ask before you baseline it.
 - A job that reads a row, does slow work, then writes a result: make the write conditional on the inputs it read (`IS NOT DISTINCT FROM … RETURNING id`); act only on rows returned.
 

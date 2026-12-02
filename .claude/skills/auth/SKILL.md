@@ -1,11 +1,11 @@
 ---
 name: auth
-description: "Use before browser automation that needs a signed-in session (/test, /smoke-test): logs agent-browser into the local Carbon ERP dev server with DEV_BYPASS_EMAIL. Needs crbn up."
+description: "Use before browser automation that needs a signed-in session (/test, including its core-module sweep): logs agent-browser into the local Carbon ERP dev server with DEV_BYPASS_EMAIL. Needs crbn up."
 ---
 
 # auth — authenticate the local browser session
 
-Authenticate against the local Carbon dev environment via `DEV_BYPASS_EMAIL`. Other skills (`/test`, `/smoke-test`) invoke this before authenticated work.
+Authenticate against the local Carbon dev environment via `DEV_BYPASS_EMAIL`. Other skills (`/test`, for one feature or its [Sweep every core module](../test/SKILL.md#sweep-every-core-module) mode) invoke this before authenticated work.
 
 ## Prerequisites
 

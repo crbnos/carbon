@@ -73,7 +73,6 @@ Formatting trap: when a template block in your skill must itself contain fenced 
 | Implementation plans + progress | `.ai/plans/{YYYY-MM-DD}-{slug}.md` |
 | Run logs (multi-step operation records) | `.ai/runs/{YYYY-MM-DD}-{slug}.md` |
 | A flow that must keep working | `e2e/ui/<module>/*.e2e.ts` |
-| Improve handoff plans | `.ai/plans/improve/` |
 | Ephemeral runtime output (screenshots, debug logs) | `.ai/scratch/` (gitignored) |
 
 Command conventions every skill must respect: scoped typecheck only (`pnpm exec turbo run typecheck --filter=<pkg>` — whole-repo OOMs), pnpm never npm, `pnpm run generate:types` after migrations before typechecking, commits go through `/check-and-commit`.

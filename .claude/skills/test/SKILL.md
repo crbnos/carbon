@@ -1,19 +1,20 @@
 ---
 name: test
-description: 'Use to "test this" or "verify in the browser" after /execute or /fix: drives the running Carbon dev server with agent-browser through the changed flows. Whole-app sweep: /smoke-test.'
+description: 'Use to "test this" or "verify in the browser" after /execute or /fix, to "smoke test" every core module after booting a stack, or when a page shows "Something went wrong": drives the Carbon dev server with agent-browser.'
 ---
 
 # test — feature test through the real browser
 
 Drive the running app through the changed flows like a user would, verify results, and turn a flow that must keep working into a browser test. A user-facing change that hasn't passed this (or an equivalent test) is not done.
 
-**Announce at start:** "Using the test skill — browser-testing {feature/flows}."
+**Announce at start:** "Using the test skill — browser-testing {feature/flows}." (sweep: "Using the test skill — sweeping the core modules.")
 
 ## Arguments
 
 - Feature description: `/test creating a purchase order`
 - GitHub issue: `/test #1234`
 - Nothing: infer targets from the branch diff
+- `/test smoke`, or "smoke test" after booting a stack or a wide change: skip Steps 1–7 and run [Sweep every core module](#sweep-every-core-module) instead.
 
 ## Step 1: See what is already known
 
@@ -96,7 +97,7 @@ Adjust the button text (`Save`/`Create`/`Submit`) to the form. For **drawer form
 
 ### 5c. Verify the result
 
-Success: redirect to a detail page / URL change, success toast, record visible in the list. Failure: validation errors, error toast, "Something went wrong", no change. On failure → invoke `/error` to capture diagnostics, then continue with the remaining tests.
+Success: redirect to a detail page / URL change, success toast, record visible in the list. Failure: validation errors, error toast, "Something went wrong", no change. On failure → capture it per [Broken page](#broken-page-capture-and-continue), then continue with the remaining tests.
 
 ### 5d. Record
 
@@ -117,11 +118,69 @@ A bug you meet is fixed or filed, never written down as a known failure.
 | 1 | Create purchase order | PASS | PO-000123 created, redirected to detail |
 | 2 | Create job | FAIL | "Location is required" — capture: .ai/scratch/e2e/… |
 
-Include `/error` capture paths for failures. Then `agent-browser close`.
+Include the [Broken page](#broken-page-capture-and-continue) capture paths for failures. Then `agent-browser close`.
+
+## Sweep every core module
+
+Breadth, not depth: it checks every core module renders, so it catches broken routes and crashed loaders, not logic bugs. Needs a stack from `crbn up` (it seeds the test user and `DEV_BYPASS_EMAIL`).
+
+1. Invoke `/auth`. If it fails, STOP and report — everything below needs auth.
+2. Read `ERP_URL` from `.env.local`. For each route below:
+
+```bash
+agent-browser open ${ERP_URL}<path> && agent-browser wait --load networkidle && agent-browser snapshot -i
+```
+
+| Module     | Path                   |
+| ---------- | ---------------------- |
+| Dashboard  | `/x`                   |
+| Sales      | `/x/sales/orders`      |
+| Purchasing | `/x/purchasing/orders` |
+| Inventory  | `/x/inventory`         |
+| Items      | `/x/items/parts`       |
+| Accounting | `/x/accounting/charts` |
+| People     | `/x/people/employee`   |
+| Resources  | `/x/resources`         |
+| Production | `/x/production`        |
+| Settings   | `/x/settings/company`  |
+
+A module **passes** if the snapshot shows real content (table, cards, headings) and no error text. It **fails** on a blank page, an error message, or a failed load. On failure: capture it per [Broken page](#broken-page-capture-and-continue), then continue to the next module — never abort the sweep for one failure.
+
+3. Report, then `agent-browser close`:
+
+| Module | Status    | Notes                           |
+| ------ | --------- | ------------------------------- |
+| Login  | PASS/FAIL |                                 |
+| Sales  | PASS/FAIL | {error capture paths if failed} |
+| …      |           |                                 |
+
+## Broken page: capture and continue
+
+Run this when any `agent-browser snapshot` shows a "Something went wrong" heading, "Authentication Error" or similar, a blank page or unexpected redirect, or any content indicating the page failed to render. It never stops the run by itself.
+
+Slug: `CARBON_WORKTREE` from `.env.local` if present, otherwise the current branch name:
+
+```bash
+SLUG=$(grep '^CARBON_WORKTREE' .env.local | cut -d= -f2)
+[ -z "$SLUG" ] && SLUG=$(git branch --show-current | tr '/' '-')
+```
+
+Save both artifacts to `.ai/scratch/e2e/` — it is gitignored (`.ai/scratch/` in `.gitignore`). Never save captures under `docs/` (that's the documentation app, and it is tracked).
+
+```bash
+mkdir -p .ai/scratch/e2e/${SLUG}
+STAMP=$(date +%Y%m%d-%H%M%S)
+agent-browser screenshot .ai/scratch/e2e/${SLUG}/${module}-${STAMP}.png
+agent-browser snapshot -i > .ai/scratch/e2e/${SLUG}/${module}-${STAMP}.txt
+```
+
+`${module}` = a short name for the route/feature under test (e.g. `accounting`). The `.txt` snapshot lets you debug element structure without reopening a browser. This writes `.ai/scratch/e2e/{slug}/{module}-{timestamp}.png` (screenshot) and `.ai/scratch/e2e/{slug}/{module}-{timestamp}.txt` (element snapshot).
+
+Log both file paths and **continue** — the run decides whether to abort. Include the paths in the final report so a human can open them.
 
 ## Failure handling
 
-- Page won't load → `/error`, move on.
+- Page won't load → [Broken page](#broken-page-capture-and-continue), move on.
 - Field not findable → snapshot, note it, move on.
 - Missing prerequisite data → SKIP with explanation.
 - Never abort the whole run for one failure — finish all planned tests.

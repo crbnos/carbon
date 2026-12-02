@@ -18,7 +18,7 @@ Runs the bug-fix lifecycle: diagnose → (instrument) → implement the minimal 
 | # | Phase | Skill / owner | Artifact | Mandatory? | Hard stop |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Root cause | `/root-cause` | root-cause brief | **always** | 🛑 three-strikes architectural → surface to human |
-| 2 | Runtime instrument | `/debugging-difficult-bugs` | log-backed cause | conditional | none |
+| 2 | Runtime instrument | `/root-cause`, runtime path | log-backed cause | conditional | none |
 | 3 | Fix | **this skill (inline)** | ready change + red→green proof | **always** | 🛑 BLOCKED (2 failed fix attempts) → surface |
 | 4 | Browser verify | `/test` | pass/fail | optional | user-facing flow must pass |
 | 5 | Commit | `/check-and-commit` | conventional commit | **only on explicit ask** | gates must be green |
@@ -44,7 +44,7 @@ Default when ambiguous: **ask** — one question, the two options above.
 
 Root-cause and fix always run **on a fresh start**; a resumed run may begin past them when a prior artifact already satisfies the phase (see Entering mid-pipeline). The rest are decided as follows — note some branches resolve _after_ root-cause, not upfront:
 
-- **Runtime instrument (`/debugging-difficult-bugs`)** — a **runtime branch, decided after phase 1**: run root-cause first, read its Confidence line. Include when root-cause returns **MEDIUM/LOW** _and_ the bug involves runtime state, ordering, caching, concurrency, streaming, or manual/UI reproduction. Skip when root-cause is **HIGH** or a stack trace / deterministic failing test already proves the cause.
+- **Runtime instrument (the runtime path of `/root-cause`)** — a **runtime branch, decided after phase 1**: run root-cause first, read its Confidence line. Include when root-cause returns **MEDIUM/LOW** _and_ the bug involves runtime state, ordering, caching, concurrency, streaming, or manual/UI reproduction. Skip when root-cause is **HIGH** or a stack trace / deterministic failing test already proves the cause.
 - **Test (`/test`)** — include when the fix is user-facing or the proof is inherently visual (layout, spacing, animation). Skip for a pure-logic fix already covered by the Phase 3 red→green proof — log the skip ("browser test skipped — red→green proof covers it").
 - **Commit (`/check-and-commit`)** — runs **only if the user explicitly asked to commit** (e.g. "fix and commit"). Otherwise the pipeline ends at fix (+ test) with a READY summary and stops; offer to commit, don't do it unprompted.
 

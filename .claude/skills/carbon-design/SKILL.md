@@ -141,7 +141,6 @@ Carbon has drift (listed in `references/anti-patterns.md` §3). Decide in this o
 ## Relationship to other guidance
 
 - `.claude/rules/conventions-ui.md`, `.ai/ds-rules.md`, `packages/react/AGENTS.md` — component mechanics and hard rules; this skill builds on them and explains the _why_.
-- `make-interfaces-feel-better` skill — generic polish; Carbon applies its motion, tabular-nums and text-wrap rules, but **not** image outlines or 40px ERP hit areas. This skill wins where they differ.
 - `translate` skill — filling `.po` catalogs after you add strings.
 - `test` / `agent-browser` skills — to look at the real rendered screen during review.
 
