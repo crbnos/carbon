@@ -8,7 +8,7 @@ The loop an agent build runs in: it reads a binding, plans tasks, runs a doer, g
 cd packages/harness && pnpm exec vitest list
 ```
 
-No test in `e2e/database/` covers this package.
+No test in `tests/integration/` covers this package.
 
 ## Rules no test proves yet
 

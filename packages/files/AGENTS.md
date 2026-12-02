@@ -9,7 +9,7 @@ File handling, one sub-export per file class: storage keys, MIME types, CSV, ima
 cd packages/files && pnpm exec vitest list
 ```
 
-- One database test uses the package: `e2e/database/integrations/` (the bucket a model's source file is read from).
+- One database test uses the package: `tests/integration/integrations/` (the bucket a model's source file is read from).
 - No browser flow tests an upload. Uploads are checked by hand.
 
 ## Rules no test proves yet

@@ -16,7 +16,7 @@ cd e2e && pnpm exec vitest list database/planning/persist-location database/prod
 ```
 
 - `packages/planning/src/scheduling/determinism.test.ts` pins that need-by targets never move a placement.
-- The board read leaves out Outside Processing: `e2e/database/sql/outside-processing-off-the-floor.test.sql`.
+- The board read leaves out Outside Processing: `tests/integration/sql/outside-processing-off-the-floor.test.sql`.
 - No browser test covers the boards or the Forecast.
 
 ## Rules no test proves yet

@@ -10,7 +10,7 @@ cd packages/form && pnpm exec vitest list
 
 - `src/behavior/` holds the rules of a rendered form: when errors show, what a submit does, defaults, the unsaved-changes prompt.
 - `src/zod.test.ts` holds the rules of `validator` and its `request` call.
-- No test in `e2e/database/` covers this package. The browser flows in `e2e/ui/` fill real forms; they are run by hand, not in CI.
+- No test in `tests/integration/` covers this package. The browser flows in `tests/e2e/` fill real forms; they are run by hand, not in CI.
 
 ## Rules no test proves yet
 

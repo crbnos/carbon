@@ -7,7 +7,7 @@ packages:
   - docs/content
   - contrib/building/examples/*
   - packages/*
-  - e2e
+  - tests
 
 # The lockfile stays one YAML document, which Dependabot and the dependency
 # graph can read: pnpm otherwise records itself in a second one. corepack, mise
@@ -57,10 +57,14 @@ workspaceConcurrency: 4
 allowBuilds:
   "@tailwindcss/oxide": true
   core-js: true
+  # Testcontainers' Docker client builds these only for Docker over SSH;
+  # `crbn test` talks to the local socket.
+  cpu-features: false
   esbuild: true
   protobufjs: true
   sharp: true
   simple-git-hooks: false
+  ssh2: false
   supabase: true
   yarn: false
 
@@ -71,6 +75,12 @@ patchedDependencies:
   vite@8.3.3: patches/vite@8.3.3.patch
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 
+# The Linux builds of native packages too: `crbn test` runs the browser tests
+# in a Linux container, from this checkout's node_modules.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current, x64, arm64]
+  libc: [current, glibc]
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@carbon/*'

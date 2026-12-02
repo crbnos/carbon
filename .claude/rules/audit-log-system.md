@@ -23,7 +23,7 @@ cd apps/erp && pnpm exec vitest list app/components/AuditLog
 cd e2e && pnpm exec vitest list database/platform/audit-log-writes
 ```
 
-- A company's first write runs no policy or trigger DDL: `e2e/database/sql/audit-log-no-ddl-on-write.test.sql`.
+- A company's first write runs no policy or trigger DDL: `tests/integration/sql/audit-log-no-ddl-on-write.test.sql`.
 
 ## Rules no test proves yet
 

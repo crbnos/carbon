@@ -17,8 +17,8 @@ cd packages/documents && pnpm exec vitest list src/zpl/kanbanLabelZPL
 cd apps/mes && pnpm exec vitest list app/utils/kanban
 ```
 
-- The projected quantity, the breach set and the two CHECK constraints are proven in `e2e/database/sql/kanban-replenishment-level.test.sql` (run by hand with psql, as its header says).
-- MES Start and Complete scans: `e2e/database/mes/operation-writes.test.ts` (titles start "a kanban").
+- The projected quantity, the breach set and the two CHECK constraints are proven in `tests/integration/sql/kanban-replenishment-level.test.sql` (run by hand with psql, as its header says).
+- MES Start and Complete scans: `tests/integration/mes/operation-writes.test.ts` (titles start "a kanban").
 
 ## Rules no test proves yet
 

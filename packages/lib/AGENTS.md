@@ -8,8 +8,8 @@ Server code two or more of the ERP, the MES and the jobs share: the Inngest clie
 cd packages/lib && pnpm exec vitest list
 ```
 
-- The shop-floor timer is also tested through its callers: `e2e/database/mes/`, `apps/mes/app/services/work-unit.test.ts` and `apps/erp/app/modules/production/production.operation-timer.test.ts`.
-- The invoice document and the party-contact rule run for real in `e2e/database/invoicing/automate-invoice.test.ts`.
+- The shop-floor timer is also tested through its callers: `tests/integration/mes/`, `apps/mes/app/services/work-unit.test.ts` and `apps/erp/app/modules/production/production.operation-timer.test.ts`.
+- The invoice document and the party-contact rule run for real in `tests/integration/invoicing/automate-invoice.test.ts`.
 
 ## Rules no test proves yet
 

@@ -11,9 +11,9 @@ cd e2e && pnpm exec vitest list database/items
 cd apps/erp && pnpm exec vitest list app/modules/items
 ```
 
-- Browser flows: `e2e/ui/items/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
-- What a test can make and do (`part.setCost()`): `e2e/ui/records/items/`. These are the module's verbs.
-- A tracking type change is tested in `e2e/database/sql/item-tracking-type-change.test.sql`; who may write an item's child rows in `e2e/database/sql/item-child-write-policies.test.sql`.
+- Browser flows: `tests/e2e/items/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- What a test can make and do (`part.setCost()`): `tests/e2e/records/items/`. These are the module's verbs.
+- A tracking type change is tested in `tests/integration/sql/item-tracking-type-change.test.sql`; who may write an item's child rows in `tests/integration/sql/item-child-write-policies.test.sql`.
 
 ## Rules no test proves yet
 

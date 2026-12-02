@@ -37,7 +37,7 @@ This package has no tests. A mistake here shows as a failing typecheck or test i
 
 - Every package extends a tsconfig from here, and most export the Vitest preset.
 - Apps and docs import the theme in their CSS.
-- e2e and ee use the test environment (`e2e/helpers/environment.ts`, `packages/ee/vitest.config.ts`).
+- e2e and ee use the test environment (`tests/helpers/environment.ts`, `packages/ee/vitest.config.ts`).
 - Runtime configuration is not here. It is `@carbon/env`.
 
 ## Typecheck

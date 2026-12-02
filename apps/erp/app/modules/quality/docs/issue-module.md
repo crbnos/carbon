@@ -14,8 +14,8 @@ cd e2e && pnpm exec vitest list database/production/job-wip-disposition.test.ts 
 cd apps/erp && pnpm exec vitest list app/modules/quality
 ```
 
-- The issue's write-off journal: `e2e/database/accounting/always-post-inventory-documents.test.ts`.
-- An issue's tasks in a workflow: `e2e/database/workflows/operations.test.ts`.
+- The issue's write-off journal: `tests/integration/accounting/always-post-inventory-documents.test.ts`.
+- An issue's tasks in a workflow: `tests/integration/workflows/operations.test.ts`.
 - There are no browser tests for issues.
 
 ## Rules no test proves yet

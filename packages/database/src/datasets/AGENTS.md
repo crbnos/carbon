@@ -9,7 +9,7 @@ Industry demo data and the engine that inserts it. One dataset fills a company w
 cd packages/database && pnpm exec vitest list src/datasets
 ```
 
-- The wipe before a re-apply is tested against a real database in `e2e/database/platform/dataset-wipe.test.ts`.
+- The wipe before a re-apply is tested against a real database in `tests/integration/platform/dataset-wipe.test.ts`.
 - The seeded workflows are pinned to the workflow catalog in `packages/ee/src/workflows/seed-workflows.test.ts`; `RULE_FIELDS` is pinned to the rule field registry in `packages/utils/src/field-registry.test.ts`.
 - Most rules of a dataset are not vitest tests. `pnpm db:check:datasets` runs `validateDataset` with no database, then applies each dataset to a scratch company, checks the row-count floors and rolls back. The pre-commit hook runs it.
 

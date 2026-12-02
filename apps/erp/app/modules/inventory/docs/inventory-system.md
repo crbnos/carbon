@@ -14,8 +14,8 @@ cd apps/erp && pnpm exec vitest list app/modules/shared/shared.cost-layer-order 
 cd packages/api && pnpm exec vitest list src/stock-stripes
 ```
 
-- SQL alone: `e2e/database/sql/non-nettable-storage.test.sql`, `e2e/database/sql/backflush-split-across-bins.test.sql` (run by hand with psql).
-- Project Issue, maintenance and service draws: `e2e/database/projects/post-project-issue/`, `e2e/database/resources/maintenance-issue-bins.test.ts`, `e2e/database/inventory/issue/service-job.test.ts`.
+- SQL alone: `tests/integration/sql/non-nettable-storage.test.sql`, `tests/integration/sql/backflush-split-across-bins.test.sql` (run by hand with psql).
+- Project Issue, maintenance and service draws: `tests/integration/projects/post-project-issue/`, `tests/integration/resources/maintenance-issue-bins.test.ts`, `tests/integration/inventory/issue/service-job.test.ts`.
 
 ## Rules no test proves yet
 

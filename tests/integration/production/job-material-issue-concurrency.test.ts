@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import {
+  createCompany,
+  type Company,
+  createJob,
+  seed,
+  USER,
+  createWorkCenter
+} from "@tests/helpers/company";
+import { type Db, type Connect } from "@tests/helpers/database";
+import { handlesOf } from "@tests/helpers/handles";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+
+function signal() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+type Settings = { strict: boolean; preventNegative: boolean };
+
+// Strict backflush applies only at a location with an active work center and
+// an active storage unit; the race below makes the storage unit.
+async function setBackflushSettings(company: Company, settings: Settings) {
+  await company.db
+    .updateTable("companySettings")
+    .set({
+      requireBackflushStorageUnit: settings.strict,
+      preventNegativeBackflush: settings.preventNegative
+    })
+    .where("id", "=", company.companyId)
+    .execute();
+  if (settings.strict) await createWorkCenter(company);
+}
+
+// One unit of a job whose material takes 2 per unit (2 estimated) from a bin
+// holding 10.
+async function materialJob(company: Company) {
+  const item = `${company.prefix}-material`;
+  const bin = `${company.prefix}-bin`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values({
+        id: item,
+        readableId: `${company.prefix}-MATERIAL`,
+        name: "material",
+        type: "Part",
+        itemTrackingType: "Inventory",
+        replenishmentSystem: "Buy",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("storageUnit")
+      .values({
+        id: bin,
+        name: "Bin",
+        locationId: company.locationId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("itemLedger")
+      .values({
+        entryType: "Positive Adjmt.",
+        documentType: "Inventory Receipt",
+        itemId: item,
+        locationId: company.locationId,
+        storageUnitId: bin,
+        quantity: 10,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const job = await createJob(company, "issue-race");
+  await company.db
+    .updateTable("jobMaterial")
+    .set({ itemId: item, storageUnitId: bin })
+    .where("id", "=", job.materialId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  return { item, job };
+}
+
+async function consumedAndIssued(
+  company: Company,
+  item: string,
+  materialId: string
+) {
+  const consumed = await company.db
+    .selectFrom("itemLedger")
+    .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
+    .where("itemId", "=", item)
+    .where("documentType", "=", "Job Consumption")
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const material = await company.db
+    .selectFrom("jobMaterial")
+    .select("quantityIssued")
+    .where("id", "=", materialId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  return {
+    consumed: Number(consumed.quantity),
+    quantityIssued: Number(material.quantityIssued)
+  };
+}
+
+// The job fixture makes one unit, its material 2 per unit and 2 estimated:
+// however the backflush and the completion interleave, 2 leave the bin.
+async function completionBehindBackflush(
+  connect: Connect,
+  db: Db,
+  settings: Settings
+) {
+  const f = await createCompany(db);
+  const backflusher = await connect();
+  const monitor = await connect();
+  const held = signal();
+  const release = signal();
+  let backflushing: Promise<void> | undefined;
+  let completing: Promise<unknown> | undefined;
+  try {
+    await setBackflushSettings(f, settings);
+    const { item, job } = await materialJob(f);
+
+    const backflushPid = await backendPid(backflusher);
+    const completionPid = await backendPid(f.db);
+
+    backflushing = backflusher.transaction().execute(async (trx) => {
+      await sql`SELECT backflush_job_materials(${job.jobId}, 1, ${f.companyId}, ${USER})`.execute(
+        trx
+      );
+      held.resolve();
+      await release.promise;
+    });
+    void backflushing.catch(() => {});
+    await Promise.race([held.promise, backflushing]);
+
+    const completion = invokePosting(
+      handlesOf(f.ctx),
+      "issue",
+      { type: "jobOperation", id: job.operationId, quantity: 1 },
+      issueMaterial
+    );
+    completing = completion;
+    void completion.catch(() => {});
+    await waitUntilBlocked(monitor, backflushPid, completionPid);
+
+    release.resolve();
+    await backflushing;
+    expect((await completion).error).toBeNull();
+
+    expect(await consumedAndIssued(f, item, job.materialId)).toEqual({
+      consumed: -2,
+      quantityIssued: 2
+    });
+  } finally {
+    release.resolve();
+    await backflushing?.catch(() => {});
+    await completing?.catch(() => {});
+  }
+}
+
+test("an operation completion that waited on the job's backflush issues nothing the backflush issued", ({
+  connect,
+  db
+}) =>
+  completionBehindBackflush(connect, db, {
+    strict: false,
+    preventNegative: true
+  }));
+
+test("under strict backflush, an operation completion that waited on the job's backflush issues nothing the backflush issued", ({
+  connect,
+  db
+}) =>
+  completionBehindBackflush(connect, db, {
+    strict: true,
+    preventNegative: true
+  }));
+
+test("under strict backflush that may draw a bin negative, an operation completion that waited on the job's backflush issues nothing the backflush issued", ({
+  connect,
+  db
+}) =>
+  completionBehindBackflush(connect, db, {
+    strict: true,
+    preventNegative: false
+  }));
+
+// The MES step backflush (backflushUntrackedMaterialsOnStepRecord) reads
+// quantityIssued with no lock, plans the unit's shortfall from it
+// (planStepBackflush) and posts it as a step issue. A completion that
+// committed in between has already issued the unit's material.
+test("a step issue planned before an operation completion committed issues nothing the completion issued", async ({
+  company,
+  db
+}) => {
+  const { item, job } = await materialJob(company);
+  const read = await db
+    .selectFrom("jobMaterial")
+    .select("quantityIssued")
+    .where("id", "=", job.materialId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const target = 2;
+  const shortfall = target - Number(read.quantityIssued ?? 0);
+
+  const completion = await invokePosting(
+    handlesOf(company.ctx),
+    "issue",
+    { type: "jobOperation", id: job.operationId, quantity: 1 },
+    issueMaterial
+  );
+  expect(completion.error).toBeNull();
+
+  const step = await invokePosting(
+    handlesOf(company.ctx),
+    "issue",
+    {
+      type: "partToOperation",
+      id: job.operationId,
+      itemId: item,
+      materialId: job.materialId,
+      quantity: shortfall,
+      adjustmentType: "Negative Adjmt.",
+      maxQuantityIssued: target
+    },
+    issueMaterial
+  );
+  expect(step.error).toBeNull();
+
+  expect(await consumedAndIssued(company, item, job.materialId)).toEqual({
+    consumed: -2,
+    quantityIssued: 2
+  });
+});

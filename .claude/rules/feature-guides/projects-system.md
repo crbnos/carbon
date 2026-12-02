@@ -1,9 +1,9 @@
 ---
 paths:
-  - "e2e/database/projects/post-timesheet/**"
-  - "e2e/database/projects/post-project-issue/**"
-  - "e2e/database/projects/post-project-expense*"
-  - "e2e/database/projects/post-project-stock-transfer*"
+  - "tests/integration/projects/post-timesheet/**"
+  - "tests/integration/projects/post-project-issue/**"
+  - "tests/integration/projects/post-project-expense*"
+  - "tests/integration/projects/post-project-stock-transfer*"
   - "packages/api/src/stock-stripes.ts"
   - "apps/erp/app/modules/inventory/grouped-receipt.ts"
   - "packages/ee/src/pegging/**"

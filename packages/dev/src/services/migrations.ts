@@ -421,7 +421,7 @@ export async function waitForServiceSchemas(db: DbTarget, timeoutMs = 90_000) {
 // Inngest): pg_net requests leave from inside Docker, which can't reach host
 // ports. `hosts` names the gateway and Inngest on that network: `kong` and
 // `inngest` on a private stack, the worktree's aliases on the carbon-shared network.
-async function ensureConfigRow(
+export async function ensureConfigRow(
   db: DbTarget,
   anonKey: string,
   hosts: { api: string; inngest: string }

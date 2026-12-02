@@ -13,9 +13,9 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/ui/Traceability
 cd e2e && pnpm exec vitest list database/inventory
 ```
 
-- `get_traveler_target` is proven in `e2e/database/sql/traveler-target.test.sql` (run by hand with psql).
+- `get_traveler_target` is proven in `tests/integration/sql/traveler-target.test.sql` (run by hand with psql).
 - A lot's stripe: `packages/api/src/stock-stripes.test.ts`.
-- Sweeps that return picked lots: `e2e/database/production/cancel-job.test.ts`, `e2e/database/mes/operation-writes.test.ts`.
+- Sweeps that return picked lots: `tests/integration/production/cancel-job.test.ts`, `tests/integration/mes/operation-writes.test.ts`.
 
 ## Rules no test proves yet
 

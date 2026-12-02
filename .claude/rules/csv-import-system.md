@@ -24,8 +24,8 @@ cd apps/erp && pnpm exec vitest list app/components/ImportCSVModal app/modules/s
 cd e2e && pnpm exec vitest list database/items/method-import database/platform/import-csv
 ```
 
-- A stock import before and after the accounting cutover: `e2e/database/accounting/always-post-inventory-documents.test.ts`.
-- A method built by import equals one built in the editors, column for column: `e2e/database/items/method-import-parity.test.ts`.
+- A stock import before and after the accounting cutover: `tests/integration/accounting/always-post-inventory-documents.test.ts`.
+- A method built by import equals one built in the editors, column for column: `tests/integration/items/method-import-parity.test.ts`.
 
 ## Rules no test proves yet
 

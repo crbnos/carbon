@@ -25,7 +25,7 @@ cd packages/database && pnpm exec vitest list src/realtime-tables
 cd apps/erp && pnpm exec vitest list app/components/Table/infiniteRowsStore
 ```
 
-- What the triggers send, who may join a topic, and what `table_changes_since` answers: `e2e/database/sql/realtime-broadcast.test.sql`.
+- What the triggers send, who may join a topic, and what `table_changes_since` answers: `tests/integration/sql/realtime-broadcast.test.sql`.
 - Verify a live page by changing the row while the page is open, not by reading the subscription code.
 
 ## Rules no test proves yet

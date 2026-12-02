@@ -15,7 +15,7 @@ cd packages/planning && pnpm exec vitest list src/mrp
 cd e2e && pnpm exec vitest list database/items/item-operations -t "adding a predecessor"
 ```
 
-A cancelled job's picks: `e2e/database/production/cancel-job.test.ts`. Write a title as the rule ("drops a two-item cycle instead of redirecting to self"), never as the mechanism.
+A cancelled job's picks: `tests/integration/production/cancel-job.test.ts`. Write a title as the rule ("drops a two-item cycle instead of redirecting to self"), never as the mechanism.
 
 ## Rules no test proves yet
 

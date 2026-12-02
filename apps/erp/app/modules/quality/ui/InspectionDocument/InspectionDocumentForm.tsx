@@ -13,6 +13,7 @@ import {
   DrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import { Hidden, Input, Item, Submit } from "~/components/Form";
 import { inspectionDocumentValidator } from "~/modules/quality/quality.models";
@@ -40,6 +41,7 @@ export default function InspectionDocumentForm({
     <Drawer open={open} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent>
         <ValidatedForm
+          data-testid={getTestId("form", "inspectionPlan")}
           validator={inspectionDocumentValidator}
           method="post"
           action={

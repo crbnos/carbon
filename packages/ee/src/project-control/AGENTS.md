@@ -16,7 +16,7 @@ cd apps/erp && pnpm exec vitest list app/modules/projects/projects.stop-work \
   app/modules/projects/projects.element-tree
 ```
 
-- On Hold takes no new hours: `e2e/database/people/save-timesheet-entry.test.ts`.
+- On Hold takes no new hours: `tests/integration/people/save-timesheet-entry.test.ts`.
 - Browser flows: none. They are run by hand, so a rule proven only there can break unseen.
 
 ## Rules no test proves yet

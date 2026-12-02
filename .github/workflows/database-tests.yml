@@ -1,6 +1,6 @@
 name: "E2E: database"
 
-# The database tests (e2e/database) need a local database, so Checks' Test
+# The database tests (tests/integration) need a local database, so Checks' Test
 # job, which has none, never runs them. This boots a
 # migrated database and PostgREST and runs them, and fails if they cannot run.
 #
@@ -10,16 +10,17 @@ name: "E2E: database"
 # request runs only the test files its change can affect (`vitest --changed`):
 # those that import a changed file, or all of them when it changes a file every
 # test depends on without importing it (`forceRerunTriggers` in
-# e2e/vitest.config.ts). A manual run and the nightly run on main run the
+# tests/vitest.config.ts). A manual run and the nightly run on main run the
 # whole suite.
 #
-# Only Postgres, PostgREST behind the gateway, and Redis run (`crbn e2e`): the
-# tests reach nothing else. The schemas GoTrue, Storage and Realtime would build
-# are loaded from packages/dev/docker/service-schemas.sql, which Service schemas
-# checks. The nightly run leaves on the triggers no test reads.
+# `crbn test --integration` brings its own stack: Postgres from a snapshot
+# image of the migrated database, PostgREST behind the gateway, and Redis. It
+# runs the Vitest tests, then the SQL tests, and removes the stack. The nightly
+# run leaves on the triggers no test reads.
 #
 # The same database says whether the committed types and swagger schema match
-# the migrations, so `crbn up` does not have to regenerate them on every boot. The
+# the migrations (`--generate`), so `crbn up` does not have to regenerate them
+# on every boot. The
 # Catalog and Lingui checks (check.yml) hold the workflow catalog and its labels
 # to the committed swagger schema.
 on:
@@ -28,7 +29,7 @@ on:
     paths:
       - "apps/erp/**"
       - "apps/mes/**"
-      - "e2e/**"
+      - "tests/**"
       - "packages/**"
       - "ci/checks/**"
       - "package.json"
@@ -77,12 +78,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # While the workspace installs. crbn waits for what has not arrived, and
-      # pulls again what failed here.
-      - name: Pull the database's images
+      # The migrated database's snapshot image, as main's runs saved it for these
+      # migrations: loading it takes seconds, building it about a minute. Only
+      # main saves it (database-tests.yml), so a pull request's code never
+      # writes an image another run loads.
+      - name: Restore the database snapshot
+        id: snapshot
+        # While the tools and the workspace install; waited for before the load.
         background: true
-        continue-on-error: true
-        run: docker compose -f packages/dev/docker/docker-compose.e2e.yml pull --quiet
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/crbn-test-db.tar.zst
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
       - parallel:
           - uses: pnpm/action-setup@v6
           - uses: actions/setup-node@v7
@@ -110,45 +117,53 @@ jobs:
       # A change that affects no test file does not build the database. The list
       # goes to a file, not a pipe, so a vitest that fails fails the step.
       - name: Choose the test files
-        working-directory: e2e
+        working-directory: tests
         run: |
           pnpm exec vitest list --filesOnly $CHANGED > "$RUNNER_TEMP/test-files"
           cat "$RUNNER_TEMP/test-files"
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
-      # An empty database with every migration, PostgREST on it, and the triggers
-      # no test reads turned off, but for the nightly run. Hands SUPABASE_DB_URL
-      # to the next steps.
-      - name: Build the test database
-        if: env.TEST_FILES != '0' || env.CHECK_GENERATED
-        run: packages/dev/bin/crbn e2e ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
+      - name: Wait for the database snapshot
+        wait: snapshot
+      - name: Load the database snapshot
+        if: steps.snapshot.outputs.cache-hit == 'true'
+        run: zstd -dc "$RUNNER_TEMP/crbn-test-db.tar.zst" | docker load -q
 
-      # Before the tests, which add tables of their own to the schema.
-      - name: Committed types and swagger match the migrations
-        if: env.CHECK_GENERATED
+      # The tests a change reaches, then the SQL tests, on a stack of the run's
+      # own. With --generate it first writes the types and swagger from that
+      # database; the step after compares them with the committed ones.
+      - name: Integration tests
+        if: env.TEST_FILES != '0' || env.CHECK_GENERATED
+        run: >-
+          packages/dev/bin/crbn test --integration
+          ${{ env.CHECK_GENERATED && '--generate' || '' }}
+          ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
+          -- $CHANGED
+
+      # Main's runs keep the snapshot image they built, for the runs after them.
+      - name: Save the database snapshot
+        id: save-snapshot
+        if: >-
+          ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+          && steps.snapshot.outputs.cache-hit != 'true' }}
         run: |
-          pnpm run generate:types
-          pnpm run generate:swagger
+          image=$(docker images crbn-test-db --format '{{.Repository}}:{{.Tag}}' | head -1)
+          if [ -n "$image" ]; then
+            docker save "$image" | zstd -T0 -3 -q -o "$RUNNER_TEMP/crbn-test-db.tar.zst"
+            echo "saved=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/cache/save@v4
+        if: steps.save-snapshot.outputs.saved == '1'
+        with:
+          path: ${{ runner.temp }}/crbn-test-db.tar.zst
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
+
+      - name: Committed types and swagger match the migrations
+        if: ${{ !cancelled() && env.CHECK_GENERATED }}
+        run: |
           if ! git diff --quiet -- $GENERATED || [ -n "$(git ls-files --others -- $GENERATED)" ]; then
             git --no-pager diff --stat -- $GENERATED
             git --no-pager diff -- $GENERATED | head -200
-            echo "::error::The committed database types or swagger schema do not match the migrations. Against a migrated database with the stack up (crbn up), run pnpm generate:types, pnpm generate:swagger, pnpm generate:workflow-catalog, then pnpm run lingui:extract && pnpm run lingui:clean, and commit what changed." >&2
+            echo "::error::The committed database types or swagger schema do not match the migrations. Run crbn test --integration --generate, then pnpm generate:workflow-catalog and pnpm run lingui:extract && pnpm run lingui:clean, and commit what changed." >&2
             exit 1
           fi
-
-      - name: Database tests
-        if: env.TEST_FILES != '0'
-        working-directory: e2e
-        run: pnpm exec vitest run $CHANGED
-
-      # What Postgres decides alone: row-level security, triggers, functions. Each
-      # rolls its own transaction back, and all of them take seconds. They alter
-      # what the migrations made, so they run as its owner.
-      - name: SQL tests
-        if: env.TEST_FILES != '0'
-        run: |
-          owner="${SUPABASE_DB_URL/postgres:/supabase_admin:}"
-          for file in e2e/database/sql/setup.sql e2e/database/sql/*.test.sql; do
-            echo "$file"
-            psql "$owner" -X -q -v ON_ERROR_STOP=1 -f "$file" > /dev/null
-          done

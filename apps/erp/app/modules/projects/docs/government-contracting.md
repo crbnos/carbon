@@ -19,9 +19,9 @@ cd packages/utils && pnpm exec vitest list src/timekeeping src/contract-funding 
 ```
 
 - Reports, labor transfers, dilution: `apps/erp/app/modules/projects/` — `projects.labor-distribution.test.ts`, `projects.labor-transfer.test.ts`, `projects.rd-tax.test.ts`, `projects.report-permissions.test.ts`, `timesheet-posting-plan.test.ts`.
-- Missing time in SQL: `e2e/database/sql/timesheet-missing-time.test.sql`.
-- Payroll import: `e2e/database/platform/import-csv-payroll-total-import.test.ts`.
-- Funding actions: `e2e/database/sales/post-customer-contract/contract-funding-actions.test.ts`.
+- Missing time in SQL: `tests/integration/sql/timesheet-missing-time.test.sql`.
+- Payroll import: `tests/integration/platform/import-csv-payroll-total-import.test.ts`.
+- Funding actions: `tests/integration/sales/post-customer-contract/contract-funding-actions.test.ts`.
 
 ## Rules no test proves yet
 

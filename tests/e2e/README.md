@@ -1,0 +1,50 @@
+# Browser tests
+
+These drive the built ERP and the built MES in a browser, in production mode, and check what they show, as someone clicking through them would. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui` and `defineRecord`.
+
+| File | What it holds |
+| --- | --- |
+| `<module>/*.e2e.ts` | The tests, by module; one can cross from the ERP to the MES |
+| `records/<module>/*.ts` | What a test can make, do and see: a part, a job, a purchase order |
+| `records/made-up.ts` | What records fill forms with: an address, a person, a later date |
+| `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
+| `onboarding.setup.e2e.ts` | Signs in once, onboards a new company with no demo data, and saves the session the tests use in both apps |
+| `e2e.config.ts` | What a run starts and where: free ports, and the run's own stack, which `crbn test` hands it |
+| `serve.ts` | Starts `apps/erp/build` and `apps/mes/build` |
+| `.e2e/` | What a run leaves, with the saved session and the two apps' log, `app.log` (ignored) |
+
+`crbn test --e2e` (the `e2e` script) brings its own stack, builds both apps (no time when nothing changed), and runs the tests in Playwright's runner image, so nothing installs a browser. No `crbn up` is needed:
+
+```bash
+pnpm --filter @carbon/tests e2e                    # every test
+pnpm --filter @carbon/tests e2e purchasing         # one folder
+pnpm --filter @carbon/tests e2e:watch purchasing   # in a browser you can watch, one test at a time
+pnpm --filter @carbon/tests e2e:watch purchasing --step   # and one step at a time, when you press a key
+```
+
+On macOS the runner reaches the apps over the host's network: turn on host networking in Docker Desktop (Settings, Resources, Network), or use OrbStack. Two runs in one checkout share `apps/*/build` and `.e2e/`: run one at a time.
+
+CI does not run these tests unless asked: run them here before you open a pull request.
+
+To run them in CI for a pull request, comment `/e2e` (an owner, member or collaborator of the repository): the tests the change reaches, `/e2e all` for every test, or `/e2e sales purchasing` for some folders. The comment starts a run of the pull request's own `browser-tests.yml` (`e2e-command.yml` dispatches it on the branch), so a pull request that changes the suite is tested by its change; a fork's is tested by main's. The test jobs never build the apps. They test images of the commit, `carbon/erp` and `carbon/mes`, built as a deployment's are: main's commits have them from Build images, and for a pull request one job builds them once (or takes main's, when the apps' files are the same). The result comes back as one comment on the pull request, edited on each run, with an "E2E: browser" status on the commit and the traces in the run's artifacts (`.github/workflows/browser-tests.yml`).
+
+`serve.ts` starts those images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them (`crbn test --e2e --erp-image … --mes-image …`).
+
+`crbn test` turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).
+
+The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut). In a production build that needs `CARBON_TEST_SIGN_IN=1`, which the run sets, and works only where the apps and the database API are all on this machine.
+
+A record fills its whole form: what the test does not say, it makes up with faker (`records/made-up.ts`). A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
+
+To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
+
+```ts
+import { test } from "../test.ts";
+
+test("a new part keeps its name", { session: "user" }, async ({ carbon }) => {
+  const part = await carbon.part.create({ name: "Bracket" });
+  await part.assert.matches({ name: "Bracket" });
+});
+```
+
+How to write one: `packages/testing/AGENTS.md`. A fork adds its tests and records beside these.

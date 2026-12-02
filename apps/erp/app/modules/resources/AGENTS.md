@@ -12,7 +12,7 @@ cd apps/erp && pnpm exec vitest list app/modules/resources
 ```
 
 - Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
-- A dispatch's spare-part stock draw is tested with inventory: `e2e/database/inventory/issue/maintenance-dispatch-draw.test.ts`.
+- A dispatch's spare-part stock draw is tested with inventory: `tests/integration/inventory/issue/maintenance-dispatch-draw.test.ts`.
 - How work center hours, shifts and maintenance downtime bound the schedule: `packages/planning/src/scheduling/machine-availability.test.ts`.
 
 ## Rules no test proves yet

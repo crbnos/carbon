@@ -13,9 +13,9 @@ cd e2e && pnpm exec vitest list database/integrations/ramp database/accounting/p
 cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-charge
 ```
 
-- The webhook route: the Ramp block of `e2e/database/integrations/webhooks.test.ts`.
-- Charge integrity in SQL: `e2e/database/sql/ramp-charge-integrity.test.sql`. It is run by hand with psql; its header has the command.
-- A charge void before the cutover: `e2e/database/accounting/activate-accounting/pre-cutover-voids.test.ts`.
+- The webhook route: the Ramp block of `tests/integration/integrations/webhooks.test.ts`.
+- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It is run by hand with psql; its header has the command.
+- A charge void before the cutover: `tests/integration/accounting/activate-accounting/pre-cutover-voids.test.ts`.
 
 ## Rules no test proves yet
 

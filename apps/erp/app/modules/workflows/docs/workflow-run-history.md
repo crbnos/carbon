@@ -13,7 +13,7 @@ cd apps/erp && pnpm exec vitest list app/modules/workflows/ui/Runs
 cd e2e && pnpm exec vitest list database/workflows/run-log database/workflows/run
 ```
 
-- The wake of the nightly job from Postgres is pinned by `e2e/database/sql/scheduled-job-sweeps.test.sql`.
+- The wake of the nightly job from Postgres is pinned by `tests/integration/sql/scheduled-job-sweeps.test.sql`.
 - Browser flows for the runs pages do not exist yet.
 
 ## Rules no test proves yet

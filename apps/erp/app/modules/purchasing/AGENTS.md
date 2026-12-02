@@ -11,9 +11,9 @@ cd e2e && pnpm exec vitest list database/purchasing
 cd apps/erp && pnpm exec vitest list app/modules/purchasing
 ```
 
-- Browser flows: `e2e/ui/purchasing/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
-- What a test can make and do (`order.receive()`, `receipt.post()`): `e2e/ui/records/purchasing/`. These are the module's verbs.
-- Lease postings are tested with accounting and invoicing: `e2e/database/accounting/post-lease/`, `e2e/database/invoicing/`, `e2e/database/sql/lease-api-guards.test.sql`, and `packages/utils/src/lease-math.test.ts`.
+- Browser flows: `tests/e2e/purchasing/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- What a test can make and do (`order.receive()`, `receipt.post()`): `tests/e2e/records/purchasing/`. These are the module's verbs.
+- Lease postings are tested with accounting and invoicing: `tests/integration/accounting/post-lease/`, `tests/integration/invoicing/`, `tests/integration/sql/lease-api-guards.test.sql`, and `packages/utils/src/lease-math.test.ts`.
 
 ## Rules no test proves yet
 

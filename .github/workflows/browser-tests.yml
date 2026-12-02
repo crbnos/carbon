@@ -1,11 +1,11 @@
 name: "E2E: browser"
 
-# The browser tests (e2e/ui) on demand: comment `/e2e` on a pull request to
-# run the tests its change reaches (`areasFilter` in @carbon/testing), `/e2e
-# all` for every test, or `/e2e sales purchasing` for some folders. A comment from anyone who is not
-# an owner, member or collaborator of the repository does nothing. The result
-# comes back as one comment on the pull request, edited on each run, and as a
-# commit status on the commit tested.
+# The browser tests (tests/e2e) on demand. A `/e2e` comment on a pull request
+# dispatches this workflow (e2e-command.yml) with the pull request and its
+# commit: the tests the change reaches (`areasFilter` in @carbon/testing), or
+# the folders the comment names. The result comes back as one comment on the
+# pull request, edited on each run, and as a commit status on the commit
+# tested.
 #
 # The tests run the pull request's code, so the job that runs them has a
 # read-only token and no secrets, and checks out the commit the pull request
@@ -25,20 +25,22 @@ name: "E2E: browser"
 # or Run workflow (Actions) for a commit of main.
 #
 # A pull request that changes this workflow or the suite's settings runs it
-# too, to prove it. A comment runs the workflow as it is on main.
+# too, to prove it.
 on:
-  issue_comment:
-    types: [created]
   pull_request:
     branches: [main]
     paths:
       - ".github/workflows/browser-tests.yml"
       # The suite's settings (workers, timeouts) are this workflow's too.
-      - "e2e/ui/e2e.config.ts"
+      - "tests/e2e/e2e.config.ts"
   workflow_dispatch:
     inputs:
+      pr:
+        description: "The pull request to report to; empty reports to the commit only"
+        required: false
+        default: ""
       folders:
-        description: "Folders of e2e/ui to run, space-separated; empty runs them all"
+        description: "Folders of tests/e2e to run, space-separated; empty runs them all"
         required: false
         default: ""
       sha:
@@ -48,24 +50,14 @@ on:
 
 permissions: {}
 
-# One run per pull request: a new one cancels the one in progress. Every
-# comment on a pull request starts a run of this workflow, and only a `/e2e`
-# from someone who may ask starts the tests (the `start` job's condition,
-# which the group repeats). Any other comment gets a group of its own, so it
-# cannot cancel the tests; its run then does nothing.
+# One run per pull request: a new one cancels the one in progress.
 concurrency:
-  group: browser-tests-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}${{ github.event_name == 'issue_comment' && !(github.event.issue.pull_request && (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)) && format('-comment-{0}', github.event.comment.id) || '' }}
+  group: browser-tests-${{ inputs.pr || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   start:
     name: Start
-    if: >-
-      github.event_name != 'issue_comment' || (
-        github.event.issue.pull_request &&
-        (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) &&
-        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
-      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -82,9 +74,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      # The comment is text someone typed: it reaches the shell only through
-      # the environment, never inside the script.
-      COMMENT: ${{ github.event.comment.body }}
+      # The folders come from text someone typed: they reach the shell only
+      # through the environment, never inside the script.
+      INPUT_PR: ${{ inputs.pr }}
       INPUT_FOLDERS: ${{ inputs.folders }}
       INPUT_SHA: ${{ inputs.sha }}
       # Where Build images puts each commit's images.
@@ -94,12 +86,6 @@ jobs:
         id: target
         run: |
           case "$GITHUB_EVENT_NAME" in
-            issue_comment)
-              pr="${{ github.event.issue.number }}"
-              sha=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .head.sha)
-              folders="${COMMENT#/e2e}"
-              since="origin/${{ github.event.repository.default_branch }}"
-              ;;
             pull_request)
               pr="${{ github.event.pull_request.number }}"
               sha="${{ github.event.pull_request.head.sha }}"
@@ -107,10 +93,17 @@ jobs:
               since="origin/${{ github.base_ref }}"
               ;;
             *)
-              pr=""
+              pr="$INPUT_PR"
               sha="${INPUT_SHA:-$GITHUB_SHA}"
               folders="$INPUT_FOLDERS"
               since=""
+              if [ -n "$pr" ]; then
+                if ! [[ "$pr" =~ ^[0-9]+$ ]]; then
+                  echo "::error::\"$pr\" is not a pull request number" >&2
+                  exit 1
+                fi
+                since="origin/$(gh api "repos/$GH_REPO/pulls/$pr" --jq .base.ref)"
+              fi
               ;;
           esac
           folders=$(echo "$folders" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
@@ -119,7 +112,7 @@ jobs:
           [ -n "$folders" ] && since=""
           for folder in $folders; do
             if ! [[ "$folder" =~ ^[a-z0-9][a-z0-9/._-]*$ ]] || [[ "$folder" == *..* ]]; then
-              echo "::error::\"$folder\" is not a folder of e2e/ui" >&2
+              echo "::error::\"$folder\" is not a folder of tests/e2e" >&2
               exit 1
             fi
           done
@@ -143,13 +136,6 @@ jobs:
           done
           echo "erp=$IMAGES/erp:$SHA" >> "$GITHUB_OUTPUT"
           echo "mes=$IMAGES/mes:$SHA" >> "$GITHUB_OUTPUT"
-
-      - name: React to the comment
-        if: github.event_name == 'issue_comment'
-        run: |
-          gh api --method POST \
-            "repos/$GH_REPO/issues/comments/${{ github.event.comment.id }}/reactions" \
-            -f content=rocket > /dev/null
 
       - name: Say the run started
         env:
@@ -300,10 +286,22 @@ jobs:
       - name: Pull the apps' images
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # ghcr.io can drop a connection (EOF) at the login, the manifest or a
+        # layer, for one machine while the next pulls the same image: three
+        # tries each, and a pull keeps the layers it has.
         run: |
-          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
-          docker pull --quiet "$CARBON_TEST_MES_IMAGE"
+          retry() {
+            for try in 1 2 3; do
+              "$@" && return 0
+              echo "::warning::try $try of 3 failed: $*"
+              sleep $((try * 10))
+            done
+            return 1
+          }
+          login() { echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin; }
+          retry login
+          retry docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
+          retry docker pull --quiet "$CARBON_TEST_MES_IMAGE"
           docker logout ghcr.io
 
       # The pull request's code: the token is not left in .git/config for it.
@@ -315,52 +313,56 @@ jobs:
           # file contents but the commit's.
           fetch-depth: 0
           filter: blob:none
+      # The migrated database's snapshot image, as main's runs saved it for these
+      # migrations: loading it takes seconds, building it about a minute. Only
+      # main saves it (database-tests.yml), so a pull request's code never
+      # writes an image another run loads.
+      - name: Restore the database snapshot
+        id: snapshot
+        # While the tools and the workspace install; waited for before the load.
+        background: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/crbn-test-db.tar.zst
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
       - parallel:
           - uses: pnpm/action-setup@v6
           - uses: actions/setup-node@v7
             with:
               node-version-file: .nvmrc
               package-manager-cache: false
+      # While the workspace installs: the runner image of the Playwright the
+      # lockfile pins. crbn test pulls it itself when this has not finished.
+      - name: Pull the runner image
+        background: true
+        continue-on-error: true
+        run: |
+          version=$(grep -o -m1 -E 'playwright-core@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml | cut -d@ -f2)
+          docker pull --quiet "mcr.microsoft.com/playwright:v$version-noble"
       - run: pnpm install --frozen-lockfile
 
-      # crbn makes every key of the stack but the session's, which it and the
-      # built apps read from .env. The tests cover the enterprise edition's
-      # features (approvals, rules, accounting), which a local stack runs
-      # without a licence.
-      - name: Write the stack's settings
-        run: |
-          {
-            echo "SESSION_SECRET=$(openssl rand -hex 32)"
-            echo "CARBON_EDITION=enterprise"
-          } > .env
+      - name: Wait for the database snapshot
+        wait: snapshot
+      - name: Load the database snapshot
+        if: steps.snapshot.outputs.cache-hit == 'true'
+        run: zstd -dc "$RUNNER_TEMP/crbn-test-db.tar.zst" | docker load -q
 
-      # Neither waits for the other.
-      - parallel:
-          # Every service the apps use, migrated, with the demo company and
-          # the test user seeded, then analyzed (a new database has no
-          # statistics, and a query planned without them can time out).
-          # No dev server: the tests start the apps'
-          # images. The committed database types are not written again (the
-          # database tests check they match the migrations).
-          - name: Start the stack
-            run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
-          - name: Install the browser
-            working-directory: e2e/ui
-            run: pnpm exec e2e-web install chromium --with-deps
-
-      # `e2e run` itself, not the `ui` script, which builds the checkout first.
-      # A failed test fails the step; the summary is written either way.
+      # crbn test brings its own stack (Postgres from a snapshot of the migrated
+      # database, and the services the apps use), serves the images pulled
+      # above against it, and runs the tests in Playwright's runner image, so
+      # nothing installs a browser. The setup onboards a new company. No retry:
+      # a test that fails once has failed. A shard of a small selection can
+      # have no test.
       - name: Run the tests
         id: run
-        # No retry: a test that fails once has failed, and a second try of one
-        # that cannot pass doubles its time.
-        # A shard of a small selection can have no test.
         env:
           # Where the result's table links a failed line.
-          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
-          E2E_TELEMETRY_DISABLED: "1"
-        working-directory: e2e/ui
-        run: pnpm exec e2e run $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
+        run: >-
+          packages/dev/bin/crbn test --e2e
+          --erp-image "$CARBON_TEST_ERP_IMAGE"
+          --mes-image "$CARBON_TEST_MES_IMAGE"
+          -- $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
       - name: Keep the summary and the traces
         if: ${{ !cancelled() }}
@@ -368,10 +370,10 @@ jobs:
         with:
           name: browser-tests-${{ matrix.shard }}
           path: |
-            e2e/ui/.e2e/summary.md
-            e2e/ui/.e2e/report.json
-            e2e/ui/.e2e/results
-            e2e/ui/.e2e/app.log
+            tests/e2e/.e2e/summary.md
+            tests/e2e/.e2e/report.json
+            tests/e2e/.e2e/results
+            tests/e2e/.e2e/app.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -380,7 +382,7 @@ jobs:
   result:
     name: Result
     needs: [start, test]
-    # A run that started no tests (a comment that is not /e2e) has no result.
+    # A run whose start failed has no result.
     if: ${{ !cancelled() && needs.start.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -405,7 +407,7 @@ jobs:
       # Node runs the TypeScript as it is: nothing is installed.
       - name: Make the table
         env:
-          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
         run: |
           mkdir report
           node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md

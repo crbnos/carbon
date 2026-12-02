@@ -24,7 +24,7 @@ cd e2e && pnpm exec vitest list database/users
 cd e2e && pnpm exec vitest list database/platform/oauth-consent database/platform/posting-caller
 ```
 
-- The company and per-key API limits: `e2e/database/sql/api-key-rate-limit.test.sql`.
+- The company and per-key API limits: `tests/integration/sql/api-key-rate-limit.test.sql`.
 
 ## Rules no test proves yet
 

@@ -33,7 +33,7 @@ export default defineConfig({
     "!docs/**/*.mjs",
     "!docs/**/*.ts",
     "!docs/**/*.tsx",
-    "!e2e/**/*.ts",
+    "!tests/**/*.ts",
     "!ci/checks/src/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
@@ -144,7 +144,7 @@ export default defineConfig({
     // (apps/erp/tsconfig.json). The app imports a package by its exports.
     "no-restricted-imports": [
       "error",
-      { patterns: ["@packages/**", "@mes/**", "@e2e/**"] }
+      { patterns: ["@packages/**", "@mes/**", "@tests/**"] }
     ],
     // Use @carbon/logger (getLogger), never console.*: a console.error with an
     // Error prints a multi-line stack, and the log collector stores each line
@@ -210,7 +210,7 @@ export default defineConfig({
       rules: { "no-console": "off" }
     },
     {
-      files: ["e2e/**"],
+      files: ["tests/**"],
       rules: {
         "no-console": "off",
         "no-restricted-imports": [
@@ -219,7 +219,7 @@ export default defineConfig({
             patterns: [
               {
                 regex: "^(\\.\\./)+helpers/",
-                message: "Import a helper as @e2e/helpers/…"
+                message: "Import a helper as @tests/helpers/…"
               }
             ]
           }

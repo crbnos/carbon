@@ -15,8 +15,8 @@ cd apps/mes && pnpm exec vitest list app/utils/inspectionOutcome.test.ts
 cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 ```
 
-- The hold guard in SQL: `e2e/database/sql/inspection-hold.test.sql` (its header says how to run it).
-- PMI plans: `e2e/database/sql/pmi-inspection-plans.test.sql`, `packages/viewer/src/pmi.test.ts`, `packages/jobs/src/inngest/functions/tasks/pmi-inspection-plan.test.ts`.
+- The hold guard in SQL: `tests/integration/sql/inspection-hold.test.sql` (its header says how to run it).
+- PMI plans: `tests/integration/sql/pmi-inspection-plans.test.sql`, `packages/viewer/src/pmi.test.ts`, `packages/jobs/src/inngest/functions/tasks/pmi-inspection-plan.test.ts`.
 - There are no browser tests for inspections.
 
 ## Rules no test proves yet

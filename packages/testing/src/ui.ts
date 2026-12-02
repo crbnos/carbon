@@ -336,6 +336,9 @@ export function createUi(
         .or(scope.getByRole("tab", read))
         .or(scope.getByRole("radio", read))
         .or(scope.getByRole("checkbox", read))
+        // A field that opens a list, and an item of a tree list (the people pickers).
+        .or(scope.getByRole("combobox", read))
+        .or(scope.getByRole("treeitem", read))
         // Two that read the same are the same to a reader, such as an empty
         // list's "Add Line Item" and the one below every list.
         .first();
@@ -362,7 +365,7 @@ export function createUi(
       await idle();
       if (isDate(String(value)))
         return fillDate(scope.getByRole("group", label), String(value), label);
-      const box = scope.getByRole("textbox", label);
+      const box = scope.getByRole("textbox", labelled(label));
       await box.fill(String(value));
       await box.press("Tab");
       // One that saves as it is left is busy until the answer lands.
@@ -370,7 +373,7 @@ export function createUi(
     },
     async choose(label, value) {
       await idle();
-      const trigger = scope.getByRole("combobox", label);
+      const trigger = scope.getByRole("combobox", labelled(label));
       await pick(page, trigger, value, label);
       // A list that takes several stays open.
       if ((await trigger.getAttribute("aria-expanded")) === "true") {
@@ -598,6 +601,16 @@ async function pick(
   const popover = page.locator(`[id="${popoverId}"]`);
   const search = popover.getByRole("combobox");
   const options = popover.getByRole("option");
+  // Some lists show nothing until searched (the people pickers): a person
+  // types the name they are after first.
+  await expect
+    .poll(async () => (await options.count()) + (await search.count()), {
+      message: `${label} lists nothing`
+    })
+    .toBeGreaterThan(0);
+  if (value !== any && (await search.count()) > 0) {
+    await search.fill(String(value));
+  }
   await expect
     .poll(() => options.count(), { message: `${label} lists nothing` })
     .toBeGreaterThan(0);
@@ -733,6 +746,12 @@ const withShortcut = (text: string) =>
   new RegExp(`^${escaped(text)}( [A-Z⌘⌃⇧⌥]+(\\+\\S+)*)?$`);
 
 /** Matches a name that is `text`, or `text` followed by a space or colon and more. */
+/** Matches a field's name: its label, with the "Optional" a field that may be
+ *  left empty shows after it. */
+function labelled(label: string) {
+  return new RegExp(`^${escaped(label)}( Optional)?$`);
+}
+
 function startsWith(text: string) {
   return new RegExp(`^${escaped(text)}(${/\w$/.test(text) ? "[\\s:]|$" : ""})`);
 }

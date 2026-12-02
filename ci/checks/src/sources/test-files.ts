@@ -14,7 +14,7 @@ const TEST_PATHSPECS = [
   "packages",
   "scripts",
   "docs/content",
-  "e2e"
+  "tests"
 ].flatMap((dir) => [
   `:(glob)${dir}/**/*.test.ts`,
   `:(glob)${dir}/**/*.test.tsx`

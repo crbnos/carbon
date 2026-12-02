@@ -8,7 +8,7 @@ The Redis client and what is built on it: rate limiting, account lockout, leases
 cd packages/kv && pnpm exec vitest list
 ```
 
-No test in `e2e/database/` covers this package. Tests there use `redis` to clear what an operation cached.
+No test in `tests/integration/` covers this package. Tests there use `redis` to clear what an operation cached.
 
 ## Rules no test proves yet
 
