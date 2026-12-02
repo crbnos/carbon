@@ -351,7 +351,7 @@ jobs:
             --filter=blob:none --unshallow origin "+refs/heads/$base:refs/remotes/origin/$base"
       # The migrated database's snapshot image, as main's runs saved it for these
       # migrations: loading it takes seconds, building it about a minute. Only
-      # main saves it (database-tests.yml), so a pull request's code never
+      # main saves it (integration-tests.yml), so a pull request's code never
       # writes an image another run loads.
       - name: Restore the database snapshot
         id: snapshot

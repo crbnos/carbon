@@ -1,6 +1,6 @@
-name: "E2E: database"
+name: "Integration tests"
 
-# The database tests (tests/integration) need a local database, so Checks' Test
+# The integration tests (tests/integration) need a local database, so Checks' Test
 # job, which has none, never runs them. This boots a
 # migrated database and PostgREST and runs them, and fails if they cannot run.
 #
@@ -42,7 +42,7 @@ on:
       - "scripts/generate-swagger-docs.ts"
       - "scripts/lib/generate-db-types.ts"
       - "scripts/lib/swagger-schema.ts"
-      - ".github/workflows/database-tests.yml"
+      - ".github/workflows/integration-tests.yml"
       - "!**/*.md"
   workflow_dispatch:
   # Nothing runs on a push to main, and a pull request runs only what its
@@ -59,8 +59,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  database-tests:
-    name: Database tests
+  integration-tests:
+    name: Integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -80,7 +80,7 @@ jobs:
           fetch-depth: 2
       # The migrated database's snapshot image, as main's runs saved it for these
       # migrations: loading it takes seconds, building it about a minute. Only
-      # main saves it (database-tests.yml), so a pull request's code never
+      # main saves it (integration-tests.yml), so a pull request's code never
       # writes an image another run loads.
       - name: Restore the database snapshot
         id: snapshot
@@ -111,7 +111,7 @@ jobs:
           if [ -z "$CHANGED" ] || ! git diff --quiet HEAD^1 -- \
             packages/database/supabase/migrations packages/dev pnpm-lock.yaml \
             $GENERATED scripts/generate-db-types.ts scripts/generate-swagger-docs.ts \
-            scripts/lib .github/workflows/database-tests.yml
+            scripts/lib .github/workflows/integration-tests.yml
           then echo "CHECK_GENERATED=1" >> "$GITHUB_ENV"; fi
 
       # A change that affects no test file does not build the database. The list

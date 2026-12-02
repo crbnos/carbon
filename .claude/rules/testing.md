@@ -122,5 +122,5 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 
 ## See also
 
-- `.github/workflows/database-tests.yml` and `packages/dev/src/commands/test.ts` (how CI and `crbn test` run the suites)
+- `.github/workflows/integration-tests.yml` and `packages/dev/src/commands/test.ts` (how CI and `crbn test` run the suites)
 - `.claude/skills/test-driven-development/SKILL.md`, `tests/e2e/README.md`

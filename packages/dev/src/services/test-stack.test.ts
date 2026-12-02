@@ -94,7 +94,11 @@ describe("CI's cache of the snapshot image", () => {
 
   it("is keyed by what snapshotKey hashes, in every workflow that restores or saves it", () => {
     expect(new Set(keys.map(({ file }) => file))).toEqual(
-      new Set(["browser-tests.yml", "database-tests.yml", "test-snapshot.yml"])
+      new Set([
+        "browser-tests.yml",
+        "integration-tests.yml",
+        "test-snapshot.yml"
+      ])
     );
     for (const { file, paths } of keys) {
       const listed = [...(paths ?? "").matchAll(/'([^']+)'/g)].map(

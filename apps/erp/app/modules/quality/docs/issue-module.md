@@ -5,7 +5,7 @@ Issues, the screens' name for NCRs: their items and dispositions, action and app
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/quality
 # Units an open issue holds, and what closing one releases
 cd e2e && pnpm exec vitest list database/production/job-wip-disposition.test.ts \

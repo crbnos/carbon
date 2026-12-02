@@ -7,7 +7,7 @@ The contract of a workflow definition: its schema, the reader of a stored versio
 ```bash
 # Unit tests beside the code
 cd packages/ee && pnpm exec vitest list src/workflows
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/workflows
 ```
 

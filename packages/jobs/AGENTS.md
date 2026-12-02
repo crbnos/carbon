@@ -7,7 +7,7 @@ Server-only Inngest functions: the event queue drain, integration syncs, notific
 ```bash
 # Unit tests beside the code
 cd packages/jobs && pnpm exec vitest list
-# Database tests of this package's functions: run on every pull request
+# Integration tests of this package's functions: run on every pull request
 cd e2e && pnpm exec vitest list database/integrations database/workflows
 ```
 

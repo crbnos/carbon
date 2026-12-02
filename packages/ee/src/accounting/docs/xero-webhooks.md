@@ -5,7 +5,7 @@ The inbound Xero webhook: how a delivery is verified, which company it belongs t
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request (the Xero block of the file)
+# Integration tests: run on every pull request (the Xero block of the file)
 cd e2e && pnpm exec vitest list database/integrations/webhooks
 # Unit test beside the route
 cd apps/erp && pnpm exec vitest list app/routes/api+/webhook.xero

@@ -5,7 +5,7 @@ The operator's screens for one job operation (operation, assembly and inspection
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/mes
 # Unit tests beside the MES code
 cd apps/mes && pnpm exec vitest list

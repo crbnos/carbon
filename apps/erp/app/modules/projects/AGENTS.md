@@ -5,7 +5,7 @@ Engineering and contract projects: a tree of typed elements, the charge numbers 
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/projects
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/projects

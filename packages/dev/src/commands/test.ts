@@ -7,6 +7,7 @@
 // checkout's env files reaches a suite.
 
 import {
+  appendFileSync,
   createWriteStream,
   mkdirSync,
   readdirSync,
@@ -153,6 +154,38 @@ export async function test(options: TestOptions): Promise<void> {
   }
 }
 
+/** The SQL tests' part of a run's summary page: the counts, and each file
+ *  that failed with the end of what psql printed. */
+export function sqlSummary(
+  total: number,
+  failed: readonly { file: string; output: string }[]
+): string {
+  const counts = [
+    failed.length > 0 && `${failed.length} failed`,
+    `${total - failed.length} passed`
+  ].filter(Boolean);
+  const lines = [
+    "",
+    `## SQL tests ${failed.length > 0 ? "🔴" : "🟢"}`,
+    "",
+    "```text",
+    ` Test Files  ${counts.join(" | ")} (${total})`,
+    "```"
+  ];
+  for (const { file, output } of failed) {
+    const tail = output.trim().split("\n").slice(-15).join("\n");
+    lines.push(
+      "",
+      `**× tests/integration/sql/${file}**`,
+      "",
+      "```text",
+      tail.replaceAll("```", "'''"),
+      "```"
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
 /** What a suite's process takes of this one's environment: the shell's and
  *  Docker's, never a stack's. */
 const PASSED_ON = [
@@ -161,7 +194,14 @@ const PASSED_ON = [
   "TERM",
   "CI",
   "DOCKER_HOST",
-  "DOCKER_CONTEXT"
+  "DOCKER_CONTEXT",
+  // What Vitest's own GitHub reporter reads: with them a run in Actions
+  // marks each failure at its line and writes the run's summary page.
+  "GITHUB_ACTIONS",
+  "GITHUB_STEP_SUMMARY",
+  "GITHUB_REPOSITORY",
+  "GITHUB_SHA",
+  "GITHUB_WORKSPACE"
 ];
 
 /** Runs a command with this process's output; true if it exited 0. With
@@ -228,6 +268,7 @@ async function integrationSuite(
   // They use psql's own commands, so psql runs them: the one in the
   // Postgres container, as the migrations' owner, from the checkout's root
   // (mounted at /repo), as some read repository files.
+  const sqlFailed: { file: string; output: string }[] = [];
   for (const file of files) {
     const result = await execa(
       "docker",
@@ -254,8 +295,15 @@ async function integrationSuite(
       log(`sql ${file}: passed`);
     } else {
       passed = false;
+      sqlFailed.push({ file, output: result.all ?? "" });
       clackLog.error(`sql ${file}: ${result.all ?? ""}`);
     }
+  }
+  // Vitest writes its own tests to the run's summary page in Actions; the
+  // SQL tests are not Vitest's, so they are added under it.
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) {
+    appendFileSync(summary, sqlSummary(files.length, sqlFailed));
   }
   return passed;
 }
