@@ -384,7 +384,7 @@ export async function up(opts: UpOpts = {}) {
   }
   if (!runsProcesses) {
     // The stack outlives crbn: so does the stripe listener.
-    stripe?.unref();
+    stripe?.nodeChildProcess.unref();
     outro("services up (run `crbn down` to stop)");
     return;
   }
@@ -701,7 +701,7 @@ async function setupPortless(
 // A root proxy writes /etc/hosts itself when routes.json changes (fs.watch),
 // a moment after the aliases land. Otherwise, or when it falls behind, sudo.
 async function ensureHostsFile() {
-  if (proxyRunsAsRoot()) {
+  if (await proxyRunsAsRoot()) {
     const synced = await waitUntil(async () => hostsFileInSync(), {
       timeoutMs: 3_000,
       intervalMs: 300
