@@ -152,10 +152,15 @@ jobs:
       # Every service the apps use, migrated, with the demo company and the
       # test user seeded. No dev server: the tests build and start the apps.
       # crbn makes every key of the stack but the session's, which it and the
-      # built apps read from .env.
+      # built apps read from .env. The tests cover the enterprise edition's
+      # features (approvals, rules, accounting), which a local stack runs
+      # without a licence.
       - name: Start the stack
         run: |
-          echo "SESSION_SECRET=$(openssl rand -hex 32)" > .env
+          {
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CARBON_EDITION=enterprise"
+          } > .env
           packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate
 
       - name: Install the browser
