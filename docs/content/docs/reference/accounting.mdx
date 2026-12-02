@@ -43,6 +43,11 @@ Each <Term id="posting">posting</Term> creates a **<Term>journal</Term>** whose 
 
 A journal entry you make on the **Journal Entries** list has the source type Manual. The same list imports journals from another accounting system from a CSV, as manual journal entries: see [Journal entries](/docs/reference/import-export#journal-entries).
 
+A posted journal cannot be edited. To change one, reverse it and enter the correct amounts:
+
+- **Reverse Entry** (the journal's menu) posts a new journal with every amount negated, on the **Reversal Date** you choose, and marks the original Reversed. The date defaults to today. It cannot be before the original's posting date, after the end of the current month, or in a closed period. Each reversing line keeps its original's dimensions, so reports by dimension net the pair to zero. A journal posted by a depreciation, revenue recognition or lease run is reversed through its run.
+- **Copy Entry** (the journal's menu) makes a new Draft dated today with the journal's description, lines and dimensions. Lines with no amount are left out. Change the copy and post it. Copy Entry works on a journal of any status and does not change the original.
+
 ## Accounts come from one place
 
 Carbon resolves posting accounts from one set of company defaults. It does not use per-group posting groups. These defaults recur across accounting flows:

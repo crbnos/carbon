@@ -5192,9 +5192,6 @@ msgstr "Bu öğeyi fiyat listesinden kaldırmak istediğinizden emin misiniz? Bu
 msgid "Are you sure you want to remove this line?"
 msgstr "Bu satırı kaldırmak istediğinizden emin misiniz?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Bu yevmiye kaydını tersine çevirmek istediğinizden emin misiniz? Bu, olumsuzlanmış tutarlarla yeni bir muhasebeleştirilmiş kayıt oluşturacak ve bu kaydı Ters kayıt yapıldı olarak işaretleyecektir."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Bu kullanıcı için davetlemeyi iptal etmek istediğinizden emin misiniz?"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "BOM'dan Hesapla"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Hesaplanan <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Hesaplanan bitmiş ürün son kullanma tarihi"
@@ -8594,6 +8591,9 @@ msgstr "Belge adını kopyala"
 
 msgid "Copy document unique identifier"
 msgstr "Belge benzersiz tanımlayıcısını kopyala"
+
+msgid "Copy Entry"
+msgstr "Kaydı kopyala"
 
 msgid "Copy from"
 msgstr "Şuradan kopyala"
@@ -23834,6 +23834,9 @@ msgstr "Muhasebeleştirme Tarihi"
 msgid "Posting refunds the advances held for this document."
 msgstr "Muhasebeleştirme, bu belge için tutulan avansları iade eder."
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Seçtiğiniz tarihte, tüm tutarların işareti ters çevrilmiş yeni bir kaydı muhasebeleştirir ve bu kaydı Ters kayıt yapıldı olarak işaretler. Tarih, bu kaydın muhasebeleştirme tarihinden önce olamaz ve kapalı bir dönemde yer alamaz."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Faturayı muhasebeleştirir ve bağlı Stripe hesabınız üzerinden bir ödeme linki ile gönderir. Bağlı Stripe müşterisi olmayan bir müşteri için fatura muhasebeleştirilir ve gönderilmedi olarak işaretlenir."
 
@@ -26918,11 +26921,16 @@ msgstr "Hasılat Başlangıcı"
 msgid "Revenue Type"
 msgstr "Hasılat Türü"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Ters kayıt tarihi"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Ters kayıt yap: {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "{journalEntryId} için ters kayıt"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Tüm stok düzeltmelerini ters kayıt yap"
@@ -35033,7 +35041,7 @@ msgstr "Ürün Ağacını Kullan"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0} için hesaplanan maliyeti kullan"
 
 msgid "Use the record's value"
 msgstr "Kaydın değerini kullan"

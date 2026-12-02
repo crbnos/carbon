@@ -75,6 +75,7 @@ import type {
   KyselyDatabase,
   KyselyTx
 } from "@carbon/database/client";
+import { withTransaction } from "@carbon/database/client";
 import {
   addMovement,
   applyContractMovement,
@@ -133,7 +134,12 @@ import {
   isBalanced,
   round
 } from "@carbon/database/precision";
-import { inOrder, rpcValue, updateRowsById } from "@carbon/database/rows";
+import {
+  inOrder,
+  newIds,
+  rpcValue,
+  updateRowsById
+} from "@carbon/database/rows";
 import {
   buildDeferredTaxJournals,
   buildDepreciationJournals,
@@ -332,20 +338,20 @@ import {
   RUN_JOURNAL_SOURCES
 } from "./accounting.models";
 import {
-  type ActivationCutoverDates,
   acquisitionLines,
+  type ActivationCutoverDates,
   activationCutoverDates,
   buildDepreciationLines,
   closeTaskChangeRefusal,
-  type DepreciationLine,
   decideLineTax,
   depreciationFloor,
+  type DepreciationLine,
   depreciationRunLinesMatch,
   diffJournalLines,
   fiscalYearPeriodDates,
   type GeneralLedgerCounterparty,
-  type GeneralLedgerDocument,
   generalLedgerCounterparty,
+  type GeneralLedgerDocument,
   hasAccountingCutover,
   hidesSupersededJournals,
   isFutureRunPeriod,
@@ -355,6 +361,7 @@ import {
   periodDeletionRefusal,
   periodPostingRefusal,
   purchaseOrderLineIdOf,
+  reversalDateRefusal,
   runPostingTargets,
   taxCodeRetireRefusal,
   toTaxCodeInput,
@@ -7991,15 +7998,7 @@ export async function saveJournalEntryWithLines(
     return { data: null, error: storedDimensions.error };
   }
 
-  const dimensionsByLine = new Map<
-    string,
-    { dimensionId: string; valueId: string }[]
-  >();
-  for (const d of storedDimensions?.data ?? []) {
-    const list = dimensionsByLine.get(d.journalLineId) ?? [];
-    list.push({ dimensionId: d.dimensionId, valueId: d.valueId });
-    dimensionsByLine.set(d.journalLineId, list);
-  }
+  const dimensionsByLine = groupDimensionsByLine(storedDimensions?.data ?? []);
 
   const { changes, deleteIds } = diffJournalLines(
     storedLines.data.map((l) => ({
@@ -8122,21 +8121,49 @@ export async function postJournalEntry(
     .single();
 }
 
+/**
+ * Reverse a Posted journal: a new Posted Manual entry with every line negated
+ * (document keys and dimensions kept), and the original marked Reversed.
+ *
+ * The checks and the period come first, as a manual posting resolves them
+ * (an "accounting" source: a Closed period refuses, a Locked one accepts).
+ * The reversal is then written by `reverseRunJournals` in one transaction
+ * under a lock on the original, so a failure leaves nothing half done and two
+ * reversals of one entry cannot both pass. Its writes bypass RLS and are
+ * scoped by `companyId`, which the caller takes from its context; the
+ * permission is the operation's.
+ */
 export async function reverseJournalEntry(
   client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   id: string,
   data: {
     journalEntryId?: string;
+    /** The reversal's posting date (YYYY-MM-DD). Left out, company today. */
+    postingDate?: string;
     companyId: string;
     userId: string;
   }
-) {
-  const cutover = await requireAccountingCutover(client, data.companyId);
+): Promise<
+  | { data: { id: string }; error: null }
+  | { data: null; error: { message: string } }
+> {
+  const { companyId, userId } = data;
+  const cutover = await requireAccountingCutover(client, companyId);
   if (cutover.error) return { data: null, error: cutover.error };
 
-  // 1. Fetch original
-  const original = await getJournalEntry(client, id);
-  if (original.error) return original;
+  // 1. The original's header, through RLS. The transaction reads it again
+  // under a lock.
+  const original = await client
+    .from("journal")
+    .select("journalEntryId, status, sourceType, postingDate")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (original.error) return { data: null, error: original.error };
+  if (!original.data) {
+    return { data: null, error: { message: "Journal entry not found" } };
+  }
   if (original.data.status !== "Posted") {
     return {
       data: null,
@@ -8156,99 +8183,159 @@ export async function reverseJournalEntry(
     };
   }
 
-  // 2. Generate sequence if not provided
-  let journalEntryId: string;
-  if (data.journalEntryId) {
-    journalEntryId = data.journalEntryId;
-  } else {
-    const seq = await client.rpc("get_next_sequence", {
-      sequence_name: "journalEntry",
-      company_id: data.companyId
-    });
-    if (seq.error || !seq.data) {
-      return {
-        data: null,
-        error: seq.error ?? {
-          message: "Failed to generate journalEntry sequence"
-        }
-      };
-    }
-    journalEntryId = seq.data;
-  }
+  // 2. The reversal's date: the date given, else today.
+  const today = datetime.today(await getCompanyTimeZone(client, companyId));
+  const postingDate = data.postingDate ?? today.toString();
+  const dateRefusal = reversalDateRefusal(postingDate, {
+    originalDate: original.data.postingDate,
+    today: today.toString()
+  });
+  if (dateRefusal) return { data: null, error: { message: dateRefusal } };
 
-  // 2b. The reversing entry is dated today and posts as an "accounting" source,
-  // so it lands in the current period (never the original's, which may be
-  // Closed). A Closed current period rejects; a Locked one still accepts.
-  const postingDate = datetime
-    .today(await getCompanyTimeZone(client, data.companyId))
-    .toString();
   const period = await getOrCreateAccountingPeriod(
     client,
-    data.companyId,
+    companyId,
     postingDate,
     "accounting"
   );
-  if (period.error) {
-    return { data: null, error: period.error };
+  if (period.error || !period.data) {
+    return {
+      data: null,
+      error: period.error ?? {
+        message: `No accounting period for ${postingDate}`
+      }
+    };
   }
 
-  // 3. Create reversing entry as Posted
-  const reversed = await client
-    .from("journal")
-    .insert({
-      journalEntryId,
-      companyId: data.companyId,
-      description: `Reversal of ${original.data.journalEntryId}`,
-      postingDate,
-      accountingPeriodId: period.data,
-      sourceType: "Manual" as const,
-      reversalOfId: id,
-      status: "Posted" as const,
-      postedAt: new Date().toISOString(),
-      postedBy: data.userId,
-      createdBy: data.userId
-    })
-    .select("id")
-    .single();
+  const originalDate = original.data.postingDate;
+  const accountingPeriodId = period.data;
 
-  if (reversed.error) return reversed;
-
-  // 3. Copy lines with negated amounts
-  const lines = (original.data.journalLine ?? []).map((line) => ({
-    journalId: reversed.data.id,
-    accountId: line.accountId,
-    companyId: line.companyId,
-    description: line.description,
-    amount: -Number(line.amount),
-    // The original stays in its document's balance as Reversed; the reversal
-    // nets it only if it names the same document (a job's WIP, for one).
-    documentType: line.documentType,
-    documentId: line.documentId,
-    documentLineReference: line.documentLineReference,
-    journalLineReference: crypto.randomUUID()
-  }));
-
-  if (lines.length > 0) {
-    const linesResult = await client.from("journalLine").insert(lines);
-    if (linesResult.error) return linesResult;
-  }
-
-  // 4. Mark original as Reversed and store back-reference
-  const updateResult = await requireAffected(
-    client
-      .from("journal")
-      .update({
-        status: "Reversed" as const,
-        reversedById: reversed.data.id,
-        updatedBy: data.userId
+  // 3. Every write in one transaction.
+  try {
+    const [reversalId] = await withTransaction(db, (trx) =>
+      reverseRunJournals(trx, {
+        journalIds: [id],
+        periods: new Map([[originalDate, { accountingPeriodId, postingDate }]]),
+        companyId,
+        userId,
+        manual: { journalEntryId: data.journalEntryId }
       })
-      .eq("id", id)
-      .select("id")
+    );
+    return { data: { id: reversalId! }, error: null };
+  } catch (err) {
+    if (err instanceof RunReversalError) {
+      return { data: null, error: { message: err.message } };
+    }
+    return { data: null, error: err as { message: string } };
+  }
+}
+
+/**
+ * Deletes a Draft journal of the company that has no lines: the Draft a failed
+ * copy made. A journal with lines, or not a Draft, is left alone.
+ */
+export async function deleteEmptyDraftJournal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  journalId: string
+) {
+  await db
+    .deleteFrom("journal")
+    .where("id", "=", journalId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Draft")
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("journalLine")
+            .select("id")
+            .whereRef("journalLine.journalId", "=", "journal.id")
+        )
+      )
+    )
+    .execute();
+}
+
+/**
+ * The dimensions of each journal line, by line id, from the
+ * `journalLineDimension` rows read for those lines.
+ */
+export function groupDimensionsByLine(
+  rows: Array<{ journalLineId: string; dimensionId: string; valueId: string }>
+) {
+  const byLine = new Map<string, { dimensionId: string; valueId: string }[]>();
+  for (const row of rows) {
+    const list = byLine.get(row.journalLineId) ?? [];
+    list.push({ dimensionId: row.dimensionId, valueId: row.valueId });
+    byLine.set(row.journalLineId, list);
+  }
+  return byLine;
+}
+
+/**
+ * The lines a copy of a journal entry starts with: each line's account,
+ * description, debit or credit, and dimensions. Document keys are not copied,
+ * so the copy belongs to no document's chain. A line with no account or no
+ * amount is left out: a manual entry cannot save either. Any status can be
+ * copied.
+ */
+export async function getJournalEntryCopy(
+  client: SupabaseClient<Database>,
+  id: string,
+  companyId: string
+) {
+  const original = await client
+    .from("journal")
+    .select(
+      "journalEntryId, description, journalLine(id, accountId, description, amount, account!journalLine_accountId_fkey(class))"
+    )
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .order("createdAt", { referencedTable: "journalLine" })
+    .order("id", { referencedTable: "journalLine" })
+    .maybeSingle();
+  if (original.error) return { data: null, error: original.error };
+  if (!original.data) {
+    return { data: null, error: { message: "Journal entry not found" } };
+  }
+
+  const originalLines = (original.data.journalLine ?? []).filter(
+    (line) => line.accountId && Number(line.amount) !== 0
   );
+  // Paged: a large journal's dimension rows pass PostgREST's row limit.
+  const dimensions = await fetchAllByIds(
+    originalLines.map((line) => line.id),
+    (batch) =>
+      client
+        .from("journalLineDimension")
+        .select("journalLineId, dimensionId, valueId")
+        .in("journalLineId", batch)
+        .eq("companyId", companyId)
+  );
+  if (dimensions.error) return { data: null, error: dimensions.error };
+  const dimensionsByLine = groupDimensionsByLine(dimensions.data);
 
-  if (updateResult.error) return updateResult;
-
-  return reversed;
+  return {
+    data: {
+      journalEntryId: original.data.journalEntryId,
+      description: original.data.description ?? undefined,
+      lines: originalLines.map((line) => {
+        const amount = Number(line.amount);
+        // The journal page shows a line the same way ($journalEntryId.details),
+        // so the copy holds what the user saw.
+        const accountClass = line.account?.class ?? "Asset";
+        return {
+          accountId: line.accountId!,
+          description: line.description ?? undefined,
+          debit: toDisplayDebit(amount, accountClass),
+          credit: toDisplayCredit(amount, accountClass),
+          dimensions: dimensionsByLine.get(line.id) ?? []
+        };
+      })
+    },
+    error: null
+  };
 }
 
 // -- Asset Classes --
@@ -12600,11 +12687,14 @@ export async function resolveReversalPeriods(
 }
 
 /**
- * Reverses posted journals the way `reverseJournalEntry` does — a Posted
- * entry with every line negated, the original marked Reversed — but keeps
- * each line's document and dimensions, and dates each reversal by `periods`
- * (keyed by the original's posting date). Shared by Reverse Run for revenue
- * recognition and depreciation, inside the caller's transaction.
+ * Reverses posted journals: a Posted entry per journal with every line negated
+ * (document keys and dimensions kept), dated by `periods` (keyed by the
+ * original's posting date), and the original marked Reversed, inside the
+ * caller's transaction. Reverse Run (revenue recognition and depreciation)
+ * passes a run's journals. A manual Reverse Entry passes one journal with
+ * `manual`: its reversal is a Manual entry that also keeps each line's
+ * document line reference, and may take a given number. Returns the
+ * reversals' ids, in the order the journals were reversed.
  */
 export async function reverseRunJournals(
   trx: KyselyTx,
@@ -12613,10 +12703,11 @@ export async function reverseRunJournals(
     periods: RunPostingPeriods;
     companyId: string;
     userId: string;
+    manual?: { journalEntryId?: string };
   }
-): Promise<void> {
-  const { journalIds, periods, companyId, userId } = args;
-  if (journalIds.length === 0) return;
+): Promise<string[]> {
+  const { journalIds, periods, companyId, userId, manual } = args;
+  if (journalIds.length === 0) return [];
   const now = datetime.timestamp();
 
   const [journals, lines] = await Promise.all([
@@ -12644,17 +12735,24 @@ export async function reverseRunJournals(
         "description",
         "amount",
         "documentType",
-        "documentId"
+        "documentId",
+        "documentLineReference"
       ])
       .where("journalId", "in", journalIds)
       .where("companyId", "=", companyId)
+      .orderBy("createdAt")
       .orderBy("id")
       .execute()
   ]);
+  if (manual && journals.length === 0) {
+    throw new RunReversalError("Journal entry not found");
+  }
   const notPosted = journals.find((journal) => journal.status !== "Posted");
   if (notPosted) {
     throw new RunReversalError(
-      `Journal ${notPosted.journalEntryId} is ${notPosted.status}, so the run cannot be reversed`
+      manual
+        ? `Journal ${notPosted.journalEntryId} is ${notPosted.status}; only a posted journal entry can be reversed`
+        : `Journal ${notPosted.journalEntryId} is ${notPosted.status}, so the run cannot be reversed`
     );
   }
 
@@ -12672,17 +12770,22 @@ export async function reverseRunJournals(
           .where("companyId", "=", companyId)
           .execute();
 
-  const reversedLineId = new Map<string, string>();
+  // Every reversal line's id is known before the INSERT, so each dimension
+  // pairs with its line by id, never by the order RETURNING gives rows back.
+  const lineIds = await newIds(trx, "jl", lines.length);
+  const reversedLineId = new Map(
+    lines.map((line, index) => [line.id, lineIds[index]!])
+  );
+
+  const reversalIds: string[] = [];
   for (const journal of journals) {
     const period = periods.get(journal.postingDate);
     if (!period) {
       throw new Error(`No reversal period resolved for ${journal.postingDate}`);
     }
-    const journalEntryId = await getNextSequenceInTransaction(
-      trx,
-      "journalEntry",
-      companyId
-    );
+    const journalEntryId =
+      manual?.journalEntryId ??
+      (await getNextSequenceInTransaction(trx, "journalEntry", companyId));
     const reversal = await trx
       .insertInto("journal")
       .values({
@@ -12691,7 +12794,7 @@ export async function reverseRunJournals(
         companyId,
         description: `Reversal of ${journal.journalEntryId}`,
         postingDate: period.postingDate,
-        sourceType: journal.sourceType,
+        sourceType: manual ? "Manual" : journal.sourceType,
         reversalOfId: journal.id,
         status: "Posted",
         postedAt: now,
@@ -12700,30 +12803,30 @@ export async function reverseRunJournals(
       })
       .returning(["id"])
       .executeTakeFirstOrThrow();
+    reversalIds.push(reversal.id);
 
     const journalLines = lines.filter((line) => line.journalId === journal.id);
     if (journalLines.length > 0) {
-      // RETURNING follows the VALUES order, so each new line pairs with its
-      // original.
-      const inserted = await trx
+      await trx
         .insertInto("journalLine")
         .values(
           journalLines.map((line) => ({
+            id: reversedLineId.get(line.id)!,
             journalId: reversal.id,
             accountId: line.accountId,
             description: line.description,
             amount: -Number(line.amount),
+            // The original stays in its document's balance as Reversed; the
+            // reversal nets it only if it names the same document (a job's
+            // WIP, for one).
             documentType: line.documentType,
             documentId: line.documentId,
+            documentLineReference: manual ? line.documentLineReference : null,
             journalLineReference: crypto.randomUUID(),
             companyId
           }))
         )
-        .returning(["id"])
         .execute();
-      journalLines.forEach((line, index) => {
-        reversedLineId.set(line.id, inserted[index]!.id);
-      });
     }
 
     await trx
@@ -12747,6 +12850,7 @@ export async function reverseRunJournals(
       )
       .execute();
   }
+  return reversalIds;
 }
 
 /**

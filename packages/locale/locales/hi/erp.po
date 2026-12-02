@@ -5192,9 +5192,6 @@ msgstr "क्या आप इस आइटम को मूल्य सूच
 msgid "Are you sure you want to remove this line?"
 msgstr "क्या आप इस पंक्ति को निकालना चाहते हैं?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "क्या आप निश्चित हैं कि आप इस जर्नल प्रविष्टि को उल्टाना चाहते हैं? यह नकारात्मक राशियों के साथ एक नई पोस्ट की गई प्रविष्टि बनाएगा और इस प्रविष्टि को प्रतिवर्तित के रूप में चिह्नित करेगा।"
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "क्या आप सुनिश्चित हैं कि आप इस उपयोगकर्ता के लिए आमंत्रण को रद्द करना चाहते हैं?"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "BOM से गणना करें"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "गणना की गई <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "गणना की गई तैयार-माल की समाप्ति"
@@ -8594,6 +8591,9 @@ msgstr "दस्तावेज़ का नाम कॉपी करें"
 
 msgid "Copy document unique identifier"
 msgstr "दस्तावेज़ की अद्वितीय पहचान की प्रतिलिपि बनाएँ"
+
+msgid "Copy Entry"
+msgstr "प्रविष्टि कॉपी करें"
 
 msgid "Copy from"
 msgstr "से प्रतिलिपि बनाएँ"
@@ -23834,6 +23834,9 @@ msgstr "पोस्टिंग तारीख"
 msgid "Posting refunds the advances held for this document."
 msgstr "पोस्टिंग पर इस दस्तावेज़ के लिए रखे गए अग्रिम वापस किए जाते हैं।"
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "चुनी गई तारीख पर, हर राशि का चिह्न उलटकर एक नई प्रविष्टि पोस्ट करता है, और इस प्रविष्टि को प्रतिवर्तित चिह्नित करता है। तारीख इस प्रविष्टि की पोस्टिंग तिथि से पहले या बंद अवधि में नहीं हो सकती।"
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "चालान पोस्ट करता है और इसे आपके जुड़े हुए Stripe खाते के माध्यम से भुगतान लिंक के साथ भेजता है। एक ग्राहक के लिए बिना लिंक किए गए Stripe ग्राहक के साथ एक चालान पोस्ट किया जाता है और अनभेजा के रूप में चिह्नित किया जाता है।"
 
@@ -26918,11 +26921,16 @@ msgstr "राजस्व प्रारंभ"
 msgid "Revenue Type"
 msgstr "राजस्व प्रकार"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "प्रतिवर्तन तिथि"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "प्रतिवर्तित करें {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "{journalEntryId} प्रतिवर्तित करें"
 
 msgid "Reverse all inventory adjustments"
 msgstr "सभी इन्वेंटरी समायोजन को उलट दें"
@@ -35033,7 +35041,7 @@ msgstr "सामग्री सूची का उपयोग करें"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0} के लिए गणना की गई लागत का उपयोग करें"
 
 msgid "Use the record's value"
 msgstr "रिकॉर्ड का मान उपयोग करें"

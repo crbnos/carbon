@@ -10,8 +10,14 @@ import {
   useDisclosure
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { LuCheckCheck, LuRotateCcw, LuSave, LuTrash } from "react-icons/lu";
-import { useNavigation, useParams } from "react-router";
+import {
+  LuCheckCheck,
+  LuCopy,
+  LuRotateCcw,
+  LuSave,
+  LuTrash
+} from "react-icons/lu";
+import { useFetcher, useNavigation, useParams } from "react-router";
 import { DateTime, EmployeeAvatar } from "~/components";
 import { DocumentPageHeader } from "~/components/DocumentPage";
 import { ConfirmDelete } from "~/components/Modals";
@@ -20,6 +26,7 @@ import { RUN_JOURNAL_SOURCES } from "~/modules/accounting/accounting.models";
 import type { JournalEntry } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
 import { journalEntryFormId, useJournalEntryCanPost } from "./JournalEntryForm";
+import JournalEntryReverseForm from "./JournalEntryReverseForm";
 import JournalEntryStatus from "./JournalEntryStatus";
 
 const JournalEntryHeader = () => {
@@ -35,6 +42,7 @@ const JournalEntryHeader = () => {
   const navigation = useNavigation();
   const reverseModal = useDisclosure();
   const deleteModal = useDisclosure();
+  const copyFetcher = useFetcher();
   // The lines are edited in the form; it reports whether they balance.
   const canPost = useJournalEntryCanPost(journalEntryId);
 
@@ -47,10 +55,13 @@ const JournalEntryHeader = () => {
   const isPosted = status === "Posted";
 
   // A run's journal is reversed through its run (Reverse Run), not here.
+  // Edit, as the reverseJournalEntry operation requires.
   const canReverse =
     isPosted &&
-    permissions.has({ "accounting.journalEntries": "Create" }) &&
+    permissions.has({ "accounting.journalEntries": "Edit" }) &&
     !RUN_JOURNAL_SOURCES[journalEntry.sourceType ?? ""];
+  const canCopy = permissions.has({ "accounting.journalEntries": "Edit" });
+  const isCopying = copyFetcher.state !== "idle";
 
   return (
     <>
@@ -90,8 +101,22 @@ const JournalEntryHeader = () => {
           )
         ]}
         menuItems={
-          canReverse || isDraft ? (
+          canReverse || canCopy || isDraft ? (
             <>
+              {canCopy && (
+                <DropdownMenuItem
+                  disabled={isCopying}
+                  onClick={() =>
+                    copyFetcher.submit(null, {
+                      method: "post",
+                      action: path.to.copyJournalEntry(journalEntryId)
+                    })
+                  }
+                >
+                  <DropdownMenuIcon icon={<LuCopy />} />
+                  <Trans>Copy Entry</Trans>
+                </DropdownMenuItem>
+              )}
               {canReverse && (
                 <DropdownMenuItem destructive onClick={reverseModal.onOpen}>
                   <DropdownMenuIcon icon={<LuRotateCcw />} />
@@ -155,16 +180,14 @@ const JournalEntryHeader = () => {
         }
       />
 
-      <ConfirmDelete
-        action={path.to.reverseJournalEntry(journalEntryId)}
-        isOpen={reverseModal.isOpen}
-        name={journalEntry.journalEntryId}
-        title={t`Reverse ${journalEntry.journalEntryId}`}
-        deleteText={t`Reverse Entry`}
-        text={t`Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed.`}
-        onCancel={reverseModal.onClose}
-        onSubmit={reverseModal.onClose}
-      />
+      {reverseModal.isOpen && (
+        <JournalEntryReverseForm
+          action={path.to.reverseJournalEntry(journalEntryId)}
+          journalEntryId={journalEntry.journalEntryId}
+          postingDate={journalEntry.postingDate}
+          onClose={reverseModal.onClose}
+        />
+      )}
       <ConfirmDelete
         action={path.to.deleteJournalEntry(journalEntryId)}
         isOpen={deleteModal.isOpen}

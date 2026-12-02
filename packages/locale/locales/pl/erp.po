@@ -5192,9 +5192,6 @@ msgstr "Czy na pewno chcesz usunąć ten element z listy cen? Tej operacji nie m
 msgid "Are you sure you want to remove this line?"
 msgstr "Czy na pewno chcesz usunąć tę pozycję?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Na pewno chcesz wycofać ten zapis księgowy? Spowoduje to utworzenie nowego zaksięgowanego wpisu z ujemnymi kwotami i oznaczenie tego wpisu jako Wystornowano."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Czy na pewno chcesz cofnąć zaproszenie dla tego użytkownika?"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "Oblicz z BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Obliczono <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Obliczony termin ważności wyrobu gotowego"
@@ -8594,6 +8591,9 @@ msgstr "Skopiuj nazwę dokumentu"
 
 msgid "Copy document unique identifier"
 msgstr "Skopiuj unikalny identyfikator dokumentu"
+
+msgid "Copy Entry"
+msgstr "Kopiuj zapis"
 
 msgid "Copy from"
 msgstr "Kopiuj z"
@@ -23834,6 +23834,9 @@ msgstr "Data księgowania"
 msgid "Posting refunds the advances held for this document."
 msgstr "Zaksięgowanie zwraca zaliczki przechowywane dla tego dokumentu."
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Zaksięguje nowy zapis z odwróconym znakiem wszystkich kwot, na wybrany przez Ciebie dzień, i oznaczy ten zapis jako wystornowany. Data nie może być wcześniejsza niż data księgowania tego zapisu ani przypadać w zamkniętym okresie."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Zaksięgowuje fakturę i wysyła ją przez powiązane konto Stripe z linkiem do płatności. Faktura dla klienta bez powiązanego klienta Stripe jest zaksięgowana i oznaczona jako niewysłana."
 
@@ -26918,11 +26921,16 @@ msgstr "Początek przychodów"
 msgid "Revenue Type"
 msgstr "Typ przychodu"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Data wystornowania"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Wytwórz storno dla {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Wystornuj {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Odwróć wszystkie korekty zapasów"
@@ -35033,7 +35041,7 @@ msgstr "Użyj listy materiałowej"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Użyj obliczonego kosztu dla {0}"
 
 msgid "Use the record's value"
 msgstr "Użyj wartości z rekordu"

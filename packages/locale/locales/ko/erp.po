@@ -5192,9 +5192,6 @@ msgstr "이 품목을 가격표에서 제거하시겠습니까? 이 작업은 �
 msgid "Are you sure you want to remove this line?"
 msgstr "이 라인을 제거하시겠습니까?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "이 분개를 정말로 역분개하시겠습니까? 이는 부호가 반대인 새 전기됨 분개를 만들고 이 분개를 역분개됨으로 표시합니다."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "이 사용자의 초대를 철회하시겠습니까?"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "BOM에서 계산"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "계산됨 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "계산된 완성품 유통기한"
@@ -8594,6 +8591,9 @@ msgstr "문서 이름 복사"
 
 msgid "Copy document unique identifier"
 msgstr "문서 고유 식별자 복사"
+
+msgid "Copy Entry"
+msgstr "전표 복사"
 
 msgid "Copy from"
 msgstr "복사 원본"
@@ -23834,6 +23834,9 @@ msgstr "전기일"
 msgid "Posting refunds the advances held for this document."
 msgstr "전기하면 이 문서에 대해 보유한 선급금이 환불됩니다."
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "선택한 날짜로 모든 금액의 부호를 반대로 한 새 전표를 전기하고, 이 전표를 역분개됨으로 표시합니다. 날짜는 이 전표의 전기일보다 이전이거나 마감된 기간에 속할 수 없습니다."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "송장을 전기하고 연결된 Stripe 계정을 통해 지불 링크와 함께 전송합니다. 연결된 Stripe 고객이 없는 고객의 송장은 전기되고 미발송으로 표시됩니다."
 
@@ -26918,11 +26921,16 @@ msgstr "매출 시작"
 msgid "Revenue Type"
 msgstr "매출 유형"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "역분개일"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "역분개 {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "{journalEntryId} 역분개"
 
 msgid "Reverse all inventory adjustments"
 msgstr "모든 재고 조정 취소"
@@ -35033,7 +35041,7 @@ msgstr "자재 명세서 사용"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0}의 계산된 원가를 사용"
 
 msgid "Use the record's value"
 msgstr "레코드 값 사용"

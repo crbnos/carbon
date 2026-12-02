@@ -5192,9 +5192,6 @@ msgstr "Sind Sie sicher, dass Sie diesen Artikel aus der Preisliste entfernen m�
 msgid "Are you sure you want to remove this line?"
 msgstr "Sind Sie sicher, dass Sie diese Position entfernen möchten?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Sind Sie sicher, dass Sie diese Buchungszeile stornieren möchten? Dies erstellt einen neuen gebuchten Eintrag mit negierten Beträgen und markiert diesen Eintrag als Storniert."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Sind Sie sicher, dass Sie die Einladung für diesen Benutzer widerrufen möchten?"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "Aus BOM berechnen"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Berechnet <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Berechnete Verfallsdatum für Fertigprodukte"
@@ -8594,6 +8591,9 @@ msgstr "Dokumentnamen kopieren"
 
 msgid "Copy document unique identifier"
 msgstr "Eindeutige Dokumentkennung kopieren"
+
+msgid "Copy Entry"
+msgstr "Buchung kopieren"
 
 msgid "Copy from"
 msgstr "Kopieren von"
@@ -23834,6 +23834,9 @@ msgstr "Buchungsdatum"
 msgid "Posting refunds the advances held for this document."
 msgstr "Durch die Buchung werden die für dieses Dokument gehaltenen Anzahlungen erstattet."
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Bucht eine neue Buchung mit umgekehrtem Vorzeichen für alle Beträge zu dem von Ihnen gewählten Datum und markiert diese Buchung als Storniert. Das Datum darf nicht vor dem Buchungsdatum dieser Buchung oder in einer abgeschlossenen Periode liegen."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Bucht die Rechnung und versendet sie über Ihr verbundenes Stripe-Konto mit einem Zahlungslink. Eine Rechnung für einen Kunden ohne verbundenen Stripe-Kunden wird gebucht und als nicht versendet markiert."
 
@@ -26918,11 +26921,16 @@ msgstr "Umsatzanfang"
 msgid "Revenue Type"
 msgstr "Umsatzerlöstyp"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Stornodatum"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Stornieren {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "{journalEntryId} stornieren"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Alle Bestandskorrektionen rückgängig machen"
@@ -35033,7 +35041,7 @@ msgstr "Die Stückliste verwenden"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Berechnete Kosten für {0} verwenden"
 
 msgid "Use the record's value"
 msgstr "Wert des Datensatzes verwenden"

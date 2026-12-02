@@ -5192,9 +5192,6 @@ msgstr "Вы уверены, что хотите убрать эту номен�
 msgid "Are you sure you want to remove this line?"
 msgstr "Вы уверены, что хотите убрать эту строку?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Вы уверены, что хотите сторнировать эту проводку? Это создаст новую проведенную запись с отрицательными суммами и пометит эту запись как Сторнировано."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Вы уверены, что хотите отозвать приглашение для этого пользователя?"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "Рассчитать из BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Рассчитано <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Рассчитанный срок годности готовой продукции"
@@ -8594,6 +8591,9 @@ msgstr "Копировать имя документа"
 
 msgid "Copy document unique identifier"
 msgstr "Скопировать уникальный идентификатор документа"
+
+msgid "Copy Entry"
+msgstr "Копировать проводку"
 
 msgid "Copy from"
 msgstr "Копировать из"
@@ -23834,6 +23834,9 @@ msgstr "Дата проведения"
 msgid "Posting refunds the advances held for this document."
 msgstr "При проведении возвращаются авансы, удерживаемые по этому документу."
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Проводит новую проводку с противоположными знаками всех сумм на выбранную вами дату и помечает эту проводку как «Сторнировано». Дата не может быть раньше даты проведения этой проводки или приходиться на закрытый период."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Проводит счет-фактуру и отправляет ее через подключенный аккаунт Stripe со ссылкой платежа. Счет-фактура для покупателя без привязки к Stripe проводится и помечается как неотправленная."
 
@@ -26918,11 +26921,16 @@ msgstr "Начало выручки"
 msgid "Revenue Type"
 msgstr "Тип выручки"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Дата сторно"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Сторнировать {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Сторно {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Отменить все корректировки запасов"
@@ -35033,7 +35041,7 @@ msgstr "Использовать спецификацию"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Использовать рассчитанную себестоимость для {0}"
 
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"

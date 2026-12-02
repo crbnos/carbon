@@ -5192,9 +5192,6 @@ msgstr "确定要从价格表中移除此物料吗？此操作无法撤消。"
 msgid "Are you sure you want to remove this line?"
 msgstr "您确定要移除此行吗？"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "您确定要冲销此分录吗？这将创建一个具有否定金额的新已过账条目，并将此条目标记为已冲销。"
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "您确定要撤销此用户的邀请吗？"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "从BOM计算"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "已计算 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "计算成品有效期"
@@ -8594,6 +8591,9 @@ msgstr "复制文件名"
 
 msgid "Copy document unique identifier"
 msgstr "复制文件唯一标识符"
+
+msgid "Copy Entry"
+msgstr "复制分录"
 
 msgid "Copy from"
 msgstr "复制自"
@@ -23834,6 +23834,9 @@ msgstr "过账日期"
 msgid "Posting refunds the advances held for this document."
 msgstr "过账时将退还为此文件保留的预付款。"
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "按您选择的日期过账一条新分录，所有金额取反，并将本分录标记为已冲销。日期不能早于本分录的过账日期，也不能落在已关闭的期间内。"
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "过账发票并通过您已连接的Stripe账户发送支付链接。没有关联Stripe客户的客户的发票将被过账并标记为未发送。"
 
@@ -26918,11 +26921,16 @@ msgstr "收入开始"
 msgid "Revenue Type"
 msgstr "收入类型"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "冲销日期"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "冲销{0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "冲销 {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "反转所有库存调整"
@@ -35033,7 +35041,7 @@ msgstr "使用物料清单"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "使用 {0} 的计算成本"
 
 msgid "Use the record's value"
 msgstr "使用记录的值"

@@ -5192,9 +5192,6 @@ msgstr "Sei sicuro di voler rimuovere questo articolo dall'elenco dei prezzi? Qu
 msgid "Are you sure you want to remove this line?"
 msgstr "Sei sicuro di voler rimuovere questa riga?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Sei sicuro di voler stornare questa riga di registrazione? Questo creerà una nuova riga registrata con importi negati e contrassegnerà questa riga come Stornata."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Sei sicuro di voler revocare l'invito per questo utente?"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "Calcola da BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Calcolato <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Scadenza del prodotto finito calcolata"
@@ -8594,6 +8591,9 @@ msgstr "Copia nome documento"
 
 msgid "Copy document unique identifier"
 msgstr "Copia identificatore univoco documento"
+
+msgid "Copy Entry"
+msgstr "Copia scrittura"
 
 msgid "Copy from"
 msgstr "Copia da"
@@ -23834,6 +23834,9 @@ msgstr "Data di registrazione"
 msgid "Posting refunds the advances held for this document."
 msgstr "La registrazione rimborsa gli anticipi detenuti per questo documento."
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Registra una nuova scrittura con il segno di ogni importo invertito, alla data scelta, e contrassegna questa scrittura come Stornata. La data non può essere anteriore alla data di registrazione di questa scrittura né cadere in un periodo chiuso."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Registra la fattura e la invia tramite il tuo account Stripe collegato con un link di pagamento. Una fattura per un cliente senza un cliente Stripe collegato viene registrata e contrassegnata come non inviata."
 
@@ -26918,11 +26921,16 @@ msgstr "Inizio ricavi"
 msgid "Revenue Type"
 msgstr "Tipo di ricavo"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Data dello storno"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Storna {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Storna {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Inverti tutte le rettifiche di magazzino"
@@ -35033,7 +35041,7 @@ msgstr "Usa la Distinta base"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Usa il costo calcolato per {0}"
 
 msgid "Use the record's value"
 msgstr "Usa il valore del record"

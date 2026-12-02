@@ -5192,9 +5192,6 @@ msgstr "Are you sure you want to remove this item from the price list? This cann
 msgid "Are you sure you want to remove this line?"
 msgstr "Are you sure you want to remove this line?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Are you sure you want to revoke the invitation for this user?"
 
@@ -8594,6 +8591,9 @@ msgstr "Copy document name"
 
 msgid "Copy document unique identifier"
 msgstr "Copy document unique identifier"
+
+msgid "Copy Entry"
+msgstr "Copy Entry"
 
 msgid "Copy from"
 msgstr "Copy from"
@@ -23834,6 +23834,9 @@ msgstr "Posting Date"
 msgid "Posting refunds the advances held for this document."
 msgstr "Posting refunds the advances held for this document."
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 
@@ -26918,11 +26921,16 @@ msgstr "Revenue Start"
 msgid "Revenue Type"
 msgstr "Revenue Type"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Reversal Date"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Reverse {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Reverse {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Reverse all inventory adjustments"

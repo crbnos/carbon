@@ -5192,9 +5192,6 @@ msgstr "この品目を価格リストから除去してもよろしいですか
 msgid "Are you sure you want to remove this line?"
 msgstr "この明細を除去してもよろしいですか？"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "この仕訳行を反対仕訳してもよろしいですか？これは否定された金額で新しい転記済エントリを作成し、このエントリを反対仕訳済としてマークします。"
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "このユーザーの招待を取り消してもよろしいですか？"
 
@@ -6550,7 +6547,7 @@ msgid "Calculate from BOM"
 msgstr "BOMから計算"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "計算値 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "完成品の計算使用期限"
@@ -8594,6 +8591,9 @@ msgstr "文書名をコピー"
 
 msgid "Copy document unique identifier"
 msgstr "文書の識別子をコピー"
+
+msgid "Copy Entry"
+msgstr "仕訳を複写"
 
 msgid "Copy from"
 msgstr "...からコピー"
@@ -23834,6 +23834,9 @@ msgstr "転記日付"
 msgid "Posting refunds the advances held for this document."
 msgstr "転記すると、この文書に対して保持されている前払金が返金されます。"
 
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "選択した日付で、すべての金額の符号を反転させた新しい仕訳を転記し、この仕訳を反対仕訳済にします。日付は、この仕訳の転記日より前にすることも、クローズ済の期間に含めることもできません。"
+
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "請求書を転記して、接続されたStripeアカウント経由で支払いリンク付きで送信します。Stripe得意先がリンクされていない得意先の請求書は転記され、未送信としてマークされます。"
 
@@ -26918,11 +26921,16 @@ msgstr "売上高開始"
 msgid "Revenue Type"
 msgstr "売上種別"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "反対仕訳日"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "{0}を反対仕訳"
+
+msgid "Reverse {journalEntryId}"
+msgstr "{journalEntryId} を反対仕訳"
 
 msgid "Reverse all inventory adjustments"
 msgstr "すべての在庫調整を取り消す"
@@ -35033,7 +35041,7 @@ msgstr "部品表を使用"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0} の計算済み原価を使用"
 
 msgid "Use the record's value"
 msgstr "レコードの値を使用"

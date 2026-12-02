@@ -52,12 +52,14 @@ import {
   getNextPeriodEnd,
   getNextRevenueRecognitionPeriodEnd,
   importChartOfAccountsPermission,
+  isCalendarDate,
   monthEndOf
 } from "./accounting.utils";
 
 const runTypes = ["Revenue Recognition", "Lease"] as const satisfies RunType[];
 
 const periodCloseLogger = getLogger("erp", "accounting-period-close");
+const journalLogger = getLogger("erp", "accounting-journals");
 
 // ── Depreciation runs ───────────────────────────────────────────────────────
 /**
@@ -1357,6 +1359,96 @@ export const createJournalEntry = defineServiceFn({
       );
     }
     return { id: String(created.data.id) };
+  }
+});
+
+/**
+ * Copy a journal entry into a new Draft.
+ *
+ * @remarks
+ * Creates a Draft manual journal entry with the next number, dated company
+ * today, with the original's description and its lines: account, description,
+ * debit or credit, and dimensions. Document keys are not copied. The original
+ * can have any status and is not changed. Edit the copy and post it with
+ * `saveJournalEntry`.
+ *
+ * @param id - The journal to copy (its `id`, not its journal entry number).
+ * @returns The new Draft's `id` and journal entry number.
+ * @mcp
+ */
+export const copyJournalEntry = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: { "accounting.journalEntries": "Edit" },
+  async run(ctx, { id }) {
+    const client = ctx.asCaller.supabase;
+    const copy = await service.getJournalEntryCopy(client, id, ctx.company.id);
+    if (copy.error || !copy.data) {
+      return service.refusal(
+        ctx,
+        copy.error ?? { message: "Journal entry not found" },
+        "Failed to copy journal entry"
+      );
+    }
+
+    // Read before the Draft exists, so a failure here leaves nothing behind.
+    const postingDate = datetime
+      .today(await getCompanyTimeZone(client, ctx.company.id))
+      .toString();
+
+    const created = await invokeCreate(ctx, { type: "journalEntry" });
+    if (created.error || !created.data) {
+      return ctx.error(
+        "internal",
+        "Failed to create journal entry",
+        created.error
+      );
+    }
+    const newId = String(created.data.id);
+
+    const saved = await service.saveJournalEntryWithLines(client, {
+      journalEntryId: newId,
+      postingDate,
+      description: copy.data.description,
+      updatedBy: ctx.auditUserId,
+      lines: copy.data.lines,
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId
+    });
+    if (saved.error) {
+      // The lines were refused, so the Draft is empty: remove it as the
+      // system (the caller may hold Edit but not the Full a delete needs).
+      try {
+        await service.deleteEmptyDraftJournal(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          newId
+        );
+      } catch (error) {
+        journalLogger.error("Failed to remove an empty journal entry copy", {
+          journalId: newId,
+          error
+        });
+      }
+      return service.refusal(ctx, saved.error, "Failed to copy journal entry");
+    }
+
+    const readable = await client
+      .from("journal")
+      .select("journalEntryId")
+      .eq("id", newId)
+      .single();
+    if (readable.error) {
+      return ctx.error(
+        "internal",
+        "The copy was made, but its number could not be read",
+        readable.error
+      );
+    }
+    return {
+      id: newId,
+      journalEntryId: readable.data.journalEntryId,
+      copiedFrom: copy.data.journalEntryId
+    };
   }
 });
 
@@ -4291,23 +4383,48 @@ export const postJournalEntry = defineServiceFn({
 /**
  * Reverse journal entry
  *
+ * @remarks
+ * Posts a new entry with every line negated (dimensions and document keys
+ * kept) and marks the original Reversed. `data.postingDate` dates the
+ * reversal (YYYY-MM-DD; default company today); it cannot be before the
+ * original's posting date, and a Closed period refuses it.
+ *
  * @mcp
  */
 export const reverseJournalEntry = defineServiceFn({
   input: z.looseObject({
     id: z.string(),
-    data: z.looseObject({ journalEntryId: z.string().optional() })
+    data: z.looseObject({
+      journalEntryId: z.string().optional(),
+      postingDate: z
+        .string()
+        .refine(isCalendarDate, "Use a real date in YYYY-MM-DD form")
+        .optional()
+    })
   }),
   permission: { "accounting.journalEntries": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.reverseJournalEntry(
-        ctx.asCaller.supabase,
-        input.id as never,
-        payload(ctx, input.data).withUser().build() as never
-      )
+    const reversed = await service.reverseJournalEntry(
+      ctx.asCaller.supabase,
+      ctx.asSystem.pg,
+      input.id,
+      {
+        journalEntryId: input.data.journalEntryId,
+        postingDate: input.data.postingDate,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId
+      }
     );
+    if (reversed.error) {
+      // The rule's own message (a date, a status, a closed period) reaches
+      // the caller; a data-layer failure gets the generic one.
+      return service.refusal(
+        ctx,
+        reversed.error,
+        "Failed to reverse journal entry"
+      );
+    }
+    return reversed.data;
   }
 });
 

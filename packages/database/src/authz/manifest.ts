@@ -936,9 +936,10 @@ export const manifest = {
   }),
   journalLine: policies({
     select: inCompany("companyId", "view"),
-    // Lines go into a Draft journal, or into the Posted reversal the ERP's
-    // reverseJournalEntry writes through the user's client. Never into a
-    // Provisional, Superseded or Reversed journal.
+    // Lines go into a Draft journal, or into a Posted one: createIntercompanyTransaction
+    // inserts its journal at the column default (Posted) and then its lines
+    // through the user's client. Never into a Provisional, Superseded or
+    // Reversed journal.
     insert: and(
       inCompany("companyId", "create"),
       exists(
