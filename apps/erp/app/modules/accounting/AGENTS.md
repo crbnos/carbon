@@ -161,7 +161,17 @@ exists, but no code reads it.
     deleted), and drops an unchanged one (`withoutSupersededEntries`,
     `resources.service.ts`). Both throw `TIME_ENTRY_BEFORE_CUTOVER_ERROR` ("…
     Record a journal entry to correct it instead.").
-  - A company with no cutover has nothing before it, so every void works as before.
+  - Before accounting setup, voiding a standalone migration invoice or memo
+    reverses it on the document's posting date (`voidPostingDate` in `shared.service.ts`).
+    A payment void reverses each journal on its own date, including a later unapply.
+    A sales or purchase invoice with any stock or cost effect uses today for the entire
+    reversal, including its financial lines.
+- **Loading open AR/AP before accounting setup.** The API and MCP operations
+  `postSalesInvoice`, `postPurchaseInvoice` and `postMemo` accept an optional
+  `postingDate`. The default is today in the company's time zone. A future date is
+  refused. A past date requires Edit on Journal Entries and a company with no cutover
+  (`backdatedPostingDate` in `shared.service.ts`, `backdatedPostingDateRefusal` in
+  `@carbon/database/accounting-cutover-dates`). See the invoicing module for the line restrictions.
 - **Zero-cost outbound movements keep their pair.** The adjustment core
   (`valueMovement`, `shared.service.ts`) skips the journal of an inbound
   movement at no value, but always writes the pair of an outbound one, at zero too.
