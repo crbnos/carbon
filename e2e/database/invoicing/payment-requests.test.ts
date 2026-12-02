@@ -16,6 +16,7 @@ import {
   updatePaymentRequest
 } from "@carbon/database/payment-requests";
 import { type Company, seed, USER } from "@e2e/helpers/company";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 
@@ -122,6 +123,71 @@ describe("the open-balance guard", () => {
     await refused(
       markPaymentRequestReady(company.db, { ...i.actor, requestId: planned.id })
     );
+  });
+
+  test("returns the first request to a retry with its key, though the first used the whole balance", async ({
+    company,
+    connect
+  }) => {
+    const i = await invoiceOf(company);
+    const [first, retry, monitor] = await Promise.all([
+      connect(),
+      connect(),
+      connect()
+    ]);
+    const [firstPid, retryPid] = await Promise.all([
+      backendPid(first),
+      backendPid(retry)
+    ]);
+    const input = {
+      ...i.actor,
+      target: { purchaseInvoiceId: i.invoiceId },
+      status: "Ready" as const,
+      amount: 1000,
+      dueDate: "2026-12-15",
+      idempotencyKey: `retry-${company.prefix}`
+    };
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let created!: () => void;
+    const isCreated = new Promise<void>((resolve) => {
+      created = resolve;
+    });
+    // The first call creates the request and holds the invoice lock, uncommitted.
+    const original = first.transaction().execute(async (trx) => {
+      const result = await createPaymentRequest(trx, input);
+      created();
+      await released;
+      return result;
+    });
+    void original.catch(() => undefined);
+    let replay: ReturnType<typeof createPaymentRequest> | undefined;
+    try {
+      await isCreated;
+      // The retry cannot see that request yet, so it waits on the lock.
+      replay = retry
+        .transaction()
+        .execute((trx) => createPaymentRequest(trx, input));
+      void replay.catch(() => undefined);
+      await waitUntilBlocked(monitor, firstPid, retryPid);
+      release();
+
+      const [made, replayed] = await Promise.all([original, replay]);
+      expect(replayed.replayed).toBe(true);
+      expect(replayed.request.id).toBe(made.request.id);
+      const requests = await company.db
+        .selectFrom("paymentRequest")
+        .select("id")
+        .where("purchaseInvoiceId", "=", i.invoiceId)
+        .execute();
+      expect(requests).toHaveLength(1);
+    } finally {
+      release();
+      await replay?.catch(() => undefined);
+      await original.catch(() => undefined);
+    }
   });
 });
 

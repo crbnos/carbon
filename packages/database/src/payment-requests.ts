@@ -273,6 +273,12 @@ export async function createPaymentRequest(
   }
 
   const document = await lockPaymentRequestTarget(db, companyId, target);
+  // A concurrent call with this key held the lock and committed first: return
+  // its request before the allowance it used refuses this one.
+  if (input.idempotencyKey) {
+    const existing = await findByKey();
+    if (existing) return { request: existing, replayed: true };
+  }
   refuseUnlessTakesRequests(document);
   if (input.status === "Ready" && (!input.amount || !input.dueDate)) {
     throw new PaymentRequestRefusal(
