@@ -74,6 +74,7 @@ jobs:
       folders: ${{ steps.target.outputs.folders }}
       since: ${{ steps.target.outputs.since }}
       comment: ${{ steps.say.outputs.comment }}
+      marked: ${{ steps.say.outputs.marked }}
       erp: ${{ steps.images.outputs.erp }}
       mes: ${{ steps.images.outputs.mes }}
     env:
@@ -143,8 +144,11 @@ jobs:
           echo "erp=$IMAGES/erp:$SHA" >> "$GITHUB_OUTPUT"
           echo "mes=$IMAGES/mes:$SHA" >> "$GITHUB_OUTPUT"
 
-      # The run's state is one comment on the pull request: the one a /e2e
-      # comment was answered with, or a new one. The report edits it at the end.
+      # The run's state is one comment on the pull request, which the report
+      # edits at the end: the one a /e2e comment was answered with, or, for a
+      # run a push started, the pull request's one comment for those runs. A
+      # push that cancels a run takes its comment over, so none stays
+      # "running".
       - name: Say the run started
         id: say
         env:
@@ -167,13 +171,20 @@ jobs:
           [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
           body=$(printf '### ⏳ Browser tests running\nOn `%s`, for %s. [Follow the run](%s).\n' \
             "${SHA:0:10}" "$scope" "$run_url")
-          if [ -n "$INPUT_COMMENT" ]; then
-            gh api --method PATCH "repos/$GH_REPO/issues/comments/$INPUT_COMMENT" -f body="$body" > /dev/null
-            echo "comment=$INPUT_COMMENT" >> "$GITHUB_OUTPUT"
+          id="$INPUT_COMMENT"
+          if [ -z "$id" ]; then
+            # Found by its first line, which a /e2e answer does not have.
+            body="<!-- browser-tests -->"$'\n'"$body"
+            id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+              --jq '.[] | select(.body | startswith("<!-- browser-tests -->")) | .id' | tail -1)
+          fi
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
           else
             id=$(gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" --jq .id)
-            echo "comment=$id" >> "$GITHUB_OUTPUT"
           fi
+          echo "comment=$id" >> "$GITHUB_OUTPUT"
+          echo "marked=$([ -z "$INPUT_COMMENT" ] && echo 1 || true)" >> "$GITHUB_OUTPUT"
 
   # An app's image for a commit that has none: main's, when the app's files
   # are what main built (the `:src-` tag of build-images.sh); else built here,
@@ -505,6 +516,7 @@ jobs:
       SINCE: ${{ needs.start.outputs.since }}
       RESULT: ${{ needs.test.result }}
       COMMENT: ${{ needs.start.outputs.comment }}
+      MARKED: ${{ needs.start.outputs.marked }}
     steps:
       # The summary the tests wrote: posted as text, never run.
       - uses: actions/download-artifact@v4
@@ -542,6 +554,7 @@ jobs:
           [ -n "$PR" ] || exit 0
           body=$(printf '%s\n\n<sub>%s · `/e2e` runs the change'"'"'s tests, `/e2e all` every test, `/e2e failed` the failed ones again</sub>\n' \
             "$result" "$about")
+          [ -n "$MARKED" ] && body="<!-- browser-tests -->"$'\n'"$body"
           if [ -n "$COMMENT" ]; then
             gh api --method PATCH "repos/$GH_REPO/issues/comments/$COMMENT" -f body="$body" > /dev/null
           else
