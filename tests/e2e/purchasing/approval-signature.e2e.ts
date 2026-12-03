@@ -15,9 +15,10 @@ const APPROVAL_ABOVE = 1_000_000;
 async function sign(page: Page, app: App, ui: Ui, seed: number) {
   await app.goto("/x?account=profile");
   const change = page.getByRole("button", { name: "Change", exact: true });
-  await ((await change.count()) > 0
-    ? change.click()
-    : ui.press("Add your signature Draw it, or upload an image of it."));
+  const add = page.getByRole("button", { name: /^Add your signature/ });
+  // The pane shows one of the two once it has loaded the person's signature.
+  await expect(change.or(add)).toBeVisible();
+  await ((await change.isVisible()) ? change : add).click();
   const pad = page.getByLabel(/^Signature pad/);
   const box = await pad.boundingBox();
   if (!box) throw new Error("the signature pad is not on the page");
