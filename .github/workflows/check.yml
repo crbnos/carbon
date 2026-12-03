@@ -19,6 +19,13 @@ env:
   # Each run saves a copy of the cache it restored, so what no run still writes
   # has to leave it.
   TURBO_CACHE_MAX_AGE: 7d
+  # What `--affected` compares: HEAD is the pull request merged into its base,
+  # and the checkout's depth 2 keeps that base (HEAD^1). A task runs when a file
+  # its `inputs` match changed, in its package or one it depends on
+  # (futureFlags.affectedUsingTaskInputs in turbo.json); a change to a root file
+  # such as package.json or turbo.json runs every task.
+  TURBO_SCM_BASE: HEAD^1
+  TURBO_SCM_HEAD: HEAD
 
 # Three jobs that need the workspace installed, started together: a job is a
 # fresh runner, and its setup (about a minute) cost more than most checks.
@@ -123,7 +130,7 @@ jobs:
       - *install
       - run: pnpm run typegen
       # The docs site is the Docs workflow's (docs.yml).
-      - run: pnpm run typecheck --filter='!docs'
+      - run: pnpm run typecheck --filter='!docs' --affected
 
   test:
     name: Test
@@ -132,7 +139,7 @@ jobs:
       - *checkout
       - *setup
       - *install
-      - run: pnpm test
+      - run: pnpm test --affected
 
   edge-functions:
     name: Edge Functions

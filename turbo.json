@@ -1,5 +1,8 @@
 {
   "$schema": "https://turborepo.org/schema.json",
+  "futureFlags": {
+    "affectedUsingTaskInputs": true
+  },
   "agentGuidance": false,
   "tasks": {
     "build": {
