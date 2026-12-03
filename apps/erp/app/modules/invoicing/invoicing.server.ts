@@ -84,7 +84,11 @@ import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import * as accountingPostings from "../accounting/accounting.service";
 import * as purchasingPostings from "../purchasing/purchasing.service";
-import { fromServerFn, invokePosting } from "../shared/shared.service";
+import {
+  designatedApproverId,
+  fromServerFn,
+  invokePosting
+} from "../shared/shared.service";
 import {
   isMemoLocked,
   paymentRequestStatusTypes,
@@ -4087,6 +4091,7 @@ export const requestDocumentForceDelete = defineServiceFn({
             documentId: request.id,
             companyId,
             requestedBy: userId,
+            approverId: approverId ?? null,
             createdBy: userId
           })
           .execute();
@@ -4201,7 +4206,8 @@ export const decideDocumentForceDelete = defineServiceFn({
           "documentType",
           "documentId",
           "documentReadableId",
-          "decidedBy"
+          "decidedBy",
+          designatedApproverId("documentForceDelete", "forceDeleteRequest.id")
         ])
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
@@ -4220,6 +4226,7 @@ export const decideDocumentForceDelete = defineServiceFn({
       const refusal = forceDeleteApprovalRefusal({
         status: "Pending",
         requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
         userId,
         approverIds
       });
@@ -4240,6 +4247,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           forceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
             approverIds
           }) ?? "This force delete request can no longer be approved"
@@ -4350,6 +4358,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           const refusal = forceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
             approverIds
           });

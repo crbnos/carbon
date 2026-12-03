@@ -118,6 +118,8 @@ export function ForceDeleteWaitingOn({
             <Trans>
               The Admin who asked is the only one who can approve it.
             </Trans>
+          ) : approval.approvers.length === 1 ? (
+            <Trans>{names} can approve it.</Trans>
           ) : (
             <Trans>Any of these Admins can approve it: {names}.</Trans>
           )}
@@ -393,7 +395,7 @@ export function DocumentForceDeleteBanner({
                   <Trans>Approve and Delete</Trans>
                 </Button>
               )}
-              {!isRequester && (
+              {!isRequester && approval.canApprove && (
                 <Button
                   variant="secondary"
                   isDisabled={busy}

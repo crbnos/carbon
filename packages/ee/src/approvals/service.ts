@@ -115,12 +115,17 @@ async function canApproveAdminRequest(
   client: SupabaseClient<Database>,
   companyId: string,
   requestedBy: string | undefined,
+  approverId: string | null | undefined,
   userId: string
 ): Promise<boolean> {
   if (!requestedBy) return false;
   try {
     const { approverIds } = await getAdminApprovers(client, companyId);
-    return adminApprovalApproverIds(approverIds, requestedBy).includes(userId);
+    return adminApprovalApproverIds(
+      approverIds,
+      requestedBy,
+      approverId
+    ).includes(userId);
   } catch {
     return false;
   }
@@ -363,6 +368,7 @@ export async function canApproveRequest(
       client,
       approvalRequest.companyId,
       approvalRequest.requestedBy,
+      approvalRequest.approverId,
       userId
     );
   }
@@ -429,6 +435,7 @@ export async function canApproveRequestInWindow(
       client,
       approvalRequest.companyId,
       approvalRequest.requestedBy,
+      approvalRequest.approverId,
       userId
     );
   }
@@ -529,7 +536,8 @@ export async function canViewApprovalRequest(
       amount: approvalRequest.amount,
       documentType: approvalRequest.documentType,
       companyId: approvalRequest.companyId,
-      requestedBy: approvalRequest.requestedBy
+      requestedBy: approvalRequest.requestedBy,
+      approverId: approvalRequest.approverId
     },
     userId
   );
@@ -834,7 +842,8 @@ export async function getApprovalsForUser(
         amount: approval.amount,
         documentType: approval.documentType,
         companyId: approval.companyId,
-        requestedBy: approval.requestedBy
+        requestedBy: approval.requestedBy,
+        approverId: approval.approverId
       },
       userId
     );
@@ -1013,7 +1022,8 @@ export async function getPendingApprovalsForApprover(
       amount: approval.amount,
       documentType: approval.documentType,
       companyId: approval.companyId,
-      requestedBy: approval.requestedBy
+      requestedBy: approval.requestedBy,
+      approverId: approval.approverId
     };
     const canApprove = approvalRulesEnabled
       ? await canApproveRequestInWindow(client, approvalCheck, userId)

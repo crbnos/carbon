@@ -243,7 +243,7 @@ export function PurchaseOrderForceDeleteBanner() {
                   <Trans>Approve and Delete</Trans>
                 </Button>
               )}
-              {!isRequester && (
+              {!isRequester && approval.canApprove && (
                 <Button
                   variant="secondary"
                   isDisabled={busy}

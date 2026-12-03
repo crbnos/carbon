@@ -698,11 +698,13 @@ export const FORCE_DELETE_APPROVING_MESSAGE =
 export function forceDeleteApprovalRefusal({
   status,
   requestedBy,
+  approverId,
   userId,
   approverIds
 }: {
   status: string;
   requestedBy: string;
+  approverId: string | null;
   userId: string;
   approverIds: string[];
 }): string | null {
@@ -710,8 +712,15 @@ export function forceDeleteApprovalRefusal({
   if (status !== "Pending") {
     return `This force delete request is ${status.toLowerCase()}`;
   }
-  if (adminApprovalApproverIds(approverIds, requestedBy).includes(userId)) {
+  if (
+    adminApprovalApproverIds(approverIds, requestedBy, approverId).includes(
+      userId
+    )
+  ) {
     return null;
+  }
+  if (approverId) {
+    return "This force delete was sent to another Admin to approve";
   }
   if (requestedBy === userId) {
     return "You asked for this force delete: another Admin must approve it";
@@ -734,9 +743,14 @@ export const NO_FORCE_DELETE_APPROVAL: ForceDeleteApproval = {
 export function forceDeleteApproval(
   names: Map<string, string>,
   requestedBy: string,
-  userId: string
+  userId: string,
+  approverId: string | null = null
 ): ForceDeleteApproval {
-  const ids = adminApprovalApproverIds([...names.keys()], requestedBy);
+  const ids = adminApprovalApproverIds(
+    [...names.keys()],
+    requestedBy,
+    approverId
+  );
   return {
     mode:
       ids.length === 0 ? "nobody" : ids[0] === requestedBy ? "self" : "others",

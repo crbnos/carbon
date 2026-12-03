@@ -215,6 +215,7 @@ import {
   invokePosting,
   invokePostingOrThrow,
   isContactEmailRequired,
+  designatedApproverId,
   resolveAccountingPeriod,
   upsertExternalLink
 } from "../shared/shared.service";
@@ -10218,6 +10219,7 @@ export type PurchaseOrderForceDeleteRequest = {
   claimExpired: boolean;
   reason: string;
   requestedBy: string;
+  approverId: string | null;
   requestedAt: string;
   purchaseOrderStatus: string;
 };
@@ -10317,6 +10319,10 @@ export async function getPendingPurchaseOrderForceDeleteRequest(
       "requestedBy",
       "requestedAt",
       "purchaseOrderStatus",
+      designatedApproverId(
+        "purchaseOrderForceDelete",
+        "purchaseOrderForceDeleteRequest.id"
+      ),
       sql<boolean>`coalesce("decidedAt" < now() - interval '10 minutes', false)`.as(
         "claimExpired"
       )

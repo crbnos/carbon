@@ -21,4 +21,9 @@ describe("adminApprovalApproverIds", () => {
   it("does not let a non-approver requester approve", () => {
     expect(adminApprovalApproverIds(["b"], "staff")).toEqual(["b"]);
   });
+
+  it("is only the picked Admin when one was picked", () => {
+    expect(adminApprovalApproverIds(["a", "b", "c"], "a", "c")).toEqual(["c"]);
+    expect(adminApprovalApproverIds(["a", "b"], "a", "gone")).toEqual([]);
+  });
 });

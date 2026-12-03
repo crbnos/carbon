@@ -363,6 +363,7 @@ describe("force delete", () => {
   const approval = {
     status: "Pending",
     requestedBy: "u1",
+    approverId: null,
     approverIds: ["u1", "u2"]
   };
 
@@ -376,6 +377,34 @@ describe("force delete", () => {
     expect(forceDeleteApprovalRefusal({ ...approval, userId: "u3" })).toBe(
       "Only one of the account's Admins can approve a force delete"
     );
+  });
+
+  it("lets only the picked Admin approve", () => {
+    const picked = {
+      ...approval,
+      approverId: "u3",
+      approverIds: ["u1", "u2", "u3"]
+    };
+    expect(forceDeleteApprovalRefusal({ ...picked, userId: "u3" })).toBeNull();
+    expect(forceDeleteApprovalRefusal({ ...picked, userId: "u2" })).toBe(
+      "This force delete was sent to another Admin to approve"
+    );
+    expect(
+      forceDeleteApproval(
+        new Map([
+          ["u1", "Ann"],
+          ["u2", "Bo"],
+          ["u3", "Cy"]
+        ]),
+        "u1",
+        "u2",
+        "u3"
+      )
+    ).toEqual({
+      mode: "others",
+      approvers: [{ id: "u3", name: "Cy" }],
+      canApprove: false
+    });
   });
 
   it("lets the only approver approve their own request", () => {

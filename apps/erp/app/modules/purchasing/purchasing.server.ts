@@ -131,7 +131,7 @@ import {
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { fromServerFn } from "../shared/shared.service";
+import { designatedApproverId, fromServerFn } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
   finalizePurchasingRfqAndNotifyPermission,
@@ -2592,6 +2592,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
             documentId: request.id,
             companyId,
             requestedBy: userId,
+            approverId: approverId ?? null,
             createdBy: userId
           })
           .execute();
@@ -2716,7 +2717,15 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
       const readPending = () =>
         system
           .selectFrom("purchaseOrderForceDeleteRequest")
-          .select(["status", "requestedBy", "purchaseOrderId"])
+          .select([
+            "status",
+            "requestedBy",
+            "purchaseOrderId",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
+          ])
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
           .executeTakeFirst();
@@ -2727,6 +2736,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
       const refusal = purchaseOrderForceDeleteApprovalRefusal({
         status: "Pending",
         requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
         userId,
         approverIds
       });
@@ -2742,6 +2752,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           purchaseOrderForceDeleteApprovalRefusal({
             status: current.status,
             requestedBy: current.requestedBy,
+            approverId: current.approverId,
             userId,
             approverIds
           }) ?? "This force delete request can no longer be approved"
@@ -2805,7 +2816,11 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             "requestedBy",
             "purchaseOrderId",
             "purchaseOrderReadableId",
-            "decidedBy"
+            "decidedBy",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
           ])
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
@@ -2825,6 +2840,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           const refusal = purchaseOrderForceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
             approverIds
           });

@@ -1003,6 +1003,7 @@ describe("purchase order force delete", () => {
     const base = {
       status: "Pending",
       requestedBy: "requester",
+      approverId: null,
       userId: "admin-1",
       approverIds: ["requester", "admin-1"]
     };

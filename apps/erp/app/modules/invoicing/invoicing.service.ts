@@ -348,7 +348,11 @@ import {
 } from "../sales/sales.service";
 import { isEmailableContact } from "../settings/party-contact";
 import * as sharedPostings from "../shared/shared.service";
-import { invokeCreate, invokePosting } from "../shared/shared.service";
+import {
+  designatedApproverId,
+  invokeCreate,
+  invokePosting
+} from "../shared/shared.service";
 import { updateSortOrder } from "../shared/sort-order";
 import type {
   ChargeStatusType,
@@ -21590,6 +21594,7 @@ export type DocumentForceDeleteRequest = {
   claimExpired: boolean;
   reason: string;
   requestedBy: string;
+  approverId: string | null;
   requestedAt: string;
   documentStatus: string;
 };
@@ -21615,6 +21620,7 @@ export async function getPendingForceDeleteRequest(
       "requestedBy",
       "requestedAt",
       "documentStatus",
+      designatedApproverId("documentForceDelete", "forceDeleteRequest.id"),
       sql<boolean>`coalesce("decidedAt" < now() - interval '10 minutes', false)`.as(
         "claimExpired"
       )
@@ -21744,7 +21750,8 @@ export async function getDocumentForceDeleteData(
       forceDeleteApproval: forceDeleteApproval(
         names,
         forceDeleteRequest?.requestedBy ?? args.userId,
-        args.userId
+        args.userId,
+        forceDeleteRequest?.approverId
       ),
       forceDeleteRequest
     };

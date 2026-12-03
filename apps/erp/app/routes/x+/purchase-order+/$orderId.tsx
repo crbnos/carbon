@@ -359,7 +359,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     forceDeleteApproval: forceDeleteApproval(
       adminApprovers.names,
       forceDeleteRequest?.requestedBy ?? userId,
-      userId
+      userId,
+      forceDeleteRequest?.approverId
     ),
     forceDeleteRequest,
     // A failed read must not show an Admin "no receipts to reverse".

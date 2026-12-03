@@ -20595,3 +20595,14 @@ export async function negateDocumentTaxLedger(
     )
     .execute();
 }
+
+export function designatedApproverId(
+  documentType: "documentForceDelete" | "purchaseOrderForceDelete",
+  requestIdRef: "forceDeleteRequest.id" | "purchaseOrderForceDeleteRequest.id"
+) {
+  return sql<
+    string | null
+  >`(select "approverId" from "approvalRequest" where "documentType" = ${documentType} and "documentId" = ${sql.ref(requestIdRef)} limit 1)`.as(
+    "approverId"
+  );
+}
