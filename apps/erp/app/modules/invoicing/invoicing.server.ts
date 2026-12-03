@@ -5,7 +5,7 @@
 import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
-import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
@@ -1414,6 +1414,16 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
   async run(ctx, { invoiceId, mappings }) {
+    // A mapped Comment line gains an item and a price, which a posted
+    // invoice's journal never booked. Read here so a posted invoice creates
+    // no parts; the write below decides under the invoice's lock.
+    const locked = await service.unlockedPurchaseInvoice(
+      ctx,
+      invoiceId,
+      service.POSTED_PURCHASE_INVOICE_ERROR
+    );
+    if (locked) return locked;
+
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1488,6 +1498,7 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
     );
 
     let failed = 0;
+    const itemByLine = new Map<string, string>();
     for (const map of active) {
       let itemId = map.itemId;
 
@@ -1528,24 +1539,20 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
           }
         }
       }
-      if (!itemId) continue;
+      if (itemId) itemByLine.set(map.lineId, itemId);
+    }
 
-      // Set the line's item and promote it from a Comment to a Part line.
-      const mapped = await ctx.asCaller.supabase
-        .from("purchaseInvoiceLine")
-        .update({ itemId, invoiceLineType: "Part", updatedBy: userId })
-        .eq("id", map.lineId)
-        .eq("companyId", companyId);
-      if (mapped.error) {
-        failed++;
-        logger.error("Failed to map invoice line to item", {
+    // Each line's item, and Comment lines promoted to Part lines, at once.
+    if (itemByLine.size > 0) {
+      const mapped = await run(ctx, "map-purchase-invoice-lines", () =>
+        service.mapDraftPurchaseInvoiceLines(ctx.asSystem.pg, {
           companyId,
           invoiceId,
-          lineId: map.lineId,
-          itemId,
-          error: mapped.error
-        });
-      }
+          userId,
+          itemByLine
+        })
+      );
+      if (mapped instanceof CarbonError) return mapped;
     }
 
     return { failed };
@@ -2649,15 +2656,19 @@ export const updatePurchaseInvoice = defineServiceFn({
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
-    // A posted invoice keeps its supplier: the posting booked that
-    // supplier's payable, and an accounting provider finds its copy of the
-    // bill by number and supplier, so a change would make a retried push
-    // create a second bill under the new one.
+    // A posted invoice keeps its supplier, currency and exchange rate: the
+    // posting booked that supplier's payable at that amount, and an accounting
+    // provider finds its copy of the bill by number and supplier, so a change
+    // would make a retried push create a second bill under the new one.
     let draftOnly = false;
-    if (input.supplierId !== undefined) {
+    if (
+      input.supplierId !== undefined ||
+      input.currencyCode !== undefined ||
+      input.exchangeRate !== undefined
+    ) {
       const current = await ctx.asCaller.supabase
         .from("purchaseInvoice")
-        .select("status, supplierId")
+        .select("status, supplierId, currencyCode, exchangeRate")
         .eq("id", input.id)
         .eq("companyId", ctx.company.id)
         .maybeSingle();
@@ -2668,30 +2679,34 @@ export const updatePurchaseInvoice = defineServiceFn({
           current.error
         );
       }
-      const changesSupplier =
-        current.data !== null && current.data.supplierId !== input.supplierId;
-      if (changesSupplier && isPurchaseInvoiceLocked(current.data?.status)) {
-        return ctx.error(
-          "rule",
-          "Cannot change the supplier of a confirmed purchase invoice."
-        );
+      if (current.data && isPurchaseInvoiceLocked(current.data.status)) {
+        const { supplierId, currencyCode, exchangeRate } = current.data;
+        if ((input.supplierId ?? supplierId) !== supplierId) {
+          return ctx.error(
+            "rule",
+            "Cannot change the supplier of a confirmed purchase invoice."
+          );
+        }
+        if (
+          (input.currencyCode ?? currencyCode) !== currencyCode ||
+          (input.exchangeRate ?? exchangeRate) !== exchangeRate
+        ) {
+          return ctx.error("rule", service.POSTED_PURCHASE_INVOICE_ERROR);
+        }
+      } else {
+        // Refused if it is posted between this read and the write.
+        draftOnly = true;
       }
-      draftOnly = changesSupplier;
     }
 
-    const updated = await service.updatePurchaseInvoice(
-      ctx.asCaller.supabase,
-      payload(ctx, input).forUpdate() as never,
-      { draftOnly }
+    return unwrap(
+      ctx,
+      await service.updatePurchaseInvoice(
+        ctx.asCaller.supabase,
+        payload(ctx, input).forUpdate() as never,
+        { draftOnly }
+      )
     );
-    // Posted between the read and the write.
-    if (draftOnly && !updated.error && !updated.data) {
-      return ctx.error(
-        "rule",
-        "Cannot change the supplier of a confirmed purchase invoice."
-      );
-    }
-    return unwrap(ctx, updated);
   }
 });
 
@@ -2727,12 +2742,16 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceDelivery(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    // The shipping cost is part of the invoice's amount: refused once the
+    // invoice is not a Draft (see the service).
+    return run(ctx, "update-purchase-invoice-delivery", () =>
+      service.updateDraftPurchaseInvoiceDelivery(ctx.asSystem.pg, {
+        ...(payload(
+          ctx,
+          input
+        ).forUpdate() as unknown as service.DraftPurchaseInvoiceDeliveryUpdate),
+        companyId: ctx.company.id
+      })
     );
   }
 });
@@ -2818,6 +2837,14 @@ export const createPurchaseInvoiceLine = defineServiceFn({
   }),
   permission: { "invoicing.purchaseInvoices": "Create" },
   async run(ctx, input) {
+    if (input.id) {
+      const refused = await refuseUnlessOwned(ctx, "purchaseInvoiceLine", {
+        id: input.id,
+        invoiceId: input.invoiceId
+      });
+      if (refused) return refused;
+    }
+
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     // The charge number: the company's project, and an element of it.
@@ -2848,16 +2875,20 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       }
     });
     if (tax.error !== null) return ctx.error("validation", tax.error);
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceLine(
-        client,
-        payload(ctx, {
-          ...input,
-          supplierTaxAmount: input.supplierTaxAmount ?? 0,
-          ...tax.data
-        }).forCreate() as never
-      )
+    // A posted invoice's lines are what its journal booked: the write is
+    // refused once the invoice is not a Draft (see the service).
+    const line = payload(ctx, {
+      ...input,
+      supplierTaxAmount: input.supplierTaxAmount ?? 0,
+      ...tax.data
+    }).forCreate() as unknown as service.DraftPurchaseInvoiceLineInsert;
+    return run(ctx, "create-purchase-invoice-line", () =>
+      input.id
+        ? service.updateDraftPurchaseInvoiceLine(ctx.asSystem.pg, {
+            ...line,
+            id: input.id
+          })
+        : service.insertDraftPurchaseInvoiceLine(ctx.asSystem.pg, line)
     );
   }
 });
@@ -2941,6 +2972,14 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
     .required({ id: true }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
+    // The line must be on the invoice named, so the invoice the write locks
+    // is the line's own.
+    const refusedLine = await refuseUnlessOwned(ctx, "purchaseInvoiceLine", {
+      id: input.id,
+      invoiceId: input.invoiceId
+    });
+    if (refusedLine) return refusedLine;
+
     const client = ctx.asCaller.supabase;
     // The charge number: the company's project, and an element of it.
     const chargeError = await chargeNumberError(client, ctx.company.id, input);
@@ -2994,12 +3033,13 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       }
     });
     if (tax.error !== null) return ctx.error("validation", tax.error);
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceLine(
-        client,
-        payload(ctx, { ...input, ...tax.data }).forUpdate() as never
-      )
+    // Refused once the invoice is not a Draft (see the service).
+    const line = payload(ctx, {
+      ...input,
+      ...tax.data
+    }).forUpdate() as unknown as service.DraftPurchaseInvoiceLineUpdate;
+    return run(ctx, "update-purchase-invoice-line", () =>
+      service.updateDraftPurchaseInvoiceLine(ctx.asSystem.pg, line)
     );
   }
 });
@@ -4737,6 +4777,70 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
   async run(ctx, input) {
     return run(ctx, "adjust-purchase-invoice-rounding", () =>
       service.adjustPurchaseInvoiceRounding(ctx, input)
+    );
+  }
+});
+
+/**
+ * Preview posting a pre-cutover purchase invoice to the GL.
+ *
+ * @remarks
+ * What `postPurchaseInvoiceToLedger` would post for the invoice on
+ * `postingDate`, one line per account and description, with debits and
+ * credits. Writes nothing. Refused, with the reason, for an invoice it does
+ * not apply to. When part of the invoice is value the opening balance holds
+ * and no offset account is given or set as the Migration Clearing default,
+ * answers `offsetAccountRequired` with no lines: preview again with one.
+ *
+ * @param postingDate - The journal's date, on or after the accounting cutover.
+ * @param openingOffsetAccountId - The account for value the opening balance
+ * already holds; the Migration Clearing account when left out.
+ *
+ * @mcp read
+ */
+export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
+  input: service.purchaseInvoiceLedgerPostingInput,
+  permission: { "invoicing.purchaseInvoices": "View" },
+  async run(ctx, input) {
+    return run(ctx, "preview-purchase-invoice-ledger-posting", () =>
+      service.previewPurchaseInvoiceLedgerPosting(ctx, input)
+    );
+  }
+});
+
+/**
+ * Post a pre-cutover purchase invoice to the GL.
+ *
+ * @remarks
+ * For an Open invoice posted before the accounting cutover whose amount
+ * never reached the GL (priced after the cutover), so its payments are
+ * refused for want of a payable. Posts one journal on `postingDate` (on or
+ * after the cutover, in an Open period) with what Carbon's invoice posting
+ * books for each line given the receipts and cost layers as they are now:
+ * GR/IR cleared at receipt cost, the variance on units still on hand into
+ * inventory with a write-up of their cost layers, the rest to purchase price
+ * variance, a fixed asset's cost to its class's asset account, and value the
+ * opening balance already holds to the offset account. It credits Accounts
+ * Payable keyed to the invoice. The invoice itself does not change.
+ *
+ * Needs Edit on Journal Entries. Refused for an invoice with a payment
+ * applied, one after the cutover, one the cutover recorded as settled, one
+ * whose payable is already in the GL, and for lines it does not handle: a
+ * tax code, a lease, a project charge, outside processing, a line with no
+ * purchase order, or an asset received before the cutover.
+ *
+ * @param postingDate - The journal's date, on or after the accounting cutover.
+ * @param openingOffsetAccountId - The account for value the opening balance
+ * already holds; the Migration Clearing account when left out.
+ *
+ * @mcp
+ */
+export const postPurchaseInvoiceToLedger = defineServiceFn({
+  input: service.purchaseInvoiceLedgerPostingInput,
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, input) {
+    return run(ctx, "post-purchase-invoice-to-ledger", () =>
+      service.postPurchaseInvoiceToLedger(ctx, input)
     );
   }
 });

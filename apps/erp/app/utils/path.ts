@@ -364,6 +364,8 @@ export const path = {
       pullFromLocations: `${api}/items/pull-from-locations`,
       purchaseInvoice: (id: string) =>
         generatePath(`${api}/purchase-invoice/${id}`),
+      purchaseInvoiceLedgerPreview: (invoiceId: string) =>
+        generatePath(`${api}/purchase-invoice/${invoiceId}/ledger-preview`),
       purchaseInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/purchase-invoice/${invoiceId}/${lineId}/account`),
       purchaseOrderFinalize: (id: string) =>
@@ -2389,6 +2391,8 @@ export const path = {
       generatePath(`${x}/purchase-invoice/${invoiceId}/line-order`),
     purchaseInvoicePost: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/post`),
+    purchaseInvoicePostToLedger: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/post-to-ledger`),
     purchaseInvoiceRoot: `${x}/purchase-invoice`,
     purchaseInvoiceRounding: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/rounding`),

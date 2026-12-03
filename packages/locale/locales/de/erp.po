@@ -7419,6 +7419,9 @@ msgstr "Lieferant wählen"
 msgid "Choose suppliers"
 msgstr "Lieferanten wählen"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Wählen Sie das Gegenkonto für den Eröffnungssaldo, um den Buchungssatz zu sehen."
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Wählen Sie den ersten Tag der aktuellen Periode oder einen der 3 Perioden davor."
 
@@ -16548,6 +16551,9 @@ msgstr "Rechnungsnummer"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Rechnung gebucht und über Stripe versendet"
 
+msgid "Invoice posted to the GL"
+msgstr "Rechnung im Hauptbuch gebucht"
+
 msgid "Invoice Rate"
 msgstr "Wechselkurs der Rechnung"
 
@@ -21816,6 +21822,9 @@ msgstr "Ausgleich absorbierter Gemeinkosten"
 msgid "Offset Account"
 msgstr "Gegenkonto"
 
+msgid "Offset for value in the opening balance"
+msgstr "Gegenkonto für Wert im Eröffnungssaldo"
+
 msgid "ok"
 msgstr "ok"
 
@@ -23054,6 +23063,9 @@ msgstr "Teilenummern auf Dokumenten"
 msgid "Part numbers on documents updated"
 msgstr "Teilenummern auf Dokumenten aktualisiert"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Ein Teil dieser Rechnung ist bereits im Eröffnungsbestand enthalten. Dieser Teil wird stattdessen auf diesem Konto gebucht und nicht auf den Bestand."
+
 msgid "Part Supersession"
 msgstr "Teil-Ablösung"
 
@@ -23942,6 +23954,9 @@ msgstr "Beleg buchen"
 
 msgid "Post Shipment"
 msgstr "Lieferung buchen"
+
+msgid "Post to GL"
+msgstr "Im Hauptbuch buchen"
 
 msgid "Postal code"
 msgstr "Postleitzahl"
@@ -32596,6 +32611,9 @@ msgstr "Das vordefinierte Paket aus Aufgaben und Genehmigungsanforderungen, das 
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "Die Vorschau konnte nicht erstellt werden. Angezeigt wird die zuletzt erfolgreich erstellte."
 
+msgid "The preview could not be loaded."
+msgstr "Die Vorschau konnte nicht geladen werden."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Der Preis einer Stunde auf einer Zeit & Material-Position: der Satz der Position für den Mitarbeiter, andernfalls für die Personal-Kategorie, andernfalls der standardmäßige Abrechnungssatz der Personal-Kategorie, der am Tag gültig ist."
 
@@ -33375,6 +33393,9 @@ msgstr "Diese Rechnung hat kein verwendbares Fälligkeitsdatum — wählen Sie e
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Diese Rechnung verwendet für {currencyCode} einen Kurs von 1, aber der heutige Kurs beträgt {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Diese Rechnung wurde vor der Buchhaltungsumstellung gebucht, und ihr Betrag ist nie im Hauptbuch angekommen, daher können ihr keine Zahlungen zugeordnet werden. Das Buchen bucht, was jede Position heute buchen würde: Eingegangene Ware löst WE/RE auf, noch auf Lager befindliche Ware erhöht deren Bestandskosten, verbrauchte Ware geht in die Einkaufspreisabweichung, und die Verbindlichkeiten werden für die Rechnung gutgeschrieben. Die Rechnung selbst ändert sich nicht."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Diese Rechnung wird dem Stripe-Kunden in Rechnung gestellt, der bereits mit diesem Carbon-Kunden verknüpft ist. Um die Details zu ändern, bearbeiten Sie sie im Stripe-Dashboard."

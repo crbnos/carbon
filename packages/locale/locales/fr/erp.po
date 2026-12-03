@@ -7419,6 +7419,9 @@ msgstr "Choisir un fournisseur"
 msgid "Choose suppliers"
 msgstr "Choisir des fournisseurs"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Choisissez le compte de contrepartie du solde d'ouverture pour voir l'écriture."
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Choisissez le premier jour de la période actuelle ou de l'une des 3 périodes précédentes."
 
@@ -16548,6 +16551,9 @@ msgstr "Numéro de facture"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Facture comptabilisée et envoyée via Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Facture comptabilisée au grand livre"
+
 msgid "Invoice Rate"
 msgstr "Taux de change de la facture"
 
@@ -21816,6 +21822,9 @@ msgstr "Décalage de frais généraux absorbés"
 msgid "Offset Account"
 msgstr "Compte de contrepartie"
 
+msgid "Offset for value in the opening balance"
+msgstr "Contrepartie de la valeur du solde d'ouverture"
+
 msgid "ok"
 msgstr "ok"
 
@@ -23054,6 +23063,9 @@ msgstr "Numéros de pièce sur les documents"
 msgid "Part numbers on documents updated"
 msgstr "Numéros de pièce sur les documents mis à jour"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Une partie de cette facture figure déjà dans le stock d'ouverture. Cette partie est comptabilisée sur ce compte au lieu du stock."
+
 msgid "Part Supersession"
 msgstr "Remplacement de pièce"
 
@@ -23942,6 +23954,9 @@ msgstr "Valider le reçu"
 
 msgid "Post Shipment"
 msgstr "Valider l'expédition"
+
+msgid "Post to GL"
+msgstr "Comptabiliser au grand livre"
 
 msgid "Postal code"
 msgstr "Code postal"
@@ -32596,6 +32611,9 @@ msgstr "Le paquet prédéfini de tâches et d'exigences d'approbation appliqué 
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "L'aperçu n'a pas pu être généré. Il affiche le dernier aperçu valide."
 
+msgid "The preview could not be loaded."
+msgstr "L'aperçu n'a pas pu être chargé."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Le prix d'une heure sur une ligne Temps et Matériel : le taux de la ligne pour l'employé, sinon pour la catégorie de main-d'œuvre, sinon le taux de facturation par défaut de la catégorie de main-d'œuvre, en vigueur le jour."
 
@@ -33375,6 +33393,9 @@ msgstr "Cette facture n'a pas de date d'échéance utilisable — choisissez-en 
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Cette facture utilise un taux de change de 1 pour {currencyCode}, mais le taux du jour est {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Cette facture a été comptabilisée avant la bascule comptable : son montant n'a jamais atteint le grand livre, si bien que des paiements ne peuvent pas lui être imputés. La comptabilisation enregistre ce que chaque ligne comptabiliserait aujourd'hui : les marchandises reçues soldent le compte GR/IR, les marchandises encore en stock augmentent leur coût de stock, les marchandises consommées vont à l'écart de prix d'achat, et les comptes fournisseurs sont crédités du montant de la facture. La facture elle-même ne change pas."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Cette facture sera facturée au client Stripe déjà lié à ce client Carbon. Pour modifier ses détails, modifiez-le dans le tableau de bord Stripe."

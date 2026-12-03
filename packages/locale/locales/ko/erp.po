@@ -7419,6 +7419,9 @@ msgstr "공급업체 선택"
 msgid "Choose suppliers"
 msgstr "공급업체 선택"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "전표를 보려면 기초 잔액을 상계할 계정을 선택하세요."
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "현재 기간 또는 그 이전 3개 기간 중 하나의 첫 날을 선택하세요."
 
@@ -16548,6 +16551,9 @@ msgstr "송장 번호"
 msgid "Invoice posted and sent via Stripe"
 msgstr "송장 전기됨 및 Stripe를 통해 전송됨"
 
+msgid "Invoice posted to the GL"
+msgstr "송장이 총계정원장에 전기됨"
+
 msgid "Invoice Rate"
 msgstr "송장 환율"
 
@@ -21816,6 +21822,9 @@ msgstr "상쇄된 간접비"
 msgid "Offset Account"
 msgstr "상계 계정"
 
+msgid "Offset for value in the opening balance"
+msgstr "기초 잔액 금액에 대한 상계"
+
 msgid "ok"
 msgstr "확인"
 
@@ -23054,6 +23063,9 @@ msgstr "문서의 품번"
 msgid "Part numbers on documents updated"
 msgstr "문서의 품번이 업데이트됨"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "이 송장의 일부는 이미 기초 재고에 포함되어 있습니다. 그 일부는 재고 대신 이 계정에 전기됩니다."
+
 msgid "Part Supersession"
 msgstr "부품 대체"
 
@@ -23942,6 +23954,9 @@ msgstr "입고 전기"
 
 msgid "Post Shipment"
 msgstr "출하 전기"
+
+msgid "Post to GL"
+msgstr "총계정원장에 전기"
 
 msgid "Postal code"
 msgstr "우편 번호"
@@ -32596,6 +32611,9 @@ msgstr "이 이슈에 적용되는 사전 정의된 작업 및 승인 요구사�
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "미리보기를 생성할 수 없습니다. 마지막으로 성공한 미리보기를 표시합니다."
 
+msgid "The preview could not be loaded."
+msgstr "미리보기를 불러올 수 없습니다."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "시간 및 자재 라인의 시간 가격: 직원을 위한 라인의 요율, 그렇지 않으면 노무 범주를 위한, 그렇지 않으면 노무 범주의 기본 청구 요율, 그 날 유효합니다."
 
@@ -33375,6 +33393,9 @@ msgstr "이 송장에는 사용 가능한 마감일이 없습니다 — Stripe�
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "이 송장은 {currencyCode}에 대해 환율 1을 사용하고 있지만, 오늘 환율은 {currentRate}입니다"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "이 송장은 회계 전환 이전에 전기되었으며 금액이 총계정원장에 반영되지 않아 결제를 적용할 수 없습니다. 전기하면 각 행이 오늘 기준으로 기록될 내용이 반영됩니다. 입고된 물품은 GR/IR을 정리하고, 아직 재고에 있는 물품은 재고 원가에 더해지며, 사용된 물품은 구매 가격 차이로 처리되고, 매입채무는 송장 금액만큼 대변에 기입됩니다. 송장 자체는 변경되지 않습니다."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "이 송장은 이미 이 Carbon 고객과 연결된 Stripe 고객에게 청구됩니다. 세부 사항을 변경하려면 Stripe 대시보드에서 편집하세요."
