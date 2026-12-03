@@ -456,6 +456,9 @@ msgstr "Allocare unità non conformi"
 msgid "Allocate units"
 msgstr "Assegna unità"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Un’altra app sta usando la fotocamera. Chiudila e riprova, oppure scegli invece un file."
+
 msgid "Any part"
 msgstr "Qualsiasi componente"
 
@@ -920,6 +923,9 @@ msgstr "Impossibile caricare l'alimentazione linea"
 
 msgid "Could not look up this label. Try again."
 msgstr "Impossibile cercare questa etichetta. Riprova."
+
+msgid "Could not take the photo"
+msgstr "Impossibile scattare la foto"
 
 msgid "Couldn't load the details"
 msgstr "Impossibile caricare i dettagli"
@@ -3523,8 +3529,8 @@ msgstr "Dimensione testo"
 msgid "The accent color used across Carbon."
 msgstr "Il colore di accento utilizzato in Carbon."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "Il browser ha bloccato la fotocamera. Consenti l’accesso alla fotocamera nella barra degli indirizzi o scegli invece un file."
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Il browser ha bloccato la fotocamera. Consenti l’accesso alla fotocamera nella barra degli indirizzi e riprova, oppure scegli invece un file."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Il cambiamento e il suo motivo vengono conservati nella cronologia del foglio orario."
@@ -3648,6 +3654,9 @@ msgstr "Questo lotto è scaduto e non può essere prelevato."
 
 msgid "This marks the dispatch as completed."
 msgstr "Questo contrassegna l'intervento di manutenzione come Completato."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Questa pagina non può usare la fotocamera. Deve essere servita tramite HTTPS. Scegli invece un file."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Questo componente è stato realizzato su ordinazione. Il suo scarto può riaprire il ciclo di lavorazione per produrre un componente di sostituzione."

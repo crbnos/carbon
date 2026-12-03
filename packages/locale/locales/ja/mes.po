@@ -456,6 +456,9 @@ msgstr "不合格ユニットを割り当てる"
 msgid "Allocate units"
 msgstr "ユニットを割り当てる"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
+
 msgid "Any part"
 msgstr "任意の部品"
 
@@ -920,6 +923,9 @@ msgstr "ラインフィードを読み込めませんでした"
 
 msgid "Could not look up this label. Try again."
 msgstr "このラベルを検索できませんでした。再試行してください。"
+
+msgid "Could not take the photo"
+msgstr "写真を撮影できませんでした"
 
 msgid "Couldn't load the details"
 msgstr "詳細を読み込めませんでした"
@@ -3523,8 +3529,8 @@ msgstr "テキストサイズ"
 msgid "The accent color used across Carbon."
 msgstr "Carbon全体で使用されるアクセントカラー。"
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "ブラウザーがカメラをブロックしました。アドレスバーでカメラへのアクセスを許可するか、代わりにファイルを選択してください。"
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "ブラウザーがカメラをブロックしました。アドレスバーでカメラへのアクセスを許可してもう一度お試しいただくか、代わりにファイルを選択してください。"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "変更とその理由はタイムシートの履歴に保持されます。"
@@ -3648,6 +3654,9 @@ msgstr "このロットは期限切れであり、ピックできません。"
 
 msgid "This marks the dispatch as completed."
 msgstr "この操作により保全指示が完了とマークされます。"
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "このページではカメラを使用できません。HTTPS で提供する必要があります。代わりにファイルを選択してください。"
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "この部品は受注生産で製造されました。スクラップすると、その工順を再オープンして交換部品を製造できます。"

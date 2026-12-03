@@ -456,6 +456,9 @@ msgstr "Başarısız birimleri tahsis et"
 msgid "Allocate units"
 msgstr "Birimleri tahsis et"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
+
 msgid "Any part"
 msgstr "Herhangi bir parça"
 
@@ -920,6 +923,9 @@ msgstr "Hat beslemesi yüklenemedi"
 
 msgid "Could not look up this label. Try again."
 msgstr "Bu etiket aranamadı. Tekrar deneyin."
+
+msgid "Could not take the photo"
+msgstr "Fotoğraf çekilemedi"
 
 msgid "Couldn't load the details"
 msgstr "Ayrıntılar yüklenemedi"
@@ -3523,8 +3529,8 @@ msgstr "Metin boyutu"
 msgid "The accent color used across Carbon."
 msgstr "Carbon'da kullanılan vurgu rengi."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verin veya bunun yerine bir dosya seçin."
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verip tekrar deneyin veya bunun yerine bir dosya seçin."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
@@ -3648,6 +3654,9 @@ msgstr "Bu lot'un süresi doldu ve toplanamaz."
 
 msgid "This marks the dispatch as completed."
 msgstr "Bu bakım emrini Tamamlandı olarak işaretler."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Bu sayfa kamerayı kullanamaz. HTTPS üzerinden sunulmalıdır. Bunun yerine bir dosya seçin."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Bu parça siparişe göre yapılmıştır. Hurdalaması, bir yedek yapmak için rotasını yeniden açabilir."

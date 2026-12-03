@@ -5,10 +5,6 @@
 import { describe, expect, it } from "vitest";
 import { takePhotoMode } from "./camera";
 
-const mediaDevices = {
-  getUserMedia: () => Promise.reject(new Error("unused"))
-} as unknown as MediaDevices;
-
 const WINDOWS_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const IPAD_UA =
@@ -25,7 +21,6 @@ describe("takePhotoMode", () => {
         takePhotoMode({
           userAgent: WINDOWS_UA,
           maxTouchPoints,
-          mediaDevices,
           userAgentData: { platform: "Windows" }
         })
       ).toBe("webcam");
@@ -33,46 +28,33 @@ describe("takePhotoMode", () => {
   });
 
   it("uses the webcam on a Mac with no touch screen", () => {
-    expect(
-      takePhotoMode({ userAgent: IPAD_UA, maxTouchPoints: 0, mediaDevices })
-    ).toBe("webcam");
+    expect(takePhotoMode({ userAgent: IPAD_UA, maxTouchPoints: 0 })).toBe(
+      "webcam"
+    );
   });
 
-  it("opens the camera app on Android, even a tablet asking for desktop sites", () => {
+  it("opens the camera app on Android", () => {
     expect(
       takePhotoMode({
         userAgent: WINDOWS_UA,
         maxTouchPoints: 5,
-        mediaDevices,
         userAgentData: { platform: "Android" }
       })
     ).toBe("native");
     expect(
       takePhotoMode({
         userAgent: FIREFOX_ANDROID_UA,
-        maxTouchPoints: 5,
-        mediaDevices
+        maxTouchPoints: 5
       })
     ).toBe("native");
   });
 
   it("opens the camera app on an iPhone and an iPad", () => {
-    expect(
-      takePhotoMode({ userAgent: IPHONE_UA, maxTouchPoints: 5, mediaDevices })
-    ).toBe("native");
-    expect(
-      takePhotoMode({ userAgent: IPAD_UA, maxTouchPoints: 5, mediaDevices })
-    ).toBe("native");
-  });
-
-  it("keeps the input where the page has no camera API", () => {
-    expect(
-      takePhotoMode({
-        userAgent: WINDOWS_UA,
-        maxTouchPoints: 0,
-        mediaDevices: undefined as unknown as MediaDevices,
-        userAgentData: { platform: "Windows" }
-      })
-    ).toBe("native");
+    expect(takePhotoMode({ userAgent: IPHONE_UA, maxTouchPoints: 5 })).toBe(
+      "native"
+    );
+    expect(takePhotoMode({ userAgent: IPAD_UA, maxTouchPoints: 5 })).toBe(
+      "native"
+    );
   });
 });

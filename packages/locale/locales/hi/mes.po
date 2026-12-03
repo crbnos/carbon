@@ -456,6 +456,9 @@ msgstr "विफल इकाइयों को आवंटित करे�
 msgid "Allocate units"
 msgstr "इकाइयों को आवंटित करें"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
+
 msgid "Any part"
 msgstr "कोई भी पार्ट"
 
@@ -920,6 +923,9 @@ msgstr "लाइन फ़ीड लोड नहीं हो सका"
 
 msgid "Could not look up this label. Try again."
 msgstr "यह लेबल खोजा नहीं जा सका। फिर से प्रयास करें।"
+
+msgid "Could not take the photo"
+msgstr "फ़ोटो नहीं ली जा सकी"
 
 msgid "Couldn't load the details"
 msgstr "विवरण लोड नहीं हो सका"
@@ -3523,8 +3529,8 @@ msgstr "पाठ आकार"
 msgid "The accent color used across Carbon."
 msgstr "Carbon में उपयोग किया जाने वाला उच्चारण रंग।"
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। एड्रेस बार में कैमरा एक्सेस की अनुमति दें, या इसके बजाय फ़ाइल चुनें।"
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। एड्रेस बार में कैमरा एक्सेस की अनुमति दें और फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "परिवर्तन और इसका कारण टाइमशीट के इतिहास में रखा जाता है।"
@@ -3648,6 +3654,9 @@ msgstr "यह लॉट समाप्त हो गया है और इ�
 
 msgid "This marks the dispatch as completed."
 msgstr "यह रखरखाव कार्य को पूर्ण के रूप में चिह्नित करता है।"
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "यह पेज कैमरा उपयोग नहीं कर सकता। इसे HTTPS पर सर्व किया जाना चाहिए। इसके बजाय फ़ाइल चुनें।"
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "यह पार्ट ऑर्डर के अनुसार बनाया गया था। इसे स्क्रैप करने से इसकी रूटिंग को फिर से खोला जा सकता है ताकि एक रिप्लेसमेंट बनाया जा सके।"

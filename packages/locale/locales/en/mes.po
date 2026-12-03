@@ -456,6 +456,9 @@ msgstr "Allocate failed units"
 msgid "Allocate units"
 msgstr "Allocate units"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
+
 msgid "Any part"
 msgstr "Any part"
 
@@ -920,6 +923,9 @@ msgstr "Could not load the line feed"
 
 msgid "Could not look up this label. Try again."
 msgstr "Could not look up this label. Try again."
+
+msgid "Could not take the photo"
+msgstr "Could not take the photo"
 
 msgid "Couldn't load the details"
 msgstr "Couldn't load the details"
@@ -3523,8 +3529,8 @@ msgstr "Text size"
 msgid "The accent color used across Carbon."
 msgstr "The accent color used across Carbon."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "The change and its reason are kept in the timesheet's history."
@@ -3648,6 +3654,9 @@ msgstr "This lot is expired and can't be picked."
 
 msgid "This marks the dispatch as completed."
 msgstr "This marks the dispatch as completed."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "This part was made to order. Scrapping it can reopen its routing to make a replacement."

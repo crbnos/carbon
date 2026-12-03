@@ -456,6 +456,9 @@ msgstr "Allouer les unités défaillantes"
 msgid "Allocate units"
 msgstr "Allouer les unités"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Une autre application utilise la caméra. Fermez-la et réessayez, ou choisissez plutôt un fichier."
+
 msgid "Any part"
 msgstr "Toute pièce"
 
@@ -920,6 +923,9 @@ msgstr "Impossible de charger l'alimentation de ligne"
 
 msgid "Could not look up this label. Try again."
 msgstr "Impossible de rechercher cette étiquette. Réessayez."
+
+msgid "Could not take the photo"
+msgstr "Impossible de prendre la photo"
 
 msgid "Couldn't load the details"
 msgstr "Impossible de charger les détails"
@@ -3523,8 +3529,8 @@ msgstr "Taille du texte"
 msgid "The accent color used across Carbon."
 msgstr "Couleur d'accent utilisée dans Carbon."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "Le navigateur a bloqué la caméra. Autorisez l’accès à la caméra dans la barre d’adresse ou choisissez plutôt un fichier."
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Le navigateur a bloqué la caméra. Autorisez l’accès à la caméra dans la barre d’adresse et réessayez, ou choisissez plutôt un fichier."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "La modification et sa raison sont conservées dans l'historique de la feuille de temps."
@@ -3648,6 +3654,9 @@ msgstr "Ce lot est expiré et ne peut pas être prélevé."
 
 msgid "This marks the dispatch as completed."
 msgstr "Ceci marque l'intervention de maintenance comme terminée."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Cette page ne peut pas utiliser la caméra. Elle doit être servie en HTTPS. Choisissez plutôt un fichier."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Cette pièce a été fabriquée sur commande. La mettre au rebut peut rouvrir sa gamme pour en fabriquer un remplacement."

@@ -456,6 +456,9 @@ msgstr "分配不合格单位"
 msgid "Allocate units"
 msgstr "分配单位"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
+
 msgid "Any part"
 msgstr "任意零件"
 
@@ -920,6 +923,9 @@ msgstr "无法加载生产线"
 
 msgid "Could not look up this label. Try again."
 msgstr "无法查询此标签，请重试。"
+
+msgid "Could not take the photo"
+msgstr "无法拍照"
 
 msgid "Couldn't load the details"
 msgstr "无法加载详细信息"
@@ -3523,8 +3529,8 @@ msgstr "文本大小"
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色。"
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "浏览器已阻止摄像头。请在地址栏中允许摄像头访问，或改为选择文件。"
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "浏览器已阻止摄像头。请在地址栏中允许摄像头访问后重试，或改为选择文件。"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "更改及其原因保存在时间表的历史记录中。"
@@ -3648,6 +3654,9 @@ msgstr "此批次已过期，无法拣货。"
 
 msgid "This marks the dispatch as completed."
 msgstr "这将标记维护工单为已完成。"
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "此页面无法使用摄像头。页面必须通过 HTTPS 提供。请改为选择文件。"
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "此零件是按订单制造的。将其报废可重新打开其工艺路线以制造替换件。"

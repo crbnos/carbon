@@ -456,6 +456,9 @@ msgstr "Распределить неудачные единицы"
 msgid "Allocate units"
 msgstr "Распределить единицы"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Камера используется другим приложением. Закройте его и повторите попытку или выберите файл."
+
 msgid "Any part"
 msgstr "Любая деталь"
 
@@ -920,6 +923,9 @@ msgstr "Не удалось загрузить линию подачи"
 
 msgid "Could not look up this label. Try again."
 msgstr "Не удалось найти эту метку. Попробуйте ещё раз."
+
+msgid "Could not take the photo"
+msgstr "Не удалось сделать фото"
 
 msgid "Couldn't load the details"
 msgstr "Не удалось загрузить сведения"
@@ -3523,8 +3529,8 @@ msgstr "Размер текста"
 msgid "The accent color used across Carbon."
 msgstr "Цвет акцента, используемый во всём Carbon."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в адресной строке или выберите файл."
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в адресной строке и повторите попытку или выберите файл."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Изменение и его причина хранятся в истории таблицы учёта рабочего времени."
@@ -3648,6 +3654,9 @@ msgstr "Срок этой партии истек, и она не может б�
 
 msgid "This marks the dispatch as completed."
 msgstr "Это отмечает заявку на техобслуживание как завершённую."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Эта страница не может использовать камеру. Она должна открываться по HTTPS. Выберите файл."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Эта деталь была произведена на заказ. Списание может открыть заново ее маршрут для создания замены."

@@ -456,6 +456,9 @@ msgstr "Przydziel jednostki z błędami"
 msgid "Allocate units"
 msgstr "Przydziel jednostki"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Inna aplikacja używa kamery. Zamknij ją i spróbuj ponownie lub zamiast tego wybierz plik."
+
 msgid "Any part"
 msgstr "Dowolna część"
 
@@ -920,6 +923,9 @@ msgstr "Nie udało się wczytać zasilania linii"
 
 msgid "Could not look up this label. Try again."
 msgstr "Nie udało się wyszukać tej etykiety. Spróbuj ponownie."
+
+msgid "Could not take the photo"
+msgstr "Nie udało się zrobić zdjęcia"
 
 msgid "Couldn't load the details"
 msgstr "Nie udało się załadować szczegółów"
@@ -3523,8 +3529,8 @@ msgstr "Rozmiar tekstu"
 msgid "The accent color used across Carbon."
 msgstr "Kolor akcentu używany w Carbon."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
-msgstr "Przeglądarka zablokowała kamerę. Zezwól na dostęp do kamery na pasku adresu lub zamiast tego wybierz plik."
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Przeglądarka zablokowała kamerę. Zezwól na dostęp do kamery na pasku adresu i spróbuj ponownie lub zamiast tego wybierz plik."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Zmiana i jej przyczyna są przechowywane w historii arkusza czasu."
@@ -3648,6 +3654,9 @@ msgstr "Ta partia wygasła i nie można jej pobrać."
 
 msgid "This marks the dispatch as completed."
 msgstr "To oznacza Zlecenie utrzymania ruchu jako zakończone."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Ta strona nie może używać kamery. Musi być udostępniana przez HTTPS. Zamiast tego wybierz plik."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Ta część została wyprodukowana na zamówienie. Jej skierowanie do braku może ponownie otworzyć jej marszrutę, aby stworzyć zamiennik."
