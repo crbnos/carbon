@@ -57,6 +57,7 @@ export const TestRegistry = {
   /** A `ValidatedForm`. */
   form: [
     "accounting.activation",
+    "apiKey",
     "approvalRule",
     "changeNotice",
     "changeNotice.affectedItem",
@@ -69,6 +70,9 @@ export const TestRegistry = {
     "customerPortal",
     "customerType",
     "demandForecast",
+    "employee",
+    "employee.access",
+    "employeeType",
     "fixedAsset",
     "fixedAsset.capitalize",
     "fixedAsset.register",

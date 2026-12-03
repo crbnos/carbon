@@ -58,8 +58,11 @@ import {
   serviceJob,
   setLaborRates
 } from "./records/service/service-job.ts";
+import { apiKey } from "./records/settings/api-key.ts";
 import { companySettings } from "./records/settings/company-settings.ts";
 import { ssoConnection } from "./records/settings/sso-connection.ee.ts";
+import { employeeType } from "./records/users/employee-type.ts";
+import { employee } from "./records/users/employee.ts";
 import { group } from "./records/users/group.ts";
 
 export { expect } from "@carbon/testing/helpers";
@@ -68,6 +71,7 @@ export { expect } from "@carbon/testing/helpers";
 function bindRecords(context: Context) {
   return {
     assemblyInstructions: assemblyInstructions(context),
+    apiKey: bindCreate(apiKey, context),
     bulkJobs: bindCreate(bulkJobs, context),
     changeNotice: bindCreate(changeNotice, context),
     contract: bindCreate(contract, context),
@@ -76,6 +80,8 @@ function bindRecords(context: Context) {
     customerType: bindCreate(customerType, context),
     demandForecast: bindCreate(demandForecast, context),
     depreciationRun: bindCreate(depreciationRun, context),
+    employee: bindCreate(employee, context),
+    employeeType: bindCreate(employeeType, context),
     fixedAsset: bindCreate(fixedAsset, context),
     group: bindCreate(group, context),
     inspectionPlan: bindCreate(inspectionPlan, context),

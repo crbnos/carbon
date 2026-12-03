@@ -16,6 +16,7 @@ import {
   useRouteDialog,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import {
@@ -77,6 +78,7 @@ const CreateEmployeeModal = ({ invitable }: CreateEmployeeModalProps) => {
       <ModalOverlay />
       <ModalContent>
         <ValidatedForm
+          data-testid={getTestId("form", "employee")}
           method="post"
           action={path.to.newEmployee}
           validator={createEmployeeValidator}

@@ -16,6 +16,7 @@ import {
   ModalTitle,
   useRouteDialog
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";
@@ -62,6 +63,7 @@ const EmployeeTypeForm = ({
     >
       <ModalContent size="xlarge">
         <ValidatedForm
+          data-testid={getTestId("form", "employeeType")}
           validator={employeeTypeValidator}
           method="post"
           action={
