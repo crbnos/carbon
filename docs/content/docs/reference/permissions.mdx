@@ -31,6 +31,8 @@ Each company keeps its own levels, so one person can have Full on Accounting in 
 
 Carbon checks levels in two places. The app uses them to show or hide screens and buttons, and the database enforces the same levels through row-level security. A request that skips the UI still cannot reach data its level does not allow, which is what makes the model safe for [API keys](/docs/building/api-keys).
 
+When a level is missing, Carbon says which one. A link to a page you cannot open shows the refusal in place, inside the app, and names the page and level you need, such as "You need Inventory › Receipts: View". A refused save shows the same reason in its error message and keeps you on the form.
+
 ## Employee types
 
 An employee type is a role. It holds one level per module, and everyone with the type gets those levels. Define a "Buyer" type once, with Edit on Purchasing and View on Inventory, and assign it to each buyer. Edit types under **Users → Employee Types**. Editing access is a paid feature on Carbon Cloud <PlanBadge plan="Business" />.
@@ -39,12 +41,14 @@ An employee type is a role. It holds one level per module, and everyone with the
 A change to a type's levels applies to every person with that type on their next request, not only to people you assign later. A person with a personal override on a module keeps that override.
 </Callout>
 
+When people on the type have their own settings, the editor says so above the grid: **"N people have their own settings"**. Click it to list those people, each linked to their Access tab. **Reset all to role** clears the own settings of every person on the type, on every module. It needs Edit on **Accounts**, runs in the background and notifies you when it ends.
+
 The editor also shows **Who has access**. Pick a module and a lowest level, such as "Edit or more", to list every person and API key that reaches it, with their level. Use it for access reviews.
 
-Two types are created with every company and cannot be deleted. Each has a fixed system type, so you can rename it without breaking Carbon's own lookups:
+Two types are created with every company and cannot be deleted. Each has a fixed system type, which Carbon's own lookups use:
 
 <FieldTable>
-  <Field name="Admin">Full on every module, including modules added to Carbon later. Its grid and personal overrides do not change that. Assign it to the people who run the company's Carbon setup.</Field>
+  <Field name="Admin">Full on every module, including modules added to Carbon later. Its editor is read-only: you cannot rename it or change its grid, so create a new type for different access. Assign it to the people who run the company's Carbon setup. Carbon refuses to move the last active Admin to another type, or to deactivate them.</Field>
   <Field name="Console Operator">The type of shop-floor PIN accounts. Carbon assigns it when you add an operator (below), so you do not assign it by hand.</Field>
 </FieldTable>
 
@@ -69,7 +73,13 @@ To change many people at once, use the bulk editor from the accounts list. Selec
   <Field name="Update Permissions">Set each chosen module to exactly the level you set, up or down.</Field>
 </FieldTable>
 
-Both modes write personal overrides. When the level you set equals the person's role level, Carbon removes their override instead, so the person follows the role again.
+Both modes write personal overrides on pages, never on a whole module: a chosen module becomes one override per page. When the level you set on a page equals the person's role level there, Carbon removes their override instead, so the person follows the role again. A person's old override on a whole module is replaced by page overrides, so a page Carbon adds to that module later follows their type.
+
+The bulk edit runs in the background, one person at a time. When it ends, a notification gives the totals: the people it changed, the people it skipped (no change, or refused, with the reason), and any that failed.
+
+<Callout type="warn" title="A save is refused rather than lost">
+If someone else changed a type or a person after you opened the editor, Carbon refuses your save and asks you to reload, so neither change is lost. A save that would take away your own Edit on **Accounts** or **Employee Types** is refused too, so you cannot lock yourself out of user management.
+</Callout>
 
 <Callout type="note" title="A change applies on the next request">
 Carbon caches each person's access. Saving a person's overrides clears their cache, and saving an employee type clears the cache of everyone with that type, so the new levels apply on each person's next request.
@@ -105,6 +115,14 @@ When a PIN account needs ERP access, convert it: give it an email and an employe
 
 A PIN account has only the levels of its Console Operator type, so a lost or shared tablet cannot reach the office side of Carbon. For the operator experience itself, such as clocking on, reporting quantities and issuing material, see the [MES reference](/docs/reference/mes) and the [run the floor tour](/guides/floor).
 
+Each action on the floor checks the levels of the operator who is pinned in, and a station with nobody pinned in can do nothing but take a PIN. A new Console Operator type gets Edit on Production, Inventory and Quality, View on Resources and People, and Edit on **Resources › Dispatches** and **Service › Jobs** for the maintenance and service screens. An operator's own timesheet needs no Projects access: logging and submitting your own time needs only membership of the company, as **My Time** does in the ERP.
+
+Console mode belongs to the browser, not to the sign-in. Signing out, or a session that ends, does not end it: the next sign-in on that browser starts in console mode again, with nobody pinned in. Only the station's own account, pinned in with its PIN, leaves console mode, so a station account needs a console PIN before it turns console mode on. To free a station whose account cannot pin in, set that account's console PIN in the ERP. Turning console mode off for the company signs every station out the next time it opens the MES.
+
+<Callout type="note" title="Console mode needs a server setting">
+On a self-hosted server, console mode needs `SUPABASE_JWT_SECRET`, which Carbon signs each operator's session with. Without it, **Settings → People** and the MES account menu show **"Console mode is unavailable: the server is missing a setting."** and the Console Mode switch stays off, and a station already in console mode shows a blocking screen. The server logs the missing variable's name; operators never see it. Opening the ERP on a console station shows **"This browser is a console terminal"**, with buttons to open the MES or sign out.
+</Callout>
+
 ## Where each piece lives
 
 <Cards>
@@ -125,7 +143,7 @@ A PIN account has only the levels of its Console Operator type, so a lost or sha
 Access levels, PIN accounts, and why an access change did not take.
 
 ### How levels map to permission keys
-Internally a check is a key `<page>_<action>`, such as `sales.quotes_view` or `inventory.quantities_update`. A level holds these actions: View holds view; Create holds view and create; Edit holds view, create and update; Full holds all four. So `inventory.quantities_update` means Edit or Full on that page. The Items row in the grid is the `parts` module. Grants are rows of the `permission` table, one per role (`employeeTypeId`), person (`userId`) or API key (`apiKeyId`). A person's level is their own grant on the module if one exists, else their role's. The Admin system type resolves to Full and ignores grants.
+Internally a check is a page key `<page>_<action>`, such as `sales.quotes_view` or `inventory.quantities_update`. A gate names each page it needs and the lowest level there. A level holds these actions: View holds view; Create holds view and create; Edit holds view, create and update; Full holds all four. So `inventory.quantities_update` means Edit or Full on that page. The Items row in the grid is the `parts` module. A database read admits View on any page of the table's module, except a few tables the database reads on their own page only: bank accounts, time cards, payroll totals, API keys and their rate limits, webhooks, and integration connections. The Integrations page's other records stay readable with any Settings page. A person always reads their own time cards. The access grid notes only this database rule under a page row: "The database API reads these records only with this page" for a page whose every table is read on its own page, with "and each person reads their own" for Timecards. It says nothing about other readers: reports can show totals from these records, such as clocked hours and gross wages, and a company backup holds every row. Journal Entries keeps service and MCP reads to its page only, but the database API still reads its records with any page of Accounting, which its grid note says. A run's Documents panel shows the number and status of the run's own journals to anyone with View on that run's page (Depreciation, Revenue Recognition or Leases). Two known gaps remain: the period close checklist lists Draft journal numbers to anyone with View on Accounting Periods, and a consolidated report drawer (all companies) checks Journal Entries in the active company only, then shows the journal lines of every company in the group. Grants are rows of the `permission` table, one per role (`employeeTypeId`), person (`userId`) or API key (`apiKeyId`). A person's level is their own grant on the module if one exists, else their role's. The Admin system type resolves to Full and ignores grants.
 
 ### "Incorrect PIN"
 The 4-digit PIN entered on the shop-floor station doesn't match the operator's account. Re-enter it, or reset the operator's PIN from **Users → Operators**.
@@ -135,6 +153,24 @@ Five wrong PINs for one person within 15 minutes lock that person's pin-in for a
 
 ### "No PIN set. Ask an admin to set a console PIN for you."
 The person has no PIN on record, and PINs are never chosen on the floor: an admin generates one. For an operator, use **Reset PIN** on **Users → Operators** (needs Edit on Users). For any other employee, use **Set Console PIN** on the **Accounts** list, which also needs Edit on Settings, because a PIN lets whoever holds it act as that person on the floor.
+
+### `You need <Module> › <Page>: <Level>` or `You need access to <Module> › <Page>`
+The refusal names the pages the action needs. "Or" between pages means any one of them is enough; "and" means the person needs every page listed, each at the level shown. Give the person that level on the page (or pages), through their type or an override. A refused page link, or a document link such as a PDF, shows this in place as a 403. A refused save stays on its form and shows it in a toast.
+
+### "The Admin role always has full access. Create a new role instead."
+The Admin type is read-only: nobody can rename it or change its grants. Create a new employee type for different access.
+
+### "This is the last active Admin. Make someone else an Admin first."
+Moving the last active Admin to another type, or deactivating them, would leave the company with no Admin. Put another active person on the Admin type first.
+
+### "Someone changed this since you opened it. Reload and try again."
+The type or person changed after the editor loaded. Reload the page to see the current access, then make the change again.
+
+### "This change removes your own access to manage users."
+The save would take away the editor's own Edit on Users › Accounts or Users › Employee Types. Ask another person with that access to make the change. In a bulk edit, the editor's own row is skipped with this reason.
+
+### "Console mode is unavailable: the server is missing a setting."
+The server has no `SUPABASE_JWT_SECRET`, so it cannot sign a pinned operator's session. The server log names the variable. Set it on the ERP and MES servers, then turn console mode on.
 
 ### "Group members are required"
 A bulk action (bulk permission edit, group edit, deactivate, resend or revoke invite) was submitted with no users selected. Select at least one user first.

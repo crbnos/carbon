@@ -82,7 +82,7 @@ async function supplierPart(company: Company, itemId: string): Promise<string> {
 
 const FORBIDDEN = {
   category: "forbidden",
-  message: "You do not have permission to do this"
+  title: "You do not have permission to do this"
 };
 
 test("a row is checked against the page of its type", async ({
@@ -94,9 +94,13 @@ test("a row is checked against the page of its type", async ({
     data: "ran",
     error: null
   });
-  expect(
-    (await setCost(ctx, { itemId: await item(company, "Part") })).error
-  ).toMatchObject(FORBIDDEN);
+  const part = await setCost(ctx, { itemId: await item(company, "Part") });
+  expect(part.error).toMatchObject(FORBIDDEN);
+  // The refusal names the page the row's type picked, not every item page.
+  expect(part.error?.reason).toEqual({
+    code: "needsAccess",
+    values: { pages: [{ page: "parts.parts", level: "Edit" }], match: "all" }
+  });
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(
     (await setCost(ctx, { itemId: await item(company, "Fixture") })).error

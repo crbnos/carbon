@@ -14,6 +14,7 @@ import {
   batchOperationsInput,
   createInput,
   issueInput,
+  ownTimeRule,
   postInventoryAdjustmentInput,
   postMaintenanceEventInput,
   postPickingInput,
@@ -75,8 +76,9 @@ export const postingPermissions = {
   "trigger-rework": production.triggerReworkPermission,
   "trigger-correction": production.triggerCorrectionPermission,
   "reject-inspection": quality.rejectInspection.permission,
-  "save-timesheet-entry": projects.saveTimesheetEntryPermission,
-  "submit-timesheet-week": projects.submitTimesheetWeekPermission,
+  // Your own time needs company membership, as the ERP's My Time has it.
+  "save-timesheet-entry": ownTimeRule(projects.saveTimesheetEntryPermission),
+  "submit-timesheet-week": ownTimeRule(projects.submitTimesheetWeekPermission),
   "post-timesheet": projects.postTimesheetPermission
 };
 

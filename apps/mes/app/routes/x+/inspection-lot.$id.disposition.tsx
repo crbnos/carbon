@@ -2,12 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { combineGates, postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import {
+  holdsGate,
+  type PageGate,
+  refusalReason,
+  userActor
+} from "@carbon/database/access";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
+import { reasonText } from "@carbon/utils/reason-text";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
@@ -40,9 +48,12 @@ import { path } from "#/utils/path";
 // only. The disposition is one-shot (requireOpen): postings can never re-run.
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "quality.inspections": "Edit"
-  });
+  const { client, companyId, userId, permissions, role } = await authorize(
+    request,
+    {
+      "quality.inspections": "Edit"
+    }
+  );
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -229,6 +240,52 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  // The postings below run after the lot closes, which cannot be undone.
+  // Refuse before the close an operator who may not make every one of them:
+  // the gate is built from the postings' own rules (`postingGate`).
+  const scrapping = scrapTotal > 0 && !!scrapReasonId;
+  const reworking = reworkTotal > 0 && !!targetOperationId && !!reworkReason;
+  const gates: PageGate[] = [
+    ...(completionQuantity > 0 || scrapping
+      ? [postingGate("issue", "jobOperationDryRun")]
+      : []),
+    ...(completionQuantity > 0
+      ? [
+          postingGate(
+            "issue",
+            state.requiresSerialTracking
+              ? "jobOperationSerialComplete"
+              : state.requiresBatchTracking && state.batchTrackedEntityId
+                ? "jobOperationBatchComplete"
+                : "jobOperation"
+          )
+        ]
+      : []),
+    ...(scrapping ? [postingGate("issue", "jobOperation")] : []),
+    ...(reworking
+      ? [
+          postingGate(
+            correctionIdOfTarget(targetOperationId!) !== null
+              ? "trigger-correction"
+              : "trigger-rework"
+          ),
+          postingGate("recalculate")
+        ]
+      : [])
+  ];
+  const postingsGate = combineGates(...gates);
+  if (!holdsGate(permissions, postingsGate, companyId)) {
+    const reason = refusalReason(
+      postingsGate,
+      userActor({ role, permissions }),
+      companyId
+    );
+    return fail(
+      null,
+      reason ? reasonText(reason) : "You do not have permission to do this"
+    );
+  }
+
   // Required scans: the units this decision completes must hold their
   // tracked parts. Refuse before the lot closes; a closed lot cannot be
   // dispositioned again.
@@ -249,7 +306,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     jobOperationId: state.jobOperationId,
     quantity: completionQuantity + (scrapReasonId ? scrapTotal : 0),
     companyId,
-    userId
+    userId,
+    client
   });
   if (backflushCheck.error) {
     return fail(backflushCheck.error, backflushCheck.message!);
@@ -292,6 +350,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         workCenterId: state.operation.workCenterId,
         inspectionId: id,
         eventIds,
+        client,
         companyId,
         userId
       });
@@ -351,7 +410,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const backflush = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         id: state.jobOperationId,
         type: "jobOperation",
@@ -379,12 +438,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const rework = jobCorrectionId
       ? await erpPosting(
           "trigger-correction",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, jobCorrectionId }
         )
       : await erpPosting(
           "trigger-rework",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, targetJobOperationId: targetOperationId }
         );
     if (rework.error) {
@@ -396,7 +455,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const recalculated = await erpPosting(
       "recalculate",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         type: "jobRequirements",
         id: state.jobId

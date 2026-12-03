@@ -20,6 +20,7 @@ import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
+import { productionQuantityEditGate } from "../../production.models";
 import type { ProductionQuantity, ScrapReason } from "../../types";
 
 type ProductionQuantitiesTableProps = {
@@ -196,14 +197,15 @@ const ProductionQuantitiesTable = memo(
     >(
       (row) => (
         <>
-          <MenuItem
-            shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "production.jobs": "Edit" })}
-            onClick={() => navigate(row.id)}
-          >
-            <MenuIcon icon={<LuPencil />} />
-            Edit Quantity
-          </MenuItem>
+          {permissions.has(productionQuantityEditGate) && (
+            <MenuItem
+              shortcut={MENU_ITEM_SHORTCUTS.edit}
+              onClick={() => navigate(row.id)}
+            >
+              <MenuIcon icon={<LuPencil />} />
+              Edit Quantity
+            </MenuItem>
+          )}
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive

@@ -19,7 +19,8 @@ import {
   type CreateInput,
   type CreateResult,
   type CreateResultFor,
-  createInput
+  createInput,
+  type PostingCaller
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
@@ -50,7 +51,6 @@ import {
   getCompanyTimeZone as resolveCompanyTimeZone
 } from "@carbon/database";
 import {
-  type AnyOfGate,
   admits,
   ITEM_TYPE_PAGES,
   type PageGate,
@@ -181,7 +181,6 @@ import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
-import type { PrinterRoute } from "@carbon/printing";
 import { credit, debit } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
@@ -1618,34 +1617,6 @@ export async function refuseUnlessOwned(
 }
 
 /**
- * For a write whose gate admits a key without what the write needs: one gated
- * on `"employee"` (a person logs their own time, but that gate admits an API
- * key holding any permission, even a read-only one), and one gated narrower
- * than what its writes need (the Accounts Create invites, a custom field
- * write the table's own page decides). A key also needs `required`: every
- * entry of a page gate, or one gate of an `anyOf`.
- */
-export function refuseKeyWithout(
-  ctx: ServiceContext,
-  required: PageGate | AnyOfGate
-): CarbonError | null {
-  if (ctx.actor.type !== "apiKey" || ctx.can(required)) return null;
-  const named = (gate: PageGate) =>
-    Object.entries(gate)
-      .map(([page, level]) => `${page}: ${level}`)
-      .join(", ");
-  const gates = "anyOf" in required ? required.anyOf : [required];
-  return ctx.error(
-    "forbidden",
-    `This API key needs ${
-      gates.length === 1
-        ? named(gates[0]!)
-        : `one of ${gates.map(named).join("; ")}`
-    } to do this`
-  );
-}
-
-/**
  * Whether `userId` is an ACTIVE employee of `companyId` — the check every
  * user-id field that names a person in the company needs before it is saved
  * (a planning action's assignee, a responsible employee). Those columns
@@ -1696,7 +1667,6 @@ type AppShellRows = {
     PublicTables["userModulePreference"]["Row"],
     "module" | "position" | "hidden" | "hiddenSubmodules" | "submoduleOrder"
   >[];
-  printerRoutes: PrinterRoute[];
   implementationHub: PublicTables["implementationHub"]["Row"] | null;
 };
 
@@ -2239,7 +2209,9 @@ export async function invalidateLocationTimeZone(
 
 export type { PostingHandles };
 
-type PostingRule<I> = PermissionRule<I> | ((input: I) => Permissions);
+type PostingRule<I> =
+  | PermissionRule<I>
+  | ((input: I, caller: PostingCaller) => Permissions);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
   | { data: R; error: null }
@@ -2383,7 +2355,12 @@ async function runPosting<I, R>(
         await authorizePostingCaller(
           handles,
           caller,
-          typeof as === "function" ? as(parsed) : resolvePermissions(as, parsed)
+          typeof as === "function"
+            ? as(parsed, {
+                userId: handles.userId,
+                apiKey: caller.type === "apiKey"
+              })
+            : resolvePermissions(as, parsed)
         );
       }
       const ctx = createServiceContext({
@@ -17230,11 +17207,7 @@ export function backdatedPostingDate(
   if (refusal) {
     throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES[refusal]);
   }
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenError(
-      "Posting on a past date needs Edit on Journal Entries."
-    );
-  }
+  ctx.requireAccess({ "accounting.journalEntries": "Edit" });
   return requested;
 }
 

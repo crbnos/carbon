@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { timerEndPermission, timerStartPermission } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
@@ -113,6 +114,7 @@ import {
   procedureStatus,
   productionEventValidator,
   productionOrderValidator,
+  productionQuantityEditGate,
   productionQuantityValidator,
   type RefusedPlanningOrder,
   SCHEDULED_JOB_STATUSES,
@@ -1658,7 +1660,7 @@ export const startOperationTimer = defineServiceFn({
     workCenterId: z.string().optional(),
     trackedEntityId: z.string().optional()
   }),
-  permission: { "production.jobs": "Create" },
+  permission: timerStartPermission,
 
   async run(ctx, input) {
     if (ctx.actor.type !== "user") {
@@ -1703,7 +1705,7 @@ export const startOperationTimer = defineServiceFn({
  */
 export const endOperationTimer = defineServiceFn({
   input: z.object({ productionEventId: z.string().min(1) }),
-  permission: { "production.jobs": "Edit" },
+  permission: timerEndPermission,
 
   async run(ctx, { productionEventId }) {
     if (ctx.actor.type !== "user") {
@@ -5899,13 +5901,12 @@ export const createProductionQuantity = defineServiceFn({
  * Correct a recorded production quantity.
  *
  * @remarks
- * Needs Edit on the job's quantities (Production → Jobs) and accounting
- * update, since the quantity feeds the job's costing. A scrap reason is kept
- * only on Scrap. Not published: it needs two modules' permissions.
+ * Needs Edit on the job's quantities (Production → Jobs). A scrap reason is
+ * kept only on Scrap.
  */
 export const updateProductionQuantity = defineServiceFn({
   input: productionQuantityValidator.safeExtend({ id: z.string() }),
-  permission: { "production.jobs": "Edit", "accounting.reporting": "Edit" },
+  permission: productionQuantityEditGate,
 
   async run(ctx, { id, ...quantity }) {
     const update = await service.upsertProductionQuantity(
@@ -9102,9 +9103,7 @@ export const upsertMakeMethodFromJob = defineServiceFn({
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
-    if (!ctx.can({ "production.jobs": "Edit" })) {
-      return ctx.error("forbidden", "Saving a job's method needs Edit on Jobs");
-    }
+    ctx.requireAccess({ "production.jobs": "Edit" });
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
     return unwrap(
@@ -9132,9 +9131,7 @@ export const upsertMakeMethodFromJobMethod = defineServiceFn({
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
-    if (!ctx.can({ "production.jobs": "Edit" })) {
-      return ctx.error("forbidden", "Saving a job's method needs Edit on Jobs");
-    }
+    ctx.requireAccess({ "production.jobs": "Edit" });
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
     return unwrap(

@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
+import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import { isChangeNoticeLocked } from "@carbon/database/change-notice";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -1124,6 +1126,10 @@ export const serviceValidator = applyStorageAndShelfLifeRefines(
     })
   )
 );
+
+/** Creating an item of a type, or a record that creates one (a revision, a change notice's New Part, a supplier part): its type's page at Create. */
+export const itemCreateGate = (type: Database["public"]["Enums"]["itemType"]) =>
+  ({ [ITEM_TYPE_PAGES[type]]: "Create" }) as const;
 
 export const supplierPartValidator = z.object({
   id: zfd.text(z.string().optional()),

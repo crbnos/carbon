@@ -65,7 +65,6 @@ import {
   getLocationTimeZone,
   invokeCreate,
   invokePosting,
-  refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
@@ -3012,15 +3011,8 @@ export const setStockTransferStatus = defineServiceFn({
       return ctx.error("notFound", "The stock transfer could not be found");
     }
     // Reopening unlocks completed inventory moves.
-    if (
-      status !== "Completed" &&
-      current.data.status === "Completed" &&
-      !ctx.can({ "inventory.stockTransfers": "Full" })
-    ) {
-      return ctx.error(
-        "forbidden",
-        "Reopening a completed stock transfer needs the inventory delete permission"
-      );
+    if (status !== "Completed" && current.data.status === "Completed") {
+      ctx.requireAccess({ "inventory.stockTransfers": "Full" });
     }
 
     // The page's Complete button rule, checked here so a refused request
@@ -4000,13 +3992,9 @@ export const setPickingListStatus = defineServiceFn({
 
     if (
       isPickingListLocked(current.data.status) &&
-      !isPickingListLocked(status) &&
-      !ctx.can({ "inventory.pickingLists": "Full" })
+      !isPickingListLocked(status)
     ) {
-      return ctx.error(
-        "forbidden",
-        "Reopening a closed picking list needs the inventory delete permission"
-      );
+      ctx.requireAccess({ "inventory.pickingLists": "Full" });
     }
 
     let finalStatus = status;
@@ -4390,8 +4378,9 @@ export const scanKanban = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { kanbanId }): Promise<KanbanScan | CarbonError> {
-    const keyRefused = refuseKeyWithout(ctx, { "inventory.kanbans": "Edit" });
-    if (keyRefused) return keyRefused;
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({ "inventory.kanbans": "Edit" });
+    }
 
     const client = ctx.asCaller.supabase;
     const serviceRole = ctx.asSystem.supabase;
@@ -4410,10 +4399,9 @@ export const scanKanban = defineServiceFn({
     // writes as the key, but RLS refuses a new order only after its number
     // is taken.
     const cardPermission = service.kanbanKeyGate(card);
-    const cardRefused = cardPermission
-      ? refuseKeyWithout(ctx, cardPermission)
-      : null;
-    if (cardRefused) return cardRefused;
+    if (cardPermission && ctx.actor.type === "apiKey") {
+      ctx.requireAccess(cardPermission);
+    }
 
     // replenishKanban checks a Transfer card's units itself, for scans and
     // level checks alike.
@@ -7584,19 +7572,12 @@ export const deleteStorageTypeWithCascade = defineServiceFn({
         );
       }
       // The cascade edits those storage units.
-      if (
-        !ctx.can({
-          anyOf: anyOf(
-            [
-              "inventory.storageUnits",
-              ...(writersOf("storageUnit") as PageId[])
-            ],
-            "Edit"
-          )
-        })
-      ) {
-        return ctx.error("forbidden", "You do not have permission to do this");
-      }
+      ctx.requireAccess({
+        anyOf: anyOf(
+          ["inventory.storageUnits", ...(writersOf("storageUnit") as PageId[])],
+          "Edit"
+        )
+      });
     }
     await service.deleteStorageTypeWithCascade(
       ctx.asSystem.pg,

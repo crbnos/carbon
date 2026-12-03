@@ -115,7 +115,6 @@ import {
   invalidateCompanyTimeZone,
   invokePosting,
   isActiveCompanyEmployee,
-  refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import { sendMfaRequiredEmails } from "~/services/mfa-email.server";
@@ -646,12 +645,7 @@ export const updateQualitySettings = defineServiceFn({
     if (location) {
       // The write below runs as the system, so it checks what the location's
       // row-level security (locations edit) would have.
-      if (!ctx.can({ "resources.locations": "Edit" })) {
-        return ctx.error(
-          "forbidden",
-          "You do not have permission to change this location"
-        );
-      }
+      ctx.requireAccess({ "resources.locations": "Edit" });
       const ids = [
         location.inspectionStorageUnitId,
         location.rejectedStorageUnitId
@@ -2483,7 +2477,7 @@ export const deactivateCompanyIntegration = defineServiceFn({
   async run(ctx, { id }) {
     if (
       !isIntegrationWhitelisted(id) &&
-      !(await companyHasFeature(ctx.asCaller.supabase, ctx.company.id, {
+      !(await companyHasFeature(ctx.company.id, {
         feature: "INTEGRATIONS"
       }))
     ) {
@@ -2855,10 +2849,9 @@ export const setRecordCustomFields = defineServiceFn({
         `No page owns ${table}: an API key cannot change its records`
       );
     }
-    const keyRefused = refuseKeyWithout(ctx, {
-      anyOf: anyOf(scope.data.pages, "Edit")
-    });
-    if (keyRefused) return keyRefused;
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({ anyOf: anyOf(scope.data.pages, "Edit") });
+    }
 
     const { scopeColumn } = scope.data;
     const scopeId =

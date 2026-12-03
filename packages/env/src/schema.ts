@@ -195,8 +195,10 @@ export const schema = define({
   },
   SUPABASE_JWT_SECRET: {
     group: "core",
-    description: "Secret that signs Supabase JWTs",
-    secret: true
+    description:
+      "Secret that signs Supabase JWTs; console mode needs it to sign a pinned operator's session",
+    secret: true,
+    required: "warn"
   },
   SUPABASE_INTERNAL_URL: {
     group: "core",

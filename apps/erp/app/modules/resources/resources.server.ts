@@ -1575,9 +1575,7 @@ export const updateTrainingField = defineServiceFn({
   permission: { "resources.training": "Edit" },
 
   async run(ctx, { ids, field, value }) {
-    if (field !== "content" && !ctx.can({ "people.employees": "Edit" })) {
-      return ctx.error("forbidden", "You do not have permission to do this");
-    }
+    if (field !== "content") ctx.requireAccess({ "people.employees": "Edit" });
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const audit = {

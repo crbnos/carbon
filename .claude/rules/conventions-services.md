@@ -13,13 +13,16 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 ## Do
 
 - Put MES services flat in `apps/mes/app/services/{name}.service.ts`, and MES server-only helpers in `{name}.server.ts` beside them. MES has no `modules/` tree.
-- In `run`, return the value or `ctx.error(category, message, cause)`. Callers get `{ data, error }`, never a throw.
+- In `run`, return the value or `ctx.error(category, message, cause)`. Callers get `{ data, error }`, never a throw: `ctx.requireAccess` throws its refusal, and the service function returns it.
 - Give `permission` each page the function needs and the lowest level there: `{ "inventory.receipts": "Edit" }`. The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
 - Check an id that only `run` can name (one inside a list of objects) with `refusalOf(ctx, rule, input)`.
-- In a write gated on `"employee"`, or gated narrower than its writes need, also call `refuseKeyWithout` so a read-only API key cannot write.
-- Check a permission the data decides (a posting mode, reopening a completed transfer) with `ctx.can(required)`.
+- In a write gated on `"employee"`, or gated narrower than its writes need, also call `if (ctx.actor.type === "apiKey") ctx.requireAccess(required)` so a read-only API key cannot write.
+- Refuse on a gate the data decides (a contract's posting mode in `confirmContract`, reopening a completed transfer in `setStockTransferStatus`) with `ctx.requireAccess(gate)`: it throws the `forbidden` that names the pages the caller needs, and the service function returns it as its error. Never hand-write a forbidden after `ctx.can`. Keep `ctx.can(required)` for a decision that is not a refusal.
+- A catch around code that may call `ctx.requireAccess` may wrap the throw as the `cause` of its own error (`ctx.error("internal", msg, err)`): the service function finds the refusal in the cause chain and returns it. A catch that swallows the throw (logs and goes on) rethrows it first: `if (isAccessRefusal(err)) throw err;`, as `attempt` does.
+- Gate an action on the page it is done on. Creating a record another page owns needs that page too (`ctx.requireAccess`, or both pages in the gate). A side effect another page owns (a journal, the inventory ledger, a posting) is written as the system once the gate passed.
+- Export a gate that a button and a function share once, as a literal in `{module}.models.ts` (`returnLineEscalateGate`), so the MCP manifest can read it.
 - Before an RLS-bypassing write keyed on an id the caller sent, call `refuseUnlessOwned(ctx, table, match)`.
 - Scope every `ctx.asSystem.supabase` or `ctx.asSystem.pg` query by `ctx.company.id`. Neither applies RLS.
 - Write `ctx.auditUserId` to `createdBy` and `updatedBy`. Pass `ctx.company.id` and `ctx.auditUserId` to building blocks, never values from the input.
@@ -48,6 +51,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Never query once per row in a loop. Write one statement (`updateSortOrder` is one `UPDATE … FROM (VALUES …)`).
 - Never write counter code for a caller-supplied document number. The `sync_advance_document_sequence` interceptor moves the sequence past it.
 - Never call `tx.asCaller` inside `ctx.transaction`: that client is outside the transaction and throws.
+- Never widen another page's database rule (`alsoWrittenBy`) so a side-effect write passes (`authz-manifest.md`).
 - Never pass an omitted NOT NULL field through `sanitize` on an update: it turns `undefined` into null and the UPDATE fails. Drop the key; give the default only on insert.
 
 ## Enforced by a check
@@ -66,7 +70,8 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - MES zero-or-one read: `getOpenClockEntry` in `apps/mes/app/services/people.service.ts`.
 - Context, gate and transaction: `ServiceContext` and `defineServiceFn` in `packages/api/src/service-fn.server.ts`; `rowRule`, `anyOfRule` in `packages/api/src/permissions.ts`; `admits` in `packages/database/src/access/admits.ts`.
 - MCP classification from the permission: `classify` in `scripts/lib/service-fn-metadata.ts`.
-- `refuseKeyWithout`, `refuseUnlessOwned`: `apps/erp/app/modules/shared/shared.service.ts`.
+- `refuseUnlessOwned`: `apps/erp/app/modules/shared/shared.service.ts`.
+- A side effect as the system: `postMemo` (`invoicing.server.ts`). Another page's gate the data decides: `addChangeNoticeAffectedItem` (`items.server.ts`). Both pages in the gate: `escalateReturnOrderLine` (`sales.server.ts`).
 - `serviceContext`, `systemContext`, `NO_ORIGIN`: `apps/erp/app/modules/service-context.server.ts`.
 
 ## See also

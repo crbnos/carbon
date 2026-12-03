@@ -8,6 +8,7 @@
 // rules.ts `Permission`): a table's module and its read come from the registry, so a rule
 // names only what differs. A page key (`purchasing.suppliers_create`) is a grant to a page
 // that does not own the table, and renders as written.
+import type { RawBuilder, SqlBool } from "kysely";
 import { permissionKey } from "../access/levels";
 import { ITEM_PAGES } from "../access/registry";
 import {
@@ -46,6 +47,33 @@ import {
  * key branch on `exchangeRate` every foreign-currency document created over the API fails.
  */
 const referenceData = or(authenticated, apiKey);
+
+/**
+ * Not `through`: inside an `or(...)` it scans every company's addresses, where this EXISTS is
+ * hashed once over the caller's own locations and probes the addressId index.
+ */
+const locationAddress = (
+  location: "customerLocation" | "supplierLocation",
+  key: "invoicing.salesInvoices_view" | "invoicing.purchaseInvoices_view"
+) =>
+  and(
+    inCompany("companyId", key),
+    where<"address">((eb) =>
+      eb.exists(
+        eb
+          .selectFrom(`${location} as l` as "customerLocation as l")
+          .select("l.id")
+          .whereRef("l.addressId", "=", "address.id")
+          .whereRef("l.companyId", "=", "address.companyId")
+          .where(
+            inCompany("l.companyId", key).sql({
+              table: location,
+              ref: "l"
+            }) as RawBuilder<SqlBool>
+          )
+      )
+    )
+  );
 
 /** Any one item page at `action`: for a row no one item decides. */
 const anyItemPage = (action: "create" | "update" | "delete") =>
@@ -221,7 +249,14 @@ export const manifest = {
     update: false,
     delete: false
   }),
-  address: company(),
+  // An invoice viewer reads the addresses of its own side's locations only.
+  address: company({
+    read: or(
+      inCompany("companyId", "view"),
+      locationAddress("customerLocation", "invoicing.salesInvoices_view"),
+      locationAddress("supplierLocation", "invoicing.purchaseInvoices_view")
+    )
+  }),
   agentMessage: policies({
     select: and(
       inCompany("companyId", "employee"),
@@ -366,8 +401,27 @@ export const manifest = {
   configurationParameterGroup: company({ read: "member" }),
   configurationRule: company(),
   consumable: company({ read: "employee" }),
-  // Customers and Suppliers share it by isCustomer (the registry).
-  contact: company(),
+  // Customers and Suppliers share it by isCustomer (the registry). An invoice
+  // viewer reads its own side's contacts only, in the same call as its side's
+  // module: a third OR branch costs the index scan.
+  contact: company({
+    read: or(
+      and(
+        where<"contact">((eb) => eb("isCustomer", "=", false)),
+        inCompany("companyId", {
+          anyOf: ["invoicing.purchaseInvoices_view"],
+          modules: ["purchasing"]
+        })
+      ),
+      and(
+        where<"contact">((eb) => eb("isCustomer", "=", true)),
+        inCompany("companyId", {
+          anyOf: ["invoicing.salesInvoices_view"],
+          modules: ["sales"]
+        })
+      )
+    )
+  }),
   contractFinancingRequest: company(),
   contractFinancingRequestEvent: company(),
   contractor: company(),
@@ -439,9 +493,10 @@ export const manifest = {
   customerItemPriceOverride: company({ read: "employee" }),
   customerItemPriceOverrideBreak: company({ read: "employee" }),
   customerItemRentalRate: company(),
+  // Reads test the row's own companyId (the customer key pins it), not a per-row parent lookup.
   customerLocation: policies({
     select: or(
-      viaParent("customerId", "customer", "view"),
+      inCompany("companyId", "view"),
       portal.customer("customerId", "sales_view")
     ),
     insert: or(
@@ -1712,8 +1767,9 @@ export const manifest = {
     update: false,
     delete: false
   }),
+  // Reads test the row's own companyId (the supplier key pins it), as customerLocation does.
   supplierLocation: policies({
-    select: viaParent("supplierId", "supplier", "view"),
+    select: inCompany("companyId", "view"),
     insert: viaParent("supplierId", "supplier", "create"),
     update: viaParent("supplierId", "supplier", "update"),
     delete: viaParent("supplierId", "supplier", "delete")
@@ -1727,6 +1783,7 @@ export const manifest = {
   // Processes owns it; Suppliers edits a supplier's processes.
   supplierProcess: company({
     create: anyOf("update", "purchasing.suppliers_update"),
+    update: anyOf("update", "purchasing.suppliers_update"),
     delete: anyOf("delete", "purchasing.suppliers_delete")
   }),
   supplierQuote: company(),

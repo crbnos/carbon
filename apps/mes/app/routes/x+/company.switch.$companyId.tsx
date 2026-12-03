@@ -16,7 +16,7 @@ import { getLocation, setLocation } from "#/services/location.server";
 import { path, requestReferrer } from "#/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, userId } = await authorize(
+  const { client, userId, consoleMode } = await authorize(
     request,
     {},
     {
@@ -25,6 +25,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
       allowPortalAccounts: true
     }
   );
+  // A terminal stays in its company: `client` here is the pinned operator's,
+  // and the shell offers no switch in console mode.
+  if (consoleMode) {
+    throw new Response("Leave console mode before you switch company.", {
+      status: 403
+    });
+  }
   const companies = await getCompanies(client, userId);
 
   if (companies.error) {

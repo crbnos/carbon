@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
@@ -14,7 +15,10 @@ const log = getLogger("mes");
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { client, userId, companyId } = await authorize(
+    request,
+    postingGate("issue", "convertEntity")
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -43,7 +47,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   } = validation.data;
   const convert = await erpPosting(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       type: "convertEntity",
       trackedEntityId,

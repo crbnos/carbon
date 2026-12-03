@@ -21,7 +21,6 @@ import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import {
-  bulkUpdatePermissions,
   createGroup,
   deactivateUsers,
   inviteCustomerContact,
@@ -267,12 +266,10 @@ async function createPeople(db: Db) {
     stateOf,
     clientThat,
     as,
-    /** The `user-admin` and `update-permissions` events sent for our company. */
+    /** The `user-admin` events sent for our company. */
     queued: async () =>
       receivedEvents({ companyId: ours })
-        .filter(({ name }) =>
-          ["carbon/user-admin", "carbon/update-permissions"].includes(name)
-        )
+        .filter(({ name }) => name === "carbon/user-admin")
         .map(({ data }) => data),
     emails: async () =>
       receivedEvents({ companyId: ours })
@@ -719,38 +716,6 @@ test("deactivating refuses a person of another company and takes every kind of t
   expect((await people.queued()).map((event) => event.id)).toEqual(ids);
 
   expect((await deactivate([people.admin])).error?.category).toBe("rule");
-});
-
-test("a bulk permission change takes the company's employees and carries the request's IP", async ({
-  db,
-  client: _client
-}) => {
-  const people = await createPeople(db);
-  const [a] = await people.invited("a");
-  const elsewhere = await people.person("elsewhere");
-  await people.employee(elsewhere, people.theirs);
-  const grants = [{ module: "Sales", page: null, level: "View" }];
-  const change = (userIds: string[]) =>
-    bulkUpdatePermissions(people.as({ users: { update: [people.ours] } }), {
-      editType: "add",
-      userIds,
-      grants,
-      ...FORGED
-    } as never);
-  expect((await change([a!, elsewhere])).error?.category).toBe("notFound");
-  expect(await people.queued()).toEqual([]);
-
-  expect(await change([a!, a!])).toEqual({ data: { count: 1 }, error: null });
-  expect(await people.queued()).toEqual([
-    {
-      id: a,
-      grants,
-      addOnly: true,
-      companyId: people.ours,
-      actorId: people.admin,
-      ip: ORIGIN.ip
-    }
-  ]);
 });
 
 // Members are written with the service role, keyed on global ids.

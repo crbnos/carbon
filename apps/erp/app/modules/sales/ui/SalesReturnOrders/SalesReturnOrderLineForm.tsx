@@ -57,8 +57,10 @@ import {
   type SalesReturnType
 } from "../../../service/service.models";
 import {
+  isEscalatedDisposition,
   isSalesReturnOrderLocked,
   isServiceReturnLine,
+  returnLineEscalateGate,
   salesReturnDispositionType,
   salesReturnOrderLineFormValidator,
   type salesReturnOrderLineValidator
@@ -358,10 +360,9 @@ const SalesReturnOrderLineForm = ({
     formData.append("disposition", value);
     dispositionFetcher.submit(formData, {
       method: "post",
-      action:
-        value === "Scrap" || value === "Rework"
-          ? path.to.salesReturnOrderLineIssue(orderId, line.id)
-          : path.to.salesReturnOrderLineDisposition(orderId, line.id)
+      action: isEscalatedDisposition(value)
+        ? path.to.salesReturnOrderLineIssue(orderId, line.id)
+        : path.to.salesReturnOrderLineDisposition(orderId, line.id)
     });
   };
 
@@ -591,11 +592,18 @@ const SalesReturnOrderLineForm = ({
                         <SelectValue placeholder={t`Select disposition`} />
                       </SelectTrigger>
                       <SelectContent>
-                        {salesReturnDispositionType.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
+                        {salesReturnDispositionType
+                          // Scrap and Rework open a quality Issue: the escalate gate too.
+                          .filter(
+                            (option) =>
+                              !isEscalatedDisposition(option) ||
+                              permissions.has(returnLineEscalateGate)
+                          )
+                          .map((option) => (
+                            <SelectItem key={option} value={option}>
+                              {option}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </CarbonSelect>
                   </FormControl>

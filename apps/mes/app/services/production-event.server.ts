@@ -10,7 +10,6 @@
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
-import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import {
@@ -30,8 +29,6 @@ export type ProductionEventDeps = {
   client: SupabaseClient<Database>;
   serviceRole: SupabaseClient<Database>;
   db: () => Kysely<KyselyDatabase>;
-  /** Whether the operator holds a gate (a Machine press). */
-  permitted: (gate: PageGate) => Promise<boolean>;
   /** Numbers a unit on its first touch (`assignSerialNumberOnFirstTouch`). */
   numberUnit: typeof assignSerialNumberOnFirstTouch;
 };
@@ -40,11 +37,17 @@ export async function productionEventAction(
   deps: ProductionEventDeps,
   {
     request,
+    formData,
     companyId,
     userId
-  }: { request: Request; companyId: string; userId: string }
+  }: {
+    request: Request;
+    /** Read by the route, whose gate depends on the action. */
+    formData: FormData;
+    companyId: string;
+    userId: string;
+  }
 ) {
-  const formData = await request.formData();
   const validation = await validator(productionEventValidator).validate(
     formData
   );
@@ -68,15 +71,17 @@ export async function productionEventAction(
       {},
       await flash(request, error(refusal.cause ?? null, refusal.message))
     );
+  // The route's gate (`postingGate`) is the only page check: the shared timer trusts it.
 
   // A machine has one machine time. A Machine press ends every open Machine
   // event on the work center, from any operator or the sensor, in the same
   // transaction as the write it belongs to: the new event on a Start, the
-  // end of this event on an End. Every event it ended is posted.
+  // end of this event on an End. Every event it ended is posted, as the
+  // system: a timer's cost is a side effect of the timer.
   const timer: TimerDeps = {
     ...deps,
     postEnded: (ids) =>
-      postEndedProductionEvents(deps.client, { companyId, userId, ids })
+      postEndedProductionEvents(deps.serviceRole, { companyId, userId, ids })
   };
 
   if (productionAction === "Start") {

@@ -4,6 +4,7 @@
 
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
+import { recordedLogs, recordLogs } from "../../logger/src/log-test-fixture";
 import { anyOfRule, rowRule } from "./permissions";
 import {
   type Actor,
@@ -14,6 +15,7 @@ import {
   originOf,
   type Result,
   type RouteResult,
+  type ServiceContext,
   toPublicResult,
   toResult
 } from "./service-fn.server";
@@ -336,6 +338,218 @@ describe("the gate on a row rule", () => {
     expect((await list(contextWith({}, viewer), {})).error?.category).toBe(
       "forbidden"
     );
+  });
+});
+
+describe("the needsAccess reason", () => {
+  const getJournalEntry = defineServiceFn({
+    input: z.object({}),
+    permission: { "accounting.journalEntries": "View" },
+    async run() {
+      return "entry";
+    }
+  });
+  const user: Actor = {
+    type: "user",
+    role: "employee",
+    userId: "user-1",
+    permissions: productionView
+  };
+  const needs = (page: string, level: string) => ({
+    code: "needsAccess",
+    values: { pages: [{ page, level }], match: "all" }
+  });
+
+  it("names the page the author wrote, not the pages its read widens to", async () => {
+    const getPart = defineServiceFn({
+      input: z.object({}),
+      permission: { "parts.parts": "View" },
+      async run() {
+        return "part";
+      }
+    });
+    const { error } = await getPart(contextWith({}, user), {});
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual(needs("parts.parts", "View"));
+    expect(toResult({ data: null, error: error! }).error?.reason).toEqual(
+      error?.reason
+    );
+  });
+
+  it("says the reason's sentence as its message, under the plain title", async () => {
+    const { error } = await getJournalEntry(contextWith({}, user), {});
+    expect(error?.reason).toEqual(needs("accounting.journalEntries", "View"));
+    expect(error?.message).toBe("You need Accounting › Journal Entries: View");
+    expect(error?.title).toBe("You do not have permission to do this");
+  });
+
+  it("refuses from ctx.requireAccess a gate the actor lacks, and runs nothing after it", async () => {
+    let after = false;
+    const addPart = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        // A bare call: no result to forget to return.
+        ctx.requireAccess({ "parts.parts": "Create" });
+        after = true;
+        return "added";
+      }
+    });
+    const { data, error } = await addPart(contextWith({}, user), {});
+    expect(data).toBeNull();
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual(needs("parts.parts", "Create"));
+    expect(after).toBe(false);
+  });
+
+  // A catch around a posting turns every throw into its own error; the
+  // caller must still hear which page they lack, not a 500.
+  it.each([
+    [
+      "returned as the cause of its own error",
+      (ctx: ServiceContext, err: unknown) =>
+        ctx.error("internal", "Failed to post", err)
+    ],
+    [
+      "thrown as the cause of another error",
+      (_ctx: ServiceContext, err: unknown) => {
+        throw new Error("Failed to post", { cause: err });
+      }
+    ]
+  ])("returns a refusal a catch %s, with its pages", async (_, wrap) => {
+    recordLogs();
+    const post = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        try {
+          ctx.requireAccess({ "accounting.journalEntries": "Edit" });
+          return "posted";
+        } catch (err) {
+          return wrap(ctx, err);
+        }
+      }
+    });
+    const { data, error } = await post(contextWith({}, user), {});
+    expect(data).toBeNull();
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual(needs("accounting.journalEntries", "Edit"));
+    expect(recordedLogs().map((record) => record.level)).toEqual(["warning"]);
+  });
+
+  it("logs a thrown refusal once, as a warning naming the pages", async () => {
+    recordLogs();
+    const addPart = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        ctx.requireAccess({ "parts.parts": "Create" });
+        return "added";
+      }
+    });
+    await addPart(contextWith({}, user), {});
+    const logged = recordedLogs().map((record) => ({
+      level: record.level,
+      reason: record.properties.reason
+    }));
+    expect(logged).toEqual([
+      { level: "warning", reason: needs("parts.parts", "Create") }
+    ]);
+  });
+
+  // Kysely rolls back on a throw and rethrows it: this fake does the same.
+  it("rolls back the transaction a thrown refusal leaves, and returns it with its pages", async () => {
+    const committed: string[] = [];
+    const pg = {
+      isTransaction: false,
+      transaction: () => ({
+        async execute(fn: (trx: unknown) => Promise<unknown>) {
+          const pending: string[] = [];
+          const out = await fn({ isTransaction: true, pending });
+          committed.push(...pending);
+          return out;
+        }
+      })
+    };
+    const postJournal = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return ctx.transaction(async (tx) => {
+          (tx.asSystem.pg as unknown as { pending: string[] }).pending.push(
+            "journal"
+          );
+          tx.requireAccess({ "accounting.journalEntries": "Edit" });
+          return "posted";
+        });
+      }
+    });
+    const { data, error } = await postJournal(contextWith(pg, user), {});
+    expect(data).toBeNull();
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual(needs("accounting.journalEntries", "Edit"));
+    expect(committed).toEqual([]);
+  });
+
+  it("passes ctx.requireAccess for a gate the actor holds", () => {
+    expect(() =>
+      ctx.requireAccess({ "production.jobs": "View" })
+    ).not.toThrow();
+  });
+
+  it("keeps the plain sentence for a system-only function", async () => {
+    const inner = defineServiceFn({
+      input: z.object({}),
+      permission: "system",
+      async run() {
+        return "inner";
+      }
+    });
+    const { error } = await inner(contextWith({}, user), {});
+    expect(error?.category).toBe("forbidden");
+    expect(error?.message).toBe("You do not have permission to do this");
+    expect(error?.reason).toBeUndefined();
+  });
+
+  // Postgres words an INSERT's and an UPDATE's RLS refusal alike, so no level can be named.
+  it("keeps an RLS refusal the plain forbidden on its table, whatever the actor holds", async () => {
+    const write = defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return ctx.error("internal", "Failed", {
+          code: "42501",
+          message: 'new row violates row-level security policy for table "job"'
+        });
+      }
+    });
+    const editor = contextWith(
+      {},
+      {
+        type: "apiKey",
+        createdBy: "user-1",
+        permissions: {
+          "production.jobs": {
+            view: ["company-1"],
+            create: ["company-1"],
+            update: ["company-1"],
+            delete: []
+          }
+        }
+      }
+    );
+    for (const caller of [ctx, editor]) {
+      const { error } = await write(caller, {});
+      expect(error).toMatchObject({
+        category: "forbidden",
+        status: 403,
+        message: "Failed: You do not have permission to do this"
+      });
+      expect(error?.reason).toEqual({
+        code: "forbidden",
+        values: { table: "job" }
+      });
+    }
   });
 });
 

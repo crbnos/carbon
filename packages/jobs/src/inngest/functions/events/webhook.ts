@@ -71,7 +71,7 @@ export const webhookFunction = inngest.createFunction(
     // no-op (mirrors the EMAIL_NOTIFICATIONS gate in notify.ts). Do NOT throw:
     // a throw would retry and count as a delivery failure.
     const entitled = await step.run("check-webhook-plan", () =>
-      companyHasFeature(getCarbonServiceRole(), payload.companyId, {
+      companyHasFeature(payload.companyId, {
         feature: "WEBHOOKS"
       })
     );

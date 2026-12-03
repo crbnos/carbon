@@ -418,7 +418,8 @@ export async function updateServiceJobFields(
 /**
  * Posts the job's time cost in the ERP (`post-service-job`, `post-time`): it
  * reconciles every closed entry's journal with its hours. Idempotent, so call
- * it after any write to the job's time.
+ * it after any write to the job's time. Callers pass the service role: it
+ * follows a write the request already made, which a refusal would orphan.
  */
 export async function postServiceJobTime(
   client: Client,

@@ -8,7 +8,12 @@ import {
   setRedisReachable,
   testRedis
 } from "../../../kv/src/redis-test-fixture";
-import { clearClaims, getUserClaims } from "./users.server";
+import {
+  clearClaims,
+  flushAllClaims,
+  getPermissionCacheKey,
+  getUserClaims
+} from "./users.server";
 
 // The database's answer to get_claims, by company, and the reads it served.
 const answers: Record<string, unknown> = {};
@@ -136,6 +141,19 @@ describe("getUserClaims", () => {
   });
 });
 
+describe("getPermissionCacheKey", () => {
+  // Pods still running the old code read entries written in the old shape:
+  // a change to these fields needs a new key, so the old shape is never read.
+  it("caches only the fields every reader of an entry expects", async () => {
+    await getUserClaims("u1", "c1");
+    const cached = await testRedis.hget(getPermissionCacheKey("u1"), "c1");
+    expect(Object.keys(JSON.parse(cached ?? "{}")).sort()).toEqual([
+      "permissions",
+      "role"
+    ]);
+  });
+});
+
 describe("clearClaims", () => {
   it("drops every named user's claims, in every company, and no one else's", async () => {
     const users = Array.from({ length: 1201 }, (_, i) => `user-${i}`);
@@ -152,5 +170,43 @@ describe("clearClaims", () => {
     await testRedis.hset(keyOf("bystander"), "c1", "{}");
     await clearClaims([]);
     expect(await testRedis.keys("*")).toEqual([keyOf("bystander")]);
+  });
+
+  it("returns the users whose claims Redis did not drop, without throwing", async () => {
+    await testRedis.hset(keyOf("u1"), "c1", "{}");
+    setRedisReachable(false);
+
+    expect(await clearClaims(["u1", "u2"])).toEqual(["u1", "u2"]);
+  });
+});
+
+describe("flushAllClaims", () => {
+  it("drops every user's claims under every registry hash, and no other key", async () => {
+    const users = Array.from({ length: 2501 }, (_, i) => `user-${i}`);
+    for (const user of users) {
+      await testRedis.hset(keyOf(user), "c1", "{}");
+    }
+    await testRedis.hset("permissions:old-registry-hash:u1", "c1", "{}");
+    await testRedis.set("flags:scope", "{}");
+    await testRedis.set("claims-not-permissions:u1", "{}");
+
+    expect(await flushAllClaims()).toBe(users.length + 1);
+
+    expect((await testRedis.keys("*")).sort()).toEqual([
+      "claims-not-permissions:u1",
+      "flags:scope"
+    ]);
+  });
+
+  it("is a no-op the second time", async () => {
+    await testRedis.hset(keyOf("u1"), "c1", "{}");
+    await flushAllClaims();
+    expect(await flushAllClaims()).toBe(0);
+  });
+
+  it("throws when Redis does not answer, so the job retries", async () => {
+    await testRedis.hset(keyOf("u1"), "c1", "{}");
+    setRedisReachable(false);
+    await expect(flushAllClaims()).rejects.toThrow("Redis did not answer");
   });
 });

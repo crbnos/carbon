@@ -8,8 +8,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
 import { BsPeopleFill } from "react-icons/bs";
-import { LuPencil, LuTrash, LuUsers } from "react-icons/lu";
-import { useNavigate } from "react-router";
+import { LuPencil, LuTrash, LuUserCog, LuUsers } from "react-icons/lu";
+import { Link, useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
@@ -21,16 +21,21 @@ type EmployeeTypesTableProps = {
   data: EmployeeType[];
   count: number;
   infinite: InfiniteOptions;
+  /** Per role, how many active members have their own settings. */
+  overrideCounts?: Record<string, number>;
 };
 
 const EmployeeTypesTable = memo((props: EmployeeTypesTableProps) => {
-  const { data, count, infinite } = props;
+  const { data, count, infinite, overrideCounts } = props;
   const { t } = useLingui();
   const [params] = useUrlParams();
   const navigate = useNavigate();
   const permissions = usePermissions();
 
   const columns = useMemo<ColumnDef<(typeof data)[number]>[]>(() => {
+    // Overrides don't apply on the Admin type, so its count says nothing.
+    const ownSettingsOf = (row: (typeof data)[number]) =>
+      row.systemType === "Admin" ? 0 : (overrideCounts?.[row.id] ?? 0);
     return [
       {
         accessorKey: "name",
@@ -45,9 +50,29 @@ const EmployeeTypesTable = memo((props: EmployeeTypesTableProps) => {
           mobile: "P1",
           icon: <LuUsers />
         }
+      },
+      {
+        id: "ownSettings",
+        header: t`People with own settings`,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const people = ownSettingsOf(row.original);
+          return people > 0 ? (
+            <Link
+              to={path.to.employeeTypeOverrides(row.original.id)}
+              className="tabular-nums underline"
+            >
+              {people}
+            </Link>
+          ) : null;
+        },
+        meta: {
+          icon: <LuUserCog />,
+          exportValue: (row) => ownSettingsOf(row)
+        }
       }
     ];
-  }, [t]);
+  }, [t, overrideCounts]);
 
   const renderContextMenu = useCallback(
     (row: (typeof data)[number]) => {

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { planIdFromCache } from "./company.server";
+import { planIdFromCache, planRead } from "./company.server";
 
 describe("planIdFromCache", () => {
   it("returns a cached plan id", () => {
@@ -17,5 +17,25 @@ describe("planIdFromCache", () => {
 
   it("treats an unset key, or Redis being down, as a miss", () => {
     expect(planIdFromCache(null)).toBeUndefined();
+  });
+});
+
+describe("planRead", () => {
+  it("reads the plan, and a company with no row has none", () => {
+    expect(planRead({ data: { planId: "BUSINESS" }, error: null })).toEqual({
+      ok: true,
+      planId: "BUSINESS"
+    });
+    expect(planRead({ data: null, error: null })).toEqual({
+      ok: true,
+      planId: null
+    });
+  });
+
+  // "No plan" would gate the company; a failed read must say it failed.
+  it("says the read failed", () => {
+    expect(planRead({ data: null, error: { message: "down" } })).toEqual({
+      ok: false
+    });
   });
 });

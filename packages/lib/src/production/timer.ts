@@ -8,10 +8,13 @@
 // The functions take clients and plain input, return a result, and never read
 // a request or write a flash. The caller posts what an End ended.
 //
+// The caller gates: Start needs `timerStartPermission`, End `timerEndPermission`
+// (`@carbon/api/postings`), because a Machine press and a Start on a unit write
+// over Kysely, past RLS. Nothing here checks a page again.
+//
 // Not named `.server`: MES service files sit in the client graph (components
 // import their types), and a `.server` specifier fails the React Router build.
 
-import type { PageGate } from "@carbon/database/access";
 import { datetime } from "@carbon/utils/datetime";
 import { abilityBlockRefusal } from "./ability";
 import {
@@ -60,8 +63,6 @@ function writeRefusal(message: string, error: unknown): TimerRefusal {
 
 /** `client` is the caller (RLS applies); `serviceRole` also reads the gates. */
 export type TimerDeps = EventWriteDeps & {
-  /** Whether the caller holds a gate (a Machine press, a Start on a unit). */
-  permitted: (gate: PageGate) => boolean | Promise<boolean>;
   /** Numbers a unit on its first touch (`numberUnitOnFirstTouch`). */
   numberUnit: (args: {
     trackedEntityId: string;
@@ -90,8 +91,7 @@ export type StartTimerInput = {
 
 /**
  * Starts a timer: the checks a shop-floor Start runs, in order, then the
- * write. Refused before anything is written for a Machine press or a Start
- * on a unit without `production.jobs` Create, Outside Processing, an
+ * write. Refused before anything is written for Outside Processing, an
  * operation not on the floor, a work center that does not run the
  * operation's process, a work center blocked for maintenance, a missing
  * required ability (Block policy) or a unit the operation cannot run.
@@ -120,18 +120,7 @@ export async function startOperationTimer(
   const workCenterId =
     input.workCenterId ?? operation.data.workCenterId ?? undefined;
 
-  // A Machine press writes over Kysely, which skips RLS, so the permission RLS
-  // would check is checked here, before anything is written.
   const machineWorkCenterId = type === "Machine" ? workCenterId : undefined;
-  if (
-    machineWorkCenterId &&
-    !(await deps.permitted({ "production.jobs": "Create" }))
-  ) {
-    return refuse(
-      "forbidden",
-      "You do not have permission to start machine time"
-    );
-  }
   if (operation.data.operationType === "Outside Processing") {
     return refuse("rule", OUTSIDE_PROCESSING_REFUSAL);
   }
@@ -181,15 +170,6 @@ export async function startOperationTimer(
   const unitAt = work.kind === "unit" ? work.unitIndex : input.unitIndex;
   // The unit the screen named is not open here: say what the timer runs on.
   const dropped = !!input.trackedEntityId && unitId !== input.trackedEntityId;
-
-  // A Start on a unit writes over Kysely, past RLS, like a Machine press.
-  if (
-    unitId &&
-    !machineWorkCenterId &&
-    !(await deps.permitted({ "production.jobs": "Create" }))
-  ) {
-    return refuse("forbidden", "You do not have permission to start a timer");
-  }
 
   // Single-phase (assembly) clocking: end any other open work type for this
   // operator on this operation before starting, so Setup and Labor can never
@@ -278,7 +258,7 @@ export async function startOperationTimer(
 /**
  * Ends a running timer on the event's own work center and type. A Setup or
  * Labor event ends only for the operator it belongs to. A Machine End is a
- * press (`production.jobs` Edit), by anyone: it ends every open Machine event
+ * press, by anyone: it ends every open Machine event
  * on the work center. Never blocked by the floor rule: time already running
  * must always stop.
  */
@@ -314,12 +294,6 @@ export async function endOperationTimer(
   }
 
   if (type === "Machine" && event.data.workCenterId) {
-    if (!(await deps.permitted({ "production.jobs": "Edit" }))) {
-      return refuse(
-        "forbidden",
-        "You do not have permission to end machine time"
-      );
-    }
     let press: Awaited<ReturnType<typeof endMachineProductionEvent>>;
     try {
       press = await endMachineProductionEvent(deps.db(), {

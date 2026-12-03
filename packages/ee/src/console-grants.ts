@@ -9,14 +9,18 @@ import type { GrantInput } from "@carbon/database/access-write";
  * administration. Module grants, so every page of a module (the MES gates on
  * `production.jobs`, `production.batches`, `quality.inspections`,
  * `quality.issues`) is covered. Edit is view, create and update without delete
- * — the checkboxes this type was created with before grants.
+ * — the checkboxes this type was created with before grants. The page grants
+ * cover the MES maintenance and service job screens; an operator's own
+ * timesheet needs no page.
  */
 export const CONSOLE_OPERATOR_GRANTS: readonly GrantInput[] = [
   { module: "Production", page: null, level: "Edit" },
   { module: "Inventory", page: null, level: "Edit" },
   { module: "Quality", page: null, level: "Edit" },
   { module: "Resources", page: null, level: "View" },
-  { module: "People", page: null, level: "View" }
+  { module: "People", page: null, level: "View" },
+  { module: "Resources", page: "resources.dispatches", level: "Edit" },
+  { module: "Service", page: "service.jobs", level: "Edit" }
 ];
 
 /**

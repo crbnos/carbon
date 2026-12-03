@@ -16,7 +16,11 @@ import { data } from "react-router";
 // console pin-in. A pin-in that has already expired cannot be revived here.
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, sessionUserId, consoleMode } = await authorize(request);
+  const { companyId, sessionUserId, consoleMode } = await authorize(
+    request,
+    {},
+    { consoleUnpinned: true }
+  );
   if (consoleMode) {
     const pinIn = await resolveConsolePinIn(request, companyId, sessionUserId);
     if (!pinIn) return data({ ok: false });

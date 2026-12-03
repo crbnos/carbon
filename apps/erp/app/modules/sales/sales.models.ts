@@ -1528,9 +1528,31 @@ export const salesReturnOrderNextStepValidator = z.object({
   })
 });
 
+/** Scrap or Rework opens a quality Issue; the server and the menu read this one gate. */
+export const returnLineEscalateGate = {
+  "sales.returns": "Edit",
+  "quality.issues": "Create"
+} as const;
+
+/** The dispositions only `escalateReturnOrderLine` sets: each opens a quality Issue. */
+export const salesReturnEscalatedDispositions = ["Rework", "Scrap"] as const;
+
+export function isEscalatedDisposition(value: string): boolean {
+  return (salesReturnEscalatedDispositions as readonly string[]).includes(
+    value
+  );
+}
+
+/** The picker's dispositions a line takes directly, without an Issue. */
+export const salesReturnDirectDispositions = [
+  "Pending",
+  "Return to Customer",
+  "Use As Is"
+] as const satisfies readonly (typeof salesReturnDispositionType)[number][];
+
 export const salesReturnOrderDispositionValidator = z.object({
   lineId: z.string().min(1),
-  disposition: z.enum(salesReturnDispositionType, {
+  disposition: z.enum(salesReturnDirectDispositions, {
     error: "Disposition is required"
   })
 });

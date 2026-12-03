@@ -74,10 +74,7 @@ import {
 } from "~/modules/accounting/accounting.service";
 import { upsertPurchaseOrderLine } from "~/modules/purchasing/purchasing.service";
 import { getCompanySettings } from "~/modules/settings/settings.service";
-import {
-  refuseKeyWithout,
-  refuseUnlessOwned
-} from "~/modules/shared/shared.service";
+import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import {
   billableItemActionValidator,
   buildFromPartValidator,
@@ -95,6 +92,7 @@ import {
   laborCategoryValidator,
   logTimeValidator,
   manualPegSupplyTypes,
+  missingTimeReminderGate,
   NEW_PURCHASE_ORDER,
   newProjectJobValidator,
   PROJECT_ISSUE_GATE,
@@ -4293,15 +4291,7 @@ export const upsertLaborCategory = defineServiceFn({
   // Create and update need different permissions: the body decides.
   permission: "employee",
   async run(ctx, { id, ...fields }) {
-    if (
-      !ctx.can(
-        id
-          ? { "projects.laborCategories": "Edit" }
-          : { "projects.laborCategories": "Create" }
-      )
-    ) {
-      return ctx.error("forbidden", "You do not have permission to do this");
-    }
+    ctx.requireAccess({ "projects.laborCategories": id ? "Edit" : "Create" });
     const result = id
       ? await service.upsertLaborCategory(ctx.asCaller.supabase, {
           ...fields,
@@ -4412,6 +4402,32 @@ export const getTimesheetWeek = defineServiceFn({
 });
 
 /**
+ * Get another employee's timesheet week for approval.
+ *
+ * @remarks
+ * The grid of Projects → Approvals → an employee: the week's entries, the
+ * hours clocked per day and the days the employee is recorded absent.
+ * `weekOffset` counts weeks from this one. An approver compares the week
+ * with the clock-ins, so they are read as the system although RLS shows
+ * them on the Timecards page only: Edit on Approvals is the gate.
+ */
+export const getTimesheetApprovalView = defineServiceFn({
+  input: z.object({
+    employeeId: z.string().min(1),
+    weekOffset: z.number().int()
+  }),
+  permission: { "projects.approvals": "Edit" },
+  async run(ctx, input) {
+    return service.getTimesheetApprovalView(
+      ctx.asCaller.supabase,
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, ...input }
+    );
+  }
+});
+
+/**
  * Save one timesheet entry.
  *
  * @remarks
@@ -4442,20 +4458,15 @@ export const saveTimesheetEntry = defineServiceFn({
   // on Approvals, checked in the body.
   permission: "employee",
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
-    if (keyRefused) return keyRefused;
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({ "projects.projects": "Edit" });
+    }
 
     const employeeId = input.employeeId ?? ctx.auditUserId;
     // Changing a colleague's time is an Approvals action, as RLS on
     // `timesheetEntry` has it; the posting writes as the system.
-    if (
-      employeeId !== ctx.auditUserId &&
-      !ctx.can({ "projects.approvals": "Edit" })
-    ) {
-      return ctx.error(
-        "forbidden",
-        "Changing another employee's time needs Edit on Approvals"
-      );
+    if (employeeId !== ctx.auditUserId) {
+      ctx.requireAccess({ "projects.approvals": "Edit" });
     }
 
     const saved = await run(ctx, "save-timesheet-entry", () =>
@@ -4501,8 +4512,9 @@ export const logTimesheetEntry = defineServiceFn({
   input: logTimeValidator,
   permission: "employee",
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
-    if (keyRefused) return keyRefused;
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({ "projects.projects": "Edit" });
+    }
 
     const settings = await getCompanySettings(
       ctx.asCaller.supabase,
@@ -4768,8 +4780,9 @@ export const createTimesheetCorrection = defineServiceFn({
   input: timesheetCorrectionValidator,
   permission: "employee",
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
-    if (keyRefused) return keyRefused;
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({ "projects.projects": "Edit" });
+    }
 
     // The correction runs over Kysely (no RLS), so the entry must be the
     // caller's own.
@@ -4987,7 +5000,7 @@ export const sendMissingTimeReminders = defineServiceFn({
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   }),
-  permission: { "projects.reports": "View" },
+  permission: missingTimeReminderGate,
   async run(ctx, { employeeIds, startDate, endDate }) {
     // The dates come from the database again, not from the caller.
     const employees = await service.getMissingTimeByEmployee(ctx.asSystem.pg, {
@@ -5234,8 +5247,7 @@ export const getContractBillableItems = defineServiceFn({
   // Approvals and a contracts page, checked in the body.
   permission: "employee",
   async run(ctx, input) {
-    const refused = service.refuseContractBilling(ctx, "View");
-    if (refused) return refused;
+    service.requireContractBilling(ctx, "View");
     return paged(
       ctx,
       await service.getContractBillableItems(
@@ -5260,8 +5272,7 @@ export const getContractBillingLines = defineServiceFn({
   // Approvals and a contracts page, checked in the body.
   permission: "employee",
   async run(ctx, { projectId }) {
-    const refused = service.refuseContractBilling(ctx, "View");
-    if (refused) return refused;
+    service.requireContractBilling(ctx, "View");
     return unwrap(
       ctx,
       await service.getContractBillingLines(ctx.asCaller.supabase, {
@@ -5295,8 +5306,7 @@ export const updateProjectBillableItems = defineServiceFn({
   // page, checked in the body.
   permission: "employee",
   async run(ctx, input) {
-    const refused = service.refuseContractBilling(ctx, "Edit");
-    if (refused) return refused;
+    service.requireContractBilling(ctx, "Edit");
     return unwrap(
       ctx,
       await service.updateProjectBillableItems(ctx.asCaller.supabase, {
@@ -5443,10 +5453,7 @@ export const upsertPlanningGroup = defineServiceFn({
     ),
   permission: "employee",
   async run(ctx, { id, ...fields }) {
-    const refused = service.refuseWithout(ctx, {
-      "projects.planningGroups": id ? "Edit" : "Create"
-    });
-    if (refused) return refused;
+    ctx.requireAccess({ "projects.planningGroups": id ? "Edit" : "Create" });
     try {
       const result = id
         ? await eeUpsertPlanningGroup(ctx.asCaller.supabase, {
@@ -5892,10 +5899,9 @@ export const upsertIndirectPool = defineServiceFn({
     ),
   permission: "employee",
   async run(ctx, input) {
-    const refused = service.refuseWithout(ctx, {
+    ctx.requireAccess({
       "accounting.indirectPools": input.id ? "Edit" : "Create"
     });
-    if (refused) return refused;
     try {
       const result = await eeUpsertIndirectPool(ctx.asCaller.supabase, {
         ...input,

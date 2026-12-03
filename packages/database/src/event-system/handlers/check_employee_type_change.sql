@@ -24,15 +24,6 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege';
   END IF;
 
-  -- The type FK is on id alone, so nothing else stops a row naming another company's type.
-  IF p_operation = 'INSERT' AND NOT EXISTS (
-       SELECT 1 FROM "employeeType"
-       WHERE id = p_new->>'employeeTypeId' AND "companyId" = p_new->>'companyId'
-     ) THEN
-    RAISE EXCEPTION 'An employee''s type must be one of the company''s'
-      USING ERRCODE = 'insufficient_privilege';
-  END IF;
-
   -- Only the server removes a person (deactivation keeps the row); a delete and
   -- re-insert would otherwise move them to any type with no audit.
   IF p_operation = 'DELETE' THEN

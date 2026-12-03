@@ -15,7 +15,7 @@ Answer before you write a file, and again over the diff before you commit. `/exe
 
 ## Enforced by a check
 
-The commit fails on these; do not re-answer them. If a check fires, fix the code. Never baseline a new hit. `no-unscoped-kysely-write`, `status-write-guarded`, `counter-write-relative`, `no-discarded-query-error`, `no-unguarded-submit`, `no-raw-revalidator`, `no-unmounting-dialog`, `no-state-copy-of-loader-data`, `no-inline-unique-violation`, `no-foreign-key-without-on-delete`, `no-local-timezone`, `no-missing-audit-column`, `no-required-column-without-default`, `no-numeric-precision`, `no-raw-rounding`, `route-action-shape`, `service-fn-file`, `no-db-client-in-service`, `function-redefinition-keeps-changes`.
+The commit fails on these; do not re-answer them. If a check fires, fix the code. Never baseline a new hit. `no-unscoped-kysely-write`, `status-write-guarded`, `counter-write-relative`, `no-discarded-query-error`, `no-unguarded-submit`, `no-raw-revalidator`, `no-unmounting-dialog`, `no-state-copy-of-loader-data`, `no-inline-unique-violation`, `no-foreign-key-without-on-delete`, `no-local-timezone`, `no-missing-audit-column`, `no-required-column-without-default`, `no-numeric-precision`, `no-raw-rounding`, `route-action-shape`, `service-fn-file`, `no-db-client-in-service`, `function-redefinition-keeps-changes`, `journal-reads-reviewed`.
 
 ## Dates and numbers
 

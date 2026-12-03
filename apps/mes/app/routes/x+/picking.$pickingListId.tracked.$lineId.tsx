@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { pickingPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -91,7 +92,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { client, userId, companyId } = await authorize(
+    request,
+    pickingPermission
+  );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();
 
@@ -112,15 +116,19 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     return { success: false, message: "Missing tracked entity" };
   }
 
-  const result = await setPickingListLineTrackedEntity(serviceRole, {
-    pickingListLineId: lineId,
-    trackedEntityId,
-    fromStorageUnitId,
-    quantity,
-    unpick,
-    userId: effectiveUserId,
-    companyId
-  });
+  const result = await setPickingListLineTrackedEntity(
+    serviceRole,
+    {
+      pickingListLineId: lineId,
+      trackedEntityId,
+      fromStorageUnitId,
+      quantity,
+      unpick,
+      userId: effectiveUserId,
+      companyId
+    },
+    client
+  );
 
   if (result.error) {
     logger.error("Failed to pick tracked entity", {

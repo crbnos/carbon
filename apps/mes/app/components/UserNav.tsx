@@ -3,9 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useAccountSettings } from "@carbon/account";
-import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
+import { CONSOLE_UNAVAILABLE, CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import {
   Avatar,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuIcon,
@@ -18,15 +19,24 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  ErrorReason,
   ItarDisclosure,
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   NavRailItem,
   Switch,
+  toast,
   useDisclosure,
   useMode,
   useModePreference,
   useRouteData,
   useSidebar
 } from "@carbon/react";
+import type { FailureReason } from "@carbon/utils/error-reason";
 import { ROOT_ACTION_SAVE } from "@carbon/utils/revalidate";
 import { modeValidator } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -46,6 +56,8 @@ import { useFetcher, useNavigation, useSubmit } from "react-router";
 import { useUser } from "#/hooks";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import type { action } from "#/root";
+import type { action as consoleToggleAction } from "#/routes/x+/console.toggle";
+import type { ConsoleToggleRefusal } from "#/services/console-toggle";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
@@ -131,10 +143,30 @@ export function useUserNav({
     submitPinChange(null, path.to.consolePinOut);
   };
 
-  const toggleConsoleMode = () => {
+  const consoleFetcher = useFetcher<typeof consoleToggleAction>();
+  const submitConsoleMode = (on: boolean) => {
     const formData = new FormData();
-    formData.append("consoleMode", consoleMode ? "false" : "true");
-    fetcher.submit(formData, { method: "post", action: path.to.consoleToggle });
+    formData.append("consoleMode", on ? "true" : "false");
+    consoleFetcher.submit(formData, {
+      method: "post",
+      action: path.to.consoleToggle
+    });
+  };
+  useConsoleToggleRefusalToast(
+    consoleFetcher.data && "refusal" in consoleFetcher.data
+      ? consoleFetcher.data
+      : undefined
+  );
+
+  // Turning it on asks first: leaving console mode then needs the station account's own console PIN.
+  const consoleConfirm = useDisclosure();
+  const toggleConsoleMode = () => {
+    if (consoleMode) submitConsoleMode(false);
+    else consoleConfirm.onOpen();
+  };
+  const confirmConsoleMode = () => {
+    consoleConfirm.onClose();
+    submitConsoleMode(true);
   };
 
   const { updateLocation, optimisticLocation } = useLocationSwitch(location);
@@ -142,9 +174,14 @@ export function useUserNav({
   const itarDisclosure = useDisclosure();
 
   // useUser().id returns the effective (operator) ID — read the original station user ID directly
-  const routeData = useRouteData<{ user: { id: string } | null }>(
-    path.to.authenticatedRoot
-  );
+  const routeData = useRouteData<{
+    user: { id: string } | null;
+    consoleUnavailable?: FailureReason | null;
+  }>(path.to.authenticatedRoot);
+  // The server cannot sign an operator's token: console mode cannot be switched on.
+  const consoleUnavailable = consoleMode
+    ? null
+    : (routeData?.consoleUnavailable ?? null);
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
@@ -167,13 +204,54 @@ export function useUserNav({
     switchCompany,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending: consoleFetcher.state !== "idle",
     optimisticLocation,
     itarDisclosure,
     isOperatorPinnedIn,
     showingOperator,
     displayName,
-    displayAvatar
+    displayAvatar,
+    consoleUnavailable
   };
+}
+
+/** Says why console.toggle refused; the refusal object is new per response, so each refusal toasts once. */
+function useConsoleToggleRefusalToast(
+  result: { refusal: ConsoleToggleRefusal } | undefined
+) {
+  const { t } = useLingui();
+  useEffect(() => {
+    if (!result) return;
+    toast.error(t`Console mode was not changed`, {
+      description: <ConsoleToggleRefusalText refusal={result.refusal} />
+    });
+  }, [result, t]);
+}
+
+function ConsoleToggleRefusalText({
+  refusal
+}: {
+  refusal: ConsoleToggleRefusal;
+}) {
+  const { t } = useLingui();
+  switch (refusal) {
+    case "otherTerminal":
+      return t`This browser is a console terminal for another company.`;
+    case "noPin":
+      return t`Set your console PIN in the ERP before you turn on console mode.`;
+    case "notStation":
+      return t`Pin in as the station account to leave console mode.`;
+    case "notEnabled":
+      return t`Console mode is not turned on for this company.`;
+    case "unavailable":
+      return <ErrorReason reason={CONSOLE_UNAVAILABLE} />;
+    default: {
+      const unknown: never = refusal;
+      return unknown;
+    }
+  }
 }
 
 export function UserNav({
@@ -204,11 +282,15 @@ export function UserNav({
     onModeChange,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending,
     itarDisclosure,
     isOperatorPinnedIn,
     showingOperator,
     displayName,
-    displayAvatar
+    displayAvatar,
+    consoleUnavailable
   } = useUserNav({ consoleMode, location: "", pinnedInUser });
 
   return (
@@ -321,15 +403,24 @@ export function UserNav({
                 <DropdownMenuItem
                   role="menuitemcheckbox"
                   aria-checked={consoleMode}
+                  disabled={!!consoleUnavailable}
                   onSelect={(e) => {
-                    e.preventDefault();
+                    // Turning off keeps the menu open to show the switch; turning on closes it for the confirm.
+                    if (consoleMode) e.preventDefault();
                     toggleConsoleMode();
                   }}
                 >
                   <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center justify-start">
+                    <div className="flex items-start justify-start">
                       <DropdownMenuIcon icon={<LuMonitor />} />
-                      <Trans>Console Mode</Trans>
+                      <div className="flex flex-col">
+                        <Trans>Console Mode</Trans>
+                        {consoleUnavailable && (
+                          <span className="text-xs text-muted-foreground">
+                            <ErrorReason reason={consoleUnavailable} />
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <Switch
                       aria-hidden
@@ -360,6 +451,51 @@ export function UserNav({
         </DropdownMenuContent>
       </DropdownMenu>
       {CONTROLLED_ENVIRONMENT && <ItarDisclosure disclosure={itarDisclosure} />}
+      <ConsoleModeConfirm
+        open={consoleConfirm.isOpen}
+        onClose={consoleConfirm.onClose}
+        onConfirm={confirmConsoleMode}
+        isPending={consoleTogglePending}
+      />
     </>
+  );
+}
+
+/** Asks before this browser becomes a shared terminal. */
+export function ConsoleModeConfirm({
+  open,
+  onClose,
+  onConfirm,
+  isPending
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  isPending: boolean;
+}) {
+  return (
+    <Modal open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Turn on console mode?</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            <Trans>
+              This browser becomes a shared terminal. To leave it, you need your
+              console PIN.
+            </Trans>
+          </ModalDescription>
+        </ModalHeader>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button onClick={onConfirm} isLoading={isPending}>
+            <Trans>Turn on console mode</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 }

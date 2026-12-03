@@ -28,7 +28,9 @@ Applies when you change how the managed deployment builds images, deploys the ap
 - Deploy the exact commit: `deploy.yml` sets `IMAGE_TAG` to `github.sha`, and `sst.config.ts` builds the image ref from it. With `IMAGE_REGISTRY` unset, the workspace account's private ECR is used.
 - Keep one apps deploy at a time (`concurrency: deploy-apps`, no cancel).
 - Copy the assembler image into each AWS account's own ECR before it deploys there: a Lambda pulls only from its own account.
-- Run migrations as their own step (`ci/src/migrations.ts`). SST does not run them.
+- Run migrations as their own step (`ci/src/migrations.ts`). SST does not run them. After the seed and one-off scripts, that step queues `carbon/permission-cache.flush` per workspace with an Inngest event key.
+- Let the new ERP send the flush again itself, right after its boot self-sync succeeds (`syncInngestThenFlush`, `apps/erp/app/utils/inngest-self-sync.server.ts`), with event id `permission-cache-flush:<CARBON_COMMIT_SHA>` so every task of one build gives one flush. The migrations step is not ordered against the apps deploy, so its event can reach an ERP that has no `permission-cache-flush` function yet, and Inngest drops it. `sst deploy` does not wait for the new tasks (no `wait` on the services), so a PUT from CI can still reach an old task; the task that registered is the one that sends.
+- Send a Vercel ERP's flush from `ci/src/post-deploy.ts`, after its Inngest PUT succeeds, for workspaces without `aws`: the self-sync skips Vercel. A failed or skipped send only warns, at every send point: cached claims expire within the hour.
 - Keep both Inngest syncs: the ERP's boot self-sync (`scheduleInngestSelfSync`) and the post-deploy PUT to every workspace's `url_erp` (`ci/src/post-deploy.ts`). MES has no `/api/inngest` route.
 - Retry the post-deploy Inngest PUT with backoff (`withRetry`, `ci/src/retry.ts`). Inngest answers 400 to a PUT that overlaps another.
 

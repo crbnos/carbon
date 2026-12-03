@@ -874,6 +874,18 @@ msgstr "Verbindung wird hergestellt"
 msgid "Console Mode"
 msgstr "Konsolenmodus"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
+msgid "Console mode is unavailable"
+msgstr "Konsolenmodus ist nicht verfügbar"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "Konsolenmodus ist nicht verfügbar: Dem Server fehlt eine Einstellung."
+
+msgid "Console mode was not changed"
+msgstr ""
+
 msgid "Consumed"
 msgstr "Verbraucht"
 
@@ -932,6 +944,9 @@ msgstr "Ländervorwahl"
 
 msgid "Coverage"
 msgstr "Leistungsumfang"
+
+msgid "Create"
+msgstr "Erstellen"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -2565,6 +2580,12 @@ msgstr "Kommissionierung anstelle von {substitutedFrom}, dem Artikel im Fertigun
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "Kommissionierung anstelle von {substitutedFrom}, dem Artikel im Fertigungsauftrag, für {substitutedAssemblies} Baugruppen"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "Anheften oder Lösen"
 
@@ -3234,6 +3255,9 @@ msgstr "Zwei-Faktor-Authentifizierung einrichten"
 msgid "Set when the batch was planned."
 msgstr "Eingestellt, wenn das Los geplant wurde."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "Rüsten"
 
@@ -3604,6 +3628,12 @@ msgstr "Diese Artikel haben noch Material zum Picken. Ein Abschluss jetzt markie
 msgid "This batch has no work instructions."
 msgstr "Dieses Los hat keine Arbeitsanweisung."
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "Dieser Browser wird zu einem gemeinsamen Terminal. Zum Verlassen benötigst du deine Konsolen-PIN."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Diese Informationen sind für alle Benutzer sichtbar, seien Sie also vorsichtig, was Sie teilen."
 
@@ -3781,6 +3811,12 @@ msgstr "Laufkarte"
 
 msgid "Try again"
 msgstr "Erneut versuchen"
+
+msgid "Turn on console mode"
+msgstr "Konsolenmodus aktivieren"
+
+msgid "Turn on console mode?"
+msgstr "Konsolenmodus aktivieren?"
 
 msgid "Two-factor authentication"
 msgstr "Zwei-Faktor-Authentifizierung"
@@ -4018,6 +4054,15 @@ msgstr "Sie haben keine Berechtigung, diesen Datensatz zu ändern, oder er exist
 
 msgid "You don't have the {processName} ability"
 msgstr "Sie haben nicht die {processName}-Qualifikation."
+
+msgid "You need {pageList}"
+msgstr "Sie benötigen {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Du benötigst {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Du benötigst Zugriff auf {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Sie sind seit {hoursElapsed} Stunden eingestempelt. Haben Sie das Ausstempeln vergessen?"

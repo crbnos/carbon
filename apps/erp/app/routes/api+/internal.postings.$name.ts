@@ -14,7 +14,8 @@ import { getCarbon } from "@carbon/auth";
 import { SESSION_SECRET } from "@carbon/env";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { describeCause, reasonText } from "@carbon/utils/error-reason";
+import { describeCause } from "@carbon/utils/error-reason";
+import { reasonText } from "@carbon/utils/reason-text";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "~/services/database.server";
 

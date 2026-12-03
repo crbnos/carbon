@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createServiceContext } from "@carbon/api/service-fn.server";
 import { describe, expect, it } from "vitest";
 import type {
   PeriodCloseTaskRow,
@@ -14,6 +15,7 @@ import {
   earnedValueClosedCheck,
   evaluateCloseChecklist,
   periodRunChecks,
+  refusal,
   shippedNotInvoicedCheck
 } from "./accounting.service";
 import {
@@ -166,6 +168,26 @@ describe("periodPostingRefusal", () => {
     ["Closed", "accounting"]
   ] as const)("refuses a %s period an %s posting", (status, source) => {
     expect(periodPostingRefusal(status, source)).not.toBeNull();
+  });
+});
+
+describe("refusal", () => {
+  const ctx = createServiceContext({
+    actor: { type: "user", role: "employee", userId: "u1", permissions: {} },
+    company: { id: "C1", groupId: "G1" },
+    caller: {} as never,
+    system: () => ({}) as never,
+    pg: () => ({}) as never,
+    kv: () => ({}) as never
+  });
+
+  it("keeps a building block's own message as a rule refusal", () => {
+    expect(
+      refusal(ctx, new Error("Only open periods can be locked"), "Failed")
+    ).toMatchObject({
+      category: "rule",
+      message: "Only open periods can be locked"
+    });
   });
 });
 

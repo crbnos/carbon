@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -17,9 +18,16 @@ const log = getLogger("mes");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const payload = await request.json().catch(() => null);
+  // A batch pick and a unit pick are different postings, so the body is read before `authorize`.
+  const { client, userId, companyId } = await authorize(
+    request,
+    postingGate(
+      "issue",
+      payload?.batchId ? "trackedEntitiesToBatch" : "trackedEntitiesToOperation"
+    )
+  );
 
-  const payload = await request.json();
   const validation = issueTrackedEntityValidator.safeParse(payload);
 
   if (!validation.success) {
@@ -81,7 +89,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // per-member consumption, so costing and genealogy stay per job.
   const issued = await erpPosting(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     batchId
       ? {
           type: "trackedEntitiesToBatch",

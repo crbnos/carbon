@@ -102,6 +102,10 @@ describe("regenerateModelThumbnail", () => {
     const result = await regenerate(part, []);
 
     expect(result.error?.category).toBe("forbidden");
+    expect(result.error?.reason).toEqual({
+      code: "needsAccess",
+      values: { pages: [{ page: "parts.parts", level: "Edit" }], match: "all" }
+    });
     expect(await partThumbnail(part)).toBe(ownThumbnail(part));
     expect(await renders(part.modelUploadId)).toEqual([]);
   });

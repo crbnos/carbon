@@ -33,6 +33,8 @@ BEGIN
 
 - In a migration that inserts `account` rows, find the parent by `"isGroup" = TRUE AND name`, never by `number`: group headers have no number (`seed-data.ts`).
 - Before a `DELETE` in a migration, read `confdeltype` in `pg_constraint` for every table it can reach. A CASCADE edge (`c`) deletes history such as `productionEvent` silently.
+- A migration that deletes tenant rows copies each to `util."migrationDeletedRow"` in the same statement (`WITH removed AS (DELETE … RETURNING *) INSERT …`) and raises a `NOTICE` with the count. Copy `20261203093348_console-operator-none-rows.sql`.
+- A migration cannot clear the Redis claims cache. Every deploy sends `carbon/permission-cache.flush` after migrations apply (`ci/src/migrations.ts`, the self-host `deploy.sh migrate`; `crbn migrate` flushes directly), and again from the new ERP right after its boot Inngest self-sync succeeds (`apps/erp/app/utils/inngest-self-sync.server.ts`; a Vercel ERP's from `ci/src/post-deploy.ts`), so a release that adds the job still gets a flush. `permission-cache-flush` drops every `permissions:*` key (`flushAllClaims`). Nothing to bump; a send that fails only warns, and cached claims then expire within the hour.
 - Before `ADD CONSTRAINT ... CHECK` + `VALIDATE`, fix every writer of the column that can violate it, and `UPDATE` the violating rows in the same migration ahead of the VALIDATE.
 - When you add a FK to a widely embedded table (salesInvoiceLine, salesOrderLine, jobMaterial), name the FK in each embed of its parent (salesInvoice!salesInvoiceLine_invoiceId_fkey) to avoid TS2589.
 

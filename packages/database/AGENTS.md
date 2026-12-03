@@ -33,6 +33,8 @@ cd packages/database && pnpm exec vitest list src/access
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
 - May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
+- Which pages a refused caller needs (the `needsAccess` reason of the service-function and route gates): `refusalReason` (`packages/database/src/access/refusal.ts`).
+- Removing an Admin: `lockAdminsIfChanged` takes `lockActiveAdmins` only when a role move (`writeAccessGrants`) or a deactivation puts a person on or takes them off Admin; `refuseLastAdmin` re-checks under the person's lock (`packages/database/src/access/write.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
 
@@ -43,6 +45,7 @@ cd packages/database && pnpm exec vitest list src/access
 - Client-safe — a subpath with no `pg` import, safe in a browser bundle. The server half of a pair has a different name: `./access` and `./access-write`, `./account-import` and `./account-import-reads`, `./accounting-cutover` and `./accounting-cutover-reads`, `./inspection-verdict` and `./quality`, `./sequence-tokens` and `./sequence`.
 - SQL twin — a rule written once in TypeScript and once in SQL. Change both: `levelOf` and `util.access_level` (both pass `src/access/cases.json`), `interpolateSequenceDate` and `interpolate_sequence_date`, `planStripedUntrackedDraw` and `backflush_job_materials`.
 - Page — the unit of permission. The registry is one file per module in `src/access/pages/`. A table belongs to a page, and RLS reads the same registry.
+- Private read — a table in its page's `privateReads`: RLS admits its SELECT on that page alone, not the module (`isPrivateRead`). `exactReads` (Journal Entries) makes only service-function reads exact; RLS still admits the module.
 - Realtime table — a table whose attachments entry lists `broadcast_table_changes`. `REALTIME_TABLES` is derived from it.
 - Business date — today in the company's or the location's time zone: `getCompanyTimeZone` in TypeScript, `company_today` and `location_today` in SQL. `CURRENT_DATE` is the UTC date.
 - Tables outside the convention — `scriptRun` has no `companyId`: it is the per-database ledger of one-off scripts. `notificationPreference`, `userModulePreference` and `pushSubscription` belong to one user: a single-column key, no `createdBy`, policy `owner("userId")`.

@@ -874,6 +874,18 @@ msgstr "연결 중"
 msgid "Console Mode"
 msgstr "콘솔 모드"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
+msgid "Console mode is unavailable"
+msgstr "콘솔 모드를 사용할 수 없음"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "콘솔 모드를 사용할 수 없습니다: 서버에 설정이 없습니다."
+
+msgid "Console mode was not changed"
+msgstr ""
+
 msgid "Consumed"
 msgstr "소비됨"
 
@@ -932,6 +944,9 @@ msgstr "국가 코드"
 
 msgid "Coverage"
 msgstr "보장"
+
+msgid "Create"
+msgstr "생성"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -2565,6 +2580,12 @@ msgstr "{substitutedFrom} 대신 피킹, 작업의 품목"
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "{substitutedFrom} 대신 피킹, 작업의 품목, {substitutedAssemblies}개 조립"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "고정 또는 고정 해제"
 
@@ -3234,6 +3255,9 @@ msgstr "2단계 인증 설정"
 msgid "Set when the batch was planned."
 msgstr "배치가 계획되었을 때 설정됩니다."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "설정"
 
@@ -3604,6 +3628,12 @@ msgstr "이 항목들은 아직 선택할 재료가 있습니다. 지금 완료�
 msgid "This batch has no work instructions."
 msgstr "이 배치는 작업 표준서가 없습니다."
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "이 브라우저는 공용 터미널이 됩니다. 나가려면 콘솔 PIN이 필요합니다."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "이 정보는 모든 사용자에게 표시되므로 공유 내용을 주의하십시오."
 
@@ -3781,6 +3811,12 @@ msgstr "작업 이동표"
 
 msgid "Try again"
 msgstr "다시 시도"
+
+msgid "Turn on console mode"
+msgstr "콘솔 모드 켜기"
+
+msgid "Turn on console mode?"
+msgstr "콘솔 모드를 켜시겠습니까?"
 
 msgid "Two-factor authentication"
 msgstr "2단계 인증"
@@ -4018,6 +4054,15 @@ msgstr "이 기록을 변경할 권한이 없거나 더 이상 존재하지 않�
 
 msgid "You don't have the {processName} ability"
 msgstr "{processName} 역량이 없습니다"
+
+msgid "You need {pageList}"
+msgstr "{pageList} 권한이 필요합니다"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList} 권한이 필요합니다: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList}에 대한 접근 권한이 필요합니다"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "{hoursElapsed}시간 동안 작업 중입니다. 작업 종료를 잊으셨나요?"

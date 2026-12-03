@@ -2,7 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { moduleOf, PAGES, readPages } from "@carbon/database/access";
+import {
+  moduleOf,
+  PAGES,
+  readPages,
+  readsOnItsOwnPage
+} from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import metadata from "~/routes/api+/mcp+/lib/tool-metadata.json";
 
@@ -82,6 +87,10 @@ const choice = (level: string, ...pages: string[]): Tool["permission"] => ({
   actions: [],
   oneOf: { pages, level, by: [] }
 });
+/** A gate naming a page that `readsOnItsOwnPage`, which `widenReads` leaves as written. */
+const namesExactPage = (t: Tool) =>
+  (t.permission.oneOf?.pages ?? []).some(readsOnItsOwnPage);
+
 /** A tool whose gate is a widened read: its pages hold a whole module. */
 const isWidenedRead = (t: Tool) => {
   const pages = t.permission.oneOf?.pages ?? [];
@@ -123,7 +132,7 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
     ["settings.accounting", "Edit"]
   ),
   // Gated on "employee": `run` checks the page the data decides, and an API
-  // key is refused without it (`refuseKeyWithout`).
+  // key is refused without it (`ctx.requireAccess`).
   inventory_scanKanban: { module: null, actions: [] },
   quality_createRisk: { module: null, actions: [] },
   settings_setRecordCustomFields: { module: null, actions: [] },
@@ -189,8 +198,13 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
     "inventory.storageTypes",
     "parts.parts"
   ),
-  // Bank details need Accounting → Bank Accounts, not the partner page.
-  purchasing_getSupplierBankAccounts: read("accounting.bankAccounts"),
+  // Bank details need Accounting → Bank Accounts, not the partner page. The
+  // page reads its tables privately, so its read does not widen to the module.
+  purchasing_getSupplierBankAccounts: {
+    module: "accounting",
+    page: "accounting.bankAccounts",
+    actions: VIEW
+  },
   purchasing_createSupplierBankAccount: {
     module: "accounting",
     page: "accounting.bankAccounts",
@@ -206,7 +220,11 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
     page: "accounting.bankAccounts",
     actions: ["view", "create", "update", "delete"]
   },
-  sales_getCustomerBankAccounts: read("accounting.bankAccounts"),
+  sales_getCustomerBankAccounts: {
+    module: "accounting",
+    page: "accounting.bankAccounts",
+    actions: VIEW
+  },
   sales_createCustomerBankAccount: {
     module: "accounting",
     page: "accounting.bankAccounts",
@@ -737,8 +755,15 @@ describe("gates the row decides", () => {
         "users.employeeTypes"
       ])
     );
+    // Supplier tables have readers in Receiving, Shipping, Invoicing and
+    // Quality (their documents show the supplier), so the read spans modules.
     expect(named("purchasing_getSupplier")).toEqual(
-      view("purchasing", [
+      view(null, [
+        "inventory.receipts",
+        "inventory.shipments",
+        "invoicing.purchaseInvoices",
+        "invoicing.supplierCredits",
+        "invoicing.payments",
         "purchasing.suppliers",
         "purchasing.purchaseOrders",
         "purchasing.returns",
@@ -747,7 +772,8 @@ describe("gates the row decides", () => {
         "purchasing.rfqs",
         "purchasing.supplierQuotes",
         "purchasing.supplierStages",
-        "purchasing.types"
+        "purchasing.types",
+        "quality.issues"
       ])
     );
     // Writes stay per page.
@@ -796,6 +822,19 @@ describe("gates the row decides", () => {
     });
   });
 
+  it("reads time cards on the Timecards page only", () => {
+    // Employees View does not open another person's time cards.
+    for (const name of [
+      "people_getOpenClockEntry",
+      "people_getTimeCardEntries"
+    ])
+      expect(named(name), name).toEqual({
+        module: "people",
+        page: "people.timecards",
+        actions: VIEW
+      });
+  });
+
   it("names the pages of one shared table, in one module", () => {
     const tables: Record<string, string[]> = {
       parts: ITEM_PAGES,
@@ -803,7 +842,7 @@ describe("gates the row decides", () => {
       accounting: ["accounting.leases", "accounting.revenueRecognition"]
     };
     for (const t of oneOf.filter(
-      (t) => !isWidenedRead(t) && !(t.name in OVERRIDES)
+      (t) => !isWidenedRead(t) && !namesExactPage(t) && !(t.name in OVERRIDES)
     )) {
       const module = t.permission.module ?? "";
       expect(t.permission.oneOf?.pages, t.name).toEqual(tables[module]);
@@ -831,7 +870,7 @@ describe("gates the row decides", () => {
   });
 });
 
-describe("gates of several modules", () => {
+describe("gates of several pages", () => {
   it("publish every page and level, and the actions of the highest", () => {
     const LEVEL_ACTIONS: Record<string, string[]> = {
       View: ["view"],
@@ -843,11 +882,12 @@ describe("gates of several modules", () => {
     expect(gated.length).toBeGreaterThan(0);
     for (const t of gated) {
       const entries = t.permission.allOf ?? [];
-      expect(t.permission.module, t.name).toBeNull();
-      expect(
-        new Set(entries.map((e) => moduleOf(e.page))).size,
-        t.name
-      ).toBeGreaterThan(1);
+      const modules = [...new Set(entries.map((e) => moduleOf(e.page)))];
+      expect(entries.length, t.name).toBeGreaterThan(1);
+      // One module keeps its module; several publish none.
+      expect(t.permission.module, t.name).toBe(
+        modules.length === 1 ? modules[0] : null
+      );
       expect(
         entries.map((e) => ORDER.indexOf(e.page)),
         t.name
@@ -858,6 +898,22 @@ describe("gates of several modules", () => {
         .map((e) => LEVEL_ACTIONS[e.level] ?? [])
         .reduce((a, b) => (b.length > a.length ? b : a), []);
       expect(t.permission.actions, t.name).toEqual(widest);
+    }
+  });
+
+  it("publish a journal drill-down as its page and Journal Entries, not any Accounting page", () => {
+    for (const [name, page] of [
+      ["accounting_getAccountLedger", "accounting.chartOfAccounts"],
+      ["accounting_getDimensionPivotLines", "accounting.dimensions"],
+      ["accounting_getAccountingSyncTieOutCell", "accounting.syncTieOut"]
+    ]) {
+      const t = allTools.find((tool) => tool.name === name);
+      expect(t?.permission.allOf, name).toEqual(
+        expect.arrayContaining([
+          { page, level: "View" },
+          { page: "accounting.journalEntries", level: "View" }
+        ])
+      );
     }
   });
 });

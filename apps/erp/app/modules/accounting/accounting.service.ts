@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  ForbiddenError,
   InvalidInputError,
   isDataLayerError,
   NotFoundError,
@@ -75,6 +74,7 @@ import type {
   KyselyDatabase,
   KyselyTx
 } from "@carbon/database/client";
+import { withTransaction } from "@carbon/database/client";
 import {
   addMovement,
   applyContractMovement,
@@ -250,7 +250,6 @@ import {
   reverseProjectLedgerRows
 } from "~/modules/projects/project-posting";
 import { getOnRentLineForAsset } from "~/modules/sales/sales.service";
-import { getNextSequence } from "~/modules/settings/settings.service";
 import type { Cursor } from "~/utils/cursor";
 import { decodeCursor, toPage } from "~/utils/cursor";
 import { listErrorPage } from "~/utils/list-registry/list-error";
@@ -329,7 +328,8 @@ import type {
 import {
   CONSTRUCTION_IN_PROGRESS_ENABLED,
   JOURNAL_BALANCE_TOLERANCE,
-  RUN_JOURNAL_SOURCES
+  RUN_JOURNAL_SOURCES,
+  type RunJournalSource
 } from "./accounting.models";
 import {
   type ActivationCutoverDates,
@@ -4039,7 +4039,7 @@ const TERMINAL_SYNC_OPERATION_STATUSES = new Set([
  * count 0) only when NO active accounting integration exists. A reversal
  * journal (reversalOfId set) is delivered through the ORIGINAL journal's
  * "<id>:reversal" operation — the reversal row never gets its own ledger
- * entry (see getJournalSyncCompleteness).
+ * entry.
  */
 export async function getPeriodExternalGlSyncReadiness(
   client: SupabaseClient<Database>,
@@ -4318,7 +4318,7 @@ export async function periodCloseEntitlements(
   companyId: string
 ): Promise<PeriodCloseEntitlements> {
   return {
-    governmentContracting: await companyHasFeature(client, companyId, {
+    governmentContracting: await companyHasFeature(companyId, {
       feature: "GOVERNMENT_CONTRACTING"
     })
   };
@@ -7067,101 +7067,154 @@ export async function getIntercompanyTransactions(
   return query;
 }
 
+/**
+ * The records an intercompany transaction names that are not in the group:
+ * the target company or an account. `null` when every one is.
+ */
+export async function missingIntercompanyRecord(
+  db: Kysely<KyselyDatabase>,
+  companyGroupId: string,
+  input: {
+    targetCompanyId: string;
+    debitAccountId: string;
+    creditAccountId: string;
+  }
+): Promise<"company" | "account" | null> {
+  const accountIds = [
+    ...new Set([input.debitAccountId, input.creditAccountId])
+  ];
+  const [company, accounts] = await Promise.all([
+    db
+      .selectFrom("company")
+      .select("id")
+      .where("id", "=", input.targetCompanyId)
+      .where("companyGroupId", "=", companyGroupId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("account")
+      .select("id")
+      .where("id", "in", accountIds)
+      .where("companyGroupId", "=", companyGroupId)
+      .execute()
+  ]);
+  if (!company) return "company";
+  if (accounts.length !== accountIds.length) return "account";
+  return null;
+}
+
+/**
+ * Books an intercompany transaction on the source company in one transaction.
+ * Writes as the system, so the caller checks the companies and accounts first.
+ */
 export async function createIntercompanyTransaction(
-  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   input: z.infer<typeof intercompanyTransactionValidator> & {
+    companyId: string;
     companyGroupId: string;
     userId: string;
   }
-) {
-  const today = datetime
-    .today(await getCompanyTimeZone(client, input.sourceCompanyId))
-    .toString();
-  const postingDate = input.postingDate || today;
+): Promise<{ id: string }> {
+  const { companyId } = input;
+  return withTransaction(db, async (trx) => {
+    const postingDate =
+      input.postingDate ||
+      datetime.today(await getCompanyTimeZone(trx, companyId)).toString();
 
-  const nextSequence = await getNextSequence(
-    client,
-    "journalEntry",
-    input.sourceCompanyId
-  );
-  if (nextSequence.error) return nextSequence;
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId: await getNextSequenceInTransaction(
+          trx,
+          "journalEntry",
+          companyId
+        ),
+        description: `IC: ${input.description}`,
+        companyId,
+        postingDate,
+        createdBy: input.userId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
 
-  // Create the journal entry on the source company
-  const journal = await client
-    .from("journal")
-    .insert({
-      journalEntryId: nextSequence.data,
-      description: `IC: ${input.description}`,
-      companyId: input.sourceCompanyId,
-      postingDate
-    })
-    .select("id")
-    .single();
-
-  if (journal.error) return journal;
-
-  const journalId = journal.data.id;
-  const journalLineRef = crypto.randomUUID();
-
-  // Insert debit and credit journal lines
-  const journalLines = await client
-    .from("journalLine")
-    .insert([
-      {
-        journalId,
-        accountId: input.debitAccountId,
-        description: input.description,
-        amount: input.amount,
-        journalLineReference: journalLineRef,
-        intercompanyPartnerId: input.targetCompanyId,
-        companyId: input.sourceCompanyId
-      },
-      {
-        journalId,
-        accountId: input.creditAccountId,
-        description: input.description,
-        amount: -input.amount,
-        journalLineReference: journalLineRef,
-        intercompanyPartnerId: input.targetCompanyId,
-        companyId: input.sourceCompanyId
+    // Journal amounts are natural-signed by account class.
+    const classes = await trx
+      .selectFrom("account")
+      .select(["id", "class"])
+      .where("id", "in", [input.debitAccountId, input.creditAccountId])
+      .where("companyGroupId", "=", input.companyGroupId)
+      .execute();
+    const classOf = (accountId: string) => {
+      const accountClass = classes.find((row) => row.id === accountId)?.class;
+      if (!accountClass) {
+        throw new Error("An intercompany account needs an account class");
       }
-    ])
-    .select("id");
+      return accountClass;
+    };
+    const debitAmount = toStoredAmount(
+      input.amount,
+      0,
+      classOf(input.debitAccountId)
+    );
+    const creditAmount = toStoredAmount(
+      0,
+      input.amount,
+      classOf(input.creditAccountId)
+    );
 
-  if (journalLines.error) return journalLines;
-
-  // Create intercompany transaction record
-  const intercompanyTransaction = await client
-    .from("intercompanyTransaction")
-    .insert({
-      companyGroupId: input.companyGroupId,
-      sourceCompanyId: input.sourceCompanyId,
-      targetCompanyId: input.targetCompanyId,
-      sourceJournalLineId: journalLines.data[0].id,
-      amount: input.amount,
-      currencyCode: input.currencyCode,
+    const journalLineReference = crypto.randomUUID();
+    const line = {
+      journalId: journal.id,
       description: input.description,
-      status: "Unmatched"
-    })
-    .select("id")
-    .single();
+      journalLineReference,
+      intercompanyPartnerId: input.targetCompanyId,
+      companyId
+    };
+    const lines = await trx
+      .insertInto("journalLine")
+      .values([
+        { ...line, accountId: input.debitAccountId, amount: debitAmount },
+        { ...line, accountId: input.creditAccountId, amount: creditAmount }
+      ])
+      .returning(["id", "accountId"])
+      .execute();
+    const debitLine = lines.find(
+      (row) => row.accountId === input.debitAccountId
+    );
+    if (!debitLine) throw new Error("The debit journal line was not written");
 
-  if (intercompanyTransaction.error) return intercompanyTransaction;
+    const transaction = await trx
+      .insertInto("intercompanyTransaction")
+      .values({
+        companyGroupId: input.companyGroupId,
+        sourceCompanyId: companyId,
+        targetCompanyId: input.targetCompanyId,
+        sourceJournalLineId: debitLine.id,
+        amount: input.amount,
+        currencyCode: input.currencyCode,
+        description: input.description,
+        status: "Unmatched"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
 
-  // Capture the control line so generateEliminationEntries reverses it by
-  // reference like an invoice-posted trade. The manual entry posts a single
-  // balanced Dr/Cr on the source company; its debit line is the control account.
-  await client.from("intercompanyEliminationLine").insert({
-    companyId: input.sourceCompanyId,
-    intercompanyTransactionId: intercompanyTransaction.data.id,
-    role: "Control",
-    journalLineId: journalLines.data[0].id,
-    accountId: input.debitAccountId,
-    amount: input.amount,
-    createdBy: input.userId
+    // Capture the control line so generateEliminationEntries reverses it by
+    // reference like an invoice-posted trade. The manual entry posts a single
+    // balanced Dr/Cr on the source company; its debit line is the control account.
+    await trx
+      .insertInto("intercompanyEliminationLine")
+      .values({
+        companyId,
+        intercompanyTransactionId: transaction.id,
+        role: "Control",
+        journalLineId: debitLine.id,
+        accountId: input.debitAccountId,
+        amount: debitAmount,
+        createdBy: input.userId
+      })
+      .execute();
+
+    return transaction;
   });
-
-  return intercompanyTransaction;
 }
 
 export async function getIntercompanyEliminationLines(
@@ -9031,13 +9084,15 @@ export async function getRevenueRecognitionRunLines(
 /**
  * The documents around a depreciation or revenue recognition run that its own
  * row doesn't name: the accounting period its `periodEnd` falls in (the one
- * posting resolves), and the journal entries it posted.
+ * posting resolves), and the journal entries it posted. Only journals of
+ * `sourceTypes` (run journals) come back, whatever ids are sent.
  */
 export async function getPeriodRunRelatedItems(
   client: SupabaseClient<Database>,
   companyId: string,
   periodEnd: string,
-  journalIds: string[]
+  journalIds: string[],
+  sourceTypes: RunJournalSource[]
 ) {
   const [accountingPeriod, journals] = await Promise.all([
     client
@@ -9047,11 +9102,12 @@ export async function getPeriodRunRelatedItems(
       .lte("startDate", periodEnd)
       .gte("endDate", periodEnd)
       .maybeSingle(),
-    journalIds.length > 0
+    journalIds.length > 0 && sourceTypes.length > 0
       ? client
           .from("journal")
           .select("id, journalEntryId, status")
           .eq("companyId", companyId)
+          .in("sourceType", sourceTypes)
           .in("id", journalIds)
       : null
   ]);
@@ -10390,234 +10446,6 @@ export async function getCapitalizationCost(
 }
 
 // /********************************************************\
-// *        Posting-sync completeness (spec v3, I1)         *
-// \********************************************************/
-
-export type JournalSyncCompleteness = {
-  totalJournals: number;
-  dispositions: {
-    /** Operation Completed — pushed (individually or inside a batch). */
-    synced: number;
-    /** Operation Pending / In Flight. */
-    pending: number;
-    /** Operation Failed / Warning (incl. decision-time DOC_SYNC_DISABLED). */
-    blocked: number;
-    /** Excluded by policy (FAMILY_OFF / SOURCE_TYPE_DISABLED / MANUAL_DISABLED). */
-    excluded: number;
-    /** Human opt-out. */
-    skipped: number;
-    /**
-     * Excluded/DOC_BACKED — delivered only while the backing document
-     * actually synced (external mapping exists); payments and
-     * entity-synced inventory adjustments are provider-native and count
-     * delivered by definition.
-     */
-    docBacked: { delivered: number; undelivered: number };
-  };
-  /** Posted journals with NO operation row — a missed event (backfill repair). */
-  unaccountedJournalIds: string[];
-  /** DOC_BACKED journals whose backing document has not reached the provider. */
-  undeliveredDocBackedJournalIds: string[];
-};
-
-/**
- * The I1 completeness check: every Posted journal since the posting-sync
- * start date must carry exactly one recorded disposition in the
- * accountingSyncOperation ledger. The caller resolves posting-sync settings
- * (this module deliberately does not import @carbon/ee/accounting — see the
- * TS2589 notes in the settings Integrations components) and passes
- * syncFromDate explicitly.
- */
-export async function getJournalSyncCompleteness(
-  client: SupabaseClient<Database>,
-  args: {
-    companyId: string;
-    /** companyIntegration id, e.g. "xero" | "quickbooks" | "rillet". */
-    integrationId: string;
-    /** YYYY-MM-DD; journals dated before this are out of scope. */
-    syncFromDate: string;
-    /** Restrict to one accounting period (the close auto-check). */
-    accountingPeriodId?: string;
-  }
-): Promise<{ data: JournalSyncCompleteness | null; error: string | null }> {
-  const journals = await fetchAllFromTable<{
-    id: string;
-    sourceType: string | null;
-  }>(client, "journal", "id, sourceType", (query: any) => {
-    let filtered = query
-      .eq("companyId", args.companyId)
-      .in("status", ["Posted", "Reversed"])
-      .is("reversalOfId", null)
-      .gte("postingDate", args.syncFromDate);
-    if (args.accountingPeriodId) {
-      filtered = filtered.eq("accountingPeriodId", args.accountingPeriodId);
-    }
-    return filtered.order("id", { ascending: true });
-  });
-  if (journals.error) {
-    return { data: null, error: journals.error.message };
-  }
-
-  const operations = await fetchAllFromTable<{
-    entityId: string;
-    status: string;
-    errorCode: string | null;
-    metadata: Json | null;
-  }>(
-    client,
-    "accountingSyncOperation",
-    "entityId, status, errorCode, metadata",
-    (query: any) =>
-      query
-        .eq("companyId", args.companyId)
-        .eq("integration", args.integrationId)
-        .eq("entityType", "journalEntry")
-  );
-  if (operations.error) {
-    return { data: null, error: operations.error.message };
-  }
-
-  // Original-push operations only: reversal ops (":reversal") supplement the
-  // original's disposition, and "daily:" markers are batch bookkeeping
-  const operationByJournalId = new Map<
-    string,
-    { status: string; errorCode: string | null; metadata: Json | null }
-  >();
-  for (const operation of operations.data ?? []) {
-    if (operation.entityId.startsWith("daily:")) continue;
-    if (operation.entityId.endsWith(":reversal")) continue;
-    operationByJournalId.set(operation.entityId, operation);
-  }
-
-  const summary: JournalSyncCompleteness = {
-    totalJournals: (journals.data ?? []).length,
-    dispositions: {
-      synced: 0,
-      pending: 0,
-      blocked: 0,
-      excluded: 0,
-      skipped: 0,
-      docBacked: { delivered: 0, undelivered: 0 }
-    },
-    unaccountedJournalIds: [],
-    undeliveredDocBackedJournalIds: []
-  };
-
-  // DOC_BACKED journals whose backing entity is a Carbon-pushed document
-  // (invoice/bill) must have that document actually synced to count as
-  // delivered — collect them for the mapping check below
-  const docBackedByJournalId = new Map<string, "invoice" | "bill">();
-
-  for (const journal of journals.data ?? []) {
-    const operation = operationByJournalId.get(journal.id);
-    if (!operation) {
-      summary.unaccountedJournalIds.push(journal.id);
-      continue;
-    }
-
-    switch (operation.status) {
-      case "Completed":
-        summary.dispositions.synced++;
-        break;
-      case "Pending":
-      case "In Flight":
-        summary.dispositions.pending++;
-        break;
-      case "Failed":
-      case "Warning":
-        summary.dispositions.blocked++;
-        break;
-      case "Skipped":
-        summary.dispositions.skipped++;
-        break;
-      case "Excluded": {
-        if (operation.errorCode === "DOC_BACKED") {
-          const backing =
-            operation.metadata &&
-            typeof operation.metadata === "object" &&
-            !Array.isArray(operation.metadata)
-              ? (operation.metadata as Record<string, unknown>).backingDocument
-              : null;
-          const backingEntityType =
-            backing && typeof backing === "object" && !Array.isArray(backing)
-              ? (backing as Record<string, unknown>).entityType
-              : null;
-          if (backingEntityType === "invoice" || backingEntityType === "bill") {
-            docBackedByJournalId.set(journal.id, backingEntityType);
-          } else {
-            // payment / inventoryAdjustment: provider-native representation
-            summary.dispositions.docBacked.delivered++;
-          }
-        } else {
-          summary.dispositions.excluded++;
-        }
-        break;
-      }
-      default:
-        summary.dispositions.blocked++;
-        break;
-    }
-  }
-
-  if (docBackedByJournalId.size > 0) {
-    const journalIds = [...docBackedByJournalId.keys()];
-    const CHUNK = 300;
-
-    // journal → backing document id via the lines' document linkage
-    const documentIdByJournalId = new Map<string, string>();
-    for (let i = 0; i < journalIds.length; i += CHUNK) {
-      const chunk = journalIds.slice(i, i + CHUNK);
-      const lines = await client
-        .from("journalLine")
-        .select("journalId, documentId")
-        .eq("companyId", args.companyId)
-        .in("journalId", chunk)
-        .not("documentId", "is", null);
-      if (lines.error) {
-        return { data: null, error: lines.error.message };
-      }
-      for (const line of lines.data ?? []) {
-        if (line.journalId && line.documentId) {
-          documentIdByJournalId.set(line.journalId, line.documentId);
-        }
-      }
-    }
-
-    const documentIds = [...new Set(documentIdByJournalId.values())];
-    const syncedDocumentIds = new Set<string>();
-    for (let i = 0; i < documentIds.length; i += CHUNK) {
-      const chunk = documentIds.slice(i, i + CHUNK);
-      const mappings = await client
-        .from("externalIntegrationMapping")
-        .select("entityId")
-        .eq("companyId", args.companyId)
-        .eq("integration", args.integrationId)
-        .in("entityType", ["invoice", "bill"])
-        .in("entityId", chunk)
-        .not("externalId", "is", null);
-      if (mappings.error) {
-        return { data: null, error: mappings.error.message };
-      }
-      for (const mapping of mappings.data ?? []) {
-        syncedDocumentIds.add(mapping.entityId);
-      }
-    }
-
-    for (const journalId of journalIds) {
-      const documentId = documentIdByJournalId.get(journalId);
-      if (documentId && syncedDocumentIds.has(documentId)) {
-        summary.dispositions.docBacked.delivered++;
-      } else {
-        summary.dispositions.docBacked.undelivered++;
-        summary.undeliveredDocBackedJournalIds.push(journalId);
-      }
-    }
-  }
-
-  return { data: summary, error: null };
-}
-
-// /********************************************************\
 // *        Sync tie-out (spec v3 §5, delivered v4 P3)      *
 // \********************************************************/
 
@@ -10804,7 +10632,7 @@ const TIE_OUT_CELL_JOURNAL_LIMIT = 200;
  * the cell's period with at least one line on the cell's account, each with
  * the latest accountingSyncOperation disposition for the cell's
  * integration. A reversal journal's disposition lives under the original
- * journal's "<id>:reversal" entity id (see getJournalSyncCompleteness).
+ * journal's "<id>:reversal" entity id.
  * Bounded to the newest TIE_OUT_CELL_JOURNAL_LIMIT journals.
  */
 export async function getAccountingSyncTieOutCell(
@@ -13273,7 +13101,8 @@ export async function deleteRevenueRecognitionRun(
 }
 
 /** A refusal a building block returned or threw ("Only open periods can be
- *  locked"): its own message, unless it came from the data layer. */
+ *  locked"): its own message, unless it came from the data layer. An access
+ *  refusal rides along as the cause, which the service function returns. */
 export function refusal(
   ctx: ServiceContext,
   err: unknown,
@@ -15182,8 +15011,8 @@ export async function postAssetTransfer(
   switch (input.type) {
     case "capitalize":
       // An entered cost puts a number of the caller's own on the books.
-      if (input.cost != null && !ctx.can({ "accounting.assets": "Edit" })) {
-        throw new ForbiddenError();
+      if (input.cost != null) {
+        ctx.requireAccess({ "accounting.assets": "Edit" });
       }
       return capitalize(db, { ...input, companyId, userId });
     case "return":

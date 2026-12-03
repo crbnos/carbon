@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { consoleModeUnavailable } from "@carbon/ee/console.server";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -17,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
   Copy,
+  ErrorReason,
   HStack,
   Modal,
   ModalBody,
@@ -62,7 +64,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
         error(companySettings.error, "Failed to get company settings")
       )
     );
-  return { companySettings: companySettings.data };
+  return {
+    companySettings: companySettings.data,
+    consoleUnavailable: consoleModeUnavailable()
+  };
 }
 
 // One switch per setting, told apart by its intent. The Timecards switch
@@ -79,7 +84,9 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function PeopleSettingsRoute() {
-  const { companySettings } = useLoaderData<typeof loader>();
+  const { companySettings, consoleUnavailable } =
+    useLoaderData<typeof loader>();
+  const { consoleEnabled } = companySettings;
   const { t } = useLingui();
   // Enterprise: console (kiosk) mode needs role authoring's plan feature, the
   // one `updateConsoleSetting` locks and `isConsoleModeEnabledForCompany` reads.
@@ -141,7 +148,7 @@ export default function PeopleSettingsRoute() {
               <VStack className="items-start" spacing={1}>
                 <HStack className="items-center gap-2 max-md:flex-wrap">
                   <span className="font-medium">
-                    {(companySettings as any).consoleEnabled ? (
+                    {consoleEnabled ? (
                       <Trans>Console mode is enabled</Trans>
                     ) : (
                       <Trans>Console mode is disabled</Trans>
@@ -155,7 +162,9 @@ export default function PeopleSettingsRoute() {
                 <span className="text-sm text-muted-foreground">
                   {consoleGated ? (
                     <Trans>Available on the Business plan</Trans>
-                  ) : (companySettings as any).consoleEnabled ? (
+                  ) : consoleUnavailable ? (
+                    <ErrorReason reason={consoleUnavailable} />
+                  ) : consoleEnabled ? (
                     <Trans>
                       Operators can use shared workstations with PIN
                       authentication.
@@ -170,9 +179,12 @@ export default function PeopleSettingsRoute() {
               ) : (
                 <Switch
                   aria-label={t`Console Mode`}
-                  checked={(companySettings as any).consoleEnabled ?? false}
+                  checked={consoleEnabled}
                   onCheckedChange={handleConsoleToggle}
-                  disabled={isToggling}
+                  // Turning it off stays open, so a server without the secret can leave console mode.
+                  disabled={
+                    isToggling || (!!consoleUnavailable && !consoleEnabled)
+                  }
                 />
               )}
             </HStack>

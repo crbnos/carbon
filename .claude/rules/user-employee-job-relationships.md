@@ -38,7 +38,7 @@ cd packages/jobs && pnpm exec vitest list src/invite-refresh
 - Claims for a user in a company: `get_claims` (`packages/database/src/authz/helpers/get_claims.sql`), cached by `getUserClaims`, expanded by `claimsFor`.
 - Which level a grant set gives: `levelOf` and its SQL twin `util.access_level`.
 - Every change of a person's type or grants: `writeAccessGrants`.
-- Removing a person from a company: `deactivateEmployee` and its siblings in `packages/auth/src/services/users.server.ts`.
+- Removing a person from a company: `deactivateEmployee` and its siblings in `packages/auth/src/services/users.server.ts`. An employee goes through `deactivateEmployeeAs`, on the `db` its caller passes.
 - Invites: `acceptInvite`, `createEmployeeAccount`, `revokeInvites`, `resendInvites`, `refreshResentInvite`.
 - The active company: `getCompanyId`, `setCompanyId`.
 
@@ -46,9 +46,9 @@ cd packages/jobs && pnpm exec vitest list src/invite-refresh
 
 - User — the global identity; `id` is the Supabase auth user's id. One user can belong to many companies.
 - Membership — a `userToCompany` row. Its `role` is `employee`, `customer` or `supplier`. That role is not the job title.
-- Employee — the user in one company. Key `(id, companyId)`, and `id` is the user's id. `employeeTypeId` names the permission set.
+- Employee — the user in one company. Key `(id, companyId)`, and `id` is the user's id. `employeeTypeId` names the permission set, a type of the same company: the key is `("employeeTypeId", "companyId")`, named `employee_employeeTypeId_fkey`.
 - Employee job — the person's placement: title, location, department, shift, manager. "Job" is a role in the company, not a production `job`.
-- Employee type — a company's role. `systemType` marks the one Admin and the one Console Operator type; only the server sets it.
+- Employee type — a company's role. `systemType` marks the one Admin and the one Console Operator type; only the server sets it. Only the server renames a type (`updateEmployeeType`): the API roles hold no UPDATE on `employeeType.name`.
 - Grant — a `permission` row for a type, a person or an API key: module, optional page, level. The Admin type is Full with no rows.
 - `userPermission` — the flat legacy key set. It still holds a customer or supplier portal account's keys. `employeeTypePermission` is legacy; no check reads it.
 - `employees` view — filters on `user.active`, not `employee.active`, so a person deactivated in one company still appears. Filter on `active` or `status` yourself.

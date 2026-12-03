@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { admits, type Gate } from "@carbon/database/access";
+import { admits, type Gate, userActor } from "@carbon/database/access";
 import {
   ApiKeyNotFoundError,
   checkApiKeyRateLimit
@@ -17,6 +17,7 @@ import {
   originOf,
   type RequestOrigin
 } from "@carbon/utils/headers";
+import { reasonText } from "@carbon/utils/reason-text";
 import { redirect, safePath } from "@carbon/utils/redirect";
 import { Edition, Plan } from "@carbon/utils/types";
 import {
@@ -25,6 +26,7 @@ import {
   type SupabaseClient
 } from "@supabase/supabase-js";
 import { createHash } from "crypto";
+import { data } from "react-router";
 import {
   CARBON_TEST_SIGN_IN,
   CarbonEdition,
@@ -34,6 +36,7 @@ import {
   MES_URL,
   REFRESH_ACCESS_TOKEN_THRESHOLD,
   STRIPE_BYPASS_COMPANY_IDS,
+  SUPABASE_JWT_SECRET,
   SUPABASE_URL,
   VERCEL_URL
 } from "../config/env";
@@ -41,9 +44,11 @@ import { getCarbon, getCarbonAPIKeyClient } from "../lib/supabase/client";
 import {
   getCarbonForRequest,
   getCarbonServiceRole,
+  getUserScopedClient,
   requestFetch
 } from "../lib/supabase/client.server";
 import type { AuthSession, CompanyRole, Permission } from "../types";
+import { consoleRefusalBody } from "../utils/console-refusal";
 import { allowsBypassSignIn } from "../utils/dev-bypass";
 import { path } from "../utils/path";
 import { error } from "../utils/result";
@@ -55,7 +60,13 @@ import {
 import { logAuthEvent } from "./auth-events.server";
 import { getCompanyPlanId, isCarbonOwnedCompany } from "./company.server";
 import { resolveConsolePinIn } from "./console-pin.server";
-import { sessionAccess } from "./session-access";
+import {
+  postedFromPage,
+  refusalOutcome,
+  routeRefusalReason,
+  sessionAccess,
+  unpinnedRefusal
+} from "./session-access";
 import {
   destroyAuthSession,
   flash,
@@ -67,6 +78,7 @@ import { getUserClaims } from "./users.server";
 const log = getLogger("auth");
 
 export { logAuthEvent } from "./auth-events.server";
+export { staysOnForm } from "./session-access";
 
 // Each matched loader used to build its own Supabase client for identical
 // credentials; `createClient` is not free and they are interchangeable. Both are
@@ -265,22 +277,36 @@ export function makeAuthSession(
   };
 }
 
+let missingSecretLogged = false;
+
 /**
  * Console mode is read from the auth session; the pin-in from the SIGNED
  * `console-pin-{companyId}` cookie, re-validated against the database on every
  * request (`resolveConsolePinIn`): a forged, legacy, stale or foreign cookie,
  * a pinned user who is not an active employee of this company, or console mode
- * switched off for the company all fall back to the session user.
+ * switched off for the company all read as nobody pinned in. Without
+ * `SUPABASE_JWT_SECRET` no operator client can be signed: `"unavailable"`.
  */
-async function getEffectiveUser(
+async function getPinnedOperator(
   request: Request,
   companyId: string,
   sessionUserId: string,
   consoleMode: boolean
-): Promise<string> {
-  if (!consoleMode) return sessionUserId;
+): Promise<string | null | "unavailable"> {
+  if (!consoleMode) return null;
+  if (!SUPABASE_JWT_SECRET) {
+    // Logged once per process: every request of a terminal lands here.
+    if (!missingSecretLogged) {
+      missingSecretLogged = true;
+      log.error(
+        "Console mode is on but SUPABASE_JWT_SECRET is not set: no operator can pin in",
+        { companyId }
+      );
+    }
+    return "unavailable";
+  }
   const pinIn = await resolveConsolePinIn(request, companyId, sessionUserId);
-  return pinIn?.userId ?? sessionUserId;
+  return pinIn?.userId ?? null;
 }
 
 /** How a gate authenticates, beside the pages it needs. */
@@ -295,6 +321,8 @@ export type GateOptions = {
    * reach.
    */
   allowPortalAccounts?: boolean;
+  /** Admit a console terminal with nobody pinned in: only for routes that keep it running and write no business data. */
+  consoleUnpinned?: true;
 };
 
 /** The caller `authorize` authenticated. */
@@ -363,6 +391,16 @@ export async function authorizeApiKey(
   };
 }
 
+let loaderRefusal: "in-place" | "redirect" = "redirect";
+
+/**
+ * Called once at server start: `"in-place"` answers a refused GET with a 403 on the same URL;
+ * the default sends the person home.
+ */
+export function registerLoaderRefusal(mode: "in-place" | "redirect") {
+  loaderRefusal = mode;
+}
+
 async function requirePermissions(
   request: Request,
   gate: Gate,
@@ -376,10 +414,29 @@ async function requirePermissions(
   addLogContext({ companyId, userId });
   const consoleMode = authSession.console === companyId;
 
-  const [sessionClaims, effectiveUserId] = await Promise.all([
+  const [sessionClaims, pinned] = await Promise.all([
     getUserClaims(userId, companyId),
-    getEffectiveUser(request, companyId, userId, consoleMode)
+    getPinnedOperator(request, companyId, userId, consoleMode)
   ]);
+  const pinnedOperator = pinned === "unavailable" ? null : pinned;
+  const effectiveUserId = pinnedOperator ?? userId;
+
+  if (
+    unpinnedRefusal({
+      consoleMode,
+      pinnedIn: pinnedOperator !== null,
+      optedIn: options.consoleUnpinned === true
+    })
+  ) {
+    // A 403, never a sign-out: the terminal stays signed in and the MES shell shows the PIN pad, or why it cannot.
+    throw data(
+      consoleRefusalBody(
+        pinned === "unavailable" ? "consoleUnavailable" : "consoleUnpinned"
+      ),
+      { status: 403 }
+    );
+  }
+
   const { claims: myClaims, refusedBy } = sessionAccess(
     companyId,
     gate,
@@ -414,20 +471,52 @@ async function requirePermissions(
     if (refusedBy.role === null) {
       throw redirect("/", await destroyAuthSession(request));
     }
-    throw redirect(
-      path.to.authenticatedRoot,
-      await flash(
-        request,
-        error({ myClaims: refusedBy, gate }, "Access Denied")
-      )
+    const reason = routeRefusalReason(
+      gate,
+      userActor(refusedBy),
+      companyId,
+      // The terminal's own account refused on `{}`: no page would help.
+      effectiveUserId !== userId && refusedBy === sessionClaims
     );
+    switch (
+      refusalOutcome({
+        method: request.method,
+        fromPage: postedFromPage(request),
+        inPlace: loaderRefusal === "in-place"
+      })
+    ) {
+      case "in-place-403":
+        // Plain text, so a resource route (a PDF link) shows a readable sentence too.
+        throw new Response(reasonText(reason), {
+          status: 403,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      case "back-to-page": {
+        // A thrown non-redirect would replace the page with the error boundary, so go back to it.
+        const page = new URL(request.headers.get("Referer")!);
+        throw redirect(
+          `${page.pathname}${page.search}`,
+          await flash(request, error({ reason }, "Access Denied"))
+        );
+      }
+      case "redirect":
+        throw redirect(
+          path.to.authenticatedRoot,
+          await flash(request, error({ reason }, "Access Denied"))
+        );
+    }
   }
 
   return {
     client:
       options.bypassRls && myClaims.role === "employee"
         ? serviceRoleForRequest()
-        : getCarbonForRequest(accessToken, request),
+        : consoleMode && effectiveUserId !== userId
+          ? // The pinned operator's own RLS client, so reads and writes are theirs.
+            await oncePerRequest(`carbon:operator:${effectiveUserId}`, () =>
+              getUserScopedClient(effectiveUserId)
+            )
+          : getCarbonForRequest(accessToken, request),
     companyId,
     companyGroupId,
     email,

@@ -140,7 +140,7 @@ export function buildMcpManifest(origin: string) {
           protectedResourceMetadata: `${origin}/.well-known/oauth-protected-resource`,
           authorizationServerMetadata: `${origin}/.well-known/oauth-authorization-server`,
           scopeModel:
-            "A key is scoped to one company and to explicit page permissions (View, Create, Edit or Full on each page); row-level security in the database enforces the same boundary as the app."
+            "A key is scoped to one company and to explicit page permissions (View, Create, Edit or Full on each page). Row-level security in the database checks each table's module, except the records of Bank Accounts, Timecards and Payroll Totals (and API keys, webhooks and integration connections), which it reads on that exact page only. The record tools of Journal Entries also check that exact page."
         },
         tools: TOOLS,
         operations: {

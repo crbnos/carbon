@@ -70,8 +70,7 @@ paste it, then use it as `Bearer <api-key>` in the `Authorization` header.
 > and no Create/Update/Delete. Use a **separate key per client** so one can be
 > revoked or re-scoped without touching the rest.
 
-Whichever mode, the identity can never do anything the granting user can't —
-row-level security in the database enforces the same boundary as the app, and
+Whichever mode, every tool checks the same page permissions as the app, and
 `companyId` / `userId` always come from the credential, never from tool
 arguments.
 

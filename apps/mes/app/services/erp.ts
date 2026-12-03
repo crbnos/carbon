@@ -39,10 +39,11 @@ type Caller = {
   /** Recorded on every write the posting makes. */
   userId: string;
   /**
-   * The signed-in user's client: the posting checks that user's permission
-   * first. Without it (or with the service role) it runs as the system.
+   * Who the posting runs as. A signed-in user's client: the posting checks
+   * that user's permission first. The service role: the system, for a write
+   * the caller's own gate already covers. An API key's client is refused.
    */
-  client?: SupabaseClient<Database>;
+  client: SupabaseClient<Database>;
 };
 
 /**
@@ -76,6 +77,14 @@ export async function erpPosting<K extends MesPostingName>(
   caller: Caller,
   input: ErpPostingInput<K>
 ): Promise<PostingOutcome<PostingContract[K]["output"]>> {
+  // An API key's credential cannot ride the signed call, and posting it as the
+  // system would skip every posting gate.
+  if (isApiKeyClient(caller.client)) {
+    return {
+      data: null,
+      error: new ServerFnError("An API key cannot post from MES", 403)
+    };
+  }
   // A throw here is this deployment's set-up (ERP_URL, SESSION_SECRET, a
   // client with no signed-in user), not the network: retrying will not help.
   let url: string;
@@ -157,16 +166,23 @@ export async function erpPosting<K extends MesPostingName>(
   }
 }
 
-/** The caller's `Bearer` header, or "" when the client is the service role. */
-function callerAuthorization(
-  client: SupabaseClient<Database> | undefined,
-  serviceRoleKey: string | undefined
-): string {
-  if (!client) return "";
-  const { supabaseKey, headers } = client as unknown as {
+function clientInternals(client: SupabaseClient<Database>) {
+  return client as unknown as {
     supabaseKey?: string;
     headers?: Record<string, string>;
   };
+}
+
+function isApiKeyClient(client: SupabaseClient<Database>): boolean {
+  return !!clientInternals(client).headers?.["carbon-key"];
+}
+
+/** The caller's `Bearer` header, or "" (system) for the service role. */
+function callerAuthorization(
+  client: SupabaseClient<Database>,
+  serviceRoleKey: string | undefined
+): string {
+  const { supabaseKey, headers } = clientInternals(client);
   if (serviceRoleKey && supabaseKey === serviceRoleKey) return "";
   const authorization = headers?.Authorization;
   if (!authorization?.startsWith("Bearer ")) {

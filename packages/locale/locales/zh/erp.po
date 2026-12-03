@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# 项借出已逾期} other {# 项借�
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# 行开票量超过订单剩余可开票量} other {# 行开票量超过订单剩余可开票量}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# 人拥有个人设置} other {# 人拥有各自的设置}}"
+
 msgid "{overrides} overridden"
 msgstr "已覆盖 {overrides} 项"
 
@@ -8289,6 +8292,9 @@ msgstr "控制台模式已禁用"
 msgid "Console mode is enabled"
 msgstr "控制台模式已启用"
 
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
+
 msgid "Console mode settings updated"
 msgstr "控制台模式设置已更新"
 
@@ -9236,6 +9242,9 @@ msgstr "创建新的维护工单以跟踪设备维修和维护活动"
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "创建新的生产工作以完成销售订单"
+
+msgid "Create a new role for different access."
+msgstr "创建新角色，以授予不同的访问权限。"
 
 msgid "Create a new Stripe customer instead"
 msgstr "改为创建新的Stripe客户"
@@ -13229,6 +13238,9 @@ msgstr "每个零件文件默认勾选；取消勾选您不想发送的文件。
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "零件文件默认全部未勾选；请勾选需要发送的文件。"
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "此类型下的每位人员都会失去其个人设置，并获得该类型的访问权限。此操作在后台运行，结束时您会收到通知。"
+
 msgid "Every posted journal line in a period"
 msgstr "某一期间内的所有已过账日记账明细"
 
@@ -15162,9 +15174,6 @@ msgstr "等级"
 
 msgid "Gradient"
 msgstr "渐变"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "向每个用户授予细粒度、按模块权限，而不是给予所有人完全访问权。"
 
 msgid "Grants Ability"
 msgstr "授予能力"
@@ -21358,6 +21367,9 @@ msgstr "没有人有资质执行 {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "没有人有资质。向工艺的技能添加人员。"
 
+msgid "Nobody on this type has their own settings."
+msgstr "此类型下没有人拥有个人设置。"
+
 msgid "Nobody yet."
 msgstr "暂无。"
 
@@ -22354,6 +22366,9 @@ msgstr "未结税率"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "在结转日期打开账簿。启用会计是单向的。"
 
+msgid "Open the MES"
+msgstr "打开 MES"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "打开 Onshape Government 集成并保存其设置以重新连接。"
 
@@ -22861,6 +22876,9 @@ msgstr "用报价方法覆盖目标制造方法"
 msgid "owes"
 msgstr "欠"
 
+msgid "Own settings"
+msgstr "个人设置"
+
 msgid "Owner"
 msgstr "负责人"
 
@@ -23331,6 +23349,12 @@ msgstr "待处理付款，未过账"
 msgid "People"
 msgstr "人员"
 
+msgid "People with own settings"
+msgstr "拥有个人设置的人员"
+
+msgid "People with their own settings"
+msgstr "拥有个人设置的人员"
+
 msgid "Per"
 msgstr "每"
 
@@ -23622,6 +23646,9 @@ msgstr "固定"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "固定{0}"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "固定或取消固定"
@@ -26084,6 +26111,9 @@ msgstr "移除 {label}"
 msgid "Remove {name}"
 msgstr "移除{name}"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "移除某项设置，即可让此人员在该处重新获得此类型的访问权限。提高或增加访问权限需要升级。"
+
 msgid "Remove API key"
 msgstr "移除API密钥"
 
@@ -26713,6 +26743,9 @@ msgstr "重置"
 
 msgid "Reset all overrides"
 msgstr "重置所有覆盖"
+
+msgid "Reset all to role"
+msgstr "全部重置为角色"
 
 msgid "Reset PIN"
 msgstr "重置PIN"
@@ -28913,6 +28946,9 @@ msgstr "设置到期日"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "将 {0} 的每个页面设为 {1}"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "设置模块级访问权限，然后展开模块以微调其每个页面。更改将在用户下次请求时对所有具有此类型的人员生效，但拥有个人设置的 <0>{overrides, plural, one {# 人} other {# 人}}</0> 除外。"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "设置模块级访问权限，然后展开某个模块，逐一微调其各个页面。更改将在该类型用户的下一次请求时对其全部生效。"
@@ -31891,6 +31927,15 @@ msgstr "每日运行仅对按销售处理的件进行开票。如需自行为其
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "你不希望库存跌破的虚线阈值。"
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "数据库 API 仅在拥有此页面权限时读取这些记录，每个人都可以读取自己的记录。"
+
+msgid "The database API reads these records only with this page."
+msgstr "数据库 API 仅在拥有此页面权限时读取这些记录。"
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "数据库 API 仍可通过本模块的任意页面权限读取这些记录。"
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "需要工单数量的日期 — 测量延期的标尺，以及（与截止日期类型一起）工单声明产能的顺序。不是放置锚点；没有到期日的工单仍会排程。"
 
@@ -33081,6 +33126,9 @@ msgstr "其日期和拆分从行中重新计划。"
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "下一次倒冲将被拒绝,直到每个物料都有存储单元。"
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "在其所涵盖的页面上，其个人设置优先于此类型，因此对该类型的更改不会影响其在这些页面上的权限。"
+
 msgid "Theme"
 msgstr "主题"
 
@@ -33229,6 +33277,9 @@ msgstr "此备份尚未检查。还原运行时将发现任何差异。"
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "此浏览器不支持推送通知。在 iPhone 或 iPad 上,请先将 Carbon 添加到主屏幕。"
+
+msgid "This browser is a console terminal"
+msgstr "此浏览器是控制台终端"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "这无法在之后更改 — {integrationName} 仅允许一个连接的会计系统，因此您的选择决定了 Carbon 被允许执行的操作。要切换，您需要卸载并重新连接。"
@@ -33493,6 +33544,9 @@ msgstr "此期间没有已过账的凭证，可以永久删除。此操作无法
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "此会计期间已关闭，因此其检查清单为只读。"
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "此人员没有个人设置，其权限为该类型的访问权限。"
 
 msgid "This PIN will not be shown again."
 msgstr "此PIN将不再显示。"
@@ -35232,6 +35286,9 @@ msgstr "使用物料清单"
 msgid "Use the calculated cost for {0}"
 msgstr "对 {0} 使用计算成本"
 
+msgid "Use the MES on this browser."
+msgstr "请在此浏览器上使用 MES。"
+
 msgid "Use the record's value"
 msgstr "使用记录的值"
 
@@ -35283,9 +35340,6 @@ msgstr "使用年限（月）"
 
 msgid "User"
 msgstr "用户"
-
-msgid "User Permissions"
-msgstr "用户权限"
 
 msgid "User roles"
 msgstr "用户角色"
@@ -36901,6 +36955,15 @@ msgstr "你主导"
 
 msgid "You name a project owner with decision authority"
 msgstr "你指定一个具有决定权的项目负责人"
+
+msgid "You need {pageList}"
+msgstr "您需要 {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "您需要 {pageList}：{levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "您需要访问 {pageList} 的权限"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "您需要编辑工作流的权限才能加载这些选项。"

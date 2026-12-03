@@ -65,12 +65,13 @@ const ERROR_SCHEMA = {
         },
         title: {
           type: "string",
-          description: "The operation's own message, without the reason."
+          description:
+            "The headline to show above the reason: the operation's own message, or on an access refusal the generic sentence, while `message` names the pages."
         },
         reason: {
           type: "object",
           description:
-            "Why a database write was refused: a `code` and the names it needs in `values`."
+            'Why the call was refused: a `code` and the names it needs in `values`. For `needsAccess`, `values` is `{ pages: [{ page, level }], match: "all" | "any" }`: the pages the caller needs, every one or any one.'
         },
         field: {
           type: "string",

@@ -6,11 +6,16 @@
 // and types, so MES can type its calls without importing the ERP; the ERP
 // validates with the same schemas.
 
-import type { PageGate } from "@carbon/database/access";
+import {
+  type GateLevel,
+  higherLevel,
+  type PageGate
+} from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import type { RdActivityRole } from "@carbon/utils/rd-tax";
 import type { TimesheetEntryStatus } from "@carbon/utils/timekeeping";
 import { z } from "zod";
+import { type PermissionRule, resolvePermissions } from "./permissions";
 
 /** Each `type` adds its own fields (`newTrackedEntityId`, `readableId`, …). */
 export type IssueResult = { success: boolean; message?: string } & Record<
@@ -549,6 +554,52 @@ export const triggerCorrectionPermission = {
   "production.jobs": "Edit"
 } as const satisfies PageGate;
 
+/** Who may adjust stock from MES (the `post-inventory-adjustment` gate). */
+export const inventoryAdjustmentPermission = {
+  "inventory.quantities": "Edit"
+} as const satisfies PageGate;
+
+export const jobScrapPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+/** Who may record a completed quantity at an operation. */
+export const jobCompletePermission = {
+  "production.jobs": "Create"
+} as const satisfies PageGate;
+
+/** Who may finish an operation or record a rework quantity. */
+export const jobFinishPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+export const jobStepRecordPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+export const batchRecordPermission = {
+  "production.batches": "Edit"
+} as const satisfies PageGate;
+
+/** The `post-picking` posting itself asks for no page; the MES route checks this. */
+export const pickingPermission = {
+  "inventory.pickingLists": "Edit"
+} as const satisfies PageGate;
+
+/** Who may work a maintenance dispatch: time, parts and new dispatches. */
+export const maintenancePermission = {
+  "resources.dispatches": "Edit"
+} as const satisfies PageGate;
+
+export const serviceJobCreatePermission = {
+  "service.jobs": "Create"
+} as const satisfies PageGate;
+
+/** Who may work a service job: time, parts and findings. */
+export const serviceJobEditPermission = {
+  "service.jobs": "Edit"
+} as const satisfies PageGate;
+
 /**
  * Reject a receipt or manual inspection lot as the ERP's Reject Lot does: the
  * verdict, the inventory write-off of an untracked Inventory item, and an
@@ -804,6 +855,17 @@ export type SubmitTimesheetWeekResult = {
   warnings: string[];
 };
 
+export type PostingCaller = { userId: string; apiKey: boolean };
+
+/** A person's own time needs membership; another person's time, or any API key, needs `other`. */
+export function ownTimeRule(other: PageGate) {
+  return (
+    input: { employeeId: string },
+    caller: PostingCaller
+  ): PageGate | "employee" =>
+    !caller.apiKey && input.employeeId === caller.userId ? "employee" : other;
+}
+
 export const postTimesheetInput = z.object({
   timesheetEntryIds: z.array(z.string()).min(1)
 });
@@ -876,4 +938,122 @@ export function isMesPosting(
   if (types === null) return true;
   const type = (input as { type?: unknown } | null)?.type;
   return typeof type === "string" && types.includes(type);
+}
+
+// --- Posting permissions -----------------------------------------------------
+// Here, not in the ERP, so an MES route names the same rule the ERP posting
+// checks: the ERP's `postingPermissions` lists these very constants.
+
+/** Who may issue, consume, complete or convert stock, per `type`. */
+export const issueMaterialPermission = {
+  by: "type",
+  rules: {
+    convertEntity: { "inventory.trackedEntities": "Edit" },
+    jobCompleteMakeToOrder: {},
+    jobOperation: { "production.jobs": "Edit" },
+    jobOperationBatchComplete: { "production.batches": "Edit" },
+    jobOperationDryRun: { "production.jobs": "Edit" },
+    jobOperationBatchOutput: { "production.batches": "Edit" },
+    jobOperationSerialComplete: { "production.jobs": "Edit" },
+    jobOperationScrap: { "production.jobs": "Edit" },
+    partToOperation: { "production.jobs": "Edit" },
+    scrapJobPart: { "production.jobs": "Edit" },
+    scrapTrackedEntity: { "production.jobs": "Edit" },
+    mergeTrackedEntities: { "inventory.trackedEntities": "Edit" },
+    trackedEntitiesToBatch: { "production.batches": "Edit" },
+    trackedEntitiesToOperation: { "production.jobs": "Edit" },
+    unconsumeTrackedEntities: { "production.jobs": "Edit" },
+    maintenanceDispatchInventory: { "resources.dispatches": "Edit" },
+    maintenanceDispatchTrackedEntities: { "resources.dispatches": "Edit" },
+    maintenanceDispatchUnconsume: { "resources.dispatches": "Edit" },
+    maintenanceDispatchUnissue: { "resources.dispatches": "Edit" },
+    serviceJobInventory: { "service.jobs": "Edit" },
+    serviceJobTrackedEntities: { "service.jobs": "Edit" },
+    serviceJobUnconsume: { "service.jobs": "Edit" }
+  }
+} as const satisfies PermissionRule<z.output<typeof issueInput>>;
+
+export const postProductionEventPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+export const recalculateRequirementsPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+export const batchOperationPermission = {
+  "production.batches": "Edit"
+} as const satisfies PageGate;
+
+export const rejectInspectionPermission = {
+  "quality.inspections": "Edit"
+} as const satisfies PageGate;
+
+/** An operation's timer, which MES runs itself (`@carbon/lib/production/timer`) and the ERP's API runs too. */
+export const timerStartPermission = {
+  "production.jobs": "Create"
+} as const satisfies PageGate;
+
+export const timerEndPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+/**
+ * The permission of each posting MES calls, and of the timer it runs: an MES
+ * route that writes past RLS takes its gate from here (`postingGate`).
+ */
+export const MES_POSTING_PERMISSIONS = {
+  issue: issueMaterialPermission,
+  "post-production-event": postProductionEventPermission,
+  "post-maintenance-event": maintenancePermission,
+  "post-service-job": serviceJobEditPermission,
+  "post-inventory-adjustment": inventoryAdjustmentPermission,
+  "batch-operations": batchOperationPermission,
+  recalculate: recalculateRequirementsPermission,
+  "trigger-rework": triggerReworkPermission,
+  "trigger-correction": triggerCorrectionPermission,
+  "reject-inspection": rejectInspectionPermission,
+  "operation-timer": {
+    by: "action",
+    rules: { Start: timerStartPermission, End: timerEndPermission }
+  }
+} as const;
+
+type PostingRule =
+  (typeof MES_POSTING_PERMISSIONS)[keyof typeof MES_POSTING_PERMISSIONS];
+
+/** A keyed rule needs the value it is keyed by (an issue's `type`); a page gate needs nothing. */
+type PostingGateArgs<R> = R extends { rules: infer M }
+  ? [value: keyof M & string]
+  : [];
+
+/**
+ * The gate of one posting (or the timer) for the value its rule is keyed by,
+ * from the same rule the ERP checks: `postingGate("issue", "convertEntity")`.
+ * Pass it to `authorize`, or merge several with `combineGates`.
+ */
+export function postingGate<K extends keyof typeof MES_POSTING_PERMISSIONS>(
+  name: K,
+  ...[value]: PostingGateArgs<(typeof MES_POSTING_PERMISSIONS)[K]>
+): PageGate {
+  const rule: PostingRule = MES_POSTING_PERMISSIONS[name];
+  const input = "by" in rule ? { [rule.by]: value } : {};
+  const required = resolvePermissions(rule as never, input);
+  if (required === "employee") return {};
+  if (typeof required === "string") {
+    throw new Error(`The ${name} posting has no page gate`);
+  }
+  return required as PageGate;
+}
+
+/** Every gate at once: each page at the highest level any of them asks. */
+export function combineGates(...gates: PageGate[]): PageGate {
+  const combined: Record<string, GateLevel> = {};
+  for (const gate of gates) {
+    for (const [page, level] of Object.entries(gate) as [string, GateLevel][]) {
+      const held = combined[page];
+      combined[page] = held ? (higherLevel(held, level) as GateLevel) : level;
+    }
+  }
+  return combined as PageGate;
 }

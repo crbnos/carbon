@@ -138,6 +138,15 @@ describe("unshipped: production gets every rule and helper through a migration",
     expect(result.tables).toContain("note");
   });
 
+  test("a generated migration waits at most 5 s for each lock, from its first statement to its last", async () => {
+    const sql = await renderMigration(manifest, await loadHelpers(), ["note"]);
+    const statements = sql
+      .split("\n")
+      .filter((line) => line.trim() && !line.startsWith("--"));
+    expect(statements[0]).toBe("SET lock_timeout = '5s';");
+    expect(statements.at(-1)).toBe("RESET lock_timeout;");
+  });
+
   test("a table outside public ships its policies without touching its RLS switch", async () => {
     const only = {
       "realtime.messages": manifest["realtime.messages"]

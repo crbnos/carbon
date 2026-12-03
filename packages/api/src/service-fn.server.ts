@@ -7,13 +7,16 @@ import {
   type AccessRequirement,
   admits,
   type ExpandedClaims,
-  type PageGate
+  type PageGate,
+  refusalReason,
+  widenReads
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
 import { NO_ORIGIN, originOf, type RequestOrigin } from "@carbon/utils/headers";
+import { reasonText } from "@carbon/utils/reason-text";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
@@ -71,8 +74,8 @@ export class CarbonError<
     cause?: unknown,
     detail?: { title?: string; reason?: FailureReason }
   ) {
-    // A refusal is an expected outcome that is returned, not thrown: nobody
-    // reads its stack, and capturing one is most of what creating it costs.
+    // A refusal is an expected outcome (returned, or thrown by `requireAccess`):
+    // nobody reads its stack, and capturing one is most of what creating it costs.
     const limit = Error.stackTraceLimit;
     if (category !== "internal") Error.stackTraceLimit = 0;
     super(message);
@@ -146,6 +149,14 @@ export type ServiceContext = {
    * place a data read widens.
    */
   can(required: AccessRequirement): boolean;
+  /**
+   * Refuses unless `can(gate)` passes: throws the `forbidden` refusal naming
+   * the pages the actor lacks, which the service function logs and returns as
+   * its error, rolling back a `ctx.transaction` it is in. A catch between it
+   * and the service function may wrap it as a `cause`, but one that swallows
+   * the throw must rethrow it (`isAccessRefusal`).
+   */
+  requireAccess(gate: AccessRequirement): void;
   error<C extends ErrorCategory>(
     category: C,
     message: string,
@@ -287,6 +298,12 @@ class Context implements ServiceContext {
     return admits(this.actor, this.company.id, required);
   }
 
+  requireAccess(gate: AccessRequirement): void {
+    if (this.can(gate)) return;
+    // Not logged here: the service function logs it once where it lands.
+    throw refused(refusalReason(gate, this.actor, this.company.id));
+  }
+
   inside(): Context {
     return this.nested
       ? this
@@ -381,13 +398,54 @@ export async function readRowRequirement(
   return requirementOfRows(rows, found);
 }
 
-function forbidden(ctx: ServiceContext, required: unknown) {
+const FORBIDDEN_MESSAGE = "You do not have permission to do this";
+
+/** The message is the reason's sentence; the title keeps the plain one, so a toast shows the translated reason under it. */
+function refused(reason: FailureReason | null): CarbonError<"forbidden"> {
+  return reason
+    ? new CarbonError("forbidden", reasonText(reason), undefined, {
+        title: FORBIDDEN_MESSAGE,
+        reason
+      })
+    : new CarbonError("forbidden", FORBIDDEN_MESSAGE);
+}
+
+function forbidden(
+  ctx: ServiceContext,
+  required: unknown,
+  reason: FailureReason | null
+): CarbonError<"forbidden"> {
   logger.warning("Service function refused: {actor}", {
     actor: ctx.actor.type,
     companyId: ctx.company.id,
     required
   });
-  return new CarbonError("forbidden", "You do not have permission to do this");
+  return refused(reason);
+}
+
+/**
+ * A thrown access refusal (`ctx.requireAccess`). The service function returns
+ * it as `forbidden` when it is thrown, or carried as the `cause` of another
+ * error (`carriedRefusal`); a catch that swallows throws rethrows it.
+ */
+export function isAccessRefusal(err: unknown): err is CarbonError<"forbidden"> {
+  return err instanceof CarbonError && err.category === "forbidden";
+}
+
+/**
+ * The access refusal `err` is or wraps along its `cause` chain, or null: a
+ * catch that turned it into its own error (`ctx.error("internal", msg, err)`)
+ * still refused for a missing page.
+ */
+function carriedRefusal(err: unknown): CarbonError<"forbidden"> | null {
+  const seen = new Set<unknown>();
+  let at = err;
+  while (at !== null && typeof at === "object" && !seen.has(at)) {
+    if (isAccessRefusal(at)) return at;
+    seen.add(at);
+    at = (at as { cause?: unknown }).cause;
+  }
+  return null;
 }
 
 type Refused = CarbonError<
@@ -396,21 +454,23 @@ type Refused = CarbonError<
 
 /**
  * The refusal `rule` gives the context's actor for `input`, or null: the
- * entry gate of every service function, and the check of a permission only
- * `run` can name (an id that can be an item or one of its make methods). A
- * row rule reads its rows as the system; the system actor holds everything
- * and reads nothing.
+ * check of a permission only `run` can name (an id that can be an item or one
+ * of its make methods). It checks `rule` as written, not widened. A row rule
+ * reads its rows as the system; the system actor holds everything and reads
+ * nothing.
  */
 export function refusalOf<I>(
   ctx: ServiceContext,
   rule: PermissionRule<I>,
   input: I
 ): Promise<Refused> {
-  return gate(ctx, rule, input, false);
+  return gate(ctx, rule, input, false, false);
 }
 
 /**
- * `refusalOf`, or for a nested call (one an outer function's gate already
+ * The entry gate of every service function: `rule` as its author wrote it,
+ * its reads widened when `widen` (`readGate`). A refusal names the pages as
+ * written. For a nested call (one an outer function's gate already
  * authorized) only the rule that survives nesting: no one but the system
  * passes a system-only function.
  */
@@ -418,7 +478,8 @@ async function gate<I>(
   ctx: ServiceContext,
   rule: PermissionRule<I>,
   input: I,
-  nested: boolean
+  nested: boolean,
+  widen: boolean
 ): Promise<Refused> {
   let resolved: Requirement | RowsToRead;
   try {
@@ -432,32 +493,41 @@ async function gate<I>(
     );
   }
   if (ctx.actor.type === "system") return null;
-  if (nested) return resolved === "system" ? forbidden(ctx, resolved) : null;
-  let required: Requirement;
+  if (nested) {
+    return resolved === "system" ? forbidden(ctx, resolved, null) : null;
+  }
+  const { actor, company } = ctx;
   if (typeof resolved === "object" && "ids" in resolved) {
+    const { row } = resolved;
+    let required: PageGate;
     try {
       required = await readRowRequirement(
         ctx.asSystem.pg,
-        ctx.company.id,
+        company.id,
         resolved
       );
     } catch (err) {
       if (err instanceof NotFoundError) {
         return new CarbonError("notFound", err.message);
       }
-      if (err instanceof ForbiddenError) return forbidden(ctx, resolved.row);
+      if (err instanceof ForbiddenError) {
+        // No case matched the row: any case's page would be the one.
+        const cases = { anyOf: row.cases.map((rowCase) => rowCase.then) };
+        return forbidden(ctx, row, refusalReason(cases, actor, company.id));
+      }
       logger.error("Service function permission read failed: {error}", {
-        companyId: ctx.company.id,
+        companyId: company.id,
         error: err
       });
       return new CarbonError("internal", "Something went wrong", err);
     }
-  } else {
-    required = resolved;
+    if (admits(actor, company.id, required)) return null;
+    return forbidden(ctx, required, refusalReason(required, actor, company.id));
   }
-  return admits(ctx.actor, ctx.company.id, required)
-    ? null
-    : forbidden(ctx, required);
+  const checked =
+    widen && typeof resolved === "object" ? widenReads(resolved) : resolved;
+  if (admits(actor, company.id, checked)) return null;
+  return forbidden(ctx, checked, refusalReason(resolved, actor, company.id));
 }
 
 /** What a failure log says of the input: its keys. Values can be files, notes, emails. */
@@ -487,8 +557,11 @@ export type ServiceFn<I extends z.ZodType, R> = {
  * Define an operation once: its input, who may run it, and what it does.
  *
  * `run` returns its value, or `ctx.error(...)` to refuse. Callers always get
- * `{ data, error }` and never an exception: anything `run` throws comes back
- * as an `internal` error with the detail logged and withheld.
+ * `{ data, error }` and never an exception: a `forbidden` refusal
+ * (`ctx.requireAccess`) comes back as itself, logged as a warning, whether
+ * thrown or carried as the `cause` of an error `run` returned or threw;
+ * anything else `run` throws comes back as an `internal` error with the
+ * detail logged and withheld.
  *
  * Every entry call is checked against `permission` for its actor. A call made
  * from inside another service function's `run` is not checked again, except
@@ -502,6 +575,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
   // Compiled on the first call, not at import: a module of service functions
   // would otherwise pay for every schema at startup, used or not.
   let schema: I | undefined;
+  // What the manifest publishes; the gate widens the resolved rule the same way.
   const permission = readGate(definition.permission);
 
   const call = async (
@@ -518,11 +592,22 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 
     const refusal = await gate(
       ctx,
-      permission,
+      definition.permission,
       parsed.data,
-      ctx instanceof Context && ctx.nested
+      ctx instanceof Context && ctx.nested,
+      true
     );
     if (refusal) return failed(refusal);
+
+    const refusedBy = (refused: CarbonError<"forbidden">) => {
+      logger.warning("Service function refused: {actor}", {
+        actor: ctx.actor.type,
+        companyId: ctx.company.id,
+        inputKeys: keysOf(input),
+        reason: refused.reason
+      });
+      return failed<R>(refused);
+    };
 
     try {
       const out = await definition.run(
@@ -532,6 +617,8 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
       if (!(out instanceof CarbonError)) {
         return { data: out, error: null } as Outcome<R>;
       }
+      const carried = out.category === "forbidden" ? null : carriedRefusal(out);
+      if (carried) return refusedBy(carried);
       if (out.category === "internal") {
         const authored = withoutCause(out.message, out.cause);
         const refused = await refusalFromDatabase(
@@ -540,7 +627,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
           out.cause,
           parsed.data
         );
-        logger[refused ? "warning" : "error"](
+        logger[logLevelOf(refused)](
           "Service function failed: {message}: {error}",
           {
             message: out.message,
@@ -558,13 +645,15 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
       }
       return failed(out);
     } catch (err) {
+      const carried = carriedRefusal(err);
+      if (carried) return refusedBy(carried);
       const refused = await refusalFromDatabase(
         ctx,
         undefined,
         err,
         parsed.data
       );
-      logger[refused ? "warning" : "error"]("Service function threw: {error}", {
+      logger[logLevelOf(refused)]("Service function threw: {error}", {
         companyId: ctx.company.id,
         inputKeys: keysOf(input),
         error: err
@@ -582,6 +671,11 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 }
 
 const INTERNAL_MESSAGE = "Something went wrong";
+
+/** A refusal the caller can fix is a warning; anything else an error. */
+function logLevelOf(refused: CarbonError | null): "warning" | "error" {
+  return refused ? "warning" : "error";
+}
 
 /**
  * A message ending in its cause's own text (Postgres' words, which never leave
@@ -615,6 +709,8 @@ async function refusalFromDatabase(
   cause: unknown,
   input: unknown
 ): Promise<CarbonError | null> {
+  // An RLS `42501` stays the plain `forbidden`: Postgres words an INSERT's and an
+  // UPDATE's refusal alike and never refuses a DELETE, so no level can be named.
   const found = databaseRefusal(cause);
   if (!found) return null;
   const known = withCallerValues(
@@ -654,6 +750,8 @@ export function refusalDetail(error: CarbonError): {
   if (error.category === "internal") return {};
   const { title, reason } = error;
   if (!reason) return title ? { title } : {};
+  if (reason.code === "needsAccess")
+    return { ...(title ? { title } : {}), reason };
   const fields = reasonColumns(reason);
   const { value, record } = reason.values;
   return {

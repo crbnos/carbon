@@ -3,12 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import type { Database } from "@carbon/database";
 import { EPSILON, round } from "@carbon/database/precision";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
 import { getLogger } from "@carbon/logger";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
-import { erpPosting } from "./erp";
+import type { erpPosting } from "./erp";
 import {
   getJobOperationIssueScope,
   getSuggestedAllocationForMaterial
@@ -22,7 +24,12 @@ import { resolveWorkUnit } from "./work-unit.server";
 
 const logger = getLogger("mes", "issue");
 
-type Caller = { companyId: string; userId: string };
+type Caller = {
+  companyId: string;
+  userId: string;
+  /** Who the postings run as: the operator's client. */
+  client: SupabaseClient<Database>;
+};
 type Refusal = { success: false; message: string };
 const refuse = (message: string): Refusal => ({ success: false, message });
 
@@ -81,10 +88,11 @@ async function workCenterRuleBlock(
 /**
  * Issues an untracked material to a job operation, behind the gates every
  * caller shares: the operation is the company's, the operator's ability, and
- * the work center's rules (returned as violations until acknowledged).
+ * the work center's rules (returned as violations until acknowledged). The
+ * posting runs as the caller's client.
  */
 export async function issueMaterialToOperation(
-  { companyId, userId }: Caller,
+  { companyId, userId, client }: Caller,
   input: {
     jobOperationId: string;
     itemId: string;
@@ -95,7 +103,8 @@ export async function issueMaterialToOperation(
     acknowledged?: boolean;
     /** Refuse an issue above what the job requires (an item scan). */
     refuseOverIssue?: boolean;
-  }
+  },
+  post: typeof erpPosting
 ) {
   const { jobOperationId, itemId, quantity, adjustmentType } = input;
   const serviceRole = await getCarbonServiceRole();
@@ -129,7 +138,7 @@ export async function issueMaterialToOperation(
   }
 
   const blocked = await workCenterRuleBlock(
-    { companyId, userId },
+    { companyId, userId, client },
     {
       jobOperationId,
       itemId,
@@ -144,9 +153,9 @@ export async function issueMaterialToOperation(
   );
   if (blocked) return blocked;
 
-  const issued = await erpPosting(
+  const issued = await post(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       id: jobOperationId,
       type: "partToOperation",
@@ -195,8 +204,9 @@ export async function issueScannedItem(
   },
   deps: {
     client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
+    /** Runs as `caller.client`. */
     post: typeof erpPosting;
-  } = { client: getCarbonServiceRole(), post: erpPosting }
+  }
 ): Promise<
   | {
       success: true;
@@ -283,14 +293,18 @@ export async function issueScannedItem(
   }
 
   if (plan.kind === "untracked") {
-    const issued = await issueMaterialToOperation(caller, {
-      jobOperationId,
-      itemId,
-      materialId,
-      quantity: plan.quantity,
-      adjustmentType: "Negative Adjmt.",
-      refuseOverIssue: true
-    });
+    const issued = await issueMaterialToOperation(
+      caller,
+      {
+        jobOperationId,
+        itemId,
+        materialId,
+        quantity: plan.quantity,
+        adjustmentType: "Negative Adjmt.",
+        refuseOverIssue: true
+      },
+      deps.post
+    );
     if ("violations" in issued) {
       return {
         ...refuse(`A rule applies to ${name}. Review it to issue.`),
@@ -378,7 +392,7 @@ export async function issueScannedItem(
  * part must have been consumed into it.
  */
 export async function unconsumeFromUnit(
-  { companyId, userId }: Caller,
+  { companyId, userId, client }: Caller,
   payload: unknown,
   deps: {
     client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
@@ -537,7 +551,7 @@ export async function unconsumeFromUnit(
 
   const issued = await deps.post(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       type: "unconsumeTrackedEntities",
       materialId,

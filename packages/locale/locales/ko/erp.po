@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# 차용은 반환 기한을 지남} o
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {#개 라인의 청구 금액이 주문에 남은 송장 발행 가능 금액을 초과합니다} other {#개 라인의 청구 금액이 주문에 남은 송장 발행 가능 금액을 초과합니다}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {#명의 인원이 개별 설정을 갖고 있습니다} other {#명의 인원이 개별 설정을 갖고 있습니다}}"
+
 msgid "{overrides} overridden"
 msgstr "재정의 {overrides}개"
 
@@ -8289,6 +8292,9 @@ msgstr "콘솔 모드가 비활성화됨"
 msgid "Console mode is enabled"
 msgstr "콘솔 모드가 활성화됨"
 
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
+
 msgid "Console mode settings updated"
 msgstr "콘솔 모드 설정 업데이트"
 
@@ -9236,6 +9242,9 @@ msgstr "설비 수리 및 유지보수 활동을 추적하기 위해 새 유지�
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "수주를 이행하기 위해 새 생산 작업 지시를 생성합니다."
+
+msgid "Create a new role for different access."
+msgstr "다른 접근 권한을 위해 새 역할을 생성하세요."
 
 msgid "Create a new Stripe customer instead"
 msgstr "대신 새 Stripe 고객을 생성합니다."
@@ -13229,6 +13238,9 @@ msgstr "모든 부품 파일은 기본적으로 선택되어 있습니다. 보�
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "모든 부품 파일은 체크되지 않은 상태로 시작합니다. 보낼 파일에 체크하세요."
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "이 유형의 모든 인원은 개별 설정이 사라지고 이 유형의 접근 권한을 받게 됩니다. 작업은 백그라운드에서 실행되며, 완료되면 알림을 받게 됩니다."
+
 msgid "Every posted journal line in a period"
 msgstr "기간 내 전기된 모든 분개 라인"
 
@@ -15162,9 +15174,6 @@ msgstr "등급"
 
 msgid "Gradient"
 msgstr "그라데이션"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "모든 사용자에게 전체 접근 권한을 부여하는 대신 각 사용자에게 모듈별 세밀한 권한을 부여합니다."
 
 msgid "Grants Ability"
 msgstr "역량 부여"
@@ -21358,6 +21367,9 @@ msgstr "{0}에 대해 숙련된 사람이 없습니다"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "숙련된 사람이 없습니다. 공법의 역량에 누군가를 추가하세요."
 
+msgid "Nobody on this type has their own settings."
+msgstr "이 유형의 인원 중 개별 설정을 가진 사람은 없습니다."
+
 msgid "Nobody yet."
 msgstr "아직 없습니다."
 
@@ -22354,6 +22366,9 @@ msgstr "미설정 세금율"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "정산일에 장부를 개설하십시오. 회계 활성화는 일방향입니다."
 
+msgid "Open the MES"
+msgstr "MES 열기"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Onshape Government 연동을 열고 설정을 저장하여 다시 연동하세요."
 
@@ -22861,6 +22876,9 @@ msgstr "대상 제조 방법을 견적 방법으로 덮어쓰기"
 msgid "owes"
 msgstr "지불해야 함"
 
+msgid "Own settings"
+msgstr "개별 설정"
+
 msgid "Owner"
 msgstr "책임자"
 
@@ -23331,6 +23349,12 @@ msgstr "대기 중인 지불, 미전기"
 msgid "People"
 msgstr "인원"
 
+msgid "People with own settings"
+msgstr "개별 설정이 있는 인원"
+
+msgid "People with their own settings"
+msgstr "개별 설정이 있는 인원"
+
 msgid "Per"
 msgstr "당"
 
@@ -23622,6 +23646,9 @@ msgstr "핀"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "{0} 고정"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "고정 또는 고정 해제"
@@ -26084,6 +26111,9 @@ msgstr "제거 {label}"
 msgid "Remove {name}"
 msgstr "{name} 제거"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "개별 설정을 제거하면 이 인원은 해당 페이지에서 다시 이 유형의 접근 권한을 받게 됩니다. 접근 권한을 높이거나 추가하려면 업그레이드가 필요합니다."
+
 msgid "Remove API key"
 msgstr "API 키 제거"
 
@@ -26713,6 +26743,9 @@ msgstr "초기화"
 
 msgid "Reset all overrides"
 msgstr "모든 재정의 초기화"
+
+msgid "Reset all to role"
+msgstr "모두 역할 기준으로 재설정"
 
 msgid "Reset PIN"
 msgstr "PIN 재설정"
@@ -28913,6 +28946,9 @@ msgstr "마감일 설정"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "{0}의 모든 페이지를 {1}(으)로 설정"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "모듈 단위로 접근 권한을 설정한 다음, 모듈을 펼쳐 각 페이지를 세부 조정하세요. 변경 사항은 이 유형의 모든 인원에게 다음 요청 시 적용되며, 개별 설정이 있는 <0>{overrides, plural, one {#명의 인원} other {#명의 인원}}</0>은 제외됩니다."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "모듈 단위로 접근 권한을 설정한 다음, 모듈을 펼쳐 각 페이지를 세부 조정하세요. 변경 사항은 이 유형을 가진 모든 사용자에게 다음 요청 시 적용됩니다."
@@ -31891,6 +31927,15 @@ msgstr "매일 실행은 판매로 처리된 개만 청구합니다. 나머지 �
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "재고가 이 아래로 내려가지 않기를 원하는 점선 임계값입니다."
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "데이터베이스 API는 이 페이지 권한으로만 이 기록을 읽으며, 각 사람은 자신의 기록을 읽습니다."
+
+msgid "The database API reads these records only with this page."
+msgstr "데이터베이스 API는 이 페이지 권한으로만 이 기록을 읽습니다."
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "데이터베이스 API는 여전히 이 모듈의 모든 페이지 권한으로 이 기록을 읽습니다."
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "작업 지시의 수량이 필요한 날짜 — 지연이 측정되는 척도이며(마감일 유형 포함) 작업 지시가 용량을 요청하는 순서입니다. 배치 앵커가 아닙니다. 마감일이 없는 작업 지시도 일정이 잡힙니다."
 
@@ -33081,6 +33126,9 @@ msgstr "그들의 날짜와 분할이 라인에서 다시 계획됩니다."
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "각 자재가 보관 단위를 가질 때까지 다음 백플러시는 거부됩니다."
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "개별 설정은 적용되는 페이지에서 이 유형의 설정보다 우선하므로, 유형을 변경해도 해당 페이지에는 반영되지 않습니다."
+
 msgid "Theme"
 msgstr "테마"
 
@@ -33229,6 +33277,9 @@ msgstr "이 백업은 아직 확인되지 않았습니다. 복원이 실행될 �
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "이 브라우저는 푸시 알림을 지원하지 않습니다. iPhone 또는 iPad의 경우 먼저 Carbon을 홈 화면에 추가하세요."
+
+msgid "This browser is a console terminal"
+msgstr "이 브라우저는 콘솔 터미널입니다"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "이후에는 변경할 수 없습니다 — {integrationName}은(는) 연결된 회계 시스템을 하나만 허용하므로, 선택에 따라 Carbon이 수행할 수 있는 작업이 결정됩니다. 전환하려면 제거한 후 다시 연결해야 합니다."
@@ -33493,6 +33544,9 @@ msgstr "이 기간은 전기된 전표 항목이 없으며 영구적으로 삭�
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "이 기간은 마감되어 체크리스트를 읽기 전용으로만 볼 수 있습니다."
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "이 인원은 개별 설정이 없으며 이 유형의 접근 권한을 가집니다."
 
 msgid "This PIN will not be shown again."
 msgstr "이 PIN은 다시 표시되지 않습니다."
@@ -35232,6 +35286,9 @@ msgstr "자재 명세서 사용"
 msgid "Use the calculated cost for {0}"
 msgstr "{0}에 계산된 원가 사용"
 
+msgid "Use the MES on this browser."
+msgstr "이 브라우저에서는 MES를 사용하세요."
+
 msgid "Use the record's value"
 msgstr "레코드 값 사용"
 
@@ -35283,9 +35340,6 @@ msgstr "내용연수(개월)"
 
 msgid "User"
 msgstr "사용자"
-
-msgid "User Permissions"
-msgstr "사용자 권한"
 
 msgid "User roles"
 msgstr "사용자 역할"
@@ -36900,6 +36954,15 @@ msgstr "귀사가 주도"
 
 msgid "You name a project owner with decision authority"
 msgstr "의사결정 권한이 있는 프로젝트 책임자를 지정합니다"
+
+msgid "You need {pageList}"
+msgstr "{pageList} 권한이 필요합니다"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList} 권한이 필요합니다: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList}에 대한 접근 권한이 필요합니다"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "이 선택 항목을 불러오려면 워크플로우 편집 권한이 필요합니다."

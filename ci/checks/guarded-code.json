@@ -197,6 +197,30 @@
       "tests": ["tests/integration/planning/planned-order-run-race.test.ts"]
     },
     {
+      "file": "packages/database/src/access/write.ts",
+      "functions": [
+        "lockActiveAdmins",
+        "lockAdminsIfChanged",
+        "refuseLastAdmin"
+      ],
+      "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "packages/ee/src/permissions.server.ts",
+      "functions": ["writeAccess", "writeInTransaction", "moveEmployee"],
+      "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "packages/ee/src/permissions.server.ts",
+      "functions": ["writePeopleAccess", "bulkEditPeople"],
+      "tests": ["e2e/database/users/access-grants.ee.test.ts"]
+    },
+    {
+      "file": "packages/auth/src/services/users.server.ts",
+      "functions": ["deactivateEmployeeAs"],
+      "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
       "file": "apps/erp/app/modules/shared/shared.service.ts",
       "functions": ["resolveAccountingPeriod"],
       "tests": [

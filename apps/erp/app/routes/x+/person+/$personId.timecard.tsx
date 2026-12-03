@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { holdsGate, refusalReason, userActor } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -18,6 +19,7 @@ import {
   DropdownMenuIcon,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ErrorReason,
   HStack,
   IconButton,
   MENU_ITEM_SHORTCUTS,
@@ -103,10 +105,17 @@ function formatDay(dateStr: string, locale: string) {
   });
 }
 
+// Time cards are read on the Timecards page only, in the database too.
+const TIMECARDS_VIEW = { "people.timecards": "View" } as const;
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "people.employees": "View"
-  });
+  const { client, companyId, api, permissions, role } = await authorize(
+    request,
+    {
+      "people.employees": "View"
+    }
+  );
+  const canViewTimecards = holdsGate(permissions, TIMECARDS_VIEW, companyId);
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
@@ -125,13 +134,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [entries, openEntry, companySettings, employeeShift] =
     await Promise.all([
-      api.people.getTimeCardEntries({
-        employeeId: personId,
-        companyId,
-        from,
-        to
-      }),
-      api.people.getOpenClockEntry({ employeeId: personId }),
+      canViewTimecards
+        ? api.people.getTimeCardEntries({
+            employeeId: personId,
+            companyId,
+            from,
+            to
+          })
+        : null,
+      canViewTimecards
+        ? api.people.getOpenClockEntry({ employeeId: personId })
+        : null,
       api.settings.getCompanySettings({}),
       client
         .from("employeeJob")
@@ -159,9 +172,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     saturday: boolean;
   } | null;
 
+  if (entries?.error || openEntry?.error) {
+    throw new Error("Failed to load the time cards", {
+      cause: entries?.error ?? openEntry?.error
+    });
+  }
+
   return {
-    entries: entries.data ?? [],
-    openEntry: openEntry.data,
+    needsAccess: canViewTimecards
+      ? null
+      : refusalReason(
+          TIMECARDS_VIEW,
+          userActor({ role, permissions }),
+          companyId
+        ),
+    entries: entries?.data ?? [],
+    openEntry: openEntry?.data ?? null,
     weekOffset,
     weekStart,
     weekEnd,
@@ -257,6 +283,23 @@ function getShiftTimesForDate(
 }
 
 export default function PersonTimecardRoute() {
+  const { needsAccess } = useLoaderData<typeof loader>();
+  if (!needsAccess) return <PersonTimecards />;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <Trans>Timecards</Trans>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="text-sm text-muted-foreground">
+        <ErrorReason reason={needsAccess} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function PersonTimecards() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const { formatDate } = useDateFormatter();

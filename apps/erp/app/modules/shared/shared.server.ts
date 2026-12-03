@@ -270,9 +270,7 @@ export const importCsvFile = defineServiceFn({
 
   async run(ctx, { table, filePath, enumMappings, ...input }) {
     const anyOf = importAnyOf[table];
-    if (anyOf && !ctx.can(anyOf)) {
-      return ctx.error("forbidden", "You do not have permission to do this");
-    }
+    if (anyOf) ctx.requireAccess(anyOf);
     const mapped = importSchemas[table].safeParse(input.columnMappings);
     if (!mapped.success) {
       return ctx.error("validation", z.prettifyError(mapped.error));
@@ -1098,12 +1096,7 @@ export const getPlanningPeriods = defineServiceFn({
   // any of them, exactly as their routes do.
   permission: "employee",
   async run(ctx, { locationId }) {
-    if (!ctx.can(planningScreens)) {
-      return ctx.error(
-        "forbidden",
-        "Planning periods need View on Material Planning, Demand Forecasts or an item page"
-      );
-    }
+    ctx.requireAccess(planningScreens);
     const owned = await service.refuseUnlessOwned(ctx, "location", {
       id: locationId
     });

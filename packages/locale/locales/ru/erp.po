@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# заимствование прос�
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# строка выставляет счет-фактуру на сумму больше остатка по заказу} few {# строки выставляют счета-фактуры на сумму больше остатка по заказу} many {# строк выставляют счета-фактуры на сумму больше остатка по заказу} other {# строки выставляют счета-фактуры на сумму больше остатка по заказу}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# сотрудник имеет собственные настройки} other {# сотрудников имеют собственные настройки}}"
+
 msgid "{overrides} overridden"
 msgstr "переопределено: {overrides}"
 
@@ -8289,6 +8292,9 @@ msgstr "Режим консоли отключен"
 msgid "Console mode is enabled"
 msgstr "Режим консоли включен"
 
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
+
 msgid "Console mode settings updated"
 msgstr "Параметры режима консоли обновлены"
 
@@ -9236,6 +9242,9 @@ msgstr "Создать новую заявку на техобслуживани
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "Создать новый производственный заказ для выполнения заказа покупателя"
+
+msgid "Create a new role for different access."
+msgstr "Создайте новую роль для другого доступа."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Вместо этого создать нового покупателя Stripe"
@@ -13229,6 +13238,9 @@ msgstr "Все файлы деталей изначально отмечены; 
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "Все файлы деталей изначально не отмечены; отметьте те, которые нужно отправить."
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "Каждый сотрудник с этим типом теряет собственные настройки и получает доступ этого типа. Операция выполняется в фоновом режиме, по её завершении вы получите уведомление."
+
 msgid "Every posted journal line in a period"
 msgstr "Все проведённые строки журнала за период"
 
@@ -15162,9 +15174,6 @@ msgstr "Сорта"
 
 msgid "Gradient"
 msgstr "Градиент"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "Предоставить каждому пользователю детальные права доступа по модулям вместо предоставления полного доступа всем."
 
 msgid "Grants Ability"
 msgstr "Предоставляет Навык"
@@ -21358,6 +21367,9 @@ msgstr "Никто не имеет навыка {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Никто не имеет требуемого навыка. Добавьте сотрудника к этому навыку процесса."
 
+msgid "Nobody on this type has their own settings."
+msgstr "Ни у одного сотрудника с этим типом нет собственных настроек."
+
 msgid "Nobody yet."
 msgstr "Пока никого нет."
 
@@ -22354,6 +22366,9 @@ msgstr "Открытые налоговые ставки"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "Открыть учет на дату переходу. Включение бухгалтерии необратимо."
 
+msgid "Open the MES"
+msgstr "Открыть MES"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Откройте интеграцию Onshape Government и сохраните ее настройки для повторного подключения."
 
@@ -22861,6 +22876,9 @@ msgstr "Перезаписать целевой производственный
 msgid "owes"
 msgstr "задолжен"
 
+msgid "Own settings"
+msgstr "Собственные настройки"
+
 msgid "Owner"
 msgstr "Ответственный"
 
@@ -23331,6 +23349,12 @@ msgstr "Платеж в ожидании, не проведен"
 msgid "People"
 msgstr "Сотрудники"
 
+msgid "People with own settings"
+msgstr "Сотрудники с собственными настройками"
+
+msgid "People with their own settings"
+msgstr "Сотрудники с собственными настройками"
+
 msgid "Per"
 msgstr "За"
 
@@ -23622,6 +23646,9 @@ msgstr "Закрепить"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "Закрепить {0}"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "Прикрепить или открепить"
@@ -26084,6 +26111,9 @@ msgstr "Убрать {label}"
 msgid "Remove {name}"
 msgstr "Убрать {name}"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Уберите настройку, чтобы этот сотрудник снова получил там доступ этого типа. Повышение или добавление доступа требует обновления."
+
 msgid "Remove API key"
 msgstr "Убрать API-ключ"
 
@@ -26713,6 +26743,9 @@ msgstr "Сброс"
 
 msgid "Reset all overrides"
 msgstr "Сбросить все переопределения"
+
+msgid "Reset all to role"
+msgstr "Сбросить все к роли"
 
 msgid "Reset PIN"
 msgstr "Сброс PIN"
@@ -28913,6 +28946,9 @@ msgstr "Установить срок выполнения"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "Установить для каждой страницы {0} значение {1}"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "Задайте доступ на уровне модулей, затем раскройте модуль, чтобы точно настроить каждую его страницу. Изменение применится ко всем сотрудникам с этим типом при их следующем запросе, кроме <0>{overrides, plural, one {# сотрудника} other {# сотрудников}}</0> с собственными настройками."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Задайте доступ на уровне модуля, затем раскройте модуль, чтобы точно настроить каждую его страницу. Изменение применится ко всем с этим типом при их следующем запросе."
@@ -31891,6 +31927,15 @@ msgstr "Ежедневный запуск выставляет счета тол
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Пунктирный порог, ниже которого вы не хотите, чтобы опускался инвентарь."
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "API базы данных читает эти записи только при доступе к этой странице, и каждый сотрудник читает свои."
+
+msgid "The database API reads these records only with this page."
+msgstr "API базы данных читает эти записи только при доступе к этой странице."
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "API базы данных по-прежнему читает эти записи при доступе к любой странице модуля."
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "Дата, к которой требуется количество производственного заказа — мерило, против которого измеряется опоздание, и (с типом сроков выполнения) порядок, в котором производственные заказы запрашивают мощность. Не якорь размещения; производственный заказ без срока выполнения по-прежнему планируется."
 
@@ -33081,6 +33126,9 @@ msgstr "Их даты и разделения снова планируются 
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "Следующее ретроградное списание будет отклонено, пока каждый материал не будет иметь единицу хранения."
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "Их собственные настройки имеют приоритет над этим типом на страницах, которые они охватывают, поэтому изменение типа на этих страницах до них не дойдёт."
+
 msgid "Theme"
 msgstr "Тема"
 
@@ -33229,6 +33277,9 @@ msgstr "Эта резервная копия еще не была провере
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "Этот браузер не поддерживает push-уведомления. На iPhone или iPad сначала добавьте Carbon на главный экран."
+
+msgid "This browser is a console terminal"
+msgstr "Этот браузер — консольный терминал"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "Это нельзя изменить позже — {integrationName} позволяет подключить только одну систему учета, поэтому выбор определяет, что Carbon может делать. Чтобы переключиться, вам нужно удалить и переподключить интеграцию."
@@ -33493,6 +33544,9 @@ msgstr "Этот период не имеет проведенных опера�
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "Этот период закрыт, поэтому его чек-лист доступен только для чтения."
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "У этого сотрудника нет собственных настроек. Он имеет доступ этого типа."
 
 msgid "This PIN will not be shown again."
 msgstr "Этот PIN больше не будет показан."
@@ -35232,6 +35286,9 @@ msgstr "Использовать спецификацию"
 msgid "Use the calculated cost for {0}"
 msgstr "Использовать расчётную себестоимость для {0}"
 
+msgid "Use the MES on this browser."
+msgstr "В этом браузере используйте MES."
+
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
 
@@ -35283,9 +35340,6 @@ msgstr "Срок полезного использования (месяцы)"
 
 msgid "User"
 msgstr "Пользователь"
-
-msgid "User Permissions"
-msgstr "Права доступа пользователя"
 
 msgid "User roles"
 msgstr "Роли пользователей"
@@ -36900,6 +36954,15 @@ msgstr "Вы ведете"
 
 msgid "You name a project owner with decision authority"
 msgstr "Вы назначаете ответственного проекта с правом принятия решений"
+
+msgid "You need {pageList}"
+msgstr "Требуется {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Требуется {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Нужен доступ к {pageList}"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "Чтобы загрузить эти варианты, нужно разрешение на редактирование рабочих процессов."

@@ -75,7 +75,7 @@ export const startAgentTurn = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    const allowed = await companyHasFeature(client, companyId, {
+    const allowed = await companyHasFeature(companyId, {
       feature: "AI_AGENT"
     });
     if (!allowed) return ctx.error("entitlement", "Upgrade required");

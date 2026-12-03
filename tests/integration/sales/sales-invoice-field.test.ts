@@ -283,15 +283,15 @@ async function underPostClaim<R>(
   return await pending!;
 }
 
-test("a new issue date takes the invoice's term for an editor who cannot read payment terms", async ({
+test("a new issue date takes the invoice's term for a Sales Invoices editor", async ({
   client,
   db
 }) => {
   const f = await createInvoice(db, ["1"]);
   const caller = await salesInvoicesKey(f);
-  // Payment terms are Accounting's, Sales' and Purchasing's to read.
+  // Sales Invoices reads the payment terms of its pickers (`readers`).
   const term = await caller.from("paymentTerm").select("id").eq("id", f.termId);
-  expect(term.data).toEqual([]);
+  expect(term.data).toEqual([{ id: f.termId }]);
 
   const result = await updateSalesInvoiceField(contextOf(f, caller, client), {
     ids: f.invoiceIds,

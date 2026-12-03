@@ -23,6 +23,7 @@ Applies when an action, loader or component tells the user that something succee
 - In a service function, fail with `ctx.error("internal", "Failed to …", cause)`; `toResult` sends the title and the reason.
 - In a custom `useAction` `onError`, call `toastServiceError(data)` (`@carbon/query`).
 - In a browser `catch`, a storage upload or a fetcher result, call `toastError(title, cause)` (`@carbon/react`).
+- Add nothing to a refused gate, route or service function: the refusal carries a `needsAccess` reason naming the pages the caller needs (`refusalReason`, `@carbon/database/access`), shown as "You need {Module} › {Page}: {Level}". Its `values` are `pages: [{ page, level }]` and `match: "all" | "any"`.
 - Wrap a single-record update or delete by id in `requireAffected(…select("id"))` (`@carbon/utils`), so a write that RLS skipped fails instead of succeeding silently.
 - On a page an outsider can reach (sign-in, invite, verify, callback, MFA, SSO, a share link), log the real error with the module logger and pass `null` as the cause: a raw reason there can tell an outsider that an account exists.
 - In a new app's `root.tsx`, register `flashMiddleware` and `flashClientMiddleware`, and return both `flashResultContext` (as `result`) and `flashHeadersContext` (as the headers) from the root loader.
@@ -47,7 +48,7 @@ Applies when an action, loader or component tells the user that something succee
 - `respond(…).redirect`: `apps/erp/app/routes/x+/users+/operators.$operatorId.tsx` (`action`).
 - The root wiring: `apps/erp/app/root.tsx` (`middleware`, `clientMiddleware`, `loader`).
 - The toast and its second line: `flashClientMiddleware` (`packages/auth/src/middleware/flash.client.ts`), `errorDescription` (`packages/react/src/ErrorReason.tsx`).
-- The reason codes: `packages/utils/src/error-reason.ts`.
+- The reason codes: `packages/utils/src/error-reason.ts`; the `needsAccess` sentence: `packages/utils/src/needs-access.ts`.
 
 ## See also
 

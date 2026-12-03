@@ -56,7 +56,6 @@ const taskToEvent = {
   "sync-issue-from-linear": "carbon/linear-sync",
   "table-bulk-action": "carbon/table-bulk-action",
   "table-export": "carbon/table-export",
-  "update-permissions": "carbon/update-permissions",
   "user-admin": "carbon/user-admin",
   "extract-document": "carbon/extract-document",
   "workflow-moment": "carbon/workflow-moment.raised",

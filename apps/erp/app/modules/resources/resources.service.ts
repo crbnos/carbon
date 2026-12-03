@@ -4,7 +4,10 @@
 
 import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
-import { postMaintenanceEventInput } from "@carbon/api/postings";
+import {
+  maintenancePermission,
+  postMaintenanceEventInput
+} from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
@@ -3072,9 +3075,10 @@ export function withoutSupersededEntries(
   };
 }
 
-export const postMaintenanceEventPermission = {
-  "resources.dispatches": "Edit"
-} satisfies PermissionRule<z.output<typeof postMaintenanceEventInput>>;
+export const postMaintenanceEventPermission =
+  maintenancePermission satisfies PermissionRule<
+    z.output<typeof postMaintenanceEventInput>
+  >;
 
 /**
  * Reconciles maintenance dispatches' labor postings with their time entries —

@@ -2,8 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { oncePerRead } from "@carbon/logger/context.server";
+import type { Database } from "@carbon/database";
+import { getLogger } from "@carbon/logger";
+import { oncePerRequest } from "@carbon/logger/context.server";
 import { Edition } from "@carbon/utils/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Cookie, createCookie } from "react-router";
 import {
   CarbonEdition,
@@ -30,11 +33,14 @@ import { getCookieDomain } from "../utils/cookie";
  *   another company name or another terminal is ignored.
  * - RENEWED through a separate signed activity cookie, so an older heartbeat
  *   response cannot overwrite a new operator's identity cookie.
- * - RE-VALIDATED against the database on every request (`resolveConsolePinIn`):
- *   the pinned user must still be an ACTIVE employee of THIS company and console
- *   mode must still be switched on. A signature only proves we issued the cookie,
- *   not that the operator is still allowed to act.
+ * - RE-VALIDATED against the database on every request (`resolveConsolePinIn`,
+ *   by `loadPinEligibility`, the rule the pin-in itself checks): the pinned user
+ *   must still be an ACTIVE employee of THIS company and console mode must still
+ *   be switched on. A signature only proves we issued the cookie, not that the
+ *   operator is still allowed to act.
  */
+
+const log = getLogger("auth", "console-pin");
 
 const CONSOLE_PIN_PREFIX = "console-pin-";
 const CONSOLE_PIN_ACTIVITY_PREFIX = "console-pin-activity-";
@@ -182,6 +188,57 @@ export async function readConsolePinInCookieUnverified(
   };
 }
 
+export type PinEligibility = { name: string; avatarUrl: string | null };
+
+type EligibilityRow = {
+  userToCompany: {
+    user: { fullName: string | null; avatarUrl: string | null };
+  }[];
+};
+
+/** Who a pin-in names, from the eligibility read; a failed or empty read never pins anyone in. */
+export function pinEligibilityOf(read: {
+  data: EligibilityRow | null;
+  error: unknown;
+}): PinEligibility | null {
+  if (read.error || !read.data) return null;
+  const user = read.data.userToCompany[0]?.user;
+  return user ? { name: user.fullName ?? "", avatarUrl: user.avatarUrl } : null;
+}
+
+/**
+ * The one rule of who may be pinned in, for the pin-in and every request
+ * after it: an active employee of the company, with an active user and an
+ * employee membership, while the company's console flag is on. One statement;
+ * `error` is set when the read failed.
+ */
+export async function loadPinEligibility(
+  serviceRole: SupabaseClient<Database>,
+  userId: string,
+  companyId: string
+): Promise<{ data: PinEligibility | null; error: unknown }> {
+  const read = await serviceRole
+    .from("company")
+    .select(
+      "id, companySettings!companySettings_companyId_fkey!inner(consoleEnabled), employee!inner(id), userToCompany!inner(user!userToCompany_userId_fkey!inner(fullName, avatarUrl))"
+    )
+    .eq("id", companyId)
+    .eq("companySettings.consoleEnabled", true)
+    .eq("employee.id", userId)
+    .eq("employee.active", true)
+    .eq("userToCompany.userId", userId)
+    .eq("userToCompany.role", "employee")
+    .eq("userToCompany.user.active", true)
+    .maybeSingle();
+  return {
+    data: pinEligibilityOf({
+      data: read.data as unknown as EligibilityRow | null,
+      error: read.error
+    }),
+    error: read.error
+  };
+}
+
 async function loadConsolePinIn(
   request: Request,
   companyId: string,
@@ -193,48 +250,43 @@ async function loadConsolePinIn(
     sessionUserId
   );
   if (!pinIn) return null;
+  const eligible = await loadPinEligibility(
+    getCarbonServiceRole(),
+    pinIn.userId,
+    companyId
+  );
+  if (eligible.error) {
+    log.warning("Console pin-in could not be checked; nobody is pinned in", {
+      companyId,
+      error: eligible.error
+    });
+  }
+  return eligible.data ? pinIn : null;
+}
 
-  const serviceRole = getCarbonServiceRole();
-  // `employees` only lists users whose `user.active` is true; `employee.active`
-  // is false once the person is deactivated in this company.
-  const [employee, settings] = await Promise.all([
-    serviceRole
-      .from("employees")
-      .select("id")
-      .eq("id", pinIn.userId)
-      .eq("companyId", companyId)
-      .eq("active", true)
-      .maybeSingle(),
-    serviceRole
-      .from("companySettings")
-      .select("consoleEnabled")
-      .eq("id", companyId)
-      .maybeSingle()
-  ]);
+// A pin-in or pin-out changes who is pinned in during its own request.
+const PIN_CHANGES = new Set(["/x/console/pin-in", "/x/console/pin-out"]);
 
-  if (employee.error || settings.error) return null;
-  if (!employee.data || !settings.data?.consoleEnabled) return null;
-
-  return pinIn;
+function changesPinIn(request: Request): boolean {
+  return PIN_CHANGES.has(new URL(request.url).pathname.replace(/\.data$/, ""));
 }
 
 /**
  * The operator pinned in at this console terminal, or null. Null whenever the
  * cookie is missing, forged, legacy (unsigned), bound to another company or
- * terminal, idle past its window, names someone who is not an active employee
- * of `companyId`, or console mode has been switched off for the company.
+ * terminal, idle past its window, or `loadPinEligibility` refuses its operator.
  *
- * Memoized per read request — `requirePermissions` and the MES shell middleware
- * both resolve it.
+ * Memoized per request, writes included (the middleware and `authorize` both
+ * resolve it), except on the pin-in and pin-out themselves.
  */
 export function resolveConsolePinIn(
   request: Request,
   companyId: string,
   sessionUserId: string
 ): Promise<ConsolePinIn | null> {
-  return oncePerRead(`console-pin:${companyId}:${sessionUserId}`, () =>
-    loadConsolePinIn(request, companyId, sessionUserId)
-  );
+  const load = () => loadConsolePinIn(request, companyId, sessionUserId);
+  if (changesPinIn(request)) return load();
+  return oncePerRequest(`console-pin:${companyId}:${sessionUserId}`, load);
 }
 
 export function setConsolePinIn(

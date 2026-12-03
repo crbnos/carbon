@@ -21,7 +21,7 @@ import { upsertNotificationPreference } from "~/modules/users/users.service";
 
 // Data and writes for the Notifications pane of the account settings modal.
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request);
+  const { companyId, api } = await authorize(request);
 
   const [preferences, slackActive, emailPlanEnabled] = await Promise.all([
     api.users.getNotificationPreferences({}),
@@ -33,7 +33,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       (rows) => rows.some(connectionUsable),
       () => false
     ),
-    companyHasFeature(client, companyId, { feature: "EMAIL_NOTIFICATIONS" })
+    companyHasFeature(companyId, { feature: "EMAIL_NOTIFICATIONS" })
   ]);
 
   const pushKeys = getVapidDetails();

@@ -27,6 +27,7 @@ cd tests && pnpm exec vitest list integration/platform
 - What a route does with a result: `respond`, `dataOrThrow` (`packages/api/src/service-fn.server.ts`).
 - A permission rule and how it is decided: `resolvePermissions`, `requirementOfRows` (`packages/api/src/permissions.ts`).
 - A call from jobs, ee or the MES into the ERP: `PostingContract`, `posting`.
+- The gate of each MES action, one constant per action that the route and the ERP's posting share (`jobCompletePermission`): `packages/api/src/postings.ts`.
 - A signed server-to-server call: `signInternalCall`, `verifyInternalCall` (`packages/api/src/internal-call.ts`).
 - The helpers around a one-function operation: `payload`, `unwrap`.
 
@@ -34,7 +35,7 @@ cd tests && pnpm exec vitest list integration/platform
 
 - Service function — one operation: input schema, permission rule and body. Routes, the REST API and the MCP server all call the same one.
 - Gate — the permission check `defineServiceFn` runs before the body. The rules are in `packages/api/src/permissions.ts`; they are evaluated by `admits` in `@carbon/database/access`, as a route's gate is.
-- Refusal — a returned `CarbonError`. `ctx.transaction` rolls back on a returned refusal, not only on a throw.
+- Refusal — a returned `CarbonError`. `ctx.transaction` rolls back on a returned refusal, not only on a throw. A refused gate's `forbidden` carries a `needsAccess` reason built from the gate the author wrote (`refusalReason`, `@carbon/database/access`), and its message is that reason's sentence. `ctx.requireAccess(gate)` throws it for a gate the data decides; the service function logs it once at warning and returns it, also when a catch returned or threw it as the `cause` of another error. `run`/`attempt` rethrow it whole (`isAccessRefusal`): a `ServerFnError` would drop its pages. An RLS refusal (`42501`) stays the plain `forbidden`: Postgres does not say which action it refused.
 - Internal error — a failure that is not the caller's. Its message is withheld and logged. A database refusal the caller can fix (a duplicate, a missing reference) goes out as that refusal instead (`databaseRefusal`).
 - Posting — an ERP write that `@carbon/jobs`, `@carbon/ee` or the MES needs but cannot import. The contract is here; the ERP registers the implementations with `registerPostings`. A new caller adds its posting to `PostingContract`, and the ERP fails to typecheck until it implements it.
 - Manifest — the generated list of every operation (`ManifestEntry`). The data is `tool-metadata.json` in the ERP, written by `pnpm generate:mcp` and not committed. Its digest is committed and checked by `pnpm check:manifest`.

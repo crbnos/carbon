@@ -33,7 +33,10 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - `sendMfaRequiredEmails` sends only on the off-to-on change, and never under `CONTROLLED_ENVIRONMENT`.
 - `users_with_verified_mfa` answers nothing unless the company requires MFA.
 - An `auth.sso_domains` row without a `ssoDomain` claim is refused (`enforce_sso_domain_claim`).
-- `resolveConsolePinIn` checks on each request that the operator is still an active employee and the console is still enabled.
+- `resolveConsolePinIn` re-checks the pinned operator once per request, writes included, except on the pin-in and pin-out themselves. It shares `loadPinEligibility` with the pin-in.
+- `updateConsoleSetting` and the MES `console.toggle` refuse to turn console mode on without `SUPABASE_JWT_SECRET` (`consoleModeUnavailable`); a terminal already in it gets `ConsoleModeUnavailable` and the `consoleUnavailable` 403 on every route. Its name is only logged.
+- The ERP shell answers a console session with `ConsoleTerminal` (`apps/erp/app/routes/x+/_layout.tsx`): a console terminal works only in the MES.
+- The MES `userMiddleware` refuses an API key with a 403 on every `x+` and `display+` route.
 
 ## Where to start reading
 
@@ -46,7 +49,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 
 ## Domain terms
 
-- Claims — `get_claims` for one company: role, admin flag, grants, portal keys. Cached in one Redis hash per user (`getPermissionCacheKey`, keyed by the registry hash), one field per company, and memoized per read request only.
+- Claims — `get_claims` for one company: role, admin flag, grants, portal keys. Cached in one Redis hash per user (`getPermissionCacheKey`, keyed by the registry hash; flushed after migrations by `flushAllClaims`), one field per company, and memoized per read request only.
 - Bot protection — one provider per process from `BOT_PROTECTION`: BotID on Vercel, Turnstile with both keys, or none. A BotID throw fails open; an unreachable Turnstile fails closed.
 - Cookie names per deployment — `authCookieName` adds `AUTH_COOKIE_SUFFIX` to the auth cookies. EU sets `eu`, because US and EU share `DOMAIN`.
 - Session — the `carbon` cookie, 7 days, refreshed within 10 minutes of expiry. One refresh per token is shared through Redis.
@@ -54,7 +57,8 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - SSO — Enterprise with `sso` in `AUTH_PROVIDERS` (`isSsoEnabled`). A domain routes SSO only once verified by DNS; the first company to verify it wins. The verified owner controls identity for that domain across the instance. The IdP owns MFA.
 - API key — stored only as `hashApiKey`. Its record is cached 30 seconds, and a grant write or revoke clears it. Cloud companies also share a per-minute total.
 - OAuth token — the MCP remote connector's credential. It carries no permissions; each request re-checks the user's live claims in the token's company.
-- Console pin-in — the operator pinned at a terminal, in a signed cookie bound to the company and the terminal's user.
+- Console pin-in — the operator pinned at a terminal, in a signed cookie bound to the company and the terminal's user. `loadPinEligibility` decides who may be: an active employee with an employee membership, while console mode is on.
+- Console terminal — a browser bound to one company's console mode by the signed `carbon-console-device` cookie. Every sign-in there starts in console mode; only leaving console mode or the company turning it off clears the cookie (`clearConsoleDevice`).
 - CSRF and CSP — the strict Content-Security-Policy is sent as `Content-Security-Policy-Report-Only`, so it blocks nothing yet (`setStrictContentSecurityPolicy`). React Router checks the origin only on document and `.data` actions, never on a resource route: every `api+` action relies on `securityMiddleware` alone.
 - GET writers left unguarded on purpose — `apps/erp/app/routes/api+/link.ts` (the company switch from email links: webmail clicks arrive cross-site) and `apps/erp/app/routes/api+/integrations.stripe-connect.connect.ts` (Stripe's refresh link sends the browser there from stripe.com). Do not add the guard, and do not copy either as a pattern.
 - Self-signup blocklist — Cloud only: a new self-signup on a free email domain is refused (`isSelfSignupBlockedForEmail`).
@@ -78,6 +82,8 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - Memoize claims across an action, re-read claims after `authorize`, or copy `getUserClaims` into an app.
 - Cache a rejected `verifyAuthSession` verdict: a network error also reads as null.
 - Write `companySettings.consoleEnabled` except through `updateConsoleSetting`.
+- Clear `carbon-console-device` or drop `authSession.console` in a sign-out path: console mode belongs to the browser, not the session.
+- Opt a page loader in to `consoleUnpinned` to keep the PIN pad up. Only routes that keep the terminal running and write no business data pass it.
 - Insert a `companyPlan` row to raise a company's API limit: `company-cleanup` treats a plan row as a paying company.
 
 ## How it connects

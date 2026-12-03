@@ -31,6 +31,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - What a run claims and posts: `proposeRevenueRecognitionRun` (`accounting.service.ts`), `postRevenueRecognitionRun` (`accounting.server.ts`).
 - Period close and its snapshot: `closeAccountingPeriod` (`accounting.service.ts`).
 - The tax a written line takes: `decideWrittenLineTax` (`accounting.utils.ts`).
+- Who reads journal lines: a report's ledger drill-down adds `accountLedgerPermission` (`accounting.utils.ts`, Journal Entries View) to its gate; every other reader has an entry in `ci/checks/src/conformance/authz/journal-reads.json`.
 - Every inventory to asset move: `postAssetTransfer` (`accounting.service.ts`).
 - Loading open AR/AP before accounting setup (a past `postingDate`), and the date a void reverses on: `backdatedPostingDate`, `voidPostingDate` in `shared.service.ts`; rules in `tests/integration/accounting/backdated-posting-date.test.ts`.
 

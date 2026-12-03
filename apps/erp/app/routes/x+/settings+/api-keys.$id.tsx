@@ -42,7 +42,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     apiKey: apiKey.data,
-    grants: grants.data,
+    grants: grants.data.grants,
     canSetRateLimit: SINGLE_TENANT
   };
 }

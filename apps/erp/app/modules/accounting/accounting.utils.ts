@@ -1822,3 +1822,21 @@ export const importChartOfAccountsPermission = {
   "accounting.defaultAccounts": "Edit",
   "accounting.assetClasses": "Edit"
 } satisfies PageGate;
+
+/** What an account's ledger drawer needs on top of its report: the lines are journal lines. */
+export const accountLedgerPermission = {
+  "accounting.journalEntries": "View"
+} satisfies PageGate;
+
+/** A drill-down link to an account's ledger drawer, made only by `ledgerPathFor`. */
+export type LedgerPath = ((accountId: string) => string) & {
+  readonly ledgerChecked: true;
+};
+
+/** The drill-down link, only for a person the ledger drawer lets in; a refused drawer would replace the report. */
+export function ledgerPathFor(
+  has: (gate: PageGate) => boolean,
+  to: (accountId: string) => string
+): LedgerPath | undefined {
+  return has(accountLedgerPermission) ? (to as LedgerPath) : undefined;
+}

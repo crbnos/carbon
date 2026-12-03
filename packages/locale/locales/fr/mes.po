@@ -874,6 +874,18 @@ msgstr "Connexion..."
 msgid "Console Mode"
 msgstr "Mode console"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
+msgid "Console mode is unavailable"
+msgstr "Le mode console n'est pas disponible"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "Le mode console n'est pas disponible : un paramètre manque sur le serveur."
+
+msgid "Console mode was not changed"
+msgstr ""
+
 msgid "Consumed"
 msgstr "Consommé"
 
@@ -932,6 +944,9 @@ msgstr "Indicatif pays"
 
 msgid "Coverage"
 msgstr "Couverture"
+
+msgid "Create"
+msgstr "Créer"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -2565,6 +2580,12 @@ msgstr "Prélèvement à la place de {substitutedFrom}, l'article de l'ordre de 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "Prélèvement à la place de {substitutedFrom}, l'article de l'ordre de fabrication, pour {substitutedAssemblies} assemblages"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "Épingler ou dépingler"
 
@@ -3234,6 +3255,9 @@ msgstr "Configurer l'authentification à deux facteurs"
 msgid "Set when the batch was planned."
 msgstr "Défini lors de la planification du lot de production."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "Réglage"
 
@@ -3604,6 +3628,12 @@ msgstr "Ces articles ont encore du matériel à prélever. L'arrêt maintenant m
 msgid "This batch has no work instructions."
 msgstr "Ce lot de production n'a pas de modes opératoires."
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "Ce navigateur devient un terminal partagé. Pour le quitter, vous avez besoin de votre code PIN de console."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Ces informations seront visibles par tous les utilisateurs, soyez prudent quant à ce que vous partagez."
 
@@ -3781,6 +3811,12 @@ msgstr "Fiche suiveuse"
 
 msgid "Try again"
 msgstr "Réessayez"
+
+msgid "Turn on console mode"
+msgstr "Activer le mode console"
+
+msgid "Turn on console mode?"
+msgstr "Activer le mode console ?"
 
 msgid "Two-factor authentication"
 msgstr "Authentification à deux facteurs"
@@ -4018,6 +4054,15 @@ msgstr "Vous n'avez pas l'autorisation de modifier cet enregistrement, ou il n'e
 
 msgid "You don't have the {processName} ability"
 msgstr "Vous n'avez pas la compétence {processName}"
+
+msgid "You need {pageList}"
+msgstr "Vous avez besoin de {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Il vous faut {pageList} : {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Vous avez besoin d'un accès à {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Vous êtes pointé(e) depuis {hoursElapsed} heures. Avez-vous oublié le pointage fin ?"

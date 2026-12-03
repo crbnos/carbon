@@ -34,7 +34,8 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.workCenter?.name, "Maintenance Display");
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {});
+  // A wall board nobody pins in on: it reads only, so it keeps running unpinned.
+  const { companyId } = await authorize(request, {}, { consoleUnpinned: true });
   const { workCenterId } = params;
   if (!workCenterId) throw notFound("workCenterId not found");
 

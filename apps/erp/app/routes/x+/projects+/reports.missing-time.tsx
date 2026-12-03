@@ -41,6 +41,7 @@ import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUrlParams } from "~/hooks";
 import {
   missingTimeActionValidator,
+  missingTimeReminderGate,
   projectReportPermissions
 } from "~/modules/projects/projects.models";
 import {
@@ -220,6 +221,7 @@ export default function MissingTimeReportRoute() {
   const [, setParams] = useUrlParams();
   const fetcher = useFetcher<typeof action>();
   const canChangePeople = permissions.has({ "people.employees": "Edit" });
+  const canRemind = permissions.has(missingTimeReminderGate);
 
   const columns = useMemo<ColumnDef<Row>[]>(() => {
     const filterOptions = (key: FilterKey) =>
@@ -411,7 +413,7 @@ export default function MissingTimeReportRoute() {
               to: endDate
             })
       }
-      renderActions={excluded ? undefined : renderActions}
+      renderActions={excluded || !canRemind ? undefined : renderActions}
       renderContextMenu={renderContextMenu}
       renderExpandedRow={excluded ? undefined : renderExpandedRow}
     />

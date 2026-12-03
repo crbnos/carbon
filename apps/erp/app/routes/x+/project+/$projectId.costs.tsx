@@ -170,7 +170,7 @@ async function loadEarnedValue(args: {
   // and only then does a company without the feature see its upgrade row.
   if (!hasControlAccount) return null;
   if (
-    !(await companyHasFeature(client, companyId, {
+    !(await companyHasFeature(companyId, {
       feature: "GOVERNMENT_CONTRACTING"
     }))
   ) {

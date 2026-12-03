@@ -1321,6 +1321,9 @@ msgstr "{overdueBorrowCount, plural, one {# ödünç geri ödeme tarihini geçmi
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# satır, siparişte faturalanmak üzere kalan tutardan fazlasını faturalıyor} other {# satır, siparişte faturalanmak üzere kalan tutardan fazlasını faturalıyor}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# kişinin kendi ayarı var} other {# kişinin kendi ayarı var}}"
+
 msgid "{overrides} overridden"
 msgstr "{overrides} geçersiz kılındı"
 
@@ -8289,6 +8292,9 @@ msgstr "Konsol modu devre dışı"
 msgid "Console mode is enabled"
 msgstr "Konsol modu etkinleştirildi"
 
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
+
 msgid "Console mode settings updated"
 msgstr "Konsol modu ayarları güncellendi"
 
@@ -9236,6 +9242,9 @@ msgstr "Ekipman onarımlarını ve bakım faaliyetlerini izlemek için yeni bir 
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "Satış siparişini yerine getirmek için yeni bir üretim işi oluşturun"
+
+msgid "Create a new role for different access."
+msgstr "Farklı erişimler için yeni bir Rol oluşturun."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Bunun yerine yeni bir Stripe müşterisi oluşturun"
@@ -13229,6 +13238,9 @@ msgstr "Her parça dosyası başlangıçta işaretli gelir; göndermek istemedik
 msgid "Every part file starts unticked; tick the ones to send."
 msgstr "Her parça dosyası baştan seçili değil; göndermek istediklerinizi işaretleyin."
 
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "Bu türdeki her kişi kendi ayarlarını kaybeder ve türün erişimini alır. İşlem arka planda çalışır ve bittiğinde bir Bildirim alırsınız."
+
 msgid "Every posted journal line in a period"
 msgstr "Bir dönemdeki tüm kayıtlı yevmiye satırları"
 
@@ -15162,9 +15174,6 @@ msgstr "Dereceler"
 
 msgid "Gradient"
 msgstr "Gradyan"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "Her kullanıcıya modüle özel, ayrıntılı izinler verin, herkes için tam erişim vermek yerine."
 
 msgid "Grants Ability"
 msgstr "Yetkinlik Verir"
@@ -21358,6 +21367,9 @@ msgstr "{0} için yeterli nitelikli kimse yok"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Yeterli nitelikli kimse yok. Bu prosesin yetkinliğine birisi ekleyin."
 
+msgid "Nobody on this type has their own settings."
+msgstr "Bu türdeki hiç kimsenin kendi ayarı yok."
+
 msgid "Nobody yet."
 msgstr "Henüz kimse yok."
 
@@ -22354,6 +22366,9 @@ msgstr "Açık Vergi Oranları"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "Cutover tarihinde defteri-kebiri açınız. Muhasebeyi etkinleştirmek geri dönüşsüzdür."
 
+msgid "Open the MES"
+msgstr "MES'i aç"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Onshape Government entegrasyonunu açın ve yeniden bağlanmak için ayarlarını kaydedin."
 
@@ -22861,6 +22876,9 @@ msgstr "Hedef üretim yöntemini teklif yöntemiyle üzerine yaz"
 msgid "owes"
 msgstr "borçlanır"
 
+msgid "Own settings"
+msgstr "Kendi ayarları"
+
 msgid "Owner"
 msgstr "Sahip"
 
@@ -23331,6 +23349,12 @@ msgstr "Bekleyen ödeme, muhasebeleştirilmedi"
 msgid "People"
 msgstr "Personel"
 
+msgid "People with own settings"
+msgstr "Kendi ayarları olan Personel"
+
+msgid "People with their own settings"
+msgstr "Kendi ayarları olan Personel"
+
 msgid "Per"
 msgstr "Her"
 
@@ -23622,6 +23646,9 @@ msgstr "Sabitle"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "Sabitle {0}"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "Sabitle veya kaldır"
@@ -26084,6 +26111,9 @@ msgstr "{label}'i Kaldır"
 msgid "Remove {name}"
 msgstr "{name} kaldır"
 
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Bu kişiye orada türün erişimini yeniden vermek için bir ayarı Kaldırın. Erişimi yükseltmek veya eklemek için bir yükseltme gerekir."
+
 msgid "Remove API key"
 msgstr "API anahtarını kaldır"
 
@@ -26713,6 +26743,9 @@ msgstr "Sıfırla"
 
 msgid "Reset all overrides"
 msgstr "Tüm geçersiz kılmaları sıfırla"
+
+msgid "Reset all to role"
+msgstr "Tümünü role sıfırla"
 
 msgid "Reset PIN"
 msgstr "PIN'i Sıfırla"
@@ -28913,6 +28946,9 @@ msgstr "Son son tarihi belirle"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "{0} modülünün her sayfasını {1} olarak ayarla"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "Modül düzeyinde erişimi ayarlayın, ardından her sayfayı ince ayarlamak için bir Modülü genişletin. Yapılan bir değişiklik, bir sonraki istekte bu türdeki herkese yansır; ancak kendi ayarları olan <0>{overrides, plural, one {# kişi} other {# kişi}}</0> hariç."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Modül düzeyinde erişimi ayarlayın, ardından her sayfayı ince ayarlamak için bir modülü genişletin. Yapılan değişiklik, bu türe sahip herkese bir sonraki isteklerinde yansır."
@@ -31891,6 +31927,15 @@ msgstr "Günlük çalıştırma yalnızca satış olarak işlenen adetleri fatur
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Envanteri aşağısına düşmesini istemediğiniz kesikli eşik."
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "Veritabanı API'si bu kayıtları yalnızca bu sayfa ile okur ve her kişi kendi kayıtlarını okur."
+
+msgid "The database API reads these records only with this page."
+msgstr "Veritabanı API'si bu kayıtları yalnızca bu sayfa ile okur."
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "Veritabanı API'si bu kayıtları hâlâ modülün herhangi bir sayfası ile okur."
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "İş emri'nin miktar'ının ne zaman gerekli olduğu — gecikmenin ölçüldüğü ölçü, ve (Son tarih Türü ile) iş emirleri'nin kapasite talep ettiği sıra. Yerleştirilme ankörü değildir; son tarih'i olmayan bir iş emri yine de zamanlandırılır."
 
@@ -33081,6 +33126,9 @@ msgstr "Tarihleri ve bölünüşleri satırlardan yeniden planlanır."
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "Her malzeme bir depolama birimine sahip olana kadar sonraki geriye dönük tüketim reddedilecektir."
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "Kendi ayarları, kapsadıkları sayfalarda bu türe üstün gelir; bu nedenle türde yapılan bir değişiklik o sayfalarda onlara yansımaz."
+
 msgid "Theme"
 msgstr "Tema"
 
@@ -33229,6 +33277,9 @@ msgstr "Bu yedek henüz kontrol edilmedi. Herhangi bir fark, geri yükleme çal�
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "Bu tarayıcı push bildirimleri desteklemez. iPhone veya iPad'de, Carbon'u önce Ana Ekrana ekleyin."
+
+msgid "This browser is a console terminal"
+msgstr "Bu tarayıcı bir konsol Terminali"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "Bu daha sonra değiştirilemez — {integrationName} yalnızca bir bağlı muhasebe sistemine izin verir, bu nedenle seçim Carbon'un ne yapmasına izin verildiğini belirler. Geçiş yapmak için kaldırıp yeniden bağlanmanız gerekir."
@@ -33493,6 +33544,9 @@ msgstr "Bu dönem hiçbir muhasebe fişi içermez ve kalıcı olarak silinebilir
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "Bu dönem kapatıldı, bu nedenle kontrol listesi salt okunurdur."
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "Bu kişinin kendi ayarı yok. Türün erişimine sahip."
 
 msgid "This PIN will not be shown again."
 msgstr "Bu PIN bir daha gösterilmeyecek."
@@ -35232,6 +35286,9 @@ msgstr "Ürün Ağacını Kullan"
 msgid "Use the calculated cost for {0}"
 msgstr "{0} için hesaplanan maliyeti kullan"
 
+msgid "Use the MES on this browser."
+msgstr "Bu tarayıcıda MES'i kullanın."
+
 msgid "Use the record's value"
 msgstr "Kaydın değerini kullan"
 
@@ -35283,9 +35340,6 @@ msgstr "Faydalı Ömür (Aylar)"
 
 msgid "User"
 msgstr "Kullanıcı"
-
-msgid "User Permissions"
-msgstr "Kullanıcı İzinleri"
 
 msgid "User roles"
 msgstr "Kullanıcı rolleri"
@@ -36901,6 +36955,15 @@ msgstr "Siz yönetiyorsunuz"
 
 msgid "You name a project owner with decision authority"
 msgstr "Bir proje sahibini karar verme yetkisiyle atarsınız"
+
+msgid "You need {pageList}"
+msgstr "{pageList} gerekiyor"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList} gerekiyor: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList} için erişime ihtiyacınız var"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "Bu seçenekleri yüklemek için iş akışlarını düzenleme izniniz olmalı."

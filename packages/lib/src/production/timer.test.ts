@@ -12,11 +12,7 @@ import {
   startOperationTimer,
   type TimerDeps
 } from "./timer";
-import {
-  fakeClient,
-  serialOperation,
-  serialUnits
-} from "./work-unit-test-fixture";
+import { fakeClient, serialOperation } from "./work-unit-test-fixture";
 
 const op = "op_1";
 
@@ -47,10 +43,7 @@ function floor({
 
 function depsOf(
   fake: ReturnType<typeof fakeClient>,
-  {
-    permitted = true,
-    serviceRole = fake
-  }: { permitted?: boolean; serviceRole?: ReturnType<typeof fakeClient> } = {}
+  { serviceRole = fake }: { serviceRole?: ReturnType<typeof fakeClient> } = {}
 ) {
   const posted: string[][] = [];
   const deps: TimerDeps = {
@@ -59,7 +52,6 @@ function depsOf(
     db: () => {
       throw new Error("no machine time here");
     },
-    permitted: () => permitted,
     numberUnit: async () => undefined,
     postEnded: async (ids) => {
       posted.push(ids);
@@ -71,10 +63,9 @@ function depsOf(
 const start = (
   fake: ReturnType<typeof fakeClient>,
   employeeId = "operator",
-  input: { type?: "Labor" | "Machine"; workCenterId?: string } = {},
-  permitted = true
+  input: { type?: "Labor" | "Machine"; workCenterId?: string } = {}
 ) =>
-  startOperationTimer(depsOf(fake, { permitted }).deps, {
+  startOperationTimer(depsOf(fake).deps, {
     companyId: "co",
     employeeId,
     jobOperationId: op,
@@ -192,13 +183,6 @@ describe("startOperationTimer", () => {
     ]);
   });
 
-  it("refuses a Machine press without production.jobs Create, before the press", async () => {
-    const fake = onWorkCenter();
-    const started = await start(fake, "operator", { type: "Machine" }, false);
-    expect(started).toMatchObject({ ok: false, category: "forbidden" });
-    expect(fake.writes()).toEqual([]);
-  });
-
   it("refuses Outside Processing", async () => {
     const fake = floor({ operation: { operationType: "Outside Processing" } });
     expect(await start(fake)).toMatchObject({ ok: false, category: "rule" });
@@ -243,19 +227,6 @@ describe("startOperationTimer", () => {
         values: { status: "In Progress", updatedBy: "operator" }
       }
     ]);
-  });
-
-  it("refuses a Start on a unit without production.jobs Create, before anything is written", async () => {
-    const fake = fakeClient({
-      jobOperation: [
-        serialOperation({ id: op, jobMakeMethodId: "jmm", later: false })
-      ],
-      job: [{ id: "job", companyId: "co", status: "Ready" }],
-      trackedEntity: serialUnits("jmm", op, [{ id: "u1" }, { id: "u2" }])
-    });
-    const started = await start(fake, "operator", {}, false);
-    expect(started).toMatchObject({ ok: false, category: "forbidden" });
-    expect(fake.writes()).toEqual([]);
   });
 
   it("ends the operator's other open types in one update before an exclusive Start", async () => {
@@ -419,32 +390,6 @@ describe("endOperationTimer", () => {
       employeeId: "operator"
     });
     expect(await ended).toMatchObject({ ok: true, endedEventIds: ["ev_1"] });
-  });
-
-  it("refuses a Machine End without production.jobs Edit, before the press", async () => {
-    const fake = floor({
-      extra: {
-        productionEvent: [
-          {
-            id: "ev_1",
-            companyId: "co",
-            jobOperationId: op,
-            type: "Machine",
-            workCenterId: "wc_1",
-            endTime: null
-          }
-        ]
-      }
-    });
-    const { deps, posted } = depsOf(fake, { permitted: false });
-    const ended = await endOperationTimer(deps, {
-      companyId: "co",
-      userId: "operator",
-      eventId: "ev_1"
-    });
-    expect(ended).toMatchObject({ ok: false, category: "forbidden" });
-    expect(fake.writes()).toEqual([]);
-    expect(posted).toEqual([]);
   });
 
   it("ends a timer on a job that is no longer released", async () => {

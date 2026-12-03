@@ -40,12 +40,10 @@ import { datetime } from "@carbon/utils/datetime";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { z } from "zod";
-import {
-  refuseKeyWithout,
-  refuseUnlessOwned
-} from "~/modules/shared/shared.service";
+import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import {
   bulkPermissionEditTypes,
+  bulkPermissionsGate,
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
@@ -54,12 +52,20 @@ import {
   itarEntityCertificationValidator,
   itarUserCertificationValidator,
   permissionsValidator,
+  roleOverridePeopleValidator,
   US_PERSON_ATTESTATION_REQUIRED,
   userFlagValidator
 } from "./users.models";
 import * as service from "./users.service";
 
 const logger = getLogger("erp", "users");
+
+/**
+ * The `accessVersion` `getAccessGrants` returned. It covers the grants and a
+ * person's employee type or a role's name; a save over a newer change is
+ * refused as `conflict`.
+ */
+const accessVersionField = z.string().min(1).optional();
 
 /** The error each refused invite refresh answers. */
 const REFRESH_REFUSAL = {
@@ -115,17 +121,18 @@ export const inviteEmployee = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, {
-      "users.accounts": "Edit",
-      "people.employees": "Create"
-    });
-    if (keyRefused) return keyRefused;
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({
+        "users.accounts": "Edit",
+        "people.employees": "Create"
+      });
+    }
 
     const companyId = ctx.company.id;
     const client = ctx.asCaller.supabase;
 
     let employeeType = input.employeeType;
-    const canAuthorRoles = await companyHasFeature(client, companyId, {
+    const canAuthorRoles = await companyHasFeature(companyId, {
       feature: "PERMISSIONS"
     });
     if (!canAuthorRoles) {
@@ -220,8 +227,7 @@ export const inviteCustomerContact = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { customerContactId, customerId }) {
-    const refused = service.refuseUnlessCan(ctx, { "sales.customers": "Edit" });
-    if (refused) return refused;
+    ctx.requireAccess({ "sales.customers": "Edit" });
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "customer",
       id: customerContactId,
@@ -276,10 +282,7 @@ export const inviteSupplierContact = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { supplierContactId, supplierId }) {
-    const refused = service.refuseUnlessCan(ctx, {
-      "purchasing.suppliers": "Edit"
-    });
-    if (refused) return refused;
+    ctx.requireAccess({ "purchasing.suppliers": "Edit" });
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "supplier",
       id: supplierContactId,
@@ -506,9 +509,10 @@ export const revokeInvites = defineServiceFn({
  * invited. Each user loses their membership, their permissions and their
  * groups in the company, and their open invite here is revoked. An
  * employee's job record (title, location, manager) stays. Refuses the
- * caller's own account, an Admin's unless the caller is an Admin (a
- * `forbidden` error), and a user with no membership, account or invite in
- * the company (a `notFound` error). One user is deactivated at once, and
+ * caller's own account, an Admin's unless the caller is an Admin, the
+ * company's last active Admin (both a `forbidden` error), and a user with no
+ * membership, account or invite in the company (a `notFound` error). One
+ * user is deactivated at once, and
  * `message` says how it went; several are deactivated by a job
  * (`queued: true`) a few moments later. To give an employee access back,
  * send the invite again (users_resendInvites); a customer or supplier
@@ -546,14 +550,16 @@ export const deactivateUsers = defineServiceFn({
       // kept every grant for this company.
       const result = await deactivateUser(
         ctx.asSystem.supabase,
+        ctx.asSystem.pg,
         userIds[0],
         companyId,
         actorId,
         ip
       );
       if (!result.success) {
+        // The last active Admin is a rule refusal, the same as a move off Admin.
         return ctx.error(
-          "internal",
+          result.refused ? "forbidden" : "internal",
           result.message ?? "Failed to deactivate user"
         );
       }
@@ -586,20 +592,25 @@ export const deactivateUsers = defineServiceFn({
  * must both be the company's. Access is the role's grants with these
  * overrides on top. The move and the overrides are one write and one entry in
  * the permission audit log, which records the request's IP.
+ *
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. When the
+ * person's employee type or own settings changed since, the save is refused.
  */
 export const updateEmployeePermissions = defineServiceFn({
   input: z.object({
     id: z.string().min(1),
     employeeType: z.string().min(1),
-    grants: grantsSchema
+    grants: grantsSchema,
+    expectedVersion: accessVersionField
   }),
   permission: subjectGates("Edit").person,
-  async run(ctx, { id, employeeType, grants }) {
+  async run(ctx, { id, employeeType, grants, expectedVersion }) {
     const refused = await service.saveAccessGrants(ctx, {
       subjectType: "person",
       subjectId: id,
       change: { set: grants },
       employeeType,
+      expectedVersion,
       ip: ctx.origin.ip
     });
     if (refused) return refused;
@@ -608,14 +619,20 @@ export const updateEmployeePermissions = defineServiceFn({
 });
 
 /**
- * Apply the same overrides to several employees in the company, in a job.
+ * Apply the same overrides to several employees in the company, in the
+ * background.
  *
  * @remarks
- * Needs role authoring (the PERMISSIONS feature). Every user must be an
- * employee of the company. The call only queues one job per user (`count`):
- * the grants change a few moments later, and each change is written to the
- * permission audit log. `editType: "add"` only raises a level; `"update"`
- * sets it.
+ * Needs role authoring (the PERMISSIONS feature). Starts the Employees
+ * table's "Edit permissions" job: each person is written in their own
+ * transaction and to the permission audit log, and the caller is notified
+ * when it ends. A user who is not an employee of the company is skipped.
+ * `editType: "add"` only raises a level; `"update"` sets it. An API key
+ * cannot start it. Returns how many people it was started for (`count`).
+ *
+ * @param userIds - The employees to change. See users_getEmployees.
+ *
+ * @mcp
  */
 export const bulkUpdatePermissions = defineServiceFn({
   input: z.object({
@@ -623,28 +640,60 @@ export const bulkUpdatePermissions = defineServiceFn({
     userIds: z.array(z.string().min(1)).min(1),
     grants: grantsSchema
   }),
-  permission: subjectGates("Edit").person,
+  permission: bulkPermissionsGate,
   async run(ctx, { editType, userIds, grants }) {
     const unentitled = await grantWriteRefusal(
       ctx,
       await subjectEntitlement(ctx.asCaller.supabase, ctx.company.id, "person")
     );
     if (unentitled) return unentitled;
+    return service.startUsersBulkAction(
+      ctx,
+      "users.permissions",
+      [...new Set(userIds)],
+      {
+        grants,
+        addOnly: editType === "add",
+        ...(ctx.origin.ip ? { ip: ctx.origin.ip } : {})
+      }
+    );
+  }
+});
 
-    const companyId = ctx.company.id;
-    const outside = await service.refuseUnlessCompanyEmployees(ctx, userIds);
-    if (outside) return outside;
-
-    const uniqueUserIds = [...new Set(userIds)];
-    await service.queuePermissionUpdates({
-      userIds: uniqueUserIds,
-      companyId,
-      actorId: ctx.auditUserId,
-      grants,
-      addOnly: editType === "add",
-      ip: ctx.origin.ip
+/**
+ * Reset every active member of an employee type who has their own settings to
+ * the type's access, in the background.
+ *
+ * @remarks
+ * Needs no plan feature: clearing own settings only takes access away. Starts
+ * the Employees table's "Reset to role" job, which notifies the caller when it
+ * ends. A person moved to another type before the job reaches them keeps their
+ * settings. Refused when nobody on the type has their own settings. An API key
+ * cannot start it. Returns how many people it was started for (`count`).
+ *
+ * @param employeeTypeId - The employee type. See users_getEmployeeTypes.
+ *
+ * @mcp destructive
+ */
+export const resetEmployeeTypeOverrides = defineServiceFn({
+  input: roleOverridePeopleValidator,
+  permission: bulkPermissionsGate,
+  async run(ctx, { employeeTypeId }) {
+    const userIds = await service.readRoleOverrideIds(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      employeeTypeId
+    );
+    if (userIds.length === 0) {
+      return ctx.error(
+        "rule",
+        "Nobody on this employee type has their own settings"
+      );
+    }
+    return service.startUsersBulkAction(ctx, "users.resetToRole", userIds, {
+      employeeTypeId,
+      ...(ctx.origin.ip ? { ip: ctx.origin.ip } : {})
     });
-    return { count: uniqueUserIds.length };
   }
 });
 
@@ -677,18 +726,23 @@ export const createEmployeeType = defineServiceFn({
  * @remarks
  * Needs role authoring (the PERMISSIONS feature). Refused when the type is
  * not the company's. One transaction, as for `createEmployeeType`.
+ *
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. When the
+ * type's name or grants changed since, the save is refused.
  */
 export const updateEmployeeType = defineServiceFn({
   input: z.object({
     id: z.string().min(1),
     name: z.string().trim().min(1),
-    grants: grantsSchema
+    grants: grantsSchema,
+    expectedVersion: accessVersionField
   }),
   permission: subjectGates("Edit").role,
-  async run(ctx, { id, name, grants }) {
+  async run(ctx, { id, name, grants, expectedVersion }) {
     return service.writeEmployeeType(ctx, {
       employeeType: { id, name },
-      grants
+      grants,
+      expectedVersion
     });
   }
 });
@@ -765,7 +819,41 @@ export const getRoleGrants = defineServiceFn({
   }
 });
 
-/** The grants of a role, a person or an API key in the company. */
+/**
+ * Per role, how many of its active members have their own settings.
+ *
+ * @param employeeTypeId - Count this role only.
+ */
+export const getRoleOverrideCounts = defineServiceFn({
+  input: z.object({ employeeTypeId: z.string().min(1).optional() }),
+  permission: ACCESS_READER_GATE,
+  async run(ctx, { employeeTypeId }) {
+    return service.readRoleOverrideCounts(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      employeeTypeId
+    );
+  }
+});
+
+/** The active members of a role who have their own settings. */
+export const getRoleOverridePeople = defineServiceFn({
+  input: roleOverridePeopleValidator,
+  permission: ACCESS_READER_GATE,
+  async run(ctx, { employeeTypeId }) {
+    return service.readRoleOverridePeople(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      employeeTypeId
+    );
+  }
+});
+
+/**
+ * The grants of a role, a person or an API key in the company, and their
+ * `accessVersion`: send it back as `expectedVersion` so a save over a newer
+ * change is refused.
+ */
 export const getAccessGrants = defineServiceFn({
   input: z.object({
     subjectType: permissionsValidator.shape.subjectType,
@@ -786,15 +874,20 @@ export const getAccessGrants = defineServiceFn({
  * subject inherits; None removes access. A role edit applies to everyone on
  * the role at once. Roles and people need role authoring (the PERMISSIONS
  * feature), API keys the API_KEYS feature.
+ *
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. It covers
+ * the subject's grants and a person's employee type or a role's name; when any
+ * changed since, the save is refused.
  */
 export const upsertAccessGrants = defineServiceFn({
-  input: permissionsValidator,
+  input: permissionsValidator.extend({ expectedVersion: accessVersionField }),
   permission: { by: "subjectType", rules: subjectGates("Edit") },
-  async run(ctx, { subjectType, subjectId, grants }) {
+  async run(ctx, { subjectType, subjectId, grants, expectedVersion }) {
     const refused = await service.saveAccessGrants(ctx, {
       subjectType,
       subjectId,
       change: { set: grants },
+      expectedVersion,
       ip: ctx.origin.ip
     });
     if (refused) return refused;
@@ -943,20 +1036,22 @@ export const addConsoleOperator = defineServiceFn({
       );
     }
 
-    const created = await service.createConsoleOperator(ctx.asCaller.supabase, {
+    // The rows are written outside RLS: hold the caller to the employee and
+    // employeeJob insert policies.
+    ctx.requireAccess({
+      "users.accounts": "Edit",
+      "people.employees": "Create"
+    });
+
+    const created = await service.createConsoleOperator(ctx.asSystem.pg, {
       firstName,
       lastName,
       employeeType: operatorType.data.id,
       locationId,
-      companyId,
-      createdBy: ctx.auditUserId
+      companyId
     });
     if (!created.success) {
-      return ctx.error(
-        "internal",
-        created.message ?? "Failed to create console operator",
-        created
-      );
+      return ctx.error("internal", created.message, created.cause);
     }
 
     const pin = generateConsolePin();
@@ -1696,10 +1791,10 @@ export const updateOwnSignature = defineServiceFn({
  * Set a person's value of an attribute.
  *
  * @remarks
- * Anyone with resources update may set anyone's value. Others may set only
- * their own, of an attribute marked as self-managed. `value` must match
- * `type` (a boolean for `boolean`, a number for `numeric`, else a string),
- * or nothing is stored for it.
+ * Anyone with Edit on People › Attributes may set anyone's value. Others
+ * may set only their own, of an attribute marked as self-managed. `value`
+ * must match `type` (a boolean for `boolean`, a number for `numeric`, else a
+ * string), or nothing is stored for it.
  */
 export const upsertAttributeValue = defineServiceFn({
   input: z.object({
@@ -1711,11 +1806,10 @@ export const upsertAttributeValue = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, { userId, ...value }) {
-    const refused = await service.refuseAttributeValueChange(
+    const refused = await service.requireAttributeValueChange(
       ctx,
       userId,
-      value.userAttributeId,
-      "Unauthorized: Cannot update attribute"
+      value.userAttributeId
     );
     if (refused) return refused;
 
@@ -1752,11 +1846,10 @@ export const deleteAttributeValue = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, value) {
-    const refused = await service.refuseAttributeValueChange(
+    const refused = await service.requireAttributeValueChange(
       ctx,
       value.userId,
-      value.userAttributeId,
-      "Unauthorized: Cannot remove attribute"
+      value.userAttributeId
     );
     if (refused) return refused;
 

@@ -679,6 +679,14 @@ export type Events = {
     data: Record<string, never>;
   };
 
+  // Sent by the deploy after migrations apply (`ci/src/migrations.ts`, the
+  // self-host `deploy.sh migrate`), and by a booted ERP once its Inngest
+  // self-sync succeeds (`inngest-self-sync.server.ts`; Vercel: `ci/src/post-deploy.ts`):
+  // a migration can change anyone's claims and cannot reach Redis.
+  "carbon/permission-cache.flush": {
+    data: Record<string, never>;
+  };
+
   // MRP calculation
   "carbon/mrp": {
     data: {

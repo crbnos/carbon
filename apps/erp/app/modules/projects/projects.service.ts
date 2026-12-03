@@ -36,7 +36,7 @@ import {
   type Json,
   journalReference
 } from "@carbon/database";
-import { holdsGate, type PageGate } from "@carbon/database/access";
+import { holdsGate } from "@carbon/database/access";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -125,7 +125,6 @@ import {
   invokePosting,
   lockUntrackedDraws,
   planUntrackedDraw,
-  refuseKeyWithout,
   resolveAccountingPeriod
 } from "~/modules/shared/shared.service";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
@@ -296,22 +295,6 @@ const CLOSED_PURCHASE_ORDER_STATUSES = ["Completed", "Closed", "Rejected"];
 
 /** Job statuses that no longer take charges. */
 const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Closed"];
-
-/**
- * The refusal of a caller without `required`, for a write gated on
- * `"employee"` whose page level depends on the input: the grant an API key
- * lacks, named, or the generic forbidden error for a person. Null when the
- * caller holds it.
- */
-export function refuseWithout(
-  ctx: ServiceContext,
-  required: PageGate
-): CarbonError | null {
-  const keyRefused = refuseKeyWithout(ctx, required);
-  if (keyRefused) return keyRefused;
-  if (ctx.can(required)) return null;
-  return ctx.error("forbidden", "You do not have permission to do this");
-}
 
 // --- Projects ----------------------------------------------------------------
 
@@ -15350,10 +15333,15 @@ export async function moveActionPegsToSupply(
  * per service job the employee has time on or is assigned to that week, and
  * `serviceJobs` every open job in the company, which Add row offers: anyone
  * may log time on a job, not only its assignee. Service time never goes through submit or approval.
+ *
+ * `clockInClient` (default `client`) reads the clock-ins; `getTimesheetApprovalView`
+ * passes the system client, since RLS shows another person's time cards on the
+ * Timecards page only.
  */
 export async function getTimesheetWeekView(
   client: SupabaseClient<Database>,
-  args: { companyId: string; employeeId: string; weekOffset: number }
+  args: { companyId: string; employeeId: string; weekOffset: number },
+  clockInClient: SupabaseClient<Database> = client
 ) {
   const { companyId, employeeId } = args;
   const offset = Number.isFinite(args.weekOffset) ? args.weekOffset : 0;
@@ -15379,7 +15367,7 @@ export async function getTimesheetWeekView(
       from: weekStart,
       to: weekEnd
     }),
-    client
+    clockInClient
       .from("timeCardEntry")
       .select("clockIn, clockOut")
       .eq("employeeId", employeeId)
@@ -15523,6 +15511,35 @@ export async function getTimesheetWeekView(
     isDcaa,
     today,
     revisedEntryIds
+  };
+}
+
+/**
+ * Another employee's timesheet week as an approver sees it: the week view,
+ * plus the days the employee is recorded absent (the only days an approver
+ * may add an entry under DCAA). The clock-ins and absences are read as the
+ * system, scoped to this company and employee: RLS shows them on the
+ * Timecards and People pages only. Gate it on Edit on Approvals
+ * (`getTimesheetApprovalView` in `projects.server.ts`).
+ */
+export async function getTimesheetApprovalView(
+  client: Client,
+  systemClient: Client,
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; employeeId: string; weekOffset: number }
+) {
+  const view = await getTimesheetWeekView(client, args, systemClient);
+  const absences = await db
+    .selectFrom("peopleAbsence")
+    .select("date")
+    .where("companyId", "=", args.companyId)
+    .where("employeeId", "=", args.employeeId)
+    .where("date", ">=", view.week.weekStart)
+    .where("date", "<=", view.week.weekEnd)
+    .execute();
+  return {
+    ...view,
+    absenceDays: absences.map((absence) => String(absence.date))
   };
 }
 
@@ -15744,13 +15761,10 @@ export async function getProjectJobs(
  * contracts list (Service Contracts or Project Contracts), whose contracts it
  * reads. Checked in the body: a published rule names one page per branch.
  */
-export function refuseContractBilling(
+export function requireContractBilling(
   ctx: ServiceContext,
   level: "View" | "Edit"
-) {
-  const allowed =
-    ctx.can({ "projects.approvals": level }) && ctx.can(CONTRACT_READ_GATE);
-  return allowed
-    ? null
-    : ctx.error("forbidden", "You do not have permission to do this");
+): void {
+  ctx.requireAccess({ "projects.approvals": level });
+  ctx.requireAccess(CONTRACT_READ_GATE);
 }

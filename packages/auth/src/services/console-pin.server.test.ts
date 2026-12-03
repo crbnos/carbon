@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
+import { createClient } from "@supabase/supabase-js";
 import {
   afterAll,
   afterEach,
@@ -12,6 +14,8 @@ import {
   vi
 } from "vitest";
 import {
+  loadPinEligibility,
+  pinEligibilityOf,
   readConsolePinInCookieUnverified,
   setConsolePinActivity,
   setConsolePinIn
@@ -229,5 +233,82 @@ describe("console pin-in cookie", () => {
     );
     expect(current).toMatchObject(nextOperator);
     expect(current?.pinId).not.toBe(oldPin?.pinId);
+  });
+});
+
+// The one rule both the pin-in and every request after it check.
+describe("loadPinEligibility", () => {
+  const rows: unknown[] = [];
+  let asked: URL | null = null;
+  const serviceRole = createClient<Database>("http://supabase.test", "key", {
+    global: {
+      fetch: async (input: RequestInfo | URL) => {
+        asked = new URL(String(input));
+        return new Response(JSON.stringify(rows), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+  });
+  const operatorRow = {
+    id: "c1",
+    companySettings: { consoleEnabled: true },
+    employee: [{ id: "operator-1" }],
+    userToCompany: [{ user: { fullName: "Ada Operator", avatarUrl: null } }]
+  };
+
+  it("asks in one statement for an active employee, an active user, an employee membership and console mode on", async () => {
+    rows.splice(0, rows.length, operatorRow);
+    const eligible = await loadPinEligibility(serviceRole, "operator-1", "c1");
+    const params = Object.fromEntries(asked!.searchParams);
+    expect({ path: asked!.pathname, eligible }).toEqual({
+      path: "/rest/v1/company",
+      eligible: {
+        data: { name: "Ada Operator", avatarUrl: null },
+        error: null
+      }
+    });
+    expect(params).toMatchObject({
+      id: "eq.c1",
+      "companySettings.consoleEnabled": "eq.true",
+      "employee.id": "eq.operator-1",
+      "employee.active": "eq.true",
+      "userToCompany.userId": "eq.operator-1",
+      "userToCompany.role": "eq.employee",
+      "userToCompany.user.active": "eq.true"
+    });
+  });
+
+  it("pins nobody in when no row passes every condition", async () => {
+    rows.splice(0, rows.length);
+    expect(await loadPinEligibility(serviceRole, "operator-1", "c1")).toEqual({
+      data: null,
+      error: null
+    });
+  });
+});
+
+describe("pinEligibilityOf", () => {
+  it("names the operator from their user row", () => {
+    expect(
+      pinEligibilityOf({
+        data: {
+          userToCompany: [{ user: { fullName: null, avatarUrl: "a.png" } }]
+        },
+        error: null
+      })
+    ).toEqual({ name: "", avatarUrl: "a.png" });
+  });
+
+  it("reads a failed read as not eligible", () => {
+    expect(
+      pinEligibilityOf({
+        data: {
+          userToCompany: [{ user: { fullName: "Ada", avatarUrl: null } }]
+        },
+        error: new Error("down")
+      })
+    ).toBeNull();
   });
 });

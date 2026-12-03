@@ -19,6 +19,7 @@ import {
   useTree
 } from "~/components/TreeView";
 import { useRealtime, useUrlParams } from "~/hooks";
+import type { LedgerPath } from "../../accounting.utils";
 import {
   getTrialBalanceRows,
   getTrialBalanceTotals,
@@ -39,7 +40,7 @@ type TrialBalanceListProps = {
   parentCurrency?: string | null;
   search: string;
   /** When provided, clicking an account opens its ledger drill-down */
-  ledgerPath?: (accountId: string) => string;
+  ledgerPath?: LedgerPath;
 };
 
 const cellClass = "w-32 text-right tabular-nums shrink-0 px-2";

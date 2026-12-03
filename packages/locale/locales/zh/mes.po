@@ -874,6 +874,18 @@ msgstr "连接中"
 msgid "Console Mode"
 msgstr "控制台模式"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
+msgid "Console mode is unavailable"
+msgstr "控制台模式不可用"
+
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr "控制台模式不可用：服务器缺少一项设置。"
+
+msgid "Console mode was not changed"
+msgstr ""
+
 msgid "Consumed"
 msgstr "已消耗"
 
@@ -932,6 +944,9 @@ msgstr "国家代码"
 
 msgid "Coverage"
 msgstr "覆盖范围"
+
+msgid "Create"
+msgstr "创建"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -2565,6 +2580,12 @@ msgstr "拣货替代{substitutedFrom}（工单上的物料）"
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "拣货替代{substitutedFrom}（工单上的物料），{substitutedAssemblies}个装配"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "固定或取消固定"
 
@@ -3234,6 +3255,9 @@ msgstr "设置双因素认证"
 msgid "Set when the batch was planned."
 msgstr "在规划生产批次时设置。"
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "换型"
 
@@ -3604,6 +3628,12 @@ msgstr "这些物料仍有原材料需要拣货。现在完成将标记列表为
 msgid "This batch has no work instructions."
 msgstr "此生产批次没有作业指导书。"
 
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "此浏览器将成为共享终端。要退出，需要输入您的控制台 PIN 码。"
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "此信息将对所有用户可见，请谨慎分享。"
 
@@ -3781,6 +3811,12 @@ msgstr "流转卡"
 
 msgid "Try again"
 msgstr "重试"
+
+msgid "Turn on console mode"
+msgstr "开启控制台模式"
+
+msgid "Turn on console mode?"
+msgstr "要开启控制台模式吗？"
 
 msgid "Two-factor authentication"
 msgstr "双因素认证"
@@ -4018,6 +4054,15 @@ msgstr "您没有权限更改此记录，或者该记录不再存在。"
 
 msgid "You don't have the {processName} ability"
 msgstr "您没有{processName}技能"
+
+msgid "You need {pageList}"
+msgstr "您需要 {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "您需要 {pageList}：{levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "您需要访问 {pageList} 的权限"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "您已打卡 {hoursElapsed} 小时。您是否忘记收工？"

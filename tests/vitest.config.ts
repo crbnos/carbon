@@ -30,6 +30,20 @@ const ALONE = [
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"
 ];
+// These sign a user's token with the local stack's JWT secret and call its API;
+// every other file keeps the stubs below, so a route's own client reaches nothing.
+const AS_A_USER = [
+  "integration/mes/console-toggle.test.ts",
+  "integration/platform/console-operator-client.test.ts",
+  "integration/users/role-override-counts.ee.test.ts",
+  "integration/users/attribute-value-as-user.test.ts"
+];
+const localStack = (): Record<string, string | undefined> => {
+  const file = ["../apps/erp/.env.local", "../.env.local"]
+    .map((path) => resolve(import.meta.dirname, path))
+    .find(existsSync);
+  return file ? parseEnv(readFileSync(file, "utf8")) : {};
+};
 // The auth package's clients and the posting gate read the API's URL and key
 // from `@carbon/env`, so the database tests get the local stack's, and its Redis,
 // which CI boots too. Without a stack the stubs below stand.
@@ -46,10 +60,7 @@ const STACK_ENV = [
   "SUPABASE_DB_URL"
 ];
 const localStackEnv = (): Record<string, string> => {
-  const file = ["../apps/erp/.env.local", "../.env.local"]
-    .map((path) => resolve(import.meta.dirname, path))
-    .find(existsSync);
-  const fromFile = file ? parseEnv(readFileSync(file, "utf8")) : {};
+  const fromFile = localStack();
   const stack = Object.fromEntries(
     STACK_ENV.flatMap((name) => {
       const value = process.env[name] || fromFile[name];
@@ -68,6 +79,16 @@ const localStackEnv = (): Record<string, string> => {
   };
 };
 const databaseEnv = localStackEnv();
+const asAUserEnv = (): Record<string, string> => {
+  const fromFile = localStack();
+  const SUPABASE_ANON_KEY =
+    process.env.SUPABASE_ANON_KEY || fromFile.SUPABASE_ANON_KEY;
+  const SUPABASE_JWT_SECRET =
+    process.env.SUPABASE_JWT_SECRET || fromFile.SUPABASE_JWT_SECRET;
+  return SUPABASE_ANON_KEY && SUPABASE_JWT_SECRET
+    ? { SUPABASE_ANON_KEY, SUPABASE_JWT_SECRET }
+    : {};
+};
 // What every project shares: a file's own environment (`helpers/environment.ts`),
 // and loaded modules. Loading the app's modules afresh for each file was nearly
 // all of the suite's time: the tests ran in 24 of its 400 seconds on CI.
@@ -159,8 +180,19 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["integration/**/*.test.ts"],
-          exclude: [...configDefaults.exclude, ...ALONE],
+          exclude: [...configDefaults.exclude, ...ALONE, ...AS_A_USER],
           ...database,
+          maxWorkers: DATABASE_WORKERS,
+          sequence: { groupOrder: 1 }
+        }
+      },
+      {
+        ...app,
+        test: {
+          name: "integration as a user",
+          include: AS_A_USER,
+          ...database,
+          env: { ...database.env, ...asAUserEnv() },
           maxWorkers: DATABASE_WORKERS,
           sequence: { groupOrder: 1 }
         }

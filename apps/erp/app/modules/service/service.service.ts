@@ -10,7 +10,8 @@ import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostServiceJobResult,
-  postServiceJobInput
+  postServiceJobInput,
+  serviceJobEditPermission
 } from "@carbon/api/postings";
 import type {
   CarbonError,
@@ -1968,9 +1969,10 @@ export async function deleteServiceJobAssignment(
 
 // --- Service jobs: postings ---------------------------------------------------
 
-export const postServiceJobPermission = {
-  "service.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof postServiceJobInput>>;
+export const postServiceJobPermission =
+  serviceJobEditPermission satisfies PermissionRule<
+    z.output<typeof postServiceJobInput>
+  >;
 
 /**
  * One 'Service Job' journal of a job's lines, each tagged with the job's

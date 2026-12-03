@@ -947,10 +947,9 @@ export async function finishJobOperation(
         if (unposted.error) throw unposted.error;
         if (unposted.data.length === 0) return;
 
-        const caller = { companyId: args.companyId, userId: args.userId };
         await async.map(
           unposted.data,
-          (event) => postEventTime(caller, event.id),
+          (event) => postEventTime(client, args, event.id),
           { concurrency: 4 }
         );
       },
@@ -3357,7 +3356,8 @@ export async function insertScrapQuantity(
  * Posts the events a press ended (machine cost to WIP), as an operator's own
  * End posts theirs. Batch timers post at batch completion, so they are left.
  * A failure is logged, never thrown: the operation-finish catch-up posts what
- * is still unposted.
+ * is still unposted. `client` is the service role: the postings run as the
+ * system.
  */
 export async function postEndedProductionEvents(
   client: SupabaseClient<Database>,
@@ -3377,21 +3377,23 @@ export async function postEndedProductionEvents(
     });
     return;
   }
-  const caller = { companyId: args.companyId, userId: args.userId };
   for (const event of events.data ?? []) {
-    await postEventTime(caller, event.id);
+    await postEventTime(client, args, event.id);
   }
 }
 
 /**
  * Posts an ended event's time to the GL. An event the posting refused or
  * skipped (`success: false`) stays unposted: it is logged, not thrown, and the
- * operation-finish and job-completion catch-ups post it later.
+ * operation-finish and job-completion catch-ups post it later. The cost is a
+ * side effect of the timer the operator was allowed to run: the system posts it.
  */
 async function postEventTime(
-  caller: { companyId: string; userId: string },
+  serviceRole: SupabaseClient<Database>,
+  { companyId, userId }: { companyId: string; userId: string },
   productionEventId: string
 ) {
+  const caller = { companyId, userId, client: serviceRole };
   const posted = await erpPosting("post-production-event", caller, {
     productionEventId
   });

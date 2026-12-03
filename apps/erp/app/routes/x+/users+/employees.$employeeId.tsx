@@ -9,66 +9,14 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { isAdminType } from "@carbon/database/access";
 import { validator } from "@carbon/form";
-import {
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalHeader,
-  ModalOverlay,
-  ModalTitle,
-  useRouteDialog,
-  VStack
-} from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
-import { Trans } from "@lingui/react/macro";
-import { LuShield } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
-import { UpgradeOverlayUpgradeButton } from "~/components/UpgradeOverlay";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { EmployeePermissionsForm } from "~/modules/users/ui";
 import { employeeValidator } from "~/modules/users/users.models";
 import { getEmployee, getEmployeeTypes } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
-
-// The per-user permissions editor is a modal over the accounts list; when the
-// company isn't entitled we show the upgrade prompt IN that modal (not a
-// full-page overlay), so closing it returns to the accounts list — which stays
-// fully usable (inviting people is a Community feature).
-function PermissionsUpgradeModal() {
-  const dialog = useRouteDialog();
-  return (
-    <Modal
-      open={dialog.open}
-      onOpenChange={(open) => {
-        if (!open) dialog.close();
-      }}
-    >
-      <ModalOverlay />
-      <ModalContent>
-        <ModalHeader>
-          <ModalTitle>
-            <Trans>User Permissions</Trans>
-          </ModalTitle>
-        </ModalHeader>
-        <ModalBody>
-          <VStack spacing={4} className="items-center text-center py-6">
-            <div className="flex items-center justify-center rounded-full bg-muted size-12">
-              <LuShield className="size-6 text-muted-foreground" />
-            </div>
-            <p className="text-sm text-muted-foreground max-w-sm">
-              <Trans>
-                Grant each user fine-grained, per-module permissions instead of
-                giving everyone full access.
-              </Trans>
-            </p>
-            <UpgradeOverlayUpgradeButton />
-          </VStack>
-        </ModalBody>
-      </ModalContent>
-    </Modal>
-  );
-}
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { companyId, api } = await authorize(request, {
@@ -111,12 +59,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     employee: employee.data,
+    // What the editor shows; a save over a newer change is refused.
+    version: grants.data.accessVersion,
     employeeTypes: (employeeTypes.data ?? []).map((type) => ({
       id: type.id,
       name: type.name,
       admin: isAdminType(type, companyId)
     })),
-    grants: grants.data,
+    grants: grants.data.grants,
     roleGrants: roleGrants.data,
     effectiveAccess: effectiveAccess.data ?? []
   };
@@ -126,8 +76,12 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(employeeValidator).request(args);
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
+  const { id, employeeType, grants, version } = input.data;
   const result = await api.users.updateEmployeePermissions({
-    ...input.data
+    id,
+    employeeType,
+    grants,
+    expectedVersion: version
   });
   return respond(args.request, result).redirect(path.to.employeeAccounts, {
     message: "Permissions updated"
@@ -135,17 +89,20 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function UsersEmployeeRoute() {
-  const { employee, employeeTypes, grants, roleGrants, effectiveAccess } =
-    useLoaderData<typeof loader>();
+  const {
+    employee,
+    employeeTypes,
+    grants,
+    version,
+    roleGrants,
+    effectiveAccess
+  } = useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "PERMISSIONS" });
-
-  if (isGated) {
-    return <PermissionsUpgradeModal />;
-  }
 
   const initialValues = {
     id: employee?.id || "",
     employeeType: employee?.employeeTypeId ?? "",
+    version,
     grants
   };
 
@@ -161,6 +118,8 @@ export default function UsersEmployeeRoute() {
       roleGrants={roleGrants}
       effectiveAccess={effectiveAccess}
       initialValues={initialValues}
+      // Without the plan, own settings can still be removed; the server allows only that.
+      removeOnly={isGated}
     />
   );
 }

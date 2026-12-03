@@ -26,7 +26,8 @@ import type { Chart } from "~/modules/accounting/types";
 import {
   exportTrialBalance,
   ReportFilters,
-  TrialBalanceList
+  TrialBalanceList,
+  useLedgerPath
 } from "~/modules/accounting/ui/Reports";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
@@ -247,6 +248,7 @@ export default function TrialBalanceRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const ledgerPath = useLedgerPath(path.to.trialBalanceLedger);
   const [search, setSearch] = useState("");
 
   return (
@@ -278,7 +280,7 @@ export default function TrialBalanceRoute() {
         showTranslated={showTranslated}
         parentCurrency={parentCurrency}
         search={search}
-        ledgerPath={path.to.trialBalanceLedger}
+        ledgerPath={ledgerPath}
       />
       <RecordOutlet />
     </VStack>

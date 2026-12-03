@@ -14,6 +14,7 @@ import { data } from "react-router";
 // route). Operators can view models, so any authenticated employee may
 // generate the preview.
 export async function action({ request }: ActionFunctionArgs) {
+  // `{}`, as the ERP's `optimizeModel` is "employee": the system write only re-queues a model the caller's RLS read found.
   const { client, companyId, userId } = await authorize(request, {});
 
   const formData = await request.formData();
