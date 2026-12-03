@@ -638,9 +638,12 @@ const PartProperties = ({
         />
       </ValidatedForm>
 
-      {!embedded && (
+      {/* Undefined for a sub-part in the BoM explorer: the part route's
+          loader read the top-level part's flag, not this one. */}
+      {!embedded && routeDataFromRoute?.looseKit !== undefined && (
         <ValidatedForm
-          defaultValues={{ looseKit: routeDataFromRoute?.looseKit ?? false }}
+          key={itemId}
+          defaultValues={{ looseKit: routeDataFromRoute.looseKit }}
           validator={z.object({ looseKit: zfd.checkbox() })}
           className="w-full"
           isReadOnly={isReadOnly}

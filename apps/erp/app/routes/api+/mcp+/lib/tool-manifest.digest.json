@@ -456,7 +456,7 @@
     {"name":"items_createModelUploadUrl","classification":"WRITE","schema":"098974972159","response":"7247aad51d53","permission":"parts:create+update+view one of parts.parts|parts.materials|parts.tools|parts.consumables|parts.services","paginates":false},
     {"name":"items_createPart","classification":"WRITE","schema":"2b9a29b3c35a","response":"3797626bd17e","permission":"parts.parts:create+view","paginates":false},
     {"name":"items_createPickMethod","classification":"WRITE","schema":"3b371eaa2248","response":"bcde375ebd4c","permission":"parts:create+view one of parts.parts|parts.materials|parts.tools|parts.consumables|parts.services by item.type","paginates":false},
-    {"name":"items_createRevision","classification":"WRITE","schema":"df5e1b9c1e51","response":"3797626bd17e","permission":"parts:create+view one of parts.parts|parts.materials|parts.tools|parts.consumables|parts.services","paginates":false},
+    {"name":"items_createRevision","classification":"WRITE","schema":"fc1cbfde53a2","response":"3797626bd17e","permission":"parts:create+view one of parts.parts|parts.materials|parts.tools|parts.consumables|parts.services","paginates":false},
     {"name":"items_createService","classification":"WRITE","schema":"c70aff4f4d17","response":"1da4a6d5d5ed","permission":"parts.services:create+view","paginates":false},
     {"name":"items_createSupplierPart","classification":"WRITE","schema":"1f36e6635cf5","response":"3797626bd17e","permission":"parts:create+view one of parts.parts|parts.materials|parts.tools|parts.consumables|parts.services by item.type","paginates":false},
     {"name":"items_createTool","classification":"WRITE","schema":"2f98368c0d88","response":"3797626bd17e","permission":"parts.tools:create+view","paginates":false},

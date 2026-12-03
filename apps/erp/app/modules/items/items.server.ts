@@ -676,7 +676,7 @@ export const createPart = defineServiceFn({
  * `id` is the item id or the part number. A full replace: an optional field
  * left out is cleared (`upsertPart`), including the default storage unit and
  * shelf life. It never changes whether the part is active: `setItemActive`
- * does.
+ * does. `looseKit` left out stays as stored.
  *
  * @mcp
  */
@@ -1957,7 +1957,8 @@ export const createRevision = defineServiceFn({
       mpn: z.string().nullable(),
       replenishmentSystem: z.enum(["Buy", "Make", "Buy and Make"]),
       sourcingType: z.enum(["Specified", "Drop Ship", "Ship from Inventory"]),
-      thumbnailPath: z.string().nullable()
+      thumbnailPath: z.string().nullable(),
+      looseKit: z.boolean().optional()
     }),
     revision: z.string(),
     active: z.boolean().optional()

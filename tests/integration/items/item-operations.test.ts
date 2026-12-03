@@ -253,6 +253,43 @@ describe("a part, tool or consumable", () => {
   }
 });
 
+test("a part's details save without looseKit leaves it a loose kit; setItemFields switches it", async ({
+  as,
+  company
+}) => {
+  const ctx = as.employee({ parts: "all" });
+  const created = await items.createPart(ctx, {
+    ...details,
+    id: "tote-1",
+    revision: "0",
+    looseKit: true
+  });
+  const id = created.data!.id;
+  const looseKit = async () =>
+    (
+      await company.db
+        .selectFrom("item")
+        .select("looseKit")
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow()
+    ).looseKit;
+  expect(await looseKit()).toBe(true);
+
+  const saved = await items.updatePart(ctx, {
+    ...details,
+    id,
+    revision: "0",
+    name: "Engine tote"
+  });
+  expect(saved.error).toBeNull();
+  expect(await looseKit()).toBe(true);
+
+  expect(
+    (await items.setItemFields(ctx, { ids: [id], looseKit: false })).error
+  ).toBeNull();
+  expect(await looseKit()).toBe(false);
+});
+
 describe("a material whose ID is generated", () => {
   async function plate(company: Company, ctx: Ctx) {
     const id = (key: string) => `${company.prefix}-${key}`;

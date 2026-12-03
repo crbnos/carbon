@@ -338,11 +338,13 @@ const PartForm = ({
                   termId="item-tracking-type"
                   options={itemTrackingTypeOptions}
                 />
-                <Boolean
-                  name="looseKit"
-                  label={t`Loose Kit`}
-                  description={t`A container of loose parts, scrapped one by one`}
-                />
+                {!isEditing && (
+                  <Boolean
+                    name="looseKit"
+                    label={t`Loose Kit`}
+                    description={t`A container of loose parts, scrapped one by one`}
+                  />
+                )}
                 <DefaultMethodType
                   name="defaultMethodType"
                   label={t`Default Method Type`}
