@@ -1,16 +1,25 @@
 name: Trivy
 
-# Scans the checkout, not built images: known vulnerabilities in the lockfiles
-# (pnpm-lock.yaml, Cargo.lock), secrets committed by mistake, and Dockerfile
-# and compose misconfigurations.
+# Two scans, both reported to the repository's Security tab (Code scanning).
 #
-# Every finding goes to the repository's Security tab (Code scanning). Two
-# things fail the run: a CRITICAL vulnerability that has a fixed version, and a
-# HIGH or CRITICAL secret. Lower findings are reported, not blocking.
-#
-# It runs on every pull request, since any file can hold a secret, and every
-# night on main, since a new advisory needs no commit to apply.
+# The checkout: known vulnerabilities in the lockfiles (pnpm-lock.yaml,
+# Cargo.lock), secrets committed by mistake, and Dockerfile and compose
+# misconfigurations. On every pull request, since any file can hold a secret,
+# and every night on main, since a new advisory needs no commit to apply.
 #   gh workflow run trivy.yml --ref <branch>
+#
+# The published images: the system packages of each base image and everything
+# installed in it. After each Build images run on main, by the digests that run
+# recorded. It is a run of its own, so a finding never fails the build its
+# release is made from.
+#
+# Two things fail a run: a CRITICAL vulnerability that has a fixed version, and
+# a HIGH or CRITICAL secret. Lower findings are reported, not blocking.
+#
+# Dependabot opens the pull request that fixes a vulnerable dependency
+# (.github/dependabot.yml). Trivy does not fix anything: it stops a new one
+# coming in, and covers what Dependabot does not read (secrets, Dockerfiles,
+# what is inside an image).
 #
 # Accept a finding in .trivyignore at the repository root, with its id and the
 # reason on the line above it.
@@ -22,17 +31,26 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 5 * * *"
+  # Build images runs for a push to any branch and skips its jobs off a release
+  # branch; main is the one whose images are scanned.
+  workflow_run:
+    workflows: ["Build images"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # By event too: the image scan runs with main as its ref, and must not cancel
+  # a scan of main's checkout.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   scan:
     name: Trivy
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -85,5 +103,85 @@ jobs:
           scan-ref: .
           scanners: secret
           severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-setup-trivy: true
+
+  # The images the build published, from its carbon-images artifact:
+  # {"carbon/erp": "sha256:…", …}.
+  published:
+    name: Published images
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    permissions:
+      # To read another run's artifact.
+      actions: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      # A run whose jobs were all skipped, or whose build failed, has none.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: carbon-images
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      # Names and digests are checked before they become an image reference.
+      - id: list
+        env:
+          REGISTRY: ${{ vars.IMAGE_REGISTRY }}
+        run: |
+          images='[]'
+          if [ -f images.json ] && [ -n "$REGISTRY" ]; then
+            images=$(jq -c --arg registry "$REGISTRY" '
+              to_entries
+              | map(select((.key | test("^[a-z0-9][a-z0-9/._-]*$")) and (.value | test("^sha256:[a-f0-9]{64}$"))))
+              | map({name: .key, ref: "\($registry)/\(.key)@\(.value)"})' images.json)
+          fi
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  # Pulled without a login: Carbon's registry is public. A private registry
+  # needs a read-only login step here, never the credentials that push.
+  images:
+    name: ${{ matrix.image.name }}
+    needs: published
+    if: needs.published.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.published.outputs.images) }}
+    steps:
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ matrix.image.ref }}
+          scanners: vuln
+          format: sarif
+          output: trivy.sarif
+
+      # This run's own commit is main's newest; the findings belong to the
+      # commit the image was built from.
+      - name: Upload to Code scanning
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-image-${{ matrix.image.name }}
+          sha: ${{ github.event.workflow_run.head_sha }}
+          ref: refs/heads/${{ github.event.workflow_run.head_branch }}
+
+      - name: Critical vulnerabilities with a fix
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ matrix.image.ref }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
           exit-code: "1"
           skip-setup-trivy: true
