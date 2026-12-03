@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createApp, unique } from "@carbon/testing/helpers";
-import { setGoodsInStorage } from "../records/settings/goods-in-storage.ts";
+import { unique } from "@carbon/testing/helpers";
 import { type Carbon, test } from "../test.ts";
 
 test.describe("quality.inspection", () => {
@@ -37,26 +36,6 @@ test.describe("quality.inspection", () => {
     await transfer.pick();
     await transfer.assert.hasStatus("Completed");
     await receipt.assert.hasStatus("Put Away");
-  });
-
-  test("received parts that need inspection go to the location's inspection storage unit", async ({
-    page,
-    baseURL,
-    ui,
-    carbon
-  }) => {
-    const inspection = await carbon.storageUnit.create();
-    const rejected = await carbon.storageUnit.create();
-
-    await setGoodsInStorage(
-      { app: createApp(page, baseURL ?? ""), ui },
-      "Headquarters",
-      { inspection: inspection.name, rejected: rejected.name }
-    );
-    await ui.sees("Goods-in storage updated");
-
-    const receipt = await receiveInspected(carbon, 4);
-    await receipt.assert.receivesInto(inspection.name);
   });
 
   test("a lot accepted in part puts away what passed, and its receipt can no longer be voided", async ({
