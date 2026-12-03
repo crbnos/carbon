@@ -26,7 +26,7 @@ import { path } from "~/utils/path";
 import {
   hasUnsavedJournalEntryChanges,
   journalEntryFormId
-} from "./JournalEntryForm";
+} from "./journalEntryDraft";
 import JournalEntryReverseForm from "./JournalEntryReverseForm";
 
 /**

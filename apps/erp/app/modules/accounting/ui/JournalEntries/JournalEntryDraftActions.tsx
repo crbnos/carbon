@@ -6,7 +6,10 @@ import { Button } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuCheckCheck, LuSave } from "react-icons/lu";
 import { useNavigation } from "react-router";
-import { journalEntryFormId, useJournalEntryCanPost } from "./JournalEntryForm";
+import {
+  journalEntryFormId,
+  useJournalEntryCanPost
+} from "./journalEntryDraft";
 
 /** Save Draft and Post: both submit the lines form below by its id. The
  *  header renders these only for a Draft and a user with Edit. */
