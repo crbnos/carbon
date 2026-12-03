@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("invoicing.purchase-invoice", { session: "user" }, () => {
+test.describe("invoicing.purchase-invoice", () => {
   test("an invoice with no order receives its part when it is posted", async ({
     carbon
   }) => {

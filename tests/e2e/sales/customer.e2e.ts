@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("sales.customer", { session: "user" }, () => {
+test.describe("sales.customer", () => {
   test("a new customer, its location and its contact are saved as entered", async ({
     carbon
   }) => {

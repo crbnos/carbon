@@ -15,7 +15,7 @@ export const operationBatch = defineRecord({
       jobs: { readableId: string }[];
     }
   ) {
-    await app.open("/x/production/batches/new");
+    await app.goto("/x/production/batches/new");
     await ui.choose("Batchable process", input.process);
     for (const job of input.jobs) {
       await ui.type("Search jobs or items", job.readableId);
@@ -32,13 +32,13 @@ export const operationBatch = defineRecord({
     return {
       /** Puts it on the shop floor. */
       async release() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Release");
         await ui.press("Release Batch", { saves: true });
       },
       assert: {
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }

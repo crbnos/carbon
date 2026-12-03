@@ -2,9 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { readFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
-import type { TestFilter } from "e2e";
 import picomatch from "picomatch";
 
 /**
@@ -131,51 +129,31 @@ export function changeAreas(
 }
 
 /**
- * Runs the tests whose modules a change reaches, by the files it changed
- * (`--changed-since`). A route reaches the modules it imports. A change to
- * anything else that is not one module's, such as a package, a component or a
- * migration, runs every test: a filter that guesses wrong passes a broken flow.
+ * The test files a change reaches, by the files it changed (`--changed-since`);
+ * every path is from the repository root. A route reaches the modules it
+ * imports. A change to anything else that is not one module's, such as a
+ * package, a component or a migration, runs every test (no `files`): a filter
+ * that guesses wrong passes a broken flow.
  */
-export function areasFilter(
+export function reachedTests(
   layout: Layout,
-  read: (path: string) => string = (path) => readFileSync(path, "utf8")
-) {
-  return {
-    name: "areas",
-    filter(tests, { changes, projectRoot }) {
-      const fromRepository = (path: string) => read(join(changes.root, path));
-      const reached = changeAreas(layout, changes.files, fromRepository);
-      if ("unmapped" in reached) {
-        return {
-          exclude: {},
-          note: `${reached.unmapped} is in no one module, so every test runs`
-        };
-      }
-      const fromRoot = relative(changes.root, projectRoot);
-      const exclude: Record<string, string> = {};
-      const relevance: Record<string, number> = {};
-      const areasByFile = new Map<string, Set<string>>();
-      for (const test of tests) {
-        const file = join(fromRoot, test.file);
-        if (file.endsWith(".setup.e2e.ts")) continue;
-        if (reached.testFiles.has(file)) {
-          relevance[test.id] = 1;
-          continue;
-        }
-        let areas = areasByFile.get(file);
-        if (!areas) {
-          areas = testAreas(layout, file, fromRepository);
-          areasByFile.set(file, areas);
-        }
-        if ([...areas].some((area) => reached.modules.has(area))) {
-          relevance[test.id] = 1;
-        } else {
-          exclude[test.id] =
-            `the change reaches none of its modules (${[...areas].join(", ")})`;
-        }
-      }
-      const modules = [...reached.modules].join(", ") || "none";
-      return { exclude, relevance, note: `modules changed: ${modules}` };
-    }
-  } satisfies TestFilter;
+  changed: readonly string[],
+  testFiles: readonly string[],
+  read: (path: string) => string
+): { files?: string[]; note: string } {
+  const reached = changeAreas(layout, changed, read);
+  if ("unmapped" in reached) {
+    return {
+      note: `${reached.unmapped} is in no one module, so every test runs`
+    };
+  }
+  const files = testFiles.filter(
+    (file) =>
+      reached.testFiles.has(file) ||
+      [...testAreas(layout, file, read)].some((area) =>
+        reached.modules.has(area)
+      )
+  );
+  const modules = [...reached.modules].join(", ") || "none";
+  return { files, note: `modules changed: ${modules}` };
 }

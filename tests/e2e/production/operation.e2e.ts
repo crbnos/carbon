@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("production.operation", { session: "user" }, () => {
+test.describe("production.operation", () => {
   test("a job released in the ERP is made in the MES", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });

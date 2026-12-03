@@ -14,15 +14,17 @@ name: "E2E: browser"
 # write: one reacts and says it started, the other posts the summary the tests
 # wrote (data, never run).
 #
-# No test job builds the apps. Each tests images of its commit, `carbon/erp`
-# and `carbon/mes`, built as a deployment's are (the root Dockerfile). Every
-# commit on main has them from `Build images`, in vars.IMAGE_REGISTRY. A pull
-# request's commit does not, and only a release branch may write there, so
-# the `images` job builds them once into this repository's packages
-# (ghcr.io), or takes main's when the apps' files are the same.
+# No test job builds the apps. The `build` job builds them once (`apps/erp/build`
+# and `apps/mes/build`, as `crbn test --e2e` does on a laptop) and shares the
+# output through the Actions cache, keyed by the files the build reads. A
+# commit whose apps' files some earlier run built takes that build: a push to
+# main builds main's, which every pull request can read, so a change that
+# leaves the apps alone builds nothing.
 #
 # Nothing is tested unless someone asks: a `/e2e` comment on a pull request,
-# or Run workflow (Actions) for a commit of main.
+# or Run workflow (Actions) for a commit of main. Run workflow with `images`
+# tests the images Build images published for a commit of main instead
+# (`crbn test --erp-image …`).
 #
 # A pull request that changes this workflow or the suite's settings runs it
 # too, to prove it.
@@ -32,7 +34,24 @@ on:
     paths:
       - ".github/workflows/browser-tests.yml"
       # The suite's settings (workers, timeouts) are this workflow's too.
-      - "tests/e2e/e2e.config.ts"
+      - "tests/e2e/playwright.config.ts"
+  # Builds main's apps into the cache, and tests nothing. The paths are the
+  # build's inputs (`key` in the build job).
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "turbo.json"
+      - "lingui.config.js"
+      - ".nvmrc"
+      - "apps/erp/**"
+      - "apps/mes/**"
+      - "packages/**"
+      - "patches/**"
+      - "scripts/**"
+      - "docs/content/**"
   workflow_dispatch:
     inputs:
       pr:
@@ -48,15 +67,21 @@ on:
         required: false
         default: ""
       sha:
-        description: "The commit to test (its images must be built); empty is the branch's newest"
+        description: "The commit to test; empty is the branch's newest"
         required: false
         default: ""
+      images:
+        description: "Test the images Build images published for the commit (a commit of main), not its build"
+        type: boolean
+        required: false
+        default: false
 
 permissions: {}
 
-# One run per pull request: a new one cancels the one in progress.
+# One run per pull request: a new one cancels the one in progress. A push to
+# main cancels the build of the push before it, never a test run.
 concurrency:
-  group: browser-tests-${{ inputs.pr || github.event.pull_request.number || github.ref }}
+  group: browser-tests-${{ inputs.pr || github.event.pull_request.number || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: true
 
 jobs:
@@ -75,8 +100,6 @@ jobs:
       since: ${{ steps.target.outputs.since }}
       comment: ${{ steps.say.outputs.comment }}
       marked: ${{ steps.say.outputs.marked }}
-      erp: ${{ steps.images.outputs.erp }}
-      mes: ${{ steps.images.outputs.mes }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -86,8 +109,6 @@ jobs:
       INPUT_COMMENT: ${{ inputs.comment }}
       INPUT_FOLDERS: ${{ inputs.folders }}
       INPUT_SHA: ${{ inputs.sha }}
-      # Where Build images puts each commit's images.
-      IMAGES: ${{ vars.IMAGE_REGISTRY }}/carbon
     steps:
       - name: Choose the commit and the folders
         id: target
@@ -113,6 +134,10 @@ jobs:
               fi
               ;;
           esac
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::\"$sha\" is not a full commit" >&2
+            exit 1
+          fi
           folders=$(echo "$folders" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
           # Folders, or every test, take no change: what is named runs.
           if [ "$folders" = "all" ]; then folders=""; since=""; fi
@@ -128,22 +153,6 @@ jobs:
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
           echo "since=$since" >> "$GITHUB_OUTPUT"
 
-      # Main's commits have their images; any other's are made by `images`.
-      - name: Find the commit's images
-        id: images
-        env:
-          SHA: ${{ steps.target.outputs.sha }}
-        run: |
-          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::\"$SHA\" is not a full commit" >&2
-            exit 1
-          fi
-          for app in erp mes; do
-            docker buildx imagetools inspect "$IMAGES/$app:$SHA" > /dev/null 2>&1 || exit 0
-          done
-          echo "erp=$IMAGES/erp:$SHA" >> "$GITHUB_OUTPUT"
-          echo "mes=$IMAGES/mes:$SHA" >> "$GITHUB_OUTPUT"
-
       # The run's state is one comment on the pull request, which the report
       # edits at the end: the one a /e2e comment was answered with, or, for a
       # run a push started, the pull request's one comment for those runs. A
@@ -151,6 +160,7 @@ jobs:
       # "running".
       - name: Say the run started
         id: say
+        if: github.event_name != 'push'
         env:
           SHA: ${{ steps.target.outputs.sha }}
           PR: ${{ steps.target.outputs.pr }}
@@ -186,167 +196,101 @@ jobs:
           echo "comment=$id" >> "$GITHUB_OUTPUT"
           echo "marked=$([ -z "$INPUT_COMMENT" ] && echo 1 || true)" >> "$GITHUB_OUTPUT"
 
-  # An app's image for a commit that has none: main's, when the app's files
-  # are what main built (the `:src-` tag of build-images.sh); else built here,
-  # once for every shard, into this repository's packages.
+  # The apps' build, once for every shard: from the cache when some run built
+  # these files, else built here and saved. It runs the commit's code, so it
+  # has a read-only token.
   #
-  # The token here can write packages, so the script that decides and tags is
-  # main's, never the pull request's. The pull request's code runs only inside
-  # the build, which has no token.
-  images:
-    name: carbon/${{ matrix.app }}
+  # A run on main can be testing a fork's commit (a fork has no branch here),
+  # and what main saves every pull request restores: only a push to main saves
+  # there. Any other run that builds hands its build to its shards as an
+  # artifact, which is the run's own, and saves it for its branch's later runs.
+  build:
+    name: Build the apps
     needs: start
-    if: needs.start.outputs.erp == ''
+    if: ${{ !inputs.images }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      packages: write
-      # To see whether Build images is building this commit.
-      actions: read
-    strategy:
-      matrix:
-        app: [erp, mes]
     outputs:
-      erp: ${{ steps.image.outputs.erp }}
-      mes: ${{ steps.image.outputs.mes }}
-    env:
-      SHA: ${{ needs.start.outputs.sha }}
-      PUBLISHED: ${{ vars.IMAGE_REGISTRY }}
+      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.start.outputs.sha }}
           persist-credentials: false
-          fetch-depth: 2
-      - uses: actions/checkout@v7
+      # What the build reads: turbo's inputs for it, less what it leaves out
+      # (guides, tests). The push trigger's paths are these.
+      - name: Key the build by its files
+        id: key
+        run: echo "key=e2e-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
+      - name: Look for the build in the cache
+        id: cached
+        uses: actions/cache/restore@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-          path: .trusted
-          sparse-checkout: .github/scripts
-      # A registry's name is lower case; an owner's need not be.
-      - id: registry
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
-      - uses: docker/login-action@v4
+          path: ${{ runner.temp }}/e2e-apps.tar.zst
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - if: steps.cached.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@v6
+      - if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v4
-        with:
-          cleanup: false
-      - id: plan
-        run: .trusted/.github/scripts/build-images.sh ${{ matrix.app }}
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Build the apps
+        if: steps.cached.outputs.cache-hit != 'true'
         env:
-          REGISTRY: ${{ steps.registry.outputs.name }}
-      # Main built these files already: its image is the one to test. While
-      # Build images is still building this commit (a run started right after
-      # a merge), its image is waited for, and not built a second time here.
-      - id: published
-        env:
-          SRC: ${{ steps.plan.outputs.src }}
-          GH_TOKEN: ${{ github.token }}
+          # What the image build gives it (build-images.sh).
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
-          image="$PUBLISHED/carbon/${{ matrix.app }}:$SRC"
-          published() { [ -n "$PUBLISHED" ] && docker buildx imagetools inspect "$image" > /dev/null 2>&1; }
-          building() {
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-images.yml/runs?head_sha=$SHA&per_page=10" \
-              --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2> /dev/null | grep -qx '[1-9][0-9]*'
-          }
-          # At most 15 minutes: Build images takes about 5 for an app.
-          for try in $(seq 1 60); do
-            published && break
-            building || break
-            [ "$try" = 1 ] && echo "Build images is building $SHA: waiting for $image"
-            sleep 15
-          done
-          if published; then echo "image=$image" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.published.outputs.image == '' && steps.plan.outputs.action == 'retag'
-        run: docker buildx imagetools create --tag "$IMAGE:$SHA" --tag "$IMAGE:$SRC" "$IMAGE:$FROM"
-        env:
-          IMAGE: ${{ steps.plan.outputs.image }}
-          FROM: ${{ steps.plan.outputs.from }}
-          SRC: ${{ steps.plan.outputs.src }}
-      - if: steps.published.outputs.image == '' && steps.plan.outputs.action == 'build'
-        uses: docker/build-push-action@v7
+          pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
+          tar -cf - apps/erp/build apps/mes/build | zstd -T0 -3 -q -o "$RUNNER_TEMP/e2e-apps.tar.zst"
+          ls -l "$RUNNER_TEMP/e2e-apps.tar.zst"
+      - if: >-
+          ${{ steps.cached.outputs.cache-hit != 'true'
+          && (github.event_name == 'push' || github.ref_name != github.event.repository.default_branch) }}
+        uses: actions/cache/save@v4
         with:
-          context: .
-          file: ${{ steps.plan.outputs.file }}
-          target: ${{ steps.plan.outputs.target }}
-          build-args: ${{ steps.plan.outputs.args }}
-          # source links the package to this repository, which lets the
-          # workflow token push to it and read it.
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ needs.start.outputs.sha }}
-          push: true
-          tags: |
-            ${{ steps.plan.outputs.image }}:${{ needs.start.outputs.sha }}
-            ${{ steps.plan.outputs.image }}:${{ steps.plan.outputs.src }}
-          platforms: linux/amd64
-          provenance: false
-          # The layers of the last build of this app's test image, kept beside
-          # it: a change that leaves the lockfile alone does not install the
-          # dependencies again. These images are tested, never deployed.
-          cache-from: type=registry,ref=${{ steps.plan.outputs.image }}:buildcache
-          cache-to: type=registry,ref=${{ steps.plan.outputs.image }}:buildcache,mode=max
-      - id: image
-        env:
-          PUBLISHED_IMAGE: ${{ steps.published.outputs.image }}
-          BUILT_IMAGE: ${{ steps.plan.outputs.image }}:${{ needs.start.outputs.sha }}
-        run: echo "${{ matrix.app }}=${PUBLISHED_IMAGE:-$BUILT_IMAGE}" >> "$GITHUB_OUTPUT"
+          path: ${{ runner.temp }}/e2e-apps.tar.zst
+          key: ${{ steps.key.outputs.key }}
+      - if: steps.cached.outputs.cache-hit != 'true' && github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-apps
+          path: ${{ runner.temp }}/e2e-apps.tar.zst
+          compression-level: 0
+          retention-days: 1
 
   test:
     name: Browser tests
-    needs: [start, images]
-    # `images` is skipped for a commit that has its images.
-    if: ${{ !cancelled() && needs.start.result == 'success' && needs.images.result != 'failure' }}
+    needs: [start, build]
+    # `build` is skipped for a run of published images.
+    if: >-
+      ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success'
+      && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
-      packages: read
     # Four machines, each with its own stack and a quarter of the tests
-    # (`e2e run --shard`): the tests take ten minutes on one, the setup under
+    # (`playwright test --shard`): the tests take ten minutes on one, the setup under
     # two.
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      # The apps under test.
-      CARBON_TEST_ERP_IMAGE: ${{ needs.start.outputs.erp || needs.images.outputs.erp }}
-      CARBON_TEST_MES_IMAGE: ${{ needs.start.outputs.mes || needs.images.outputs.mes }}
+      # Published images of the commit, when asked for; else its build.
+      CARBON_TEST_ERP_IMAGE: ${{ inputs.images && format('{0}/carbon/erp:{1}', vars.IMAGE_REGISTRY, needs.start.outputs.sha) || '' }}
+      CARBON_TEST_MES_IMAGE: ${{ inputs.images && format('{0}/carbon/mes:{1}', vars.IMAGE_REGISTRY, needs.start.outputs.sha) || '' }}
       FOLDERS: ${{ needs.start.outputs.folders }}
       # The tests this change reaches, by the files it changed since the
       # base's branch; empty runs every test.
       CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0}', needs.start.outputs.since) || '' }}
     steps:
-      # Before any of the pull request's code is here: the images, with a
-      # login this job then gives up. A package of this repository is private
-      # until someone makes it public.
-      - name: Pull the apps' images
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # ghcr.io can drop a connection (EOF) at the login, the manifest or a
-        # layer, for one machine while the next pulls the same image: three
-        # tries each, and a pull keeps the layers it has.
-        run: |
-          retry() {
-            for try in 1 2 3; do
-              "$@" && return 0
-              echo "::warning::try $try of 3 failed: $*"
-              sleep $((try * 10))
-            done
-            return 1
-          }
-          login() { echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin; }
-          retry login
-          retry docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
-          retry docker pull --quiet "$CARBON_TEST_MES_IMAGE"
-          docker logout ghcr.io
-
       # The pull request's code: the token is not left in .git/config for it.
       - uses: actions/checkout@v7
         with:
@@ -393,10 +337,37 @@ jobs:
         run: |
           version=$(grep -o -m1 -E 'playwright-core@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml | cut -d@ -f2)
           docker pull --quiet "mcr.microsoft.com/playwright:v$version-noble"
-      # Only what a test machine loads: crbn and the browser tests' own
-      # package (tests/e2e/package.json), 916 packages of the workspace's
-      # 2,495. The apps come as images, and the tests take only types from
-      # them.
+      # The apps' build, from the cache, or from the build job's artifact when
+      # that job could not save it there.
+      - name: Restore the apps' build
+        id: apps
+        if: ${{ !inputs.images }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/e2e-apps.tar.zst
+          key: ${{ needs.build.outputs.key }}
+      - if: ${{ !inputs.images && steps.apps.outputs.cache-hit != 'true' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-apps
+          path: ${{ runner.temp }}
+      - if: ${{ !inputs.images }}
+        run: zstd -dc "$RUNNER_TEMP/e2e-apps.tar.zst" | tar -xf -
+      # A registry's image is pulled here, with no time limit: the run waits
+      # two minutes for the apps to answer.
+      - name: Pull the published images
+        if: ${{ inputs.images }}
+        run: |
+          docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
+          docker pull --quiet "$CARBON_TEST_MES_IMAGE"
+
+      # Only what a test machine loads. First what the built apps load at run
+      # time, their production dependencies (@carbon/serve, and the AI SDK the
+      # ERP's bundle leaves external), then crbn and the browser tests' own
+      # package (tests/e2e/package.json). In this order: a production install
+      # after the other removes the tests' development dependencies.
+      - if: ${{ !inputs.images }}
+        run: pnpm install --frozen-lockfile --prod --ignore-scripts --filter-prod "erp..." --filter-prod "mes..."
       - run: pnpm install --frozen-lockfile --filter "@carbon/dev..." --filter "@carbon/e2e-tests..."
 
       - name: Wait for the database snapshot
@@ -406,11 +377,11 @@ jobs:
         run: zstd -dc "$RUNNER_TEMP/crbn-test-db.tar.zst" | docker load -q
 
       # crbn test brings its own stack (Postgres from a snapshot of the migrated
-      # database, and the services the apps use), serves the images pulled
-      # above against it, and runs the tests in Playwright's runner image, so
-      # nothing installs a browser. The setup onboards a new company. No retry:
-      # a test that fails once has failed. A shard of a small selection can
-      # have no test.
+      # database, and the services the apps use), serves the build restored
+      # above (`--built`: it does not build again), or the images, against it,
+      # and runs the tests in Playwright's runner image, so nothing installs a
+      # browser. The setup onboards a new company. No retry: a test that fails
+      # once has failed. A shard of a small selection can have no test.
       - name: Run the tests
         id: run
         env:
@@ -418,8 +389,7 @@ jobs:
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
         run: >-
           packages/dev/bin/crbn test --e2e
-          --erp-image "$CARBON_TEST_ERP_IMAGE"
-          --mes-image "$CARBON_TEST_MES_IMAGE"
+          ${{ inputs.images && '--erp-image "$CARBON_TEST_ERP_IMAGE" --mes-image "$CARBON_TEST_MES_IMAGE"' || '--built' }}
           -- $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
       # One shard saves the snapshot it built. Never a run on main: that one
@@ -448,7 +418,6 @@ jobs:
         with:
           name: browser-tests-${{ matrix.shard }}
           path: |
-            tests/e2e/.e2e/summary.md
             tests/e2e/.e2e/report.json
             tests/e2e/.e2e/results
             tests/e2e/.e2e/app.log
@@ -460,8 +429,8 @@ jobs:
   result:
     name: Result
     needs: [start, test]
-    # A run whose start failed has no result.
-    if: ${{ !cancelled() && needs.start.result == 'success' }}
+    # A run whose start failed has no result; a push tests nothing.
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -490,7 +459,6 @@ jobs:
           mkdir report
           node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
           node packages/testing/src/merge-results.ts --summary shards/*/report.json > report/comment.md
-          cat shards/*/summary.md > report/summary.md
       - uses: actions/upload-artifact@v4
         with:
           name: browser-tests
@@ -500,7 +468,7 @@ jobs:
   report:
     name: Report
     needs: [start, test, result]
-    if: ${{ !cancelled() && needs.start.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

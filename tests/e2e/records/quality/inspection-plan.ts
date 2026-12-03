@@ -23,7 +23,7 @@ export const inspectionPlan = defineRecord({
     { app, ui }: RecordContext,
     input: { part: { readableId: string } }
   ) {
-    await app.open("/x/quality/inspection-plans/new");
+    await app.goto("/x/quality/inspection-plans/new");
     const entered = await ui.save(newPlan, {
       partId: input.part.readableId,
       name: unique(faker.commerce.productAdjective())

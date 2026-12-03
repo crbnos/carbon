@@ -15,7 +15,7 @@ const newRule =
 
 /** Makes every new supplier wait for an approval, which any employee gives. */
 export async function requireSupplierApproval({ app, ui }: RecordContext) {
-  await app.open("/x/settings/approval-rules/new?type=supplier");
+  await app.goto("/x/settings/approval-rules/new?type=supplier");
   const rule = ui.form("approvalRule");
   await rule.press("Who Can Approve");
   await rule.press("All Employees");

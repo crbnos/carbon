@@ -10,7 +10,7 @@ export const pickingList = defineRecord({
 
   /** From the picking schedule, for the only operation of `job` with parts to pick. */
   async create({ app, ui }, { job }: { job: { readableId: string } }) {
-    await app.open(`/x/picking-list/schedule?search=${job.readableId}`);
+    await app.goto(`/x/picking-list/schedule?search=${job.readableId}`);
     await ui.press(`Select ${job.readableId}`);
     await ui.press("Generate Picking List 1", { saves: true });
     return { id: await ui.recordId("picking-list") };
@@ -21,17 +21,17 @@ export const pickingList = defineRecord({
     return {
       /** Picks the first line not picked yet. */
       async pick() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Pick", { saves: true });
       },
       /** Puts the first line picked back. */
       async unpick() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Unpick", { saves: true });
       },
       assert: {
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }
