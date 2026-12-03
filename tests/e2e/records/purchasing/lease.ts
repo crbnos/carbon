@@ -4,6 +4,7 @@
 
 import {
   any,
+  bindRecord,
   defineRecord,
   faker,
   form,
@@ -15,6 +16,7 @@ import type {
   leaseLineValidator,
   leaseValidator
 } from "~/modules/purchasing/purchasing.models";
+import { purchaseInvoice } from "../invoicing/purchase-invoice.ts";
 import { inDays, usd } from "../made-up.ts";
 import type { Supplier } from "./purchase-order.ts";
 
@@ -41,17 +43,25 @@ export const lease = defineRecord({
     return { id: await ui.recordId("lease"), entered };
   },
 
-  actions: (lease, { app, ui }) => {
+  actions: (lease, context) => {
+    const { app, ui } = context;
+    const due = () => formatDate(lease.entered.commencementDate ?? "");
+    const openAsset = async (asset: string) => {
+      await app.goto(`/x/lease/${lease.id}/details`);
+      await ui.named(asset).click();
+    };
     const setup = `/x/lease/${lease.id}/setup`;
     return {
       async addAsset(input: { paymentAmount: number }) {
         await app.goto(`${setup}/assets`);
         await ui.press("Add Asset");
-        await ui.save(newAsset, {
+        const entered = await ui.save(newAsset, {
           description: unique(faker.commerce.productName()),
           serialNumber: unique("SN").replace(" ", "-"),
           ...input
         });
+        /** As the lease's explorer lists it. */
+        return entered.description ?? "";
       },
 
       /** Goes through the rest of the setup, and starts the lease. */
@@ -72,7 +82,39 @@ export const lease = defineRecord({
         await ui.press("Invoice", { saves: true });
       },
 
+      /** Its lease ID, as a run lists it. */
+      async readableId() {
+        await app.goto(`/x/lease/${lease.id}/details`);
+        return ui.title();
+      },
+
+      /** Ends `asset` on the last day a lease run has put on the books,
+       *  which the termination proposes. */
+      async terminate(asset: string) {
+        await openAsset(asset);
+        await ui.press("Terminate");
+        await ui.press("Terminate Asset", { saves: true });
+      },
+
+      /** Opens the invoice of its first payment. */
+      async openInvoice() {
+        await app.goto(`/x/lease/${lease.id}/details`);
+        await ui.in("row", { holding: due() }).named(/^AP/).click();
+        const id = await ui.recordId("purchase-invoice");
+        return bindRecord(purchaseInvoice, { id }, context);
+      },
+
       assert: {
+        /** The page of `asset` shows its status. */
+        async assetHasStatus(asset: string, status: string) {
+          await openAsset(asset);
+          await ui.sees(status);
+        },
+        /** Its first payment is on no invoice, and waits to be invoiced. */
+        async isPending() {
+          await app.goto(`/x/lease/${lease.id}/details`);
+          await ui.in("row", { holding: due() }).sees("Pending");
+        },
         /** The setup's first step shows what was `entered`. */
         async matchesEntered() {
           await app.goto(`${setup}/details`);
@@ -85,8 +127,7 @@ export const lease = defineRecord({
         /** Its first payment, of `amount`, is on a draft invoice. */
         async isInvoiced(amount: number) {
           await app.goto(`/x/lease/${lease.id}/details`);
-          const due = formatDate(lease.entered.commencementDate ?? "");
-          await ui.in("row", { holding: due }).sees(usd(amount), "Draft");
+          await ui.in("row", { holding: due() }).sees(usd(amount), "Draft");
         }
       }
     };

@@ -39,6 +39,11 @@ const runActions = (page: string, { app, ui }: RecordContext) => ({
       await ui.press("Post", { saves: true });
       await ui.sees(reason);
       await ui.status().sees("Draft");
+    },
+    /** It has a row of the document named so: a lease. */
+    async lists(document: string) {
+      await app.goto(page);
+      await ui.sees(document);
     }
   }
 });
@@ -64,6 +69,22 @@ export const revenueRun = defineRecord({
   /** For the month `date` is in. */
   async create({ app, ui }, { date }: { date: string }) {
     await app.goto("/x/accounting/revenue-recognition-runs");
+    await ui.press("New Run");
+    await ui.type("Period end", date);
+    await ui.press("Create Run", { saves: true });
+    return { id: await ui.recordId("revenue-recognition-run") };
+  },
+
+  actions: (run, context) =>
+    runActions(`/x/revenue-recognition-run/${run.id}`, context)
+});
+
+export const leaseRun = defineRecord({
+  name: "leaseRun",
+
+  /** For the month `date` is in. */
+  async create({ app, ui }, { date }: { date: string }) {
+    await app.goto("/x/accounting/lease-runs");
     await ui.press("New Run");
     await ui.type("Period end", date);
     await ui.press("Create Run", { saves: true });

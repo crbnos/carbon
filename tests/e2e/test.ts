@@ -15,6 +15,7 @@ import { fixedAsset } from "./records/accounting/fixed-asset.ts";
 import { periodClose } from "./records/accounting/period-close.ts";
 import {
   depreciationRun,
+  leaseRun,
   revenueRun
 } from "./records/accounting/period-run.ts";
 import { pickingList } from "./records/inventory/picking-list.ts";
@@ -73,6 +74,7 @@ function bindRecords(context: Context) {
     itemPostingGroup: bindCreate(itemPostingGroup, context),
     job: bindCreate(job, context),
     lease: bindCreate(lease, context),
+    leaseRun: bindCreate(leaseRun, context),
     location: bindCreate(location, context),
     machineTime: machineTime(context),
     memo: bindCreate(memo, context),

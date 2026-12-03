@@ -106,6 +106,14 @@ export const purchaseInvoice = defineRecord({
         );
       },
 
+      async void() {
+        await app.goto(details);
+        // The menu is named for the record: "Actions for AP000002".
+        await ui.press(`Actions for ${await ui.title()}`);
+        await ui.press("Void");
+        await ui.press("Void Invoice", { saves: true });
+      },
+
       /** What its pages must show. */
       assert: {
         /** What it put in the general ledger, by account number. */
