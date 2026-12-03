@@ -2,12 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import {
-  distributeRoundingResidual,
-  EPSILON,
-  round,
-  SCALE
-} from "@carbon/database/precision";
+import { EPSILON, round, SCALE } from "@carbon/database/precision";
 import type { BillTaxLine } from "../../../core/bill-tax-plan";
 import { JournalEntrySyncError } from "../../../core/posting";
 import { resolveProviderTaxRate } from "../../../core/provider-tax";
@@ -421,30 +416,26 @@ function resolveQboSalesLineTax(
 }
 
 /**
- * One sales line's tax split across its code's rates, each rate on the
- * line's whole net: in proportion to the rates, the rounding residual one
- * minor unit at a time, so the parts sum to the line's tax.
+ * The tax lines QuickBooks books for a US transaction code: it recomputes them
+ * from the code, each rate on the transaction's taxable net rounded on its
+ * own, and ignores the amounts and `TotalTax` sent (seen on a US sandbox).
  */
-function splitLineTax(
-  rates: readonly Qbo.TaxRate[],
-  netAmount: number,
-  taxAmount: number,
+function usTaxLines(
+  lines: ReadonlyArray<{ rates: readonly Qbo.TaxRate[]; netAmount: number }>,
   decimalPlaces: number
 ): Array<{ rate: Qbo.TaxRate; netAmount: number; taxAmount: number }> {
-  if (rates.length === 1) return [{ rate: rates[0]!, netAmount, taxAmount }];
-  const total = rates.reduce((sum, rate) => sum + rate.RateValue!, 0);
-  const amounts =
-    total === 0
-      ? rates.map(() => 0)
-      : distributeRoundingResidual(
-          rates.map((rate) => (taxAmount * rate.RateValue!) / total),
-          taxAmount,
-          decimalPlaces
-        );
-  return rates.map((rate, i) => ({
+  const byRate = new Map<string, { rate: Qbo.TaxRate; net: number }>();
+  for (const line of lines) {
+    for (const rate of line.rates) {
+      const total = byRate.get(rate.Id) ?? { rate, net: 0 };
+      total.net += line.netAmount;
+      byRate.set(rate.Id, total);
+    }
+  }
+  return [...byRate.values()].map(({ rate, net }) => ({
     rate,
-    netAmount,
-    taxAmount: amounts[i]!
+    netAmount: net,
+    taxAmount: round((net * rate.RateValue!) / 100, decimalPlaces)
   }));
 }
 
@@ -646,6 +637,10 @@ export function resolveQboInvoiceTax(args: {
     netAmount: number;
     taxAmount: number;
   }> = [];
+  const usTaxedLines: Array<{
+    rates: readonly Qbo.TaxRate[];
+    netAmount: number;
+  }> = [];
   const transactionCodes = new Map<string, Qbo.TaxCode>();
   for (const line of document.components) {
     if (!Number.isFinite(line.taxAmount) || !Number.isFinite(line.netAmount))
@@ -685,25 +680,44 @@ export function resolveQboInvoiceTax(args: {
     if (line.taxPercent === 0 && (!taxCodeId || isUS)) continue;
     if (line.taxPercent !== 0)
       transactionCodes.set(match!.code.Id, match!.code);
-    taxLines.push(
-      ...splitLineTax(
-        match!.rates,
-        line.netAmount,
-        line.taxAmount,
-        document.decimalPlaces
-      )
-    );
+    if (isUS) {
+      usTaxedLines.push({ rates: match!.rates, netAmount: line.netAmount });
+      continue;
+    }
+    for (const rate of match!.rates) {
+      taxLines.push({
+        rate,
+        netAmount: line.netAmount,
+        taxAmount: line.taxAmount
+      });
+    }
   }
   if (isUS && transactionCodes.size > 1)
     fail("US invoices support only one transaction tax code", [
       ...transactionCodes.values()
     ]);
-  const detail = buildQboTxnTaxDetail(taxLines, document.decimalPlaces);
+  const detail = buildQboTxnTaxDetail(
+    isUS ? usTaxLines(usTaxedLines, document.decimalPlaces) : taxLines,
+    document.decimalPlaces
+  );
   const totalTax = detail?.TotalTax ?? 0;
-  if (
-    !Number.isFinite(document.totalTax) ||
-    Math.abs(totalTax - document.totalTax) > EPSILON
-  )
+  if (!Number.isFinite(document.totalTax))
+    fail("Native tax detail does not reconcile to the document tax total");
+  // A US code of several rates is booked at each rate rounded on its own,
+  // which can differ from Carbon's tax by a cent: never book a different
+  // amount than Carbon's.
+  if (isUS && Math.abs(totalTax - document.totalTax) > EPSILON) {
+    const [code] = transactionCodes.values();
+    const severalRates = (detail?.TaxLine?.length ?? 0) > 1;
+    fail(
+      `QuickBooks would book ${totalTax} tax with tax code ${code?.Name ?? code?.Id} where Carbon has ${document.totalTax}${
+        severalRates
+          ? ", because it rounds each of the code's rates on its own. Map the Carbon tax code to a QuickBooks code with one combined rate"
+          : ""
+      }`
+    );
+  }
+  if (Math.abs(totalTax - document.totalTax) > EPSILON)
     fail("Native tax detail does not reconcile to the document tax total");
   if (!detail) return { lineTaxCodeRefs, txnTaxDetail: undefined };
   const [transactionCode] = transactionCodes.values();

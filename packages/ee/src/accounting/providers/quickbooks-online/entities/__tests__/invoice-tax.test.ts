@@ -723,43 +723,52 @@ describe("QuickBooks US tax groups", () => {
     });
   });
 
-  it("splits a line's tax so the rates' amounts add up to it", () => {
-    // 1.00 at 0.5% + 0.5% is 0.01: each rate alone rounds to 0.01.
+  it("refuses a group whose rates, each rounded as QuickBooks books them, give another tax than Carbon's", () => {
+    // The sandbox case: 1,234.57 at 7.1% + 2% is 112.35 rounded once, but
+    // QuickBooks books 87.65 + 24.69 = 112.34.
+    const source = usGroupDocument("tc_ca");
+    source.components[0] = {
+      ...source.components[0]!,
+      netAmount: 1234.57,
+      unitAmount: 1234.57,
+      taxPercent: 0.091,
+      taxAmount: 112.35
+    };
+    source.totalTax = 112.35;
     const remote: QboInvoiceTaxCatalog = {
       ...usGroupCatalog(),
       taxRates: [
-        { Id: "state", RateValue: 0.5, Active: true },
-        { Id: "county", RateValue: 0.5, Active: true },
+        { Id: "state", RateValue: 7.1, Active: true },
+        { Id: "county", RateValue: 2, Active: true },
         { Id: "five-rate", RateValue: 5, Active: true }
       ]
     };
-    const source = usGroupDocument("tc_ca");
-    source.components = [
-      {
-        ...source.components[0]!,
-        netAmount: 1,
-        unitAmount: 1,
-        taxPercent: 0.01,
-        taxAmount: 0.01
+    let error: unknown;
+    try {
+      resolveQboInvoiceTax({
+        document: source,
+        catalog: remote,
+        mappings: buildTaxCodeMappingLookup([
+          {
+            taxCodeId: "tc_ca",
+            direction: "sales",
+            externalId: "ca",
+            externalName: "California",
+            externalRate: 0.091
+          }
+        ])
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toMatchObject({
+      failure: {
+        errorCode: "UNMAPPED_TAX_CODES",
+        warning: true,
+        metadata: { invoiceId: "invoice" }
       }
-    ];
-    source.totalTax = 0.01;
-    const result = resolveQboInvoiceTax({
-      document: source,
-      catalog: remote,
-      mappings: buildTaxCodeMappingLookup([
-        {
-          taxCodeId: "tc_ca",
-          direction: "sales",
-          externalId: "ca",
-          externalName: "California",
-          externalRate: 0.01
-        }
-      ])
     });
-    const amounts = result.txnTaxDetail?.TaxLine?.map((line) => line.Amount);
-    expect(amounts?.slice().sort()).toEqual([0, 0.01]);
-    expect(result.txnTaxDetail?.TotalTax).toBe(0.01);
+    expect(String((error as Error).message)).toContain("112.34");
   });
 
   it("matches an uncoded line's percentage to a group by the sum of its rates", () => {

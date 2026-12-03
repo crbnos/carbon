@@ -527,9 +527,11 @@ revenue, so it cannot mirror Carbon's posting. Spec:
     tax code uses its mapped QuickBooks code (`resolveQboLineTax`). A legacy
     component (no code) matches its percentage to one active single-rate code
     (in the US, a code whose rates sum to it). A US code is a tax group of one
-    or more rates (`qboUsSalesRates`): each line's tax is split across its
-    rates (in proportion, residual one minor unit at a time) and each rate is
-    one `TaxLine` on the line's whole net.
+    or more rates (`qboUsSalesRates`): QuickBooks books each rate on the
+    transaction's taxable net rounded on its own, so the push sends exactly
+    those `TaxLine`s (`usTaxLines`) and refuses with `UNMAPPED_TAX_CODES`,
+    naming both amounts, when their sum differs from Carbon's tax (a
+    multi-rate group can be a cent off; a one-rate group never is).
     US line `TAX`/`NON` values are documented protocol markers, so an
     untaxed US invoice does not require catalog marker rows. Nonzero US
     transaction tax rates and all non-US line codes still resolve from the
@@ -900,8 +902,8 @@ A Carbon tax code maps to one provider tax rate per direction: a Xero
   recomputes those lines from the code, rounding each rate on its own, and
   ignores the amounts and `TotalTax` sent (a sparse update with `TotalTax`
   alone did not change it): 1,234.57 booked 87.65 + 24.69 = 112.34 where
-  Carbon's rounded tax is 112.35. A multi-rate group can therefore differ from
-  Carbon by a cent; a one-rate group cannot.
+  Carbon's rounded tax is 112.35. Such an invoice is refused rather than
+  booked at a different amount (above).
   <!-- UNVERIFIED: a company with Automated Sales Tax on -->
 - **Used-but-unmapped** (`loadTaxCodeUsage` + `computeUnmappedTaxCodes`,
   wrapped by `getUnmappedTaxCodes`): one statement with an EXISTS per source
