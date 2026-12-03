@@ -131,5 +131,8 @@
       "./app/*/index.ts",
       "./app/*/index.tsx"
     ]
+  },
+  "engines": {
+    "node": "26.x"
   }
 }

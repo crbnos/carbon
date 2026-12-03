@@ -173,5 +173,8 @@
   "sideEffects": [
     "./app/modules/carbon.server.ts",
     "./app/zod.client.ts"
-  ]
+  ],
+  "engines": {
+    "node": "26.x"
+  }
 }

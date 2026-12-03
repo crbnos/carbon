@@ -1,5 +1,5 @@
 [tools]
-node = "24.22.1"
+node = "26.14.0"
 
 [env]
 # Shut agent-browser's daemon (and its Chrome) down after 10 idle minutes, so

@@ -60,5 +60,8 @@
   },
   "sideEffects": [
     "./app/zod.client.ts"
-  ]
+  ],
+  "engines": {
+    "node": "26.x"
+  }
 }

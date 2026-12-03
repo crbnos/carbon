@@ -87,7 +87,7 @@
   },
   "packageManager": "pnpm@12.24.0",
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=26.14.0"
   },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "4.60.1"
