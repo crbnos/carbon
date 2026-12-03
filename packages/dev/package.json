@@ -43,7 +43,7 @@
     "@react-aria/optimize-locales-plugin": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "^8.11.6",
-    "rimraf": "5.0.10",
+    "rimraf": "6.1.4",
     "@oxc-node/cli": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

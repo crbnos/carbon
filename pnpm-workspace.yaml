@@ -136,14 +136,21 @@ overrides:
   follow-redirects: 1.16.2
   "form-data@3": 3.0.5
   "form-data@4": 4.0.6
-  "glob@13": 13.0.7
+  "glob@10": 14.0.7
+  "glob@13": 14.0.7
   hono: 4.13.11
   js-cookie: 3.0.7
   js-yaml: 4.3.2
   jsondiffpatch: 0.7.6
   linkify-it: 5.0.2
+  "linguito>@ai-sdk/anthropic": 2.0.117
+  "linguito>@ai-sdk/openai": 2.0.145
+  "linguito>@ai-sdk/openai-compatible": 1.0.65
+  "linguito>ai": 5.0.294
   lodash: 4.18.1
   markdown-it: 14.3.3
+  "minimatch@9": 11.0.9
+  "minimatch@10": 11.0.9
   "nanoid@3": 3.3.18
   "nanoid@5": 5.1.16
   next: 16.4.6
@@ -159,6 +166,7 @@ overrides:
   tar: 7.5.21
   tmp: 0.2.7
   turbo-stream: 3.0.0
+  "uuid@8": 11.1.1
   "undici@7": 7.30.1
   valibot: 1.4.2
   "vite-node>vite": 7.3.7
@@ -207,7 +215,7 @@ catalog:
   '@react-pdf/renderer': 3.4.5
   '@react-aria/optimize-locales-plugin': 2.0.2
   '@fastify/compress': 9.2.0
-  '@fastify/static': 10.1.5
+  '@fastify/static': 11.0.0
   '@medicomind/rolldown-compression': 2.5.3
   '@react-router/dev': 7.18.5
   '@react-router/remix-routes-option-adapter': 7.18.5
@@ -270,7 +278,7 @@ catalog:
   react-resizable-panels: 2.1.9
   react-router: 7.18.5
   remix-flat-routes: 0.8.5
-  rimraf: 5.0.10
+  rimraf: 6.1.4
   sst: 4.6.9
   supabase: 2.122.1
   tailwind-merge: 3.3.0
