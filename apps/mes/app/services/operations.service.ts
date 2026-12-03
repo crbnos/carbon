@@ -1741,9 +1741,9 @@ export async function getJobMaterialsByOperationId(
   ]);
 
   const kittedMakeMethodIds = new Set(
-    materials.data
-      ?.filter((m) => m.kit)
-      .map((m) => m.jobMaterialMakeMethodId) ?? []
+    materials.data?.flatMap((m) =>
+      m.kit && m.jobMaterialMakeMethodId ? [m.jobMaterialMakeMethodId] : []
+    ) ?? []
   );
   if (kittedMakeMethodIds.size) {
     const kittedMaterials = await client
@@ -3065,6 +3065,10 @@ async function writeStepRecords(
           record.numericValue === undefined
         ) {
           throw new StepRecordRefusal("Enter the measurement");
+        }
+        // The operator chooses the result; a missing one is never a fail.
+        if (step.type === "Inspection" && record.booleanValue === undefined) {
+          throw new StepRecordRefusal("Choose Pass or Fail");
         }
         return { record, step, files: check.files };
       });

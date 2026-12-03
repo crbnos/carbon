@@ -80,7 +80,7 @@ Applies when you write or change an ERP list: its loader, its service query, its
 
 ## See also
 
-- Tests: `cd apps/erp && pnpm exec vitest list app/components/Table app/utils/cursor app/utils/query app/utils/table-jobs`; `packages/jobs/src/table-jobs/`; `e2e/database/purchasing/deep-list-search.test.ts`.
+- Tests: `cd apps/erp && pnpm exec vitest list app/components/Table app/utils/cursor app/utils/query app/utils/table-jobs`; `packages/jobs/src/table-jobs/`; `tests/integration/purchasing/deep-list-search.test.ts`.
 - `.claude/rules/table-csv-export.md` — the export.
 - `.claude/rules/realtime-system.md` — revalidation of loaded pages.
 - `.ai/specs/2026-10-13-infinite-scroll-tables.md`

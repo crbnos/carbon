@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { EntitlementError } from "@carbon/ee/entitlements.server";
-import { testContext } from "@e2e/helpers/test-context";
+import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
   createContractLine,

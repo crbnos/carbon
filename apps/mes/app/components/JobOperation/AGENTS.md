@@ -5,8 +5,8 @@ The operator's screens for one job operation (operation, assembly and inspection
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/mes
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/mes
 # Unit tests beside the MES code
 cd apps/mes && pnpm exec vitest list
 # The timer and the floor rule, shared with the ERP's API
@@ -15,7 +15,7 @@ cd packages/lib && pnpm exec vitest list src/production
 cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.ts
 ```
 
-- The ERP side of a unit hold and of a receipt: `e2e/database/production/job-receipt-unit-hold.test.ts`, `e2e/database/production/job-wip-disposition.test.ts`.
+- The ERP side of a unit hold and of a receipt: `tests/integration/production/job-receipt-unit-hold.test.ts`, `tests/integration/production/job-wip-disposition.test.ts`.
 - There are no browser tests for the MES.
 
 ## Rules no test proves yet
@@ -50,7 +50,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Traveler — a unit label's QR holds `/x/traveler/<id>`. Scans compare the path only, because a label keeps the origin it was printed from.
 - Required scans — `requireTrackedMaterialsIssued`: a unit is not completed while its serial or batch materials are short.
 - Ability gate — the process's `abilityPolicy`. Warn shows a banner; Block disables production work.
-- Route gate — an MES route that writes past RLS names its gate in `authorize`: `postingGate(name, value)` (`@carbon/api/postings`) per posting and timer it runs, merged with `combineGates`, or an exported constant (`jobCompletePermission`). `shared.posting-permissions.test.ts` proves `MES_POSTING_PERMISSIONS` matches the ERP postings. A route posting as the operator names the posting's gate; one posting only as the system after its own gate (`complete.tsx`) need not. `{}` is for reads and writes no page owns, with the reason beside `authorize`.
+- Route gate — an MES route that writes past RLS names its gate in `authorize`: `postingGate(name, value)` (`@carbon/api/postings`) per posting and timer it runs, merged with `combineGates`, or an exported constant (`jobCompletePermission`). A test proves `MES_POSTING_PERMISSIONS` matches the ERP postings. A route posting as the operator names the posting's gate; one posting only as the system after its own gate (`complete.tsx`) need not. `{}` is for reads and writes no page owns, with the reason beside `authorize`.
 - Line feed need — a station's colour: short (no stock at this location), bring, waiting (made upstream), ready, idle. Stock at another location is never counted.
 
 ## Never

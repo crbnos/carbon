@@ -7,9 +7,10 @@ packages:
   - docs/content
   - contrib/building/examples/*
   - packages/*
-  - e2e
+  - tests
+  - tests/e2e
 
-# The lockfile stays one YAML document, which Dependabot and the dependency
+# The lockfile stays one YAML document, which Trivy and the dependency
 # graph can read: pnpm otherwise records itself in a second one. corepack, mise
 # and pnpm/action-setup run the version `packageManager` pins.
 pmOnFail: ignore
@@ -57,20 +58,30 @@ workspaceConcurrency: 4
 allowBuilds:
   "@tailwindcss/oxide": true
   core-js: true
+  # Testcontainers' Docker client builds these only for Docker over SSH;
+  # `crbn test` talks to the local socket.
+  cpu-features: false
   esbuild: true
   protobufjs: true
   sharp: true
   simple-git-hooks: false
-  supabase: true
+  ssh2: false
   yarn: false
 
 patchedDependencies:
   "@react-router/dev@7.18.4": patches/@react-router__dev@7.18.4.patch
   "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
-  supabase@2.89.0: patches/supabase@2.89.0.patch
   vite@8.3.3: patches/vite@8.3.3.patch
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 
+# The Linux builds of native packages too: `crbn test` runs the browser tests
+# in a Linux container, from this checkout's node_modules. A container has its
+# host's CPU, so no other CPU's builds: on a Linux x64 machine (CI) this
+# installs nothing more than pnpm would alone.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current]
+  libc: [current, glibc]
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@carbon/*'
@@ -98,7 +109,7 @@ overrides:
   # One Node types version everywhere, so vite/vitest and third-party @types never load a second copy.
   "@types/node": "catalog:"
   semver: 7.7.4
-  # --- Security pins for transitive/leaf deps (Dependabot critical/high) ---
+  # --- Security pins for transitive/leaf deps (advisories, critical/high) ---
   # Major-qualified selectors where multiple majors coexist in the tree.
   "@babel/core": 7.29.6
   "body-parser@1": 1.20.9
@@ -256,7 +267,7 @@ catalog:
   remix-flat-routes: 0.8.5
   rimraf: 5.0.10
   sst: 4.6.9
-  supabase: 2.89.0
+  supabase: 2.122.1
   tailwind-merge: 3.3.0
   tailwind-scrollbar: 4.0.2
   tailwind-scrollbar-hide: 4.0.0

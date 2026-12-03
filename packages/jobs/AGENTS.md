@@ -7,11 +7,11 @@ Server-only Inngest functions: the event queue drain, integration syncs, notific
 ```bash
 # Unit tests beside the code
 cd packages/jobs && pnpm exec vitest list
-# Database tests of this package's functions: run on every pull request
-cd e2e && pnpm exec vitest list database/integrations database/workflows
+# Integration tests of this package's functions: run on every pull request
+cd tests && pnpm exec vitest list integration/integrations integration/workflows
 ```
 
-- More database tests import this package: `e2e/database/platform/` (backup scope, purge, scheduled companies), `e2e/database/invoicing/automate-invoice.test.ts` and `e2e/database/accounting/lease-reminders.test.ts`.
+- More database tests import this package: `tests/integration/platform/` (backup scope, purge, scheduled companies), `tests/integration/invoicing/automate-invoice.test.ts` and `tests/integration/accounting/lease-reminders.test.ts`.
 - There are no browser tests of a job. A job is proven by its unit and database tests only.
 - `pnpm db:check:backups` answers one question: would existing customer backups still restore on this schema.
 

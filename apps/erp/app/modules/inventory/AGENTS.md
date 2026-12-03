@@ -5,16 +5,16 @@ Stock by location and storage unit: receipts, shipments, stock and warehouse tra
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/inventory
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/inventory
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/inventory
 ```
 
-- Browser flows: none of its own. The purchasing flows in `e2e/ui/purchasing/` receive an order. They are run by hand, not in CI, so a rule proven only there can break unseen.
-- What a test can make and do (`receipt.post()`): `e2e/ui/records/inventory/`. These are the module's verbs.
-- The goods-in inspection hold is tested with quality: `e2e/database/quality/inspection-hold.test.ts` and its siblings, and `e2e/database/sql/inspection-hold.test.sql`.
-- More rules of this module live in `e2e/database/sql/non-nettable-storage.test.sql`, `e2e/database/sql/kanban-replenishment-level.test.sql`, `e2e/database/sql/item-tracking-type-change.test.sql`, `e2e/database/platform/service-fn-guards.test.ts` (warehouse transfers), `e2e/database/projects/post-project-stock-transfer.test.ts`, `e2e/database/production/traveler-print-claim.test.ts` and `packages/ee/src/rules/storage/context.test.ts`.
+- Browser flows: none of its own. The purchasing flows in `tests/e2e/purchasing/` receive an order. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- What a test can make and do (`receipt.post()`): `tests/e2e/records/inventory/`. These are the module's verbs.
+- The goods-in inspection hold is tested with quality: `tests/integration/quality/inspection-hold.test.ts` and its siblings, and `tests/integration/sql/inspection-hold.test.sql`.
+- More rules of this module live in `tests/integration/sql/non-nettable-storage.test.sql`, `tests/integration/sql/kanban-replenishment-level.test.sql`, `tests/integration/sql/item-tracking-type-change.test.sql`, `tests/integration/platform/service-fn-guards.test.ts` (warehouse transfers), `tests/integration/projects/post-project-stock-transfer.test.ts`, `tests/integration/production/traveler-print-claim.test.ts` and `packages/ee/src/rules/storage/context.test.ts`.
 
 ## Rules no test proves yet
 

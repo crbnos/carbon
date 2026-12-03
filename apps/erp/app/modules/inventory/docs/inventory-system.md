@@ -6,7 +6,7 @@ How stock is costed, which bin a movement takes it from, project stock stripes, 
 
 ```bash
 # Bins, picks, draws, costing, non-nettable units (run on every pull request)
-cd e2e && pnpm exec vitest list database/inventory
+cd tests && pnpm exec vitest list integration/inventory
 # Draw planning, held stock, returns to drawn bins, cost layer order
 cd packages/database && pnpm exec vitest list src/picked-consumption src/cost-relief
 cd apps/erp && pnpm exec vitest list app/modules/shared/shared.cost-layer-order app/modules/inventory
@@ -14,8 +14,8 @@ cd apps/erp && pnpm exec vitest list app/modules/shared/shared.cost-layer-order 
 cd packages/api && pnpm exec vitest list src/stock-stripes
 ```
 
-- SQL alone: `e2e/database/sql/non-nettable-storage.test.sql`, `e2e/database/sql/backflush-split-across-bins.test.sql` (run by hand with psql).
-- Project Issue, maintenance and service draws: `e2e/database/projects/post-project-issue/`, `e2e/database/resources/maintenance-issue-bins.test.ts`, `e2e/database/inventory/issue/service-job.test.ts`.
+- SQL alone: `tests/integration/sql/non-nettable-storage.test.sql`, `tests/integration/sql/backflush-split-across-bins.test.sql` (run by hand with psql).
+- Project Issue, maintenance and service draws: `tests/integration/projects/post-project-issue/`, `tests/integration/resources/maintenance-issue-bins.test.ts`, `tests/integration/inventory/issue/service-job.test.ts`.
 
 ## Rules no test proves yet
 

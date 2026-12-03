@@ -13,7 +13,7 @@ cd ci/checks && pnpm exec vitest list src/conformance/ui/no-literal-test-id
 - A check's comment says why it exists: the rule, its exemptions, the incident. This guide does not repeat it.
 - `src/provenance.test.ts` fails a check that does not replay its past fix, and a check a `conformance/` file exports that is not in `CHECKS`.
 - `src/checks.test.ts` fails a message that names a path which does not exist.
-- No folder of `e2e/database/` tests this package. The invariants and the workflow event check need a database and no CI job runs them.
+- No folder of `tests/integration/` tests this package. The invariants and the workflow event check need a database and no CI job runs them.
 
 Write a title as the rule ("flags a status write with no lock"), never as the mechanism. A test is a fixture string in and the literal violations out, with the case that must not match beside it.
 
@@ -33,7 +33,7 @@ Write a title as the rule ("flags a status write with no lock"), never as the me
 - Shared inputs: `src/sources/inputs.ts`. Look there before you write a loader.
 - Parsed SQL: the header of `src/sources/sql.ts`. Parsed TypeScript: `parseTypescript` in `src/sources/syntax.ts`.
 - Proof a check must give: `src/provenance.ts`.
-- The agent guide checks (`src/conformance/guides/`): rules (any `.md` under `.claude/rules/`, subfolders included), `AGENTS.md` files and feature docs, all read by `loadGuides` in `src/sources/guides.ts`. `guide-path-exists`, `guide-symbol-exists` (a camelCase name in backticks is in some source file), `guide-size-budget` (per file, and 48 KB of feature docs per `AGENTS.md`), `file-load-budget` (the guides above a source file plus the rules matching it, summed, at most 70 KB), `rule-glob-matches`, `feature-doc-linked` (a feature doc its nearest `AGENTS.md` names), `no-claude-md` (no tracked `CLAUDE.md`), `rule-in-task-router` (top-level rules and the root Task Router list agree) and `rule-covers-one-feature` (a top-level rule whose globs all sit in one feature's folder moves there). `skill-frontmatter` reads the skills: a `SKILL.md` opens with frontmatter and its `name:` is its folder.
+- The agent guide checks (`src/conformance/guides/`): rules (any `.md` under `.claude/rules/`, subfolders included), `AGENTS.md` files, feature docs, the root `BACKWARD_COMPATIBILITY.md`, and the READMEs beside code with `.ai/docs` (path, name and command checks only), all read by `loadGuides` in `src/sources/guides.ts`. `guide-path-exists`, `guide-command-exists` (a `cd <folder> &&` command names a real folder, and its vitest filters match files there), `guide-symbol-exists` (a camelCase name in backticks is in some source file), `guide-size-budget` (per file, and 48 KB of feature docs per `AGENTS.md`), `file-load-budget` (the guides above a source file plus the rules matching it, summed, at most 70 KB), `rule-glob-matches`, `feature-doc-linked` (a feature doc its nearest `AGENTS.md` names), `no-claude-md` (no tracked `CLAUDE.md`), `rule-in-task-router` (top-level rules and the root Task Router list agree) and `rule-covers-one-feature` (a top-level rule whose globs all sit in one feature's folder moves there). `skill-frontmatter` reads the skills: a `SKILL.md` opens with frontmatter and its `name:` is its folder.
 
 ## Domain terms
 

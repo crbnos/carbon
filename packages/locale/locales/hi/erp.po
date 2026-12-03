@@ -3530,8 +3530,8 @@ msgstr "दर जोड़ें"
 msgid "Add Receipt"
 msgstr "रसीद जोड़ें"
 
-msgid "Add reference image"
-msgstr "संदर्भ छवि जोड़ें"
+msgid "Add reference image: {label}"
+msgstr "संदर्भ छवि जोड़ें: {label}"
 
 msgid "Add request"
 msgstr "अनुरोध जोड़ें"
@@ -8463,6 +8463,9 @@ msgstr "अनुबंध मूल्य"
 msgid "Contract Value"
 msgstr "अनुबंध मूल्य"
 
+msgid "Contract WIP"
+msgstr "अनुबंध WIP"
+
 msgid "Contraction"
 msgstr "संकुचन"
 
@@ -8909,8 +8912,8 @@ msgstr "लागत केंद्र"
 msgid "Cost Centers"
 msgstr "लागत केंद्र"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "अनुबंध परियोजनाओं को आरोप की गई लागत। राजस्व रन इसे बेचे गए माल की लागत में स्थानांतरित करता है जैसे ही राजस्व अर्जित होता है।"
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "अनुबंध WIP परियोजनाओं पर लगाई गई लागत। राजस्व अर्जित होने के साथ राजस्व प्रक्रिया इसे बेचे गए माल की लागत में स्थानांतरित करती है"
 
 msgid "Cost charged to Expense projects"
 msgstr "व्यय परियोजनाओं को दी गई लागत"
@@ -8981,6 +8984,9 @@ msgstr "लागत उपचार"
 msgid "Cost Treatment"
 msgstr "लागत उपचार"
 
+msgid "Cost Treatments"
+msgstr "लागत व्यवहार"
+
 msgid "Cost Type"
 msgstr "लागत प्रकार"
 
@@ -9004,6 +9010,9 @@ msgstr "लागत निर्धारण विधि"
 
 msgid "Costs"
 msgstr "लागतें"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "उपयोग में लाए जाने तक लागतें निर्माणाधीन संपत्ति बनाती हैं"
 
 msgid "Costs posted"
 msgstr "लागतें पोस्ट की गईं"
@@ -9996,6 +10005,9 @@ msgstr "ग्राहक प्रकार"
 
 msgid "Customer VAT"
 msgstr "ग्राहक वैट"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "ग्राहक कार्य। राजस्व अर्जित होने तक लागतें परियोजना WIP में रहती हैं"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "ग्राहक बट्टे खाते (बुरा ऋण)"
@@ -13446,6 +13458,9 @@ msgstr "योजनाबद्ध ऑर्डर को {date} तक जल�
 msgid "Expedite purchase order {target} to {date}"
 msgstr "क्रय आदेश {target} को {date} तक तेज़ करें"
 
+msgid "Expense"
+msgstr "व्यय"
+
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "ग्राहक शेष राशि के लिए व्यय खाता जो प्राप्य खाते समझौते पर अनिर्धारक के रूप में लिखा गया है"
 
@@ -16358,7 +16373,7 @@ msgid "Into {0}"
 msgstr "में {0}"
 
 msgid "Introduction"
-msgstr ""
+msgstr "परिचय"
 
 msgid "inv"
 msgstr "इन्व"
@@ -17802,7 +17817,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "पंक्ति {line}: खाता {accountNumber} पहले से ही पंक्ति {firstLine} पर है। प्रत्येक खाता को एक पंक्ति पर रखें।"
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "पंक्ति {lineNumber}"
 
 msgid "line {position}"
 msgstr "पंक्ति {position}"
@@ -21009,6 +21024,9 @@ msgstr "इस ऑपरेशन के लिए अभी तक कोई �
 msgid "No production recorded yet."
 msgstr "अभी तक कोई उत्पादन दर्ज नहीं किया गया।"
 
+msgid "No project accounting"
+msgstr "कोई परियोजना लेखांकन नहीं"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "अभी तक कोई परियोजना चालान नहीं। रात्रिकालीन चालान रन प्रति चालान अवधि एक ड्राफ्ट करता है।"
 
@@ -23451,6 +23469,9 @@ msgstr "फोन"
 msgid "Phone Number"
 msgstr "फोन नंबर"
 
+msgid "Photo {number}"
+msgstr "फ़ोटो {number}"
+
 msgid "Photo {number} label"
 msgstr "फ़ोटो {number} का लेबल"
 
@@ -23909,8 +23930,8 @@ msgstr "पोस्ट करें और ईमेल करें"
 msgid "Post and send via Stripe"
 msgstr "पोस्ट करें और Stripe के माध्यम से भेजें"
 
-msgid "Post applied burden for Contract projects"
-msgstr "अनुबंध प्रोजेक्ट के लिए पोस्ट किया गया बोझ"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "अनुबंध WIP परियोजनाओं के लिए लागू ओवरहेड पोस्ट करें"
 
 msgid "Post Comment"
 msgstr "टिप्पणी पोस्ट करें"
@@ -25218,6 +25239,9 @@ msgstr "उद्धरण, आदेश, कॉन्फ़िगर-टू-ऑ
 msgid "R&D Tax"
 msgstr "R&D कर"
 
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "अनुसंधान एवं विकास (R&D), बोलियाँ और आंतरिक कार्य। लागतें परियोजना व्यय में पोस्ट होती हैं"
+
 msgid "Raise it at the weekly status call"
 msgstr "इसे साप्ताहिक स्थिति कॉल में उठाएं"
 
@@ -25781,6 +25805,9 @@ msgstr "संदर्भ"
 msgid "Reference image"
 msgstr "संदर्भ छवि"
 
+msgid "Reference image: {label}"
+msgstr "संदर्भ छवि: {label}"
+
 msgid "Refresh"
 msgstr "ताज़ा करें"
 
@@ -26171,8 +26198,8 @@ msgstr "PDF निकालें"
 msgid "Remove photo {number}"
 msgstr "फ़ोटो {number} निकालें"
 
-msgid "Remove reference image"
-msgstr "संदर्भ छवि निकालें"
+msgid "Remove reference"
+msgstr "संदर्भ निकालें"
 
 msgid "Remove row"
 msgstr "पंक्ति निकालें"
@@ -28929,8 +28956,8 @@ msgstr "मॉड्यूल-स्तर की पहुँच सेट क�
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "एक पोस्टिंग खाते पर सेट करें: अनुमेय, या स्पष्ट रूप से, परस्पर सहमत या सीधे जुड़े अनुमेय नहीं। एक अनुमेय नहीं खाते या तत्व पर पोस्ट की गई लागत प्रोजेक्ट खाता बही में अनुमेय नहीं के रूप में चिह्नित की जाती है और कभी भी एक बिलयोग्य आइटम नहीं बनती है।"
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "एक परियोजना पर सेट किया गया, यह तय करता है कि परियोजना की लागत कहां पोस्ट होती है: सांख्यिकीय प्रत्येक प्रभार का अपना खाता रखता है और परियोजना को टैग करता है, व्यय परियोजना व्यय में पोस्ट होता है, और अनुबंध परियोजना WIP में पोस्ट होता है।"
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "परियोजना पर सेट करने पर यह तय होता है कि परियोजना की लागत कहाँ पोस्ट होगी। कोई परियोजना लेखांकन नहीं प्रत्येक प्रभार का अपना खाता रखता है और केवल परियोजना को टैग करता है। व्यय परियोजना व्यय में पोस्ट होता है। अनुबंध WIP राजस्व अर्जित होने तक लागत को परियोजना WIP में रखता है। अचल संपत्ति निर्माणाधीन संपत्ति बनाती है।"
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "एक प्रोजेक्ट पर सेट करें, यह कहता है कि इसकी लागत किसके लिए है: Direct (एक सरकारी अनुबंध), Commercial, Indirect, IR&D या B&P। DCAA मोड को हर प्रोजेक्ट पर एक की आवश्यकता है।"
@@ -31827,8 +31854,8 @@ msgstr "इस लॉट/सीरीज़ के लिए सही की �
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "एक परियोजना घंटे की लागत वर्ग, जैसे इंजीनियर II, एक प्रभावी-तारीख वाली लागत दर प्रति घंटे के साथ जो समय को मूल्य देता है जब यह पोस्ट होता है।"
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "निर्माण करने वाली एक परियोजना की लागत उपचार अचल संपत्ति। इसके आरोप निर्माण के तहत परिसंपत्तियों को पोस्ट करते हैं, प्रोजेक्ट के लिए एक और प्रत्येक Final संपत्ति तत्व के लिए एक, जब तक Place in Service।"
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "अचल संपत्तियाँ बनाने वाली परियोजना का लागत व्यवहार, जो अचल संपत्ति के रूप में दिखाया जाता है। इसके प्रभार निर्माणाधीन संपत्तियों में पोस्ट होते हैं, परियोजना के लिए एक और प्रत्येक अंतिम संपत्ति तत्व के लिए एक, जब तक उपयोग में न लाया जाए।"
 
 msgid "The CSV file is empty."
 msgstr "CSV फ़ाइल खाली है।"
@@ -32626,8 +32653,8 @@ msgstr "परियोजना होल्ड पर जाती है औ�
 msgid "The Project WIP default account is empty."
 msgstr "परियोजना WIP डिफ़ॉल्ट खाता खाली है।"
 
-msgid "The project's cost treatment is not Contract."
-msgstr "परियोजना का लागत उपचार अनुबंध नहीं है।"
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "परियोजना का लागत व्यवहार अनुबंध WIP नहीं है।"
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "परियोजना का स्टॉक केवल एक ही ग्राहक की परियोजनाओं को जाता है"
@@ -33846,8 +33873,8 @@ msgstr "छुट्टी"
 msgid "Time off is charged to a leave element."
 msgstr "अवकाश को एक अवकाश तत्व के लिए चार्ज किया जाता है।"
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "इस श्रेणी का समय एक व्यय या अनुबंध परियोजना के लिए पोस्ट नहीं किया जा सकता जब तक इसकी दर न हो।"
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "इस श्रेणी का समय व्यय या अनुबंध WIP परियोजना में तब तक पोस्ट नहीं किया जा सकता, जब तक उसकी दर तय न हो।"
 
 msgid "Time settings updated"
 msgstr "समय सेटिंग्स अपडेट की गईं"
@@ -34277,6 +34304,9 @@ msgstr "ट्रैकिंग संख्या"
 msgid "Tracking Number"
 msgstr "ट्रैकिंग नंबर"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "केवल ट्रैकिंग। लागतें अपने सामान्य खातों में ही रहती हैं, परियोजना के टैग के साथ।"
+
 msgid "Tracking type"
 msgstr "ट्रैकिंग प्रकार"
 
@@ -34414,9 +34444,6 @@ msgstr "पिकिंग पर ट्रैवलर प्रिंट ह�
 
 msgid "Treatment"
 msgstr "व्यवहार"
-
-msgid "Treatments"
-msgstr "उपचार"
 
 msgid "Tree"
 msgstr "पेड़"
@@ -35719,9 +35746,6 @@ msgstr "रसीद देखें"
 msgid "View Receivables"
 msgstr "प्राप्य राशि देखें"
 
-msgid "View reference image"
-msgstr "संदर्भ छवि देखें"
-
 msgid "View replacement purchase order"
 msgstr "प्रतिस्थापन क्रय आदेश देखें"
 
@@ -36186,6 +36210,9 @@ msgstr "इस कार्य का मतलब क्या है"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "यह समय प्रविष्टि कितनी गिनती करती है — श्रम (ऑपरेटर समय), मशीन (रन समय) या सेटअप (परिवर्तन समय); प्रत्येक एक अलग दर के तहत समेकित होता है।"
+
+msgid "What to photograph, e.g. Top view"
+msgstr "किसकी फ़ोटो लेनी है, जैसे ऊपरी दृश्य"
 
 msgid "What to set up"
 msgstr "सेटअप करने के लिए क्या"

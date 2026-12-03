@@ -48,8 +48,8 @@ msgstr "(비활성)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - {1} 설정"
+msgid "{0} · Set {1}"
+msgstr "{0} · 세트 {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {사진 #장} other {사진 #장}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {목표에서 #일 뒤짐}}"
 
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings}개 불합격"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 외 {moreParts}개"
 
-msgid "{number} of {total} · {label}"
-msgstr "{number}/{total} · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} 중 {numerator}"
 
@@ -258,9 +258,6 @@ msgstr "이 공정에서 {quantity} 사용"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} 작업 지시"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "필수 사진 {requiredDone}/{requiredTotal}"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped}개 폐기됨"
@@ -736,6 +733,9 @@ msgstr "파일 선택"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon과의 소통 방식을 선택하세요."
+
+msgid "Choose Pass or Fail"
+msgstr "합격 또는 불합격 선택"
 
 msgid "Choose the operation to open for this unit"
 msgstr "이 유닛에 대해 열 공정을 선택하세요"
@@ -2457,9 +2457,6 @@ msgstr "통과"
 msgid "Passed inspection"
 msgstr "검사 통과"
 
-msgid "Passed Inspection"
-msgstr "검사 통과"
-
 msgid "Passkey name"
 msgstr "패스키 이름"
 
@@ -2499,6 +2496,9 @@ msgstr "전화"
 
 msgid "Photo"
 msgstr "사진"
+
+msgid "Photo (optional)"
+msgstr "사진 (선택)"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "사진 {tileNumber}: {tileLabel}, {tileState}"
@@ -2624,9 +2624,6 @@ msgstr "이전"
 
 msgid "Preventive"
 msgstr "예방"
-
-msgid "Previous"
-msgstr "이전"
 
 msgid "Previous step"
 msgstr "이전 단계"
@@ -3521,6 +3518,9 @@ msgid "Take photo"
 msgstr "사진 촬영"
 
 msgid "taken"
+msgstr "촬영됨"
+
+msgid "Taken"
 msgstr "촬영됨"
 
 msgid "Takes the work center offline"

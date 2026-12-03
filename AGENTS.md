@@ -35,7 +35,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
-- Before you open a PR that changes app or package code, run the browser tests with the stack up (`crbn up`): `pnpm --filter @carbon/e2e ui` (about 3 minutes), or pass the paths the change reaches (`sales/`). Put the result in the PR's Evidence. CI runs them only when someone comments `/e2e` on the PR.
+- Before you open a PR that changes app or package code, run the e2e tests: `pnpm --filter @carbon/tests e2e`, which brings its own stack (about 3 minutes), or pass the paths the change reaches (`sales/`). Put the result in the PR's Evidence. CI runs them only when someone comments `/e2e` on the PR.
 - Never claim work is done before running the verification and reading its output.
 - After a correction, make the mistake impossible: a check in `@carbon/checks`, a test, or a comment saying why.
 - Knowledge no check can see goes beside the code: the `AGENTS.md` or a feature guide. A convention for all code is a rule.
@@ -79,7 +79,7 @@ pnpm db:check:backups        # would customer backups still restore
 
 - The pre-commit hook (`scripts/git-hooks/pre-commit`) runs CI's conformance gate: a new violation blocks the commit. Fix the code, never the baseline. `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
 - Both `db:check:*` commands read the live local schema and run from that hook: run `pnpm db:migrate` first.
-- Turborepo caches by a package's files, workspace dependencies and lockfile; other paths a task reads go in its `turbo.json`.
+- Turborepo caches by a package's files, workspace dependencies and lockfile, less guides and READMEs (and tests, for a build); other paths a task reads go in its `turbo.json`.
 
 ## Task Router
 
@@ -87,7 +87,7 @@ pnpm db:check:backups        # would customer backups still restore
 - A guide (`AGENTS.md` beside the code) maps one module, package or feature folder: `apps/erp/app/modules/<module>/AGENTS.md`, `packages/<name>/AGENTS.md`, `packages/ee/src/<feature>/AGENTS.md`.
 - A feature guide (`docs/<feature>.md` beside the code) holds one feature. The nearest `AGENTS.md` lists it; read it on demand.
 - A pointer rule (`.claude/rules/feature-guides/<feature>.md`) loads for a feature's files elsewhere and names its guide.
-- Knowledge about one feature never goes in a rule. Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`. Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `e2e/ui/README.md`.
+- Knowledge about one feature never goes in a rule. Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`. Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `tests/e2e/README.md`.
 
 Rules, by area:
 
@@ -116,7 +116,7 @@ Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.
 - pnpm + Turborepo: 30 packages in `packages/`, `@carbon/checks` in `ci/checks`, `@carbon/content` in `docs/content`.
 - React Router v7 (not Remix), flat routes. Supabase Postgres with RLS, typed via `@carbon/database` + Kysely. Inngest jobs.
 - Every table has `companyId` and a composite PK `("id", "companyId")`. IDs default to `id('prefix')`.
-- Imports: `~/*` is app code; the MES uses `#/*`, and `e2e/` imports it as `@mes/*`. `@carbon/*`: packages.
+- Imports: `~/*` is app code; the MES uses `#/*`, and `tests/` imports it as `@mes/*`. `@carbon/*`: packages.
 - `@carbon/utils` has no index: import `@carbon/utils/<module>`. It depends on `@carbon/database`, never the reverse.
 - Licensing: `packages/ee/` and `.ee.` files are commercial (`packages/ee/LICENSE`), the rest AGPL-3.0-only (`spdx-license-header`).
 - Routes call operations through `authorize(request)` (`@carbon/auth/auth.server`). MES services: `apps/mes/app/services/`.

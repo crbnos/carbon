@@ -14,7 +14,7 @@ How one person is a `user`, a member of companies, an `employee` in each, and ho
 
 ```bash
 # Invites, revokes, deactivation, grants, SSO: run on every pull request
-cd e2e && pnpm exec vitest list database/users
+cd tests && pnpm exec vitest list integration/users
 # Guards and refusals beside the code
 cd apps/erp && pnpm exec vitest list app/modules/users
 # Claims cache, deactivation, sessions
@@ -23,7 +23,7 @@ cd packages/auth && pnpm exec vitest list
 cd packages/jobs && pnpm exec vitest list src/invite-refresh
 ```
 
-- What Postgres alone decides (who moves a person's type, who sets `systemType`, how grants resolve): `e2e/database/sql/authz-fixes.test.sql` and `e2e/database/sql/access-resolver.test.sql`.
+- What Postgres alone decides (who moves a person's type, who sets `systemType`, how grants resolve): `tests/integration/sql/authz-fixes.test.sql` and `tests/integration/sql/access-resolver.test.sql`.
 
 ## Rules no test proves yet
 

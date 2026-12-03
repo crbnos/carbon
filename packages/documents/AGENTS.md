@@ -10,7 +10,7 @@ cd packages/documents && pnpm exec vitest list
 
 - `src/pdf/preview-documents.test.ts` snapshots every word each sample document prints. Update a snapshot only for a change to what a document should print.
 - The template editor's tests are in the ERP: `apps/erp/app/components/DocumentTemplateEditor/`.
-- No folder of `e2e/database/` tests this package. The invoice PDF renders for real in `e2e/database/invoicing/automate-invoice.test.ts`.
+- No folder of `tests/integration/` tests this package. The invoice PDF renders for real in `tests/integration/invoicing/automate-invoice.test.ts`.
 
 ## Rules no test proves yet
 

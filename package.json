@@ -11,7 +11,7 @@
     "@types/aws-lambda": "8.10.164",
     "@types/node": "catalog:",
     "cli-table3": "^0.6.5",
-    "execa": "^8.0.1",
+    "execa": "10.2.1",
     "libpg-query": "18.1.5",
     "linguito": "^0.5.2",
     "lint-staged": "16.4.0",

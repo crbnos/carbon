@@ -10,14 +10,14 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.utils.tes
   app/modules/accounting/accounting.post-asset-transfer.test.ts app/modules/shared/shared.asset-transfer.test.ts \
   app/modules/projects/project-cip.test.ts app/modules/sales/sales.rental-lessor.test.ts
 # Capitalization and cost adjustment, CIP across the cutover, the lessee purchase option
-cd e2e && pnpm exec vitest list database/accounting/asset-capitalization.test.ts \
-  database/accounting/activate-accounting/fixed-asset-cip.test.ts database/accounting/post-lease
+cd tests && pnpm exec vitest list integration/accounting/asset-capitalization.test.ts \
+  integration/accounting/activate-accounting/fixed-asset-cip.test.ts integration/accounting/post-lease
 # Depreciation and disposal journals
 cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 ```
 
-- Make to Asset is proven in SQL: `e2e/database/sql/job-completion-to-asset.test.sql` (run with `psql -f`).
-- Rental delivery and return of fleet units: `e2e/database/inventory/post-shipment/rental-agreement.test.ts` and `e2e/database/inventory/post-receipt/rental-agreement.test.ts`.
+- Make to Asset is proven in SQL: `tests/integration/sql/job-completion-to-asset.test.sql` (run with `psql -f`).
+- Rental delivery and return of fleet units: `tests/integration/inventory/post-shipment/rental-agreement.test.ts` and `tests/integration/inventory/post-receipt/rental-agreement.test.ts`.
 - The sales-type purchase option settlement: `apps/erp/app/modules/invoicing/invoicing.rental-posting.test.ts`.
 
 ## Rules no test proves yet

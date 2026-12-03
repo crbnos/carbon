@@ -14,6 +14,7 @@ import {
   PrefetchLink,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { redirect } from "@carbon/utils/redirect";
 import { getLocalTimeZone } from "@internationalized/date";
 import { type ActionFunctionArgs, useLoaderData } from "react-router";
@@ -143,6 +144,7 @@ export default function OnboardingCompany() {
         <TimezonesProvider value={lists.timezones}>
           <OnboardingCard>
             <ValidatedForm
+              data-testid={getTestId("form", "onboarding.company")}
               validator={addressValidator}
               defaultValues={initialValues}
               method="post"

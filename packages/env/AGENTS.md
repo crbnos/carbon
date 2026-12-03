@@ -8,7 +8,7 @@ The one place environment variables are declared, checked and read. It keeps ser
 cd packages/env && pnpm exec vitest list
 ```
 
-- No test in `e2e/database/` covers this package. Tests there only read its constants.
+- No test in `tests/integration/` covers this package. Tests there only read its constants.
 - Which deployments set each required variable is a check: `ci/checks/src/conformance/drift/deployments-set-required-env.ts`.
 
 ## Rules no test proves yet

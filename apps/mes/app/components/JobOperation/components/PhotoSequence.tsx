@@ -5,14 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { getCompanyPrivateBucket } from "@carbon/files";
 import { downscalePhoto, isHeic, MediaUploader } from "@carbon/files/media";
-import {
-  Badge,
-  Button,
-  cn,
-  ImageZoomViewer,
-  Spinner,
-  toast
-} from "@carbon/react";
+import { Button, cn, ImageZoomViewer, Spinner, toast } from "@carbon/react";
 import type { PhotoCapture } from "@carbon/utils/photo-captures";
 import {
   PHOTO_MAX_DIMENSION,
@@ -25,8 +18,8 @@ import { useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import {
   LuCamera,
-  LuChevronLeft,
-  LuChevronRight,
+  LuCheck,
+  LuCircleCheck,
   LuImage,
   LuRefreshCw,
   LuTrash
@@ -98,6 +91,14 @@ type Props = {
   isDisabled?: boolean;
 };
 
+type Zoom = { src: string; caption: string };
+
+/**
+ * The operator's shot list for an Inspection step. A list of views shows the
+ * views beside the stage (a rail on a tablet, chips on a phone); the stage
+ * puts the reference and the operator's photo side by side in equal frames,
+ * so the shot is matched by eye. A step with no views is one optional photo.
+ */
 export function PhotoSequence({
   photoCaptures,
   value,
@@ -126,9 +127,7 @@ export function PhotoSequence({
   const index = Math.min(position, slots.length - 1);
   const slot = slots[index];
   const [uploading, setUploading] = useState(false);
-  const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(
-    null
-  );
+  const [zoom, setZoom] = useState<Zoom | null>(null);
   // An upload finishes after other renders; it must add to the latest files.
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -219,16 +218,12 @@ export function PhotoSequence({
   if (!slot) return null;
 
   const file = fileFor(slot);
+  const photoUrl = file ? getPrivateUrl(file.path) : null;
   const referenceUrl = slot.referenceImagePath
     ? getPrivateUrl(slot.referenceImagePath)
     : null;
   const number = index + 1;
-  const total = slots.length;
   const label = slot.label;
-  const requiredTotal = items.filter((item) => item.required).length;
-  const requiredDone = items.filter(
-    (item) => item.required && fileFor(item)
-  ).length;
 
   const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const picked = event.target.files?.[0];
@@ -237,8 +232,192 @@ export function PhotoSequence({
     void addPhoto(picked);
   };
 
+  const stage = (
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* Same height as the photo list's header, so the two columns start
+          on one line. */}
+      <div className="flex h-7 min-w-0 items-center justify-between gap-3">
+        <h3 className="min-w-0 flex-1 truncate text-base font-medium">
+          {isList ? (
+            <>
+              <span className="tabular-nums text-muted-foreground">
+                {number}
+              </span>
+              <span className="text-muted-foreground"> · </span>
+              {label}
+            </>
+          ) : (
+            <Trans>Photo (optional)</Trans>
+          )}
+        </h3>
+        {isList && <ShotState slot={slot} taken={!!file} />}
+      </div>
+
+      <div
+        className={cn("grid min-w-0 gap-3", referenceUrl && "md:grid-cols-2")}
+      >
+        {referenceUrl && (
+          <div className="hidden min-w-0 flex-col gap-1.5 md:flex">
+            <span className="text-xs text-muted-foreground">
+              <Trans>Reference</Trans>
+            </span>
+            <button
+              type="button"
+              aria-label={t`Reference image: ${label}`}
+              onClick={() =>
+                setZoom({ src: referenceUrl, caption: t`Reference: ${label}` })
+              }
+              className={cn(FRAME, "cursor-zoom-in")}
+            >
+              <img
+                src={referenceUrl}
+                alt=""
+                className="size-full object-contain"
+              />
+            </button>
+          </div>
+        )}
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {referenceUrl && (
+            <span className="hidden text-xs text-muted-foreground md:block">
+              <Trans>Your photo</Trans>
+            </span>
+          )}
+          <div
+            {...getRootProps()}
+            className={cn(
+              FRAME,
+              // One optional photo is not the step's main job: until it is
+              // taken, a short strip leaves the room to Pass or Fail.
+              !isList && !file && !uploading && "aspect-auto h-32",
+              isDragActive &&
+                "ring-2 ring-primary ring-offset-2 ring-offset-background"
+            )}
+          >
+            {photoUrl ? (
+              <button
+                type="button"
+                aria-label={t`Open photo: ${label}`}
+                onClick={() => setZoom({ src: photoUrl, caption: label })}
+                className="size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <img
+                  src={photoUrl}
+                  alt=""
+                  className="size-full object-contain"
+                />
+              </button>
+            ) : (
+              <>
+                {/* The shot to match, faint behind the camera buttons. */}
+                {referenceUrl && (
+                  <img
+                    src={referenceUrl}
+                    alt=""
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 hidden size-full object-contain opacity-15 md:block"
+                  />
+                )}
+                <div className="relative flex flex-col items-center gap-3 p-4">
+                  {isList && !referenceUrl && (
+                    <LuCamera
+                      className="size-8 text-muted-foreground"
+                      aria-hidden
+                    />
+                  )}
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button
+                      size="lg"
+                      leftIcon={<LuCamera />}
+                      onClick={() => takeInputRef.current?.click()}
+                      isDisabled={isDisabled || uploading}
+                    >
+                      <Trans>Take photo</Trans>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      leftIcon={<LuImage />}
+                      onClick={() => chooseInputRef.current?.click()}
+                      isDisabled={isDisabled || uploading}
+                    >
+                      <Trans>Choose file</Trans>
+                    </Button>
+                  </div>
+                  <p className="hidden text-xs text-muted-foreground lg:block">
+                    <Trans>or drop a photo here</Trans>
+                  </p>
+                </div>
+              </>
+            )}
+
+            {/* On the photo, not below it: the window keeps one height on
+                every view, so Result and Record never move under a finger. */}
+            {file && !uploading && (
+              <div className="absolute bottom-2 right-2 flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  leftIcon={<LuRefreshCw />}
+                  onClick={() => takeInputRef.current?.click()}
+                  isDisabled={isDisabled}
+                  className="bg-background/90 shadow-sm backdrop-blur-sm"
+                >
+                  <Trans>Retake</Trans>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  leftIcon={<LuTrash />}
+                  onClick={removePhoto}
+                  isDisabled={isDisabled}
+                  className="bg-background/90 shadow-sm backdrop-blur-sm"
+                >
+                  <Trans>Remove</Trans>
+                </Button>
+              </div>
+            )}
+
+            {uploading && (
+              <div
+                role="status"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/80 text-sm text-muted-foreground"
+              >
+                <Spinner size={24} aria-hidden />
+                <Trans>Uploading photo</Trans>
+              </div>
+            )}
+
+            {/* A phone has no room beside the photo: the reference is an
+                inset in its corner, a tap away from full size. */}
+            {referenceUrl && (
+              <button
+                type="button"
+                aria-label={t`Reference image: ${label}`}
+                onClick={() =>
+                  setZoom({
+                    src: referenceUrl,
+                    caption: t`Reference: ${label}`
+                  })
+                }
+                className="absolute right-2 top-2 aspect-[4/3] w-24 overflow-hidden rounded-md border-2 border-background bg-muted shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+              >
+                <img
+                  src={referenceUrl}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex w-full min-w-0 flex-col gap-3">
+    <div className="w-full min-w-0">
       <input
         ref={takeInputRef}
         type="file"
@@ -259,198 +438,18 @@ export function PhotoSequence({
         onChange={onInputChange}
       />
 
-      {isList && (
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 flex-1 truncate text-base font-medium">
-            {t`${number} of ${total} · ${label}`}
-          </span>
-          {slot.required && (
-            <Badge variant="red" className="shrink-0">
-              <Trans>Required</Trans>
-            </Badge>
-          )}
+      {isList ? (
+        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(11rem,14rem)_minmax(0,1fr)]">
+          <ShotList
+            slots={slots}
+            index={index}
+            fileFor={fileFor}
+            onSelect={setPosition}
+          />
+          {stage}
         </div>
-      )}
-
-      <div
-        className={cn("grid min-w-0 gap-3", referenceUrl && "md:grid-cols-2")}
-      >
-        {referenceUrl && (
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-xs text-muted-foreground">
-              <Trans>Reference</Trans>
-            </span>
-            <button
-              type="button"
-              aria-label={t`Reference image: ${label}`}
-              onClick={() =>
-                setZoom({ src: referenceUrl, caption: t`Reference: ${label}` })
-              }
-              className="flex min-h-48 w-full min-w-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <img
-                src={referenceUrl}
-                alt=""
-                className="block max-h-[40vh] w-full object-contain"
-              />
-            </button>
-          </div>
-        )}
-
-        <div className="flex min-w-0 flex-col gap-1">
-          {referenceUrl && (
-            <span className="text-xs text-muted-foreground">
-              <Trans>Your photo</Trans>
-            </span>
-          )}
-          <div
-            {...getRootProps()}
-            className={cn(
-              "flex min-h-48 w-full min-w-0 flex-col items-center justify-center gap-3 rounded-lg border bg-muted/40 p-3",
-              isDragActive && "border-primary bg-primary/10"
-            )}
-          >
-            {uploading ? (
-              <div
-                role="status"
-                className="flex flex-col items-center gap-2 text-sm text-muted-foreground"
-              >
-                <Spinner size={24} aria-hidden />
-                <Trans>Uploading photo</Trans>
-              </div>
-            ) : file ? (
-              <>
-                <button
-                  type="button"
-                  aria-label={t`Open photo: ${label}`}
-                  onClick={() =>
-                    setZoom({ src: getPrivateUrl(file.path), caption: label })
-                  }
-                  className="w-full min-w-0 overflow-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <img
-                    src={getPrivateUrl(file.path)}
-                    alt=""
-                    className="block max-h-[40vh] w-full object-contain"
-                  />
-                </button>
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    leftIcon={<LuRefreshCw />}
-                    onClick={() => takeInputRef.current?.click()}
-                    isDisabled={isDisabled}
-                  >
-                    <Trans>Retake</Trans>
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    leftIcon={<LuTrash />}
-                    onClick={removePhoto}
-                    isDisabled={isDisabled}
-                  >
-                    <Trans>Remove</Trans>
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button
-                    size="lg"
-                    leftIcon={<LuCamera />}
-                    onClick={() => takeInputRef.current?.click()}
-                    isDisabled={isDisabled}
-                  >
-                    <Trans>Take photo</Trans>
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    leftIcon={<LuImage />}
-                    onClick={() => chooseInputRef.current?.click()}
-                    isDisabled={isDisabled}
-                  >
-                    <Trans>Choose file</Trans>
-                  </Button>
-                </div>
-                <p className="hidden text-xs text-muted-foreground md:block">
-                  <Trans>or drop a photo here</Trans>
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {isList && (
-        <>
-          {requiredTotal > 0 && (
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {t`${requiredDone} of ${requiredTotal} required photos`}
-            </p>
-          )}
-          <div className="flex gap-2 overflow-x-auto p-1">
-            {slots.map((s, i) => {
-              const tileFile = fileFor(s);
-              const tileNumber = i + 1;
-              const tileLabel = s.label;
-              // The red outline alone is colour: say the state too.
-              const tileState = tileFile
-                ? t`taken`
-                : s.required
-                  ? t`required, not taken`
-                  : t`optional, not taken`;
-              return (
-                <button
-                  key={s.id ?? i}
-                  type="button"
-                  aria-label={t`Photo ${tileNumber}: ${tileLabel}, ${tileState}`}
-                  aria-current={i === index ? "step" : undefined}
-                  onClick={() => setPosition(i)}
-                  className={cn(
-                    "flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    s.required && !tileFile && "border-red-500",
-                    i === index &&
-                      "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                  )}
-                >
-                  {tileFile ? (
-                    <img
-                      src={getPrivateUrl(tileFile.path)}
-                      alt=""
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    tileNumber
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex justify-between gap-2">
-            <Button
-              variant="secondary"
-              size="lg"
-              leftIcon={<LuChevronLeft />}
-              isDisabled={index === 0}
-              onClick={() => setPosition(index - 1)}
-            >
-              <Trans>Previous</Trans>
-            </Button>
-            <Button
-              variant="secondary"
-              size="lg"
-              rightIcon={<LuChevronRight />}
-              isDisabled={index === slots.length - 1}
-              onClick={() => setPosition(index + 1)}
-            >
-              <Trans>Next</Trans>
-            </Button>
-          </div>
-        </>
+      ) : (
+        stage
       )}
 
       <ImageZoomViewer
@@ -461,6 +460,164 @@ export function PhotoSequence({
         onClose={() => setZoom(null)}
       />
     </div>
+  );
+}
+
+// Reference and photo share one frame, so the two shots compare at a glance.
+// The height cap keeps a wide phone's frame, and the photo's Retake and
+// Remove, above the result band.
+const FRAME =
+  "relative flex aspect-[4/3] max-h-[45dvh] w-full min-w-0 items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Taken, Required (only while missing) or Optional. Never colour alone. */
+function ShotState({
+  slot,
+  taken,
+  compact = false
+}: {
+  slot: Slot;
+  taken: boolean;
+  compact?: boolean;
+}) {
+  const text = compact ? "text-xs" : "text-sm";
+  if (taken) {
+    return (
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400",
+          text
+        )}
+      >
+        <LuCircleCheck className="size-4" aria-hidden />
+        <Trans>Taken</Trans>
+      </span>
+    );
+  }
+  if (slot.required) {
+    return (
+      <span
+        className={cn(
+          "shrink-0 font-medium text-red-600 dark:text-red-400",
+          text
+        )}
+      >
+        <Trans>Required</Trans>
+      </span>
+    );
+  }
+  return (
+    <span className={cn("shrink-0 text-muted-foreground", text)}>
+      <Trans>Optional</Trans>
+    </span>
+  );
+}
+
+/**
+ * Every view of the step, named. A rail on a tablet, a row of chips on a
+ * phone. Each item shows the photo once it is taken, else the reference.
+ */
+function ShotList({
+  slots,
+  index,
+  fileFor,
+  onSelect
+}: {
+  slots: Slot[];
+  index: number;
+  fileFor: (slot: Slot) => PhotoSequenceFile | null;
+  onSelect: (index: number) => void;
+}) {
+  const { t } = useLingui();
+  const done = slots.filter((s) => fileFor(s)).length;
+  const total = slots.length;
+
+  return (
+    <nav aria-label={t`Photos`} className="flex min-w-0 flex-col gap-3">
+      <div className="flex h-7 items-center justify-between gap-2 px-1">
+        <span className="text-xs font-medium text-muted-foreground">
+          <Trans>Photos</Trans>
+        </span>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {t`${done} of ${total}`}
+        </span>
+      </div>
+      <ol className="flex gap-2 overflow-x-auto p-0.5 md:flex-col md:gap-1 md:overflow-visible md:p-0">
+        {slots.map((s, i) => {
+          const tileFile = fileFor(s);
+          const taken = !!tileFile;
+          const thumb = tileFile
+            ? getPrivateUrl(tileFile.path)
+            : s.referenceImagePath
+              ? getPrivateUrl(s.referenceImagePath)
+              : null;
+          const tileNumber = i + 1;
+          const tileLabel = s.label;
+          const tileState = taken
+            ? t`taken`
+            : s.required
+              ? t`required, not taken`
+              : t`optional, not taken`;
+          const current = i === index;
+          return (
+            <li key={s.id ?? i} className="shrink-0 md:shrink">
+              <button
+                type="button"
+                aria-label={t`Photo ${tileNumber}: ${tileLabel}, ${tileState}`}
+                aria-current={current ? "step" : undefined}
+                onClick={() => onSelect(i)}
+                className={cn(
+                  "group flex items-center gap-3 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  // Phone: a 56px chip. Tablet: a full-width row.
+                  "relative size-14 justify-center border md:size-auto md:w-full md:justify-start md:border-0 md:p-1.5",
+                  current
+                    ? "border-primary bg-accent ring-2 ring-primary md:ring-0"
+                    : "hover:bg-accent/60"
+                )}
+              >
+                <span className="relative flex size-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-sm font-medium tabular-nums text-muted-foreground md:size-12 md:rounded-md">
+                  {thumb ? (
+                    <img
+                      src={thumb}
+                      alt=""
+                      loading="lazy"
+                      className={cn(
+                        "size-full object-cover",
+                        !taken && "opacity-40 grayscale"
+                      )}
+                    />
+                  ) : (
+                    tileNumber
+                  )}
+                </span>
+                {/* Phone chips name nothing: the state is a corner mark. */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full border-2 border-background md:hidden",
+                    taken
+                      ? "bg-emerald-500 text-white"
+                      : s.required
+                        ? "bg-red-500"
+                        : "hidden"
+                  )}
+                >
+                  {taken && <LuCheck className="size-3" />}
+                </span>
+                <span className="hidden min-w-0 flex-1 flex-col md:flex">
+                  <span className="line-clamp-2 text-sm font-medium leading-snug">
+                    <span className="tabular-nums text-muted-foreground">
+                      {tileNumber}
+                    </span>{" "}
+                    {tileLabel}
+                  </span>
+                  <ShotState slot={s} taken={taken} compact />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 

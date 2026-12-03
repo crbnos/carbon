@@ -56,7 +56,7 @@ BEGIN
 - Every public `SECURITY DEFINER` function guards its caller: the `public-definer-function-authorizes-caller` invariant (`pnpm --filter @carbon/checks invariants`).
 - A branch's migration that redefines a view or function another migration also redefines: `pnpm --filter @carbon/checks clobbers` (run it after a merge or rebase that touches migrations).
 - No policy or managed function in a migration: `no-authz-ddl-in-migrations`.
-- Tenant isolation of RPCs: `e2e/database/sql/rpc-privileges.test.sql`.
+- Tenant isolation of RPCs: `tests/integration/sql/rpc-privileges.test.sql`.
 
 ## Copy from
 

@@ -1267,7 +1267,7 @@ export async function insertPurchaseInvoice(
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
     supplierShippingCost?: number;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; invoiceId: string } | null;
@@ -1402,7 +1402,7 @@ export async function updatePurchaseInvoice(
     dateDue?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -1432,13 +1432,13 @@ export async function upsertPurchaseInvoice(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof purchaseInvoiceValidator>, "id" | "invoiceId"> & {
         id: string;
         invoiceId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // Shipping cost belongs to purchaseInvoiceDelivery, not the invoice row.
@@ -1551,7 +1551,7 @@ export async function upsertPurchaseInvoiceDelivery(
   purchaseInvoiceDelivery: z.infer<typeof purchaseInvoiceDeliveryValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   // The company scopes the row; it is never written to it.
@@ -1571,12 +1571,12 @@ export async function upsertPurchaseInvoiceLine(
     | (Omit<z.infer<typeof purchaseInvoiceLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof purchaseInvoiceLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // Only `create-lease-invoices` links a line to a lease payment row, when
@@ -1652,7 +1652,7 @@ export async function insertSalesInvoice(
     dateDue?: string;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   },
   system: SupabaseClient<Database> = client
 ): Promise<{
@@ -1794,7 +1794,7 @@ export async function updateSalesInvoice(
     dateDue?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -1824,13 +1824,13 @@ export async function upsertSalesInvoice(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesInvoiceValidator>, "id" | "invoiceId"> & {
         id: string;
         invoiceId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in salesInvoice) {
@@ -1942,7 +1942,7 @@ export async function upsertSalesInvoiceShipment(
   salesInvoiceShipment: z.infer<typeof salesInvoiceShipmentValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   // The company scopes the row; it is never written to it.
@@ -1963,12 +1963,12 @@ export async function upsertSalesInvoiceLine(
     | (Omit<z.infer<typeof salesInvoiceLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesInvoiceLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // salesInvoiceLine has no purchase order columns.
@@ -2258,7 +2258,7 @@ export async function updateReimbursement(
   reimbursement: z.infer<typeof reimbursementUpdateValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { id, companyId, ...update } = reimbursement;
@@ -4006,12 +4006,12 @@ export async function upsertPayment(
         paymentId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof paymentValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in payment) {
@@ -5158,14 +5158,14 @@ export async function upsertMemo(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof memoValidator>, "id"> & {
         id: string;
         companyId: string;
         companyGroupId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ): Promise<{
   data: { id: string; memoId: string } | null;

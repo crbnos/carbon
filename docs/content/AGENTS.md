@@ -8,7 +8,7 @@ Carbon's written content: the docs site's MDX, the manufacturing glossary, and t
 cd docs/content && pnpm exec vitest list
 ```
 
-- No test under `e2e/` uses this package. The agent's reads of the pages are tested in `apps/erp/app/modules/agent/agent.kb.test.ts`.
+- No test under `tests/` uses this package. The agent's reads of the pages are tested in `apps/erp/app/modules/agent/agent.kb.test.ts`.
 
 ## Where things are
 

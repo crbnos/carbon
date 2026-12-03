@@ -2568,7 +2568,7 @@ export async function updateTrackedEntityExpiry(
       .from("trackedEntity")
       .update({
         expirationDate: args.expirationDate,
-        attributes: nextAttrs as unknown as Json
+        attributes: nextAttrs as unknown as NonNullable<Json>
       })
       .eq("id", args.trackedEntityId)
       .select("id")
@@ -3073,7 +3073,7 @@ export async function insertInventoryCount(
     scope?: Json;
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -4650,13 +4650,13 @@ export async function upsertKanban(
     | (Omit<z.infer<typeof kanbanValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof kanbanValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // kanban has no customFields column. Its kanbanId is numbered by the
@@ -4712,13 +4712,13 @@ export async function upsertReceipt(
         receiptId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof receiptValidator>, "id" | "receiptId"> & {
         id: string;
         receiptId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in receipt) {
@@ -4763,7 +4763,7 @@ export async function upsertStorageUnit(
         kitRack?: boolean;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof storageUnitValidator>,
@@ -4773,7 +4773,7 @@ export async function upsertStorageUnit(
         kitRack?: boolean;
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in storageUnit) {
@@ -4803,12 +4803,12 @@ export async function upsertShippingMethod(
     | (Omit<z.infer<typeof shippingMethodValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof shippingMethodValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in shippingMethod) {
@@ -4837,13 +4837,13 @@ export async function upsertShipment(
         shipmentId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof shipmentValidator>, "id" | "shipmentId"> & {
         id: string;
         shipmentId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in shipment) {
@@ -4868,7 +4868,7 @@ export async function upsertStockTransfer(
         stockTransferId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
@@ -4876,7 +4876,7 @@ export async function upsertStockTransfer(
         stockTransferId: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   if ("createdBy" in stockTransfer) {
@@ -4951,13 +4951,13 @@ export async function upsertWarehouseTransfer(
         transferId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof warehouseTransferValidator>, "id" | "transferId"> & {
         id: string;
         transferId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in transfer) {
@@ -5172,13 +5172,13 @@ export async function upsertStorageType(
         nonNettable?: boolean;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof storageTypeValidator>, "id" | "nonNettable"> & {
         nonNettable?: boolean;
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in storageType) {
@@ -5675,13 +5675,13 @@ export async function upsertPickingList(
         pickingListId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof pickingListValidator>, "id" | "pickingListId"> & {
         id: string;
         pickingListId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in pickingList) {
@@ -7034,7 +7034,7 @@ export async function insertStockTransfer(
     companyId: string;
     createdBy: string;
     stockTransferId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; stockTransferId: string } | null;
@@ -7123,7 +7123,7 @@ export async function insertWarehouseTransfer(
     expectedReceiptDate?: string;
     notes?: string;
     reference?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; transferId: string } | null;
@@ -7194,7 +7194,7 @@ export async function updateStockTransfer(
     locationId?: string;
     stockTransferId?: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -7229,7 +7229,7 @@ export async function updateWarehouseTransfer(
     notes?: string;
     reference?: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -9871,7 +9871,7 @@ export async function assignBatchToUnnumberedStock(
               at: datetime.timestamp(),
               reason
             }
-          } as unknown as Json,
+          } as unknown as NonNullable<Json>,
           companyId,
           createdBy: userId
         })
@@ -10831,7 +10831,7 @@ export async function enrichEntityPropertyLabels(
         const label = labelById.get(key);
         renamed[label && !(label in attrs) ? label : key] = value;
       }
-      return { ...entity, attributes: renamed as Json };
+      return { ...entity, attributes: renamed as NonNullable<Json> };
     })
   };
 }
@@ -11860,7 +11860,7 @@ export async function postInventoryCount(
                 userId,
                 at: nowIso
               }
-            } as unknown as Json,
+            } as unknown as NonNullable<Json>,
             companyId,
             createdBy: userId
           }))
@@ -21155,7 +21155,7 @@ export async function postShipment(
                     .values({
                       ...split.activityInsert,
                       attributes: split.activityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       sourceDocumentReadableId: shipmentHeader.shipmentId,
                       createdAt: today
                     })
@@ -21166,7 +21166,7 @@ export async function postShipment(
                     .values({
                       ...split.childEntityInsert,
                       attributes: split.childEntityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       createdAt: today
                     } as Insertable<KyselyDatabase["trackedEntity"]>)
                     .execute();
@@ -21198,7 +21198,8 @@ export async function postShipment(
                     .updateTable("trackedEntity")
                     .set({
                       quantity: split.parentUpdate.quantity,
-                      attributes: retainedAttributes as unknown as Json
+                      attributes:
+                        retainedAttributes as unknown as NonNullable<Json>
                     })
                     .where("id", "=", splitInfo.originalEntityId)
                     .where("companyId", "=", companyId)
@@ -21665,7 +21666,7 @@ export async function postShipment(
                     .values({
                       ...split.activityInsert,
                       attributes: split.activityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       sourceDocumentReadableId: shipmentHeader.shipmentId,
                       createdAt: today
                     })
@@ -21676,7 +21677,7 @@ export async function postShipment(
                     .values({
                       ...split.childEntityInsert,
                       attributes: split.childEntityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       createdAt: today
                     } as Insertable<KyselyDatabase["trackedEntity"]>)
                     .execute();
@@ -21708,7 +21709,8 @@ export async function postShipment(
                     .updateTable("trackedEntity")
                     .set({
                       quantity: split.parentUpdate.quantity,
-                      attributes: retainedAttributes as unknown as Json
+                      attributes:
+                        retainedAttributes as unknown as NonNullable<Json>
                     })
                     .where("id", "=", splitInfo.originalEntityId)
                     .where("companyId", "=", companyId)
@@ -22883,7 +22885,7 @@ export async function postShipment(
                   .updateTable("trackedEntity")
                   .set({
                     quantity: built.parentUpdate.quantity,
-                    attributes: retainedAttributes as Json
+                    attributes: retainedAttributes as NonNullable<Json>
                   })
                   .where("id", "=", parent.id)
                   .where("companyId", "=", companyId)
@@ -25515,7 +25517,7 @@ async function planInventoryAdjustment(
       .updateTable("trackedEntity")
       .set({
         expirationDate: providedExpirationDate,
-        attributes: nextAttrs as unknown as Json
+        attributes: nextAttrs as unknown as NonNullable<Json>
       })
       .where("id", "=", targetEntityId)
       .where("companyId", "=", companyId)
@@ -25756,7 +25758,8 @@ async function postScrap(
           ...split.childEntityInsert,
           sourceDocument: split.childEntityInsert.sourceDocument ?? "Item",
           sourceDocumentId: split.childEntityInsert.sourceDocumentId ?? itemId,
-          attributes: split.childEntityInsert.attributes as unknown as Json
+          attributes: split.childEntityInsert
+            .attributes as unknown as NonNullable<Json>
         })
         .execute();
       await trx
@@ -25769,7 +25772,8 @@ async function postScrap(
         .insertInto("trackedActivity")
         .values({
           ...split.activityInsert,
-          attributes: split.activityInsert.attributes as unknown as Json
+          attributes: split.activityInsert
+            .attributes as unknown as NonNullable<Json>
         })
         .execute();
       await trx
@@ -26360,7 +26364,7 @@ async function adjustOnHand(
           quantity: round(signedQuantity),
           status: "Available",
           expirationDate,
-          attributes: attributes as unknown as Json,
+          attributes: attributes as unknown as NonNullable<Json>,
           companyId,
           createdBy: userId
         })
@@ -33171,7 +33175,8 @@ export async function issueMaterial(
                   scrappedEntity?.sourceDocumentReadableId,
                 quantity: replacementUnits,
                 status: "Reserved",
-                attributes: scrappedEntityAttributes as unknown as Json,
+                attributes:
+                  scrappedEntityAttributes as unknown as NonNullable<Json>,
                 itemId: makeMethod.itemId ?? null,
                 expirationDate: scrappedEntity?.expirationDate ?? null,
                 readableId: spawnReadableId,
@@ -35238,7 +35243,8 @@ export async function issueMaterial(
             sourceDocument: records.mergedEntityInsert.sourceDocument as string,
             sourceDocumentId: records.mergedEntityInsert
               .sourceDocumentId as string,
-            attributes: records.mergedEntityInsert.attributes as Json
+            attributes: records.mergedEntityInsert
+              .attributes as NonNullable<Json>
           })
           .execute();
 
@@ -35246,7 +35252,7 @@ export async function issueMaterial(
           .insertInto("trackedActivity")
           .values({
             ...records.activityInsert,
-            attributes: records.activityInsert.attributes as Json
+            attributes: records.activityInsert.attributes as NonNullable<Json>
           })
           .execute();
 

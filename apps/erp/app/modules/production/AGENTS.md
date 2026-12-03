@@ -5,19 +5,19 @@ Jobs (work orders) and their methods, operations and materials; operation batche
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/production
-cd e2e && pnpm exec vitest list database/planning database/mes
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/production
+cd tests && pnpm exec vitest list integration/planning integration/mes
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/production
 ```
 
-- Browser flows: `e2e/ui/production/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
-- What a test can make and do (a job, an operation): `e2e/ui/records/production/`. These are the module's verbs.
-- Planned orders, planning's Apply and the MRP run: `e2e/database/planning/`.
-- The shop floor's writes on jobs (the MES services): `e2e/database/mes/`. The shared timer: `packages/lib/src/production/timer.test.ts`.
-- Job completion, backflush and the loaded operation in SQL: `e2e/database/sql/` (the files named job-completion, backflush and work-center-loaded-operation).
-- Outside processing cost and guards: `e2e/database/inventory/post-receipt/`. Production GL postings: `e2e/database/accounting/always-post-production.test.ts`.
+- Browser flows: `tests/e2e/production/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- What a test can make and do (a job, an operation): `tests/e2e/records/production/`. These are the module's verbs.
+- Planned orders, planning's Apply and the MRP run: `tests/integration/planning/`.
+- The shop floor's writes on jobs (the MES services): `tests/integration/mes/`. The shared timer: `packages/lib/src/production/timer.test.ts`.
+- Job completion, backflush and the loaded operation in SQL: `tests/integration/sql/` (the files named job-completion, backflush and work-center-loaded-operation).
+- Outside processing cost and guards: `tests/integration/inventory/post-receipt/`. Production GL postings: `tests/integration/accounting/always-post-production.test.ts`.
 
 ## Rules no test proves yet
 

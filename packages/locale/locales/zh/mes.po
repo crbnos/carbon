@@ -48,8 +48,8 @@ msgstr "（已停用）"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - 组 {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · 第 {1} 组"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {# 张照片} other {# 张照片}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {落后于目标 # 天}}"
 
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} 项不合格"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 及其他 {moreParts} 项"
 
-msgid "{number} of {total} · {label}"
-msgstr "第 {number} 张，共 {total} 张 · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{numerator}/{denominator}"
 
@@ -258,9 +258,6 @@ msgstr "本工序已用 {quantity}"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} 个工单"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "必需照片 {requiredDone}/{requiredTotal}"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} 已报废"
@@ -736,6 +733,9 @@ msgstr "选择文件"
 
 msgid "Choose how Carbon reaches you."
 msgstr "选择 Carbon 如何与您联系。"
+
+msgid "Choose Pass or Fail"
+msgstr "选择合格或不合格"
 
 msgid "Choose the operation to open for this unit"
 msgstr "为此单件选择要打开的工序"
@@ -2457,9 +2457,6 @@ msgstr "已通过"
 msgid "Passed inspection"
 msgstr "已通过检验"
 
-msgid "Passed Inspection"
-msgstr "已通过检验"
-
 msgid "Passkey name"
 msgstr "通行密钥名称"
 
@@ -2499,6 +2496,9 @@ msgstr "电话"
 
 msgid "Photo"
 msgstr "照片"
+
+msgid "Photo (optional)"
+msgstr "照片（可选）"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "照片 {tileNumber}：{tileLabel}，{tileState}"
@@ -2624,9 +2624,6 @@ msgstr "上一个"
 
 msgid "Preventive"
 msgstr "预防性"
-
-msgid "Previous"
-msgstr "上一张"
 
 msgid "Previous step"
 msgstr "上一步骤"
@@ -3521,6 +3518,9 @@ msgid "Take photo"
 msgstr "拍照"
 
 msgid "taken"
+msgstr "已拍摄"
+
+msgid "Taken"
 msgstr "已拍摄"
 
 msgid "Takes the work center offline"

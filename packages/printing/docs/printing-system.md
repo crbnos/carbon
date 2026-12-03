@@ -6,11 +6,11 @@ Labels and documents printed from a queue of `printJob` rows: generated and deli
 
 ```bash
 # When a unit's label and a picking list's travelers print, and the claim
-cd e2e && pnpm exec vitest list database/production/traveler-print-claim
+cd tests && pnpm exec vitest list integration/production/traveler-print-claim
 cd packages/database && pnpm exec vitest list src/travelers
 # Printer routes: API key, media size, delete
 cd apps/erp && pnpm exec vitest list app/modules/settings/settings.printer-route
-cd e2e && pnpm exec vitest list database/settings/settings-operations
+cd tests && pnpm exec vitest list integration/settings/settings-operations
 # ZPL renderers; label sizes and dpi
 cd packages/documents && pnpm exec vitest list src/zpl
 cd packages/utils && pnpm exec vitest list src/labels
@@ -26,8 +26,8 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - `reprintPrintJob` refuses a ZPL job for a printer at another dpi: the row keeps only the finished content (`canResendToPrinter`).
 - A long QR value shrinks its module until it fits the label (`fitQrModule`).
 - A label type with no built-in renderer and no template fails the job, naming the label type and media size that need a template.
-- The ProxyBox API key never leaves the server: it is read with the service role (`getPrinterApiKey`) only by delivery.
-- Both shells read printer routes as the system (`getPrinterRoutes` on the service role), so printing a label needs only View on the source document's page, which `apps/mes/app/routes/x+/print.tsx` checks. Settings › Printing only manages printers.
+- The ProxyBox API key never leaves the server: it is read with the service role (`getPrinterApiKey`) only by delivery and `testPrinterRoute`. It is not stored on the job: delivery finds the route by the job's `printerUrl`, so a changed key applies to the next delivery.
+- Both shells read printer routes as the system through `getPrinterChoices`, which returns no `printerUrl`, so printing a label needs only View on the source document's page, which `apps/mes/app/routes/x+/print.tsx` checks. Settings › Printing only manages printers.
 
 ## Where to start reading
 
@@ -45,7 +45,8 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - Traveler claim — `pickingList.travelersPrintedAt`, set by one conditional update when the list leaves Draft. Only the call that sets it prints.
 - Operation label — printed at the first operation of a make method unless a printed traveler already carries it, and at the last operation of the top-level make method when the item's serial sequence asks for it.
 - Kanban card in ZPL — needs media of at least 3" x 2" (`canHoldKanbanLabel`); a PDF printer with smaller media prints the company's `kanbanLabelSize`.
-- Job retention — the daily cleanup deletes completed jobs after 30 days and failed jobs after 90.
+- Unsent job — a completed job with an empty `printerUrl` was never sent: no printer was found (no location on the request, or no route assigned). Its content waits for a reprint (`processDocumentType`).
+- Job retention — the daily cleanup (`packages/jobs/src/inngest/functions/scheduled/cleanup.ts`) deletes completed jobs after 30 days and failed jobs after 90. A job still generating, queued or printing is never deleted.
 
 ## Never
 
@@ -62,6 +63,7 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - settings — `savePrinterRoute`, `removePrinterRoute`, `assignPrinter`, `testPrinterRoute` (`settings.server.ts`); assignments live in `companySettings.printing`.
 - documents — the PDF and ZPL renderers; the `trackingLabel` template drives product labels (`packages/documents/docs/document-template-customizer.md`).
 - file routes — `apps/erp/app/routes/file+/*/…labels[.]{pdf,zpl}.tsx` download labels when no printer is set up.
+- Labelary — the print jobs table (`apps/erp/app/modules/settings/ui/Printing/PrintJobsTable.tsx`) previews a ZPL job by posting its content from the browser to the public Labelary API.
 
 ## Typecheck
 
@@ -72,7 +74,7 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Design records
 
-- The package: `packages/printing/AGENTS.md`, `packages/printing/printing-integration.md`
+- The package: `packages/printing/AGENTS.md`
 - Kanban labels: `apps/erp/app/modules/inventory/docs/kanban-system.md` (Labels)
 
 ## Code outside this folder

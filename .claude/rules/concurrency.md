@@ -42,9 +42,8 @@ The checks read text, one function at a time. They cannot see a side effect or a
 
 - Lock, then re-check the status under it: `lockPostedReceipt` and its callers in `apps/erp/app/modules/inventory/inventory.service.ts`.
 - Re-read a total after the lock the other writer takes: `issueJobOperationMaterials` reads `quantityIssued` again after `lockUntrackedDraws` (same file).
-- Idempotency key on an external create: `idempotencyKey` in `packages/ee/src/accounting/core/operations.ts`.
-- Two-connection test: `e2e/database/accounting/period-close-concurrency.test.ts`.
-- A count across rows (the last active Admin): lock every row of the set in one order, `lockActiveAdmins` (`packages/database/src/access/write.ts`), proven by `e2e/database/users/last-admin-concurrency.ee.test.ts`.
+- Idempotency key on an external create: `idempotencyKey` in `packages/ee/src/accounting/core/operations.ts`. Internally a check is a key `<page>_<action>`, such as `sales.quotes_view` or `inventory.quantities_update`. A level holds these actions: View holds view; Create holds view and create; Edit holds view, create and update; Full holds all four. So `inventory.quantities_update` means Edit or Full on that page. The Items row in the grid is the `parts` module. Grants are rows of the `permission` table, one per role (`employeeTypeId`), person (`userId`) or API key (`apiKeyId`). A person's level is their own grant on the module if one exists, else their role's. The Admin system type resolves to Full and ignores grants.
+- A count across rows (the last active Admin): lock every row of the set in one order, `lockActiveAdmins` (`packages/database/src/access/write.ts`), proven by `tests/integration/users/last-admin-concurrency.ee.test.ts`.
 
 ## See also
 

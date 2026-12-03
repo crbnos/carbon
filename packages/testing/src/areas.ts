@@ -27,7 +27,7 @@ const isUnreachable = picomatch(
     ".claude/**",
     "docs/**",
     "**/*.md",
-    "e2e/database/**",
+    "tests/integration/**",
     "**/*.test.{ts,tsx}",
     ".github/**"
   ],

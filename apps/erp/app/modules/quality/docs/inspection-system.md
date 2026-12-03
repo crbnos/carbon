@@ -5,8 +5,8 @@ Inspection lots (Receipt, Job Operation, Manual), the engine that records and de
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/quality database/mes/inspection-outcome.test.ts
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/quality integration/mes/inspection-outcome.test.ts
 # The engine's pure rules: verdicts, rejection, sampling
 cd packages/database && pnpm exec vitest list src/quality.test.ts src/inspection-verdict.test.ts
 # Unit tests beside the code: sampling tables, plan autosave, MES outcome, grid entry
@@ -15,8 +15,8 @@ cd apps/mes && pnpm exec vitest list app/utils/inspectionOutcome.test.ts
 cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 ```
 
-- The hold guard in SQL: `e2e/database/sql/inspection-hold.test.sql` (its header says how to run it).
-- PMI plans: `e2e/database/sql/pmi-inspection-plans.test.sql`, `packages/viewer/src/pmi.test.ts`, `packages/jobs/src/inngest/functions/tasks/pmi-inspection-plan.test.ts`.
+- The hold guard in SQL: `tests/integration/sql/inspection-hold.test.sql` (its header says how to run it).
+- PMI plans: `tests/integration/sql/pmi-inspection-plans.test.sql`, `packages/viewer/src/pmi.test.ts`, `packages/jobs/src/inngest/functions/tasks/pmi-inspection-plan.test.ts`.
 - There are no browser tests for inspections.
 
 ## Rules no test proves yet

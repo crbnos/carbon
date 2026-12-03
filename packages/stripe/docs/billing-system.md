@@ -14,7 +14,7 @@ cd packages/jobs && pnpm exec vitest list src/inngest/functions/scheduled/inacti
 cd packages/jobs && pnpm exec vitest list src/inngest/functions/scheduled/purge-inactive-companies
 cd packages/jobs && pnpm exec vitest list src/inngest/functions/scheduled/purge-company
 # The ownership transfer and the purge, against a real database
-cd e2e && pnpm exec vitest list database/settings/transfer-company-ownership database/platform/purge-company
+cd tests && pnpm exec vitest list integration/settings/transfer-company-ownership integration/platform/purge-company
 ```
 
 The Stripe sync itself has no test (see `packages/stripe/AGENTS.md`).

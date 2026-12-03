@@ -10,13 +10,13 @@ cd packages/react && pnpm exec vitest list
 ```
 
 - No database test covers this package.
-- Browser flows that use these components are in `e2e/ui/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows that use these components are in `tests/e2e/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
 - The dialog and outlet rules are also checks in `ci/checks/src/conformance/`: `no-unmounting-dialog`, `no-noop-open-change` and `no-bare-outlet`.
 
 ## Rules no test proves yet
 
 - On a phone every modal and drawer renders as a bottom sheet (`DialogSheetContent`).
-- A link prefetches on pointer down, not on hover (`PrefetchLink`).
+- A link prefetches on pointer down, not on hover or a predicted click (`PrefetchLink`).
 - A dismissed announcement stays dismissed per user and announcement id (`AnnouncementBar`).
 - An error screen for a lost connection reloads the data when the browser is back online or the tab is shown again (`useNetworkRetry`).
 - A keyboard click or reduced motion gets no icon pulse (`pulseNavIcon`).

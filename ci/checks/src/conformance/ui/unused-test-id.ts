@@ -16,8 +16,8 @@ const registry = (): Registry => TestRegistry;
 /** What finds elements by a test id: the browser tests, and `ui` itself, which
  *  taps `submit`. The rest of its package names ids only in examples. */
 const browserTests = (root: string) =>
-  loadTypescriptFiles(root, ["e2e/ui", "packages/testing/src"]).filter(
-    ({ file }) => file.startsWith("e2e/ui/") || file.endsWith("/src/ui.ts")
+  loadTypescriptFiles(root, ["tests/e2e", "packages/testing/src"]).filter(
+    ({ file }) => file.startsWith("tests/e2e/") || file.endsWith("/src/ui.ts")
   );
 
 // A name typed in the list is safe to use in the app and in a test, but the

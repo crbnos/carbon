@@ -208,8 +208,8 @@ export async function insertWorkflowVersion(
     workflowId: string;
     companyId: string;
     versionNumber: number;
-    nodes: Json;
-    edges: Json;
+    nodes: NonNullable<Json>;
+    edges: NonNullable<Json>;
     formatVersion: number;
     createdBy: string;
   }
@@ -234,8 +234,8 @@ export async function updateWorkflowDefinition(
   definition: {
     versionId: string;
     companyId: string;
-    nodes: Json;
-    edges: Json;
+    nodes: NonNullable<Json>;
+    edges: NonNullable<Json>;
     formatVersion: number;
     updatedBy: string;
   }
@@ -305,7 +305,7 @@ export async function updateWorkflowNodePositions(
   return requireAffected(
     client
       .from("workflowVersion")
-      .update({ nodes: nodes as unknown as Json })
+      .update({ nodes: nodes as unknown as NonNullable<Json> })
       .eq("id", versionId)
       .eq("companyId", companyId)
       .select("id")

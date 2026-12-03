@@ -9,11 +9,11 @@ The commercial code: plan and entitlement gates, the integrations registry, acco
 cd packages/ee && pnpm exec vitest list
 # One folder at a time
 cd packages/ee && pnpm exec vitest list src/accounting
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/integrations
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/integrations
 ```
 
-- More database tests of this package sit with the module they serve, as `*.ee.test.ts`: `e2e/database/accounting/indirect-rates/`, `e2e/database/projects/`, `e2e/database/users/`, `e2e/database/settings/`, `e2e/database/workflows/`.
+- More database tests of this package sit with the module they serve, as `*.ee.test.ts`: `tests/integration/accounting/indirect-rates/`, `tests/integration/projects/`, `tests/integration/users/`, `tests/integration/settings/`, `tests/integration/workflows/`.
 - Nested guides: `packages/ee/src/workflows/AGENTS.md` and `packages/ee/src/stripe-connect/AGENTS.md`.
 
 ## Rules no test proves yet

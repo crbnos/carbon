@@ -18,10 +18,10 @@ cd packages/ee && pnpm exec vitest list src/pegging
 # Grids, drawers, Apply, Order
 cd apps/erp && pnpm exec vitest list planning Planning
 # Database: writes, lock, races, convert
-cd e2e && pnpm exec vitest list database/planning
+cd tests && pnpm exec vitest list integration/planning
 ```
 
-- More database tests: `e2e/database/production/`, `e2e/database/projects/` and `e2e/database/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
+- More database tests: `tests/integration/production/`, `tests/integration/projects/` and `tests/integration/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
 - No browser test covers the planning screens.
 
 ## Rules no test proves yet

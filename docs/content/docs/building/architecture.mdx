@@ -21,7 +21,7 @@ Numbered references such as Postgres [[17]](#g17) link to definitions in the [Gl
 
 ## Part 1: The map
 
-Carbon is a monorepo [[10]](#g10) containing several applications and approximately 25 shared libraries,
+Carbon is a monorepo [[10]](#g10) containing several applications and 30 shared libraries,
 managed with pnpm workspaces and Turborepo [[25]](#g25). ERP and MES are the primary user-facing applications.
 
 One Postgres [[17]](#g17) database is the system of record. It also enforces row-level permissions,
@@ -66,24 +66,24 @@ The request completes after the row is written. Search indexing runs asynchronou
 
 ### The same story, with real files
 
-The following paths point to the implementation as of August 2026.
+The following paths point to the implementation as of December 2026.
 
 **1. The button.** It is a link, not a submit button.
 
-`apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrdersTable.tsx:502`
+`apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrdersTable.tsx:625`
 
 ```tsx
 primaryAction={
-  permissions.can("create", "purchasing") && (
+  permissions.has({ "purchasing.purchaseOrders": "Create" }) && (
     <New label={t`Purchase Order`} to={path.to.newPurchaseOrder} />
   )
 }
 ```
 
-`permissions.can(...)` hides actions the user cannot perform, but the server performs the authoritative
+`permissions.has(...)` hides actions the user cannot perform, but the server performs the authoritative
 permission check. `path.to.*` references the route registry in `apps/erp/app/utils/path.ts`; do not hardcode application URLs.
 
-**2. The form.** `apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrderForm.tsx:116`
+**2. The form.** `apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrderForm.tsx:92`
 
 ```tsx
 <ValidatedForm
@@ -97,41 +97,47 @@ permission check. `path.to.*` references the route registry in `apps/erp/app/uti
 `<Input name="...">` and `<Supplier name="...">` come from `~/components/Form`, which exports generic inputs
 and Carbon-specific selectors.
 
-**3. The schema.** `apps/erp/app/modules/purchasing/purchasing.models.ts:127`
+**3. The schema.** `apps/erp/app/modules/purchasing/purchasing.models.ts:194`
 
 ```ts
 export const purchaseOrderValidator = z.object({
   id: zfd.text(z.string().optional()),
   purchaseOrderId: zfd.text(z.string().optional()),
   purchaseOrderType: z.enum(purchaseOrderTypeType, {
-    /* ... */
+    error: "Type is required",
   }),
   supplierId: z.string().min(1, { message: "Supplier is required" }),
   locationId: zfd.text(z.string().optional()),
+  /* ... */
 });
 ```
 
 zod [[28]](#g28) provides runtime validation and inferred TypeScript types. `zod-form-data` (`zfd`)
 normalizes HTML form values; for example, `zfd.text()` converts an empty field from `""` to `undefined`.
 
-The browser and server validate against the same schema, and the service argument type is derived from it.
+The browser and the route validate against the same schema. The service function in step 5 then parses its own input schema, so a caller that skips the form is checked too.
 
-**4. The route.** `apps/erp/app/routes/x+/purchase-order+/new.tsx:29`
+**4. The route.** `apps/erp/app/routes/x+/purchase-order+/new.tsx:36`
 
 ```ts
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, companyGroupId, userId } =
-    await requirePermissions(request, {
-      create: "purchasing",
-      bypassRls: true,
-    });
+  const { client, companyId, companyGroupId, userId } = await authorize(
+    request,
+    { "purchasing.purchaseOrders": "Create" },
+    { bypassRls: true }
+  );
 
   const formData = await request.formData();
   const validation = await validator(newPurchaseOrderValidator).validate(
     formData
   );
   if (validation.error) return validationError(validation.error);
+
+  // bypassRls hands back the service role: prove the form's ids are this company's.
+  await requireCompanyRecord(client, "supplier", companyId, {
+    id: validation.data.supplierId,
+  }); /* ... and the supplier location, the contact and the location */
 
   const result = await insertPurchaseOrder(client, {
     ...validation.data,
@@ -154,9 +160,35 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 ```
 
-Carbon writes follow this sequence:
+`authorize` (from `@carbon/auth/auth.server`) authenticates the caller and refuses them unless they hold
+**Create** on the Purchase Orders page. This route is an older shape: it asks for the service-role client and calls
+the building block from step 6 itself. Most actions instead make one call through the operations `authorize` returns,
+as the order's edit form does (`apps/erp/app/routes/x+/purchase-order+/$orderId.details.tsx:73`):
 
-> **assert the method → check permissions → validate → call a service → redirect.**
+```ts
+export async function action(args: ActionFunctionArgs) {
+  const input = await validator(purchaseOrderValidator).request(args, {
+    params: ["orderId"],
+  });
+  if ("invalid" in input) return input.invalid;
+  const { data, params } = input;
+  const { api } = await authorize(args.request);
+  const result = await api.purchasing.updatePurchaseOrder({
+    id: params.orderId,
+    supplierId: data.supplierId /* ... */,
+  });
+  return respond(args.request, result).redirect(
+    path.to.purchaseOrder(params.orderId),
+    { message: "Updated purchase order" }
+  );
+}
+```
+
+With no gate, `authorize(args.request)` admits any employee or API key of the company; each call on `api` is then
+checked against that operation's own permission. A refused write stays on its form with the error shown inline, and
+what the user typed is kept. Carbon writes follow this sequence:
+
+> **validate → authorize → call one service function → return the result or redirect.**
 
 A file under `apps/erp/app/routes/` can export up to three things that matter here:
 
@@ -168,9 +200,45 @@ A file under `apps/erp/app/routes/` can export up to three things that matter he
 
 `loader` and `action` are excluded from browser JavaScript, so they can use secrets and server-only database clients.
 
-**5. The service function.** `apps/erp/app/modules/purchasing/purchasing.service.ts:1393`
+**5. The service function.** `apps/erp/app/modules/purchasing/purchasing.server.ts:6820`
 
-Routes call service functions instead of accessing the database directly. A service function accepts a database client as its first argument and returns Supabase's `{ data, error }` result.
+Every operation is one service function [[13]](#g13): a `defineServiceFn` const in its module's
+`<module>.server.ts`, with an input schema, a permission and a body.
+
+```ts
+/**
+ * Create a new purchase order with all business logic ...
+ *
+ * @mcp
+ */
+export const insertPurchaseOrder = defineServiceFn({
+  input: z.looseObject({
+    supplierId: z.string(),
+    purchaseOrderId: z.string().optional(),
+    /* ... */
+  }),
+  permission: { "purchasing.purchaseOrders": "Create" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.insertPurchaseOrder(ctx.asCaller.supabase, {
+        ...(payload(ctx, input).withGroup().forUpsert() as object),
+        defaultSupplierParty: true,
+      } as never)
+    );
+  },
+});
+```
+
+`apps/erp/app/modules/router.server.ts` imports each module's server file as a namespace, so this one const is
+`api.purchasing.insertPurchaseOrder` in a route, `POST /api/v1/purchasing/insertPurchaseOrder` for an API key, and,
+because of its `@mcp` tag, the MCP tool `purchasing_insertPurchaseOrder`. Every caller passes the same permission
+check before `run`. `payload(ctx, input)` stamps the company, group and audit user from the context, never from the
+input. Callers always get `{ data, error }`: anything `run` throws comes back as an `internal` error.
+
+**6. The building block.** `apps/erp/app/modules/purchasing/purchasing.service.ts:3521`
+
+A service function's `run` calls building blocks in `<module>.service.ts`. A building block accepts a database client as its first argument and returns Supabase's `{ data, error }` result.
 
 ```ts
 const seq = await client.rpc("get_next_sequence", {
@@ -206,10 +274,10 @@ if (delivery.error || payment.error) {
 ```
 
 Each `supabase-js` `.insert()` call is a separate HTTP request, not part of a transaction. If a later write
-fails, earlier writes remain committed unless explicitly reversed. Use Kysely [[6]](#g6) when writes require a transaction. See
+fails, earlier writes remain committed unless explicitly reversed. Use Kysely [[6]](#g6), through `ctx.transaction`, when writes require a transaction. See
 [Part 3.3](#33-the-service-layer-four-doors-to-the-database).
 
-**6. Database-side behavior.** Postgres performs two additional operations.
+**7. Database-side behavior.** Postgres performs two additional operations.
 
 _The order number._ `client.rpc("get_next_sequence", ...)` calls an RPC [[21]](#g21), a
 function that lives _inside_ the database
@@ -220,7 +288,7 @@ _The event._ Every `purchaseOrder` insert invokes a Postgres trigger. If the com
 for that table and operation, the trigger queues a JSON message. The route does not initiate this behavior.
 [Part 4](#part-4-what-happens-after-the-write) traces the event.
 
-**7. The screen updates.** The action ends with `throw redirect(...)`. React Router follows the redirect,
+**8. The screen updates.** The action ends with a redirect. React Router follows it,
 runs the destination `loader`, reads current database state, and renders the page. After any non-GET submission,
 React Router automatically revalidates the current page's loaders.
 
@@ -234,7 +302,7 @@ The applications use **React Router v7** in framework mode with server-rendered 
 define both data loading and UI. Carbon does not use Remix or Next.js for ERP and MES. Vite [[27]](#g27)
 builds the applications, and Tailwind v4 provides styling.
 
-**Routes are files on disk.** `apps/erp/app/routes/` has about 1,400 of them, and the
+**Routes are files on disk.** `apps/erp/app/routes/` has about 1,900 of them, and the
 folder structure _is_ the URL structure, with a few conventions:
 
 | In a filename   | Means                                                                              |
@@ -250,7 +318,7 @@ folder structure _is_ the URL structure, with a few conventions:
 At the top level, `x+` contains authenticated application routes, `api+` contains JSON endpoints,
 `_public+` contains authentication routes, and `share+` contains token-authenticated public links.
 
-**Getting data in.** A server-side `loader` calls service functions and returns JSON. The component reads it with
+**Getting data in.** A server-side `loader` calls service functions through the `api` from its own `authorize` call and returns JSON. The component reads it with
 `useLoaderData<typeof loader>()`. `apps/erp/app/routes/x+/_layout.tsx` loads shared user, company, permission,
 and feature-flag data. Hooks such as `useUser()`, `usePermissions()`, and `useCompanySettings()` read this loader data.
 
@@ -267,8 +335,9 @@ such as reordering, inline edits, or deletion. Fetcher submissions still trigger
   route loader returns the first 100 rows and a cursor. As the user scrolls, the table loads the next 100 rows
   from the same loader with `?after=<cursor>` and renders only the visible rows.
 
-**Client state** is limited. Shared reference lists use nanostores [[13]](#g13) and are refreshed by
-`RealtimeDataProvider`. Ephemeral UI state uses zustand [[29]](#g29). User and permission data comes from route loaders.
+**Client state** is limited. `@carbon/query` keeps a TanStack Query cache in front of route loaders. Shared
+reference lists (items, customers, suppliers, people) are its live lists: read from IndexedDB first, then kept current
+through Supabase Realtime by `RealtimeDataProvider`. Ephemeral UI state uses zustand [[29]](#g29). User and permission data comes from route loaders.
 
 **Translations** use Lingui [[7]](#g7). Mark strings with `` t`...` `` or `<Trans>`, then run `pnpm lingui:extract`.
 
@@ -278,28 +347,32 @@ and the UI is built for gloved hands on a tablet.
 
 ### 3.2 The gate: who is allowed to do what
 
-Server-side entry points use `authorize` for authentication and authorization. Its gate names
+Server-side entry points use `authorize` from `@carbon/auth/auth.server` for authentication and authorization. Its gate names
 each page it needs and the lowest level there.
 
 ```ts
-const { client, companyId, userId, api } = await authorize(request, {
+const { api, client, companyId, userId } = await authorize(request, {
   "purchasing.purchaseOrders": "Create",
 });
 ```
 
-`authorize` is in `packages/auth/src/services/auth.server.ts`. It runs the package's internal
-`requirePermissions`, which performs four operations:
+`authorize` is in `packages/auth/src/services/auth.server.ts`. It performs five operations:
 
 1. **Identifies the caller** from a browser session cookie or the public API's rate-limited, scope-checked `carbon-key` header.
-2. **Loads their permissions.** Permissions are page keys `<page>_<action>`, such as
-   `inventory.receipts_update`, built from the access levels of the user and their
-   employee type in the active company. They are fetched by a Postgres function called
-   `get_claims` and cached in Redis for an hour. They are _not_ in the JWT.
+2. **Loads their permissions.** Permissions are set per page, at one of four levels: View, Create,
+   Edit or Full. Each page has an id such as `purchasing.purchaseOrders` or `sales.quotes`
+   (`packages/database/src/access/pages/`). Grants are rows of the `permission` table, for a role,
+   a person or an API key. They are fetched by a Postgres function called `get_claims` and cached
+   in Redis for an hour. They are _not_ in the JWT.
 3. **Rejects unauthorized requests.** Unauthenticated users are redirected to login. In the ERP a
    refused page link answers 403 in place, and the message names the page and level the user
-   needs. A refused save goes back to its form with that message as a toast. The MES redirects
-   home with the same toast.
+   needs. A refused save goes back to the page it was sent from, with that message as a toast.
+   The MES sends a refused page home with the same toast.
 4. **Returns a user-scoped database client**, `companyId`, and `userId`.
+5. **Binds the operations** to that caller as `api`, so `api.purchasing.updatePurchaseOrder(...)` runs with the caller's permissions.
+
+A gate names pages, never modules: the `no-module-permission-key` check fails a module-wide key. The browser asks
+the same question with `permissions.has({ "sales.quotes": "Edit" })`.
 
 Carbon uses **multi-tenancy** [[12]](#g12): one database serves multiple companies. Nearly every table has a
 `companyId` and composite primary key `("id", "companyId")`. The active company comes from the session, not the URL.
@@ -315,34 +388,37 @@ FOR SELECT USING (
 
 Queries for another company's records return no rows. Service functions also filter by `companyId` for defense in depth.
 
-**The escape hatch.** `bypassRls: true` returns a service-role [[22]](#g22) client for trusted employee
-requests on performance-sensitive paths. Because this client bypasses RLS, each loader must verify tenant ownership explicitly:
+**The escape hatch.** `authorize(request, gate, { bypassRls: true })` returns a service-role [[22]](#g22) client for
+employee requests on performance-sensitive paths. Because this client bypasses RLS, the route must prove that every
+id the caller sent belongs to the company before it reads or writes with it:
 
 ```ts
-if (purchaseOrder.data?.companyId !== companyId)
-  throw redirect(path.to.purchaseOrders);
+await requireCompanyRecord(client, "supplier", companyId, { id: supplierId });
 ```
 
-Company membership assigns one of three roles: `employee`, `customer`, or `supplier`. Portal users have narrower
-permissions, and routes can require `{ role: "employee" }`. `share+/` routes use an unguessable URL token instead of login authentication.
+Company membership assigns one of three roles: `employee`, `customer`, or `supplier`. `authorize` admits only
+employees and API keys; a customer or supplier portal account is refused with a 403 unless the route passes
+`allowPortalAccounts`, which only routes that act on the user's own identity do. `share+/` routes use an unguessable
+URL token instead of login authentication.
 
 ### 3.3 The service layer: four doors to the database
 
-A service function accepts a database client as its first argument. Select the client based on the required security and transaction behavior.
+A service function reaches the database through its context, `ctx`, and hands a client to each building block as its first argument. Select the client based on the required security and transaction behavior.
 
 <Diagram
   name="doors"
   caption="Four ways into the database. Only the first one leaves the database's own security rules switched on."
 />
 
-**1. The user-scoped client.** What `requirePermissions` normally returns. Every query
+**1. The user-scoped client** (`ctx.asCaller.supabase`). What `authorize` normally returns. Every query
 runs as that user with RLS applied. Use it unless you have a reason not to.
 
-**2. The service-role client** (`getCarbonServiceRole()`) bypasses RLS. Background jobs, `share+/` routes,
-and `bypassRls: true` requests use it. Every query must enforce `companyId` explicitly.
+**2. The service-role client** (`ctx.asSystem.supabase`, or `getCarbonServiceRole()` outside an operation) bypasses RLS. Background jobs, `share+/` routes,
+and `bypassRls: true` requests use it. Every query must enforce `companyId` explicitly, from `ctx.company.id`.
 
-**3. Kysely** is a TypeScript SQL query builder that holds a real connection to Postgres,
-so it can open a real transaction. This is the answer to the "three inserts aren't
+**3. Kysely** (`ctx.asSystem.pg`) is a TypeScript SQL query builder that holds a real connection to Postgres,
+so it can open a real transaction. In an operation, `ctx.transaction(async (tx) => …)` runs its body in one, and a
+returned refusal rolls it back. This is the answer to the "three inserts aren't
 atomic" problem from [Part 2](#part-2-follow-one-click-all-the-way-down):
 
 ```ts
@@ -535,8 +611,9 @@ Customers configure workflows on a drag-and-drop canvas. These workflows are sep
 | Changed by | a deploy                      | the customer, at any moment              |
 
 The `WORKFLOW` branch of the [Part 4](#part-4-what-happens-after-the-write) event pipeline maps row changes to catalog events,
-finds subscribed workflows, and queues a run for each. `packages/workflows` contains pure definition and validation logic.
-`packages/jobs/src/workflows/` contains the runtime. Carbon records every run and step for inspection.
+finds subscribed workflows, and queues a run for each. `packages/ee/src/workflows/` contains the definition schema,
+validation, the catalog and the pure runtime; `packages/workflows-core` holds the few types it shares with
+`@carbon/lib`. `packages/jobs/src/workflows/` contains the runtime that reaches the database. Carbon records every run and step for inspection.
 
 ### The Assembler: the Rust service
 
@@ -560,7 +637,7 @@ database credentials. Redis stores job state and result pointers and is required
 | ----------- | --------------------------------------------------------------------------- | -------- |
 | `erp`       | The main product, and the host for all background jobs. By far the largest. | 3000     |
 | `mes`       | Shop floor: job operations, work centers, scheduling. Touch-first.          | 3001     |
-| `academy`   | Training app for new Carbon users.                                          | 4111     |
+| `academy`   | Hosts the training video lessons.                                           | 4111     |
 | `starter`   | A minimal example app showing auth + database + forms.                      | 4000     |
 | `assembler` | The Rust CAD/3D service.                                                    | varies   |
 | `docs`      | Public documentation site. The only Next.js app here.                       | 3002     |
@@ -570,14 +647,20 @@ database credentials. Redis stores job state and result pointers and is required
 | Package         | What it does                                                                                                     |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `react`         | The design system. **Check here before writing any UI.**                                                         |
-| `database`      | Generated types, migrations, edge functions, database clients.                                                   |
+| `database`      | Generated types, migrations, edge functions, database clients, the page permission registry.                     |
+| `api`           | `defineServiceFn`, the postings other packages call, the permission rules.                                       |
 | `planning`      | MRP and the finite scheduler.                                                                                    |
-| `auth`          | Login, sessions, `requirePermissions`, API keys, permission caching.                                             |
+| `auth`          | Login, sessions, `authorize`, API keys, permission caching.                                                      |
 | `form`          | `ValidatedForm`, field components, zod helpers.                                                                  |
+| `query`         | The client data layer: the TanStack Query cache in front of loaders, and realtime.                               |
 | `jobs`          | Every Inngest background function, plus the workflow runtime.                                                    |
 | `lib`           | Shared server utilities: the Inngest client, `trigger()`, email, Slack.                                          |
 | `utils`         | Pure helpers: dates, money, arrays, strings, BOM maths.                                                          |
-| `workflows`     | Customer workflow schema, validation and pure runtime. No I/O.                                                   |
+| `workflows-core` | Workflow types shared by `lib` and `ee`. No I/O.                                                                |
+| `files`         | File handling for the browser and Node: storage keys, MIME types, CSV, images, CAD formats.                      |
+| `account`       | The account settings modal shared by the ERP, the MES and the starter.                                          |
+| `serve`         | The HTTP server a self-hosted ERP or MES runs on.                                                                |
+| `testing`       | Helpers and shared test ids for the browser tests in `tests/e2e/`.                                               |
 | `documents`     | PDF generation, email templates, barcode and label rendering.                                                    |
 | `locale`        | Lingui setup and language switching.                                                                             |
 | `env`           | The one place [environment variables](/docs/platform/self-hosting/environment-variables) are read and validated. |
@@ -587,22 +670,25 @@ database credentials. Redis stores job state and result pointers and is required
 | `onboarding`    | New-company setup content.                                                                                       |
 | `kv`            | Redis client plus rate limiting.                                                                                 |
 | `stripe`        | Billing. Cloud edition only.                                                                                     |
-| `ee`            | Enterprise-only code: Xero, Slack, Jira, Linear, Onshape, plan gating.                                           |
+| `ee`            | Enterprise-only code: Xero, Slack, Jira, Linear, Onshape, plan gating, customer workflows.                       |
 | `viewer`        | 3D model and assembly-instruction rendering.                                                                     |
 | `tiptap`        | Rich text editor.                                                                                                |
 | `dev`           | The `crbn` CLI that runs your local stack.                                                                       |
-| `checks`        | Repo conformance rules enforced in CI.                                                                           |
 | `config`        | Shared tsconfig, Tailwind theme, vitest preset. No runtime code.                                                 |
-| `glossary`      | Canonical manufacturing term definitions used in field help.                                                     |
 | `harness`       | Internal AI-agent tooling. Not shipped.                                                                          |
+
+Two more workspace packages live outside `packages/`: `@carbon/checks` (`ci/checks`), the repo conformance rules
+enforced in CI, and `@carbon/content` (`docs/content`), these docs and the manufacturing glossary used in field help.
+Tests that need a running stack live in `tests/`: database and service tests in `tests/integration`, browser tests
+in `tests/e2e`.
 
 **Inside an ERP module** (there are eighteen, under `apps/erp/app/modules/{module}/`):
 
 ```
 purchasing/
 ├── purchasing.models.ts    zod schemas and the types derived from them
-├── purchasing.service.ts   every database operation for this module
-├── purchasing.server.ts    service functions (defineServiceFn) behind routes, API calls and tools
+├── purchasing.service.ts   building blocks: queries, writes, Kysely transactions (server only)
+├── purchasing.server.ts    the module's API: one defineServiceFn per operation, for routes, API calls and tools
 ├── types.ts                shared types
 └── ui/                     React components, grouped by feature
 ```
@@ -659,7 +745,7 @@ the main stack.
 Swarm file that brings up Postgres, the Supabase services, Redis, Inngest and both apps on
 one machine, with Caddy in front as the only thing exposed to the internet. Secrets are
 Swarm secrets rather than environment variables in a file. Migrations run as a throwaway
-one-shot container before the apps roll. `scripts/backup.sh` creates a database dump and uploaded-file archive,
+one-shot container before the apps roll. In that folder, `scripts/backup.sh` creates a database dump and uploaded-file archive,
 and `scripts/harden.sh` configures the firewall. See [Backups](/docs/platform/backups).
 
 Which features exist is decided by one variable, `CARBON_EDITION`: `community`,
@@ -724,13 +810,14 @@ The root `AGENTS.md` contains the complete rules. Key constraints:
 
 - **`pnpm`, never `npm`.**
 - **Never use JavaScript `Date`** for parsing, formatting or arithmetic. Use
-  `@internationalized/date` and `@carbon/utils`. A build check enforces this. Timezones in
+  `@internationalized/date` and `@carbon/utils/date`. A build check enforces this. Timezones in
   a manufacturing schedule are not cosmetic.
 - **Never hand-edit the generated database types.** Regenerate them.
 - **Never skip `companyId` scoping**, even though RLS would probably catch it.
-- **Never chain `supabase-js` writes and call it a transaction.** Use Kysely, or an RPC.
+- **Never chain `supabase-js` writes and call it a transaction.** Use a Kysely one (`ctx.transaction`), or an RPC.
 - **Never query inside a loop.** Collect the ids and make one `.in()` call.
-- **One `{module}.service.ts` and one `{module}.models.ts` per module.** Don't scatter them.
+- **One `{module}.server.ts`, one `{module}.service.ts` and one `{module}.models.ts` per module.** No barrel files; don't scatter them.
+- **A route writes through a service function**, called through `authorize(request)`, never with a `.from(...)` or Kysely write of its own. The `route-action-shape` check enforces this.
 - **Run `pnpm run generate:types` after any migration, before typechecking.**
 
 Useful commands:
@@ -804,8 +891,9 @@ when, given demand and current stock. Runs in Node, from `@carbon/planning`.
 separate customer companies, with each company's data invisible to the others.
 
 <a id="g13"></a>
-**13. nanostores:** a very small state library. We use it for reference lists
-(items, customers, suppliers) that many screens read and Realtime keeps fresh.
+**13. Operation:** one service function, a `defineServiceFn` const in a module's
+`<module>.server.ts`, with its input schema, permission and body. Routes, the HTTP
+API and MCP tools all call the same const.
 
 <a id="g14"></a>
 **14. pg_cron:** a Postgres extension that runs SQL on a schedule, inside the

@@ -7,8 +7,8 @@
 // creator, who did not do the work.
 
 import type { Actor } from "@carbon/api/service-fn.server";
-import { pageClaims } from "@e2e/helpers/page-claims";
-import { testContext } from "@e2e/helpers/test-context";
+import { pageClaims } from "@tests/helpers/page-claims";
+import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
   endOperationTimer,

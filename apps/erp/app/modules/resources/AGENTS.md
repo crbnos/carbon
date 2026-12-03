@@ -5,14 +5,14 @@ Locations, work centers, processes, abilities, partners, contractors, maintenanc
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/resources
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/resources
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/resources
 ```
 
 - Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
-- A dispatch's spare-part stock draw is tested with inventory: `e2e/database/inventory/issue/maintenance-dispatch-draw.test.ts`.
+- A dispatch's spare-part stock draw is tested with inventory: `tests/integration/inventory/issue/maintenance-dispatch-draw.test.ts`.
 - How work center hours, shifts and maintenance downtime bound the schedule: `packages/planning/src/scheduling/machine-availability.test.ts`.
 
 ## Rules no test proves yet
@@ -32,6 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/resources
 - A process and the ability that gates it: `ensureProcessAbility` (`resources.service.ts`).
 - Every training completion, quiz or manager: `recordTrainingCompletion` (`resources.service.ts`).
 - A dispatch's status and the labor it posts: `setMaintenanceDispatchStatus` (`resources.server.ts`).
+- Every work center an offline dispatch takes down, told to re-plan: `notifyDispatchDowntimeChanged` (`resources.service.ts`).
 - Spare parts and their stock: `issueMaintenancePart` (`resources.server.ts`).
 - A location save and the re-plan it triggers: `updateLocation` (`resources.server.ts`).
 

@@ -11,7 +11,7 @@ The module guide (`apps/erp/app/modules/service/AGENTS.md`) gives the list comma
 cd packages/utils && pnpm exec vitest list src/service-job
 ```
 
-- The RMA's credit and replacement: `e2e/database/sales/sales-return-service-lines.test.ts`.
+- The RMA's credit and replacement: `tests/integration/sales/sales-return-service-lines.test.ts`.
 - The dispatch grid's drop rule: `apps/erp/app/components/ScheduleMatrix/schedule-matrix.test.ts`.
 - The accounting sync of Service Revenue: `packages/ee/src/accounting/core/sales-document-components.test.ts`.
 

@@ -76,7 +76,8 @@ repo_root() {
 
 # The TypeScript CLI as a command line: the current worktree's source when
 # its deps are installed (so a branch's CLI changes run at once), else the
-# main checkout's; oxnode from either, else pnpx.
+# main checkout's; oxnode from this package's own dependencies (all a machine
+# that installed only what a test run needs has), from either root, else pnpx.
 ts_cli() {
   local wt_root main_root src
   wt_root="$(git rev-parse --show-toplevel 2>/dev/null)"
@@ -86,7 +87,9 @@ ts_cli() {
   else
     src="$main_root/packages/dev/src/main.ts"
   fi
-  if [[ -n "$wt_root" && -x "$wt_root/node_modules/.bin/oxnode" ]]; then
+  if [[ -n "$wt_root" && -x "$wt_root/packages/dev/node_modules/.bin/oxnode" ]]; then
+    TS_CLI=("$wt_root/packages/dev/node_modules/.bin/oxnode" "$src")
+  elif [[ -n "$wt_root" && -x "$wt_root/node_modules/.bin/oxnode" ]]; then
     TS_CLI=("$wt_root/node_modules/.bin/oxnode" "$src")
   elif [[ -x "$main_root/node_modules/.bin/oxnode" ]]; then
     TS_CLI=("$main_root/node_modules/.bin/oxnode" "$src")

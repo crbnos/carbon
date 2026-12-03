@@ -7,12 +7,12 @@ The columns are in `packages/database/src/types.ts`; the newest migration wins.
 ## The rules are the test titles
 
 ```bash
-cd e2e && pnpm exec vitest list database/purchasing/supplier-stages
-cd e2e && pnpm exec vitest list database/sales/sales-guards database/purchasing/purchasing-guards
+cd tests && pnpm exec vitest list integration/purchasing/supplier-stages
+cd tests && pnpm exec vitest list integration/sales/sales-guards integration/purchasing/purchasing-guards
 ```
 
-- The readable id's sequence: `e2e/database/sql/document-sequence.test.sql`.
-- The policies: `e2e/database/sql/authz-pieces.test.sql`.
+- The readable id's sequence: `tests/integration/sql/document-sequence.test.sql`.
+- The policies: `tests/integration/sql/authz-pieces.test.sql`.
 
 Few tests cover these tables directly. Write a title as the rule ("deleting a stage clears it and leaves the supplier status"), never as the mechanism.
 

@@ -9,7 +9,7 @@ cd packages/auth && pnpm exec vitest list
 ```
 
 - Who a gate admits (`admits`, `holdsGate`) is tested where it is written: `packages/database/src/access/`.
-- Database tests of grants, keys and deactivation: `e2e/database/users/`. The caller check of a posting and OAuth consent: `e2e/database/platform/`.
+- Integration tests of grants, keys and deactivation: `tests/integration/users/`. The caller check of a posting and OAuth consent: `tests/integration/platform/`.
 - The conformance checks on route gates: `ci/checks/src/conformance/authz/`.
 
 ## Rules no test proves yet

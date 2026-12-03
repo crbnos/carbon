@@ -10,7 +10,7 @@ This package has no tests of its own. Its rules are tested by its callers:
 # The line mapping and the dates of a Stripe invoice
 cd packages/jobs && pnpm exec vitest list src/invoicing/stripe-invoice-lines
 # Invoice automation, with Stripe's API replaced by a recorder
-cd e2e && pnpm exec vitest list database/invoicing/automate-invoice
+cd tests && pnpm exec vitest list integration/invoicing/automate-invoice
 ```
 
 Write a title as the rule ("sends the net unit price unrounded"), never as the mechanism. A new pure rule goes in `src/connect-invoice.ts`, which has no client and no env, so it can be tested.

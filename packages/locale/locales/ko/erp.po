@@ -3530,8 +3530,8 @@ msgstr "요율 추가"
 msgid "Add Receipt"
 msgstr "입고 추가"
 
-msgid "Add reference image"
-msgstr "참조 이미지 추가"
+msgid "Add reference image: {label}"
+msgstr "참조 이미지 추가: {label}"
 
 msgid "Add request"
 msgstr "요청 추가"
@@ -8463,6 +8463,9 @@ msgstr "계약 금액"
 msgid "Contract Value"
 msgstr "계약 금액"
 
+msgid "Contract WIP"
+msgstr "계약 재공품"
+
 msgid "Contraction"
 msgstr "축소"
 
@@ -8909,8 +8912,8 @@ msgstr "원가 센터"
 msgid "Cost Centers"
 msgstr "원가 센터"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "계약 프로젝트에 청구된 원가입니다. 매출 실행은 매출이 발생하면 이를 매출원가로 이동합니다."
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "계약 재공품 프로젝트에 부과된 원가입니다. 매출 실행은 매출이 발생하는 만큼 이를 매출원가로 이동합니다"
 
 msgid "Cost charged to Expense projects"
 msgstr "비용 프로젝트에 청구된 원가"
@@ -8981,6 +8984,9 @@ msgstr "원가 처리"
 msgid "Cost Treatment"
 msgstr "원가 처리"
 
+msgid "Cost Treatments"
+msgstr "원가 처리 방식"
+
 msgid "Cost Type"
 msgstr "원가 유형"
 
@@ -9004,6 +9010,9 @@ msgstr "원가 계산 방법"
 
 msgid "Costs"
 msgstr "원가"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "원가는 사용 개시될 때까지 건설 중인 자산을 구성합니다"
 
 msgid "Costs posted"
 msgstr "기록된 원가"
@@ -9996,6 +10005,9 @@ msgstr "고객 유형"
 
 msgid "Customer VAT"
 msgstr "고객 사업자등록번호"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "고객 작업입니다. 원가는 매출이 발생할 때까지 프로젝트 재공품에 보관됩니다"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "고객 대손 처리 (부실채권)"
@@ -13446,6 +13458,9 @@ msgstr "계획 주문을 {date}(으)로 앞당김"
 msgid "Expedite purchase order {target} to {date}"
 msgstr "발주서 {target}을(를) {date}로 앞당기기"
 
+msgid "Expense"
+msgstr "비용"
+
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "매출채권 정산 시 회수 불가로 상각된 고객 잔액에 대한 비용 계정"
 
@@ -16358,7 +16373,7 @@ msgid "Into {0}"
 msgstr "{0}(으)로"
 
 msgid "Introduction"
-msgstr ""
+msgstr "소개"
 
 msgid "inv"
 msgstr "재고"
@@ -17802,7 +17817,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "라인 {line}: 계정 {accountNumber}은(는) 이미 라인 {firstLine}에 있습니다. 각 계정을 한 라인에만 넣으세요."
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "라인 {lineNumber}"
 
 msgid "line {position}"
 msgstr "{position}번 라인"
@@ -21009,6 +21024,9 @@ msgstr "이 공정작업에 대해 아직 기록된 생산 이벤트가 없습�
 msgid "No production recorded yet."
 msgstr "아직 기록된 생산이 없습니다."
 
+msgid "No project accounting"
+msgstr "프로젝트 회계 미적용"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "아직 프로젝트 청구 송장이 없습니다. 야간 청구 실행이 청구 기간당 하나를 초안으로 작성합니다."
 
@@ -23451,6 +23469,9 @@ msgstr "전화번호"
 msgid "Phone Number"
 msgstr "전화번호"
 
+msgid "Photo {number}"
+msgstr "사진 {number}"
+
 msgid "Photo {number} label"
 msgstr "사진 {number} 라벨"
 
@@ -23909,8 +23930,8 @@ msgstr "전기 및 이메일"
 msgid "Post and send via Stripe"
 msgstr "Stripe를 통해 전기 및 전송"
 
-msgid "Post applied burden for Contract projects"
-msgstr "계약 프로젝트에 대해 적용된 간접비 전기"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "계약 재공품 프로젝트에 적용된 간접비를 전기합니다"
 
 msgid "Post Comment"
 msgstr "댓글 게시"
@@ -25218,6 +25239,9 @@ msgstr "견적, 주문, 주문형 구성(Configure-to-Order)"
 msgid "R&D Tax"
 msgstr "R&D 세금"
 
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "연구개발, 입찰 및 내부 작업입니다. 원가는 프로젝트 비용으로 전기됩니다"
+
 msgid "Raise it at the weekly status call"
 msgstr "매주 상태 검토 회의에서 제기하세요"
 
@@ -25781,6 +25805,9 @@ msgstr "참조"
 msgid "Reference image"
 msgstr "참조 이미지"
 
+msgid "Reference image: {label}"
+msgstr "참조 이미지: {label}"
+
 msgid "Refresh"
 msgstr "새로고침"
 
@@ -26171,8 +26198,8 @@ msgstr "PDF 제거"
 msgid "Remove photo {number}"
 msgstr "사진 {number} 제거"
 
-msgid "Remove reference image"
-msgstr "참조 이미지 제거"
+msgid "Remove reference"
+msgstr "참조 제거"
 
 msgid "Remove row"
 msgstr "행 제거"
@@ -28929,8 +28956,8 @@ msgstr "모듈 단위로 접근 권한을 설정한 다음, 모듈을 펼쳐 각
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "전기 계정에 설정: 허용 가능 또는 명시적, 상호 합의 또는 직접 관련 비허용. 비허용 계정 또는 요소에 전기된 원가는 프로젝트 원장에서 비허용으로 표시되며 청구 가능 항목이 되지 않습니다."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "프로젝트에 설정하면 프로젝트의 원가 전기 위치를 결정합니다: 통계는 각 청구의 자체 계정을 유지하고 프로젝트에 태그를 지정하고, 비용은 프로젝트 비용에 전기하고, 계약은 프로젝트 재공품에 전기합니다."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "프로젝트에 설정하면 프로젝트의 원가가 전기될 위치를 결정합니다. 프로젝트 회계 미적용은 각 부과 금액의 고유 계정을 유지하고 프로젝트 태그만 지정합니다. 비용은 프로젝트 비용으로 전기됩니다. 계약 재공품은 매출이 발생할 때까지 원가를 프로젝트 재공품에 보관합니다. 고정자산은 건설 중인 자산을 구성합니다."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "프로젝트에 설정하면, 원가가 무엇을 위한 것인지 나타냅니다: 직접(정부 계약), 상용, 간접, IR&D 또는 B&P. DCAA 모드는 모든 프로젝트에서 하나를 요구합니다."
@@ -31827,8 +31854,8 @@ msgstr "이 로트/일련번호의 수정된 유효기한으로, 변경 후 기�
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "프로젝트 시간의 원가 등급(예: Engineer II)으로, 기록될 때 시간에 가격을 책정하는 유효 날짜 원가 시간당 요율이 있습니다."
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "고정자산을 구축하는 프로젝트의 원가 처리. 해당 비용은 건설 중인 자산에 전기되며, 프로젝트당 하나와 최종 고정자산 요소당 하나, 서비스 배치까지."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "고정자산으로 표시되는, 고정자산을 구축하는 프로젝트의 원가 처리 방식입니다. 이 프로젝트의 부과 금액은 사용 개시 전까지 건설 중인 자산으로 전기됩니다. 건설 중인 자산은 프로젝트당 하나, 최종 자산 요소마다 하나씩 있습니다."
 
 msgid "The CSV file is empty."
 msgstr "CSV 파일이 비어있습니다."
@@ -32626,8 +32653,8 @@ msgstr "프로젝트가 보류되고 새 청구를 받지 않습니다. 미결 �
 msgid "The Project WIP default account is empty."
 msgstr "프로젝트 재공품 기본 계정이 비어 있습니다."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "프로젝트의 비용 처리가 계약이 아닙니다."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "프로젝트의 원가 처리 방식이 계약 재공품이 아닙니다."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "프로젝트의 재고는 같은 고객의 프로젝트로만 이동합니다."
@@ -33846,8 +33873,8 @@ msgstr "휴무"
 msgid "Time off is charged to a leave element."
 msgstr "휴가는 휴가 항목에 배분됩니다."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "이 카테고리의 시간은 요율이 설정될 때까지 비용 또는 계약 프로젝트에 전기할 수 없습니다."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "이 범주의 시간은 요율이 설정되기 전까지 비용 또는 계약 재공품 프로젝트로 전기할 수 없습니다."
 
 msgid "Time settings updated"
 msgstr "시간 설정이 업데이트되었습니다"
@@ -34277,6 +34304,9 @@ msgstr "추적 번호"
 msgid "Tracking Number"
 msgstr "운송장 번호"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "추적 전용입니다. 원가는 평소의 계정을 그대로 유지하며 프로젝트 태그가 지정됩니다"
+
 msgid "Tracking type"
 msgstr "추적 유형"
 
@@ -34413,9 +34443,6 @@ msgid "Travelers print at the pick"
 msgstr "피킹 시 작업 이동표 인쇄"
 
 msgid "Treatment"
-msgstr "처리"
-
-msgid "Treatments"
 msgstr "처리"
 
 msgid "Tree"
@@ -35719,9 +35746,6 @@ msgstr "입고 보기"
 msgid "View Receivables"
 msgstr "매출채권 보기"
 
-msgid "View reference image"
-msgstr "참조 이미지 보기"
-
 msgid "View replacement purchase order"
 msgstr "대체 발주서 보기"
 
@@ -36186,6 +36210,9 @@ msgstr "이 작업의 의미"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "이 시간 항목이 다음 중 무엇으로 계산되는지 — 노무 (작업자 시간), 기계 (가공 시간), 또는 셋업 (교환 시간); 각각은 다른 요율로 누적됩니다."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "촬영할 대상, 예: 위에서 본 모습"
 
 msgid "What to set up"
 msgstr "설정할 항목"

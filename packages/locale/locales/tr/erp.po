@@ -3530,8 +3530,8 @@ msgstr "Oran Ekle"
 msgid "Add Receipt"
 msgstr "Makbuz Ekle"
 
-msgid "Add reference image"
-msgstr "Referans görsel ekle"
+msgid "Add reference image: {label}"
+msgstr "Referans görsel ekle: {label}"
 
 msgid "Add request"
 msgstr "Talep ekle"
@@ -8463,6 +8463,9 @@ msgstr "Sözleşme Değeri"
 msgid "Contract Value"
 msgstr "Sözleşme Değeri"
 
+msgid "Contract WIP"
+msgstr "Sözleşme yarı mamulü"
+
 msgid "Contraction"
 msgstr "Daralma"
 
@@ -8909,8 +8912,8 @@ msgstr "maliyet merkezleri"
 msgid "Cost Centers"
 msgstr "Maliyet Merkezleri"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "Sözleşme projelerine yüklenen maliyet. Hasılat çalıştırması, hasılat kazanıldıkça bunu satılan malın maliyetine taşır."
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "Sözleşme yarı mamulü projelerine yansıtılan maliyet. Hasılat elde edildikçe hasılat çalıştırması bunu satılan malın maliyetine aktarır"
 
 msgid "Cost charged to Expense projects"
 msgstr "Gider projelerine yüklenen maliyet"
@@ -8981,6 +8984,9 @@ msgstr "Maliyet işlemi"
 msgid "Cost Treatment"
 msgstr "Maliyet İşlemi"
 
+msgid "Cost Treatments"
+msgstr "Maliyet Muameleleri"
+
 msgid "Cost Type"
 msgstr "Maliyet Türü"
 
@@ -9004,6 +9010,9 @@ msgstr "Maliyetlendirme Yöntemi"
 
 msgid "Costs"
 msgstr "Maliyetler"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "Maliyetler, devreye alınana kadar yapım aşamasındaki bir sabit kıymet oluşturur"
 
 msgid "Costs posted"
 msgstr "Muhasebeleştirilen Maliyetler"
@@ -9996,6 +10005,9 @@ msgstr "Müşteri Tipleri"
 
 msgid "Customer VAT"
 msgstr "Müşteri Vergi Numarası"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "Müşteri işi. Maliyetler, hasılat elde edilene kadar Proje yarı mamulünde tutulur"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Müşteri Kayıttan Düşme (Şüpheli Alacak)"
@@ -13446,6 +13458,9 @@ msgstr "Planlanan siparişi {date} tarihine öne al"
 msgid "Expedite purchase order {target} to {date}"
 msgstr "{target} satın alma siparişini {date}'ye hızlandır"
 
+msgid "Expense"
+msgstr "Gider"
+
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "Alacak hesapları uzlaşması sırasında tahsil edilemez olarak silinen müşteri bakiyeleri için gider hesabı"
 
@@ -16358,7 +16373,7 @@ msgid "Into {0}"
 msgstr "{0} içine"
 
 msgid "Introduction"
-msgstr ""
+msgstr "Giriş"
 
 msgid "inv"
 msgstr "stok"
@@ -17802,7 +17817,7 @@ msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put 
 msgstr "Satır {line}: hesap {accountNumber} zaten satır {firstLine}'de var. Her hesabı bir satıra koyun."
 
 msgid "Line {lineNumber}"
-msgstr ""
+msgstr "Satır {lineNumber}"
 
 msgid "line {position}"
 msgstr "satır {position}"
@@ -21009,6 +21024,9 @@ msgstr "Bu operasyon için henüz kaydedilmiş üretim olayı yok"
 msgid "No production recorded yet."
 msgstr "Henüz kayıtlı üretim yok."
 
+msgid "No project accounting"
+msgstr "Proje muhasebesi yok"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "Henüz proje faturası yok. Gecelik faturalama çalışması, her faturalama dönemi için bir taslak oluşturur."
 
@@ -23451,6 +23469,9 @@ msgstr "Telefon"
 msgid "Phone Number"
 msgstr "Telefon Numarası"
 
+msgid "Photo {number}"
+msgstr "Fotoğraf {number}"
+
 msgid "Photo {number} label"
 msgstr "Fotoğraf {number} etiketi"
 
@@ -23909,8 +23930,8 @@ msgstr "Muhasebeleştir ve e-posta gönder"
 msgid "Post and send via Stripe"
 msgstr "Muhasebeleştir ve Stripe üzerinden gönder"
 
-msgid "Post applied burden for Contract projects"
-msgstr "Sözleşme Projeleri için Uygulanan Yükü Muhasebeleştir"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "Sözleşme yarı mamulü projeleri için uygulanan genel üretim giderini muhasebeleştir"
 
 msgid "Post Comment"
 msgstr "Yorum Yap"
@@ -25218,6 +25239,9 @@ msgstr "Teklifler, Siparişler, Sipariş Yapılandırması"
 msgid "R&D Tax"
 msgstr "Araştırma ve Geliştirme Vergisi"
 
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "Ar-Ge, teklifler ve dahili işler. Maliyetler Proje Gideri’ne muhasebeleştirilir"
+
 msgid "Raise it at the weekly status call"
 msgstr "Bunu haftalık durum çağrısında gündeme getir"
 
@@ -25781,6 +25805,9 @@ msgstr "Referans"
 msgid "Reference image"
 msgstr "Referans görseli"
 
+msgid "Reference image: {label}"
+msgstr "Referans görsel: {label}"
+
 msgid "Refresh"
 msgstr "Yenile"
 
@@ -26171,8 +26198,8 @@ msgstr "PDF'yi Kaldır"
 msgid "Remove photo {number}"
 msgstr "Fotoğraf {number} kaldır"
 
-msgid "Remove reference image"
-msgstr "Referans görseli kaldır"
+msgid "Remove reference"
+msgstr "Referansı kaldır"
 
 msgid "Remove row"
 msgstr "Satırı kaldır"
@@ -28929,8 +28956,8 @@ msgstr "Modül düzeyinde erişimi ayarlayın, ardından her sayfayı ince ayarl
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "Muhasebeleştirme hesabına ayarlanır: İzin Verilen, veya Açıkça, Karşılıklı Anlaşılmış veya Doğrudan İlişkili İzin Verilmeyen. İzin Verilmeyen bir hesaba ya da öğeye muhasebeleştirilen maliyet, proje defterinde izin verilmeyen olarak işaretlenir ve hiçbir zaman faturalanabilir bir kalem haline gelmez."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "Bir proje üzerinde ayarlandığında, projenin maliyetinin nereye muhasebeleştirildiğini belirler: İstatistiksel her ücretin kendi hesabını tutması ve projeyi etiketlemesi, Gider Proje Giderine muhasebeleştirilir, ve Sözleşme Proje Yarı mamulüne muhasebeleştirilir."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "Projede ayarlandığında, projenin maliyetinin nereye muhasebeleştirileceğini belirler. Proje muhasebesi yok seçeneği her masrafın kendi hesabını korur ve yalnızca projeyi etiketler. Gider, Proje Gideri’ne muhasebeleştirilir. Sözleşme yarı mamulü, hasılat elde edilene kadar maliyeti Proje yarı mamulünde tutar. Sabit kıymet, yapım aşamasındaki bir sabit kıymet oluşturur."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "Bir proje üzerinde ayarlandığında, maliyetinin ne için olduğunu belirtir: Direkt (bir hükümet sözleşmesi), Ticari, Dolaylı, IR&D veya B&P. DCAA modu her projeye biri gerektirir."
@@ -31827,8 +31854,8 @@ msgstr "Bu lot/seri numarası için düzeltilmiş son kullanma tarihi; mevcut el
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Bir proje saatinin maliyet sınıfı, örneğin Mühendis II, muhasebeleştirildiğinde saati fiyatlandıran yürürlükteki tarihli saatlik maliyet oranı ile."
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "Sabit Kıymet inşa eden bir projenin maliyet muamelesi. Masrafları yapım halindeki kıymetlere muhasebeleştirilir, proje için bir tane ve her Nihai Sabit Kıymet öğesi için bir tane, Hizmete Alma'ya kadar."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "Sabit kıymet olarak gösterilen maliyet işlemi, sabit kıymet üreten bir projeye aittir. Bu projenin masrafları, devreye alınana kadar yapım aşamasındaki varlıklara muhasebeleştirilir: proje için bir hesap ve her Nihai varlık öğesi için birer hesap."
 
 msgid "The CSV file is empty."
 msgstr "CSV dosyası boştur."
@@ -32626,8 +32653,8 @@ msgstr "Proje Askıda hale gider ve yeni ücretler almaz. Açık taahhütler yin
 msgid "The Project WIP default account is empty."
 msgstr "Proje Yarı Mamul varsayılan hesabı boş."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "Projenin maliyet işlemi Sözleşme değildir."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "Projenin maliyet işlemi Sözleşme yarı mamulü değildir."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "Projenin stoku sadece aynı müşterinin projelerine hareket eder"
@@ -33846,8 +33873,8 @@ msgstr "Ara"
 msgid "Time off is charged to a leave element."
 msgstr "İzin saati bir izin öğesine yüklenir."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "Bu kategorideki zaman, bir orana sahip olana kadar Gider veya Sözleşme projesine muhasebeleştirilemez."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "Bu kategorideki süre, bir oranı olana kadar Gider veya Sözleşme yarı mamulü projesine muhasebeleştirilemez."
 
 msgid "Time settings updated"
 msgstr "Zaman ayarları güncellendi"
@@ -34277,6 +34304,9 @@ msgstr "İzleme numarası"
 msgid "Tracking Number"
 msgstr "Takip Numarası"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "Yalnızca izleme. Maliyetler olağan hesaplarını korur ve projeyle etiketlenir"
+
 msgid "Tracking type"
 msgstr "İzleme türü"
 
@@ -34414,9 +34444,6 @@ msgstr "İş takip kartları toplamada yazdırılır"
 
 msgid "Treatment"
 msgstr "Muhasebe Muamelesi"
-
-msgid "Treatments"
-msgstr "İşlemler"
 
 msgid "Tree"
 msgstr "Ağaç"
@@ -35719,9 +35746,6 @@ msgstr "Makbuzu Görüntüle"
 msgid "View Receivables"
 msgstr "Alacakları Görüntüle"
 
-msgid "View reference image"
-msgstr "Referans görseli görüntüle"
-
 msgid "View replacement purchase order"
 msgstr "Yedek Satın Alma Siparişini Görüntüle"
 
@@ -36186,6 +36210,9 @@ msgstr "Bu görev ne anlama geliyor"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Bu zaman girişinin neyi temsil ettiği — İşçilik (operatör zamanı), Makine (işleme süresi), veya Hazırlık (değişim zamanı); her biri farklı bir oran altında toplanır."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "Neyin fotoğrafı çekilecek, ör. Üstten görünüm"
 
 msgid "What to set up"
 msgstr "Kurulacak şey"

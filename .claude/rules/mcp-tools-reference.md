@@ -25,10 +25,10 @@ cd ci/checks && pnpm exec vitest list src/id-lookups src/manifest-cache-inputs
 # Download links
 cd apps/erp && pnpm exec vitest list app/modules/documents/documents.download-links
 # The service-function gate, row rules and transactions, against a real database
-cd e2e && pnpm exec vitest list database/platform/service-fn
+cd tests && pnpm exec vitest list integration/platform/service-fn
 ```
 
-- API key rate limits: `e2e/database/sql/api-key-rate-limit.test.sql`.
+- API key rate limits: `tests/integration/sql/api-key-rate-limit.test.sql`.
 - Download tokens: `packages/auth/src/lib/download-token.server.test.ts`.
 
 ## Rules no test proves yet

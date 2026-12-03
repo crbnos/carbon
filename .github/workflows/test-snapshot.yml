@@ -1,0 +1,70 @@
+name: "Test snapshot"
+
+# Saves the migrated database's snapshot image (`crbn test` builds it: about a
+# minute) for the runs after it, when a push to main changes what it is made
+# from. The integration and browser tests restore it by the same key, so only
+# a pull request that itself changes a migration builds one.
+#
+# What is saved here, on main, is restored by every pull request, so only
+# main's code may write it. A pull request's run saves its own snapshot too,
+# which GitHub keeps to that pull request.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/database/supabase/migrations/**"
+      - "packages/database/src/authz/**"
+      - "packages/dev/docker/init.sql"
+      - "packages/dev/docker/docker-compose.*.yml"
+      - "packages/dev/src/services/test-stack.ts"
+      - ".github/workflows/test-snapshot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The newest push's snapshot is the one the next runs ask for.
+concurrency:
+  group: test-snapshot
+  cancel-in-progress: true
+
+jobs:
+  save:
+    name: Save the snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Look for the snapshot
+        id: saved
+        uses: actions/cache/restore@v4
+        with:
+          lookup-only: true
+          path: ${{ runner.temp }}/crbn-test-db.tar.zst
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
+      - if: steps.saved.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@v6
+      - if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - if: steps.saved.outputs.cache-hit != 'true'
+        # What crbn test needs to build the snapshot, as a browser test
+        # machine installs it.
+        run: pnpm install --frozen-lockfile --filter "@carbon/dev..." --filter "@carbon/e2e-tests..."
+      - name: Build the snapshot
+        if: steps.saved.outputs.cache-hit != 'true'
+        run: |
+          packages/dev/bin/crbn test --snapshot
+          image=$(docker images crbn-test-db --format '{{.Repository}}:{{.Tag}}' | head -1)
+          [ -n "$image" ] || { echo "::error::crbn test --snapshot left no snapshot image"; exit 1; }
+          docker save "$image" | zstd -T0 -3 -q -o "$RUNNER_TEMP/crbn-test-db.tar.zst"
+          ls -lh "$RUNNER_TEMP/crbn-test-db.tar.zst"
+      - if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/crbn-test-db.tar.zst
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}

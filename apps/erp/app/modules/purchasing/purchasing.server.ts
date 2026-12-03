@@ -6880,7 +6880,7 @@ export const updatePurchaseOrder = defineServiceFn({
           ctx,
           await service.updatePurchaseOrder(ctx.asCaller.supabase, {
             ...input,
-            customFields: customFields as Json | undefined,
+            customFields: customFields as NonNullable<Json> | undefined,
             updatedBy: ctx.auditUserId
           })
         ),

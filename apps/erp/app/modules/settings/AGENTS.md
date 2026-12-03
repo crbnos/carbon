@@ -5,15 +5,15 @@ The company and its subsidiaries, the `companySettings` row, document templates 
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/settings
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/settings
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/settings
 ```
 
 - Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
-- The database guards of a base-currency change and of document edits: `e2e/database/sql/base-currency-change.test.sql`, `e2e/database/sql/document-edit-authz.test.sql`.
-- What a backup covers and what a purge removes: `e2e/database/platform/backup-scope.test.ts`, `e2e/database/platform/purge-company.test.ts`.
+- The database guards of a base-currency change and of document edits: `tests/integration/sql/base-currency-change.test.sql`, `tests/integration/sql/document-edit-authz.test.sql`.
+- What a backup covers and what a purge removes: `tests/integration/platform/backup-scope.test.ts`, `tests/integration/platform/purge-company.test.ts`.
 
 ## Rules no test proves yet
 

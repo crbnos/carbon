@@ -4,7 +4,7 @@ The account settings modal (Profile, Appearance, Notifications, Security) shared
 
 ## The rules are the test titles
 
-This package has no tests, and no folder of `e2e/database/` tests it. The rules below are held by the code and by review only.
+This package has no tests, and no folder of `tests/integration/` tests it. The rules below are held by the code and by review only.
 
 ## Rules no test proves yet
 

@@ -2474,7 +2474,7 @@ export const terms = {
   },
   "cost-treatment": {
     term: msg`Cost treatment`,
-    definition: msg`Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP.`,
+    definition: msg`Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction.`,
     href: "/docs/reference/projects#cost-treatment"
   },
   "project-ledger": {
@@ -2484,7 +2484,7 @@ export const terms = {
   },
   capitalize: {
     term: msg`Capitalize`,
-    definition: msg`The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service.`,
+    definition: msg`The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service.`,
     href: "/docs/reference/projects#capital-projects",
     aliases: ["cip"]
   },

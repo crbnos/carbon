@@ -2444,7 +2444,10 @@ export const updateProjectElementBilling = defineServiceFn({
     const project = await service.requireOpenProject(ctx, input.projectId);
     if (project instanceof CarbonError) return project;
     if (input.isBilling && project.costTreatment !== "Contract") {
-      return ctx.error("rule", "Only a Contract project has billing elements");
+      return ctx.error(
+        "rule",
+        "Only a Contract WIP project has billing elements"
+      );
     }
     const updated = unwrap(
       ctx,

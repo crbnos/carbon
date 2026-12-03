@@ -7,14 +7,14 @@ An OEE provider reports when each machine runs. Carbon records that run time as 
 ```bash
 # The attribution engine, the Sense adapter and its webhook
 cd packages/ee && pnpm exec vitest list src/oee src/sense
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/integrations/oee-sync-device database/production/machine-time
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/integrations/oee-sync-device integration/production/machine-time
 # The review queue's filters and suggestions
 cd apps/erp && pnpm exec vitest list app/modules/production/ui/MachineTime
 ```
 
-- The Sense webhook route: the Sense block of `e2e/database/integrations/webhooks.test.ts`.
-- Load and unload, and the load retention: `e2e/database/sql/work-center-loaded-operation.test.sql`. It is run by hand with psql; its header has the command.
+- The Sense webhook route: the Sense block of `tests/integration/integrations/webhooks.test.ts`.
+- Load and unload, and the load retention: `tests/integration/sql/work-center-loaded-operation.test.sql`. It is run by hand with psql; its header has the command.
 
 ## Rules no test proves yet
 

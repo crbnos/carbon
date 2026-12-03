@@ -12,11 +12,11 @@ cd packages/jobs && pnpm exec vitest list shift-work-centers
 # The boards, the Forecast and the capacity views
 cd apps/erp && pnpm exec vitest list ui/Schedule capacity-buckets production/forecast schedule-moves
 # Database: the location write, the board moves
-cd e2e && pnpm exec vitest list database/planning/persist-location database/production/job-operations
+cd tests && pnpm exec vitest list integration/planning/persist-location integration/production/job-operations
 ```
 
 - `packages/planning/src/scheduling/determinism.test.ts` pins that need-by targets never move a placement.
-- The board read leaves out Outside Processing: `e2e/database/sql/outside-processing-off-the-floor.test.sql`.
+- The board read leaves out Outside Processing: `tests/integration/sql/outside-processing-off-the-floor.test.sql`.
 - No browser test covers the boards or the Forecast.
 
 ## Rules no test proves yet
@@ -55,6 +55,7 @@ cd e2e && pnpm exec vitest list database/planning/persist-location database/prod
 ## Never
 
 - Make a placement wait for `jobOperation.dueDate`.
+- Compute need-by targets from hours with maintenance downtime taken off. They read `workCenterCalendars`, so a machine that is down does not move them.
 - Reuse one finite context across what-if simulations. The selector changes its reservations; clone it (`cloneFiniteContext`).
 - Count a placeholder reservation as booked capacity.
 - Show an operation's need-by as its deadline. The deadline is the job's (`jobDueDate`).
@@ -63,7 +64,7 @@ cd e2e && pnpm exec vitest list database/planning/persist-location database/prod
 
 - @carbon/planning — the engine; its guide has the entry points.
 - production — the boards (`apps/erp/app/routes/x+/priority+/`), the Forecast and the People page; `releaseJobs` runs the location's schedule.
-- @carbon/jobs — the stamp and the wave (`packages/jobs/src/inngest/functions/scheduled/schedule-inputs-changed.ts`) and the nightly run.
+- @carbon/jobs — the stamp and the wave (`packages/jobs/src/inngest/functions/scheduled/schedule-inputs-changed.ts`), the nightly run, and the re-plan when an offline dispatch passes its planned end (`downtime-rechecks.ts`).
 - resources — work centers, processes and maintenance outages.
 - people — shifts, holidays, abilities and absences.
 - inventory — a Make kanban scan releases a job and runs the schedule (`scanKanban`).

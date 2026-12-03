@@ -8,12 +8,12 @@ Fringe, overhead, material handling and G&A pools, their rates, the burden they 
 # The pure engine: rates, the cascade, burden catch-up, billing, ICE schedules
 cd packages/ee && pnpm exec vitest list src/indirect-rates
 # Runs and authoring on a live database, and the burden posting
-cd e2e && pnpm exec vitest list database/accounting/indirect-rates database/projects/post-project-burden.test.ts
+cd tests && pnpm exec vitest list integration/accounting/indirect-rates integration/projects/post-project-burden.test.ts
 # The close task "Compute burden for the period"
 cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.periods.test.ts
 ```
 
-- The live-database tests sit in `e2e/database/accounting/indirect-rates/` because the burden posts through the ERP's postings: `compute-project-burden.ee.test.ts` calls `registerPostings(postings)` first. The `.ee.` infix keeps their commercial license header.
+- The live-database tests sit in `tests/integration/accounting/indirect-rates/` because the burden posts through the ERP's postings: `compute-project-burden.ee.test.ts` calls `registerPostings(postings)` first. The `.ee.` infix keeps their commercial license header.
 
 ## Rules no test proves yet
 

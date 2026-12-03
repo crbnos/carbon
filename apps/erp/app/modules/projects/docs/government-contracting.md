@@ -8,20 +8,20 @@ List them before you change anything:
 
 ```bash
 # Saving, submitting and closing time
-cd e2e && pnpm exec vitest list database/people
+cd tests && pnpm exec vitest list integration/people
 # Posting time, allowability, R&D rows
-cd e2e && pnpm exec vitest list database/projects/post-timesheet \
-  database/projects/project-charge-allowability database/projects/rd-ledger-rows
+cd tests && pnpm exec vitest list integration/projects/post-timesheet \
+  integration/projects/project-charge-allowability integration/projects/rd-ledger-rows
 # Shop labor under DCAA
-cd e2e && pnpm exec vitest list database/production/post-production-event-project-event
+cd tests && pnpm exec vitest list integration/production/post-production-event-project-event
 # The pure rules: timekeeping, funding, R&D tax
 cd packages/utils && pnpm exec vitest list src/timekeeping src/contract-funding src/rd-tax
 ```
 
 - Reports, labor transfers, dilution: `apps/erp/app/modules/projects/` — `projects.labor-distribution.test.ts`, `projects.labor-transfer.test.ts`, `projects.rd-tax.test.ts`, `projects.report-permissions.test.ts`, `timesheet-posting-plan.test.ts`.
-- Missing time in SQL: `e2e/database/sql/timesheet-missing-time.test.sql`.
-- Payroll import: `e2e/database/platform/import-csv-payroll-total-import.test.ts`.
-- Funding actions: `e2e/database/sales/post-customer-contract/contract-funding-actions.test.ts`.
+- Missing time in SQL: `tests/integration/sql/timesheet-missing-time.test.sql`.
+- Payroll import: `tests/integration/platform/import-csv-payroll-total-import.test.ts`.
+- Funding actions: `tests/integration/sales/post-customer-contract/contract-funding-actions.test.ts`.
 
 ## Rules no test proves yet
 

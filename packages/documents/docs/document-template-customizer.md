@@ -11,10 +11,10 @@ cd packages/documents && pnpm exec vitest list src/template
 cd apps/erp && pnpm exec vitest list app/components/DocumentTemplateEditor
 cd apps/erp && pnpm exec vitest list app/modules/settings/settings.utils.document-edit
 # Saving an edit: the lock, a quote revision's copy
-cd e2e && pnpm exec vitest list database/platform/document-edit
+cd tests && pnpm exec vitest list integration/platform/document-edit
 ```
 
-- Who may read an edit, and that no role can write one or a template: `e2e/database/sql/document-edit-authz.test.sql`.
+- Who may read an edit, and that no role can write one or a template: `tests/integration/sql/document-edit-authz.test.sql`.
 - Every word each sample document prints: `packages/documents/src/pdf/preview-documents.test.ts` (snapshots).
 - The tracking label in ZPL: `packages/documents/src/zpl/productLabelZPL.test.ts`.
 

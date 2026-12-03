@@ -4,7 +4,7 @@ Printing: which printer a document goes to, the print job queue's types and read
 
 ## The rules are the test titles
 
-This package has no tests. `e2e/database/settings/settings-operations.test.ts` covers the printer settings operations. Nothing covers routing, the cache or delivery.
+This package has no tests. `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. Nothing covers routing, the cache or delivery.
 
 ## Rules no test proves yet
 
@@ -57,7 +57,6 @@ pnpm exec turbo run typecheck --filter=@carbon/printing
 ## Design records
 
 - `packages/printing/docs/printing-system.md` — the architecture and the request flow.
-- `packages/printing/printing-integration.md`
 
 ## Feature guides
 

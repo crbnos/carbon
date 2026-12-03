@@ -7,18 +7,18 @@ A project contract's Time & Materials, Cost Plus and Fixed Price lines bill a pr
 List them before you change anything:
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/sales/generate-contract-billable-items \
-  database/sales/post-customer-contract database/invoicing/create-project-billing-invoices \
-  database/projects/project-revenue database/inventory/post-shipment/customer-contract
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/sales/generate-contract-billable-items \
+  integration/sales/post-customer-contract integration/invoicing/create-project-billing-invoices \
+  integration/projects/project-revenue integration/inventory/post-shipment/customer-contract
 # Pure rules: bill rates, funding, invoice lines
 cd packages/utils && pnpm exec vitest list src/project-billing
 # Percent Complete and Cost Plus pricing (commercial)
 cd packages/ee && pnpm exec vitest list src/project-revenue
 ```
 
-- `database/projects/project-revenue` also lists `project-revenue-run.test.ts`. The ee tests sit in `e2e/` because they call ERP postings, which `packages/ee` cannot import.
-- T&M items at posting: `e2e/database/projects/project-posting.test.ts` (billable items), `e2e/database/production/post-production-event-project-event.test.ts`.
+- `database/projects/project-revenue` also lists `project-revenue-run.test.ts`. The ee tests sit in `tests/` because they call ERP postings, which `packages/ee` cannot import.
+- T&M items at posting: `tests/integration/projects/project-posting.test.ts` (billable items), `tests/integration/production/post-production-event-project-event.test.ts`.
 - Schedule math: `packages/database/src/contract-schedule.test.ts`.
 
 ## Rules no test proves yet

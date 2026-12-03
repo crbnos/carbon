@@ -5,18 +5,18 @@ Engineering and contract projects: a tree of typed elements, the charge numbers 
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/projects
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/projects
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/projects
 ```
 
-- Browser flows: none yet. `e2e/ui/` has no projects folder and no projects records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
-- Saving and submitting time is tested with people: `e2e/database/people/save-timesheet-entry.test.ts`, `e2e/database/people/submit-timesheet-week.test.ts`.
-- Project stock is tested with inventory: `e2e/database/inventory/post-receipt/project-receipt.test.ts`, `e2e/database/inventory/post-receipt/grouped-receipt.test.ts`, `e2e/database/inventory/issue/project-issue.test.ts`.
-- Billing and invoices: `e2e/database/sales/generate-contract-billable-items.test.ts`, `e2e/database/invoicing/create-project-billing-invoices.test.ts`, `e2e/database/invoicing/post-purchase-invoice/project-invoice.test.ts`.
-- Pegs in SQL: `e2e/database/sql/harden-pegs-for-supply.test.sql`, `e2e/database/sql/soften-pegs-for-return.test.sql`.
-- Cutover re-cost: `e2e/database/accounting/activate-accounting/project-recost.test.ts`.
+- Browser flows: none yet. `tests/e2e/` has no projects folder and no projects records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Saving and submitting time is tested with people: `tests/integration/people/save-timesheet-entry.test.ts`, `tests/integration/people/submit-timesheet-week.test.ts`.
+- Project stock is tested with inventory: `tests/integration/inventory/post-receipt/project-receipt.test.ts`, `tests/integration/inventory/post-receipt/grouped-receipt.test.ts`, `tests/integration/inventory/issue/project-issue.test.ts`.
+- Billing and invoices: `tests/integration/sales/generate-contract-billable-items.test.ts`, `tests/integration/invoicing/create-project-billing-invoices.test.ts`, `tests/integration/invoicing/post-purchase-invoice/project-invoice.test.ts`.
+- Pegs in SQL: `tests/integration/sql/harden-pegs-for-supply.test.sql`, `tests/integration/sql/soften-pegs-for-return.test.sql`.
+- Cutover re-cost: `tests/integration/accounting/activate-accounting/project-recost.test.ts`.
 
 ## Rules no test proves yet
 
@@ -42,7 +42,7 @@ cd apps/erp && pnpm exec vitest list app/modules/projects
 ## Domain terms
 
 - Charge number — a project, or a project plus one element. It is the cost object a job, a purchase line, an invoice line, a time entry or an issue names.
-- Cost treatment — decides the GL account when a cost posts, never later. Statistical has no project account, Expense is Project Expense, Contract is Project WIP, Capitalize is the asset under construction. The nearest element with a treatment decides, else the project.
+- Cost treatment — decides the GL account when a cost posts, never later. Statistical has no project account, Expense is Project Expense, Contract is Project WIP, Capitalize is the asset under construction. The nearest element with a treatment decides, else the project. The screens name them No project accounting, Expense, Contract WIP and Fixed Asset (`useCostTreatments`); messages a person reads use those names.
 - Project ledger — `projectLedger`, the actual cost. A row is never updated or deleted: a void writes a negative row with `reversalOfId`. A Statistical charge writes no row.
 - Technically Complete — the screens call it "Work Complete". Closed has no way back.
 - Plan layer — the fields a baseline stores and a change request edits (`PLAN_LAYER_FIELDS`). State, owner, dates and labels are progress: they always write live.

@@ -5,15 +5,15 @@ Customers, opportunities, sales RFQs, quotes and their pricing, sales orders, cu
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/sales
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/sales
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/sales
 ```
 
-- Browser flows: none yet. `e2e/ui/` has no sales folder and no sales records. When one exists it is run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: none yet. `tests/e2e/` has no sales folder and no sales records. When one exists it is run by hand, not in CI, so a rule proven only there can break unseen.
 - Rental and contract math is pure and tested in `packages/database/src/`: `rental-periods.test.ts`, `lessor-lease.test.ts`, `contract-schedule.test.ts`, `contract-revenue-schedule.test.ts`, `contract-position.test.ts`, `price-trace.test.ts`.
-- Rental and contract postings are tested with inventory and invoicing: `e2e/database/inventory/post-shipment/`, `e2e/database/inventory/post-receipt/`, `e2e/database/invoicing/post-sales-invoice/`, and `apps/erp/app/modules/invoicing/invoicing.rental-posting.test.ts`.
+- Rental and contract postings are tested with inventory and invoicing: `tests/integration/inventory/post-shipment/`, `tests/integration/inventory/post-receipt/`, `tests/integration/invoicing/post-sales-invoice/`, and `apps/erp/app/modules/invoicing/invoicing.rental-posting.test.ts`.
 - Sales rules: `packages/ee/src/rules/sales/` and `packages/utils/src/sales-rules.test.ts`.
 
 ## Rules no test proves yet

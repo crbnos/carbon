@@ -93,7 +93,7 @@ Carbon hides secondary things in **known places**: rare/destructive record actio
 
 ### P9. Disable, don't hide — for permissions and locks
 
-Without permission or when locked, controls render **disabled**, not removed (menu items use `disabled={!permissions.can(...)}`; forms get `isDisabled`). Exceptions: empty-state CTAs are hidden without permission, and the newest headers render only the lifecycle transitions valid for the current status (the next step always remains visible).
+Without permission or when locked, controls render **disabled**, not removed (menu items use `disabled={!permissions.has(...)}`; forms get `isDisabled`). Exceptions: empty-state CTAs are hidden without permission, and the newest headers render only the lifecycle transitions valid for the current status (the next step always remains visible).
 
 - **Why:** users learn the layout once; a disabled control explains that the action exists and is currently unavailable.
 - **Test:** _For a read-only user, does the screen keep its shape?_

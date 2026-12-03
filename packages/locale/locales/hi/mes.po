@@ -48,8 +48,8 @@ msgstr "(निष्क्रिय)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - सेट {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · सेट {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -188,6 +188,9 @@ msgstr "{count, plural, one {# फ़ोटो} other {# फ़ोटो}}"
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
 
+msgid "{done} of {total}"
+msgstr "{total} में से {done}"
+
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} विफल"
 
@@ -234,9 +237,6 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} और {moreParts} अन्य"
 
-msgid "{number} of {total} · {label}"
-msgstr "{total} में से {number} · {label}"
-
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} में से {numerator}"
 
@@ -258,9 +258,6 @@ msgstr "इस ऑपरेशन में {quantity} उपयोग हुआ
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} जॉब्स"
-
-msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr "{requiredTotal} में से {requiredDone} आवश्यक फ़ोटो"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} स्क्रैप किए गए"
@@ -736,6 +733,9 @@ msgstr "फ़ाइल चुनें"
 
 msgid "Choose how Carbon reaches you."
 msgstr "चुनें कि Carbon आपको कैसे पहुंचता है।"
+
+msgid "Choose Pass or Fail"
+msgstr "उत्तीर्ण या अनुत्तीर्ण चुनें"
 
 msgid "Choose the operation to open for this unit"
 msgstr "इस इकाई के लिए खोलने का ऑपरेशन चुनें"
@@ -2457,9 +2457,6 @@ msgstr "उत्तीर्ण"
 msgid "Passed inspection"
 msgstr "निरीक्षण उत्तीर्ण"
 
-msgid "Passed Inspection"
-msgstr "निरीक्षण उत्तीर्ण"
-
 msgid "Passkey name"
 msgstr "पासकी नाम"
 
@@ -2499,6 +2496,9 @@ msgstr "फोन"
 
 msgid "Photo"
 msgstr "फ़ोटो"
+
+msgid "Photo (optional)"
+msgstr "फ़ोटो (वैकल्पिक)"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "फ़ोटो {tileNumber}: {tileLabel}, {tileState}"
@@ -2624,9 +2624,6 @@ msgstr "पिछला"
 
 msgid "Preventive"
 msgstr "निवारक"
-
-msgid "Previous"
-msgstr "पिछला"
 
 msgid "Previous step"
 msgstr "पिछला चरण"
@@ -3521,6 +3518,9 @@ msgid "Take photo"
 msgstr "फ़ोटो लें"
 
 msgid "taken"
+msgstr "ली गई"
+
+msgid "Taken"
 msgstr "ली गई"
 
 msgid "Takes the work center offline"
