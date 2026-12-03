@@ -2,7 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, type RecordContext } from "@carbon/testing/helpers";
+import { expect, form, type RecordContext } from "@carbon/testing/helpers";
+
+const leasePolicy = form<{ leaseShortTermExpedient?: boolean }>(
+  "settings.leasePolicy"
+);
 
 /** What the company's settings pages set. Each is the whole company's, so a
  *  test that changes one puts it back as the company had it. */
@@ -31,6 +35,12 @@ export function companySettings({ app, ui }: RecordContext) {
       await ui.sees(on ? "Strict backflush is off" : "Strict backflush is on");
       await ui.press("Strict backflush", { saves: true });
       await ui.sees(on ? "Strict backflush is on" : "Strict backflush is off");
+    },
+    /** Turns the short-term lease expedient on or off; a new company has it
+     *  on. */
+    async leaseShortTermExpedient(on: boolean) {
+      await app.goto("/x/settings/accounting");
+      await ui.save(leasePolicy, { leaseShortTermExpedient: on });
     },
     /** Turns pre-selecting tracked material in the MES on or off. */
     async preselectMaterial(on: boolean) {
@@ -79,6 +89,13 @@ export function companySettings({ app, ui }: RecordContext) {
         await ui.sees(
           on ? "Material is pre-selected" : "Operators start on the Scan tab"
         );
+      },
+      /** The accounting settings page is open on the short-term lease
+       *  expedient, `on` or off. */
+      async showsLeaseExpedient(on: boolean) {
+        await ui
+          .form("settings.leasePolicy")
+          .shows({ leaseShortTermExpedient: on });
       },
       /** The inventory settings page shows these choices as saved. */
       async hasInventoryChoices(choices: {

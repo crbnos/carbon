@@ -6,6 +6,7 @@ import {
   any,
   bindRecord,
   defineRecord,
+  expect,
   faker,
   form,
   type TestFormInput,
@@ -28,8 +29,13 @@ export const lease = defineRecord({
   name: "lease",
 
   /** The setup's first step; the lease is a draft until it is activated. */
-  async create({ app, ui }, { supplier }: { supplier: Supplier }) {
+  async create(
+    { app, ui },
+    { supplier, openEnded }: { supplier: Supplier; openEnded?: boolean }
+  ) {
     await app.goto("/x/lease/new");
+    // It runs until ended on notice; else the term the form proposes.
+    if (openEnded) await ui.form("lease").choose("Duration", "Open-ended");
     const entered = await ui.save(details, {
       supplierId: supplier.name,
       supplierLocationId: supplier.location,
@@ -104,7 +110,20 @@ export const lease = defineRecord({
         return bindRecord(purchaseInvoice, { id }, context);
       },
 
+      /** Follows its last step's link to the setting that refuses it. */
+      async openRefusingSetting(link: string) {
+        await app.goto(`${setup}/review`);
+        await ui.press(link);
+      },
+
       assert: {
+        /** Its last step says why it cannot be activated, and offers no
+         *  Activate. */
+        async cannotActivate(reason: string) {
+          await app.goto(`${setup}/review`);
+          await ui.sees(reason);
+          await expect(ui.named("Activate")).toBeDisabled();
+        },
         /** The page of `asset` shows its status. */
         async assetHasStatus(asset: string, status: string) {
           await openAsset(asset);
