@@ -8,6 +8,10 @@ import type { RecordContext } from "@carbon/testing/helpers";
 /** Where the setup saves the signed-in session every test starts from. */
 export const sessionFile = resolve(import.meta.dirname, ".e2e/session.json");
 
+/** A page of the MES, by its path, as a person opens it on the shop floor. */
+export const mesPage = (path: string) =>
+  new URL(path, process.env.CARBON_TEST_MES_URL).href;
+
 /**
  * What a new company lacks and many tests need, each made once per worker on
  * first use (`test.ts`). Each returns the name its pickers show.

@@ -98,6 +98,8 @@ export const TestRegistry = {
     "salesOrder",
     "salesOrder.line",
     "service",
+    "settings.incompletePickingListPolicy",
+    "settings.returnPickedMaterialTiming",
     "storageUnit",
     "supplier",
     "supplier.contact",

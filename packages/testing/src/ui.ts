@@ -37,6 +37,9 @@ export interface Ui {
   /** Passes once each `text` is on the page here, exactly. A date is given as
    *  YYYY-MM-DD and read as the app writes it; undefined is skipped. */
   sees(...texts: (string | RegExp | undefined)[]): Promise<void>;
+  /** Passes when none of `texts` is on the page here once it is idle: a test
+   *  that checks something did not happen pairs it with a `sees` of when it does. */
+  lacks(...texts: (string | RegExp)[]): Promise<void>;
   /** The page's title: its first heading. */
   title(): Promise<string>;
   /** What the page gives for a term of a list, for a test that must act on
@@ -502,6 +505,16 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
           scope.getByText(read, { exact: true }).first(),
           `the page does not show ${text}`
         ).toBeVisible();
+      }
+    },
+    async lacks(...texts) {
+      await idle();
+      for (const text of texts) {
+        const read = typeof text === "string" ? written(text) : text;
+        await expect(
+          scope.getByText(read, { exact: true }),
+          `the page shows ${text}`
+        ).toHaveCount(0);
       }
     },
     async read(label) {

@@ -43,6 +43,7 @@ import { customer } from "./records/sales/customer.ts";
 import { quote } from "./records/sales/quote.ts";
 import { rentalAgreement } from "./records/sales/rental-agreement.ts";
 import { salesOrder } from "./records/sales/sales-order.ts";
+import { companySettings } from "./records/settings/company-settings.ts";
 
 export { expect } from "@carbon/testing/helpers";
 
@@ -75,6 +76,7 @@ function bindRecords(context: Context) {
     revenueRun: bindCreate(revenueRun, context),
     salesOrder: bindCreate(salesOrder, context),
     service: bindCreate(service, context),
+    settings: companySettings(context),
     storageUnit: bindCreate(storageUnit, context),
     supplier: bindCreate(supplier, context),
     supplierQuote: bindCreate(supplierQuote, context),

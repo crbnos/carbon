@@ -29,6 +29,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -302,6 +303,10 @@ export default function InventorySettingsRoute() {
           <ValidatedForm
             method="post"
             validator={incompletePickingListPolicyValidator}
+            data-testid={getTestId(
+              "form",
+              "settings.incompletePickingListPolicy"
+            )}
             defaultValues={{
               incompletePickingListPolicy:
                 (companySettings.incompletePickingListPolicy as
@@ -340,6 +345,10 @@ export default function InventorySettingsRoute() {
           <ValidatedForm
             method="post"
             validator={returnPickedMaterialTimingValidator}
+            data-testid={getTestId(
+              "form",
+              "settings.returnPickedMaterialTiming"
+            )}
             defaultValues={{
               returnPickedMaterialTiming:
                 (companySettings.returnPickedMaterialTiming as
