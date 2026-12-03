@@ -118,7 +118,7 @@ Plus **per-package typecheck** for each package the doer touched.
 | `behaviorMaxTurns` | 300 | raised from 40 in #961 |
 | `behaviorMaxBudgetUsd` | $15 | raised from $3 in #961 |
 
-(`plateauAfter` is gone — progress control is per-task attempts now, not a global no-progress counter.)
+Progress control is per-task attempts (`taskMaxAttempts`), not a global no-progress counter.
 
 ## Terminal States
 

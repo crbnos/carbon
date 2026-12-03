@@ -32,6 +32,28 @@ export function isRule(path: string): boolean {
 }
 
 /**
+ * The contract doc at the repository root. It is read on demand, like a
+ * feature doc, and the same checks keep its paths, names and commands real.
+ */
+export function isContractDoc(path: string): boolean {
+  return path === "BACKWARD_COMPATIBILITY.md";
+}
+
+/**
+ * A README beside code, or one of `.ai`'s own docs. Nothing loads one into
+ * an agent's context, but people and agents read them for commands and
+ * paths, so the path, name and command checks cover them too. A README in an
+ * example app or a deployment recipe is written for outside readers, with
+ * paths relative to itself, and is left out.
+ */
+export function isReadme(path: string): boolean {
+  return (
+    /^(?:apps|packages|tests|ci)\/(?:.+\/)?README\.md$/.test(path) ||
+    /^\.ai\/(?:docs\/[^/]+|README)\.md$/.test(path)
+  );
+}
+
+/**
  * A feature doc: `<folder>/docs/<name>.md` under `apps/`, `packages/`,
  * `contrib/` or `crates/`. It holds what one feature needs, beside its code,
  * and is read on demand: the nearest `AGENTS.md` at or above `<folder>` names
@@ -56,7 +78,9 @@ export function loadGuides(root: string): Guides {
       (path) =>
         /(?:^|\/)(?:AGENTS|CLAUDE)\.md$/.test(path) ||
         isRule(path) ||
-        isFeatureDoc(path)
+        isFeatureDoc(path) ||
+        isContractDoc(path) ||
+        isReadme(path)
     )
     .map((path) => ({
       file: path,
@@ -126,7 +150,11 @@ export type GuideNames = {
 export function loadGuideNames(root: string): GuideNames {
   const tracked = trackedFiles(root);
   const isGuide = (path: string) =>
-    /(?:^|\/)AGENTS\.md$/.test(path) || isRule(path) || isFeatureDoc(path);
+    /(?:^|\/)AGENTS\.md$/.test(path) ||
+    isRule(path) ||
+    isFeatureDoc(path) ||
+    isContractDoc(path) ||
+    isReadme(path);
   const mentions: GuideName[] = [];
   for (const file of tracked.filter(isGuide)) {
     const lines = readFileSync(join(root, file), "utf8").split("\n");
@@ -181,6 +209,8 @@ export function loadGuideCommands(root: string): GuideCommand[] {
     /(?:^|\/)AGENTS\.md$/.test(path) ||
     isRule(path) ||
     isFeatureDoc(path) ||
+    isContractDoc(path) ||
+    isReadme(path) ||
     /^\.claude\/skills\/.+\.md$/.test(path);
   const out: GuideCommand[] = [];
   for (const file of tracked.filter(isGuide)) {
