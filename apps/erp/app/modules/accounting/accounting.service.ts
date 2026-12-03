@@ -8295,30 +8295,82 @@ export async function copyJournalEntry(
       .returning("id")
       .executeTakeFirstOrThrow();
 
-    await sql`
-      WITH "source" AS MATERIALIZED (
-        SELECT "id", "accountId", "description", "amount",
-          gen_random_uuid()::TEXT AS "reference",
-          ROW_NUMBER() OVER (ORDER BY "createdAt", "id") AS "position"
-        FROM "journalLine"
-        WHERE "journalId" = ${id} AND "companyId" = ${companyId}
-          AND "accountId" IS NOT NULL AND "amount" <> 0
-      ), "copied" AS (
-        INSERT INTO "journalLine" ("journalId", "accountId", "description",
-          "amount", "journalLineReference", "companyId", "createdBy", "createdAt")
-        SELECT ${copy.id}, "accountId", "description", "amount", "reference",
-          ${companyId}, ${userId},
-          NOW() + "position" * INTERVAL '1 microsecond'
-        FROM "source"
-        RETURNING "id", "journalLineReference"
+    await trx
+      .with(
+        (cte) => cte("source").materialized(),
+        (db) =>
+          db
+            .selectFrom("journalLine")
+            .select((eb) => [
+              "id",
+              "accountId",
+              "description",
+              "amount",
+              eb.fn<string>("id", [eb.val("jl")]).as("newId"),
+              eb.fn
+                .agg<number>("row_number")
+                .over((ob) => ob.orderBy("createdAt").orderBy("id"))
+                .as("position")
+            ])
+            .where("journalId", "=", id)
+            .where("companyId", "=", companyId)
+            .where("accountId", "is not", null)
+            .where("amount", "<>", 0)
       )
-      INSERT INTO "journalLineDimension" ("journalLineId", "dimensionId", "valueId", "companyId")
-      SELECT "copied"."id", d."dimensionId", d."valueId", ${companyId}
-      FROM "source"
-      JOIN "copied" ON "copied"."journalLineReference" = "source"."reference"
-      JOIN "journalLineDimension" d
-        ON d."journalLineId" = "source"."id" AND d."companyId" = ${companyId}
-    `.execute(trx);
+      .with("copied", (db) =>
+        db
+          .insertInto("journalLine")
+          .columns([
+            "id",
+            "journalId",
+            "accountId",
+            "description",
+            "amount",
+            "journalLineReference",
+            "companyId",
+            "createdBy",
+            "createdAt"
+          ])
+          .expression((eb) =>
+            eb
+              .selectFrom("source")
+              .select((eb) => [
+                "newId",
+                eb.val(copy.id).as("journalId"),
+                "accountId",
+                "description",
+                "amount",
+                eb
+                  .cast<string>(eb.fn("gen_random_uuid"), "text")
+                  .as("journalLineReference"),
+                eb.val(companyId).as("companyId"),
+                eb.val(userId).as("createdBy"),
+                sql<string>`now() + ${eb.ref("position")} * interval '1 microsecond'`.as(
+                  "createdAt"
+                )
+              ])
+          )
+          .returning("id")
+      )
+      .insertInto("journalLineDimension")
+      .columns(["journalLineId", "dimensionId", "valueId", "companyId"])
+      .expression((eb) =>
+        eb
+          .selectFrom("source")
+          .innerJoin("copied", "copied.id", "source.newId")
+          .innerJoin("journalLineDimension as d", (join) =>
+            join
+              .onRef("d.journalLineId", "=", "source.id")
+              .on("d.companyId", "=", companyId)
+          )
+          .select((eb) => [
+            "copied.id",
+            "d.dimensionId",
+            "d.valueId",
+            eb.val(companyId).as("companyId")
+          ])
+      )
+      .execute();
 
     return {
       id: copy.id,

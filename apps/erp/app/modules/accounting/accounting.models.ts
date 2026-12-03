@@ -12,11 +12,7 @@ import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
 } from "../inventory/inventory.models";
-import {
-  isCalendarDate,
-  macrsConventions,
-  macrsPropertyClasses
-} from "./accounting.utils";
+import { macrsConventions, macrsPropertyClasses } from "./accounting.utils";
 
 export { macrsConventions, macrsPropertyClasses };
 
@@ -893,7 +889,7 @@ export const journalEntryReverseValidator = z.object({
   postingDate: z
     .string()
     .min(1, { message: "Reversal date is required" })
-    .refine(isCalendarDate, { message: "Use a real date in YYYY-MM-DD form" })
+    .pipe(z.iso.date({ message: "Use a real date in YYYY-MM-DD form" }))
 });
 
 export const journalEntryLineValidator = z

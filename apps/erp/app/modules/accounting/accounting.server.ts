@@ -52,7 +52,6 @@ import {
   getNextPeriodEnd,
   getNextRevenueRecognitionPeriodEnd,
   importChartOfAccountsPermission,
-  isCalendarDate,
   monthEndOf
 } from "./accounting.utils";
 
@@ -4338,10 +4337,7 @@ export const reverseJournalEntry = defineServiceFn({
     id: z.string(),
     data: z.looseObject({
       journalEntryId: z.string().optional(),
-      postingDate: z
-        .string()
-        .refine(isCalendarDate, "Use a real date in YYYY-MM-DD form")
-        .optional()
+      postingDate: z.iso.date("Use a real date in YYYY-MM-DD form").optional()
     })
   }),
   // The reversal writes as the system, so this gate stands in for the RLS it

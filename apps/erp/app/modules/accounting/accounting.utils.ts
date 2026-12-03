@@ -24,6 +24,7 @@ import {
   startOfMonth,
   today
 } from "@internationalized/date";
+import { z } from "zod";
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
@@ -1153,7 +1154,9 @@ export function activationCutoverDates(
   const currentPeriodStart = startOfMonth(companyToday);
   return {
     cutoverDate:
-      param && isCalendarDate(param) ? param : currentPeriodStart.toString(),
+      param && z.iso.date().safeParse(param).success
+        ? param
+        : currentPeriodStart.toString(),
     earliestCutoverDate: currentPeriodStart
       .subtract({ months: maxPeriodsBack })
       .toString(),
@@ -1810,16 +1813,6 @@ export const importChartOfAccountsPermission = {
   "accounting.defaultAccounts": "Edit",
   "accounting.assetClasses": "Edit"
 } satisfies PageGate;
-
-/** True for a real calendar date written `YYYY-MM-DD` (2026-02-30 is not). */
-export function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  try {
-    return parseDate(value).toString() === value;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * The last date a manual reversal can take: the end of the current month, or
