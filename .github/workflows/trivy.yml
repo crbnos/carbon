@@ -22,7 +22,12 @@ name: Trivy
 # what is inside an image).
 #
 # Accept a finding in .trivyignore at the repository root, with its id and the
-# reason on the line above it.
+# reason on the line above it. A pull request is checked against main's copy
+# of that file, so an entry takes effect once it is merged.
+#
+# The secrets scan reads the files as they are, not the commits: a secret
+# added and then removed in one pull request is not seen. GitHub secret
+# scanning with push protection (Settings > Code security) covers history.
 on:
   pull_request:
     branches: [main]
@@ -56,10 +61,28 @@ jobs:
       contents: read
       # To upload the findings to Code scanning.
       security-events: write
+    env:
+      # Build and test tooling runs in CI too; Trivy leaves it out by default.
+      TRIVY_INCLUDE_DEV_DEPS: "true"
     steps:
+      # Depth 2: HEAD is the pull request merged into its base, and HEAD^1 is
+      # that base.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      # Trivy reads trivy.yaml and .trivyignore from the folder it scans, so a
+      # pull request could add either to hide its own finding.
+      - name: Use main's Trivy files
+        if: github.event_name == 'pull_request'
+        run: |
+          rm -f trivy.yaml trivy.yml .trivyignore .trivyignore.yaml
+          for file in trivy.yaml .trivyignore; do
+            if git cat-file -e "HEAD^1:$file" 2>/dev/null; then
+              git show "HEAD^1:$file" > "$file"
+            fi
+          done
 
       # Pinned to a commit, not a tag: in March 2026 the tags of this action
       # were moved to a malicious commit (GHSA-69fq-xp46-6x23). To update, take
@@ -71,12 +94,14 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           format: sarif
           output: trivy.sarif
 
       # A pull request from a fork has a read-only token, so it cannot upload.
       - name: Upload to Code scanning
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() && hashFiles('trivy.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy.sarif
@@ -106,6 +131,37 @@ jobs:
           exit-code: "1"
           skip-setup-trivy: true
 
+      # Proves, on every run, that a gate called through the action can fail:
+      # a setting carried over from an earlier call (an output file, a format)
+      # would otherwise pass in silence. The key is put together here so that
+      # this file holds nothing a secrets scan matches.
+      - name: Plant a fake key outside the checkout
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-selftest"
+          printf 'AWS_ACCESS_KEY_ID=%s%s\n' AKIA IOSFODNN7EXAMPL2 > "$RUNNER_TEMP/trivy-selftest/deploy.env"
+      - name: The secrets gate on the fake key
+        id: selftest
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: ${{ runner.temp }}/trivy-selftest
+          scanners: secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-setup-trivy: true
+      - name: The gate failed on the fake key
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.selftest.outcome }}
+        run: |
+          if [ "$OUTCOME" != failure ]; then
+            echo "::error::The secrets gate passed a planted key ($OUTCOME): a gate through trivy-action does not fail when it should."
+            exit 1
+          fi
+
   # The images the build published, from its carbon-images artifact:
   # {"carbon/erp": "sha256:…", …}.
   published:
@@ -113,14 +169,28 @@ jobs:
     if: github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     permissions:
-      # To read another run's artifact.
+      # To read another run's artifacts.
       actions: read
     outputs:
       images: ${{ steps.list.outputs.images }}
     steps:
-      # A run whose jobs were all skipped, or whose build failed, has none.
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
+      # A build whose jobs were skipped or failed early published no list, and
+      # there is nothing to scan. A list that exists must be read: from here
+      # on, anything missing fails the run.
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --paginate --jq '.artifacts[].name')
+          if grep -qx carbon-images <<< "$names"; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "The build published no carbon-images artifact: no image to scan."
+          fi
+      - if: steps.find.outputs.present == 'true'
+        uses: actions/download-artifact@v4
         with:
           name: carbon-images
           run-id: ${{ github.event.workflow_run.id }}
@@ -129,20 +199,30 @@ jobs:
       - id: list
         env:
           REGISTRY: ${{ vars.IMAGE_REGISTRY }}
+          PRESENT: ${{ steps.find.outputs.present }}
         run: |
-          images='[]'
-          if [ -f images.json ] && [ -n "$REGISTRY" ]; then
-            images=$(jq -c --arg registry "$REGISTRY" '
-              to_entries
-              | map(select((.key | test("^[a-z0-9][a-z0-9/._-]*$")) and (.value | test("^sha256:[a-f0-9]{64}$"))))
-              | map({name: .key, ref: "\($registry)/\(.key)@\(.value)"})' images.json)
+          if [ "$PRESENT" != true ]; then
+            echo "images=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$REGISTRY" ]; then
+            echo "::error::vars.IMAGE_REGISTRY is not set, so the published images cannot be named."
+            exit 1
+          fi
+          images=$(jq -c --arg registry "$REGISTRY" '
+            to_entries
+            | map(select((.key | test("^[a-z0-9][a-z0-9/._-]*$")) and (.value | test("^sha256:[a-f0-9]{64}$"))))
+            | map({name: .key, ref: "\($registry)/\(.key)@\(.value)"})' images.json)
+          if [ "$images" = "[]" ]; then
+            echo "::error::carbon-images holds no entry of the form \"name\": \"sha256:…\"."
+            exit 1
           fi
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
   # Pulled without a login: Carbon's registry is public. A private registry
   # needs a read-only login step here, never the credentials that push.
   images:
-    name: ${{ matrix.image.name }}
+    name: Image
     needs: published
     if: needs.published.outputs.images != '[]'
     runs-on: ubuntu-latest
@@ -154,19 +234,39 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.published.outputs.images) }}
     steps:
-      - name: Scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      # The commit the image was built from: main's .trivyignore as it was
+      # then, and the repository the upload below reports against.
+      - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      # An anonymous pull from a public registry is sometimes refused
+      # ("toomanyrequests"); one more try a minute later tells that from a
+      # finding.
+      - name: Scan ${{ matrix.image.name }}
+        id: scan
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: &image-scan
           scan-type: image
           image-ref: ${{ matrix.image.ref }}
           scanners: vuln
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           format: sarif
           output: trivy.sarif
+      - if: steps.scan.outcome == 'failure'
+        run: sleep 60
+      - name: Scan ${{ matrix.image.name }}, second try
+        if: steps.scan.outcome == 'failure'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: *image-scan
 
       # This run's own commit is main's newest; the findings belong to the
       # commit the image was built from.
       - name: Upload to Code scanning
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && hashFiles('trivy.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy.sarif
