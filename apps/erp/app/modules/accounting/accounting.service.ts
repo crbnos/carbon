@@ -7992,7 +7992,15 @@ export async function saveJournalEntryWithLines(
     return { data: null, error: storedDimensions.error };
   }
 
-  const dimensionsByLine = groupDimensionsByLine(storedDimensions?.data ?? []);
+  const dimensionsByLine = new Map<
+    string,
+    { dimensionId: string; valueId: string }[]
+  >();
+  for (const d of storedDimensions?.data ?? []) {
+    const list = dimensionsByLine.get(d.journalLineId) ?? [];
+    list.push({ dimensionId: d.dimensionId, valueId: d.valueId });
+    dimensionsByLine.set(d.journalLineId, list);
+  }
 
   const { changes, deleteIds } = diffJournalLines(
     storedLines.data.map((l) => ({
@@ -8250,111 +8258,80 @@ export async function reverseJournalEntry(
 }
 
 /**
- * Deletes a Draft journal of the company that has no lines: the Draft a failed
- * copy made. A journal with lines, or not a Draft, is left alone.
+ * Copies a journal entry into a new Draft Manual entry, in one transaction:
+ * the next number, `postingDate`, the original's description, and each line's
+ * account, description, stored amount and dimensions. Document keys are not
+ * copied, so the copy belongs to no document's chain, and a line with no
+ * account or no amount is left out, as a manual entry cannot save either.
+ * Writes bypass RLS and are scoped by `companyId`; the permission is the
+ * operation's. Returns null when the original is not in the company.
  */
-export async function deleteEmptyDraftJournal(
+export async function copyJournalEntry(
   db: Kysely<KyselyDatabase>,
-  companyId: string,
-  journalId: string
-) {
-  await db
-    .deleteFrom("journal")
-    .where("id", "=", journalId)
-    .where("companyId", "=", companyId)
-    .where("status", "=", "Draft")
-    .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom("journalLine")
-            .select("id")
-            .whereRef("journalLine.journalId", "=", "journal.id")
-        )
-      )
-    )
-    .execute();
-}
+  args: { id: string; companyId: string; userId: string; postingDate: string }
+): Promise<{ id: string; journalEntryId: string; copiedFrom: string } | null> {
+  const { id, companyId, userId, postingDate } = args;
+  return db.transaction().execute(async (trx) => {
+    const original = await trx
+      .selectFrom("journal")
+      .select(["journalEntryId", "description"])
+      .where("id", "=", id)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!original) return null;
 
-/**
- * The dimensions of each journal line, by line id, from the
- * `journalLineDimension` rows read for those lines.
- */
-export function groupDimensionsByLine(
-  rows: Array<{ journalLineId: string; dimensionId: string; valueId: string }>
-) {
-  const byLine = new Map<string, { dimensionId: string; valueId: string }[]>();
-  for (const row of rows) {
-    const list = byLine.get(row.journalLineId) ?? [];
-    list.push({ dimensionId: row.dimensionId, valueId: row.valueId });
-    byLine.set(row.journalLineId, list);
-  }
-  return byLine;
-}
-
-/**
- * The lines a copy of a journal entry starts with: each line's account,
- * description, debit or credit, and dimensions. Document keys are not copied,
- * so the copy belongs to no document's chain. A line with no account or no
- * amount is left out: a manual entry cannot save either. Any status can be
- * copied.
- */
-export async function getJournalEntryCopy(
-  client: SupabaseClient<Database>,
-  id: string,
-  companyId: string
-) {
-  const original = await client
-    .from("journal")
-    .select(
-      "journalEntryId, description, journalLine(id, accountId, description, amount, account!journalLine_accountId_fkey(class))"
-    )
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .order("createdAt", { referencedTable: "journalLine" })
-    .order("id", { referencedTable: "journalLine" })
-    .maybeSingle();
-  if (original.error) return { data: null, error: original.error };
-  if (!original.data) {
-    return { data: null, error: { message: "Journal entry not found" } };
-  }
-
-  const originalLines = (original.data.journalLine ?? []).filter(
-    (line) => line.accountId && Number(line.amount) !== 0
-  );
-  // Paged: a large journal's dimension rows pass PostgREST's row limit.
-  const dimensions = await fetchAllByIds(
-    originalLines.map((line) => line.id),
-    (batch) =>
-      client
-        .from("journalLineDimension")
-        .select("journalLineId, dimensionId, valueId")
-        .in("journalLineId", batch)
-        .eq("companyId", companyId)
-  );
-  if (dimensions.error) return { data: null, error: dimensions.error };
-  const dimensionsByLine = groupDimensionsByLine(dimensions.data);
-
-  return {
-    data: {
-      journalEntryId: original.data.journalEntryId,
-      description: original.data.description ?? undefined,
-      lines: originalLines.map((line) => {
-        const amount = Number(line.amount);
-        // The journal page shows a line the same way ($journalEntryId.details),
-        // so the copy holds what the user saw.
-        const accountClass = line.account?.class ?? "Asset";
-        return {
-          accountId: line.accountId!,
-          description: line.description ?? undefined,
-          debit: toDisplayDebit(amount, accountClass),
-          credit: toDisplayCredit(amount, accountClass),
-          dimensions: dimensionsByLine.get(line.id) ?? []
-        };
+    const journalEntryId = await getNextSequenceInTransaction(
+      trx,
+      "journalEntry",
+      companyId
+    );
+    const copy = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId,
+        description: original.description,
+        postingDate,
+        companyId,
+        sourceType: "Manual",
+        status: "Draft",
+        createdBy: userId
       })
-    },
-    error: null
-  };
+      .returning("id")
+      .executeTakeFirstOrThrow();
+
+    // One statement: each new line takes a fresh reference, which pairs it
+    // with its original for the dimension copy. createdAt keeps line order.
+    await sql`
+      WITH "source" AS MATERIALIZED (
+        SELECT "id", "accountId", "description", "amount",
+          gen_random_uuid()::TEXT AS "reference",
+          ROW_NUMBER() OVER (ORDER BY "createdAt", "id") AS "position"
+        FROM "journalLine"
+        WHERE "journalId" = ${id} AND "companyId" = ${companyId}
+          AND "accountId" IS NOT NULL AND "amount" <> 0
+      ), "copied" AS (
+        INSERT INTO "journalLine" ("journalId", "accountId", "description",
+          "amount", "journalLineReference", "companyId", "createdBy", "createdAt")
+        SELECT ${copy.id}, "accountId", "description", "amount", "reference",
+          ${companyId}, ${userId},
+          NOW() + "position" * INTERVAL '1 microsecond'
+        FROM "source"
+        RETURNING "id", "journalLineReference"
+      )
+      INSERT INTO "journalLineDimension" ("journalLineId", "dimensionId", "valueId", "companyId")
+      SELECT "copied"."id", d."dimensionId", d."valueId", ${companyId}
+      FROM "source"
+      JOIN "copied" ON "copied"."journalLineReference" = "source"."reference"
+      JOIN "journalLineDimension" d
+        ON d."journalLineId" = "source"."id" AND d."companyId" = ${companyId}
+    `.execute(trx);
+
+    return {
+      id: copy.id,
+      journalEntryId,
+      copiedFrom: original.journalEntryId
+    };
+  });
 }
 
 // -- Asset Classes --

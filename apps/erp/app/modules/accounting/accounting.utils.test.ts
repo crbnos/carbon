@@ -1621,9 +1621,7 @@ describe("reversalDateRefusal", () => {
 
   it.each([
     ["2026-11-18", "before the entry's posting date"],
-    ["2027-01-01", "after the end of the current month"],
-    ["2026-02-30", "a date that does not exist"],
-    ["12/15/2026", "not written YYYY-MM-DD"]
+    ["2027-01-01", "after the end of the current month"]
   ])("refuses %s, %s", (date) =>
     expect(reversalDateRefusal(date, dates)).not.toBeNull()
   );

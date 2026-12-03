@@ -23,7 +23,7 @@ export async function action(args: ActionFunctionArgs) {
       : path.to.journalEntryDetails(input.params.journalEntryId),
     {
       message: result.data
-        ? `Copied ${result.data.copiedFrom} to ${result.data.journalEntryId ?? "a new draft"}`
+        ? `Copied ${result.data.copiedFrom} to ${result.data.journalEntryId}`
         : undefined,
       onError: path.to.journalEntryDetails(input.params.journalEntryId)
     }

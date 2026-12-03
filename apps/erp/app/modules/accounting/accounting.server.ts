@@ -59,7 +59,6 @@ import {
 const runTypes = ["Revenue Recognition", "Lease"] as const satisfies RunType[];
 
 const periodCloseLogger = getLogger("erp", "accounting-period-close");
-const journalLogger = getLogger("erp", "accounting-journals");
 
 // ── Depreciation runs ───────────────────────────────────────────────────────
 /**
@@ -1380,75 +1379,18 @@ export const copyJournalEntry = defineServiceFn({
   input: z.object({ id: z.string() }),
   permission: { "accounting.journalEntries": "Edit" },
   async run(ctx, { id }) {
-    const client = ctx.asCaller.supabase;
-    const copy = await service.getJournalEntryCopy(client, id, ctx.company.id);
-    if (copy.error || !copy.data) {
-      return service.refusal(
-        ctx,
-        copy.error ?? { message: "Journal entry not found" },
-        "Failed to copy journal entry"
-      );
-    }
-
-    // Read before the Draft exists, so a failure here leaves nothing behind.
+    const db = ctx.asSystem.pg;
     const postingDate = datetime
-      .today(await getCompanyTimeZone(client, ctx.company.id))
+      .today(await getCompanyTimeZone(db, ctx.company.id))
       .toString();
-
-    const created = await invokeCreate(ctx, { type: "journalEntry" });
-    if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create journal entry",
-        created.error
-      );
-    }
-    const newId = String(created.data.id);
-
-    const saved = await service.saveJournalEntryWithLines(client, {
-      journalEntryId: newId,
-      postingDate,
-      description: copy.data.description,
-      updatedBy: ctx.auditUserId,
-      lines: copy.data.lines,
+    const copy = await service.copyJournalEntry(db, {
+      id,
       companyId: ctx.company.id,
-      companyGroupId: ctx.company.groupId
+      userId: ctx.auditUserId,
+      postingDate
     });
-    if (saved.error) {
-      // The lines were refused, so the Draft is empty: remove it as the
-      // system (the caller may hold Edit but not the Full a delete needs).
-      try {
-        await service.deleteEmptyDraftJournal(
-          ctx.asSystem.pg,
-          ctx.company.id,
-          newId
-        );
-      } catch (error) {
-        journalLogger.error("Failed to remove an empty journal entry copy", {
-          journalId: newId,
-          error
-        });
-      }
-      return service.refusal(ctx, saved.error, "Failed to copy journal entry");
-    }
-
-    const readable = await client
-      .from("journal")
-      .select("journalEntryId")
-      .eq("id", newId)
-      .single();
-    if (readable.error) {
-      return ctx.error(
-        "internal",
-        "The copy was made, but its number could not be read",
-        readable.error
-      );
-    }
-    return {
-      id: newId,
-      journalEntryId: readable.data.journalEntryId,
-      copiedFrom: copy.data.journalEntryId
-    };
+    if (!copy) return ctx.error("notFound", "Journal entry not found");
+    return copy;
   }
 });
 

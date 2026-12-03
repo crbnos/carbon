@@ -1153,24 +1153,12 @@ export function activationCutoverDates(
   const currentPeriodStart = startOfMonth(companyToday);
   return {
     cutoverDate:
-      param && isCalendarDateString(param)
-        ? param
-        : currentPeriodStart.toString(),
+      param && isCalendarDate(param) ? param : currentPeriodStart.toString(),
     earliestCutoverDate: currentPeriodStart
       .subtract({ months: maxPeriodsBack })
       .toString(),
     latestCutoverDate: currentPeriodStart.toString()
   };
-}
-
-function isCalendarDateString(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  try {
-    parseDate(value);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // -- Tax determination --
@@ -1844,17 +1832,14 @@ export function latestReversalDate(originalDate: string, today: string) {
 }
 
 /**
- * Why a manual reversal cannot be dated `date`, or null when it can: a real
- * date, not before the original's posting date (that would undo the entry in a
+ * Why a manual reversal cannot be dated `date` (YYYY-MM-DD, checked by the
+ * operation's input), or null when it can: not before the original's posting date (that would undo the entry in a
  * period it never touched), and not after `latestReversalDate`.
  */
 export function reversalDateRefusal(
   date: string,
   { originalDate, today }: { originalDate: string; today: string }
 ): string | null {
-  if (!isCalendarDate(date)) {
-    return `${date} is not a date. Use YYYY-MM-DD.`;
-  }
   if (date < originalDate) {
     return `The reversal date cannot be before the entry's posting date (${originalDate}).`;
   }
