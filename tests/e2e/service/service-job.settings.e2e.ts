@@ -5,7 +5,7 @@
 import { createApp } from "@carbon/testing/helpers";
 import { inDays, usd } from "../records/made-up.ts";
 import { setLaborRates } from "../records/service/service-job.ts";
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
 
 const NO_RATES =
   "Labor rates are not set. Time cannot be logged or billed until they are.";
@@ -66,8 +66,7 @@ test.describe("service.serviceJob", () => {
   });
 
   test("logged time posts its cost at the company's cost rate, and a change posts the difference", async ({
-    carbon,
-    page
+    carbon
   }) => {
     await carbon.setup.laborRates();
     const customer = await carbon.customer.create();
@@ -87,10 +86,9 @@ test.describe("service.serviceJob", () => {
     );
 
     // A job with time is not cancelled.
-    await job.openMenu();
-    await expect(
-      page.getByRole("menuitem", { name: "Cancel Job" })
-    ).toBeDisabled();
+    await job.assert.cannotCancel(
+      "Remove the time entries and return the parts first."
+    );
   });
 
   test("a fixed price job is completed only with its price", async ({

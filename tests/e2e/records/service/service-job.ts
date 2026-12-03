@@ -145,11 +145,6 @@ export const serviceJob = defineRecord({
         await ui.named(new RegExp(` · ${logged} h`)).click();
         await ui.save(time, { hours });
       },
-      /** Opens its header's menu. */
-      async openMenu() {
-        await app.goto(page);
-        await ui.press(`Actions for ${job.number}`);
-      },
       /** Starts the clock in the MES, as the signed-in technician. */
       async startClockInMes() {
         await openInMes();
@@ -173,6 +168,13 @@ export const serviceJob = defineRecord({
       },
       /** What its pages must show. */
       assert: {
+        /** Its menu's Cancel Job is held back, saying why: what must go
+         *  first. */
+        async cannotCancel(reason: string) {
+          await app.goto(page);
+          await ui.press(`Actions for ${job.number}`);
+          await ui.in("group", reason).sees("Cancel Job");
+        },
         async hasStatus(status: string) {
           await app.goto(page);
           await ui.status().sees(status);
