@@ -33,6 +33,7 @@ cd packages/database && pnpm exec vitest list src/access
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
 - Why a database call failed, as data: `databaseReason`, `describeCause` (`src/error-reason.ts`).
+- A PostgREST query whose `await` gives a `Result`: `database(client)` (`src/postgrest/index.ts`). The row a select string returns: `Fields` (`src/postgrest/select.ts`). A failed query: `DatabaseError` (`src/postgrest/error.ts`).
 - May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
@@ -42,7 +43,7 @@ cd packages/database && pnpm exec vitest list src/access
 
 - Generated — `src/types.ts` and `src/constants.ts`, written by `pnpm run generate:types`. `pnpm db:migrate` applies migrations and runs it.
 - Managed SQL — SQL whose source is a file here, not a migration: the policies (`src/authz/manifest.ts`), the RLS helpers (`src/authz/helpers/`), the event-system functions (`src/event-system/functions/`), and the triggers (`src/event-system/attachments.ts`, bodies in `src/event-system/handlers/`). `pnpm db:migrate` syncs them locally. `pnpm --filter @carbon/database authz migration <name>` writes the migration that ships them; `authz check` reports drift. See `.claude/rules/authz-manifest.md`.
-- Client-safe — a subpath with no `pg` import, safe in a browser bundle. The server half of a pair has a different name: `./access` and `./access-write`, `./account-import` and `./account-import-reads`, `./accounting-cutover` and `./accounting-cutover-reads`, `./inspection-verdict` and `./quality`, `./sequence-tokens` and `./sequence`.
+- Client-safe — a subpath with no `pg` import, safe in a browser bundle (`./postgrest` and `./error-reason` are). The server half of a pair has a different name: `./access` and `./access-write`, `./account-import` and `./account-import-reads`, `./accounting-cutover` and `./accounting-cutover-reads`, `./inspection-verdict` and `./quality`, `./sequence-tokens` and `./sequence`.
 - SQL twin — a rule written once in TypeScript and once in SQL. Change both: `levelOf` and `util.access_level` (both pass `src/access/cases.json`), `interpolateSequenceDate` and `interpolate_sequence_date`, `planStripedUntrackedDraw` and `backflush_job_materials`.
 - Page — the unit of permission. The registry is one file per module in `src/access/pages/`. A table belongs to a page, and RLS reads the same registry.
 - Realtime table — a table whose attachments entry lists `broadcast_table_changes`. `REALTIME_TABLES` is derived from it.

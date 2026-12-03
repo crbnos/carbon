@@ -266,8 +266,8 @@ export function summarizeZodIssues({ issues }: ZodLikeError): string {
   return `Invalid input — ${shown.join("; ")}${more > 0 ? `; +${more} more` : ""}`;
 }
 
-/** A RAISE in our SQL, with its authored text. */
-function authoredReason(error: unknown): FailureReason | null {
+/** A RAISE in our SQL, with its authored text: the person reads it as written. */
+export function authoredReason(error: unknown): FailureReason | null {
   for (const candidate of candidates(error)) {
     const f = databaseFields(candidate);
     if (f?.message && RAISE_CODES.has(f.code)) return raw(f.message);
