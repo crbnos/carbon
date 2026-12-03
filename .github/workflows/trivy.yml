@@ -1,6 +1,6 @@
 name: Trivy
 
-# Two scans, both reported to the repository's Security tab (Code scanning).
+# Two scans.
 #
 # The checkout: known vulnerabilities in the lockfiles (pnpm-lock.yaml,
 # Cargo.lock), secrets committed by mistake, and Dockerfile and compose
@@ -11,7 +11,9 @@ name: Trivy
 # The published images: the system packages of each base image and everything
 # installed in it. After each Build images run on main, by the digests that run
 # recorded. It is a run of its own, so a finding never fails the build its
-# release is made from.
+# release is made from. Its report is on the run's page only: in Code scanning
+# its configurations, present on main and never on a pull request, kept the
+# pull request check from telling which alerts the change adds.
 #
 # Two things fail a run: a CRITICAL vulnerability that has a fixed version, and
 # a HIGH or CRITICAL secret. Lower findings are reported, not blocking.
@@ -285,14 +287,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
     strategy:
       fail-fast: false
       matrix:
         image: ${{ fromJSON(needs.published.outputs.images) }}
     steps:
       # The commit the image was built from: main's .trivyignore as it was
-      # then, and the repository the upload below reports against.
+      # then, and the report's script.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
@@ -310,9 +311,8 @@ jobs:
           image-ref: ${{ matrix.image.ref }}
           scanners: vuln
           severity: HIGH,CRITICAL
-          limit-severities-for-sarif: true
-          format: sarif
-          output: trivy.sarif
+          format: json
+          output: trivy.json
           version: v0.76.2
       - if: steps.scan.outcome == 'failure'
         run: sleep 60
@@ -321,16 +321,17 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with: *image-scan
 
-      # This run's own commit is main's newest; the findings belong to the
-      # commit the image was built from.
-      - name: Upload to Code scanning
-        if: ${{ !cancelled() && hashFiles('trivy.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v4
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
-          sarif_file: trivy.sarif
-          category: trivy-image-${{ matrix.image.name }}
-          sha: ${{ github.event.workflow_run.head_sha }}
-          ref: refs/heads/${{ github.event.workflow_run.head_branch }}
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Report
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        env:
+          IMAGE: ${{ matrix.image.name }}
+        run: |
+          { echo "## $IMAGE"; node packages/dev/src/trivy-report.ts trivy.json; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Critical vulnerabilities with a fix
         if: ${{ !cancelled() }}
