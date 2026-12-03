@@ -1411,7 +1411,7 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
     const locked = await service.unlockedPurchaseInvoice(
       ctx,
       invoiceId,
-      service.POSTED_PURCHASE_INVOICE_LINES_ERROR
+      service.POSTED_PURCHASE_INVOICE_ERROR
     );
     if (locked) return locked;
 
@@ -2689,12 +2689,16 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceDelivery(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    // The shipping cost is part of the invoice's amount: refused once the
+    // invoice is not a Draft (see the service).
+    return run(ctx, "update-purchase-invoice-delivery", () =>
+      service.updateDraftPurchaseInvoiceDelivery(ctx.asSystem.pg, {
+        ...(payload(
+          ctx,
+          input
+        ).forUpdate() as unknown as service.DraftPurchaseInvoiceDeliveryUpdate),
+        companyId: ctx.company.id
+      })
     );
   }
 });

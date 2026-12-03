@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// A posted purchase invoice's lines are what its journal booked. The line
-// operations refuse to change them, whoever calls: the API and MCP call the
-// operation, not the route that also checks. The refusal is decided under the
-// invoice's row lock, in the write's transaction, so a write cannot land
-// between a post's claim and its read of the lines.
+// A posted purchase invoice's lines, exchange rate, currency and shipping cost
+// are what its journal booked. The operations refuse to change them, whoever
+// calls: the API and MCP call the operation, not the route that also checks.
+// The refusal is decided in the write itself (under the invoice's row lock, or
+// in the UPDATE's WHERE), so a write cannot land between a post's claim and
+// its read of the invoice.
 
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
@@ -15,8 +16,9 @@ import * as invoicing from "~/modules/invoicing/invoicing.server";
 
 const INVOICING = { invoicing: "all" } as const;
 
-/** A Draft invoice and a posted (Open) one. Each has a Part line of 2 at 100
- *  (sort order 1) and a Comment line as extraction leaves it (sort order 2). */
+/** A Draft invoice and a posted (Open) one, in USD at 1 with a shipping cost
+ *  of 10. Each has a Part line of 2 at 100 (sort order 1) and a Comment line
+ *  as extraction leaves it (sort order 2). */
 async function invoices(company: Company) {
   const id = (key: string) => `${company.prefix}-${key}`;
   const keys = ["draft", "posted"] as const;
@@ -45,6 +47,16 @@ async function invoices(company: Company) {
             : {}),
           companyId: company.companyId,
           createdBy: USER
+        }))
+      )
+      .execute();
+    await trx
+      .insertInto("purchaseInvoiceDelivery")
+      .values(
+        keys.map((key) => ({
+          id: id(key),
+          supplierShippingCost: 10,
+          companyId: company.companyId
         }))
       )
       .execute();
@@ -96,6 +108,50 @@ const linesOf = (company: Company) =>
     .orderBy("invoiceId")
     .orderBy("sortOrder")
     .execute();
+
+/** What a post booked besides the lines, per invoice. */
+const amountsOf = (company: Company) =>
+  company.db
+    .selectFrom("purchaseInvoice")
+    .innerJoin("purchaseInvoiceDelivery", (join) =>
+      join
+        .onRef("purchaseInvoiceDelivery.id", "=", "purchaseInvoice.id")
+        .onRef(
+          "purchaseInvoiceDelivery.companyId",
+          "=",
+          "purchaseInvoice.companyId"
+        )
+    )
+    .select([
+      "purchaseInvoice.id",
+      "purchaseInvoice.currencyCode",
+      "purchaseInvoice.exchangeRate",
+      "purchaseInvoiceDelivery.supplierShippingCost"
+    ])
+    .where("purchaseInvoice.companyId", "=", company.companyId)
+    .orderBy("purchaseInvoice.id")
+    .execute();
+
+/** Changes an invoice's exchange rate, then its currency and rate, then its
+ *  shipping cost, through the operations the API and MCP call. */
+const reprice = async (
+  caller: Parameters<typeof invoicing.updatePurchaseInvoice>[0],
+  id: string
+) => [
+  await invoicing.updatePurchaseInvoiceExchangeRate(caller, {
+    id,
+    exchangeRate: 1.5
+  }),
+  await invoicing.updatePurchaseInvoice(caller, {
+    id,
+    currencyCode: "EUR",
+    exchangeRate: 2
+  }),
+  await invoicing.upsertPurchaseInvoiceDelivery(caller, {
+    id,
+    supplierShippingCost: 50
+  })
+];
 
 const partLine = (company: Company, invoiceId: string) => ({
   invoiceId,
@@ -247,4 +303,46 @@ test("waits for a post's claim in flight, then refuses the line write", async ({
 
   expect((await write).error?.category).toBe("rule");
   expect(await linesOf(company)).toEqual(before);
+});
+
+test("changes a Draft invoice's exchange rate, currency and shipping cost", async ({
+  as,
+  company
+}) => {
+  const id = await invoices(company);
+
+  const results = await reprice(as.employee(INVOICING), id("draft"));
+
+  expect(results.map((result) => result.error)).toEqual([null, null, null]);
+  expect(await amountsOf(company)).toEqual([
+    {
+      id: id("draft"),
+      currencyCode: "EUR",
+      exchangeRate: 2,
+      supplierShippingCost: 50
+    },
+    {
+      id: id("posted"),
+      currencyCode: "USD",
+      exchangeRate: 1,
+      supplierShippingCost: 10
+    }
+  ]);
+});
+
+test("refuses changing a posted invoice's exchange rate, currency or shipping cost, and writes nothing", async ({
+  as,
+  company
+}) => {
+  const id = await invoices(company);
+  const before = await amountsOf(company);
+
+  const results = await reprice(as.employee(INVOICING), id("posted"));
+
+  expect(results.map((result) => result.error?.category)).toEqual([
+    "rule",
+    "rule",
+    "rule"
+  ]);
+  expect(await amountsOf(company)).toEqual(before);
 });

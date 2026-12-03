@@ -182,6 +182,7 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { calculateDueDate } from "@carbon/utils/calculate-due-date";
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { classifyIntercompanyPostingLines } from "@carbon/utils/intercompany-capture";
 import { isBillableLeaseStatus } from "@carbon/utils/lease-math";
 import { unchecked } from "@carbon/utils/object";
@@ -1201,6 +1202,40 @@ export async function getSalesInvoicePostFacts(
   };
 }
 
+/**
+ * Updates a purchase invoice's header, only while it is a Draft: the status
+ * is in the UPDATE's own WHERE, so a post's claim (Draft to Pending) and this
+ * write take the row one after the other, and the later one sees the other.
+ * A header that changed no row is refused as posted when the invoice is there.
+ */
+async function updateDraftPurchaseInvoiceHeader(
+  client: SupabaseClient<Database>,
+  id: string,
+  values: Database["public"]["Tables"]["purchaseInvoice"]["Update"]
+) {
+  const updated = await requireAffected(
+    client
+      .from("purchaseInvoice")
+      .update(values)
+      .eq("id", id)
+      .eq("status", "Draft")
+      .select("id")
+  );
+  if (updated.error?.code !== NOT_APPLIED_CODE) return updated;
+  const current = await client
+    .from("purchaseInvoice")
+    .select("id")
+    .eq("id", id)
+    .maybeSingle();
+  if (current.error) return { data: null, error: current.error };
+  return {
+    data: null,
+    error: current.data
+      ? ruleError(POSTED_PURCHASE_INVOICE_ERROR)
+      : updated.error
+  };
+}
+
 export async function updatePurchaseInvoiceExchangeRate(
   client: SupabaseClient<Database>,
   data: {
@@ -1209,21 +1244,12 @@ export async function updatePurchaseInvoiceExchangeRate(
     updatedBy: string;
   }
 ) {
-  const update = {
-    id: data.id,
+  return updateDraftPurchaseInvoiceHeader(client, data.id, {
     exchangeRate: data.exchangeRate,
-    exchangeRateUpdatedAt: new Date().toISOString(),
+    exchangeRateUpdatedAt: datetime.timestamp(),
     updatedBy: data.updatedBy,
-    updatedAt: new Date().toISOString()
-  };
-
-  return requireAffected(
-    client
-      .from("purchaseInvoice")
-      .update(update)
-      .eq("id", update.id)
-      .select("id")
-  );
+    updatedAt: datetime.timestamp()
+  });
 }
 
 export async function updateSalesInvoiceExchangeRate(
@@ -1407,21 +1433,17 @@ export async function updatePurchaseInvoice(
   }
 ): Promise<{
   data: { id: string } | null;
-  error: import("@supabase/supabase-js").PostgrestError | null;
+  error: { code: string; message: string } | null;
 }> {
   const { id, ...rest } = input;
-  const result = await client
-    .from("purchaseInvoice")
-    .update({
-      ...sanitize(rest),
-      updatedAt: datetime.timestamp()
-    })
-    .eq("id", id)
-    .select("id")
-    .single();
-
-  if (result.error) return { data: null, error: result.error };
-  return { data: { id: result.data.id }, error: null };
+  const result = await updateDraftPurchaseInvoiceHeader(client, id, {
+    ...sanitize(rest),
+    updatedAt: datetime.timestamp()
+  });
+  if (result.error || !result.data?.[0]) {
+    return { data: null, error: result.error };
+  }
+  return { data: { id: result.data[0].id }, error: null };
 }
 
 /** @deprecated Use insertPurchaseInvoice for new invoices, updatePurchaseInvoice for existing invoices */
@@ -1547,23 +1569,42 @@ export async function upsertPurchaseInvoice(
  * Updates an invoice's delivery. The row is created with the invoice and
  * shares its id, so there is nothing to insert here.
  */
-export async function upsertPurchaseInvoiceDelivery(
-  client: SupabaseClient<Database>,
-  purchaseInvoiceDelivery: z.infer<typeof purchaseInvoiceDeliveryValidator> & {
-    companyId: string;
-    updatedBy: string;
-    customFields?: Json;
-  }
+export type DraftPurchaseInvoiceDeliveryUpdate = z.infer<
+  typeof purchaseInvoiceDeliveryValidator
+> & {
+  companyId: string;
+  updatedBy: string;
+  customFields?: Json;
+};
+
+/** Updates a Draft purchase invoice's delivery (its shipping cost is part of
+ *  the invoice's amount), under the invoice's lock. */
+export function updateDraftPurchaseInvoiceDelivery(
+  db: Kysely<KyselyDatabase>,
+  purchaseInvoiceDelivery: DraftPurchaseInvoiceDeliveryUpdate
 ) {
   // The company scopes the row; it is never written to it.
-  const { companyId, ...delivery } = purchaseInvoiceDelivery;
-  return client
-    .from("purchaseInvoiceDelivery")
-    .update(sanitize(delivery))
-    .eq("id", delivery.id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
+  const { companyId, id, ...delivery } = purchaseInvoiceDelivery;
+  return writeDraftPurchaseInvoice(
+    db,
+    { companyId, invoiceId: id },
+    async (trx) => {
+      const updated = await trx
+        .updateTable("purchaseInvoiceDelivery")
+        .set({
+          ...sanitize(delivery),
+          updatedAt: datetime.timestamp()
+        })
+        .where("id", "=", id)
+        .where("companyId", "=", companyId)
+        .returning("id")
+        .executeTakeFirst();
+      if (!updated) {
+        throw new NotFoundError("Purchase invoice delivery not found");
+      }
+      return updated;
+    }
+  );
 }
 
 export async function upsertPurchaseInvoiceLine(
@@ -1611,9 +1652,10 @@ export async function upsertPurchaseInvoiceLine(
     .single();
 }
 
-/** The refusal of a line write on a purchase invoice that is no longer a
- *  Draft; the line routes say the same before they call. */
-export const POSTED_PURCHASE_INVOICE_LINES_ERROR =
+/** The refusal of a write to a purchase invoice that is no longer a Draft:
+ *  its journal booked what it said then. The routes say the same before they
+ *  call. */
+export const POSTED_PURCHASE_INVOICE_ERROR =
   "Cannot modify a confirmed purchase invoice.";
 
 type PurchaseInvoiceLineTable = KyselyDatabase["purchaseInvoiceLine"];
@@ -1632,16 +1674,17 @@ export type DraftPurchaseInvoiceLineUpdate =
   };
 
 /**
- * Runs `write` in one transaction that holds the purchase invoice's row FOR
- * SHARE, and only while the invoice is a Draft. A post claims the invoice
- * (Draft to Pending) with an UPDATE, which waits for this lock, and reads the
- * lines after its claim: a line written here is in the post, or the write
- * reads the claim and is refused. A status read outside the write's
- * transaction lets a line land after the post has read them, and the journal
- * never books it. FOR SHARE, not FOR KEY SHARE, which an UPDATE of the status
- * does not wait on; two line writes do not wait on each other.
+ * Runs `write` (to the invoice's lines or delivery) in one transaction that
+ * holds the purchase invoice's row FOR SHARE, and only while the invoice is a
+ * Draft. A post claims the invoice (Draft to Pending) with an UPDATE, which
+ * waits for this lock, and reads the lines after its claim: a row written
+ * here is in the post, or the write reads the claim and is refused. A status
+ * read outside the write's transaction lets a write land after the post has
+ * read the invoice, and the journal never books it. FOR SHARE, not FOR KEY
+ * SHARE, which an UPDATE of the status does not wait on; two such writes do
+ * not wait on each other.
  */
-async function writeDraftPurchaseInvoiceLines<T>(
+async function writeDraftPurchaseInvoice<T>(
   db: Kysely<KyselyDatabase>,
   invoice: { companyId: string; invoiceId: string },
   write: (trx: Transaction<KyselyDatabase>) => Promise<T>
@@ -1656,7 +1699,7 @@ async function writeDraftPurchaseInvoiceLines<T>(
       .executeTakeFirst();
     if (!row) throw new NotFoundError("Purchase invoice not found");
     if (isPurchaseInvoiceLocked(row.status)) {
-      throw new ServerFnError(POSTED_PURCHASE_INVOICE_LINES_ERROR, 422);
+      throw new ServerFnError(POSTED_PURCHASE_INVOICE_ERROR, 422);
     }
     return write(trx);
   });
@@ -1670,7 +1713,7 @@ export function insertDraftPurchaseInvoiceLine(
   db: Kysely<KyselyDatabase>,
   { leasePaymentId: _leasePaymentId, ...line }: DraftPurchaseInvoiceLineInsert
 ) {
-  return writeDraftPurchaseInvoiceLines(db, line, (trx) =>
+  return writeDraftPurchaseInvoice(db, line, (trx) =>
     trx
       .insertInto("purchaseInvoiceLine")
       .values((eb) => ({
@@ -1700,7 +1743,7 @@ export function updateDraftPurchaseInvoiceLine(
     ...fields
   }: DraftPurchaseInvoiceLineUpdate
 ) {
-  return writeDraftPurchaseInvoiceLines(
+  return writeDraftPurchaseInvoice(
     db,
     { companyId, invoiceId },
     async (trx) => {
@@ -1731,7 +1774,7 @@ export function mapDraftPurchaseInvoiceLines(
 ) {
   const [first, ...rest] = [...args.itemByLine];
   if (!first) return Promise.resolve();
-  return writeDraftPurchaseInvoiceLines(db, args, async (trx) => {
+  return writeDraftPurchaseInvoice(db, args, async (trx) => {
     await trx
       .updateTable("purchaseInvoiceLine")
       .set((eb) => {
