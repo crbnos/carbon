@@ -58,6 +58,9 @@ export type TestOptions = {
   headed: boolean;
   erpImage?: string;
   mesImage?: string;
+  /** E2E: each app's `build` folder is here already (CI restores it): start
+   *  it as it is. */
+  built?: boolean;
   /** What follows `--`: the runner's own arguments. */
   args: string[];
 };
@@ -409,6 +412,14 @@ async function waitForLogin(url: string, timeoutMs = 120_000) {
   throw new Error(`the ERP did not answer ${url}/login`);
 }
 
+/** Whether the e2e suite builds the apps first: not when it tests images, nor
+ *  when it is told the build is here. */
+export function buildsApps(
+  options: Pick<TestOptions, "erpImage" | "built">
+): boolean {
+  return !options.erpImage && !options.built;
+}
+
 async function e2eSuite(
   root: string,
   options: TestOptions,
@@ -437,7 +448,7 @@ async function e2eSuite(
   const ports = stack.appPorts;
   if (!ports) throw new Error("the browser stack has no app ports");
 
-  if (!options.erpImage) {
+  if (buildsApps(options)) {
     const start = performance.now();
     const built = await runInherit(
       "pnpm",

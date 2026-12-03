@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { runnerArgs } from "./test.js";
+import { buildsApps, runnerArgs } from "./test.js";
 
 // Playwright refuses an option it does not know, and CI passes this one.
 describe("runnerArgs", () => {
@@ -17,5 +17,20 @@ describe("runnerArgs", () => {
     expect(() => runnerArgs(["--changed-since", "--retries", "0"])).toThrow(
       "--changed-since takes a git ref"
     );
+  });
+});
+
+// CI restores the apps' build from its cache: a shard must not build again.
+describe("buildsApps", () => {
+  it("builds the checkout's apps by default", () => {
+    expect(buildsApps({})).toBe(true);
+  });
+
+  it("does not build when the build is here already", () => {
+    expect(buildsApps({ built: true })).toBe(false);
+  });
+
+  it("does not build when it tests images", () => {
+    expect(buildsApps({ erpImage: "carbon/erp:abc" })).toBe(false);
   });
 });
