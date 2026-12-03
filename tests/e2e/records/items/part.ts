@@ -127,6 +127,7 @@ export const part = defineRecord({
         await ui.form("part.planning").press("Clear Delivery Date Check");
         await ui.form("part.planning").submit();
       },
+
       /** Moves `quantity` of the only lot in the storage unit `from` to the
        *  one `to`; returns the stock transfer that records the move. */
       async moveStock({
@@ -200,19 +201,6 @@ export const part = defineRecord({
       async setLeadTime(days: number) {
         await app.goto(`/x/part/${part.id}/purchasing`);
         await ui.save(purchasing, { leadTime: days });
-      },
-
-      /** Which promised dates an order is warned about. */
-      async checkDeliveryDatesBy(check: "Lead Time") {
-        await app.goto(`/x/part/${part.id}/planning`);
-        await ui.save(planning, { deliveryDateControl: check });
-      },
-
-      /** Leaves it to the company's check, which a new company sets to none. */
-      async clearDeliveryDateCheck() {
-        await app.goto(`/x/part/${part.id}/planning`);
-        await ui.form("part.planning").press("Clear Delivery Date Check");
-        await ui.form("part.planning").submit();
       },
 
       /** Takes the only unit in stock out of it, to be rented out. */
