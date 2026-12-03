@@ -7410,6 +7410,9 @@ msgstr "仕入先を選択"
 msgid "Choose suppliers"
 msgstr "仕入先を選択"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "仕訳を表示するには、開始残高の相手勘定を選択してください。"
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "当期または前3会計期間のいずれかの初日を選択してください。"
 

@@ -7410,6 +7410,9 @@ msgstr "공급업체 선택"
 msgid "Choose suppliers"
 msgstr "공급업체 선택"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "전표를 보려면 기초 잔액을 상계할 계정을 선택하세요."
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "현재 기간 또는 그 이전 3개 기간 중 하나의 첫 날을 선택하세요."
 

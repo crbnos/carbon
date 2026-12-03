@@ -24698,6 +24698,13 @@ type PurchaseInvoiceLedgerPlan = {
   hasOpeningValue: boolean;
 };
 
+/** No plan yet: part of the invoice is value the opening balance holds, and
+ *  neither the request nor the company names the account to offset it. */
+type OffsetAccountRequired = { offsetAccountRequired: true };
+
+const OFFSET_ACCOUNT_REQUIRED_MESSAGE =
+  "Part of this invoice is already in the opening balance. Choose the account to offset it against.";
+
 /**
  * The journal and sub-ledger rows of posting `invoiceId` to the GL on
  * `postingDate`. Reads only; the preview and the posting share it.
@@ -24712,7 +24719,7 @@ async function planPurchaseInvoiceLedgerPosting(
     postingDate: string;
     openingOffsetAccountId?: string;
   }
-): Promise<PurchaseInvoiceLedgerPlan> {
+): Promise<PurchaseInvoiceLedgerPlan | OffsetAccountRequired> {
   const { companyId, invoiceId, cutoverDate, postingDate } = args;
   const refuse = (message: string): never => {
     throw new InvalidInputError(message);
@@ -24823,6 +24830,22 @@ async function planPurchaseInvoiceLedgerPosting(
       supplierShippingCost: Number(invoice.supplierShippingCost ?? 0)
     }).map((amounts) => [amounts.id, amounts])
   );
+  // The builder posts nothing for a line of no quantity, or a negative one,
+  // and comment lines take no amount: Payables would not hold what is owed,
+  // and the invoice cannot be voided to post it again.
+  if (amountsByLineId.size === 0) {
+    refuse("The invoice has no line to post its amount on.");
+  }
+  for (const amounts of amountsByLineId.values()) {
+    if (
+      amounts.inventoryQuantity <= EPSILON &&
+      Math.abs(amounts.payableBaseCost) > 0.005
+    ) {
+      refuse(
+        "A line has an amount, or a share of the shipping cost, but no quantity. Give it a quantity or move its amount to another line."
+      );
+    }
+  }
 
   const itemIds = [
     ...new Set(lines.flatMap((line) => (line.itemId ? [line.itemId] : [])))
@@ -25452,23 +25475,24 @@ async function planPurchaseInvoiceLedgerPosting(
     lines: postingLines
   });
 
-  // A line with no quantity, or a negative one, posts nothing, and freight on
-  // comments alone is on no line. Payables would not hold what is owed, and
-  // the invoice cannot be voided to post it again.
+  // The lines are checked above; this holds the builder to them. A payment
+  // finds the payable by these descriptions.
   const owed = [...amountsByLineId.values()].reduce(
     (sum, amounts) => sum + amounts.payableBaseCost,
     0
   );
   const payable = posting.lines.reduce(
     (sum, line) =>
-      line.description === "Accounts Payable"
+      (PAYABLE_POSTING_DESCRIPTIONS as readonly string[]).includes(
+        line.description ?? ""
+      )
         ? sum + Number(line.amount ?? 0)
         : sum,
     0
   );
   if (posting.lines.length === 0 || Math.abs(payable - owed) > 0.005) {
     refuse(
-      "An invoice with an amount on a line of no quantity cannot be posted this way."
+      `The journal would credit Accounts Payable ${round(payable)}, not the ${round(owed)} the invoice owes, so it cannot be posted this way.`
     );
   }
 
@@ -25481,11 +25505,7 @@ async function planPurchaseInvoiceLedgerPosting(
   if (openingTotal > 0.005) {
     const offsetId =
       args.openingOffsetAccountId ?? accountDefaults.migrationClearingAccount;
-    if (!offsetId) {
-      refuse(
-        "Part of this invoice is already in the opening balance. Choose the account to offset it against."
-      );
-    }
+    if (!offsetId) return { offsetAccountRequired: true };
     const row = await db
       .selectFrom("account")
       .select(["id", "name", "class", "isGroup"])
@@ -25679,6 +25699,10 @@ export type PurchaseInvoiceLedgerPreview = {
   }[];
   /** Value the opening balance already holds, cleared against the offset. */
   hasOpeningValue: boolean;
+  /** Part of the invoice is value the opening balance holds, and no offset
+   *  account was given or set as the company's Migration Clearing default:
+   *  `lines` is empty until one is given. */
+  offsetAccountRequired: boolean;
 };
 
 /** Debit or credit of a natural-signed amount on an account of `cls`. */
@@ -25721,6 +25745,9 @@ export async function previewPurchaseInvoiceLedgerPosting(
     postingDate: input.postingDate,
     openingOffsetAccountId: input.openingOffsetAccountId
   });
+  if ("offsetAccountRequired" in plan) {
+    return { lines: [], hasOpeningValue: true, offsetAccountRequired: true };
+  }
   const { byId } = await ledgerPlanImbalance(
     db,
     ctx.company.groupId,
@@ -25759,7 +25786,8 @@ export async function previewPurchaseInvoiceLedgerPosting(
           Number(b.debit > 0) - Number(a.debit > 0) ||
           (a.accountNumber ?? "").localeCompare(b.accountNumber ?? "")
       ),
-    hasOpeningValue: plan.hasOpeningValue
+    hasOpeningValue: plan.hasOpeningValue,
+    offsetAccountRequired: false
   };
 }
 
@@ -25888,6 +25916,9 @@ export async function postPurchaseInvoiceToLedger(
       postingDate: input.postingDate,
       openingOffsetAccountId: input.openingOffsetAccountId
     });
+    if ("offsetAccountRequired" in plan) {
+      throw new InvalidInputError(OFFSET_ACCOUNT_REQUIRED_MESSAGE);
+    }
     const { net } = await ledgerPlanImbalance(
       trx,
       ctx.company.groupId,

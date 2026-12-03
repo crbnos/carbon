@@ -7410,6 +7410,9 @@ msgstr "आपूर्तिकर्ता चुनें"
 msgid "Choose suppliers"
 msgstr "आपूर्तिकर्ता चुनें"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "जर्नल देखने के लिए वह खाता चुनें जिससे प्रारंभिक शेष राशि का ऑफ़सेट किया जाए।"
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "वर्तमान अवधि के पहले दिन या उससे पहले की 3 अवधियों में से किसी एक के पहले दिन को चुनें।"
 

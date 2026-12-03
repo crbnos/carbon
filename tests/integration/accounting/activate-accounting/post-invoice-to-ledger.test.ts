@@ -738,6 +738,51 @@ test("clears the value the opening balance holds against Migration Clearing", as
   expect(await glBalance(f, "inventory")).toBeCloseTo(45, 6);
 });
 
+// The dialog shows the offset field from the preview's answer, not from
+// whether the preview was refused.
+test("previews that an offset account is required when the company has no Migration Clearing default", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const order = await orderParts(f, 5, 8);
+  await receive(f, order);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, [
+    { account: "inventory", debit: 40, credit: 0 },
+    { account: "retained-earnings", debit: 0, credit: 40 }
+  ]);
+  await priceAfterCutover(f, invoiceId, 9);
+  await seed(f, async (trx) => {
+    await trx
+      .updateTable("accountDefault")
+      .set({ migrationClearingAccount: null })
+      .where("companyId", "=", f.companyId)
+      .execute();
+  });
+  const preview = (openingOffsetAccountId?: string) =>
+    invokePosting(
+      handlesOf(f.ctx),
+      "preview-purchase-invoice-ledger-posting",
+      { invoiceId, postingDate: f.cutoverDate, openingOffsetAccountId },
+      previewPurchaseInvoiceLedgerPosting
+    );
+
+  expect(unwrap(await preview())).toEqual({
+    lines: [],
+    hasOpeningValue: true,
+    offsetAccountRequired: true
+  });
+  expect((await postToLedger(f, invoiceId)).error).toMatchObject({
+    status: 400,
+    message: expect.stringMatching(/Choose the account to offset it against/)
+  });
+
+  const chosen = unwrap(await preview(f.account("migration-clearing")));
+  expect(chosen.offsetAccountRequired).toBe(false);
+  expect(chosen.hasOpeningValue).toBe(true);
+  expect(chosen.lines.length).toBeGreaterThan(0);
+});
+
 // Two invoices on one PO line, posted on the same day before the cutover: the
 // one created first invoiced the first units received. Their ids sort the
 // other way, so neither the id nor a text comparison of the creation times
@@ -1202,7 +1247,9 @@ test("refuses an invoice whose freight is on no line it can post", async ({
 
   expect((await postToLedger(f, invoiceId)).error).toMatchObject({
     status: 400,
-    message: expect.stringMatching(/cannot be posted this way/)
+    message: expect.stringMatching(
+      /share of the shipping cost, but no quantity/
+    )
   });
 });
 

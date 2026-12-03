@@ -7410,6 +7410,9 @@ msgstr "Seleccionar proveedor"
 msgid "Choose suppliers"
 msgstr "Seleccionar proveedores"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Elija la cuenta de contrapartida del saldo inicial para ver el asiento."
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Elige el primer día del Período actual o de uno de los 3 Períodos anteriores."
 

@@ -4729,7 +4729,9 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
  * What `postPurchaseInvoiceToLedger` would post for the invoice on
  * `postingDate`, one line per account and description, with debits and
  * credits. Writes nothing. Refused, with the reason, for an invoice it does
- * not apply to.
+ * not apply to. When part of the invoice is value the opening balance holds
+ * and no offset account is given or set as the Migration Clearing default,
+ * answers `offsetAccountRequired` with no lines: preview again with one.
  *
  * @param postingDate - The journal's date, on or after the accounting cutover.
  * @param openingOffsetAccountId - The account for value the opening balance

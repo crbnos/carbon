@@ -7410,6 +7410,9 @@ msgstr "Выберите поставщика"
 msgid "Choose suppliers"
 msgstr "Выберите поставщиков"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Выберите встречный счет для входящего остатка, чтобы увидеть проводки."
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Выберите первый день текущего периода или одного из 3 периодов перед ним."
 

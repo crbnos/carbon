@@ -7410,6 +7410,9 @@ msgstr "Tedarikçi seçin"
 msgid "Choose suppliers"
 msgstr "Tedarikçileri seçin"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Muhasebe fişini görmek için açılış bakiyesinin karşılık hesabını seçin."
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Geçerli dönem veya bundan önceki 3 dönemden birinin ilk gününü seçin."
 

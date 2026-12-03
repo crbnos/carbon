@@ -7410,6 +7410,9 @@ msgstr "选择供应商"
 msgid "Choose suppliers"
 msgstr "选择供应商"
 
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "请选择期初余额的抵销科目以查看凭证。"
+
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "选择当前期间或之前 3 个期间中任意一个的第一天。"
 

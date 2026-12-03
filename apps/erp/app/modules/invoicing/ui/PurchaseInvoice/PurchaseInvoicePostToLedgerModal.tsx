@@ -114,9 +114,8 @@ function PostToLedgerBody({
   const refusal =
     result?.error?.message ??
     (preview.isError ? t`The preview could not be loaded.` : null);
-  // With no default, the preview is refused until an offset is chosen.
-  const choosesOffset =
-    result?.data?.hasOpeningValue || (!!refusal && !defaultOffsetAccountId);
+  const choosesOffset = !!result?.data?.hasOpeningValue;
+  const offsetAccountRequired = !!result?.data?.offsetAccountRequired;
   const loading = preview.isFetching;
   const totalDebit = lines.reduce((sum, line) => sum + line.debit, 0);
   const totalCredit = lines.reduce((sum, line) => sum + line.credit, 0);
@@ -165,6 +164,15 @@ function PostToLedgerBody({
         {refusal ? (
           <Alert variant="destructive">
             <AlertDescription>{refusal}</AlertDescription>
+          </Alert>
+        ) : offsetAccountRequired ? (
+          <Alert>
+            <AlertDescription>
+              <Trans>
+                Choose the account to offset the opening balance against to see
+                the journal.
+              </Trans>
+            </AlertDescription>
           </Alert>
         ) : loading && lines.length === 0 ? (
           <div className="flex justify-center py-6">
