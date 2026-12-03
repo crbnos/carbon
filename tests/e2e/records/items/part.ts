@@ -173,9 +173,18 @@ export const part = defineRecord({
       async addMaterial(input: {
         part: { readableId: string };
         quantity: number;
+        /** The storage unit, at the user's location, it is taken from. */
+        storageUnit?: string;
       }) {
         await app.goto(`/x/part/${part.id}/details`);
         await ui.press("Add Item");
+        if (input.storageUnit) {
+          // A new line opens with its source shown. Picking the part fills
+          // the line from it, but not where it is taken from.
+          await ui
+            .form("method.material")
+            .choose("Storage Unit", input.storageUnit);
+        }
         await ui.save(material, {
           itemId: input.part.readableId,
           quantity: input.quantity

@@ -163,6 +163,44 @@ test.describe("production.material-issue", () => {
     await material.assert.holds(other, "9");
     await material.assert.hasStock(9);
   });
+
+  test("an issue of a material comes first from the storage unit its bill of material names", async ({
+    carbon
+  }) => {
+    // The bill of material names one unit; another holds more.
+    const material = await carbon.part.create({
+      defaultStorageUnitId: undefined
+    });
+    const named = (await carbon.storageUnit.create()).name;
+    const other = (await carbon.storageUnit.create()).name;
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: named,
+      quantity: 3
+    });
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: other,
+      quantity: 10
+    });
+    const assembly = await carbon.part.create({ replenishmentSystem: "Make" });
+    await assembly.addMaterial({
+      part: material,
+      quantity: 1,
+      storageUnit: named
+    });
+    const job = await carbon.job.create({ part: assembly, quantity: 1 });
+    const operation = await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.release();
+
+    await operation.issue(material, 1);
+
+    await material.assert.holds(named, "2");
+    await material.assert.holds(other, "10");
+  });
 });
 
 /** A released job of `quantity`, with one operation that takes
