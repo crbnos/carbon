@@ -16,6 +16,11 @@ export const stockTransfer = defineRecord({
         await app.goto(page);
         await ui.press("Pick", { saves: true });
       },
+      /** Puts its only line back where it was picked from. */
+      async unpick() {
+        await app.goto(page);
+        await ui.press("Unpick", { saves: true });
+      },
       assert: {
         async hasStatus(status: string) {
           await app.goto(page);

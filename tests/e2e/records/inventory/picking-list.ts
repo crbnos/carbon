@@ -40,6 +40,20 @@ export const pickingList = defineRecord({
         await ui.sees("Finish with material unpicked?");
         await ui.in("dialog").press("Acknowledge & finish", { saves: true });
       },
+      /** Picks what the first line needs from the lot `batch`. */
+      async pickLot(batch: string) {
+        await app.goto(page);
+        await ui.press("Scan");
+        await ui.in("dialog").press("Select");
+        await ui
+          .in("dialog", { holding: batch })
+          .press("Pick", { saves: true });
+      },
+      /** Puts what was picked of the lot `batch` back. */
+      async unpickLot(batch: string) {
+        await app.goto(page);
+        await ui.press(`Unpick ${batch}`, { saves: true });
+      },
       assert: {
         async hasStatus(status: string) {
           await app.goto(page);

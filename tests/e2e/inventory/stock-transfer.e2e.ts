@@ -33,4 +33,57 @@ test.describe("inventory.stock-transfer", () => {
       { quantity: 2.25, status: "Available" }
     ]);
   });
+
+  test("undoing a move of part of a lot joins it back to its lot", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({
+      itemTrackingType: "Batch",
+      unitOfMeasureCode: "Pound"
+    });
+    const shelf = await carbon.setup.storageUnit();
+    const other = (await carbon.storageUnit.create()).name;
+    const batch = unique("LOT");
+    await part.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: shelf,
+      readableId: batch,
+      quantity: 8
+    });
+    const transfer = await part.moveStock({
+      from: shelf,
+      to: other,
+      quantity: 2
+    });
+
+    await transfer.unpick();
+
+    await part.assert.holds(shelf, batch, "8");
+    await part.assert.hasLots(batch, [
+      { quantity: 8, status: "Available" },
+      { quantity: 0, status: "Consumed" }
+    ]);
+  });
+
+  test("two parts of one lot in one storage unit show as one lot", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({
+      itemTrackingType: "Batch",
+      unitOfMeasureCode: "Pound"
+    });
+    const shelf = await carbon.setup.storageUnit();
+    const other = (await carbon.storageUnit.create()).name;
+    const batch = unique("LOT");
+    await part.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: shelf,
+      readableId: batch,
+      quantity: 8
+    });
+    await part.moveStock({ from: shelf, to: other, quantity: 3 });
+    await part.moveStock({ from: other, to: shelf, quantity: 3 });
+
+    await part.assert.holds(shelf, batch, "×2", "8");
+  });
 });
