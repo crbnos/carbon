@@ -33,5 +33,19 @@ export const location = defineRecord({
     return { name: entered.name ?? "", entered };
   },
 
-  actions: () => ({ assert: {} })
+  actions: (location, { app, ui }) => ({
+    /** The scheduler then places work here only where an operator is
+     *  assigned (Settings, Production). */
+    async requireStaffing() {
+      await app.goto("/x/settings/production");
+      await ui.press(`Require staffing at ${location.name}`, { saves: true });
+    },
+
+    assert: {
+      async requiresStaffing() {
+        await app.goto("/x/settings/production");
+        await ui.sees("Staffing required");
+      }
+    }
+  })
 });

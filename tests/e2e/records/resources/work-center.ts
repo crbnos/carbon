@@ -14,19 +14,33 @@ import type { workCenterFormValidator } from "~/modules/resources/resources.mode
 
 type WorkCenterInput = TestFormInput<typeof workCenterFormValidator>;
 
+/** When it runs, as its Operating hours list names it: some shifts need the
+ *  location's shifts, which a new company has none of. */
+type OperatingHours = "All Shifts" | "Lights Out (24×7)";
+
 const newWorkCenter = form<WorkCenterInput>("workCenter");
 
 export const workCenter = defineRecord({
   name: "workCenter",
 
   /** A work center at the user's location that runs `process`, the
-   *  process's name as its picker lists it. */
+   *  process's name as its picker lists it, during `operatingHours`. */
   async create(
     { app, ui }: RecordContext,
-    { process, ...input }: WorkCenterInput & { process: string }
+    {
+      process,
+      operatingHours,
+      ...input
+    }: Omit<WorkCenterInput, "operatingHours" | "alwaysOn" | "shifts"> & {
+      process: string;
+      operatingHours?: OperatingHours;
+    }
   ) {
     await app.goto("/x/resources/work-centers/new");
     await ui.form("workCenter").choose("Processes", process);
+    // Every shift of the location, unless said otherwise.
+    if (operatingHours)
+      await ui.form("workCenter").choose("Operating hours", operatingHours);
     const entered = await ui.save(newWorkCenter, {
       name: unique(faker.commerce.department()),
       description: faker.commerce.productDescription(),
@@ -38,5 +52,14 @@ export const workCenter = defineRecord({
     return { name: entered.name ?? "", process, entered };
   },
 
-  actions: () => ({ assert: {} })
+  actions: (workCenter, { app, ui }) => ({
+    assert: {
+      /** Its form shows when it runs. */
+      async runs(operatingHours: OperatingHours) {
+        await app.goto("/x/resources/work-centers");
+        await ui.named(workCenter.name).click();
+        await ui.form("workCenter").sees(operatingHours);
+      }
+    }
+  })
 });

@@ -46,7 +46,7 @@ export interface Ui {
    *  "T-100 Bracket", "JE-" for the one journal a search found. */
   named(record: string | RegExp): Locator;
   /**
-   * Taps the button, link, choice or menu item that reads `name`. With `saves`, also
+   * Taps the button, link, choice, switch or menu item that reads `name`. With `saves`, also
    * waits for the save it starts. An open dialog hides the page behind it, so
    * this is then the dialog's own.
    */
@@ -413,6 +413,8 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
         .or(scope.getByRole("tab", byName(read)))
         .or(scope.getByRole("radio", byName(read)))
         .or(scope.getByRole("checkbox", byName(read)))
+        // A setting that saves as it is switched.
+        .or(scope.getByRole("switch", byName(read)))
         // A field that opens a list, and an item of a tree list (the people pickers).
         .or(scope.getByRole("combobox", byName(read)))
         .or(scope.getByRole("treeitem", byName(read)))

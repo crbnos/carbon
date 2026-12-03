@@ -91,6 +91,16 @@ export const job = defineRecord({
         async hasStatus(status: string) {
           await app.goto(page);
           await ui.status().sees(status);
+        },
+        /** Its best case, were it put first in its location's schedule,
+         *  gives the day it would finish. */
+        async hasBestCase() {
+          await app.goto(page);
+          await ui.press(`Actions for ${job.readableId}`);
+          await ui.press("Best case…");
+          await ui
+            .in("dialog")
+            .sees("Best case projection", /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
         }
       }
     };
