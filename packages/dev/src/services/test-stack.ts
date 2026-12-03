@@ -89,6 +89,10 @@ export type StackAddresses = {
   redisPort: number;
   /** The run's Inngest; absent when the run started none. */
   inngestPort?: number;
+  /** The run's mailbox server (Inbucket): its SMTP port and its web API's.
+   *  Absent when the run started none. */
+  smtpPort?: number;
+  mailPort?: number;
 };
 
 const localhost = (port: number) => `http://127.0.0.1:${port}`;
@@ -140,9 +144,12 @@ export function appEnv(
     // No cookie domain: the session cookie is this host's alone.
     DOMAIN: "",
     BOT_PROTECTION: "none",
-    // No mail leaves a run.
+    // No mail leaves a run: it goes to the run's own mailbox server, where a
+    // test reads it as a person reads their inbox.
     RESEND_API_KEY: "",
-    SMTP_HOST: "",
+    ...(stack.smtpPort
+      ? { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(stack.smtpPort) }
+      : { SMTP_HOST: "" }),
     ASSEMBLER_SERVICE_URL: "",
     DEV_BYPASS_EMAIL: TEST_USER_EMAIL,
     CARBON_TEST_SIGN_IN: "1",
@@ -351,9 +358,26 @@ async function startOn(
 ): Promise<TestStack> {
   const browser = services === "e2e";
   const jwt = generateJwtCreds();
-  const [dbPort, apiPort, redisPort, inngestPort, erp, mes] =
-    await freePorts(6);
-  if (!dbPort || !apiPort || !redisPort || !inngestPort || !erp || !mes) {
+  const [
+    dbPort,
+    apiPort,
+    redisPort,
+    inngestPort,
+    erp,
+    mes,
+    smtpPort,
+    mailPort
+  ] = await freePorts(8);
+  if (
+    !dbPort ||
+    !apiPort ||
+    !redisPort ||
+    !inngestPort ||
+    !erp ||
+    !mes ||
+    !smtpPort ||
+    !mailPort
+  ) {
     throw new Error("no free ports");
   }
   const env = {
@@ -371,6 +395,9 @@ async function startOn(
     SUPABASE_SERVICE_ROLE_KEY: jwt.serviceKey,
     PORT_API: String(apiPort),
     PORT_INNGEST: String(inngestPort),
+    PORT_INBUCKET: String(mailPort),
+    // The mailbox server is in the compose files' "mail" profile.
+    COMPOSE_PROFILES: "mail",
     STORAGE_HOST: "local-storage",
     STORAGE_TENANT: "stub",
     STORAGE_PUBLIC_HOST: "127.0.0.1",
@@ -541,7 +568,11 @@ async function startOn(
           run("realtime", dev),
           run("imgproxy", shared),
           run("storage", dev),
-          run("inngest", dev, [{ container: 8288, host: inngestPort }])
+          run("inngest", dev, [{ container: 8288, host: inngestPort }]),
+          run("inbucket", dev, [
+            { container: 2500, host: smtpPort },
+            { container: 9000, host: mailPort }
+          ])
         ]
       : [])
   ]);
@@ -560,7 +591,7 @@ async function startOn(
       dbPort,
       apiPort,
       redisPort,
-      ...(browser ? { inngestPort } : {})
+      ...(browser ? { inngestPort, smtpPort, mailPort } : {})
     },
     jwt,
     postgresContainer,

@@ -159,6 +159,18 @@ describe("appEnv", () => {
     }
     expect(env.SESSION_SECRET).toHaveLength(64);
   });
+
+  it("sends the apps' mail to the run's own mailbox server", () => {
+    const env = appEnv({ ...stack, smtpPort: 5005, mailPort: 5006 }, jwt, {
+      erp: 6001,
+      mes: 6002
+    });
+    expect(env).toMatchObject({
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: "5005",
+      RESEND_API_KEY: ""
+    });
+  });
 });
 
 describe("snapshotsToRemove", () => {

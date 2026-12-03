@@ -499,6 +499,9 @@ async function e2eSuite(
     CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
     CARBON_TEST_MES_URL: env.MES_URL ?? "",
     CARBON_TEST_EMAIL: TEST_USER_EMAIL,
+    ...(stack.addresses.mailPort
+      ? { CARBON_TEST_MAIL_URL: `http://127.0.0.1:${stack.addresses.mailPort}` }
+      : {}),
     ...(changedSince ? { CARBON_TEST_CHANGED_SINCE: changedSince } : {}),
     ...(process.env.CARBON_TEST_SOURCE_URL
       ? { CARBON_TEST_SOURCE_URL: process.env.CARBON_TEST_SOURCE_URL }
