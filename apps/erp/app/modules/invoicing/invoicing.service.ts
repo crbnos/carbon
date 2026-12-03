@@ -12275,16 +12275,16 @@ export async function postSalesInvoice(
           if (locked?.status === "Voided") {
             throw new InvalidInputError("Sales invoice is already voided");
           }
-          if (locked && !salesInvoiceStatus.can(locked.status, "Voided")) {
-            throw new InvalidInputError(
-              salesInvoiceStatus.refusal(locked.status, "Voided")
-            );
-          }
           await refuseVoidOfSettledInvoice(trx, "sales", {
             companyId,
             invoiceId,
             status: locked?.status
           });
+          if (locked && !salesInvoiceStatus.can(locked.status, "Voided")) {
+            throw new InvalidInputError(
+              salesInvoiceStatus.refusal(locked.status, "Voided")
+            );
+          }
           await lockOrderLinesAsRead(
             trx,
             "salesOrderLine",
@@ -19191,16 +19191,16 @@ export async function postPurchaseInvoice(
         if (locked?.status === "Voided") {
           throw new InvalidInputError("Purchase invoice is already voided");
         }
-        if (locked && !purchaseInvoiceStatus.can(locked.status, "Voided")) {
-          throw new InvalidInputError(
-            purchaseInvoiceStatus.refusal(locked.status, "Voided")
-          );
-        }
         await refuseVoidOfSettledInvoice(trx, "purchase", {
           companyId,
           invoiceId,
           status: locked?.status
         });
+        if (locked && !purchaseInvoiceStatus.can(locked.status, "Voided")) {
+          throw new InvalidInputError(
+            purchaseInvoiceStatus.refusal(locked.status, "Voided")
+          );
+        }
         // Every line of the orders: the order's status is set from them.
         await lockOrderLinesAsRead(
           trx,

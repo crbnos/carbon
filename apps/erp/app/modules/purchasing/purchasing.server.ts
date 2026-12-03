@@ -3590,11 +3590,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           })
         )
         .catch((err) =>
-          service.refusedBy(
-            ctx,
-            err,
-            "Failed to submit the purchase order for approval"
-          )
+          err instanceof InvalidInputError
+            ? ctx.error("rule", err.message, err)
+            : ctx.error(
+                "internal",
+                "Failed to submit the purchase order for approval",
+                err
+              )
         );
       if (submitted instanceof CarbonError) return submitted;
       trackWorkEvent(
@@ -3637,11 +3639,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       userId
     );
     if (finalize.error) {
-      return service.refusedBy(
-        ctx,
-        finalize.error,
-        "Failed to finalize purchase order"
-      );
+      return finalize.error instanceof InvalidInputError
+        ? ctx.error("rule", finalize.error.message, finalize.error)
+        : ctx.error(
+            "internal",
+            "Failed to finalize purchase order",
+            finalize.error
+          );
     }
     trackWorkEvent(
       "purchase_order_finalized",

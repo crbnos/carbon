@@ -39,12 +39,23 @@ describe("defineMachine", () => {
     );
   });
 
-  it("names where a refused row can go, or that it is final", () => {
+  it("names where a refused row can go, or that it is final, with the article its state takes", () => {
     expect(order.refusal("Draft", "Completed")).toBe(
       "A Draft sales order cannot move to Completed. It can move to To Ship or Cancelled."
     );
     expect(order.refusal("Cancelled", "To Ship")).toBe(
       "A Cancelled sales order is final: it cannot move to To Ship."
+    );
+    const job = defineMachine({
+      table: "job",
+      column: "status",
+      noun: "job",
+      states: ["Open", "Archived"],
+      initial: ["Open"],
+      moves: { Open: ["Archived"], Archived: [] }
+    });
+    expect(job.refusal("Archived", "Open")).toBe(
+      "An Archived job is final: it cannot move to Open."
     );
   });
 

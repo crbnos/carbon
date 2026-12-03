@@ -120,9 +120,10 @@ export function defineMachine<S extends string, K extends string = never>(
         return `This ${spec.noun} cannot move to ${to} from the state it is in now.`;
       }
       const onward = next(current);
+      const article = /^[AEIOU]/i.test(current) ? "An" : "A";
       return onward.length === 0
-        ? `A ${current} ${spec.noun} is final: it cannot move to ${to}.`
-        : `A ${current} ${spec.noun} cannot move to ${to}. It can move to ${list(onward)}.`;
+        ? `${article} ${current} ${spec.noun} is final: it cannot move to ${to}.`
+        : `${article} ${current} ${spec.noun} cannot move to ${to}. It can move to ${list(onward)}.`;
     }
   };
 }

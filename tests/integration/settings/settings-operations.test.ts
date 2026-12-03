@@ -524,7 +524,11 @@ describe("an accounting integration", () => {
     const refused = await retry([inFlight, foreign]);
     expect(refused.error?.category).toBe("rule");
     expect(refused.error?.cause).toEqual([
-      { id: inFlight, reason: "invalid transition In Flight → Pending" },
+      {
+        id: inFlight,
+        reason:
+          "An In Flight sync operation cannot move to Pending. It can move to Completed, Failed, Warning or Skipped."
+      },
       { id: foreign, reason: `Sync operation ${foreign} not found` }
     ]);
     expect(await statusOf(ours, failed)).toBe("Pending");

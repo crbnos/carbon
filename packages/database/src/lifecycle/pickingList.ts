@@ -22,12 +22,14 @@ export const pickingListStatus = /* @__PURE__ */ defineMachine<
   moves: {
     Draft: ["In Progress", "Completed", "Cancelled", "Partial"],
     "In Progress": ["Draft", "Completed", "Cancelled", "Partial"],
-    // Reopen: `setPickingListStatus` lets a closed list back to an open status with the inventory delete permission.
-    Completed: ["Draft", "In Progress"],
+    // Reopen: `setPickingListStatus` lets a closed list back to an open status
+    // with the inventory delete permission. A job cancel closes a list whose
+    // lines it cancelled (`cancelOpenPickingListsForJob`).
+    Completed: ["Draft", "In Progress", "Cancelled"],
     // Reopen, as from Completed.
     Cancelled: ["Draft", "In Progress"],
-    // Reopen, as from Completed.
-    Partial: ["Draft", "In Progress"]
+    // Reopen and a job cancel, as from Completed.
+    Partial: ["Draft", "In Progress", "Cancelled"]
   },
   sets: {
     locked: ["Completed", "Cancelled", "Partial"]

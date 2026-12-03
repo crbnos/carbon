@@ -1991,7 +1991,7 @@ export async function finalizePurchaseOrder(
   if (updated.error || updated.data.length > 0) return updated;
   return {
     data: null,
-    error: new Error(
+    error: new InvalidInputError(
       purchaseOrderStatus.refusal(purchaseOrder.data?.status ?? null, status)
     )
   };
