@@ -10,7 +10,7 @@ packages:
   - tests
   - tests/e2e
 
-# The lockfile stays one YAML document, which Dependabot and the dependency
+# The lockfile stays one YAML document, which Trivy and the dependency
 # graph can read: pnpm otherwise records itself in a second one. corepack, mise
 # and pnpm/action-setup run the version `packageManager` pins.
 pmOnFail: ignore
@@ -111,7 +111,7 @@ overrides:
   # One Node types version everywhere, so vite/vitest and third-party @types never load a second copy.
   "@types/node": "catalog:"
   semver: 7.7.4
-  # --- Security pins for transitive/leaf deps (Dependabot critical/high) ---
+  # --- Security pins for transitive/leaf deps (advisories, critical/high) ---
   # Major-qualified selectors where multiple majors coexist in the tree.
   "@babel/core": 7.29.6
   "body-parser@1": 1.20.9

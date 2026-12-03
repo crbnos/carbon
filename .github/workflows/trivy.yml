@@ -16,10 +16,10 @@ name: Trivy
 # Two things fail a run: a CRITICAL vulnerability that has a fixed version, and
 # a HIGH or CRITICAL secret. Lower findings are reported, not blocking.
 #
-# Dependabot opens the pull request that fixes a vulnerable dependency
-# (.github/dependabot.yml). Trivy does not fix anything: it stops a new one
-# coming in, and covers what Dependabot does not read (secrets, Dockerfiles,
-# what is inside an image).
+# On a pull request, one comment says what the change adds and folds what
+# main has already (packages/dev/src/trivy-report.ts); every run's page has
+# the same report. Trivy opens no pull request: fix a package by hand, or with
+# `overrides` in pnpm-workspace.yaml for one that is not a direct dependency.
 #
 # Accept a finding in .trivyignore at the repository root, with its id and the
 # reason on the line above it. A pull request is checked against main's copy
@@ -61,6 +61,8 @@ jobs:
       contents: read
       # To upload the findings to Code scanning.
       security-events: write
+      # To comment on the pull request.
+      pull-requests: write
     env:
       # Build and test tooling runs in CI too; Trivy leaves it out by default.
       TRIVY_INCLUDE_DEV_DEPS: "true"
@@ -98,6 +100,10 @@ jobs:
           limit-severities-for-sarif: true
           format: sarif
           output: trivy.sarif
+          # Older than 0.72, Trivy skips the newer misconfiguration checks.
+          version: v0.76.2
+          # Trivy reads Dockerfile.dockerignore as a Dockerfile, and fails to.
+          skip-files: "**/*.dockerignore"
 
       # A pull request from a fork has a read-only token, so it cannot upload.
       - name: Upload to Code scanning
@@ -160,6 +166,57 @@ jobs:
           if [ "$OUTCOME" != failure ]; then
             echo "::error::The secrets gate passed a planted key ($OUTCOME): a gate through trivy-action does not fail when it should."
             exit 1
+          fi
+
+      # The comment reads two JSON scans, of this commit and of the base, with
+      # the database and checks the first step downloaded. Its script needs
+      # Node only, no install.
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Report
+        if: ${{ !cancelled() }}
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          ignore=()
+          [ -f .trivyignore ] && ignore=(--ignorefile "$PWD/.trivyignore")
+          scan() {
+            trivy fs --quiet --cache-dir "$GITHUB_WORKSPACE/.cache/trivy" \
+              --skip-db-update --skip-check-update --skip-dirs .cache \
+              --skip-files '**/*.dockerignore' "${ignore[@]}" \
+              --scanners vuln,secret,misconfig --severity HIGH,CRITICAL \
+              --format json --output "$1" "$2"
+          }
+          scan "$RUNNER_TEMP/head.json" .
+          base=()
+          if [ "$EVENT" = pull_request ]; then
+            git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+            scan "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/base"
+            base=("$RUNNER_TEMP/base.json")
+          fi
+          node packages/dev/src/trivy-report.ts "$RUNNER_TEMP/head.json" "${base[@]}" > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # One comment per pull request, edited on each run. A fork's token
+      # cannot comment: its report is on the run's page.
+      - name: Comment on the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          [ -f "$RUNNER_TEMP/report.md" ] || exit 0
+          body="<!-- trivy -->"$'\n'"$(cat "$RUNNER_TEMP/report.md")"$'\n\n'"<sub>[The run](${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID})</sub>"
+          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- trivy -->")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
           fi
 
   # The images the build published, from its carbon-images artifact:
@@ -256,6 +313,7 @@ jobs:
           limit-severities-for-sarif: true
           format: sarif
           output: trivy.sarif
+          version: v0.76.2
       - if: steps.scan.outcome == 'failure'
         run: sleep 60
       - name: Scan ${{ matrix.image.name }}, second try
