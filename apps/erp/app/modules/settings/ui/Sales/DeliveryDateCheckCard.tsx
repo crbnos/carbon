@@ -13,6 +13,7 @@ import {
   CardTitle,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DeliveryDateControl, Hidden, Submit } from "~/components/Form";
 import { deliveryDateCheckSettingsValidator } from "~/modules/settings/settings.models";
@@ -36,6 +37,7 @@ export function DeliveryDateCheckCard({
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "settings.deliveryDateControl")}
         method="post"
         validator={deliveryDateCheckSettingsValidator}
         defaultValues={{ deliveryDateControl }}

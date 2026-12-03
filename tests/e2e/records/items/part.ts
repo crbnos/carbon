@@ -86,12 +86,12 @@ export const part = defineRecord({
     },
 
     /** Which promised dates an order is warned about. */
-    async checkDeliveryDatesBy(check: "Lead Time") {
+    async checkDeliveryDatesBy(check: "None" | "Lead Time") {
       await app.goto(`/x/part/${part.id}/planning`);
       await ui.save(planning, { deliveryDateControl: check });
     },
 
-    /** Leaves it to the company's check, which a new company sets to none. */
+    /** Leaves it to the company's check. */
     async clearDeliveryDateCheck() {
       await app.goto(`/x/part/${part.id}/planning`);
       await ui.form("part.planning").press("Clear Delivery Date Check");

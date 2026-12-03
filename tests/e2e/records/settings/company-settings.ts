@@ -4,6 +4,9 @@
 
 import { expect, form, type RecordContext } from "@carbon/testing/helpers";
 
+const deliveryDateCheck = form<{ deliveryDateControl?: string }>(
+  "settings.deliveryDateControl"
+);
 const leasePolicy = form<{ leaseShortTermExpedient?: boolean }>(
   "settings.leasePolicy"
 );
@@ -35,6 +38,12 @@ export function companySettings({ app, ui }: RecordContext) {
       await ui.sees(on ? "Strict backflush is off" : "Strict backflush is on");
       await ui.press("Strict backflush", { saves: true });
       await ui.sees(on ? "Strict backflush is on" : "Strict backflush is off");
+    },
+    /** Which promised dates a sales order line is warned about, for an
+     *  item that sets no check of its own. A new company checks none. */
+    async checkDeliveryDatesBy(check: "None" | "Lead Time") {
+      await app.goto("/x/settings/sales");
+      await ui.save(deliveryDateCheck, { deliveryDateControl: check });
     },
     /** Turns the short-term lease expedient on or off; a new company has it
      *  on. */

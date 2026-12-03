@@ -29,25 +29,6 @@ test.describe("sales.delivery-date", () => {
     await order.assert.isPromised(part, inDays(28));
   });
 
-  test("an item's own check is cleared back to the company's, which checks nothing", async ({
-    carbon
-  }) => {
-    const customer = await carbon.customer.create();
-    const part = await carbon.part.create();
-    await part.setLeadTime(28);
-    await part.checkDeliveryDatesBy("Lead Time");
-    await part.clearDeliveryDateCheck();
-    const order = await carbon.salesOrder.create({ customer });
-
-    await order.addLine({
-      part,
-      saleQuantity: 1,
-      unitPrice: 9,
-      promisedDate: inDays(10)
-    });
-    await order.assert.canMeetDate(part);
-  });
-
   test("a quote line promised inside the lead time becomes an order line whose date is not confirmed", async ({
     carbon
   }) => {

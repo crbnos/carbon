@@ -117,6 +117,7 @@ export const TestRegistry = {
     "salesOrder",
     "salesOrder.line",
     "service",
+    "settings.deliveryDateControl",
     "settings.incompletePickingListPolicy",
     "settings.leasePolicy",
     "settings.returnPickedMaterialTiming",
