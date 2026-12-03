@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { unique } from "@carbon/testing/helpers";
+import { type Carbon, test } from "../test.ts";
+
+test.describe("production.material-issue", () => {
+  test("a part issued in the MES with no storage unit of its own comes from the one that holds it", async ({
+    carbon
+  }) => {
+    const material = await carbon.part.create({
+      defaultStorageUnitId: undefined
+    });
+    const stocked = (await carbon.storageUnit.create()).name;
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: stocked,
+      quantity: 10
+    });
+    const { operation } = await releasedJob(carbon, 2, material, 1);
+
+    await operation.issue(material, 1);
+
+    await material.assert.holds(stocked, "9");
+  });
+
+  test("logging a unit complete takes only what was not issued by hand", async ({
+    carbon
+  }) => {
+    const material = await carbon.part.create({
+      defaultStorageUnitId: undefined
+    });
+    const stocked = (await carbon.storageUnit.create()).name;
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: stocked,
+      quantity: 10
+    });
+    const { operation } = await releasedJob(carbon, 2, material, 1);
+
+    // The first unit's share, by hand: completing the unit takes no more.
+    await operation.issue(material, 1);
+    await operation.logCompleted(1);
+    await material.assert.holds(stocked, "9");
+
+    // The second unit's share was not issued: completing it takes it.
+    await operation.logCompleted(1);
+    await material.assert.holds(stocked, "8");
+  });
+
+  test("issuing part of a lot says how much of it remains", async ({
+    ui,
+    carbon
+  }) => {
+    const material = await carbon.part.create({
+      itemTrackingType: "Batch",
+      unitOfMeasureCode: "Pound",
+      defaultStorageUnitId: undefined
+    });
+    const shelf = (await carbon.storageUnit.create()).name;
+    const batch = unique("LOT");
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: shelf,
+      readableId: batch,
+      quantity: 5.5
+    });
+    const { job, operation } = await releasedJob(carbon, 1, material, 2);
+    // Brought to the operation first: 2 of the lot.
+    await (await carbon.pickingList.create({ job })).pickLot(batch);
+
+    await operation.issueLot(material, 0.5);
+
+    await ui.sees(`Issued 0.5 of ${batch} — 1.5 remains`);
+    await material.assert.holds(shelf, batch, "3.5");
+    await material.assert.hasLots(batch, [
+      { quantity: 3.5, status: "Available" },
+      { quantity: 1.5, status: "Available" },
+      { quantity: 0.5, status: "Consumed" }
+    ]);
+  });
+});
+
+/** A released job of `quantity`, with one operation that takes
+ *  `perUnit` of `material` for each unit made. */
+async function releasedJob(
+  carbon: Carbon,
+  quantity: number,
+  material: { readableId: string },
+  perUnit: number
+) {
+  const part = await carbon.part.create({ replenishmentSystem: "Make" });
+  const job = await carbon.job.create({ part, quantity });
+  const operation = await carbon.operation.create({
+    job,
+    workCenter: await carbon.setup.workCenter()
+  });
+  await job.addMaterial({
+    part: material,
+    quantity: perUnit,
+    operation: operation.entered.description
+  });
+  await job.release();
+  return { job, operation };
+}

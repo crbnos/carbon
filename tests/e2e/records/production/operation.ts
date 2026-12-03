@@ -9,7 +9,10 @@ import {
   form,
   type TestFormInput
 } from "@carbon/testing/helpers";
-import type { nonScrapQuantityValidator } from "@mes/services/models";
+import type {
+  issueValidator,
+  nonScrapQuantityValidator
+} from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
 import type { operationStepValidator } from "~/modules/shared/shared.models";
 
@@ -17,6 +20,7 @@ const newOperation =
   form<TestFormInput<typeof jobOperationValidator>>("job.operation");
 const newStep =
   form<TestFormInput<typeof operationStepValidator>>("operation.step");
+const issued = form<TestFormInput<typeof issueValidator>>("operation.issue");
 const completed =
   form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
 
@@ -66,6 +70,22 @@ export const operation = defineRecord({
       async start() {
         await openInMes();
         await ui.action("operation.start").tap({ waitForSubmission: true });
+      },
+      /** Issues `quantity` of a material to it, from wherever the MES takes it. */
+      async issue(part: { readableId: string }, quantity: number) {
+        await openInMes();
+        await ui.press(`Issue ${part.readableId}`);
+        await ui.save(issued, { quantity });
+      },
+      /** Issues `quantity` of a batch material from the lot brought to it,
+       *  which its dialog offers first. */
+      async issueLot(part: { readableId: string }, quantity: number) {
+        await openInMes();
+        await ui.press(`Issue ${part.readableId}`);
+        await ui.in("dialog").type("Quantity 1", quantity);
+        // What it says of the lot shows for a moment only: the test reads it
+        // as soon as the press lands.
+        await ui.in("dialog").press("Issue");
       },
       /** Logs `quantity` good parts. */
       async logCompleted(quantity: number) {

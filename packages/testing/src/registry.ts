@@ -96,6 +96,7 @@ export const TestRegistry = {
     "method.material",
     "onboarding.company",
     "onboarding.user",
+    "operation.issue",
     "operation.quantity",
     "operation.step",
     "part",
