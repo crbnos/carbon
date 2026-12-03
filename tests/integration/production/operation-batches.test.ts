@@ -460,6 +460,9 @@ test("another company's batch is not taken off the floor", async ({
 
   const result = await unreleaseBatch(as.system(), { batchId });
 
-  expect(result.error).not.toBeNull();
+  expect(result.error).toMatchObject({
+    category: "rule",
+    message: "Batch not found"
+  });
   expect((await readBatch(otherCompany, batchId))?.status).toBe("Active");
 });

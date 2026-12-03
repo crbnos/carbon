@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SyncOperationStatusSchema } from "./models";
 import {
   getClaimEntityTypeExclusion,
@@ -288,7 +288,12 @@ describe("getSyncOperationsByIds", () => {
 });
 
 describe("updateOperationMetadata", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("replaces metadata (not merges) and leaves the status untouched", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_796_378_400_000 });
     const rows = [
       {
         id: "op-1",
@@ -313,7 +318,8 @@ describe("updateOperationMetadata", () => {
       metadata: { qbdPhase: "mod" }
     });
     expect(rows[0]?.metadata).not.toHaveProperty("stale");
-    expect(rows[0]?.updatedAt).toBeTruthy();
+    // 1_796_378_400_000 ms is 2026-12-04 10:00 UTC.
+    expect(rows[0]?.updatedAt).toBe("2026-12-04T10:00:00.000Z");
   });
 
   it("writes nothing for an attempt whose operation a later claim took over", async () => {

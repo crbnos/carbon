@@ -131,7 +131,10 @@ describe("one pick of a lot for a batch", () => {
 
     const { error } = await pickForBatch(company, batch, 13);
 
-    expect(error).not.toBeNull();
+    expect(error).toMatchObject({
+      status: 400,
+      message: "Pick of 13 exceeds the batch's remaining requirement of 12"
+    });
     expect(await issued(company, batch)).toEqual([0, 0]);
     expect((await parts(company)).map((lot) => lot.stock)).toEqual([
       { [batch.shelf]: 20 }

@@ -19,6 +19,7 @@ import {
   createBillingCompany
 } from "@tests/helpers/project-billing";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import {
   postRevenueRecognitionRun,
   proposeRevenueRecognitionRun
@@ -39,6 +40,16 @@ async function propose(f: BillingCompany, periodEnd: string) {
     periodEnd
   });
   return proposal?.id ?? null;
+}
+
+/** A proposal's run: a Draft for its month end. */
+async function runOf(f: BillingCompany, runId: string | null) {
+  return f.db
+    .selectFrom("revenueRecognitionRun")
+    .select(["status", sql<string>`"periodEnd"::text`.as("periodEnd")])
+    .where("id", "=", runId ?? "")
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirst();
 }
 
 /** A project with a billing element and a Percent Complete line on it. The
@@ -278,7 +289,10 @@ test("Percent Complete recognizes price × progress and relieves the WIP cost", 
   await postCost(company, project, 25000, "2026-09-10");
 
   const runId = await propose(company, "2026-09-30");
-  expect(runId).not.toBeNull();
+  expect(await runOf(company, runId)).toEqual({
+    status: "Draft",
+    periodEnd: "2026-09-30"
+  });
   const { totals, rows } = await runTotals(company, runId!);
   expect(totals).toEqual({ Accrual: 27000, "Cost Relief": 25000 });
   const relief = rows.find((row) => row.type === "Cost Relief")!;
@@ -441,12 +455,20 @@ test("a material issue to the Contract project is relieved from Project WIP", as
     .where("companyId", "=", company.companyId)
     .where("documentType", "=", "Project Issue")
     .executeTakeFirstOrThrow();
-  expect(ledger.journalLineId).not.toBeNull();
+  // The ledger row names the journal line that debits Project WIP.
+  expect(
+    await company.db
+      .selectFrom("journalLine")
+      .select(["accountId", sql<number>`"amount"::float`.as("amount")])
+      .where("id", "=", ledger.journalLineId!)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirst()
+  ).toEqual({ accountId: company.account("wip"), amount: 50 });
 
   // The issue posts today, so the run is for the current month.
   const periodEnd = endOfMonth(datetime.today("America/New_York")).toString();
   const runId = await propose(company, periodEnd);
-  expect(runId).not.toBeNull();
+  expect(await runOf(company, runId)).toEqual({ status: "Draft", periodEnd });
   const { totals, rows } = await runTotals(company, runId!);
   expect(totals["Cost Relief"]).toBe(50);
   const relief = rows.find((row) => row.type === "Cost Relief")!;
@@ -521,7 +543,10 @@ test("an ended Percent Complete line and its follow-on on one element each earn 
 
   // No August run: both rows are unrelieved when September runs.
   const runId = await propose(company, "2026-09-30");
-  expect(runId).not.toBeNull();
+  expect(await runOf(company, runId)).toEqual({
+    status: "Draft",
+    periodEnd: "2026-09-30"
+  });
 
   const relieved = await company.db
     .selectFrom("projectCostRelief as r")

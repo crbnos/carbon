@@ -10,7 +10,7 @@ import {
   hasYearEndClose,
   type TrialBalanceAccount,
   trialBalanceLedgerSummary
-} from "./trial-balance";
+} from "./accounting.utils";
 
 const account = (
   overrides: Partial<TrialBalanceAccount> & Pick<TrialBalanceAccount, "id">

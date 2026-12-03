@@ -236,7 +236,10 @@ describe("a printer route", () => {
       ...route,
       mediaSizeId: ""
     });
-    expect(label.error).not.toBeNull();
+    expect(label.error).toMatchObject({
+      category: "validation",
+      message: expect.stringContaining("Media size is required")
+    });
     expect(await routesOf(company)).toEqual([]);
 
     const document = await settings.savePrinterRoute(ctx, {
@@ -261,7 +264,10 @@ describe("a printer route", () => {
       { ...route, apiKey: "secret" }
     );
 
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({
+      category: "internal",
+      message: "Failed to save the printer API key"
+    });
     expect(await routesOf(company)).toEqual([]);
   });
 
@@ -763,7 +769,10 @@ describe("a custom field definition", () => {
       id
     });
 
-    expect(updated.error).not.toBeNull();
+    expect(updated.error).toMatchObject({
+      category: "notFound",
+      message: "The custom field could not be found"
+    });
     expect(deleted.error?.category).toBe("notFound");
     expect(await stored(otherCompany)).toEqual(before);
   });

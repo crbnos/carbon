@@ -239,7 +239,8 @@ describe("authorizePostingCaller (user)", () => {
       VALUES (${member.companyId}, ${member.userId}, 'Inventory', 'Edit', ${member.userId})
     `.execute(db);
     const held = "inventory.receipts";
-    expect(pageById(held)).toBeTruthy();
+    // A page that takes an Edit grant.
+    expect(pageById(held)).toMatchObject({ id: held, maxLevel: "Full" });
     return {
       fields: { db, companyId: member.companyId, userId: member.userId },
       held

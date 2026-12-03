@@ -26,8 +26,10 @@ import {
   getActiveMethodsMissingPullFrom,
   getStrictBackflushGapCounts
 } from "~/modules/settings/settings.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { assertMethodHasPullFrom } from "~/modules/shared/strict-backflush";
+import {
+  invokePosting,
+  assertMethodHasPullFrom
+} from "~/modules/shared/shared.service";
 
 type Ctx = Company["ctx"];
 

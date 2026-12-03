@@ -8,7 +8,7 @@ import {
   correctionInitialStatuses,
   correctionOperationGroups,
   matchStepsByName
-} from "./correction-groups";
+} from "./production.service";
 
 describe("correctionOperationGroups", () => {
   it("runs a sequence one operation after another", () => {

@@ -314,9 +314,12 @@ test("a charge lands on the rent invoice, unheld", async ({ db }) => {
   expect(result.data!.invoices).toHaveLength(1);
   expect(result.data!.invoices[0]?.holdReason).toBeNull();
 
-  const byLine = await invoiceIdsByLine(closedAgreement);
-  expect(byLine.rent).toBeDefined();
-  expect(byLine.charge).toBe(byLine.rent);
+  // The rent and the charge are both on the one invoice drafted.
+  const { invoiceId } = result.data!.invoices[0]!;
+  expect(await invoiceIdsByLine(closedAgreement)).toEqual({
+    rent: invoiceId,
+    charge: invoiceId
+  });
 });
 
 test("a separately invoiced charge gets its own held invoice", async ({

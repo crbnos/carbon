@@ -188,7 +188,20 @@ test("enabling accounting splits the Provisional ledger at the cutover and opens
     status: "Posted",
     postingDate: company.beforeCutover
   });
-  expect(opening[0]!.accountingPeriodId).not.toBeNull();
+  // A journal on or after the cutover sits in the period that holds its date.
+  const periodHolding = async (date: string) =>
+    (
+      await db
+        .selectFrom("accountingPeriod")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .where("startDate", "<=", date)
+        .where("endDate", ">=", date)
+        .executeTakeFirst()
+    )?.id;
+  expect(opening[0]!.accountingPeriodId).toBe(
+    await periodHolding(company.beforeCutover)
+  );
 
   // Before the cutover: Superseded, with no period. On or after it:
   // Posted, in a period.
@@ -201,7 +214,9 @@ test("enabling accounting splits the Provisional ledger at the cutover and opens
       });
     } else {
       expect(journal.status).toBe("Posted");
-      expect(journal.accountingPeriodId).not.toBeNull();
+      expect(journal.accountingPeriodId).toBe(
+        await periodHolding(String(journal.postingDate))
+      );
     }
   }
   expect(

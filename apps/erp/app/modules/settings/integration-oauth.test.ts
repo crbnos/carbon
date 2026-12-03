@@ -9,7 +9,7 @@ import {
   planIntegrationConnect,
   takesRoleSlot,
   xeroAuthEventId
-} from "./integration-oauth";
+} from "./settings.service";
 
 describe("integration OAuth URL", () => {
   it("requires a server-issued state", async () => {

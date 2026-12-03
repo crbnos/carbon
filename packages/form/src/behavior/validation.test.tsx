@@ -60,6 +60,9 @@ const field = (label: string) =>
   screen.getByLabelText(label) as HTMLInputElement;
 const save = () =>
   userEvent.click(screen.getByRole("button", { name: /Save/ }));
+// The field that announces this error as its description: the error is on it.
+const fieldWithError = (label: string, error: string) =>
+  screen.findByRole("textbox", { name: label, description: error });
 
 describe("when errors show", () => {
   it("shows no error when the field only takes focus", async () => {
@@ -72,7 +75,9 @@ describe("when errors show", () => {
     // The first keystroke marks the field touched; each keystroke after it validates.
     renderForm(<LineForm />);
     await userEvent.type(await screen.findByLabelText("Name"), "a{Backspace}");
-    expect(await screen.findByText("Name is required")).toBeTruthy();
+    expect(await fieldWithError("Name", "Name is required")).toBe(
+      field("Name")
+    );
     expect(document.activeElement).toBe(field("Name"));
   });
 
@@ -80,7 +85,9 @@ describe("when errors show", () => {
     renderForm(<LineForm />);
     await userEvent.click(await screen.findByLabelText("Name"));
     await userEvent.tab();
-    expect(await screen.findByText("Name is required")).toBeTruthy();
+    expect(await fieldWithError("Name", "Name is required")).toBe(
+      field("Name")
+    );
   });
 
   it("updates the error on each keystroke once the field is touched", async () => {
@@ -98,8 +105,12 @@ describe("when errors show", () => {
     renderForm(<LineForm />);
     await screen.findByLabelText("Name");
     await save();
-    expect(await screen.findByText("Name is required")).toBeTruthy();
-    expect(await screen.findByText("Quantity is required")).toBeTruthy();
+    expect(await fieldWithError("Name", "Name is required")).toBe(
+      field("Name")
+    );
+    expect(await fieldWithError("Quantity", "Quantity is required")).toBe(
+      field("Quantity")
+    );
   });
 });
 
@@ -132,7 +143,7 @@ describe("errors from the route action", () => {
     await userEvent.type(await screen.findByLabelText("Name"), "Bracket");
     await userEvent.type(field("Quantity"), "2");
     await save();
-    expect(await screen.findByText("Taken")).toBeTruthy();
+    expect(await fieldWithError("Name", "Taken")).toBe(field("Name"));
     expect(field("Name").value).toBe("Bracket");
   });
 
@@ -143,7 +154,7 @@ describe("errors from the route action", () => {
     await act(async () => {
       await save();
     });
-    expect(await screen.findByText("Taken")).toBeTruthy();
+    expect(await fieldWithError("Name", "Taken")).toBe(field("Name"));
     expect(field("Name").value).toBe("Bracket");
   });
 });

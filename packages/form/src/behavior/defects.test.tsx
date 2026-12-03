@@ -144,7 +144,7 @@ describe("defects of the old engine", () => {
     await act(async () => {
       await router.navigate("/elsewhere");
     });
-    expect(await screen.findByText("Elsewhere")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/elsewhere");
     expect(screen.queryByText("Unsaved changes")).toBeNull();
   });
 

@@ -34,8 +34,7 @@ test("a closed entry posts hours × the cost rate, keyed by the entry", async ({
   const entry = await company.addTime(job.id, { hours: 1.5 });
 
   const journalId = await postTime(company, job.id);
-  expect(journalId).not.toBeNull();
-  expect(await company.journalLines(journalId as string)).toEqual([
+  expect(await company.journalLines(journalId!)).toEqual([
     [company.account("cost-of-service"), 60],
     [company.account("labor-absorption"), -60]
   ]);
