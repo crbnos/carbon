@@ -1054,6 +1054,58 @@ export async function getMaintenanceDispatchWorkCenters(
     .eq("maintenanceDispatchId", dispatchId);
 }
 
+/**
+ * Tell the scheduler that the downtime of these dispatches moved: one notice
+ * per work center an offline dispatch takes down, its own and every joined
+ * one, since `downtimeOutages` closes them all. `alsoWorkCenterIds` adds work
+ * centers the dispatch rows no longer name, such as the one a dispatch was
+ * just moved to. A failed read of the joined work centers is logged and the
+ * rest are still told.
+ */
+export async function notifyDispatchDowntimeChanged(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  dispatches: {
+    id: string;
+    takesWorkCenterOffline: boolean;
+    workCenterId: string | null;
+  }[],
+  alsoWorkCenterIds: string[] = []
+) {
+  const offline = dispatches.filter((d) => d.takesWorkCenterOffline);
+  if (offline.length === 0) return;
+
+  const joined = await client
+    .from("maintenanceDispatchWorkCenter")
+    .select("workCenterId")
+    .in(
+      "maintenanceDispatchId",
+      offline.map((d) => d.id)
+    )
+    .eq("companyId", companyId);
+  if (joined.error) {
+    logger.error("Failed to read the work centers a dispatch takes offline", {
+      companyId,
+      dispatchIds: offline.map((d) => d.id),
+      error: joined.error
+    });
+  }
+
+  const workCenterIds = new Set([
+    ...offline.flatMap((d) => (d.workCenterId ? [d.workCenterId] : [])),
+    ...(joined.data ?? []).map((row) => row.workCenterId),
+    ...alsoWorkCenterIds
+  ]);
+  for (const workCenterId of workCenterIds) {
+    await notifyScheduleInputsChanged(
+      companyId,
+      "work-center",
+      "Machine downtime changed",
+      workCenterId
+    );
+  }
+}
+
 export async function getMaintenanceSchedule(
   client: SupabaseClient<Database>,
   scheduleId: string
@@ -1894,7 +1946,7 @@ export async function upsertContractor(
         abilities?: string[];
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
@@ -1902,7 +1954,7 @@ export async function upsertContractor(
         abilities?: string[];
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   const { abilities, ...contractor } = contractorWithAbilities;
@@ -1982,14 +2034,14 @@ export async function upsertFailureMode(
 type LocationInsert = Omit<z.infer<typeof locationValidator>, "id"> & {
   companyId: string;
   createdBy: string;
-  customFields?: Json;
+  customFields?: NonNullable<Json>;
 };
 
 type LocationUpdate = Omit<z.infer<typeof locationValidator>, "id"> & {
   id: string;
   companyId: string;
   updatedBy: string;
-  customFields?: Json;
+  customFields?: NonNullable<Json>;
 };
 
 function insertLocation(
@@ -2075,7 +2127,7 @@ export async function insertMaintenanceDispatch(
     plannedStartTime?: string;
     plannedEndTime?: string;
     takesWorkCenterOffline?: boolean;
-    content?: Json;
+    content?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; maintenanceDispatchId: string } | null;
@@ -2211,11 +2263,11 @@ export async function upsertPartner(
     | (Omit<z.infer<typeof partnerValidator>, "supplierId"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof partnerValidator>, "supplierId"> & {
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("updatedBy" in partner) {
@@ -2283,7 +2335,7 @@ export async function insertProcess(
   process: Omit<z.infer<typeof processValidator>, "id"> & {
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { batchRules, rest: withoutRules } = extractBatchRules(process);
@@ -2379,7 +2431,7 @@ export async function updateProcess(
     id: string;
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{ error: string | null; code?: string }> {
   const { batchRules, rest: withoutRules } = extractBatchRules(process);
@@ -2533,13 +2585,13 @@ export async function upsertWorkCenter(
     | (Omit<z.infer<typeof workCenterValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof workCenterValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in workCenter) {

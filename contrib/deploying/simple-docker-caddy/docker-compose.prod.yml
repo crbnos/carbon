@@ -50,7 +50,7 @@ services:
   erp:
     image: ${CARBON_IMAGE_ERP:-carbon/erp:latest}
     entrypoint: ["/usr/local/bin/carbon-secrets-entrypoint.sh"]
-    command: ["pnpm", "run", "start"]
+    command: ["node", "./server/node.ts"]
     networks: [internal]
     secrets:
       - postgres_password
@@ -104,7 +104,7 @@ services:
   mes:
     image: ${CARBON_IMAGE_MES:-carbon/mes:latest}
     entrypoint: ["/usr/local/bin/carbon-secrets-entrypoint.sh"]
-    command: ["pnpm", "run", "start"]
+    command: ["node", "./server/node.ts"]
     networks: [internal]
     secrets:
       - postgres_password

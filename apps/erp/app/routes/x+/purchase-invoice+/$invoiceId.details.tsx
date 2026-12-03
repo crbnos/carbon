@@ -31,6 +31,7 @@ import type {
 } from "~/modules/invoicing/types";
 import {
   InvoicePaymentsPanel,
+  PaymentRequests,
   PurchaseInvoiceSummary
 } from "~/modules/invoicing/ui";
 import { PurchaseInvoiceDeliveryForm } from "~/modules/invoicing/ui/PurchaseInvoice";
@@ -52,11 +53,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { invoiceId } = params;
   if (!invoiceId) throw new Error("Could not find invoiceId");
 
-  const [invoice, applications] = await Promise.all([
+  const [invoice, applications, paymentRequests] = await Promise.all([
     api.invoicing.getPurchaseInvoice({ purchaseInvoiceId: invoiceId }),
     api.invoicing.getInvoiceSettlementsForInvoice({
       side: "purchase",
       invoiceId
+    }),
+    api.invoicing.getPaymentRequestsForDocument({
+      purchaseInvoiceId: invoiceId
     })
   ]);
   if (invoice.error) {
@@ -71,7 +75,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     internalNotes: (invoice.data?.internalNotes ?? {}) as JSONContent,
-    paymentApplications: applications.data ?? []
+    paymentApplications: applications.data ?? [],
+    paymentRequests: paymentRequests.data ?? null
   };
 }
 
@@ -120,24 +125,28 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { invoiceId, ...d } = validation.data;
   if (!invoiceId) throw new Error("Could not find invoiceId");
 
-  const result = await updatePurchaseInvoice(client, {
-    id,
-    invoiceId,
-    supplierId: d.supplierId,
-    supplierReference: d.supplierReference || null,
-    paymentTermId: d.paymentTermId || null,
-    currencyCode: d.currencyCode,
-    locationId: d.locationId,
-    invoiceSupplierId: d.invoiceSupplierId || null,
-    invoiceSupplierContactId: d.invoiceSupplierContactId || null,
-    invoiceSupplierLocationId: d.invoiceSupplierLocationId || null,
-    dateIssued: d.dateIssued || null,
-    dateDue: d.dateDue || null,
-    exchangeRate: d.exchangeRate,
-    exchangeRateUpdatedAt: d.exchangeRateUpdatedAt,
-    customFields: setCustomFields(formData),
-    updatedBy: userId
-  });
+  const result = await updatePurchaseInvoice(
+    client,
+    {
+      id,
+      invoiceId,
+      supplierId: d.supplierId,
+      supplierReference: d.supplierReference || null,
+      paymentTermId: d.paymentTermId || null,
+      currencyCode: d.currencyCode,
+      locationId: d.locationId,
+      invoiceSupplierId: d.invoiceSupplierId || null,
+      invoiceSupplierContactId: d.invoiceSupplierContactId || null,
+      invoiceSupplierLocationId: d.invoiceSupplierLocationId || null,
+      dateIssued: d.dateIssued || null,
+      dateDue: d.dateDue || null,
+      exchangeRate: d.exchangeRate,
+      exchangeRateUpdatedAt: d.exchangeRateUpdatedAt,
+      customFields: setCustomFields(formData),
+      updatedBy: userId
+    },
+    { draftOnly: true }
+  );
   if (result.error) {
     throw redirect(
       path.to.purchaseInvoice(id),
@@ -156,7 +165,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function PurchaseInvoiceBasicRoute() {
   const { t } = useLingui();
-  const { internalNotes, paymentApplications } = useLoaderData<typeof loader>();
+  const { internalNotes, paymentApplications, paymentRequests } =
+    useLoaderData<typeof loader>();
   const { invoiceId } = useParams();
   if (!invoiceId) throw new Error("invoiceId not found");
 
@@ -210,6 +220,15 @@ export default function PurchaseInvoiceBasicRoute() {
   return (
     <Fragment key={invoiceId}>
       <PurchaseInvoiceSummary onEditShippingCost={handleEditShippingCost} />
+      {paymentRequests && purchaseInvoice.status !== "Voided" && (
+        <PaymentRequests
+          data={paymentRequests}
+          target={{ purchaseInvoiceId: invoiceId }}
+          currencyCode={
+            purchaseInvoice.currencyCode ?? company.baseCurrencyCode
+          }
+        />
+      )}
       <InvoicePaymentsPanel rows={paymentApplications} />
       <SupplierInteractionNotes
         key={`notes-${initialValues.id}`}

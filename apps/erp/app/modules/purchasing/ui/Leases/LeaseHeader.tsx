@@ -197,7 +197,9 @@ const LeaseHeader = ({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <LeaseStatus status={status} />
+            <HStack role="group" aria-label={t`Status`}>
+              <LeaseStatus status={status} />
+            </HStack>
             {lease.classification && lease.classification !== "Mixed" && (
               <LesseeClassificationBadge value={lease.classification} />
             )}

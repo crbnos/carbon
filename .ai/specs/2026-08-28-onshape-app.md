@@ -6,7 +6,7 @@
 
 ## TLDR
 
-Carbon adds a panel to Onshape's element right panel. An engineer opens a Part Studio, an assembly or a drawing and sees which parts Carbon already has. The engineer then pushes parts, an assembly's BOM or a whole release into Carbon. Every push shows a review first and writes only when the engineer confirms it. The panel is its own integration, `onshape-v2`, beside the existing sync integrations. Carbon never pulls from Onshape on its own. Engineering detail: `.claude/rules/onshape-panel.md`. User docs: `docs/content/docs/integrations/cad.mdx`.
+Carbon adds a panel to Onshape's element right panel. An engineer opens a Part Studio, an assembly or a drawing and sees which parts Carbon already has. The engineer then pushes parts, an assembly's BOM or a whole release into Carbon. Every push shows a review first and writes only when the engineer confirms it. The panel is its own integration, `onshape-v2`, beside the existing sync integrations. Carbon never pulls from Onshape on its own. Engineering detail: `packages/ee/src/onshape/AGENTS.md`. User docs: `docs/content/docs/integrations/cad.mdx`.
 
 ## Overview diagram
 

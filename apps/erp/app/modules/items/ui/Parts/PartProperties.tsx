@@ -409,6 +409,8 @@ const PartProperties = ({
 
   return (
     <div
+      role="region"
+      aria-label={t`Properties`}
       className={cn(
         "text-sm w-full",
         formLayout

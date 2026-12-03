@@ -11,6 +11,7 @@ import {
   ValidatedForm
 } from "@carbon/form";
 import { ChoiceCardGroup } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -181,6 +182,7 @@ const ContractDetailsForm = ({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "contract")}
       method="post"
       action={action}
       validator={customerContractValidator}

@@ -114,7 +114,9 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { OperationTypeIcon, ProcedureStepTypeIcon } from "~/components/Icons";
@@ -1074,9 +1076,12 @@ function OperationForm({
     operationUnitCost: item.data.operationUnitCost ?? 0
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // suppliers' costs. A cost with nothing to average keeps its value. The
-  // work center stays if it runs the new process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its suppliers' costs. A cost with nothing to
+  // average keeps its value. The work center stays if it runs the new process,
+  // else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["item-operation-process", processData.processId],
     enabled: !!processData.processId,
@@ -1116,7 +1121,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         machineUnit: process.defaultStandardFactor ?? "Hours/Piece",
@@ -2436,6 +2443,14 @@ function AttributesForm({
                 isRequired
               />
             )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={null}
+                companyId={companyId}
+                isDisabled={isDisabled}
+              />
+            )}
 
             <SlidesEditor
               slides={draftSlides.map((slide) => ({
@@ -2661,6 +2676,7 @@ function AttributesListItem({
     }
   });
   const duplicateFetcher = useFetcher();
+  const { company } = useUser();
 
   const [type, setType] = useState<OperationStep["type"]>(attribute.type);
   const [numericControls, setNumericControls] = useState<string[]>(() => {
@@ -2851,6 +2867,14 @@ function AttributesListItem({
                 name="listValues"
                 label={t`List Options`}
                 isRequired
+              />
+            )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={attribute.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
               />
             )}
             <StepSlides step={attribute} isDisabled={isDisabled} />

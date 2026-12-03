@@ -265,6 +265,7 @@ import {
   wbsTemplateElementType,
   weekStartOf
 } from "./projects.models";
+import { timesheetCellLockKey } from "./projects.utils";
 import { paybackVariance, planBorrowMatching } from "./stock-transfer-plan";
 import {
   type DilutionPostedEntry,
@@ -2636,9 +2637,11 @@ export async function insertProjectElementComment(
     createdBy: string;
   }
 ) {
-  let content: Json;
+  let content: NonNullable<Json>;
   try {
-    content = JSON.parse(args.content) as Json;
+    const parsed = JSON.parse(args.content) as Json;
+    if (parsed === null) return refusal("The comment is not valid");
+    content = parsed;
   } catch {
     return refusal("The comment is not valid");
   }
@@ -5927,6 +5930,13 @@ async function save(
     return addEntry(trx, input, settings, actorIsOwner);
   }
 
+  // The lock below takes nothing on an empty cell, so two saves of it at once
+  // (overlapping MES drags, ERP and MES) both inserted an entry. The cell is
+  // serialized first: the second save finds the first's entry.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${timesheetCellLockKey(input)}, 0))`.execute(
+    trx
+  );
+
   let existingQuery = trx
     .selectFrom("timesheetEntry")
     .select([
@@ -7419,7 +7429,7 @@ export async function postProjectExpense(
         : resolved.accountId;
       if (!debitAccount) {
         throw new ProjectChargeError(
-          "Set Indirect Cost in Account Defaults before you charge an expense to a Statistical project"
+          "Set Indirect Cost in Account Defaults before you charge an expense to a project with no project accounting"
         );
       }
       // What the company owes the employee, as a reimbursement credits it. A
@@ -7973,7 +7983,7 @@ export async function postProjectIssue(
       : accountId;
     if (!offsetAccount) {
       throw new ProjectChargeError(
-        "Set Indirect Cost in Account Defaults before you issue to a Statistical project"
+        "Set Indirect Cost in Account Defaults before you issue to a project with no project accounting"
       );
     }
 
@@ -14485,7 +14495,7 @@ export async function chargeNumberError(
       return {
         field: "consumeToProject",
         message:
-          "A Statistical project has no account, so a job cannot consume to it"
+          "A project with no project accounting has no account, so a job cannot consume to it"
       };
     }
     if (treatment.data === "Capitalize") {

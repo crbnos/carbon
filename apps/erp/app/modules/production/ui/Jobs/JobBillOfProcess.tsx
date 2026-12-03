@@ -137,7 +137,9 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
   useUnitOfMeasure
@@ -154,6 +156,10 @@ import {
   SortableListItemPanel,
   SortableListItemToggle
 } from "~/components/SortableList";
+import {
+  type StepFile,
+  StepFileThumbnails
+} from "~/components/StepFileThumbnails";
 import {
   EveryStepToolsNote,
   StepLinkEditor
@@ -246,7 +252,10 @@ type ItemWithData = Item & {
 
 type JobOperationStep = OperationStep & {
   jobOperationStepRecord?:
-    | Database["public"]["Tables"]["jobOperationStepRecord"]["Row"][]
+    | (Database["public"]["Tables"]["jobOperationStepRecord"]["Row"] & {
+        // An Inspection record's photos.
+        jobOperationStepRecordFile?: StepFile[];
+      })[]
     | null;
   jobOperationStepSlide?: OperationStepSlide[] | null;
 };
@@ -409,6 +418,7 @@ function makeItem(
                 className="max-md:hidden"
               >
                 <a
+                  data-testid={getTestId("action", "operation.openInMes")}
                   href={path.to.external.mesJobOperation(operation.id!)}
                   aria-label={t(msg`Open in MES`)}
                 >
@@ -1660,6 +1670,14 @@ function StepsForm({
                 isRequired
               />
             )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={null}
+                companyId={companyId}
+                isDisabled={isDisabled}
+              />
+            )}
 
             <SlidesEditor
               slides={draftSlides.map((slide) => ({
@@ -2165,6 +2183,7 @@ function StepsListItem({
   });
   const duplicateStepFetcher = useFetcher();
   const { t } = useLingui();
+  const { company } = useUser();
   const [description, setDescription] = useState<JSONContent>(() => {
     if (!attribute.description) return {};
     // Handle both object and string formats
@@ -2307,6 +2326,14 @@ function StepsListItem({
                 name="listValues"
                 label={t`List Options`}
                 isRequired
+              />
+            )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={attribute.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
               />
             )}
             <JobStepSlides step={attribute} isDisabled={isDisabled} />
@@ -2581,19 +2608,10 @@ function PreviewStepRecord({
       )}
       {attribute.type === "Inspection" && (
         <div className="flex justify-end gap-2 items-center text-sm">
-          {record.value && (
-            <>
-              <LuPaperclip className="size-4 text-muted-foreground" />
-              <a
-                href={getPrivateUrl(record.value)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs"
-              >
-                View File
-              </a>
-            </>
-          )}
+          <StepFileThumbnails
+            files={record.jobOperationStepRecordFile ?? []}
+            compact
+          />
           <Checkbox
             checked={record.booleanValue ?? false}
             aria-label={attribute.name}
@@ -2929,10 +2947,12 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // work centers' rates and its suppliers' costs. A cost with nothing to
-  // average keeps its value. The work center stays if it runs the new
-  // process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its work centers' rates and its suppliers'
+  // costs. A cost with nothing to average keeps its value. The work center
+  // stays if it runs the new process, else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["job-operation-process", processData.processId],
     enabled: Boolean(processData.processId),
@@ -2972,7 +2992,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),
@@ -3328,6 +3350,7 @@ function OperationForm({
                   </Badge>
                 )}
                 <IconButton
+                  data-testid={getTestId("action", "operation.showLabor")}
                   aria-expanded={laborDisclosure.isOpen}
                   icon={<LuChevronRight />}
                   aria-label={

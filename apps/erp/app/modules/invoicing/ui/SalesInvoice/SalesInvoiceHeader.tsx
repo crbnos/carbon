@@ -20,6 +20,7 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -334,6 +335,7 @@ const SalesInvoiceHeader = () => {
       </DropdownMenuItem>
       <DocumentForceDeleteMenuItem
         forceDelete={routeData}
+        status={salesInvoice.status ?? "Draft"}
         onClick={forceDeleteModal.onOpen}
       />
     </>
@@ -539,6 +541,7 @@ const SalesInvoiceHeader = () => {
             </RecordAction>
             <RecordAction slot={isDraft ? "primary" : "secondary"}>
               <Button
+                data-testid={getTestId("action", "salesInvoice.post")}
                 leftIcon={<LuCheckCheck />}
                 variant={
                   routeData?.salesInvoice?.status === "Draft"
@@ -561,7 +564,10 @@ const SalesInvoiceHeader = () => {
             {canReceivePayment && (
               <RecordAction slot={isDraft ? "secondary" : "primary"}>
                 <Button variant="primary" leftIcon={<LuDollarSign />} asChild>
-                  <Link to={receivePaymentHref}>
+                  <Link
+                    data-testid={getTestId("action", "salesInvoice.pay")}
+                    to={receivePaymentHref}
+                  >
                     <Trans>Payment</Trans>
                   </Link>
                 </Button>
@@ -607,6 +613,8 @@ const SalesInvoiceHeader = () => {
           documentId={invoiceId}
           readableId={salesInvoice.invoiceId ?? invoiceId}
           status={salesInvoice.status ?? "Draft"}
+          approval={routeData.forceDeleteApproval}
+          onVoid={isPosted && !isVoided ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

@@ -44,6 +44,10 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import {
+  isCurrentStepFile,
+  parsePhotoCaptures
+} from "@carbon/utils/photo-captures";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   documentHasImages,
@@ -53,8 +57,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
+  LuCamera,
   LuChevronDown,
   LuChevronRight,
   LuCircleCheck,
@@ -65,6 +71,7 @@ import {
 import { useFetcher } from "react-router";
 import { DateTime } from "#/components";
 import { ProcedureStepTypeIcon } from "#/components/Icons";
+import { PassFailButtons } from "#/components/Inspection/PassFail";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { useUser } from "#/hooks";
 import {
@@ -77,6 +84,14 @@ import { useItems, usePeople } from "#/stores";
 import { getPrivateUrl, path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
+import type { PhotoSequenceFile } from "./PhotoSequence";
+import {
+  EarlierPhotos,
+  missingRequiredPhotos,
+  PhotoSequence,
+  photoSequenceFiles,
+  usePhotoCountLabel
+} from "./PhotoSequence";
 
 // Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
 // slide row stores these as JSON, so we cast when passing them to the viewer.
@@ -485,11 +500,13 @@ export function PreviewStepRecord({
 }) {
   const [employees] = usePeople();
   const numberFormatter = useNumberFormatter();
-
-  if (!step.jobOperationStepRecord) return null;
-  const record = step.jobOperationStepRecord.find(
+  const record = step.jobOperationStepRecord?.find(
     (r) => r.index === activeStep
   );
+  const photoCount = record?.jobOperationStepRecordFile?.length ?? 0;
+  const photoCountLabel = usePhotoCountLabel()(photoCount);
+
+  if (!step.jobOperationStepRecord) return null;
   // A Task record exists only once the task is done; a Checkbox with no
   // answer yet (null) is neither Yes nor No.
   if (step.type === "Task" && !record) return null;
@@ -544,8 +561,14 @@ export function PreviewStepRecord({
       )}
       {step.type === "Inspection" && (
         <div className="flex justify-end gap-2 items-center text-sm">
-          {record?.value && (
-            <LuPaperclip className="size-4 text-muted-foreground" />
+          {photoCount > 0 && (
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <LuCamera className="size-4" aria-hidden="true" />
+              <span className="tabular-nums" aria-hidden="true">
+                {photoCount}
+              </span>
+              <span className="sr-only">{photoCountLabel}</span>
+            </span>
           )}
           <Checkbox
             aria-label={step.name}
@@ -598,7 +621,15 @@ export function RecordModal({
         }
       }}
     >
-      <ModalContent>
+      <ModalContent
+        // A list of views needs room for the list beside the stage, and a
+        // reference needs room beside the operator's photo.
+        size={
+          attribute.type !== "Inspection"
+            ? undefined
+            : inspectionWindowSize(attribute.photoCaptures)
+        }
+      >
         {suggestion ? (
           <CorrectionPrompt
             suggestion={suggestion}
@@ -618,6 +649,16 @@ export function RecordModal({
       </ModalContent>
     </Modal>
   );
+}
+
+/**
+ * The record window's width for an Inspection: a list of views sits beside
+ * the stage, and a reference image sits beside the operator's photo.
+ */
+function inspectionWindowSize(photoCaptures: unknown) {
+  const { items } = parsePhotoCaptures(photoCaptures);
+  if (items.length === 0) return undefined;
+  return items.some((item) => item.referenceImagePath) ? "xxlarge" : "xlarge";
 }
 
 function RecordBody({
@@ -649,6 +690,59 @@ function RecordBody({
   const [filePath, setFilePath] = useState<string | null>(null);
   // Bumped on every drop/remove so a stale in-flight upload can't set state
   const uploadIdRef = useRef(0);
+
+  const record = attribute?.jobOperationStepRecord.find(
+    (r) => r.index === activeStep
+  );
+
+  // Inspection photos. The window uploads each one as it is taken. A photo no
+  // record ends up using is removed by the nightly cleanup, not from here.
+  const [photoFiles, setPhotoFiles] = useState<PhotoSequenceFile[]>(() =>
+    photoSequenceFiles(
+      attribute.photoCaptures,
+      record?.jobOperationStepRecordFile ?? []
+    )
+  );
+  const [photoUploading, setPhotoUploading] = useState(false);
+
+  const uploadPhoto = async (photo: File) => {
+    if (!carbon) return null;
+    const safeName = stripSpecialCharacters(photo.name) || "photo.jpg";
+    const photoPath = `${company.id}/job/${attribute.operationId}/${attribute.id}/${nanoid()}/${safeName}`;
+    const upload = await storage(carbon)
+      .company(company.id)
+      .upload(photoPath, photo, {
+        cacheControl: `${12 * 60 * 60}`,
+        upsert: true
+      });
+    if (upload.error || !upload.data?.path) {
+      toastError(t`Failed to upload file: ${photo.name}`, upload.error);
+      return null;
+    }
+    return { path: upload.data.path };
+  };
+
+  // The operator's Pass or Fail. A new record has none: nothing is assumed.
+  const [result, setResult] = useState<boolean | null>(
+    record?.booleanValue ?? null
+  );
+
+  const missingPhotos =
+    attribute.type === "Inspection"
+      ? missingRequiredPhotos(attribute.photoCaptures, photoFiles)
+      : [];
+  const missingPhotoLabels = missingPhotos.join(", ");
+  const recordBlockedReason =
+    attribute.type !== "Inspection"
+      ? undefined
+      : photoUploading
+        ? t`Wait for the photo to upload`
+        : missingPhotos.length > 0
+          ? t`Take a photo for: ${missingPhotoLabels}`
+          : result === null
+            ? t`Choose Pass or Fail`
+            : undefined;
+
   const fetcher = useAction<{
     success: boolean;
     correction?: CorrectionSuggestion | null;
@@ -698,10 +792,6 @@ function RecordBody({
     }
   };
 
-  const record = attribute?.jobOperationStepRecord.find(
-    (r) => r.index === activeStep
-  );
-
   const [booleanControlled, setBooleanControlled] = useState(
     record?.booleanValue ?? false
   );
@@ -710,6 +800,18 @@ function RecordBody({
   // own Enter shortcut stands down while focus is on another control, so the
   // switch presses Record itself; a disabled Record ignores the click.
   const submitRef = useRef<HTMLButtonElement>(null);
+  // Enter on Pass or Fail chooses it and records, like the inspection matrix.
+  const chooseAndRecord = (
+    passed: boolean,
+    event: ReactKeyboardEvent<HTMLButtonElement>
+  ) => {
+    if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey)
+      return;
+    event.preventDefault();
+    // The hidden input must hold the result before the form reads it.
+    flushSync(() => setResult(passed));
+    submitRef.current?.click();
+  };
   const recordOnEnter = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey)
       return;
@@ -741,9 +843,14 @@ function RecordBody({
     >
       <ModalHeader>
         <ModalTitle>
-          <Trans>
-            {attribute.name} - Set {activeStep + 1}
-          </Trans>
+          {/* A unit names the set; without one, the set number does. */}
+          {unitId ? (
+            attribute.name
+          ) : (
+            <Trans>
+              {attribute.name} · Set {activeStep + 1}
+            </Trans>
+          )}
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -762,11 +869,24 @@ function RecordBody({
         )}
         {attribute.type === "Inspection" && (
           <>
-            <Hidden name="value" value={filePath ?? ""} />
-            <Hidden
-              name="booleanValue"
-              value={booleanControlled ? "true" : "false"}
-            />
+            {result !== null && (
+              <Hidden name="booleanValue" value={result ? "true" : "false"} />
+            )}
+            <Hidden name="filesSent" value="true" />
+            {photoFiles.map((photo, i) => (
+              <Fragment key={photo.path}>
+                <input
+                  type="hidden"
+                  name={`files[${i}].path`}
+                  value={photo.path}
+                />
+                <input
+                  type="hidden"
+                  name={`files[${i}].photoCaptureId`}
+                  value={photo.photoCaptureId ?? ""}
+                />
+              </Fragment>
+            ))}
           </>
         )}
         <VStack spacing={4}>
@@ -851,32 +971,58 @@ function RecordBody({
             ))}
           {attribute.type === "Inspection" && (
             <>
-              {file ? (
-                <div className="flex flex-col gap-2 items-center justify-center py-6 w-full">
-                  <LuFile className="size-10 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">{file.name}</p>
-                  <Button variant="secondary" size="sm" onClick={removeFile}>
-                    Remove
-                  </Button>
-                </div>
-              ) : (
-                <FileDropzone onDrop={onDrop} />
-              )}
-              <div className="flex items-center justify-between py-4 w-full">
-                <span className="text-sm font-medium">
-                  <Trans>Passed Inspection</Trans>
-                </span>
-                <Switch
-                  aria-label={t`Passed Inspection`}
-                  checked={booleanControlled}
-                  onCheckedChange={(checked) => setBooleanControlled(!!checked)}
-                  onKeyDown={recordOnEnter}
-                />
-              </div>
+              <EarlierPhotos
+                files={(record?.jobOperationStepRecordFile ?? []).filter(
+                  (file) =>
+                    !isCurrentStepFile(
+                      attribute.photoCaptures,
+                      file.photoCaptureId
+                    )
+                )}
+              />
+              <PhotoSequence
+                photoCaptures={attribute.photoCaptures}
+                value={photoFiles}
+                onChange={setPhotoFiles}
+                uploadFile={uploadPhoto}
+                onUploadingChange={setPhotoUploading}
+                isDisabled={fetcher.state !== "idle"}
+              />
             </>
+          )}
+          {/* A tablet has no hover: the reason Record waits is shown, not
+              only put in its tooltip. An Inspection shows it beside its
+              result, below. */}
+          {recordBlockedReason && attribute.type !== "Inspection" && (
+            <p className="w-full text-sm text-muted-foreground">
+              {recordBlockedReason}
+            </p>
           )}
         </VStack>
       </ModalBody>
+      {attribute.type === "Inspection" && (
+        // Outside the scrolling body: the verdict and what Record waits for
+        // stay in view however long the step's instructions are.
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-6 py-4">
+          {/* A phone needs the row: the buttons' group already says "Result". */}
+          <span className="hidden text-sm font-medium sm:inline">
+            <Trans>Result</Trans>
+          </span>
+          <PassFailButtons
+            value={result}
+            onChange={setResult}
+            onKeyDown={chooseAndRecord}
+            disabled={fetcher.state !== "idle"}
+            className="w-full sm:w-auto"
+          />
+          <p
+            aria-live="polite"
+            className="min-w-0 flex-1 text-sm text-muted-foreground sm:text-right"
+          >
+            {recordBlockedReason}
+          </p>
+        </div>
+      )}
       <ModalFooter>
         <Button variant="secondary" size="lg" onClick={onClose}>
           <Trans>Cancel</Trans>
@@ -886,8 +1032,11 @@ function RecordBody({
           size="lg"
           isLoading={fetcher.state !== "idle"}
           isDisabled={
-            fetcher.state !== "idle" || (attribute.type === "File" && !filePath)
+            fetcher.state !== "idle" ||
+            (attribute.type === "File" && !filePath) ||
+            recordBlockedReason !== undefined
           }
+          title={recordBlockedReason}
           rightIcon={<LuCircleCheck />}
           // Focus in a field submits natively on Enter; this covers focus
           // elsewhere in the modal and renders the ↵ badge.

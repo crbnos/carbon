@@ -98,7 +98,9 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
   useUnitOfMeasure
@@ -856,6 +858,7 @@ function AttributesForm({
     }
   });
   const sortOrderFetcher = useFetcher<{ success: boolean }>();
+  const { company } = useUser();
   const [type, setType] = useState<OperationStep["type"]>("Task");
   const [numericControls, setNumericControls] = useState<string[]>([]);
 
@@ -1066,6 +1069,14 @@ function AttributesForm({
                 isRequired
               />
             )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={null}
+                companyId={company.id}
+                isDisabled={isDisabled}
+              />
+            )}
 
             <AddStepActions
               onCancel={onCancelAddStep}
@@ -1182,6 +1193,7 @@ function AttributesListItem({
       }
     }
   });
+  const { company } = useUser();
 
   const [type, setType] = useState<OperationStep["type"]>(attribute.type);
 
@@ -1223,8 +1235,6 @@ function AttributesListItem({
           resetAfterSubmit
           onSubmit={() => {
             disclosure.onClose();
-            setType("Task");
-            setDescription({});
           }}
           defaultValues={{
             ...attribute,
@@ -1318,6 +1328,14 @@ function AttributesListItem({
                 name="listValues"
                 label={t`List Options`}
                 isRequired
+              />
+            )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={attribute.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
               />
             )}
             <HStack className="w-full justify-end" spacing={2}>
@@ -1779,10 +1797,12 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // work centers' rates and its suppliers' costs. A cost with nothing to
-  // average keeps its value. The work center stays if it runs the new
-  // process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its work centers' rates and its suppliers'
+  // costs. A cost with nothing to average keeps its value. The work center
+  // stays if it runs the new process, else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["quote-operation-process", processData.processId],
     enabled: Boolean(processData.processId),
@@ -1822,7 +1842,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),

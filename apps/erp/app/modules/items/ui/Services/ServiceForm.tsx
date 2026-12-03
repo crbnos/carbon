@@ -15,6 +15,7 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -95,6 +96,7 @@ const ServiceForm = ({
       <ModalCard open={open} onClose={onClose}>
         <ModalCardContent size="large">
           <ValidatedForm
+            data-testid={getTestId("form", "service")}
             action={isEditing ? undefined : path.to.newService}
             method="post"
             validator={serviceValidator}

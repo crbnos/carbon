@@ -3,19 +3,22 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RemoteCreateKey } from "../../../core/create-key";
 import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
 import type { ProviderCredentials } from "../../../core/types";
 import { AccountingApiError } from "../../../core/utils";
 import { jsonResponse } from "../../provider-test-fixture";
 import { Qbo } from "../models";
 import {
+  buildQboRequestId,
   buildQboSyncConfig,
   extractQboErrorDetails,
   isQboDuplicateNameError,
   isQboStaleObjectError,
   QBO_FAULT_CODES,
   type QboEnvironment,
-  QboProvider
+  QboProvider,
+  toQboRequestId
 } from "../provider";
 
 const REALM_ID = "9130357849328710";
@@ -74,11 +77,12 @@ describe("QboProvider base URL", () => {
       jsonResponse({ Purchase: { Id: "purchase-1", SyncToken: "0" } })
     );
     const { provider } = makeProvider();
+    const key = buildQboRequestId("company-1", "charge", "charge-1");
     await provider.createPurchase(
       { PaymentType: "CreditCard", AccountRef: { value: "card" }, Line: [] },
-      "stable-charge-request"
+      key
     );
-    expect(requestUrl(0)).toContain("requestid=stable-charge-request");
+    expect(requestUrl(0)).toContain(`requestid=${toQboRequestId(key)}`);
   });
 
   it("deletes a purchase with its current SyncToken and validates the deletion response", async () => {
@@ -137,6 +141,206 @@ describe("QboProvider base URL", () => {
     expect(requestUrl(0)).toContain(
       `https://sandbox-quickbooks.api.intuit.com/v3/company/${REALM_ID}/query`
     );
+  });
+});
+
+describe("QboProvider retried creates", () => {
+  const stable = buildQboRequestId("company-1", "customer", "cust-1");
+  const attempt = buildQboRequestId(
+    "company-1",
+    "customer",
+    "cust-1:attempt:op-1:2"
+  );
+  const requestIds = () =>
+    fetchMock.mock.calls.map(([url]) =>
+      new URL(String(url)).searchParams.get("requestid")
+    );
+  const validationFault = () =>
+    jsonResponse(
+      {
+        Fault: {
+          Error: [{ Message: "Account period closed", code: "6210" }],
+          type: "ValidationFault"
+        }
+      },
+      400
+    );
+
+  // The create reached QuickBooks under the stable key before the customer
+  // was renamed: Intuit answers with that customer as it was sent, and the
+  // rename is written over it instead of creating a second customer.
+  it("writes this attempt's payload over the customer an earlier attempt created", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Customer: { Id: "1", SyncToken: "1", DisplayName: "After" }
+        })
+      );
+    const { provider } = makeProvider();
+
+    const customer = await provider.createCustomer(
+      { DisplayName: "After" } as never,
+      stable,
+      { attemptKey: attempt, refresh: true }
+    );
+
+    expect(customer).toMatchObject({ Id: "1", DisplayName: "After" });
+    expect(requestIds()).toEqual([toQboRequestId(stable), null, null]);
+    expect(requestInit(1)?.method).toBe("GET");
+    expect(JSON.parse(String(requestInit(2)?.body))).toEqual({
+      DisplayName: "After",
+      Id: "1",
+      SyncToken: "0",
+      sparse: true
+    });
+  });
+
+  // A refused create made nothing, and Intuit may answer the stable key with
+  // that refusal again: this attempt sends its own key.
+  it("creates under this attempt's key when the stable key is answered with a validation fault", async () => {
+    fetchMock.mockResolvedValueOnce(validationFault()).mockResolvedValueOnce(
+      jsonResponse({
+        Customer: { Id: "2", SyncToken: "0", DisplayName: "After" }
+      })
+    );
+    const { provider } = makeProvider();
+
+    const customer = await provider.createCustomer(
+      { DisplayName: "After" } as never,
+      stable,
+      { attemptKey: attempt, refresh: true }
+    );
+
+    expect(customer.Id).toBe("2");
+    expect(requestIds()).toEqual([
+      toQboRequestId(stable),
+      toQboRequestId(attempt)
+    ]);
+  });
+
+  // A server failure may have created the customer: a second key would make
+  // a second one.
+  it("does not create under another key after a failure that may have landed", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ Fault: {} }, 500));
+    const { provider } = makeProvider();
+
+    await expect(
+      provider.createCustomer({ DisplayName: "After" } as never, stable, {
+        attemptKey: attempt,
+        refresh: true
+      })
+    ).rejects.toThrow();
+    expect(new Set(requestIds())).toEqual(new Set([toQboRequestId(stable)]));
+  });
+
+  // Intuit replays the stored response even after the record it names was
+  // deleted in QuickBooks. Linked as is, the document is missing from the
+  // ledger while Carbon shows it synced; updated, it fails on every retry.
+  const deleted = () =>
+    jsonResponse(
+      {
+        Fault: {
+          Error: [{ Message: "Object Not Found", code: "610" }],
+          type: "ValidationFault"
+        }
+      },
+      400
+    );
+
+  it.each([
+    {
+      record: "bill",
+      create: (provider: QboProvider, key: RemoteCreateKey) =>
+        provider.createBill({ DocNumber: "AP1" } as never, key, {
+          attemptKey: attempt,
+          refresh: true
+        }),
+      envelope: "Bill"
+    },
+    {
+      record: "journal entry",
+      create: (provider: QboProvider, key: RemoteCreateKey) =>
+        provider.createJournalEntry({ DocNumber: "JE1" } as never, key, {
+          attemptKey: attempt,
+          refresh: false
+        }),
+      envelope: "JournalEntry"
+    }
+  ])(
+    "creates a $record an earlier attempt made and someone since deleted again, under one key on every attempt",
+    async ({ create, envelope }) => {
+      const replacementKeys: Array<string | null> = [];
+      for (const run of [1, 2]) {
+        fetchMock.mockReset();
+        fetchMock
+          .mockResolvedValueOnce(
+            jsonResponse({ [envelope]: { Id: "154", SyncToken: "0" } })
+          )
+          .mockResolvedValueOnce(deleted())
+          .mockResolvedValueOnce(
+            jsonResponse({ [envelope]: { Id: `17${run}`, SyncToken: "0" } })
+          );
+        const { provider } = makeProvider();
+
+        const created = await create(provider, stable);
+
+        expect(created.Id).toBe(`17${run}`);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(requestInit(1)?.method).toBe("GET");
+        expect(requestUrl(1)).toContain("/154");
+        replacementKeys.push(requestIds()[2] ?? null);
+      }
+
+      const [first, second] = replacementKeys;
+      expect(first).toMatch(/^[a-f0-9]{40}$/);
+      expect(first).not.toBe(toQboRequestId(stable));
+      expect(first).not.toBe(toQboRequestId(attempt));
+      expect(second).toBe(first);
+    }
+  );
+
+  // Only Intuit's own "Object Not Found" says the record is gone; a read that
+  // fails for any other reason must not make a second document.
+  it("does not create again when the read-back fails for another reason", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({ JournalEntry: { Id: "154", SyncToken: "0" } })
+      )
+      .mockResolvedValueOnce(jsonResponse({ Fault: {} }, 503));
+    const { provider } = makeProvider();
+
+    await expect(
+      provider.createJournalEntry({ DocNumber: "JE1" } as never, stable, {
+        attemptKey: attempt,
+        refresh: false
+      })
+    ).rejects.toThrow();
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")
+    ).toHaveLength(1);
+  });
+
+  it("sends one create and no update on a first attempt", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
+      })
+    );
+    const { provider } = makeProvider();
+
+    await provider.createCustomer({ DisplayName: "Before" } as never, stable);
+
+    expect(requestIds()).toEqual([toQboRequestId(stable)]);
   });
 });
 
@@ -431,10 +635,10 @@ describe("QboProvider entity reads/writes", () => {
     );
 
     const { provider } = makeProvider();
-    const created = await provider.createCustomer({
-      DisplayName: "Acme",
-      Active: true
-    });
+    const created = await provider.createCustomer(
+      { DisplayName: "Acme", Active: true },
+      buildQboRequestId("company-1", "customer", "customer-1")
+    );
 
     expect(created.Id).toBe("42");
     expect(requestUrl(0)).toContain(`/v3/company/${REALM_ID}/customer`);
@@ -490,7 +694,10 @@ describe("QboProvider entity reads/writes", () => {
 
     let thrown: unknown;
     try {
-      await provider.createCustomer({ DisplayName: "Acme" });
+      await provider.createCustomer(
+        { DisplayName: "Acme" },
+        buildQboRequestId("company-1", "customer", "customer-1")
+      );
     } catch (error) {
       thrown = error;
     }

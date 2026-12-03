@@ -9,7 +9,9 @@ import type {
   SupplierPriceBreak,
   SupplierPriceMap
 } from "@carbon/database/supplier-part-price";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import { TiptapText } from "@carbon/files/markdown";
+import { photoCapturesSchema } from "@carbon/utils/photo-captures";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
@@ -345,6 +347,13 @@ export const stepListValues = z
   .transform((values) => values.filter((value) => value.trim() !== ""))
   .optional();
 
+/**
+ * An Inspection step's named photos (`@carbon/utils/photo-captures`). The form
+ * posts the whole object as JSON; the step save turns it into what is stored
+ * with `stepPhotoCaptures`.
+ */
+export const stepPhotoCapturesInput = jsonInput(photoCapturesSchema.optional());
+
 export const operationStepValidator = z
   .object({
     id: zfd.text(z.string().optional()),
@@ -361,6 +370,7 @@ export const operationStepValidator = z
     minValue: zfd.numeric(z.number().min(0).optional()),
     maxValue: zfd.numeric(z.number().min(0).optional()),
     listValues: stepListValues,
+    photoCaptures: stepPhotoCapturesInput,
     sortOrder: zfd.numeric(z.number().min(0).optional())
   })
   .refine(
@@ -667,7 +677,8 @@ export const forceDeleteRequestValidator = z.object({
   confirmation: z
     .string()
     .trim()
-    .min(1, { message: "Type the document number" })
+    .min(1, { message: "Type the document number" }),
+  approverId: zfd.text(z.string().optional())
 });
 
 export const forceDeleteDecisionValidator = z.object({
@@ -687,24 +698,91 @@ export const FORCE_DELETE_APPROVING_MESSAGE =
 export function forceDeleteApprovalRefusal({
   status,
   requestedBy,
+  approverId,
   userId,
-  isAdmin
+  approverIds
 }: {
   status: string;
   requestedBy: string;
+  approverId: string | null;
   userId: string;
-  isAdmin: boolean;
+  approverIds: string[];
 }): string | null {
   if (status === "Approving") return FORCE_DELETE_APPROVING_MESSAGE;
   if (status !== "Pending") {
     return `This force delete request is ${status.toLowerCase()}`;
   }
-  if (!isAdmin) return "Only an Admin can approve a force delete";
+  if (
+    adminApprovalApproverIds(approverIds, requestedBy, approverId).includes(
+      userId
+    )
+  ) {
+    return null;
+  }
+  if (approverId) {
+    return "This force delete was sent to another Admin to approve";
+  }
   if (requestedBy === userId) {
     return "You asked for this force delete: another Admin must approve it";
   }
-  return null;
+  return "Only one of the account's Admins can approve a force delete";
 }
+
+export type ForceDeleteApproval = {
+  mode: "others" | "self" | "nobody";
+  approvers: { id: string; name: string }[];
+  canApprove: boolean;
+};
+
+export const NO_FORCE_DELETE_APPROVAL: ForceDeleteApproval = {
+  mode: "nobody",
+  approvers: [],
+  canApprove: false
+};
+
+export function forceDeleteApproval(
+  names: Map<string, string>,
+  requestedBy: string,
+  userId: string,
+  approverId: string | null = null
+): ForceDeleteApproval {
+  const ids = adminApprovalApproverIds(
+    [...names.keys()],
+    requestedBy,
+    approverId
+  );
+  return {
+    mode:
+      ids.length === 0 ? "nobody" : ids[0] === requestedBy ? "self" : "others",
+    approvers: ids.map((id) => ({ id, name: names.get(id) ?? "" })),
+    canApprove: ids.includes(userId)
+  };
+}
+
+export const FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE =
+  "Pick one of the Admins who can approve this force delete";
+
+export function forceDeleteNotifiedApproverIds(
+  approverIds: string[],
+  requestedBy: string,
+  approverId: string | undefined
+): string[] | null {
+  const eligible = adminApprovalApproverIds(approverIds, requestedBy);
+  if (!approverId) return eligible;
+  return eligible.includes(approverId) ? [approverId] : null;
+}
+
+export function forceDeleteStatusRefusal(
+  status: string,
+  readableId: string
+): string | null {
+  return status === "Draft"
+    ? `${readableId} is a Draft: delete it instead, no approval is needed`
+    : null;
+}
+
+export const FORCE_DELETE_NO_APPROVER_MESSAGE =
+  "Nobody in this account can approve a force delete. Carbon staff do not approve them: one of the company's own Admins must ask";
 
 /**
  * Why `userId` cannot reject or cancel this request, or null. Any Admin may

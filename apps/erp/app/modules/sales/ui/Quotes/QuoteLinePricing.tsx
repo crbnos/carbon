@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -62,7 +63,9 @@ import {
   usePermissions,
   useRouteData,
   useSettings,
-  useUser
+  useUser,
+  useOwnEdits,
+  useSaveQueue
 } from "~/hooks";
 import type {
   action as priceTraceAction,
@@ -96,6 +99,36 @@ import QuoteLinePriceTraceModal from "./QuoteLinePriceTraceModal";
 import { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 
 const logger = getLogger("erp", "sales", "quote-line-pricing");
+
+type QuotePriceInsert =
+  Database["public"]["Tables"]["quoteLinePrice"]["Insert"];
+
+/** A price break the line does not have yet, as it is inserted: the database
+ *  computes the net and converted prices and refuses a value for them. */
+function newBreak(
+  line: {
+    quoteId: string;
+    lineId: string;
+    companyId: string;
+    exchangeRate: number | null | undefined;
+    userId: string;
+  },
+  quantity: number,
+  leadTime: number
+): QuotePriceInsert {
+  return {
+    quoteId: line.quoteId,
+    quoteLineId: line.lineId,
+    companyId: line.companyId,
+    quantity,
+    leadTime,
+    unitPrice: 0,
+    discountPercent: 0,
+    exchangeRate: line.exchangeRate ?? 1,
+    shippingCost: 0,
+    createdBy: line.userId
+  };
+}
 
 const categoryLabels: Record<CostCategoryKey, string> = {
   materialCost: "Material",
@@ -143,16 +176,20 @@ const QuoteLinePricing = ({
   const [showCategoryMarkups, setShowCategoryMarkups] = useState(false);
   const [customMarkup, setCustomMarkup] = useState("");
 
+  // The page's prices can be older than one typed here.
+  const { keep: keepEdit, merge: mergeLoaded } =
+    useOwnEdits<QuotationPrice>(lineId);
   useEffect(() => {
     setEditableFields((prev) => ({
       ...prev,
-      prices: pricesByQuantity,
+      prices: mergeLoaded(pricesByQuantity),
       unitCost: line.unitCost ?? 0,
       additionalCharges: line.additionalCharges || {},
       taxPercent: line.taxPercent ?? 0
     }));
   }, [
     pricesByQuantity,
+    mergeLoaded,
     line.unitCost,
     line.additionalCharges,
     line.taxPercent
@@ -220,6 +257,7 @@ const QuoteLinePricing = ({
   }, [fetcher.data]);
 
   const { carbon } = useCarbon();
+  const { save, isSaving } = useSaveQueue();
   const { id: userId, company } = useUser();
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
@@ -269,12 +307,14 @@ const QuoteLinePricing = ({
         };
       });
 
-      const costUpdate = await carbon
-        ?.from("quoteLine")
-        .update({
-          additionalCharges: updatedCharges
-        })
-        .eq("id", lineId);
+      const costUpdate = await save(async () =>
+        carbon
+          ?.from("quoteLine")
+          .update({
+            additionalCharges: updatedCharges
+          })
+          .eq("id", lineId)
+      );
 
       if (costUpdate?.error) {
         logger.error("Failed to update quote line pricing", {
@@ -283,7 +323,7 @@ const QuoteLinePricing = ({
         toastError(t`Failed to update quote line`, costUpdate.error);
       }
     },
-    [additionalCharges, lineId, carbon, t]
+    [additionalCharges, lineId, carbon, save, t]
   );
 
   const onUpdateChargeAmount = useCallback(
@@ -304,12 +344,14 @@ const QuoteLinePricing = ({
         additionalCharges: updatedCharges
       }));
 
-      const costUpdate = await carbon
-        ?.from("quoteLine")
-        .update({
-          additionalCharges: updatedCharges
-        })
-        .eq("id", lineId);
+      const costUpdate = await save(async () =>
+        carbon
+          ?.from("quoteLine")
+          .update({
+            additionalCharges: updatedCharges
+          })
+          .eq("id", lineId)
+      );
 
       if (costUpdate?.error) {
         logger.error("Failed to update quote line pricing", {
@@ -318,7 +360,7 @@ const QuoteLinePricing = ({
         toastError("Failed to update quote line", costUpdate.error);
       }
     },
-    [additionalCharges, carbon, lineId]
+    [additionalCharges, carbon, save, lineId]
   );
 
   const onUpdateChargeTaxable = useCallback(
@@ -336,10 +378,12 @@ const QuoteLinePricing = ({
         additionalCharges: updatedCharges
       }));
 
-      const costUpdate = await carbon
-        ?.from("quoteLine")
-        .update({ additionalCharges: updatedCharges })
-        .eq("id", lineId);
+      const costUpdate = await save(async () =>
+        carbon
+          ?.from("quoteLine")
+          .update({ additionalCharges: updatedCharges })
+          .eq("id", lineId)
+      );
 
       if (costUpdate?.error) {
         logger.error("Failed to update quote line pricing", {
@@ -348,7 +392,7 @@ const QuoteLinePricing = ({
         toastError("Failed to update quote line", costUpdate.error);
       }
     },
-    [additionalCharges, lineId, carbon]
+    [additionalCharges, lineId, carbon, save]
   );
 
   const costsByQuantity = quantities.map((quantity) => {
@@ -520,22 +564,25 @@ const QuoteLinePricing = ({
 
   const onUpdateCost = useCallback(
     async (value: number) => {
-      if (!line.itemId) return;
+      const itemId = line.itemId;
+      if (!itemId) return;
 
       setEditableFields((prev) => ({
         ...prev,
         unitCost: value
       }));
 
-      const costUpdate = await carbon
-        ?.from("itemCost")
-        .update({
-          unitCost: value,
-          costIsAdjusted: true,
-          updatedAt: today(getLocalTimeZone()).toString()
-        })
-        .eq("itemId", line.itemId)
-        .single();
+      const costUpdate = await save(async () =>
+        carbon
+          ?.from("itemCost")
+          .update({
+            unitCost: value,
+            costIsAdjusted: true,
+            updatedAt: today(getLocalTimeZone()).toString()
+          })
+          .eq("itemId", itemId)
+          .single()
+      );
 
       if (costUpdate?.error) {
         logger.error("Failed to update quote line pricing", {
@@ -544,7 +591,7 @@ const QuoteLinePricing = ({
         toastError(t`Failed to update item cost`, costUpdate.error);
       }
     },
-    [carbon, line.itemId, t]
+    [carbon, save, line.itemId, t]
   );
 
   const onUpdateCategoryMarkup = useCallback(
@@ -584,17 +631,19 @@ const QuoteLinePricing = ({
       // Editing a per-category markup is explicit cost-plus intent: the row
       // goes back to system pricing so BOM changes reprice it from these
       // markups.
-      const priceUpdate = await carbon
-        ?.from("quoteLinePrice")
-        .update({
-          categoryMarkups: newMarkups,
-          priceSource: "system",
-          unitPrice,
-          priceTrace
-        })
-        .eq("quoteLineId", lineId)
-        .eq("quantity", quantity)
-        .eq("companyId", company.id);
+      const priceUpdate = await save(async () =>
+        carbon
+          ?.from("quoteLinePrice")
+          .update({
+            categoryMarkups: newMarkups,
+            priceSource: "system",
+            unitPrice,
+            priceTrace
+          })
+          .eq("quoteLineId", lineId)
+          .eq("quantity", quantity)
+          .eq("companyId", company.id)
+      );
 
       if (priceUpdate?.error) {
         logger.error("Failed to update quote line pricing", {
@@ -606,6 +655,7 @@ const QuoteLinePricing = ({
     [
       categoryMarkupsByQuantity,
       carbon,
+      save,
       company.id,
       lineId,
       costsByQuantity,
@@ -627,26 +677,12 @@ const QuoteLinePricing = ({
       const hasPrice = !!editableFields.prices[quantity];
       const oldPrices = { ...editableFields.prices };
       const newPrices = { ...oldPrices };
-      if (!hasPrice) {
-        newPrices[quantity] = {
-          quoteId,
-          quoteLineId: lineId,
-          quantity,
-          leadTime: 0,
-          unitPrice: 0,
-          discountPercent: 0,
-          exchangeRate: exchangeRate ?? 1,
-          shippingCost: 0,
-          createdBy: userId
-        } as unknown as QuotationPrice;
-      }
       let roundedValue = value;
       if (key === "unitPrice") {
         // Round the value to the precision of the quote line
         roundedValue = round(value, unitPricePrecision);
       }
-      newPrices[quantity] = {
-        ...newPrices[quantity],
+      const edit = {
         [key]: roundedValue,
         // A direct price / virtual-markup edit makes this a manual price:
         // priceSource 'manual' tells every recalc to preserve it, clearing
@@ -656,26 +692,44 @@ const QuoteLinePricing = ({
           ? { categoryMarkups: {}, priceSource: "manual", priceTrace: null }
           : {})
       };
+      const created: QuotePriceInsert = {
+        ...newBreak(
+          { quoteId, lineId, companyId: company.id, exchangeRate, userId },
+          quantity,
+          0
+        ),
+        ...edit
+      };
+      newPrices[quantity] = hasPrice
+        ? { ...newPrices[quantity], ...edit }
+        : (created as unknown as QuotationPrice);
 
       setEditableFields((prev) => ({
         ...prev,
         prices: newPrices
       }));
+      keepEdit(quantity, newPrices[quantity]);
 
       if (hasPrice) {
-        const update = await carbon
-          ?.from("quoteLinePrice")
-          .update({
-            [key]: roundedValue,
-            ...(key === "unitPrice"
-              ? { categoryMarkups: {}, priceSource: "manual", priceTrace: null }
-              : {}),
-            quoteLineId: lineId,
-            quantity
-          })
-          .eq("quoteLineId", lineId)
-          .eq("quantity", quantity)
-          .eq("companyId", company.id);
+        const update = await save(async () =>
+          carbon
+            ?.from("quoteLinePrice")
+            .update({
+              [key]: roundedValue,
+              ...(key === "unitPrice"
+                ? {
+                    categoryMarkups: {},
+                    priceSource: "manual",
+                    priceTrace: null
+                  }
+                : {}),
+              quoteLineId: lineId,
+              quantity
+            })
+            .eq("quoteLineId", lineId)
+            .eq("quantity", quantity)
+            .eq("companyId", company.id)
+        );
         if (update?.error) {
           logger.error("Failed to update quote line pricing", {
             error: update.error
@@ -683,11 +737,9 @@ const QuoteLinePricing = ({
           toastError("Failed to update quote line", update.error);
         }
       } else {
-        const insert = await carbon?.from("quoteLinePrice").insert({
-          ...newPrices[quantity],
-          quoteLineId: lineId,
-          quantity
-        });
+        const insert = await save(async () =>
+          carbon?.from("quoteLinePrice").insert(created)
+        );
 
         if (insert?.error) {
           logger.error("Failed to update quote line pricing", {
@@ -705,6 +757,8 @@ const QuoteLinePricing = ({
       exchangeRate,
       userId,
       carbon,
+      save,
+      keepEdit,
       company.id,
       t
     ]
@@ -762,40 +816,34 @@ const QuoteLinePricing = ({
   const onUpdateLeadTimes = useCallback(
     async (leadTimeByQuantity: Record<number, number>) => {
       const prices = { ...editableFields.prices };
-      const missing: number[] = [];
+      const created: Record<number, QuotePriceInsert> = {};
       for (const [key, days] of Object.entries(leadTimeByQuantity)) {
         const quantity = Number(key);
         if (prices[quantity]) {
           prices[quantity] = { ...prices[quantity], leadTime: days };
         } else {
-          missing.push(quantity);
-          prices[quantity] = {
-            quoteId,
-            quoteLineId: lineId,
+          created[quantity] = newBreak(
+            { quoteId, lineId, companyId: company.id, exchangeRate, userId },
             quantity,
-            leadTime: days,
-            unitPrice: 0,
-            discountPercent: 0,
-            exchangeRate: exchangeRate ?? 1,
-            shippingCost: 0,
-            createdBy: userId
-          } as unknown as QuotationPrice;
+            days
+          );
+          prices[quantity] = created[quantity] as unknown as QuotationPrice;
         }
       }
       setEditableFields((prev) => ({ ...prev, prices }));
+      for (const key of Object.keys(leadTimeByQuantity))
+        keepEdit(Number(key), prices[Number(key)]);
       const writes = Object.entries(leadTimeByQuantity).map(([key, days]) => {
         const quantity = Number(key);
-        return missing.includes(quantity)
-          ? carbon
-              ?.from("quoteLinePrice")
-              .insert({ ...prices[quantity], quoteLineId: lineId, quantity })
+        return created[quantity]
+          ? carbon?.from("quoteLinePrice").insert(created[quantity])
           : carbon
               ?.from("quoteLinePrice")
               .update({ leadTime: days, quoteLineId: lineId, quantity })
               .eq("quoteLineId", lineId)
               .eq("quantity", quantity);
       });
-      const results = await Promise.all(writes);
+      const results = await save(() => Promise.all(writes));
       const failed = Object.keys(leadTimeByQuantity)
         .map(Number)
         .filter((_, i) => results[i]?.error);
@@ -805,6 +853,8 @@ const QuoteLinePricing = ({
         });
         // Roll back only the rows that did not save, so the state matches the
         // database and a retry updates saved rows instead of re-inserting them.
+        for (const quantity of failed)
+          keepEdit(quantity, editableFields.prices[quantity]);
         setEditableFields((prev) => {
           const reconciled = { ...prev.prices };
           for (const quantity of failed) {
@@ -821,11 +871,22 @@ const QuoteLinePricing = ({
         throw new Error("Failed to update lead times");
       }
     },
-    [editableFields.prices, carbon, lineId, quoteId, exchangeRate, userId, t]
+    [
+      editableFields.prices,
+      carbon,
+      save,
+      keepEdit,
+      lineId,
+      quoteId,
+      exchangeRate,
+      userId,
+      company.id,
+      t
+    ]
   );
 
   return (
-    <Card>
+    <Card aria-busy={isSaving || undefined}>
       <HStack className="justify-between">
         <CardHeader>
           <CardTitle>

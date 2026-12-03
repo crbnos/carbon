@@ -56,6 +56,14 @@ describe("admits", () => {
     }
   });
 
+  it("admits anyone signed in to authenticated, and only the system to system", () => {
+    for (const role of [null, "customer", "supplier", "employee"]) {
+      expect(admits(user(role), "", "authenticated")).toBe(true);
+    }
+    expect(admits(key({}), "c1", "authenticated")).toBe(true);
+    expect(admits(user(null), "", "system")).toBe(false);
+  });
+
   it("refuses a user with no role, and portal accounts unless allowed", () => {
     for (const role of [null, "customer", "supplier"]) {
       expect(admits(user(role), "c1", {})).toBe(false);

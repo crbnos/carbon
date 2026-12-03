@@ -24,10 +24,11 @@
     "citty": "^0.1.6",
     "cli-table3": "^0.6.5",
     "dotenv": "16.3.1",
-    "execa": "^8.0.1",
+    "execa": "10.2.1",
     "pathe": "^2.0.3",
     "pg": "8.20.0",
-    "picocolors": "^1.1.1"
+    "picocolors": "^1.1.1",
+    "testcontainers": "12.2.2"
   },
   "peerDependencies": {
     "@lingui/conf": "*",
@@ -42,7 +43,7 @@
     "@react-aria/optimize-locales-plugin": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "^8.11.6",
-    "rimraf": "5.0.10",
+    "rimraf": "6.1.4",
     "@oxc-node/cli": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

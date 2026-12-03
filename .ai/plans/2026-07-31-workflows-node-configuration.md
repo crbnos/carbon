@@ -6,7 +6,7 @@
 
 Read before starting: `packages/workflows/AGENTS.md`,
 `apps/erp/app/modules/workflows/AGENTS.md`, `.ai/lessons.md` (lines 580–744),
-`.claude/rules/workflow-event-catalog.md`, `.claude/rules/keep-sources-in-sync.md`.
+`packages/ee/src/workflows/docs/workflow-event-catalog.md`, `.claude/rules/keep-sources-in-sync.md`.
 
 ## Corrections to the spec, discovered while planning
 
@@ -1491,7 +1491,7 @@ reads `workflowRun` or `workflowStepRun`.
   stale `{kind:"variable"}` line
 - Modify: `.ai/specs/2026-07-31-workflows-builder-canvas.md` — the "no inspector" decision
 - Modify: `.ai/specs/2026-07-31-workflows-node-configuration.md` — the corrections above
-- Modify: `.claude/rules/workflow-event-catalog.md` — the new label families
+- Modify: `packages/ee/src/workflows/docs/workflow-event-catalog.md` — the new label families
 - Modify: `.ai/lessons.md` — anything learned in Tasks 1–21
 
 **Steps:**
@@ -1517,7 +1517,7 @@ reads `workflowRun` or `workflowStepRun`.
 5. `.ai/specs/2026-07-31-workflows-node-configuration.md`: apply the six corrections from the
    top of this plan, change the `job.priority` acceptance criterion to `job.deadlineType`,
    correct the label counts to 470 new / ~607 total, and add a changelog line.
-6. `.claude/rules/workflow-event-catalog.md`: document the three new label key families and
+6. `packages/ee/src/workflows/docs/workflow-event-catalog.md`: document the three new label key families and
    `WORKFLOW_ENTITY_ENUMS`, and note that the check script now requires a label for every
    entity property.
 7. `.ai/lessons.md`: add anything durable, in `Context → Problem → Rule → Applies to` format.

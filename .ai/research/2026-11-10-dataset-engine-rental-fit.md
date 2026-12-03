@@ -18,7 +18,7 @@ Lines marked "(inference)" are my own reasoning and I did not verify them by run
 - **Refs:** tier 09 registers each asset as `ctx.refs.documents["fixedAsset:<key>"]` (`DS/tiers/09-accounting.ts:446`). The validator registers the same key (`DS/validate.ts:792-794`).
 - **Coverage floors:** `fixedAsset: 6`, `fixedAssetDisposal: 1`, `fixedAssetUsageLog: 2` (`DS/coverage.ts:71-73`).
 
-**What a fleet unit needs:** `fixedAsset.itemId` + `trackedEntityId` (`20261006220401_fleet-bridge.sql:9-15`), `quantity = 1` (`:27`), and at most one non-Disposed asset per serial (`:40-42`). `FixedAssetSpec` cannot express `itemId` or `trackedEntityId` today, so the spec type needs two optional fields: `item`, and a serial `readableId` that tier 09 mints as a Consumed `trackedEntity`. (inference) A capitalized stock unit is "consumed" into its asset (`.claude/rules/fixed-asset-lifecycle.md:317-319`). The customer-asset pattern mints a Consumed serial directly (`DS/tiers/04-sales.ts:942-949`), so it is the closest shape to copy.
+**What a fleet unit needs:** `fixedAsset.itemId` + `trackedEntityId` (`20261006220401_fleet-bridge.sql:9-15`), `quantity = 1` (`:27`), and at most one non-Disposed asset per serial (`:40-42`). `FixedAssetSpec` cannot express `itemId` or `trackedEntityId` today, so the spec type needs two optional fields: `item`, and a serial `readableId` that tier 09 mints as a Consumed `trackedEntity`. (inference) A capitalized stock unit is "consumed" into its asset (`apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md:317-319`). The customer-asset pattern mints a Consumed serial directly (`DS/tiers/04-sales.ts:942-949`), so it is the closest shape to copy.
 
 ---
 
@@ -114,7 +114,7 @@ What rentals would need (each from the schema):
 - `fixedAsset.itemId` / `trackedEntityId` are nullable `ON DELETE RESTRICT` FKs (`20261006220401_fleet-bridge.sql:10-11`), so step 7 nulls them before the delete.
 - **Journals:** `DOCUMENT_JOURNAL_SOURCES` has no `Lease` or `Lease Run`, and the document union has no `rentalAgreement` (`DS/wipe.ts:306-317`, `:339-348`). (inference) Fine for Draft-only rental invoices and `Rental`-classified lines, which write no journal. A seeded `Sale` line (`'Lease'` commencement journal) or a posted lease run would leave a live journal for a deleted document, so it would need list changes.
 - **`assertWipeable`** has nothing rental-specific. Only intercompany partners and non-Draft charge / reimbursement are refused (`DS/wipe.ts:252-296`). I found no trigger refusing deletion of an Active `rentalAgreement`: a grep of migrations for triggers on rental tables found only the contact triggers. So no new guard is needed for the shapes above.
-- `verify.ts` re-applies each dataset with `wipeFirst: true`, which is what catches a broken wipe (`.claude/rules/onboarding-company-templates.md` "Layer 2", rule text at `:655-660`).
+- `verify.ts` re-applies each dataset with `wipeFirst: true`, which is what catches a broken wipe (`packages/database/src/datasets/docs/onboarding-company-templates.md` "Layer 2", rule text at `:655-660`).
 
 ---
 
@@ -190,7 +190,7 @@ Notes:
 
 - Command: `pnpm db:check:datasets`, or `pnpm db:check:datasets -- --dataset <key>` (repeatable) (root `package.json:61` → `packages/database/package.json:88` → `tsx src/check-datasets.ts`; usage `packages/database/src/check-datasets.ts:17`, `:36-42`).
 - **Layer 1, no DB:** `validateDataset` runs first for every selected dataset and exits 1 on any violation, before any connection (`packages/database/src/check-datasets.ts:106-129`).
-- **Layer 2, DB needed:** it **skips with a warning** when `SUPABASE_DB_URL` is unset (`:131-137`), when the connection fails (`:139-149`) or when there are no users (`:153-154`). With a DB, it applies each dataset to a scratch company in a transaction, asserts `COVERAGE_FLOORS`, re-applies with `wipeFirst: true`, and always rolls back (`.claude/rules/onboarding-company-templates.md` Layer 2, ~`:642-675`). It reads the LIVE schema, so run `pnpm db:migrate` first (root `AGENTS.md` Validation Commands).
+- **Layer 2, DB needed:** it **skips with a warning** when `SUPABASE_DB_URL` is unset (`:131-137`), when the connection fails (`:139-149`) or when there are no users (`:153-154`). With a DB, it applies each dataset to a scratch company in a transaction, asserts `COVERAGE_FLOORS`, re-applies with `wipeFirst: true`, and always rolls back (`packages/database/src/datasets/docs/onboarding-company-templates.md` Layer 2, ~`:642-675`). It reads the LIVE schema, so run `pnpm db:migrate` first (root `AGENTS.md` Validation Commands).
 - So a local DB is **not required** for the pure validator. It **is required** to prove the tiers apply and the wipe survives. The pre-commit hook runs it on any `packages/database/**` change; `CARBON_SKIP_DATASET_CHECK=1` skips it (`packages/database/src/check-datasets.ts:13`, `:125`).
 - A real seed for eyeballing: `pnpm db:seed:dev -- --email you@example.com --dataset satellite` (`DS/AGENTS.md:151-152`; script at root `package.json:66`).
 

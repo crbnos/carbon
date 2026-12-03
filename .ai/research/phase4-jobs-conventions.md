@@ -604,7 +604,7 @@ export async function getUserScopedClient(
   })
 ```
 
-`.claude/rules/workflow-matcher.md` states the consequence bluntly:
+`packages/jobs/src/workflows/docs/workflow-matcher.md` states the consequence bluntly:
 
 > **A workflow action that writes through anything but the owner-scoped client is untagged**
 > — it will look like a person's write, so the origin filter and both loop guards go blind.
@@ -793,7 +793,7 @@ Script: `"test": "vitest run"`. Run with `pnpm --filter @carbon/jobs test`.
 
 There is no `@inngest/test`, no `vi.mock`, no fake Supabase client anywhere in the package.
 The pattern is: put the decisions in pure functions in a separate module, test those, and
-leave the Inngest wrapper as a thin untested shell. `.claude/rules/workflow-matcher.md` names
+leave the Inngest wrapper as a thin untested shell. `packages/jobs/src/workflows/docs/workflow-matcher.md` names
 this explicitly:
 
 > `packages/jobs/src/workflows/` holds the core and imports no Inngest:
@@ -1055,7 +1055,7 @@ export const workflowMomentFunction = inngest.createFunction(
       `@inngest/test`, `step.ai`).
 - [ ] Verify: `pnpm --filter @carbon/jobs typecheck && pnpm --filter @carbon/jobs test`,
       plus `pnpm exec biome check`. Exercise locally via the Inngest UI at :8288.
-- [ ] Update `packages/jobs/AGENTS.md` (the "**Stub**" row) and `.claude/rules/workflow-matcher.md`
+- [ ] Update `packages/jobs/AGENTS.md` (the "**Stub**" row) and `packages/jobs/src/workflows/docs/workflow-matcher.md`
       (the "`workflows/run.ts` is a **stub**" gotcha) in the same PR — both explicitly describe
       the stub you're deleting.
 

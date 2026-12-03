@@ -186,7 +186,7 @@ jobs:
           SHA: ${{ github.sha }}
           BUILT: ${{ steps.build.outputs.digest }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: digest-${{ steps.digest.outputs.key }}
           path: digest/image.json
@@ -227,12 +227,12 @@ jobs:
     needs: [apps, services, assembler]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: digest-*
           path: digests
       - run: jq -s add digests/*/image.json > images.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: carbon-images
           path: images.json
@@ -263,9 +263,15 @@ jobs:
             echo "assembler=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed() { ! git diff --quiet "$BEFORE" "$SHA" -- "$@"; }
-          # The erp/mes inputs of .github/scripts/build-images.sh, plus the
-          # docs the ERP bundles: a lockfile-only push rebuilds the images too.
+          # Context markdown is no image's input: editing it deploys nothing.
+          # Same patterns as context_md_pathspec in .github/scripts/build-images.sh.
+          changed() {
+            ! git diff --quiet "$BEFORE" "$SHA" -- "$@" \
+              ':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CLAUDE.md' \
+              ':(exclude,glob)apps/**/docs/*.md' ':(exclude,glob)packages/**/docs/*.md'
+          }
+          # The erp/mes inputs of .github/scripts/build-images.sh: a
+          # lockfile-only push rebuilds the images too.
           changed Dockerfile .dockerignore package.json pnpm-lock.yaml \
               pnpm-workspace.yaml turbo.json lingui.config.js apps/erp \
               apps/mes packages patches scripts docs/content &&

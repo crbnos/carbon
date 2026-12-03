@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { testContext } from "@e2e/helpers/test-context";
 import { createClient } from "@supabase/supabase-js";
+import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { issueMaterial } from "~/modules/inventory/inventory.service";

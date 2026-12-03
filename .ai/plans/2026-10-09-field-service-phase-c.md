@@ -15,7 +15,7 @@ The company refurbishes a serial it owns, in stock. Labor and parts collect in W
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/field-service.md`, `.claude/rules/inventory-system.md`, `.claude/rules/numeric-precision.md` and `.ai/research/serial-service-cost-treatment.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/field-service.md`, `apps/erp/app/modules/inventory/docs/inventory-system.md`, `.claude/rules/numeric-precision.md` and `.ai/research/serial-service-cost-treatment.md` before Task 1.
 - Round money with `round()` from `@carbon/utils`. Never use JavaScript `Date`.
 - Never query in a loop. Never construct a database client in a `*.service.ts`.
 - If a quoted code line or line number does not match the file, search for the quoted code. If you cannot find it, STOP and report.
@@ -330,7 +330,7 @@ pnpm db:check:datasets
 
 **Depends on:** 1–9
 **Files:**
-- Modify: `.claude/rules/field-service.md`, `.claude/rules/inventory-system.md` (the split, the child moves, the valuation fix)
+- Modify: `.claude/rules/field-service.md`, `apps/erp/app/modules/inventory/docs/inventory-system.md` (the split, the child moves, the valuation fix)
 - Modify: `docs/content/docs/reference/service-orders.mdx`
 - Modify: `.ai/specs/implemented/2026-10-08-field-service.md`
 

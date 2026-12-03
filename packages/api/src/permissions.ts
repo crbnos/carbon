@@ -19,9 +19,12 @@ export type { GateLevel };
  * What an operation requires. `"system"` admits only the system actor;
  * `"employee"` an employee of the company or an API key of the company, for
  * reads every screen needs, such as locations or units. RLS still filters the
- * rows. A customer or supplier portal account is refused.
+ * rows. A customer or supplier portal account is refused. `"authenticated"` admits
+ * any caller who is signed in, with a company or not: only for reference
+ * lists that are the same for everyone (countries, currency codes), which a
+ * user being onboarded reads before they have a company.
  */
-export type Permissions = PageGate | "system" | "employee";
+export type Permissions = PageGate | "system" | "employee" | "authenticated";
 
 /** One permission per value of a string field. Data, so the API manifest can read it. */
 type KeyedRule<I> = {

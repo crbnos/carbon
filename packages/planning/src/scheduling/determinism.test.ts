@@ -401,8 +401,10 @@ function computeFixtureNeedBys(
     "UTC"
   );
   const { calendarHoursPerDay, workingDayTest } = calendarAdapters(
-    windowsByWorkCenter,
-    locationWindows,
+    {
+      workCenterCalendars: windowsByWorkCenter,
+      locationDefaultWindows: locationWindows
+    },
     "UTC"
   );
 

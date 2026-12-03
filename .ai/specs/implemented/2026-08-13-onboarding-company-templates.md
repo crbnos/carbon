@@ -316,7 +316,7 @@ Minimal — the three-way picker already exists and already collects the industr
       rolled back) and a `failed` marker.
 - [ ] `pnpm exec turbo run typecheck --filter=erp --filter=@carbon/database --filter=@carbon/jobs`
       passes; `pnpm exec biome check` reports no new errors; `pnpm run test` passes.
-- [ ] `.claude/rules/company-backup-restore.md` ("Onboarding seed" section) and
+- [ ] `packages/jobs/src/backups/AGENTS.md` ("Onboarding seed" section) and
       `packages/database/supabase/backups/README.md` describe the implemented behaviour;
       `packages/database/AGENTS.md` ("Dev Seed") points at `src/datasets/`.
 

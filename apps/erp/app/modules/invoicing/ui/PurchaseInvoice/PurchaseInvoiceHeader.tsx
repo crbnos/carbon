@@ -15,11 +15,13 @@ import {
   Status,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import {
+  LuBookCheck,
   LuCheckCheck,
   LuCoins,
   LuHandCoins,
@@ -55,8 +57,16 @@ import { useSuppliers } from "~/stores/suppliers";
 import { path } from "~/utils/path";
 import { isPurchaseInvoiceLocked } from "../../invoicing.models";
 import PurchaseInvoicePostModal from "./PurchaseInvoicePostModal";
+import PurchaseInvoicePostToLedgerModal from "./PurchaseInvoicePostToLedgerModal";
 import PurchaseInvoiceRoundingModal from "./PurchaseInvoiceRoundingModal";
 import PurchaseInvoiceVoidModal from "./PurchaseInvoiceVoidModal";
+
+/** Set when the invoice can be posted to the GL after the cutover. */
+type LedgerPosting = {
+  cutoverDate: string;
+  defaultPostingDate: string;
+  defaultOffsetAccountId: string | null;
+};
 
 const PurchaseInvoiceHeader = () => {
   const { t } = useLingui();
@@ -67,6 +77,14 @@ const PurchaseInvoiceHeader = () => {
   const postingModal = useDisclosure();
   const voidModal = useDisclosure();
   const roundingModal = useDisclosure();
+  const postToLedgerModal = useDisclosure();
+  // The Post to GL dialog's facts as of its last opening, kept after it
+  // closes. The post makes the invoice ineligible, and the page's
+  // revalidation must not take the dialog away before its submission
+  // settles, which is when it says it posted.
+  const [ledgerPosting, setLedgerPosting] = useState<LedgerPosting | null>(
+    null
+  );
   const deleteModal = useDisclosure();
   const forceDeleteModal = useDisclosure();
   const { trigger: auditLogTrigger, drawer: auditLogDrawer } = useAuditLog({
@@ -96,6 +114,7 @@ const PurchaseInvoiceHeader = () => {
       purchaseInvoice: PurchaseInvoice;
       purchaseInvoiceLines: PurchaseInvoiceLine[];
       orgHasCredits: boolean;
+      ledgerPosting: LedgerPosting | null;
       rampMapping: {
         id: string;
         externalId: string | null;
@@ -225,6 +244,24 @@ const PurchaseInvoiceHeader = () => {
   const menuItems = (
     <>
       {auditLogTrigger}
+      {routeData?.ledgerPosting && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={
+              !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
+              !permissions.has({ "accounting.journalEntries": "Edit" })
+            }
+            onClick={() => {
+              setLedgerPosting(routeData.ledgerPosting);
+              postToLedgerModal.onOpen();
+            }}
+          >
+            <DropdownMenuIcon icon={<LuBookCheck />} />
+            <Trans>Post to GL</Trans>
+          </DropdownMenuItem>
+        </>
+      )}
       {canAdjustRounding && (
         <>
           <DropdownMenuSeparator />
@@ -273,6 +310,7 @@ const PurchaseInvoiceHeader = () => {
       </DropdownMenuItem>
       <DocumentForceDeleteMenuItem
         forceDelete={routeData}
+        status={purchaseInvoice.status ?? "Draft"}
         onClick={forceDeleteModal.onOpen}
       />
     </>
@@ -385,6 +423,7 @@ const PurchaseInvoiceHeader = () => {
             )}
             <RecordAction slot={isDraft ? "primary" : "secondary"}>
               <Button
+                data-testid={getTestId("action", "purchaseInvoice.post")}
                 leftIcon={<LuCheckCheck />}
                 variant={
                   routeData?.purchaseInvoice?.status === "Draft"
@@ -406,7 +445,10 @@ const PurchaseInvoiceHeader = () => {
             {canMakePayment && (
               <RecordAction slot={isDraft ? "secondary" : "primary"}>
                 <Button variant="primary" leftIcon={<LuHandCoins />} asChild>
-                  <Link to={makePaymentHref}>
+                  <Link
+                    data-testid={getTestId("action", "purchaseInvoice.pay")}
+                    to={makePaymentHref}
+                  >
                     <Trans>Payment</Trans>
                   </Link>
                 </Button>
@@ -426,6 +468,16 @@ const PurchaseInvoiceHeader = () => {
         open={voidModal.isOpen}
         onClose={voidModal.onClose}
       />
+      {ledgerPosting && (
+        <PurchaseInvoicePostToLedgerModal
+          open={postToLedgerModal.isOpen}
+          invoiceId={invoiceId}
+          cutoverDate={ledgerPosting.cutoverDate}
+          defaultPostingDate={ledgerPosting.defaultPostingDate}
+          defaultOffsetAccountId={ledgerPosting.defaultOffsetAccountId}
+          onClose={postToLedgerModal.onClose}
+        />
+      )}
       {roundingModal.isOpen && (
         <PurchaseInvoiceRoundingModal
           open
@@ -460,6 +512,8 @@ const PurchaseInvoiceHeader = () => {
           documentId={invoiceId}
           readableId={purchaseInvoice.invoiceId ?? invoiceId}
           status={purchaseInvoice.status ?? "Draft"}
+          approval={routeData.forceDeleteApproval}
+          onVoid={canVoid ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />
