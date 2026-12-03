@@ -16,11 +16,14 @@ import type {
   itemCostValidator,
   itemPlanningValidator,
   itemPurchasingValidator,
+  itemSupersessionValidator,
+  methodMaterialValidator,
   partValidator
 } from "~/modules/items/items.models";
 import type { itemInspectionDocumentAssignmentValidator } from "~/modules/quality/quality.models";
 import type { Context } from "../../context.ts";
 import { stockTransfer } from "../inventory/stock-transfer.ts";
+import { inDays } from "../made-up.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
@@ -38,6 +41,10 @@ const inspection =
   );
 const purchasing =
   form<TestFormInput<typeof itemPurchasingValidator>>("part.purchasing");
+const supersession =
+  form<TestFormInput<typeof itemSupersessionValidator>>("part.supersession");
+const material =
+  form<TestFormInput<typeof methodMaterialValidator>>("method.material");
 const adjustment = form<
   Omit<TestFormInput<typeof inventoryAdjustmentValidator>, "adjustmentType">
 >("inventoryAdjustment");
@@ -144,6 +151,37 @@ export const part = defineRecord({
         return bindRecord(stockTransfer, { id }, context);
       },
 
+      /** Phases it out in favour of `successor`, from today. */
+      async supersede({
+        successor,
+        ...input
+      }: Omit<
+        TestFormInput<typeof itemSupersessionValidator>,
+        "successorItemId"
+      > & { successor: { readableId: string } }) {
+        await app.goto(`/x/part/${part.id}/planning`);
+        await ui.save(supersession, {
+          supersessionMode: "Prefer New",
+          discontinuationDate: inDays(0),
+          successorItemId: successor.readableId,
+          successorEffectivityDate: inDays(0),
+          ...input
+        });
+      },
+
+      /** Adds `quantity` of `component` to its bill of material. */
+      async addMaterial(input: {
+        part: { readableId: string };
+        quantity: number;
+      }) {
+        await app.goto(`/x/part/${part.id}/details`);
+        await ui.press("Add Item");
+        await ui.save(material, {
+          itemId: input.part.readableId,
+          quantity: input.quantity
+        });
+      },
+
       async setLeadTime(days: number) {
         await app.goto(`/x/part/${part.id}/purchasing`);
         await ui.save(purchasing, { leadTime: days });
@@ -206,6 +244,23 @@ export const part = defineRecord({
           await ui.form("part.costing").shows({ unitCost, costingMethod });
           await app.goto(`/x/part/${part.id}/inventory`);
           await ui.shows({ defaultStorageUnitId });
+        },
+
+        /** Its successor is superseded in turn: `chain` reads "A → B → C". */
+        async warnsOfChain(chain: string) {
+          await app.goto(`/x/part/${part.id}/planning`);
+          await ui.sees(
+            "Supersession chain detected",
+            `${chain}. Consider pointing this part directly at the final successor.`
+          );
+        },
+
+        /** It replaces `predecessor`, in the `mode` set on that part. */
+        async supersedes(predecessor: { readableId: string }, mode: string) {
+          await app.goto(`/x/part/${part.id}/planning`);
+          await ui
+            .in("listitem", { holding: predecessor.readableId })
+            .sees(mode);
         },
 
         /** What one storage unit holds of it: lots and quantities. */

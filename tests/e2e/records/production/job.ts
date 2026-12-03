@@ -95,6 +95,18 @@ export const job = defineRecord({
             .properties()
             .sees(itemId, String(quantity), deadlineType, dueDate);
         },
+        /** Its materials list `part`, with what it was swapped in for. */
+        async takes(
+          part: { readableId: string },
+          substitutedFor?: { readableId: string }
+        ) {
+          await app.goto(`/x/job/${job.id}/materials`);
+          await ui.sees(
+            part.readableId,
+            substitutedFor &&
+              new RegExp(`substituted from ${substitutedFor.readableId}$`)
+          );
+        },
         async hasStatus(status: string) {
           await app.goto(page);
           await ui.status().sees(status);
