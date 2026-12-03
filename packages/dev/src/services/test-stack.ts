@@ -33,8 +33,8 @@ import { waitForServiceMigrations, withAdmin } from "./service-schemas.js";
 /** The repository of the snapshot images on this machine. */
 export const SNAPSHOT_REPO = "crbn-test-db";
 
-/** The user the browser tests sign in as. It has no company until the
- *  onboarding setup test makes one. */
+/** The browser tests' user. Each worker signs up a plus alias of it, and
+ *  another instance's run signs in as it. */
 export const TEST_USER_EMAIL = "test@carbon.ms";
 
 /** What the snapshot image is made from, from the repository root. A change to

@@ -2,13 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { magicLinkValidator } from "@carbon/auth";
-import { expect, form, type TestFormInput } from "@carbon/testing/helpers";
-import { newestMail } from "../mail.ts";
-import { onboard } from "../records/onboarding.ts";
+import { expect } from "@carbon/testing/helpers";
+import { onboard, signUp } from "../records/onboarding.ts";
 import { test } from "../test.ts";
-
-const signIn = form<TestFormInput<typeof magicLinkValidator>>("login");
 
 /** The industries a demo template is offered for: those with a dataset. */
 const DEMO_INDUSTRIES = [
@@ -28,18 +24,8 @@ test.describe("users.sign-up", () => {
     test.setTimeout(300_000);
     const { page, ui, app } = await carbon.someoneElse();
     const email = `${crypto.randomUUID().slice(0, 8)}@example.com`;
-    await page.goto("/login");
-    await ui.save(signIn, { email });
+    await signUp(page, { app, ui }, email);
 
-    const mail = await newestMail(email, /^Verify your email address$/);
-    const [code] = mail.text.match(/\b\d{6}\b/) ?? [];
-    if (!code) throw new Error("the verification mail holds no code");
-    await expect(page).toHaveURL(/\/verify/);
-    await page.keyboard.type(code);
-
-    await expect
-      .poll(() => new URL(page.url()).pathname, { timeout: 30_000 })
-      .toMatch(/^\/onboarding/);
     await onboard({ app, ui }, async () => {
       await ui.sees("I don't need data");
       await ui.press("Use a demo template");

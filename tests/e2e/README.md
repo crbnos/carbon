@@ -5,14 +5,13 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 | File | What it holds |
 | --- | --- |
 | `<module>/*.e2e.ts` | The tests, by module; one can cross from the ERP to the MES |
-| `<module>/*.settings.e2e.ts` | A test that changes a setting of the whole company: it runs alone, while no other test runs (`company-lock.ts`) |
+| `<module>/*.settings.e2e.ts` | A test that changes a setting of the whole company. It puts the setting back: the worker's later tests share its company |
 | `records/<module>/*.ts` | What a test can make, do and see: a part, a job, a purchase order |
 | `records/made-up.ts` | What records fill forms with: an address, a person, a later date |
-| `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
-| `onboarding.setup.e2e.ts` | Signs in once, onboards a new company with no demo data, and saves the session the tests use in both apps |
+| `test.ts` | `test` with every record as `carbon`; a new record gets one line here. Each worker signs a new person up, with the code mailed to the run's mailbox, and sets up a company of its own (`workerSession`), so two workers' tests never meet |
 | `playwright.config.ts` | What a run starts and where: free ports, and the run's own stack, which `crbn test` hands it |
 | `serve.ts` | Starts the built ERP and MES (the `build` folder each app's build writes) |
-| `.e2e/` | What a run leaves, with the saved session and the two apps' log, `app.log` (ignored) |
+| `.e2e/` | What a run leaves, with the two apps' log, `app.log` (ignored) |
 
 `crbn test --e2e` (the `e2e` script) brings its own stack, builds both apps (no time when nothing changed), and runs the tests in Playwright's runner image, so nothing installs a browser. No `crbn up` is needed:
 
@@ -33,11 +32,11 @@ To run them in CI for a pull request, comment `/e2e` (an owner, member or collab
 
 `serve.ts` starts images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them (`crbn test --e2e --erp-image … --mes-image …`). Run workflow with `images` on a commit of main runs the suite against the images Build images published for it.
 
-The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut). In a production build that needs `CARBON_TEST_SIGN_IN=1`, which the run sets, and works only where the apps and the database API are all on this machine.
+A worker's person signs up as anyone new does: the run's Inbucket gets the code (`mail.ts`). The session is good in both apps. Another instance signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut), which in a production build needs `CARBON_TEST_SIGN_IN=1` and works only where the apps and the database API are all on this machine.
 
 A record fills its whole form: what the test does not say, it makes up with faker (`records/made-up.ts`). A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
 
-To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
+To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, and `CARBON_TEST_EMAIL`. With no mailbox, every worker works in that user's company, makes new records there and leaves them.
 
 ```ts
 import { test } from "../test.ts";

@@ -380,7 +380,7 @@ jobs:
       # database, and the services the apps use), serves the build restored
       # above (`--built`: it does not build again), or the images, against it,
       # and runs the tests in Playwright's runner image, so nothing installs a
-      # browser. The setup onboards a new company. No retry: a test that fails
+      # browser. Each worker signs a person up and sets up a company. No retry: a test that fails
       # once has failed. A shard of a small selection can have no test.
       - name: Run the tests
         id: run

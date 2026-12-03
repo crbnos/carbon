@@ -13,7 +13,6 @@ import {
   type Ui
 } from "@carbon/testing/helpers";
 import type { Page } from "@playwright/test";
-import { holdCompany } from "./company-lock.ts";
 import type { Context, Setup } from "./context.ts";
 import { fixedAsset } from "./records/accounting/fixed-asset.ts";
 import { periodClose } from "./records/accounting/period-close.ts";
@@ -32,6 +31,7 @@ import { changeNotice } from "./records/items/change-notice.ts";
 import { itemPostingGroup } from "./records/items/item-posting-group.ts";
 import { part } from "./records/items/part.ts";
 import { service } from "./records/items/service.ts";
+import { setUpCompany, signIn, signUp } from "./records/onboarding.ts";
 import { assemblyInstructions } from "./records/production/assembly-instruction.ts";
 import { demandForecast } from "./records/production/demand-forecast.ts";
 import { bulkJobs, job } from "./records/production/job.ts";
@@ -159,51 +159,46 @@ export type Someone = ReturnType<typeof bindRecords> & {
   app: App;
 };
 
-/** The run's company lock folder (`company-lock.ts`), set by the config. */
-function companyLock() {
-  const folder = env.CARBON_TEST_COMPANY_LOCK;
-  if (!folder) throw new Error("CARBON_TEST_COMPANY_LOCK is not set");
-  return folder;
+/** A new address for a worker's person: a plus alias of the test user's, so
+ *  their mail reaches the run's mailbox. */
+function workerEmail(workerIndex: number) {
+  const email = env.CARBON_TEST_EMAIL ?? "test@carbon.ms";
+  const [local, domain] = email.split("@");
+  return `${local}+w${workerIndex}-${crypto.randomUUID().slice(0, 8)}@${domain}`;
 }
 
 /** `@carbon/testing`'s `test`, with the records as `carbon` in every test. */
-export const test = base.extend<
-  { carbon: Carbon; company: void },
-  { shared: Shared; companyAlone: () => Promise<void> }
->({
-  // Each test holds the company, shared, or alone when it changes the
-  // company's settings (`*.settings.e2e.ts`). The wait has a time of its own:
-  // a test that is alone waits for the longest test running.
-  company: [
-    async ({ companyAlone }, use, testInfo) => {
-      if (/\.settings\.e2e\.ts$/.test(testInfo.file)) {
-        await companyAlone();
-        await use();
-        return;
-      }
-      const release = await holdCompany(companyLock(), { alone: false });
-      try {
-        // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
-        await use();
-      } finally {
-        await release();
-      }
-    },
-    { auto: true, timeout: 600_000 }
-  ],
-  // The settings worker takes the company alone at its first test and keeps
-  // it until it has run them all: taking it per test made the other workers
-  // finish their tests and wait, once for each settings test.
-  companyAlone: [
-    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
-    async ({}, use) => {
-      let release: (() => Promise<void>) | undefined;
-      await use(async () => {
-        release ??= await holdCompany(companyLock(), { alone: true });
+export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
+  // Each worker signs a new person up and sets up their company, so no test
+  // waits for or disturbs a test in another worker: a worker's tests run one
+  // after another, and a test that changes a setting puts it back.
+  workerSession: [
+    async ({ browser }, use, workerInfo) => {
+      const started = performance.now();
+      const { baseURL, locale, reducedMotion } = workerInfo.project.use;
+      const context = await browser.newContext({
+        baseURL,
+        locale,
+        reducedMotion
       });
-      await release?.();
+      const page = await context.newPage();
+      const made = { app: createApp(page, baseURL ?? ""), ui: createUi(page) };
+      if (env.CARBON_TEST_MAIL_URL) {
+        await signUp(page, made, workerEmail(workerInfo.workerIndex));
+        await setUpCompany(page, made);
+      } else {
+        // Another instance (CARBON_TEST_ERP_URL) has no mailbox to sign up
+        // through: its workers share the test user's company.
+        await signIn(page, made, env.CARBON_TEST_EMAIL ?? "");
+      }
+      const session = await context.storageState();
+      await context.close();
+      console.log(
+        `worker ${workerInfo.workerIndex}: company set up in ${Math.round(performance.now() - started) / 1000} s`
+      );
+      await use(session);
     },
-    { scope: "worker" }
+    { scope: "worker", timeout: 180_000 }
   ],
   shared: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern

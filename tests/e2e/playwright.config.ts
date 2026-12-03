@@ -11,7 +11,6 @@ import { join, resolve } from "node:path";
 import { parseEnv, promisify } from "node:util";
 import { reachedTests } from "@carbon/testing/areas";
 import { defineConfig } from "@playwright/test";
-import { sessionFile } from "./context.ts";
 
 // The suite tests the built ERP and the built MES together, in production
 // mode, as they are deployed: the run starts both (`serve.ts`) on free ports,
@@ -68,46 +67,12 @@ const reached: string[] | null = JSON.parse(
   process.env.CARBON_TEST_REACHED ?? "null"
 );
 
-const isSetup = /\.setup\.e2e\.ts$/;
-const changesSettings = /\.settings\.e2e\.ts$/;
-
-// Where the run's tests take the company, alone or shared (`company-lock.ts`):
-// a folder of this run's own, which its workers inherit.
-process.env.CARBON_TEST_COMPANY_LOCK ??= resolve(
-  import.meta.dirname,
-  `.e2e/company-lock-${randomInt(2 ** 31)}`
-);
-
 export default defineConfig({
   testDir: import.meta.dirname,
   outputDir: resolve(import.meta.dirname, ".e2e/results"),
-  projects: [
-    // Signs in once and onboards a new company: every other test starts from
-    // the session it saves.
-    { name: "setup", testMatch: isSetup },
-    {
-      name: "carbon",
-      testMatch: reached ?? "**/*.e2e.ts",
-      testIgnore: [isSetup, changesSettings],
-      dependencies: ["setup"],
-      use: { storageState: sessionFile }
-    },
-    // A test that changes a setting of the whole company is a
-    // `*.settings.e2e.ts`: it runs alone, while no other test does (`test.ts`
-    // holds the company for each), and these run one at a time. Not after the
-    // others as a dependency: Playwright runs a dependency's every test,
-    // whatever files a run names.
-    {
-      name: "settings",
-      testMatch:
-        reached?.filter((file) => changesSettings.test(file)) ??
-        changesSettings,
-      dependencies: ["setup"],
-      fullyParallel: false,
-      workers: 1,
-      use: { storageState: sessionFile }
-    }
-  ],
+  // Each worker signs a new person up and sets up a company of its own
+  // (`workerSession` in `test.ts`), so the tests of two workers never meet.
+  testMatch: reached ?? "**/*.e2e.ts",
   use: {
     baseURL: erpUrl,
     // The browser's language and region, as the tests read dates ("Dec 15,

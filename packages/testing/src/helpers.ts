@@ -31,6 +31,9 @@ function setting(name: string): string {
   return value;
 }
 
+/** A signed-in session: cookies and local storage, or the file that holds them. */
+export type Session = Parameters<BrowserContext["setStorageState"]>[0];
+
 /**
  * Playwright's `test`, with `ui` ready in every test. A suite extends it with its own
  * records: `test.extend({ carbon: … })` with `bindCreate`.
@@ -38,12 +41,21 @@ function setting(name: string): string {
 export const test = base.extend<
   { fakerSeed: number; ui: Ui },
   {
-    workerContext: {
-      context: BrowserContext;
-      saved: Parameters<BrowserContext["setStorageState"]>[0];
-    };
+    workerSession: Session;
+    workerContext: { context: BrowserContext; saved: Session };
   }
 >({
+  // The signed-in session a worker's tests start from: the project's
+  // `storageState`, or one a suite makes per worker by overriding this.
+  workerSession: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
+    async ({}, use, workerInfo) => {
+      await use(
+        workerInfo.project.use.storageState ?? { cookies: [], origins: [] }
+      );
+    },
+    { scope: "worker" }
+  ],
   // One browser context per worker, and a new tab per test: the browser keeps
   // the app's code in its cache, which halved a run (7.1 to 3.3 min for 47
   // tests). A fresh context per test, or Playwright's reuseContext (which
@@ -54,10 +66,9 @@ export const test = base.extend<
   // the last page a test visited. Only the cache carries over. A second
   // person: `carbon.someoneElse()`.
   workerContext: [
-    async ({ browser }, use, workerInfo) => {
+    async ({ browser, workerSession: storageState }, use, workerInfo) => {
       const {
         baseURL,
-        storageState,
         locale,
         reducedMotion,
         actionTimeout,
@@ -73,7 +84,7 @@ export const test = base.extend<
       context.setDefaultNavigationTimeout(navigationTimeout ?? 0);
       await use({
         context,
-        saved: storageState ?? { cookies: [], origins: [] }
+        saved: storageState
       });
       await context.close();
     },

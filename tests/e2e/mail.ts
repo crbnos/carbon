@@ -26,18 +26,26 @@ export async function newestMail(
     throw new Error(
       "CARBON_TEST_MAIL_URL is not set: run with crbn test --e2e"
     );
-  // Inbucket keeps a mailbox per address's local part.
-  const mailbox = `${server}/api/v1/mailbox/${encodeURIComponent(address.split("@")[0] ?? "")}`;
+  // Inbucket keeps a mailbox per address's local part, less a plus alias.
+  const local = (address.split("@")[0] ?? "").split("+")[0] ?? "";
+  const mailbox = `${server}/api/v1/mailbox/${encodeURIComponent(local)}`;
   let id = "";
   await expect
     .poll(
       async () => {
         const response = await fetch(mailbox);
         if (!response.ok) return "";
-        const list: { id: string; subject: string; date: string }[] =
-          await response.json();
+        const list: {
+          id: string;
+          subject: string;
+          date: string;
+          to: string[];
+        }[] = await response.json();
+        // A plus alias shares its mailbox with the address it is made from.
+        const ours = (to: string[]) =>
+          to.some((name) => name.toLowerCase().includes(address.toLowerCase()));
         const found = list
-          .filter((mail) => subject.test(mail.subject))
+          .filter((mail) => ours(mail.to) && subject.test(mail.subject))
           .toSorted((a, b) => b.date.localeCompare(a.date))[0];
         id = found?.id ?? "";
         return id;

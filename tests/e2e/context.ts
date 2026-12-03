@@ -2,11 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { resolve } from "node:path";
 import type { RecordContext } from "@carbon/testing/helpers";
-
-/** Where the setup saves the signed-in session every test starts from. */
-export const sessionFile = resolve(import.meta.dirname, ".e2e/session.json");
 
 /** A page of the MES, by its path, as a person opens it on the shop floor. */
 export const mesPage = (path: string) =>
