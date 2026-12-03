@@ -48,6 +48,13 @@ export const shipment = defineRecord({
           const printed = pdfText(file.body);
           for (const text of texts) expect(printed).toContain(text);
         },
+        /** Its post stops on a warning that says these. */
+        async warnsOnPost(...texts: (string | RegExp)[]) {
+          await app.goto(`/x/shipment/${shipment.id}/details`);
+          await ui.action("shipment.post").tap();
+          await ui.dialog("shipment.post").submit();
+          await ui.in("dialog").sees(...texts);
+        },
         /** What it put in the general ledger, by account number. */
         hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
           expectJournal(context, `/x/shipment/${shipment.id}`, accounts),
