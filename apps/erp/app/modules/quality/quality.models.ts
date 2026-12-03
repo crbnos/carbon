@@ -457,7 +457,9 @@ export const riskRegisterValidator = z.object({
   id: zfd.text(z.string().optional()),
   assignee: zfd.text(z.string().optional()),
   description: zfd.text(z.string().optional()),
-  itemId: zfd.text(z.string().optional()),
+  itemId: zfd
+    .text(z.string().optional())
+    .describe("The item, when `source` is Item or Job."),
   likelihood: z.string().min(1, { message: "Likelihood is required" }),
   notes: z
     .string()
@@ -472,7 +474,11 @@ export const riskRegisterValidator = z.object({
     }),
   severity: z.string().min(1, { message: "Severity is required" }),
   source: z.enum(riskSource),
-  sourceId: zfd.text(z.string().optional()),
+  sourceId: zfd
+    .text(z.string().optional())
+    .describe(
+      "The record the risk is about, of the kind `source` names (an item, job, customer, supplier, work center or quote line); none for General."
+    ),
   status: z.enum(riskStatus),
   title: z.string().min(1, { message: "Title is required" }),
   type: z.enum(riskRegisterType)
@@ -701,11 +707,38 @@ export const balloonDeleteIdsValidator = z.array(z.string().min(1));
 // rest may be left out.
 export const inspectionDocumentSamplingValidator = z.object({
   samplingPlanType: z.enum(samplingPlanTypes).nullable(),
-  samplingSampleSize: z.number().int().positive().nullable().optional(),
-  samplingPercentage: z.number().positive().max(100).nullable().optional(),
-  samplingAql: z.number().positive().nullable().optional(),
-  samplingInspectionLevel: z.enum(inspectionLevels).nullable().optional(),
-  samplingSeverity: z.enum(inspectionSeverities).nullable().optional()
+  samplingSampleSize: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .optional()
+    .describe("First only: how many parts to inspect; left out, 1."),
+  samplingPercentage: z
+    .number()
+    .positive()
+    .max(100)
+    .nullable()
+    .optional()
+    .describe(
+      "Percentage only: the share of the lot to inspect; left out, 100."
+    ),
+  samplingAql: z
+    .number()
+    .positive()
+    .nullable()
+    .optional()
+    .describe("AQL only; left out, 1.0."),
+  samplingInspectionLevel: z
+    .enum(inspectionLevels)
+    .nullable()
+    .optional()
+    .describe("AQL only; left out, II."),
+  samplingSeverity: z
+    .enum(inspectionSeverities)
+    .nullable()
+    .optional()
+    .describe("AQL only; left out, Normal.")
 });
 
 // The plan's parameters, the whole list in display order. Sent by the editor

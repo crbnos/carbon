@@ -65,7 +65,7 @@ jobs:
     timeout-minutes: 45
     env:
       # What the migrations and the generators below write.
-      GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
+      GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/company-tables.ts packages/database/src/row-schemas.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
       CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
     steps:

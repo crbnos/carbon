@@ -1255,13 +1255,20 @@ export const quoteLeadTimeValidator = z.object({
 // A sales order line's delivery date check — a JSON body (not FormData), so
 // plain zod. The fields are the line's as the form holds them before a save.
 export const deliveryDateCheckValidator = z.object({
-  salesOrderLineId: z.string().optional().nullable(),
+  salesOrderLineId: z
+    .string()
+    .optional()
+    .nullable()
+    .describe("The line being edited; empty for a new line."),
   salesOrderLineType: z.enum(salesOrderLineType),
   itemId: z.string().min(1),
   locationId: z.string().optional().nullable(),
   methodType: z.enum(methodType),
   saleQuantity: z.number().positive(),
-  promisedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+  promisedDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .describe("The date to check, as YYYY-MM-DD.")
 });
 
 // Sales Order Locked Status
@@ -1339,20 +1346,51 @@ function refineSalesRuleConditions(
 /** A sales rule's fields as the API takes them (JSON). The form's validator
  *  reads the same fields from form data. */
 const salesRuleFields = z.object({
-  name: z.string().trim().min(1, { message: "Name is required" }).max(120),
-  description: z.string().optional(),
-  message: z.string().min(1, { message: "Message is required" }).max(500),
-  severity: z.enum(salesRuleSeverities),
+  name: z
+    .string()
+    .trim()
+    .min(1, { message: "Name is required" })
+    .max(120)
+    .describe("The rule's name, unique among sales rules."),
+  description: z.string().optional().describe("What the rule is for."),
+  message: z
+    .string()
+    .min(1, { message: "Message is required" })
+    .max(500)
+    .describe(
+      "What the person sees when the rule fires. `{token}` puts a value in, for example `{customer.location.countryCode}`."
+    ),
+  severity: z
+    .enum(salesRuleSeverities)
+    .describe("error blocks the line; warn asks for an acknowledgement."),
   // Sales rules are always item-target and broadcast via the filteredItem*
   // columns (empty = all items), so there is no targetType/appliesToAll.
-  filteredItemTypes: z.array(z.enum(itemType)).optional(),
-  filteredItemGroupIds: z.array(z.string()).optional(),
-  filteredItemMatchAll: z.boolean().optional(),
-  active: z.boolean().optional(),
+  filteredItemTypes: z
+    .array(z.enum(itemType))
+    .optional()
+    .describe(
+      "The item types it covers (Part, Material, Tool, Consumable, Service). Left out with no item groups: every item."
+    ),
+  filteredItemGroupIds: z
+    .array(z.string())
+    .optional()
+    .describe("The item groups it covers. See items_getItemPostingGroups."),
+  filteredItemMatchAll: z
+    .boolean()
+    .optional()
+    .describe(
+      "true: an item must match both the types and the groups. Default false: either."
+    ),
+  active: z.boolean().optional().describe("Default true."),
   surfaces: z
     .array(z.enum(SALES_RULE_SURFACES))
-    .min(1, { message: "Pick at least one surface" }),
-  conditionAst: conditionAstSchema
+    .min(1, { message: "Pick at least one surface" })
+    .describe(
+      "Where it is checked: quoteLine, salesOrderLine, salesInvoiceLine."
+    ),
+  conditionAst: conditionAstSchema.describe(
+    'What a line must meet; the rule fires when it does not. `kind` all, any or none of `conditions` must hold. Each condition is `{ field, op, value }`, for example `{ field: "customer.location.countryCode", op: "in", value: ["US"] }` for US ship-to only. Fields: item.type, item.replenishmentSystem, item.itemTrackingType, item.itemPostingGroupId, transaction.quantity, customer.customerTypeId, customer.customerStatusId, customer.location.countryCode (the ship-to country, ISO alpha-2), item.customFields.<key>, customer.customFields.<key>. Operators: eq, neq, in, notIn, isSet, isNotSet, and gt, lt for a number.'
+  )
 });
 
 const { shape: salesRule } = salesRuleFields;
@@ -1380,7 +1418,14 @@ export const salesRuleAssignValidator = z.object({
 });
 
 export const salesRuleUpdateInputValidator = salesRuleFields
-  .extend({ id: z.string().min(1) })
+  .extend({
+    id: z
+      .string()
+      .min(1)
+      .describe(
+        "The sales rule. See shared_getEnforcementRules with family sales."
+      )
+  })
   .superRefine(refineSalesRuleConditions);
 
 // ─── Sales Return Orders (RMAs) ───
@@ -2831,24 +2876,42 @@ export const customerContractLineValidator = z
 
 /** One funding action (a contract modification) on a billing line. */
 export const customerContractFundingValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  customerContractLineId: z.string().min(1, { message: "Line is required" }),
+  id: zfd
+    .text(z.string().optional())
+    .describe(
+      "The funding action to change. Leave it out to add one. See sales_getContractFundingActions."
+    ),
+  customerContractLineId: z
+    .string()
+    .min(1, { message: "Line is required" })
+    .describe(
+      "The Time & Materials or Cost Plus line. See sales_getContractLines."
+    ),
   modificationNumber: z
     .string()
     .trim()
-    .min(1, { message: "Modification number is required" }),
-  fundedDate: z.string().min(1, { message: "Funded date is required" }),
+    .min(1, { message: "Modification number is required" })
+    .describe("The contract modification that funds it."),
+  fundedDate: z
+    .string()
+    .min(1, { message: "Funded date is required" })
+    .describe("When it was funded (YYYY-MM-DD)."),
   acrn: z
     .string()
     .trim()
-    .regex(/^[A-Z0-9]{2}$/, { message: "Use 2 capital letters or digits" }),
-  fundedCost: zfd.numeric(
-    z.number().min(0, { message: "Funded cost cannot be negative" })
-  ),
-  fundedFee: zfd.numeric(
-    z.number().min(0, { message: "Funded fee cannot be negative" })
-  ),
-  expiresOn: zfd.text(z.string().optional())
+    .regex(/^[A-Z0-9]{2}$/, { message: "Use 2 capital letters or digits" })
+    .describe(
+      "The accounting classification reference number: 2 capital letters or digits."
+    ),
+  fundedCost: zfd
+    .numeric(z.number().min(0, { message: "Funded cost cannot be negative" }))
+    .describe("The cost it funds, in the contract currency."),
+  fundedFee: zfd
+    .numeric(z.number().min(0, { message: "Funded fee cannot be negative" }))
+    .describe("The fee it funds, in the contract currency."),
+  expiresOn: zfd
+    .text(z.string().optional())
+    .describe("When the funds expire (YYYY-MM-DD).")
 });
 
 /** One amount per contract line: an added invoice or month. At least one

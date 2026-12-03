@@ -9,6 +9,7 @@ import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import { EPSILON, round } from "@carbon/database/precision";
 import * as engine from "@carbon/database/quality";
+import { rows } from "@carbon/database/row-schemas";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
   cancelPendingApprovals,
@@ -92,26 +93,24 @@ const customFieldValues = z.record(
   z.string(),
   z.union([z.string(), z.number(), z.boolean()])
 );
-// --- Issues -----------------------------------------------------------------
-
-/**
- * Open an issue (non-conformance).
- *
- * @remarks
- * Every record the issue names (location, type, workflow, required actions,
- * items, customer, supplier, `trackedEntityIds`) must be the company's, or nothing is
- * created. The issue is inserted, the tracked entities are linked to it, and
- * an issue filed against a job operation links the lot that operation's make
- * method produced onto the item's disposition row. Each linked unit still in
- * stock goes onto its item's disposition row, so Scrap or Use As Is acts on
- * it. The issue's action and approval
- * tasks are then created; when that fails the issue is deleted again. The
- * company's integrations are told. With `changeOrderId` the new issue is
- * linked onto that change notice; a failed link comes back as `warning`.
- *
- * @mcp
- */
 export const createIssue = defineServiceFn({
+  publish: true,
+  title: "Open an issue (non-conformance)",
+  description: `Every record the issue names (location, type, workflow, required actions,
+items, customer, supplier, \`trackedEntityIds\`) must be the company's, or nothing is
+created. The issue is inserted, the tracked entities are linked to it, and
+an issue filed against a job operation links the lot that operation's make
+method produced onto the item's disposition row. Each linked unit still in
+stock goes onto its item's disposition row, so Scrap or Use As Is acts on
+it. The issue's action and approval
+tasks are then created; when that fails the issue is deleted again. The
+company's integrations are told. With \`changeOrderId\` the new issue is
+linked onto that change notice; a failed link comes back as \`warning\`.`,
+  output: z.object({
+    id: z.string(),
+    nonConformanceId: z.string(),
+    warning: z.string().nullable()
+  }),
   input: issueValidator.extend({
     name: issueValidator.shape.name.describe(issueNameNote),
     customFields: customFieldValues.optional(),
@@ -272,19 +271,17 @@ export const createIssue = defineServiceFn({
 });
 const issueArrayFields = ["requiredActionIds", "approvalRequirements"] as const;
 
-/**
- * Set one field on one or more issues.
- *
- * @remarks
- * Refused when any of the issues is closed. `requiredActionIds` and
- * `approvalRequirements` take a comma-separated list, which replaces the
- * issue's; the issue's tasks are then reconciled to it (MRB seeds the
- * Engineering and Quality reviewers, removing it deletes them). An empty
- * value clears any other field.
- *
- * @mcp
- */
 export const updateIssueField = defineServiceFn({
+  publish: true,
+  title: "Set one field on one or more issues",
+  description: `Refused when any of the issues is closed. \`requiredActionIds\` and
+\`approvalRequirements\` take a comma-separated list, which replaces the
+issue's; the issue's tasks are then reconciled to it (MRB seeds the
+Engineering and Quality reviewers, removing it deletes them). An empty
+value clears any other field.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
     field: z.enum([
@@ -363,18 +360,17 @@ export const updateIssueField = defineServiceFn({
   }
 });
 
-/**
- * Start an issue (In Progress) or reopen it (Registered).
- *
- * @remarks
- * Closing is `completeIssue`, which posts the dispositions. Reopening a
- * closed issue whose dispositions posted inventory transactions is refused:
- * reversing posted value takes a correcting entry. The company's integrations
- * are told.
- *
- * @mcp
- */
 export const setIssueStatus = defineServiceFn({
+  publish: true,
+  title: "Start an issue (In Progress) or reopen it (Registered)",
+  description: `Closing is \`completeIssue\`, which posts the dispositions. Reopening a
+closed issue whose dispositions posted inventory transactions is refused:
+reversing posted value takes a correcting entry. The company's integrations
+are told.`,
+  output: z.object({
+    id: z.string(),
+    status: z.enum(["In Progress", "Registered"])
+  }),
   input: z.object({
     id: z.string(),
     status: z.enum(nonConformanceStatus).exclude(["Closed"])
@@ -465,22 +461,21 @@ export const setIssueStatus = defineServiceFn({
   }
 });
 
-/**
- * Complete an issue: post its dispositions and close it.
- *
- * @remarks
- * Every disposition row must be decided (not Pending), and the issue cannot
- * close while a linked supplier return is open. In one transaction the issue
- * is Closed with its close date stamped, the inventory value the dispositions
- * move (scrap and return write-offs, the restore of an inspection lot used as
- * is) posts through `post-nonconformance`, and the units change status; a
- * failure leaves the issue open. An NCR with a Partial receipt lot beside
- * another lot is refused, and so is a Partial untracked lot's NCR with no
- * disposition row for the lot's item. The company's integrations are told.
- *
- * @mcp
- */
 export const completeIssue = defineServiceFn({
+  publish: true,
+  title: "Complete an issue: post its dispositions and close it",
+  description: `Every disposition row must be decided (not Pending), and the issue cannot
+close while a linked supplier return is open. In one transaction the issue
+is Closed with its close date stamped, the inventory value the dispositions
+move (scrap and return write-offs, the restore of an inspection lot used as
+is) posts through \`post-nonconformance\`, and the units change status; a
+failure leaves the issue open. An NCR with a Partial receipt lot beside
+another lot is refused, and so is a Partial untracked lot's NCR with no
+disposition row for the lot's item. The company's integrations are told.`,
+  output: z.object({
+    id: z.string(),
+    warning: z.string().nullable()
+  }),
   input: z.object({ id: z.string() }),
   permission: { "quality.issues": "Edit" },
 
@@ -525,17 +520,16 @@ export const completeIssue = defineServiceFn({
 
 const issueTaskType = z.enum(["investigation", "action", "approval", "review"]);
 
-/**
- * Set the status of an issue's task: an action, approval or review.
- *
- * @remarks
- * Completing it stamps today (in the company's timezone) as its completed
- * date. The task is assigned to `assignee`, or to the caller when none is
- * given. The company's integrations are told.
- *
- * @mcp
- */
 export const setIssueTaskStatus = defineServiceFn({
+  publish: true,
+  title: "Set the status of an issue's task: an action, approval or review",
+  description: `Completing it stamps today (in the company's timezone) as its completed
+date. The task is assigned to \`assignee\`, or to the caller when none is
+given. The company's integrations are told.`,
+  output: z.object({
+    id: z.string(),
+    status: z.enum(["Completed", "In Progress", "Pending", "Skipped"])
+  }),
   input: z.object({
     id: z.string(),
     status: z.enum(nonConformanceTaskStatus),
@@ -580,15 +574,13 @@ export const setIssueTaskStatus = defineServiceFn({
   }
 });
 
-/**
- * Assign an issue's action task to one of the issue's suppliers, or clear it.
- *
- * @remarks
- * The supplier must be the company's. An empty `supplierId` clears it.
- *
- * @mcp
- */
 export const setIssueTaskSupplier = defineServiceFn({
+  publish: true,
+  title:
+    "Assign an issue's action task to one of the issue's suppliers, or clear it",
+  description:
+    "The supplier must be the company's. An empty `supplierId` clears it.",
+  output: rows.supplier.pick({ id: true }).meta({ table: "supplier" }),
   input: z.object({ id: z.string(), supplierId: z.string().nullish() }),
   permission: { "quality.issues": "Edit" },
 
@@ -618,12 +610,12 @@ export const setIssueTaskSupplier = defineServiceFn({
   }
 });
 
-/**
- * Set or clear the due date of an issue's action task.
- *
- * @mcp
- */
 export const setIssueActionDueDate = defineServiceFn({
+  publish: true,
+  title: "Set or clear the due date of an issue's action task",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.object({ id: z.string(), dueDate: z.string().nullish() }),
   permission: { "quality.issues": "Edit" },
 
@@ -641,13 +633,13 @@ export const setIssueActionDueDate = defineServiceFn({
   }
 });
 
-/**
- * Reorder an issue's action tasks: `updates` maps each task id to its new
- * position.
- *
- * @mcp
- */
 export const reorderIssueActionTasks = defineServiceFn({
+  publish: true,
+  title:
+    "Reorder an issue's action tasks: `updates` maps each task id to its new position",
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({ updates: z.record(z.string(), z.number()) }),
   permission: { "quality.issues": "Edit" },
 
@@ -689,19 +681,15 @@ export const reorderIssueActionTasks = defineServiceFn({
   }
 });
 
-/**
- * Set a disposition row's disposition or quantity on an issue.
- *
- * @remarks
- * Refused when the issue is closed. `disposition` must be one the picker
- * offers. `quantity` must be zero or more, and is a compare-and-set on
- * `expectedQuantity` (the quantity the caller last saw): a stale value
- * changes nothing. A row with tracked-entity links (its quantity is their
- * sum), or on an issue opened from an inspection, refuses a quantity.
- *
- * @mcp
- */
 export const updateIssueItemField = defineServiceFn({
+  publish: true,
+  title: "Set a disposition row's disposition or quantity on an issue",
+  description: `Refused when the issue is closed. \`disposition\` must be one the picker
+offers. \`quantity\` must be zero or more, and is a compare-and-set on
+\`expectedQuantity\` (the quantity the caller last saw): a stale value
+changes nothing. A row with tracked-entity links (its quantity is their
+sum), or on an issue opened from an inspection, refuses a quantity.`,
+  output: rows.item.pick({ id: true }).meta({ table: "item" }),
   input: z.discriminatedUnion("field", [
     z.object({
       id: z.string(),
@@ -772,21 +760,33 @@ const associatedRecordTable = {
   trackedEntities: "trackedEntity"
 } as const;
 
-/**
- * Associate a record with an issue: an item, customer, supplier, tracked
- * entity or inspection, or a line of a job (operation), purchase order, sales
- * order, shipment, receipt or return order.
- *
- * @remarks
- * Refused when the issue is closed. A line association needs `lineId`, the
- * line on the document `id`. A job operation also adds the job's item and the
- * tracked entities its make method produced. An inspection links the whole
- * lot (its samples, and every entity of its receipt line) and seeds the
- * item's disposition row with it, under the issue lock.
- *
- * @mcp
- */
 export const createIssueAssociation = defineServiceFn({
+  publish: true,
+  title:
+    "Associate a record with an issue: an item, customer, supplier, tracked entity or inspection, or a line of a job (operation), purchase order, sales order, shipment, receipt or return order",
+  description: `Refused when the issue is closed. A line association needs \`lineId\`, the
+line on the document \`id\`. A job operation also adds the job's item and the
+tracked entities its make method produced. An inspection links the whole
+lot (its samples, and every entity of its receipt line) and seeds the
+item's disposition row with it, under the issue lock.`,
+  output: z.object({
+    nonConformanceId: z.string(),
+    type: z.enum([
+      "customers",
+      "inspections",
+      "items",
+      "jobOperations",
+      "purchaseOrderLines",
+      "purchaseReturnOrderLines",
+      "receiptLines",
+      "salesOrderLines",
+      "salesReturnOrderLines",
+      "shipmentLines",
+      "suppliers",
+      "trackedEntities"
+    ]),
+    id: z.string()
+  }),
   input: issueAssociationValidator.safeExtend({ nonConformanceId: z.string() }),
   permission: { "quality.issues": "Edit" },
 
@@ -900,24 +900,23 @@ export const createIssueAssociation = defineServiceFn({
   }
 });
 
-/**
- * Draft a supplier return from an issue's Return to Supplier rows.
- *
- * @remarks
- * Refused for a closed issue and one with no Return to Supplier row. The
- * supplier is `supplierId`, else the issue's only supplier, else the only
- * supplier of its associated receipts; a tracked entity received from
- * another supplier refuses. Idempotent: quantities a linked return that is
- * not cancelled already covers are left out, and with nothing uncovered no
- * return is drafted (`created` false, `purchaseReturnOrderId` the newest
- * open linked return, if any). Each line is priced from the PO line of the
- * receipt it came in on. Each association row records the quantity it
- * covers, which closing the issue subtracts from its write-off. A failure
- * part-way deletes the draft again.
- *
- * @mcp
- */
 export const draftIssueSupplierReturn = defineServiceFn({
+  publish: true,
+  title: "Draft a supplier return from an issue's Return to Supplier rows",
+  description: `Refused for a closed issue and one with no Return to Supplier row. The
+supplier is \`supplierId\`, else the issue's only supplier, else the only
+supplier of its associated receipts; a tracked entity received from
+another supplier refuses. Idempotent: quantities a linked return that is
+not cancelled already covers are left out, and with nothing uncovered no
+return is drafted (\`created\` false, \`purchaseReturnOrderId\` the newest
+open linked return, if any). Each line is priced from the PO line of the
+receipt it came in on. Each association row records the quantity it
+covers, which closing the issue subtracts from its write-off. A failure
+part-way deletes the draft again.`,
+  output: z.object({
+    created: z.boolean(),
+    purchaseReturnOrderId: z.string().nullable()
+  }),
   input: z.object({
     nonConformanceId: z.string(),
     supplierId: z.string().nullish()
@@ -1320,34 +1319,35 @@ export const draftIssueSupplierReturn = defineServiceFn({
   }
 });
 
-// --- Inspections --------------------------------------------------------------
-
-/**
- * Create an inspection of specific tracked entities.
- *
- * @remarks
- * Every tracked entity must be of one item, Available or On Hold, and in no
- * other open inspection. The lot's size is the number of serials, or the
- * quantity the batches hold; its sampling comes from the inspection plan
- * (`inspectionDocumentId`), else every unit is inspected. Available entities
- * go On Hold until a sample verdict or the lot's disposition releases them
- * (Accept → Available) or rejects them (Reject → Rejected). The work center
- * and assignee say where and by whom it is done; the shop floor lists open
- * inspections by work center.
- *
- * @param trackedEntityIds - The serials or batches to inspect, all of one item.
- * @param inspectionDocumentId - The inspection plan to measure against.
- * @param workCenterId - Where the inspection is done.
- * @param assignee - The user who does it.
- *
- * @mcp
- */
 export const createManualInspection = defineServiceFn({
+  publish: true,
+  title: "Create an inspection of specific tracked entities",
+  description: `Every tracked entity must be of one item, Available or On Hold, and in no
+other open inspection. The lot's size is the number of serials, or the
+quantity the batches hold; its sampling comes from the inspection plan
+(\`inspectionDocumentId\`), else every unit is inspected. Available entities
+go On Hold until a sample verdict or the lot's disposition releases them
+(Accept → Available) or rejects them (Reject → Rejected). The work center
+and assignee say where and by whom it is done; the shop floor lists open
+inspections by work center.`,
+  output: z.object({
+    id: z.string(),
+    inspectionId: z.string()
+  }),
   input: z.object({
-    trackedEntityIds: z.array(z.string().min(1)).min(1),
-    inspectionDocumentId: z.string().nullish(),
-    workCenterId: z.string().nullish(),
-    assignee: z.string().nullish(),
+    trackedEntityIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .describe("The serials or batches to inspect, all of one item."),
+    inspectionDocumentId: z
+      .string()
+      .nullish()
+      .describe("The inspection plan to measure against."),
+    workCenterId: z
+      .string()
+      .nullish()
+      .describe("Where the inspection is done."),
+    assignee: z.string().nullish().describe("The user who does it."),
     notes: z.string().trim().max(2000).nullish()
   }),
   permission: { "quality.inspections": "Create" },
@@ -1365,17 +1365,15 @@ export const createManualInspection = defineServiceFn({
   }
 });
 
-/**
- * Delete a manual inspection that recorded nothing.
- *
- * @remarks
- * Refused once the inspection has a sample verdict, a reading, a gauge, a
- * disposition or a linked issue: cancel it instead. Its tracked entities
- * return to the status they had before the inspection.
- *
- * @mcp destructive
- */
 export const deleteManualInspection = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a manual inspection that recorded nothing",
+  description: `Refused once the inspection has a sample verdict, a reading, a gauge, a
+disposition or a linked issue: cancel it instead. Its tracked entities
+return to the status they had before the inspection.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: z.object({ inspectionId: z.string().min(1) }),
   permission: { "quality.inspections": "Full" },
 
@@ -1391,18 +1389,16 @@ export const deleteManualInspection = defineServiceFn({
   }
 });
 
-/**
- * Cancel an open manual inspection.
- *
- * @remarks
- * The inspection becomes Cancelled: it leaves the shop floor queue with no
- * verdict, and what it recorded stays as history. Its held tracked entities
- * return to the status they had before the inspection. Receipt and Job
- * Operation lots cannot be cancelled.
- *
- * @mcp
- */
 export const cancelManualInspection = defineServiceFn({
+  publish: true,
+  title: "Cancel an open manual inspection",
+  description: `The inspection becomes Cancelled: it leaves the shop floor queue with no
+verdict, and what it recorded stays as history. Its held tracked entities
+return to the status they had before the inspection. Receipt and Job
+Operation lots cannot be cancelled.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: z.object({ inspectionId: z.string().min(1) }),
   permission: { "quality.inspections": "Edit" },
 
@@ -1419,34 +1415,42 @@ export const cancelManualInspection = defineServiceFn({
   }
 });
 
-/**
- * Reject a receipt or manual inspection lot, and open an issue for it.
- *
- * @remarks
- * Every tracked entity of the lot becomes Rejected and the lot Failed (ISO
- * 9001:2015 §8.7). Only a Receipt or Manual lot: a Job Operation lot is
- * rejected from the shop floor. A non-tracked Inventory lot's value is written off through
- * `post-nonconformance` in the decision's transaction; when the write-off
- * fails the lot is not rejected. With `createNcr` false that is all
- * (`issueId` null). Otherwise an issue opens, of `nonConformanceTypeId`, else a
- * supplier or receiving issue type, else the first, at the receipt line's location, else the caller's default
- * location: its item's disposition row takes the lot quantity and Scrap, the
- * lot's entities and receipt line are linked to it, and its tasks are
- * created. The failed features, with their measured values against spec, and
- * the `reason` go in its description. A failure after the issue was inserted
- * deletes it again; the lot stays rejected. A repeated Reject on a Failed lot
- * posts nothing new and keeps the lot's NCR; it can still open a missing one.
- *
- * @param reason - Why the lot is rejected. Required when no characteristic
- * reached its rejection number and no sample failed (a suspected counterfeit,
- * the wrong part, transit damage); stored as the lot's notes.
- * @param requireOpen - Refuse a lot that is already dispositioned. Left off,
- * rejecting a rejected lot again retries its write-off.
- *
- * @mcp
- */
 export const rejectInspection = defineServiceFn({
   // Shared with the `reject-inspection` posting MES sends.
+  publish: true,
+  title: "Reject a receipt or manual inspection lot, and open an issue for it",
+  description: `Every tracked entity of the lot becomes Rejected and the lot Failed (ISO
+9001:2015 §8.7). Only a Receipt or Manual lot: a Job Operation lot is
+rejected from the shop floor. A non-tracked Inventory lot's value is written off through
+\`post-nonconformance\` in the decision's transaction; when the write-off
+fails the lot is not rejected. With \`createNcr\` false that is all
+(\`issueId\` null). Otherwise an issue opens, of \`nonConformanceTypeId\`, else a
+supplier or receiving issue type, else the first, at the receipt line's location, else the caller's default
+location: its item's disposition row takes the lot quantity and Scrap, the
+lot's entities and receipt line are linked to it, and its tasks are
+created. The failed features, with their measured values against spec, and
+the \`reason\` go in its description. A failure after the issue was inserted
+deletes it again; the lot stays rejected. A repeated Reject on a Failed lot
+posts nothing new and keeps the lot's NCR; it can still open a missing one.`,
+  output: z
+    .union([
+      z.object({
+        id: z.string(),
+        issueId: z.null(),
+        ncrOpened: z.null().optional()
+      }),
+      z.object({
+        id: z.string(),
+        issueId: z.string(),
+        ncrOpened: z.boolean()
+      }),
+      z.object({
+        id: z.string(),
+        issueId: z.string(),
+        ncrOpened: z.null().optional()
+      })
+    ])
+    .nullable(),
   input: rejectInspectionInput,
   permission: { "quality.inspections": "Edit" },
 
@@ -1527,25 +1531,35 @@ export const rejectInspection = defineServiceFn({
     return { id, issueId: opened.issueId, ncrOpened: true };
   }
 });
-/**
- * Close a receipt inspection lot as Partial: part of it passed, part failed.
- *
- * @remarks
- * Only a Receipt lot. For an untracked (Inventory) part, `acceptedQuantity`
- * is required (more than 0, less than the lot size) and so is an NCR: the rest
- * of the lot stays held, in the location's rejected storage unit when one is
- * set, until that NCR closes. For a serial part every unit that did not fail
- * is accepted, as on Accept, and the failed units move to the rejected
- * storage unit. A batch or non-inventory lot is accepted or rejected as a
- * whole. An NCR opens for the failed part when one is required or `createNcr`
- * is true, and its prerequisites are checked before the lot closes. The
- * accepted part can then be put away. A Partial lot refuses a second decision;
- * a Partial lot whose NCR failed to open gets the NCR when it is marked
- * partial again, and nothing else changes, unless its receipt was voided.
- *
- * @mcp
- */
 export const partialInspection = defineServiceFn({
+  publish: true,
+  title:
+    "Close a receipt inspection lot as Partial: part of it passed, part failed",
+  description: `Only a Receipt lot. For an untracked (Inventory) part, \`acceptedQuantity\`
+is required (more than 0, less than the lot size) and so is an NCR: the rest
+of the lot stays held, in the location's rejected storage unit when one is
+set, until that NCR closes. For a serial part every unit that did not fail
+is accepted, as on Accept, and the failed units move to the rejected
+storage unit. A batch or non-inventory lot is accepted or rejected as a
+whole. An NCR opens for the failed part when one is required or \`createNcr\`
+is true, and its prerequisites are checked before the lot closes. The
+accepted part can then be put away. A Partial lot refuses a second decision;
+a Partial lot whose NCR failed to open gets the NCR when it is marked
+partial again, and nothing else changes, unless its receipt was voided.`,
+  output: z
+    .union([
+      z.object({
+        id: z.string(),
+        issueId: z.string(),
+        ncrOpened: z.boolean()
+      }),
+      z.object({
+        id: z.string(),
+        issueId: z.string().nullable(),
+        ncrOpened: z.null().optional()
+      })
+    ])
+    .nullable(),
   input: z.object({
     id: z.string(),
     acceptedQuantity: z.number().min(0).nullish(),
@@ -1856,24 +1870,38 @@ export const setInspectionDocument = defineServiceFn({
 // --- Inspection documents ---------------------------------------------------------
 
 const emptyInspectionSave = { create: [], update: [], delete: [] };
-/**
- * Save an inspection plan's characteristics and balloons in one transaction.
- *
- * @remarks
- * `features` and `balloons` are create / update / delete sets. `balloons` may
- * be the legacy shape (balloons carrying their characteristic), which needs
- * `anchors` and is translated into features and balloon geometry; `anchors`
- * alone is translated the same way. Persisted balloon ids sent where a
- * characteristic id belongs are mapped to their characteristic. The default
- * sampling rule (`samplingDefault`) is saved first: a failure after the
- * features were created would leave the editor holding temporary ids, and
- * its retry would create them twice. `parameters`, when sent, is the plan's
- * whole parameter list in order: rows not in it are deleted. Returns the
- * saved rows and the maps from temporary to persisted ids.
- *
- * @mcp
- */
 export const saveInspectionDocument = defineServiceFn({
+  publish: true,
+  title:
+    "Save an inspection plan's characteristics and balloons in one transaction",
+  description: `\`features\` and \`balloons\` are create / update / delete sets. \`balloons\` may
+be the legacy shape (balloons carrying their characteristic), which needs
+\`anchors\` and is translated into features and balloon geometry; \`anchors\`
+alone is translated the same way. Persisted balloon ids sent where a
+characteristic id belongs are mapped to their characteristic. The default
+sampling rule (\`samplingDefault\`) is saved first: a failure after the
+features were created would leave the editor holding temporary ids, and
+its retry would create them twice. \`parameters\`, when sent, is the plan's
+whole parameter list in order: rows not in it are deleted. Returns the
+saved rows and the maps from temporary to persisted ids.`,
+  output: z.object({
+    success: z.boolean(),
+    featureIdMap: z.record(z.string(), z.string()),
+    balloonAnchorIdMap: z.record(z.string(), z.string()),
+    features: z.array(z.record(z.string(), z.unknown())),
+    anchors: z.array(z.record(z.string(), z.unknown())),
+    balloons: z.array(z.record(z.string(), z.unknown())),
+    parameters: z
+      .array(
+        z.object({
+          id: z.string(),
+          key: z.string(),
+          sortOrder: z.number(),
+          value: z.string()
+        })
+      )
+      .nullable()
+  }),
   input: z.object({
     inspectionDocumentId: z.string(),
     pdfUrl: z.string().optional(),
@@ -2032,12 +2060,12 @@ export const saveInspectionDocument = defineServiceFn({
   }
 });
 
-/**
- * Set an inspection plan's name; an empty one clears it.
- *
- * @mcp
- */
 export const setInspectionDocumentName = defineServiceFn({
+  publish: true,
+  title: "Set an inspection plan's name; an empty one clears it",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.object({ id: z.string(), name: z.string().nullish() }),
   permission: { "quality.inspectionPlans": "Edit" },
 
@@ -2068,17 +2096,19 @@ export const setInspectionDocumentName = defineServiceFn({
   }
 });
 
-/**
- * Set an inspection plan's work instructions: the rich text the inspector
- * reads on every lot of the plan.
- *
- * @param workInstruction - Markdown or a Tiptap document; `{}` or an empty
- * string clears it.
- *
- * @mcp
- */
 export const setInspectionDocumentWorkInstruction = defineServiceFn({
-  input: z.object({ id: z.string(), workInstruction: optionalTiptapDoc }),
+  publish: true,
+  title:
+    "Set an inspection plan's work instructions: the rich text the inspector reads on every lot of the plan",
+  output: z.object({
+    id: z.string()
+  }),
+  input: z.object({
+    id: z.string(),
+    workInstruction: optionalTiptapDoc.describe(
+      "Markdown or a Tiptap document; `{}` or an empty string clears it."
+    )
+  }),
   permission: { "quality.inspectionPlans": "Edit" },
 
   async run(ctx, { id, workInstruction }) {
@@ -2108,26 +2138,28 @@ export const setInspectionDocumentWorkInstruction = defineServiceFn({
   }
 });
 
-/**
- * Attach a CAD model to an inspection plan that has no drawing.
- *
- * @remarks
- * Stage the file first (`items_createModelUploadUrl`), then pass its
- * `modelId` and `path`. Records the model upload, which starts its
- * processing, and points the plan at it, so the editor and every lot show the
- * model where a PDF drawing would be. Refused when the plan already has a PDF
- * drawing or a model.
- *
- * @param modelId - The staged model's id (the file name without extension).
- * @param path - Where the model was staged in `temp-staging`.
- *
- * @mcp
- */
 export const attachInspectionDocumentModel = defineServiceFn({
+  publish: true,
+  title: "Attach a CAD model to an inspection plan that has no drawing",
+  description: `Stage the file first (\`items_createModelUploadUrl\`), then pass its
+\`modelId\` and \`path\`. Records the model upload, which starts its
+processing, and points the plan at it, so the editor and every lot show the
+model where a PDF drawing would be. Refused when the plan already has a PDF
+drawing or a model.`,
+  output: z.object({
+    id: z.string(),
+    modelUploadId: z.string()
+  }),
   input: z.object({
     id: z.string(),
-    modelId: z.string().min(1),
-    path: z.string().min(1),
+    modelId: z
+      .string()
+      .min(1)
+      .describe("The staged model's id (the file name without extension)."),
+    path: z
+      .string()
+      .min(1)
+      .describe("Where the model was staged in `temp-staging`."),
     name: z.string().min(1),
     size: z.number().nonnegative()
   }),
@@ -2187,23 +2219,19 @@ export const attachInspectionDocumentModel = defineServiceFn({
   }
 });
 
-// --- Quality documents --------------------------------------------------------
-
-/**
- * Set one field on one or more quality documents.
- *
- * @remarks
- * `name` and `content` are written as given; `tags` takes the full list.
- * `status` Active publishes a Draft or Archived document, unless an approval
- * rule applies: then each one opens an approval request (its approvers are
- * notified) and waits in Draft — an Archived one moves back to Draft — until
- * it is approved. `status` Archived or Draft withdraws a pending request
- * first; sending one back to Draft is a withdrawal only its requester or an
- * approver may make.
- *
- * @mcp
- */
 export const updateQualityDocumentField = defineServiceFn({
+  publish: true,
+  title: "Set one field on one or more quality documents",
+  description: `\`name\` and \`content\` are written as given; \`tags\` takes the full list.
+\`status\` Active publishes a Draft or Archived document, unless an approval
+rule applies: then each one opens an approval request (its approvers are
+notified) and waits in Draft — an Archived one moves back to Draft — until
+it is approved. \`status\` Archived or Draft withdraws a pending request
+first; sending one back to Draft is a withdrawal only its requester or an
+approver may make.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
     field: z.enum(["name", "content", "status", "tags"]),
@@ -2292,17 +2320,16 @@ export const updateQualityDocumentField = defineServiceFn({
     );
   }
 });
-/**
- * Approve or reject a quality document's pending approval request.
- *
- * @remarks
- * Only an approver under the document's rule may decide. Approving makes the
- * document Active; rejecting leaves it in Draft. The requester is notified
- * when someone else decided.
- *
- * @mcp
- */
 export const decideQualityDocumentApproval = defineServiceFn({
+  publish: true,
+  title: "Approve or reject a quality document's pending approval request",
+  description: `Only an approver under the document's rule may decide. Approving makes the
+document Active; rejecting leaves it in Draft. The requester is notified
+when someone else decided.`,
+  output: z.object({
+    qualityDocumentId: z.string(),
+    decision: z.enum(["Approved", "Rejected"])
+  }),
   input: approvalDecisionValidator.extend({ qualityDocumentId: z.string() }),
   permission: { "quality.qualityDocuments": "Edit" },
 
@@ -2360,16 +2387,14 @@ export const decideQualityDocumentApproval = defineServiceFn({
     return { qualityDocumentId, decision };
   }
 });
-/**
- * Load Carbon's template quality documents (the QMS procedures) into a
- * company that has none, with the company's name filled in.
- *
- * @remarks
- * Refused once the company has any quality document.
- *
- * @mcp
- */
 export const seedQualityDocuments = defineServiceFn({
+  publish: true,
+  title:
+    "Load Carbon's template quality documents (the QMS procedures) into a company that has none, with the company's name filled in",
+  description: "Refused once the company has any quality document.",
+  output: z.object({
+    count: z.number()
+  }),
   input: z.object({}),
   permission: { "quality.qualityDocuments": "Create" },
 
@@ -2450,30 +2475,24 @@ export const updateIssueWorkflowField = defineServiceFn({
 const riskInput = riskRegisterValidator
   .omit({ id: true, notes: true, severity: true, likelihood: true })
   .extend({
-    notes: optionalTiptapDoc,
+    notes: optionalTiptapDoc.describe(
+      "The notes: Markdown, or a Tiptap document."
+    ),
     // The form's ratings; the table checks the same range.
-    severity: z.number().int().min(1).max(5),
-    likelihood: z.number().int().min(1).max(5)
+    severity: z.number().int().min(1).max(5).describe("1 (lowest) to 5."),
+    likelihood: z.number().int().min(1).max(5).describe("1 (lowest) to 5.")
   });
-/**
- * Record a risk or an opportunity.
- *
- * @remarks
- * As the New Risk form does. Any employee of the company may (the register's
- * row-level security); an API key needs Create on quality.risks. It is assigned to
- * `assignee`, which must be an active employee of the company, or to the
- * caller; a named assignee is notified. The item and the record `sourceId`
- * names must be the company's. Returns the new risk's id.
- *
- * @param notes - The notes: Markdown, or a Tiptap document.
- * @param severity - 1 (lowest) to 5.
- * @param likelihood - 1 (lowest) to 5.
- * @param sourceId - The record the risk is about, of the kind `source` names (an item, job, customer, supplier, work center or quote line); none for General.
- * @param itemId - The item, when `source` is Item or Job.
- *
- * @mcp
- */
 export const createRisk = defineServiceFn({
+  publish: true,
+  title: "Record a risk or an opportunity",
+  description: `As the New Risk form does. Any employee of the company may (the register's
+row-level security); an API key needs Create on quality.risks. It is assigned to
+\`assignee\`, which must be an active employee of the company, or to the
+caller; a named assignee is notified. The item and the record \`sourceId\`
+names must be the company's. Returns the new risk's id.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: riskInput,
   // Any employee may record a risk, so the gate is company membership.
   permission: "employee",
@@ -2511,20 +2530,16 @@ export const createRisk = defineServiceFn({
   }
 });
 
-/**
- * Change a risk or an opportunity.
- *
- * @remarks
- * As the risk's edit form does. A new assignee must be an active employee of
- * the company, and is notified; an unchanged assignee is kept as it is. A
- * changed item or source record must be the company's. Notes left out keep
- * their value.
- *
- * @param notes - The notes: Markdown, or a Tiptap document.
- *
- * @mcp
- */
 export const updateRisk = defineServiceFn({
+  publish: true,
+  title: "Change a risk or an opportunity",
+  description: `As the risk's edit form does. A new assignee must be an active employee of
+the company, and is notified; an unchanged assignee is kept as it is. A
+changed item or source record must be the company's. Notes left out keep
+their value.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: riskInput.extend({ id: z.string() }),
   permission: { "quality.risks": "Edit" },
 
@@ -2634,12 +2649,10 @@ export const updateScarTaskNotes = defineServiceFn({
     return { taskId };
   }
 });
-/**
- * Activate gauge
- *
- * @mcp
- */
 export const activateGauge = defineServiceFn({
+  publish: true,
+  title: "Activate gauge",
+  output: z.array(rows.gauges.pick({ id: true }).meta({ table: "gauge" })),
   input: z.looseObject({ gaugeId: z.string() }),
   // The route gated on delete; the write runs under the update policy.
   permission: { "quality.gauges": "Full" },
@@ -2651,12 +2664,10 @@ export const activateGauge = defineServiceFn({
   }
 });
 
-/**
- * Deactivate gauge
- *
- * @mcp
- */
 export const deactivateGauge = defineServiceFn({
+  publish: true,
+  title: "Deactivate gauge",
+  output: z.array(rows.gauges.pick({ id: true }).meta({ table: "gauge" })),
   input: z.looseObject({ gaugeId: z.string() }),
   // The route gated on delete; the write runs under the update policy.
   permission: { "quality.gauges": "Full" },
@@ -2671,12 +2682,10 @@ export const deactivateGauge = defineServiceFn({
   }
 });
 
-/**
- * Delete gauge
- *
- * @mcp destructive
- */
 export const deleteGauge = defineServiceFn({
+  publish: "destructive",
+  title: "Delete gauge",
+  output: z.array(rows.gauges.pick({ id: true }).meta({ table: "gauge" })),
   input: z.looseObject({ gaugeId: z.string() }),
   permission: { "quality.gauges": "Full" },
   async run(ctx, input) {
@@ -2687,12 +2696,14 @@ export const deleteGauge = defineServiceFn({
   }
 });
 
-/**
- * Delete gauge calibration record
- *
- * @mcp destructive
- */
 export const deleteGaugeCalibrationRecord = defineServiceFn({
+  publish: "destructive",
+  title: "Delete gauge calibration record",
+  output: z.array(
+    rows.gaugeCalibrationRecord
+      .pick({ id: true })
+      .meta({ table: "gaugeCalibrationRecord" })
+  ),
   input: z.looseObject({ gaugeCalibrationRecordId: z.string() }),
   permission: { "quality.records": "Full" },
   async run(ctx, input) {
@@ -2706,12 +2717,12 @@ export const deleteGaugeCalibrationRecord = defineServiceFn({
   }
 });
 
-/**
- * Delete gauge type
- *
- * @mcp destructive
- */
 export const deleteGaugeType = defineServiceFn({
+  publish: "destructive",
+  title: "Delete gauge type",
+  output: z.array(
+    rows.gaugeType.pick({ id: true }).meta({ table: "gaugeType" })
+  ),
   input: z.looseObject({ gaugeTypeId: z.string() }),
   permission: { "quality.gaugeTypes": "Full" },
   async run(ctx, input) {
@@ -2725,12 +2736,14 @@ export const deleteGaugeType = defineServiceFn({
   }
 });
 
-/**
- * Delete issue
- *
- * @mcp destructive
- */
 export const deleteIssue = defineServiceFn({
+  publish: "destructive",
+  title: "Delete issue",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ nonConformanceId: z.string() }),
   permission: { "quality.issues": "Full" },
   async run(ctx, input) {
@@ -2738,12 +2751,14 @@ export const deleteIssue = defineServiceFn({
   }
 });
 
-/**
- * Delete issue association
- *
- * @mcp destructive
- */
 export const deleteIssueAssociation = defineServiceFn({
+  publish: "destructive",
+  title: "Delete issue association",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({
     type: z.enum(nonConformanceAssociationType),
     associationId: z.string()
@@ -2760,12 +2775,14 @@ export const deleteIssueAssociation = defineServiceFn({
   }
 });
 
-/**
- * Delete issue type
- *
- * @mcp destructive
- */
 export const deleteIssueType = defineServiceFn({
+  publish: "destructive",
+  title: "Delete issue type",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ nonConformanceTypeId: z.string() }),
   permission: { "quality.issueTypes": "Full" },
   async run(ctx, input) {
@@ -2779,12 +2796,14 @@ export const deleteIssueType = defineServiceFn({
   }
 });
 
-/**
- * Delete issue workflow
- *
- * @mcp destructive
- */
 export const deleteIssueWorkflow = defineServiceFn({
+  publish: "destructive",
+  title: "Delete issue workflow",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ nonConformanceWorkflowId: z.string() }),
   permission: { "quality.issueWorkflows": "Full" },
   async run(ctx, input) {
@@ -2798,12 +2817,14 @@ export const deleteIssueWorkflow = defineServiceFn({
   }
 });
 
-/**
- * Delete required action
- *
- * @mcp destructive
- */
 export const deleteRequiredAction = defineServiceFn({
+  publish: "destructive",
+  title: "Delete required action",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ requiredActionId: z.string() }),
   permission: { "quality.actionTypes": "Full" },
   async run(ctx, input) {
@@ -2817,12 +2838,12 @@ export const deleteRequiredAction = defineServiceFn({
   }
 });
 
-/**
- * Delete quality document
- *
- * @mcp destructive
- */
 export const deleteQualityDocument = defineServiceFn({
+  publish: "destructive",
+  title: "Delete quality document",
+  output: z.array(
+    rows.qualityDocument.pick({ id: true }).meta({ table: "qualityDocument" })
+  ),
   input: z.looseObject({ qualityDocumentId: z.string() }),
   permission: { "quality.qualityDocuments": "Full" },
   async run(ctx, input) {
@@ -2836,12 +2857,14 @@ export const deleteQualityDocument = defineServiceFn({
   }
 });
 
-/**
- * Delete risk
- *
- * @mcp destructive
- */
 export const deleteRisk = defineServiceFn({
+  publish: "destructive",
+  title: "Delete risk",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ riskId: z.string() }),
   permission: { "quality.risks": "Full" },
   async run(ctx, input) {
@@ -2852,12 +2875,99 @@ export const deleteRisk = defineServiceFn({
   }
 });
 
-/**
- * Get issue from external link
- *
- * @mcp read
- */
 export const getIssueFromExternalLink = defineServiceFn({
+  publish: "read",
+  title: "Get issue from external link",
+  output: z.object({
+    companyId: z.string(),
+    createdAt: z.string(),
+    createdBy: z.string(),
+    externalLinkId: z.string().nullable(),
+    id: z.string(),
+    nonConformanceId: z.string(),
+    supplierId: z.string(),
+    updatedAt: z.string().nullable(),
+    updatedBy: z.string().nullable(),
+    nonConformance: z.object({
+      approvalRequirements: z.array(z.literal("MRB")).nullable(),
+      assignee: z.string().nullable(),
+      closeDate: z.string().nullable(),
+      companyId: z.string().nullable(),
+      content: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      description: z.string().nullable(),
+      dueDate: z.string().nullable(),
+      id: z.string(),
+      locationId: z.string(),
+      name: z.string(),
+      nonConformanceId: z.string(),
+      nonConformanceTypeId: z.string(),
+      nonConformanceWorkflowId: z.string().nullable(),
+      openDate: z.string(),
+      priority: z.enum(["Critical", "High", "Low", "Medium"]).nullable(),
+      quantity: z.number(),
+      requiredActionIds: z.array(z.string()).nullable(),
+      source: z.enum(["External", "Internal"]),
+      status: z.enum(["Closed", "In Progress", "Registered"]),
+      tags: z.array(z.string()).nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable()
+    })
+  }),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -2871,12 +2981,93 @@ export const getIssueFromExternalLink = defineServiceFn({
   }
 });
 
-/**
- * Get gauge
- *
- * @mcp read
- */
 export const getGauge = defineServiceFn({
+  publish: "read",
+  title: "Get gauge",
+  output: rows.gauges
+    .pick({
+      calibrationIntervalInMonths: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      dateAcquired: true,
+      description: true,
+      gaugeCalibrationStatus: true,
+      gaugeCalibrationStatusWithDueDate: true,
+      gaugeId: true,
+      gaugeRole: true,
+      gaugeStatus: true,
+      gaugeTypeId: true,
+      id: true,
+      lastCalibrationDate: true,
+      lastCalibrationStatus: true,
+      locationId: true,
+      manufacturer: true,
+      modelNumber: true,
+      nextCalibrationDate: true,
+      serialNumber: true,
+      storageUnitId: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "gauge" }),
   input: z.looseObject({ gaugeId: z.string() }),
   permission: { "quality.gauges": "View" },
   async run(ctx, input) {
@@ -2887,12 +3078,69 @@ export const getGauge = defineServiceFn({
   }
 });
 
-/**
- * Get gauges
- *
- * @mcp read
- */
 export const getGauges = defineServiceFn({
+  publish: "read",
+  title: "Get gauges",
+  output: z
+    .array(
+      rows.gauges
+        .pick({
+          calibrationIntervalInMonths: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          dateAcquired: true,
+          description: true,
+          gaugeCalibrationStatus: true,
+          gaugeCalibrationStatusWithDueDate: true,
+          gaugeId: true,
+          gaugeRole: true,
+          gaugeStatus: true,
+          gaugeTypeId: true,
+          id: true,
+          lastCalibrationDate: true,
+          lastCalibrationStatus: true,
+          locationId: true,
+          manufacturer: true,
+          modelNumber: true,
+          nextCalibrationDate: true,
+          serialNumber: true,
+          storageUnitId: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "gauge" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -2915,12 +3163,17 @@ export const getGauges = defineServiceFn({
   }
 });
 
-/**
- * Get gauges list
- *
- * @mcp read
- */
 export const getGaugesList = defineServiceFn({
+  publish: "read",
+  title: "Get gauges list",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      gaugeId: z.string(),
+      description: z.string()
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "quality.gauges": "View" },
   async run(ctx) {
@@ -2931,12 +3184,200 @@ export const getGaugesList = defineServiceFn({
   }
 });
 
-/**
- * Get gauge calibration record
- *
- * @mcp read
- */
 export const getGaugeCalibrationRecord = defineServiceFn({
+  publish: "read",
+  title: "Get gauge calibration record",
+  output: rows.gaugeCalibrationRecords
+    .pick({
+      approvedBy: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      dateCalibrated: true,
+      description: true,
+      gaugeId: true,
+      gaugeReadableId: true,
+      gaugeTypeId: true,
+      humidity: true,
+      id: true,
+      inspectionStatus: true,
+      measurementStandard: true,
+      requiresAction: true,
+      requiresAdjustment: true,
+      requiresRepair: true,
+      supplierId: true,
+      temperature: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      calibrationAttempts: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      notes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "gaugeCalibrationRecord" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.records": "View" },
   async run(ctx, input) {
@@ -2950,12 +3391,120 @@ export const getGaugeCalibrationRecord = defineServiceFn({
   }
 });
 
-/**
- * Get gauge calibration records
- *
- * @mcp read
- */
 export const getGaugeCalibrationRecords = defineServiceFn({
+  publish: "read",
+  title: "Get gauge calibration records",
+  output: z
+    .array(
+      rows.gaugeCalibrationRecords
+        .pick({
+          approvedBy: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          dateCalibrated: true,
+          description: true,
+          gaugeId: true,
+          gaugeReadableId: true,
+          gaugeTypeId: true,
+          humidity: true,
+          id: true,
+          inspectionStatus: true,
+          measurementStandard: true,
+          requiresAction: true,
+          requiresAdjustment: true,
+          requiresRepair: true,
+          supplierId: true,
+          temperature: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          calibrationAttempts: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          notes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "gaugeCalibrationRecord" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -2978,12 +3527,118 @@ export const getGaugeCalibrationRecords = defineServiceFn({
   }
 });
 
-/**
- * Get gauge calibration records by gauge id
- *
- * @mcp read
- */
 export const getGaugeCalibrationRecordsByGaugeId = defineServiceFn({
+  publish: "read",
+  title: "Get gauge calibration records by gauge id",
+  output: z.array(
+    rows.gaugeCalibrationRecords
+      .pick({
+        approvedBy: true,
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        dateCalibrated: true,
+        description: true,
+        gaugeId: true,
+        gaugeReadableId: true,
+        gaugeTypeId: true,
+        humidity: true,
+        id: true,
+        inspectionStatus: true,
+        measurementStandard: true,
+        requiresAction: true,
+        requiresAdjustment: true,
+        requiresRepair: true,
+        supplierId: true,
+        temperature: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        calibrationAttempts: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        notes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "gaugeCalibrationRecord" })
+  ),
   input: z.looseObject({ gaugeId: z.string() }),
   permission: { "quality.records": "View" },
   async run(ctx, input) {
@@ -2997,12 +3652,12 @@ export const getGaugeCalibrationRecordsByGaugeId = defineServiceFn({
   }
 });
 
-/**
- * Get gauge types list
- *
- * @mcp read
- */
 export const getGaugeTypesList = defineServiceFn({
+  publish: "read",
+  title: "Get gauge types list",
+  output: z.array(
+    rows.gaugeType.pick({ id: true, name: true }).meta({ table: "gaugeType" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3013,12 +3668,10 @@ export const getGaugeTypesList = defineServiceFn({
   }
 });
 
-/**
- * Get gauge type
- *
- * @mcp read
- */
 export const getGaugeType = defineServiceFn({
+  publish: "read",
+  title: "Get gauge type",
+  output: rows.gaugeType,
   input: z.looseObject({ gaugeTypeId: z.string() }),
   permission: { "quality.gaugeTypes": "View" },
   async run(ctx, input) {
@@ -3032,12 +3685,10 @@ export const getGaugeType = defineServiceFn({
   }
 });
 
-/**
- * Get gauge types
- *
- * @mcp read
- */
 export const getGaugeTypes = defineServiceFn({
+  publish: "read",
+  title: "Get gauge types",
+  output: z.array(rows.gaugeType).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3060,12 +3711,144 @@ export const getGaugeTypes = defineServiceFn({
   }
 });
 
-/**
- * Get issue
- *
- * @mcp read
- */
 export const getIssue = defineServiceFn({
+  publish: "read",
+  title: "Get issue",
+  output: z.object({
+    approvalRequirements: z.array(z.literal("MRB")).nullable(),
+    assignee: z.string().nullable(),
+    closeDate: z.string().nullable(),
+    companyId: z.string().nullable(),
+    content: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    createdAt: z.string(),
+    createdBy: z.string(),
+    customFields: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    description: z.string().nullable(),
+    dueDate: z.string().nullable(),
+    id: z.string(),
+    locationId: z.string(),
+    name: z.string(),
+    nonConformanceId: z.string(),
+    nonConformanceTypeId: z.string(),
+    nonConformanceWorkflowId: z.string().nullable(),
+    openDate: z.string(),
+    priority: z.enum(["Critical", "High", "Low", "Medium"]).nullable(),
+    quantity: z.number(),
+    requiredActionIds: z.array(z.string()).nullable(),
+    source: z.enum(["External", "Internal"]),
+    status: z.enum(["Closed", "In Progress", "Registered"]),
+    tags: z.array(z.string()).nullable(),
+    updatedAt: z.string().nullable(),
+    updatedBy: z.string().nullable()
+  }),
   input: z.looseObject({ nonConformanceId: z.string() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -3079,12 +3862,98 @@ export const getIssue = defineServiceFn({
   }
 });
 
-/**
- * Get issues
- *
- * @mcp read
- */
 export const getIssues = defineServiceFn({
+  publish: "read",
+  title: "Get issues",
+  output: z
+    .array(
+      rows.issues
+        .pick({
+          approvalRequirements: true,
+          assignee: true,
+          closeDate: true,
+          companyId: true,
+          containmentStatus: true,
+          createdAt: true,
+          createdBy: true,
+          description: true,
+          dueDate: true,
+          id: true,
+          items: true,
+          locationId: true,
+          name: true,
+          nonConformanceId: true,
+          nonConformanceTypeId: true,
+          nonConformanceWorkflowId: true,
+          openDate: true,
+          priority: true,
+          quantity: true,
+          requiredActionIds: true,
+          source: true,
+          status: true,
+          tags: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          content: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "nonConformance" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3107,12 +3976,10 @@ export const getIssues = defineServiceFn({
   }
 });
 
-/**
- * Get issue workflow
- *
- * @mcp read
- */
 export const getIssueWorkflow = defineServiceFn({
+  publish: "read",
+  title: "Get issue workflow",
+  output: rows.nonConformanceWorkflow,
   input: z.looseObject({ nonConformanceWorkflowId: z.string() }),
   permission: { "quality.issueWorkflows": "View" },
   async run(ctx, input) {
@@ -3126,12 +3993,69 @@ export const getIssueWorkflow = defineServiceFn({
   }
 });
 
-/**
- * Get issue action tasks
- *
- * @mcp read
- */
 export const getIssueActionTasks = defineServiceFn({
+  publish: "read",
+  title: "Get issue action tasks",
+  output: z.array(
+    z.object({
+      linearIssue: z.record(z.string(), z.unknown()).nullable(),
+      jiraIssue: z.record(z.string(), z.unknown()).nullable(),
+      actionTypeId: z.string().nullable(),
+      assignee: z.string().nullable(),
+      companyId: z.string(),
+      completedDate: z.string().nullable(),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      dueDate: z.string().nullable(),
+      id: z.string(),
+      nonConformanceId: z.string(),
+      notes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      sortOrder: z.number(),
+      status: z.enum(["Completed", "In Progress", "Pending", "Skipped"]),
+      supplierId: z.string().nullable(),
+      tags: z.array(z.string()).nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable(),
+      name: z.string().nullable(),
+      nonConformanceActionProcess: z.array(
+        z.object({
+          processId: z.string(),
+          name: z.string()
+        })
+      ),
+      supplier: z
+        .object({
+          name: z.string()
+        })
+        .nullable()
+    })
+  ),
   input: z.looseObject({ id: z.string(), supplierId: z.string().optional() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -3147,12 +4071,10 @@ export const getIssueActionTasks = defineServiceFn({
   }
 });
 
-/**
- * Get issue approval tasks
- *
- * @mcp read
- */
 export const getIssueApprovalTasks = defineServiceFn({
+  publish: "read",
+  title: "Get issue approval tasks",
+  output: z.array(rows.nonConformanceApprovalTask),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -3167,12 +4089,43 @@ export const getIssueApprovalTasks = defineServiceFn({
   }
 });
 
-/**
- * Get issue items
- *
- * @mcp read
- */
 export const getIssueItems = defineServiceFn({
+  publish: "read",
+  title: "Get issue items",
+  output: z.array(
+    rows.item
+      .pick({
+        createdAt: true,
+        createdBy: true,
+        id: true,
+        updatedAt: true,
+        updatedBy: true,
+        name: true
+      })
+      .extend({
+        companyId: z.string(),
+        disposition: z
+          .enum([
+            "Conditional Acceptance",
+            "Deviation Accepted",
+            "Hold",
+            "No Action Required",
+            "Pending",
+            "Quarantine",
+            "Repair",
+            "Return to Customer",
+            "Return to Supplier",
+            "Rework",
+            "Scrap",
+            "Use As Is"
+          ])
+          .nullable(),
+        itemId: z.string(),
+        nonConformanceId: z.string(),
+        quantity: z.number()
+      })
+      .meta({ table: "item" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -3187,12 +4140,103 @@ export const getIssueItems = defineServiceFn({
   }
 });
 
-/**
- * Get issue associations
- *
- * @mcp read
- */
 export const getIssueAssociations = defineServiceFn({
+  publish: "read",
+  title: "Get issue associations",
+  output: z.object({
+    items: z.unknown(),
+    jobOperations: z.array(
+      z.object({
+        type: z.string(),
+        id: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    purchaseOrderLines: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    salesOrderLines: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    shipmentLines: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    receiptLines: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    salesReturnOrderLines: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    purchaseReturnOrderLines: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    trackedEntities: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    customers: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    suppliers: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        documentId: z.string(),
+        documentLineId: z.string(),
+        documentReadableId: z.string()
+      })
+    ),
+    inspections: z.unknown()
+  }),
   input: z.looseObject({ nonConformanceId: z.string() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -3204,12 +4248,10 @@ export const getIssueAssociations = defineServiceFn({
   }
 });
 
-/**
- * Get issue reviewers
- *
- * @mcp read
- */
 export const getIssueReviewers = defineServiceFn({
+  publish: "read",
+  title: "Get issue reviewers",
+  output: z.array(rows.nonConformanceReviewer),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -3224,12 +4266,15 @@ export const getIssueReviewers = defineServiceFn({
   }
 });
 
-/**
- * Get issue suppliers
- *
- * @mcp read
- */
 export const getIssueSuppliers = defineServiceFn({
+  publish: "read",
+  title: "Get issue suppliers",
+  output: z.array(
+    z.object({
+      supplierId: z.string(),
+      externalLinkId: z.string().nullable()
+    })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.issues": "View" },
   async run(ctx, input) {
@@ -3244,12 +4289,10 @@ export const getIssueSuppliers = defineServiceFn({
   }
 });
 
-/**
- * Get issue type
- *
- * @mcp read
- */
 export const getIssueType = defineServiceFn({
+  publish: "read",
+  title: "Get issue type",
+  output: rows.gaugeType,
   input: z.looseObject({ nonConformanceTypeId: z.string() }),
   permission: { "quality.issueTypes": "View" },
   async run(ctx, input) {
@@ -3263,12 +4306,12 @@ export const getIssueType = defineServiceFn({
   }
 });
 
-/**
- * Get issue type by name
- *
- * @mcp read
- */
 export const getIssueTypeByName = defineServiceFn({
+  publish: "read",
+  title: "Get issue type by name",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({ name: z.string(), excludeId: z.string().optional() }),
   permission: { "quality.issueTypes": "View" },
   async run(ctx, input) {
@@ -3284,12 +4327,10 @@ export const getIssueTypeByName = defineServiceFn({
   }
 });
 
-/**
- * Get issue types
- *
- * @mcp read
- */
 export const getIssueTypes = defineServiceFn({
+  publish: "read",
+  title: "Get issue types",
+  output: z.array(rows.gaugeType).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3312,12 +4353,10 @@ export const getIssueTypes = defineServiceFn({
   }
 });
 
-/**
- * Get issue workflows
- *
- * @mcp read
- */
 export const getIssueWorkflows = defineServiceFn({
+  publish: "read",
+  title: "Get issue workflows",
+  output: z.array(rows.nonConformanceWorkflow).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3340,12 +4379,10 @@ export const getIssueWorkflows = defineServiceFn({
   }
 });
 
-/**
- * Get issue workflows list
- *
- * @mcp read
- */
 export const getIssueWorkflowsList = defineServiceFn({
+  publish: "read",
+  title: "Get issue workflows list",
+  output: z.array(rows.nonConformanceWorkflow),
   input: z.record(z.string(), z.unknown()),
   permission: { "quality.issues": "View" },
   async run(ctx) {
@@ -3356,12 +4393,15 @@ export const getIssueWorkflowsList = defineServiceFn({
   }
 });
 
-/**
- * Get issue types list
- *
- * @mcp read
- */
 export const getIssueTypesList = defineServiceFn({
+  publish: "read",
+  title: "Get issue types list",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string()
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3372,12 +4412,69 @@ export const getIssueTypesList = defineServiceFn({
   }
 });
 
-/**
- * Get quality actions
- *
- * @mcp read
- */
 export const getQualityActions = defineServiceFn({
+  publish: "read",
+  title: "Get quality actions",
+  output: z
+    .array(
+      rows.qualityActions
+        .pick({
+          actionType: true,
+          actionTypeId: true,
+          assignee: true,
+          companyId: true,
+          completedDate: true,
+          createdAt: true,
+          createdBy: true,
+          dueDate: true,
+          id: true,
+          items: true,
+          nonConformanceCloseDate: true,
+          nonConformanceDueDate: true,
+          nonConformanceId: true,
+          nonConformanceName: true,
+          nonConformanceOpenDate: true,
+          nonConformanceStatus: true,
+          nonConformanceTypeName: true,
+          readableNonConformanceId: true,
+          sortOrder: true,
+          status: true,
+          tags: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          notes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "nonConformanceActionTask" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3400,12 +4497,113 @@ export const getQualityActions = defineServiceFn({
   }
 });
 
-/**
- * Get quality document
- *
- * @mcp read
- */
 export const getQualityDocument = defineServiceFn({
+  publish: "read",
+  title: "Get quality document",
+  output: rows.qualityDocument
+    .pick({
+      assignee: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      description: true,
+      id: true,
+      name: true,
+      status: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true,
+      version: true
+    })
+    .extend({
+      content: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      qualityDocumentStep: z.array(
+        z.object({
+          companyId: z.string().nullable(),
+          createdAt: z.string(),
+          createdBy: z.string(),
+          description: z.string().nullable(),
+          fileTypes: z.array(z.string()).nullable(),
+          id: z.string(),
+          listValues: z.array(z.string()).nullable(),
+          maxValue: z.number().nullable(),
+          minValue: z.number().nullable(),
+          name: z.string(),
+          qualityDocumentId: z.string(),
+          required: z.boolean().nullable(),
+          sortOrder: z.number(),
+          type: z.enum([
+            "Checkbox",
+            "File",
+            "Inspection",
+            "List",
+            "Measurement",
+            "Person",
+            "Task",
+            "Timestamp",
+            "Value"
+          ]),
+          unitOfMeasureCode: z.string().nullable(),
+          updatedAt: z.string().nullable(),
+          updatedBy: z.string().nullable()
+        })
+      )
+    })
+    .meta({ table: "qualityDocument" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.qualityDocuments": "View" },
   async run(ctx, input) {
@@ -3416,12 +4614,56 @@ export const getQualityDocument = defineServiceFn({
   }
 });
 
-/**
- * Get quality document versions
- *
- * @mcp read
- */
 export const getQualityDocumentVersions = defineServiceFn({
+  publish: "read",
+  title: "Get quality document versions",
+  output: z.array(
+    rows.qualityDocument
+      .pick({
+        assignee: true,
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        description: true,
+        id: true,
+        name: true,
+        status: true,
+        tags: true,
+        updatedAt: true,
+        updatedBy: true,
+        version: true
+      })
+      .extend({
+        content: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "qualityDocument" })
+  ),
   input: z.looseObject({ name: z.string(), version: z.number() }),
   permission: { "quality.qualityDocuments": "View" },
   async run(ctx, input) {
@@ -3436,12 +4678,53 @@ export const getQualityDocumentVersions = defineServiceFn({
   }
 });
 
-/**
- * Get quality documents
- *
- * @mcp read
- */
 export const getQualityDocuments = defineServiceFn({
+  publish: "read",
+  title: "Get quality documents",
+  output: z
+    .array(
+      rows.qualityDocuments
+        .pick({
+          assignee: true,
+          companyId: true,
+          id: true,
+          name: true,
+          status: true,
+          tags: true,
+          version: true
+        })
+        .extend({
+          versions: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "qualityDocument" })
+    )
+    .nullable(),
   input: z.looseObject({
     search: z.string().nullable().optional(),
     limit: z
@@ -3464,12 +4747,60 @@ export const getQualityDocuments = defineServiceFn({
   }
 });
 
-/**
- * Get quality files
- *
- * @mcp read
- */
 export const getQualityFiles = defineServiceFn({
+  publish: "read",
+  title: "Get quality files",
+  output: z.array(
+    z.object({
+      name: z.string(),
+      id: z.string().nullable(),
+      updated_at: z.string().nullable(),
+      created_at: z.string().nullable(),
+      last_accessed_at: z.string().nullable(),
+      metadata: z
+        .object({
+          eTag: z.string(),
+          size: z.number(),
+          mimetype: z.string(),
+          cacheControl: z.string(),
+          lastModified: z.string(),
+          contentLength: z.number(),
+          httpStatusCode: z.number()
+        })
+        .nullable(),
+      bucket_id: z.string().nullable().optional(),
+      owner: z.string().nullable().optional(),
+      buckets: z
+        .object({
+          id: z.string(),
+          type: z
+            .union([
+              z.unknown(),
+              z.literal("STANDARD"),
+              z.literal("ANALYTICS"),
+              z.null()
+            ])
+            .optional(),
+          name: z.string(),
+          owner: z.string(),
+          file_size_limit: z.number().nullable().optional(),
+          allowed_mime_types: z.array(z.string()).nullable().optional(),
+          created_at: z.string(),
+          updated_at: z.string(),
+          public: z.boolean(),
+          versioning_status: z
+            .enum(["DISABLED", "ENABLED", "SUSPENDED"])
+            .nullable()
+            .optional()
+        })
+        .nullable()
+        .optional(),
+      version: z.string().nullable().optional(),
+      archived_at: z.string().nullable().optional(),
+      is_delete_marker: z.boolean().nullable().optional(),
+      is_versioned: z.boolean().nullable().optional()
+    })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.records": "View" },
   async run(ctx, input) {
@@ -3481,12 +4812,15 @@ export const getQualityFiles = defineServiceFn({
   }
 });
 
-/**
- * Get required actions list
- *
- * @mcp read
- */
 export const getRequiredActionsList = defineServiceFn({
+  publish: "read",
+  title: "Get required actions list",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string()
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "quality.actionTypes": "View" },
   async run(ctx) {
@@ -3500,12 +4834,10 @@ export const getRequiredActionsList = defineServiceFn({
   }
 });
 
-/**
- * Get required actions
- *
- * @mcp read
- */
 export const getRequiredActions = defineServiceFn({
+  publish: "read",
+  title: "Get required actions",
+  output: z.array(rows.nonConformanceRequiredAction).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3528,12 +4860,10 @@ export const getRequiredActions = defineServiceFn({
   }
 });
 
-/**
- * Get required action
- *
- * @mcp read
- */
 export const getRequiredAction = defineServiceFn({
+  publish: "read",
+  title: "Get required action",
+  output: rows.nonConformanceRequiredAction,
   input: z.looseObject({ requiredActionId: z.string() }),
   permission: { "quality.actionTypes": "View" },
   async run(ctx, input) {
@@ -3547,12 +4877,90 @@ export const getRequiredAction = defineServiceFn({
   }
 });
 
-/**
- * Get risk
- *
- * @mcp read
- */
 export const getRisk = defineServiceFn({
+  publish: "read",
+  title: "Get risk",
+  output: z.object({
+    assignee: z.string().nullable(),
+    companyId: z.string(),
+    createdAt: z.string(),
+    createdBy: z.string().nullable(),
+    description: z.string().nullable(),
+    id: z.string(),
+    itemId: z.string().nullable(),
+    likelihood: z.number().nullable(),
+    notes: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    severity: z.number().nullable(),
+    source: z.enum([
+      "Customer",
+      "General",
+      "Item",
+      "Job",
+      "Quote Line",
+      "Supplier",
+      "Work Center"
+    ]),
+    sourceId: z.string().nullable(),
+    status: z.enum(["Accepted", "Closed", "In Review", "Mitigating", "Open"]),
+    title: z.string(),
+    type: z.enum(["Opportunity", "Risk"]),
+    updatedAt: z.string().nullable(),
+    updatedBy: z.string().nullable()
+  }),
   input: z.looseObject({ riskId: z.string() }),
   permission: { "quality.risks": "View" },
   async run(ctx, input) {
@@ -3563,12 +4971,71 @@ export const getRisk = defineServiceFn({
   }
 });
 
-/**
- * Get risks
- *
- * @mcp read
- */
 export const getRisks = defineServiceFn({
+  publish: "read",
+  title: "Get risks",
+  output: z
+    .array(
+      z.object({
+        assignee: z.string().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        description: z.string().nullable(),
+        id: z.string().nullable(),
+        itemId: z.string().nullable(),
+        likelihood: z.number().nullable(),
+        notes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        severity: z.number().nullable(),
+        source: z
+          .enum([
+            "Customer",
+            "General",
+            "Item",
+            "Job",
+            "Quote Line",
+            "Supplier",
+            "Work Center"
+          ])
+          .nullable(),
+        sourceId: z.string().nullable(),
+        status: z
+          .enum(["Accepted", "Closed", "In Review", "Mitigating", "Open"])
+          .nullable(),
+        title: z.string().nullable(),
+        type: z.enum(["Opportunity", "Risk"]).nullable(),
+        updatedAt: z.string().nullable(),
+        workCenterId: z.string().nullable(),
+        workCenterName: z.string().nullable()
+      })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3610,12 +5077,12 @@ export const getRisks = defineServiceFn({
   }
 });
 
-/**
- * Insert issue reviewer
- *
- * @mcp
- */
 export const insertIssueReviewer = defineServiceFn({
+  publish: true,
+  title: "Insert issue reviewer",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({
     title: z.string().min(1),
     nonConformanceId: z.string()
@@ -3632,12 +5099,10 @@ export const insertIssueReviewer = defineServiceFn({
   }
 });
 
-/**
- * Update issue action processes
- *
- * @mcp destructive
- */
 export const updateIssueActionProcesses = defineServiceFn({
+  publish: "destructive",
+  title: "Update issue action processes",
+  output: z.null(),
   input: z.looseObject({
     actionTaskId: z.string(),
     processIds: z.array(z.string())
@@ -3654,19 +5119,15 @@ export const updateIssueActionProcesses = defineServiceFn({
   }
 });
 
-/**
- * Insert gauge
- *
- * @remarks
- * Creates a gauge as the gauge form does. Its calibration status comes from
- * its dates, as the form decides it: Pending without a next calibration date,
- * Out-of-Calibration once that date has passed, else In-Calibration with a
- * last calibration date, else Pending. The form has no status field, so the
- * call takes none.
- *
- * @mcp
- */
 export const insertGauge = defineServiceFn({
+  publish: true,
+  title: "Insert gauge",
+  description: `Creates a gauge as the gauge form does. Its calibration status comes from
+its dates, as the form decides it: Pending without a next calibration date,
+Out-of-Calibration once that date has passed, else In-Calibration with a
+last calibration date, else Pending. The form has no status field, so the
+call takes none.`,
+  output: rows.gauge.pick({ id: true, gaugeId: true }).meta({ table: "gauge" }),
   input: z.object({
     gaugeId: z.string().optional(),
     gaugeTypeId: z.string().min(1),
@@ -3702,19 +5163,15 @@ export const insertGauge = defineServiceFn({
   }
 });
 
-/**
- * Update gauge
- *
- * @remarks
- * Saves the fields sent; a field left out keeps its value. A call that sends
- * a calibration date sets the calibration status from the gauge's dates after
- * the save, as the gauge form decides it (see quality_insertGauge), a failed
- * calibration's status included; a call that sends neither date keeps the
- * stored status. The form has no status field.
- *
- * @mcp
- */
 export const updateGauge = defineServiceFn({
+  publish: true,
+  title: "Update gauge",
+  description: `Saves the fields sent; a field left out keeps its value. A call that sends
+a calibration date sets the calibration status from the gauge's dates after
+the save, as the gauge form decides it (see quality_insertGauge), a failed
+calibration's status included; a call that sends neither date keeps the
+stored status. The form has no status field.`,
+  output: rows.gauge.pick({ id: true }).meta({ table: "gauge" }),
   input: z.object({
     id: z.string(),
     gaugeId: z.string().optional(),
@@ -3783,44 +5240,49 @@ export const updateGauge = defineServiceFn({
 
 const gaugeCalibrationRecordInput = z.object({
   gaugeId: z.string().min(1),
-  supplierId: z.string().optional(),
+  supplierId: z
+    .string()
+    .optional()
+    .describe("The calibration supplier: one of the company's suppliers."),
   dateCalibrated: z.iso.date(),
   requiresAction: z.boolean().optional(),
   requiresAdjustment: z.boolean().optional(),
   requiresRepair: z.boolean().optional(),
   temperature: z.number().min(-200).max(500).optional(),
   humidity: z.number().min(0).max(1).optional(),
-  approvedBy: z.string().optional(),
+  approvedBy: z
+    .string()
+    .optional()
+    .describe("The user id of an active employee of the company."),
   measurementStandard: z.string().optional(),
   calibrationAttempts: z.array(
     z.object({ reference: z.number(), actual: z.number() })
   ),
   notes: optionalTiptapDoc,
-  inspectionStatus: z.enum(["Pass", "Fail"]).optional(),
+  inspectionStatus: z
+    .enum(["Pass", "Fail"])
+    .optional()
+    .describe(
+      "Fail when the calibration requires action, adjustment or repair, else Pass, as the form decides it. Leave it out; a value that contradicts the flags is refused."
+    ),
   customFields: z.unknown().optional()
 });
 
-/**
- * Create a gauge calibration record
- *
- * @remarks
- * Records a calibration as the calibration form does. When it is the gauge's
- * latest, it sets the gauge's last and next calibration dates and its
- * calibration status: a Fail is Out-of-Calibration, and a Pass is
- * In-Calibration unless its next calibration date has already passed. A Pass
- * also resets the gauge's last notified status (`lastCalibrationStatus`) to
- * In-Calibration, so the nightly check notifies again when it next goes out
- * of calibration. The gauge (Quality → Gauges) moves as the system, after
- * the records permission, as the form's save does. A flag left out is false,
- * as an unticked box on the form.
- *
- * @param inspectionStatus - Fail when the calibration requires action, adjustment or repair, else Pass, as the form decides it. Leave it out; a value that contradicts the flags is refused.
- * @param supplierId - The calibration supplier: one of the company's suppliers.
- * @param approvedBy - The user id of an active employee of the company.
- *
- * @mcp
- */
 export const createGaugeCalibrationRecord = defineServiceFn({
+  publish: true,
+  title: "Create a gauge calibration record",
+  description: `Records a calibration as the calibration form does. When it is the gauge's
+latest, it sets the gauge's last and next calibration dates and its
+calibration status: a Fail is Out-of-Calibration, and a Pass is
+In-Calibration unless its next calibration date has already passed. A Pass
+also resets the gauge's last notified status (\`lastCalibrationStatus\`) to
+In-Calibration, so the nightly check notifies again when it next goes out
+of calibration. The gauge (Quality → Gauges) moves as the system, after
+the records permission, as the form's save does. A flag left out is false,
+as an unticked box on the form.`,
+  output: rows.gaugeCalibrationRecord
+    .pick({ id: true })
+    .meta({ table: "gaugeCalibrationRecord" }),
   input: gaugeCalibrationRecordInput.extend({
     id: z
       .string()
@@ -3839,26 +5301,22 @@ export const createGaugeCalibrationRecord = defineServiceFn({
   }
 });
 
-/**
- * Update a gauge calibration record
- *
- * @remarks
- * Saves a calibration as the calibration form does, with the gauge updates of
- * quality_createGaugeCalibrationRecord. Send every field the record keeps, as
- * the form does: supplierId, approvedBy, temperature, humidity and
- * measurementStandard left out are cleared. A requires flag, notes and custom
- * fields left out keep their stored values, and the result is decided from
- * the flags the record holds when it is saved. When the save moves the
- * calibration a gauge shows to another gauge or an earlier date, that gauge
- * then shows its latest remaining calibration, or none.
- *
- * @param inspectionStatus - Fail when the calibration requires action, adjustment or repair, else Pass, as the form decides it. Leave it out; a value that contradicts the flags is refused.
- * @param supplierId - The calibration supplier: one of the company's suppliers. Checked when it changes; left out, it is cleared.
- * @param approvedBy - The user id of an active employee of the company. Checked when it changes, so a record whose approver has left still saves; left out, it is cleared.
- *
- * @mcp
- */
 export const updateGaugeCalibrationRecord = defineServiceFn({
+  publish: true,
+  title: "Update a gauge calibration record",
+  description: `Saves a calibration as the calibration form does, with the gauge updates of
+quality_createGaugeCalibrationRecord. Send every field the record keeps, as
+the form does: supplierId, approvedBy, temperature, humidity and
+measurementStandard left out are cleared. supplierId and approvedBy are
+checked only when they change, so a record whose approver has left still
+saves. A requires flag, notes and custom
+fields left out keep their stored values, and the result is decided from
+the flags the record holds when it is saved. When the save moves the
+calibration a gauge shows to another gauge or an earlier date, that gauge
+then shows its latest remaining calibration, or none.`,
+  output: rows.gaugeCalibrationRecord
+    .pick({ id: true })
+    .meta({ table: "gaugeCalibrationRecord" }),
   input: gaugeCalibrationRecordInput.extend({
     id: z.string().min(1).describe("The calibration record to change.")
   }),
@@ -3868,15 +5326,13 @@ export const updateGaugeCalibrationRecord = defineServiceFn({
   }
 });
 
-/**
- * Create a gauge type
- *
- * @remarks
- * Upsert gauge type
- *
- * @mcp
- */
 export const createGaugeType = defineServiceFn({
+  publish: true,
+  title: "Create a gauge type",
+  description: "Upsert gauge type",
+  output: z.array(
+    rows.gaugeType.pick({ id: true }).meta({ table: "gaugeType" })
+  ),
   input: z.looseObject({
     name: z.string().min(1),
     customFields: z.unknown().optional(),
@@ -3897,15 +5353,13 @@ export const createGaugeType = defineServiceFn({
   }
 });
 
-/**
- * Update a gauge type
- *
- * @remarks
- * Upsert gauge type
- *
- * @mcp
- */
 export const updateGaugeType = defineServiceFn({
+  publish: true,
+  title: "Update a gauge type",
+  description: "Upsert gauge type",
+  output: z.array(
+    rows.gaugeType.pick({ id: true }).meta({ table: "gaugeType" })
+  ),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -3928,12 +5382,13 @@ export const updateGaugeType = defineServiceFn({
   }
 });
 
-/**
- * Insert issue
- *
- * @mcp
- */
 export const insertIssue = defineServiceFn({
+  publish: true,
+  title: "Insert issue",
+  output: z.object({
+    id: z.string(),
+    nonConformanceId: z.string()
+  }),
   input: z.looseObject({
     nonConformanceId: z.string().optional(),
     name: z.string().describe(issueNameNote),
@@ -3968,12 +5423,12 @@ export const insertIssue = defineServiceFn({
   }
 });
 
-/**
- * Update issue
- *
- * @mcp
- */
 export const updateIssue = defineServiceFn({
+  publish: true,
+  title: "Update issue",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({
     id: z.string(),
     nonConformanceId: z.string().optional(),
@@ -4019,27 +5474,28 @@ export const updateIssue = defineServiceFn({
 
 const issueWorkflowInput = z.object({
   name: z.string().min(1),
-  content: requiredTiptapDoc,
+  content: requiredTiptapDoc.describe(
+    "The issue template: Markdown, or a Tiptap document (as an object or as JSON text)."
+  ),
   priority: z.enum(["Low", "Medium", "High", "Critical"]),
   source: z.enum(["Internal", "External"]),
-  requiredActionIds: issueWorkflowRequiredActionIdsInput.optional(),
+  requiredActionIds: issueWorkflowRequiredActionIdsInput
+    .optional()
+    .describe(
+      "The required actions, in order (see quality_getRequiredActionsList). A string is read as a JSON list, `{a,b}` or comma-separated ids."
+    ),
   approvalRequirements: z.array(z.literal("MRB")).optional()
 });
 
-/**
- * Create a issue workflow
- *
- * @remarks
- * Saves a new workflow: its name, template, priority, source, required actions
- * and approvals. A required action that is not the company's is refused.
- * Returns the new workflow's id.
- *
- * @param content - The issue template: Markdown, or a Tiptap document (as an object or as JSON text).
- * @param requiredActionIds - The required actions, in order (see quality_getRequiredActionsList). A string is read as a JSON list, `{a,b}` or comma-separated ids.
- *
- * @mcp
- */
 export const createIssueWorkflow = defineServiceFn({
+  publish: true,
+  title: "Create a issue workflow",
+  description: `Saves a new workflow: its name, template, priority, source, required actions
+and approvals. A required action that is not the company's is refused.
+Returns the new workflow's id.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: issueWorkflowInput,
   permission: { "quality.issueWorkflows": "Create" },
   async run(ctx, input) {
@@ -4060,23 +5516,19 @@ export const createIssueWorkflow = defineServiceFn({
   }
 });
 
-/**
- * Update a issue workflow
- *
- * @remarks
- * Saves the workflow's name, template, priority, source, required actions and
- * approvals. An `id` that matches no workflow of the company, or a required
- * action that is not the company's, is refused. Returns the workflow's id, as
- * quality_createIssueWorkflow does.
- *
- * @param id - The workflow to update.
- * @param content - The issue template: Markdown, or a Tiptap document (as an object or as JSON text).
- * @param requiredActionIds - The required actions, in order (see quality_getRequiredActionsList). A string is read as a JSON list, `{a,b}` or comma-separated ids.
- *
- * @mcp
- */
 export const updateIssueWorkflow = defineServiceFn({
-  input: issueWorkflowInput.extend({ id: z.string() }),
+  publish: true,
+  title: "Update a issue workflow",
+  description: `Saves the workflow's name, template, priority, source, required actions and
+approvals. An \`id\` that matches no workflow of the company, or a required
+action that is not the company's, is refused. Returns the workflow's id, as
+quality_createIssueWorkflow does.`,
+  output: z.object({
+    id: z.string()
+  }),
+  input: issueWorkflowInput.extend({
+    id: z.string().describe("The workflow to update.")
+  }),
   // The route gated on create; the write runs under the update policy.
   permission: { "quality.issueWorkflows": "Edit" },
   async run(ctx, input) {
@@ -4100,15 +5552,15 @@ export const updateIssueWorkflow = defineServiceFn({
   }
 });
 
-/**
- * Create a issue type
- *
- * @remarks
- * Upsert issue type
- *
- * @mcp
- */
 export const createIssueType = defineServiceFn({
+  publish: true,
+  title: "Create a issue type",
+  description: "Upsert issue type",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({
     name: z.string().min(1),
     customFields: z.unknown().optional(),
@@ -4129,15 +5581,15 @@ export const createIssueType = defineServiceFn({
   }
 });
 
-/**
- * Update a issue type
- *
- * @remarks
- * Upsert issue type
- *
- * @mcp
- */
 export const updateIssueType = defineServiceFn({
+  publish: true,
+  title: "Update a issue type",
+  description: "Upsert issue type",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -4160,15 +5612,15 @@ export const updateIssueType = defineServiceFn({
   }
 });
 
-/**
- * Create a required action
- *
- * @remarks
- * Upsert required action
- *
- * @mcp
- */
 export const createRequiredAction = defineServiceFn({
+  publish: true,
+  title: "Create a required action",
+  description: "Upsert required action",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({
     name: z.string().min(1),
     active: z.boolean().optional(),
@@ -4189,15 +5641,15 @@ export const createRequiredAction = defineServiceFn({
   }
 });
 
-/**
- * Update a required action
- *
- * @remarks
- * Upsert required action
- *
- * @mcp
- */
 export const updateRequiredAction = defineServiceFn({
+  publish: true,
+  title: "Update a required action",
+  description: "Upsert required action",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -4220,15 +5672,13 @@ export const updateRequiredAction = defineServiceFn({
   }
 });
 
-/**
- * Create a quality document
- *
- * @remarks
- * Upsert quality document
- *
- * @mcp
- */
 export const createQualityDocument = defineServiceFn({
+  publish: true,
+  title: "Create a quality document",
+  description: "Upsert quality document",
+  output: rows.qualityDocument
+    .pick({ id: true })
+    .meta({ table: "qualityDocument" }),
   input: z.looseObject({
     name: z.string().min(1),
     version: z.number().min(0),
@@ -4258,15 +5708,13 @@ export const createQualityDocument = defineServiceFn({
   }
 });
 
-/**
- * Update a quality document
- *
- * @remarks
- * Upsert quality document
- *
- * @mcp
- */
 export const updateQualityDocument = defineServiceFn({
+  publish: true,
+  title: "Update a quality document",
+  description: "Upsert quality document",
+  output: rows.qualityDocument
+    .pick({ id: true })
+    .meta({ table: "qualityDocument" }),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -4295,12 +5743,82 @@ export const updateQualityDocument = defineServiceFn({
   }
 });
 
-/**
- * Get inspections
- *
- * @mcp read
- */
 export const getInspections = defineServiceFn({
+  publish: "read",
+  title: "Get inspections",
+  output: z.array(
+    z
+      .object({
+        acceptanceNumber: z.number(),
+        acceptedQuantity: z.number().nullable(),
+        acceptedUnitIds: z.array(z.string()).nullable(),
+        aql: z.number().nullable(),
+        assignee: z.string().nullable(),
+        codeLetter: z.string().nullable(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        dispositionedAt: z.string().nullable(),
+        dispositionedBy: z.string().nullable(),
+        id: z.string(),
+        inspectionDocumentId: z.string().nullable(),
+        inspectionId: z.string(),
+        inspectionLevel: z
+          .enum(["I", "II", "III", "S1", "S2", "S3", "S4"])
+          .nullable(),
+        itemId: z.string(),
+        itemReadableId: z.string().nullable(),
+        lotSize: z.number(),
+        notes: z.string().nullable(),
+        rejectionNumber: z.number(),
+        sampleSize: z.number(),
+        samplingPlanType: z.enum(["AQL", "All", "First", "Percentage"]),
+        samplingStandard: z.enum(["ANSI_Z1_4", "ISO_2859_1"]),
+        severity: z.enum(["Normal", "Reduced", "Tightened"]).nullable(),
+        sourceDocument: z.enum(["Job Operation", "Manual", "Receipt"]),
+        sourceDocumentId: z.string(),
+        sourceDocumentLineId: z.string().nullable(),
+        sourceDocumentReadableId: z.string().nullable(),
+        status: z.enum([
+          "Cancelled",
+          "Failed",
+          "In Progress",
+          "Partial",
+          "Passed",
+          "Pending"
+        ]),
+        storageUnitId: z.string().nullable(),
+        supplierId: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        workCenterId: z.string().nullable(),
+        inspectionMeasurement: z.array(
+          z.object({
+            count: z.number()
+          })
+        ),
+        inspectionSample: z.array(
+          z.object({
+            status: z.enum(["Failed", "Passed", "Pending"])
+          })
+        ),
+        item: z.object({
+          name: z.string(),
+          readableId: z.string()
+        }),
+        supplier: z
+          .object({
+            name: z.string()
+          })
+          .nullable(),
+        workCenter: z
+          .object({
+            name: z.string()
+          })
+          .nullable()
+      })
+      .meta({ table: "inspection" })
+  ),
   input: z.looseObject({
     limit: z
       .number()
@@ -4325,12 +5843,9 @@ export const getInspections = defineServiceFn({
   }
 });
 
-/**
- * Get inspection
- *
- * @mcp read
- */
 export const getInspection = defineServiceFn({
+  publish: "read",
+  title: "Get inspection",
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.inspections": "View" },
   async run(ctx, input) {
@@ -4381,12 +5896,21 @@ export const prepareInspection = defineServiceFn({
   }
 });
 
-/**
- * Get receipt inspections
- *
- * @mcp read
- */
 export const getReceiptInspections = defineServiceFn({
+  publish: "read",
+  title: "Get receipt inspections",
+  output: z.array(
+    rows.inspection
+      .pick({
+        id: true,
+        inspectionId: true,
+        itemId: true,
+        itemReadableId: true,
+        sourceDocumentLineId: true,
+        status: true
+      })
+      .meta({ table: "inspection" })
+  ),
   input: z.looseObject({ receiptId: z.string() }),
   permission: { "quality.inspections": "View" },
   async run(ctx, input) {
@@ -4401,12 +5925,10 @@ export const getReceiptInspections = defineServiceFn({
   }
 });
 
-/**
- * Get inspection tracked entities
- *
- * @mcp read
- */
 export const getInspectionTrackedEntities = defineServiceFn({
+  publish: "read",
+  title: "Get inspection tracked entities",
+  output: z.array(rows.trackedEntity),
   input: z.looseObject({ receiptLineId: z.string() }),
   permission: { "quality.inspections": "View" },
   async run(ctx, input) {
@@ -4421,12 +5943,43 @@ export const getInspectionTrackedEntities = defineServiceFn({
   }
 });
 
-/**
- * Get inspection sampling plans
- *
- * @mcp read
- */
 export const getInspectionSamplingPlans = defineServiceFn({
+  publish: "read",
+  title: "Get inspection sampling plans",
+  output: z.array(
+    rows.inspectionSamplingPlan
+      .extend({
+        inspectionFeature: z.object({
+          id: z.string(),
+          label: z.string(),
+          description: z.string().nullable(),
+          pageNumber: z.number(),
+          type: z.enum([
+            "Checkbox",
+            "File",
+            "Inspection",
+            "List",
+            "Measurement",
+            "Person",
+            "Task",
+            "Timestamp",
+            "Value"
+          ]),
+          nominalValue: z.string().nullable(),
+          tolerancePlus: z.string().nullable(),
+          toleranceMinus: z.string().nullable(),
+          unit: z.string().nullable(),
+          gaugeTypeId: z.string().nullable(),
+          pmiItemId: z.string().nullable(),
+          gaugeType: z
+            .object({
+              name: z.string()
+            })
+            .nullable()
+        })
+      })
+      .meta({ table: "inspectionSamplingPlan" })
+  ),
   input: z.looseObject({ inspectionId: z.string() }),
   permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
@@ -4441,12 +5994,22 @@ export const getInspectionSamplingPlans = defineServiceFn({
   }
 });
 
-/**
- * Get inspection gauges
- *
- * @mcp read
- */
 export const getInspectionGauges = defineServiceFn({
+  publish: "read",
+  title: "Get inspection gauges",
+  output: z.array(
+    rows.gauges
+      .pick({
+        id: true,
+        gaugeId: true,
+        description: true,
+        gaugeTypeId: true,
+        gaugeStatus: true,
+        gaugeCalibrationStatusWithDueDate: true,
+        nextCalibrationDate: true
+      })
+      .meta({ table: "gauge" })
+  ),
   input: z.looseObject({ inspectionId: z.string() }),
   permission: { "quality.inspections": "View" },
   async run(ctx, input) {
@@ -4461,12 +6024,10 @@ export const getInspectionGauges = defineServiceFn({
   }
 });
 
-/**
- * Get inspection measurements
- *
- * @mcp read
- */
 export const getInspectionMeasurements = defineServiceFn({
+  publish: "read",
+  title: "Get inspection measurements",
+  output: z.array(rows.inspectionMeasurement),
   input: z.looseObject({ inspectionId: z.string() }),
   permission: { "quality.inspections": "View" },
   async run(ctx, input) {
@@ -4481,12 +6042,10 @@ export const getInspectionMeasurements = defineServiceFn({
   }
 });
 
-/**
- * Get item inspection document assignments
- *
- * @mcp read
- */
 export const getItemInspectionDocumentAssignments = defineServiceFn({
+  publish: "read",
+  title: "Get item inspection document assignments",
+  output: z.array(rows.itemInspectionDocumentAssignment),
   input: z.looseObject({ itemId: z.string() }),
   permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
@@ -4501,12 +6060,10 @@ export const getItemInspectionDocumentAssignments = defineServiceFn({
   }
 });
 
-/**
- * Upsert item inspection document assignment
- *
- * @mcp destructive
- */
 export const upsertItemInspectionDocumentAssignment = defineServiceFn({
+  publish: "destructive",
+  title: "Upsert item inspection document assignment",
+  output: z.null(),
   input: z.looseObject({
     itemId: z.string().min(1),
     usage: z.literal("Receipt"),
@@ -4524,12 +6081,74 @@ export const upsertItemInspectionDocumentAssignment = defineServiceFn({
   }
 });
 
-/**
- * Get inspection documents
- *
- * @mcp read
- */
 export const getInspectionDocuments = defineServiceFn({
+  publish: "read",
+  title: "Get inspection documents",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      companyId: z.string(),
+      partId: z.string().nullable(),
+      version: z.number(),
+      status: z.enum(["Active", "Archived", "Draft"]),
+      rootInspectionDocumentId: z.string().nullable(),
+      createdBy: z.string(),
+      updatedBy: z.string().nullable(),
+      createdAt: z.string(),
+      updatedAt: z.string().nullable(),
+      content: z.object({
+        name: z.string().nullable(),
+        pdfUrl: z.string().nullable(),
+        annotations: z.array(z.unknown()),
+        features: z.array(z.unknown())
+      }),
+      model: z
+        .object({
+          modelUploadId: z.string(),
+          modelPath: z.string().nullable()
+        })
+        .nullable(),
+      sampling: z.object({
+        samplingPlanType: z.string().nullable(),
+        samplingSampleSize: z.number().nullable(),
+        samplingPercentage: z.number().nullable(),
+        samplingAql: z.number().nullable(),
+        samplingInspectionLevel: z.string().nullable(),
+        samplingSeverity: z.string().nullable()
+      }),
+      workInstruction: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(z.unknown()),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      name: z.string().nullable()
+    })
+  ),
   input: z.looseObject({
     search: z.string().nullable().optional(),
     limit: z
@@ -4552,12 +6171,18 @@ export const getInspectionDocuments = defineServiceFn({
   }
 });
 
-/**
- * Get inspection documents for item
- *
- * @mcp read
- */
 export const getInspectionDocumentsForItem = defineServiceFn({
+  publish: "read",
+  title: "Get inspection documents for item",
+  output: z.array(
+    z.object({
+      fileName: z.string().nullable(),
+      id: z.string(),
+      name: z.string().nullable(),
+      status: z.enum(["Active", "Archived", "Draft"]),
+      version: z.number()
+    })
+  ),
   input: z.looseObject({ itemId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -4572,12 +6197,105 @@ export const getInspectionDocumentsForItem = defineServiceFn({
   }
 });
 
-/**
- * Get inspection document
- *
- * @mcp read
- */
 export const getInspectionDocument = defineServiceFn({
+  publish: "read",
+  title: "Get inspection document",
+  output: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      companyId: z.string(),
+      partId: z.string().nullable(),
+      version: z.number(),
+      status: z.enum(["Active", "Archived", "Draft"]),
+      rootInspectionDocumentId: z.string().nullable(),
+      createdBy: z.string(),
+      updatedBy: z.string().nullable(),
+      createdAt: z.string(),
+      updatedAt: z.string().nullable(),
+      content: z.object({
+        name: z.string().nullable(),
+        pdfUrl: z.string().nullable(),
+        annotations: z.array(z.unknown()),
+        features: z.array(z.unknown())
+      }),
+      model: z
+        .object({
+          modelUploadId: z.string(),
+          modelPath: z.string().nullable()
+        })
+        .nullable(),
+      sampling: z.object({
+        samplingPlanType: z.string().nullable(),
+        samplingSampleSize: z.number().nullable(),
+        samplingPercentage: z.number().nullable(),
+        samplingAql: z.number().nullable(),
+        samplingInspectionLevel: z.string().nullable(),
+        samplingSeverity: z.string().nullable()
+      }),
+      workInstruction: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable()
+    })
+    .meta({ table: "inspectionDocument" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
@@ -4592,12 +6310,12 @@ export const getInspectionDocument = defineServiceFn({
   }
 });
 
-/**
- * Upsert inspection document
- *
- * @mcp
- */
 export const upsertInspectionDocument = defineServiceFn({
+  publish: true,
+  title: "Upsert inspection document",
+  output: rows.inspectionDocument
+    .pick({ id: true })
+    .meta({ table: "inspectionDocument" }),
   input: z.looseObject({
     name: z.string().optional(),
     partId: z.string().min(1),
@@ -4623,19 +6341,19 @@ export const upsertInspectionDocument = defineServiceFn({
   }
 });
 
-/**
- * Delete one version of an inspection plan.
- *
- * @remarks
- * Refused when a lot was inspected against the version: publishing a new
- * version archives it instead.
- * Deleting the first version makes its lowest remaining version the plan's
- * first, so the other versions stay one plan. The drawing file is removed
- * only when no other version holds it.
- *
- * @mcp destructive
- */
 export const deleteInspectionDocument = defineServiceFn({
+  publish: "destructive",
+  title: "Delete one version of an inspection plan",
+  description: `Refused when a lot was inspected against the version: publishing a new
+version archives it instead.
+Deleting the first version makes its lowest remaining version the plan's
+first, so the other versions stay one plan. The drawing file is removed
+only when no other version holds it.`,
+  output: z
+    .object({
+      id: z.string()
+    })
+    .meta({ table: "inspectionDocument" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "quality.inspectionPlans": "Full" },
   async run(ctx, input) {
@@ -4669,15 +6387,20 @@ export const deleteInspectionDocument = defineServiceFn({
   }
 });
 
-/**
- * Get the versions of an inspection plan
- *
- * @remarks
- * Every version of the plan the id belongs to, newest first, with its status.
- *
- * @mcp read
- */
 export const getInspectionDocumentVersions = defineServiceFn({
+  publish: "read",
+  title: "Get the versions of an inspection plan",
+  description:
+    "Every version of the plan the id belongs to, newest first, with its status.",
+  output: z.array(
+    z.object({
+      fileName: z.string().nullable(),
+      id: z.string(),
+      name: z.string().nullable(),
+      status: z.enum(["Active", "Archived", "Draft"]),
+      version: z.number()
+    })
+  ),
   input: z.object({ id: z.string() }),
   permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
@@ -4708,18 +6431,17 @@ export const getInspectionDocumentVersions = defineServiceFn({
   }
 });
 
-/**
- * Create a new version of an inspection plan
- *
- * @remarks
- * Copies the version `copyFromId` (its characteristics, balloons, parameters,
- * sampling default, drawing and model) into a new Draft numbered one past the
- * plan's highest version. Only a Draft can be edited, so a change to an Active
- * plan starts here; publish the Draft to use it.
- *
- * @mcp
- */
 export const createInspectionDocumentVersion = defineServiceFn({
+  publish: true,
+  title: "Create a new version of an inspection plan",
+  description: `Copies the version \`copyFromId\` (its characteristics, balloons, parameters,
+sampling default, drawing and model) into a new Draft numbered one past the
+plan's highest version. Only a Draft can be edited, so a change to an Active
+plan starts here; publish the Draft to use it.`,
+  output: z.object({
+    id: z.string(),
+    version: z.number()
+  }),
   input: z.object({ copyFromId: z.string() }),
   permission: { "quality.inspectionPlans": "Create" },
   async run(ctx, input) {
@@ -4742,18 +6464,19 @@ export const createInspectionDocumentVersion = defineServiceFn({
   }
 });
 
-/**
- * Publish a version of an inspection plan
- *
- * @remarks
- * Makes the version Active and archives the version that was Active. Item
- * receipt assignments and method operations that name another version of the
- * plan move to this one, so the next receipt and new jobs inspect against it.
- * Job operations already made and existing inspections keep their version.
- *
- * @mcp
- */
 export const activateInspectionDocumentVersion = defineServiceFn({
+  publish: true,
+  title: "Publish a version of an inspection plan",
+  description: `Makes the version Active and archives the version that was Active. Item
+receipt assignments and method operations that name another version of the
+plan move to this one, so the next receipt and new jobs inspect against it.
+Job operations already made and existing inspections keep their version.`,
+  output: z.object({
+    id: z.string(),
+    archivedIds: z.array(z.string()),
+    assignments: z.number(),
+    methodOperations: z.number()
+  }),
   input: z.object({ id: z.string() }),
   permission: { "quality.inspectionPlans": "Edit" },
   async run(ctx, input) {
@@ -4775,12 +6498,41 @@ export const activateInspectionDocumentVersion = defineServiceFn({
   }
 });
 
-/**
- * Get inspection features
- *
- * @mcp read
- */
 export const getInspectionFeatures = defineServiceFn({
+  publish: "read",
+  title: "Get inspection features",
+  output: z.array(
+    rows.inspectionFeature
+      .pick({
+        id: true,
+        inspectionDocumentId: true,
+        companyId: true,
+        pageNumber: true,
+        label: true,
+        description: true,
+        nominalValue: true,
+        tolerancePlus: true,
+        toleranceMinus: true,
+        unit: true,
+        samplingSampleSize: true,
+        samplingPercentage: true,
+        samplingAql: true,
+        gaugeTypeId: true,
+        pmiItemId: true,
+        createdBy: true,
+        updatedBy: true,
+        createdAt: true,
+        updatedAt: true
+      })
+      .extend({
+        type: z.string(),
+        samplingPlanType: z.string().nullable(),
+        samplingInspectionLevel: z.string().nullable(),
+        samplingSeverity: z.string().nullable(),
+        balloonId: z.string().nullable()
+      })
+      .meta({ table: "inspectionFeature" })
+  ),
   input: z.looseObject({ inspectionDocumentId: z.string() }),
   permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
@@ -4794,12 +6546,16 @@ export const getInspectionFeatures = defineServiceFn({
   }
 });
 
-/**
- * Get balloons
- *
- * @mcp read
- */
 export const getBalloons = defineServiceFn({
+  publish: "read",
+  title: "Get balloons",
+  output: z.array(
+    rows.balloon
+      .extend({
+        balloonAnchorId: z.string()
+      })
+      .meta({ table: "balloon" })
+  ),
   input: z.looseObject({ inspectionDocumentId: z.string() }),
   permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
@@ -4813,12 +6569,30 @@ export const getBalloons = defineServiceFn({
   }
 });
 
-/**
- * Get inspection plan
- *
- * @mcp read
- */
 export const getInspectionPlan = defineServiceFn({
+  publish: "read",
+  title: "Get inspection plan",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      featureId: z.string(),
+      balloonId: z.string().nullable(),
+      inspectionDocumentId: z.string(),
+      pageNumber: z.number(),
+      label: z.string(),
+      description: z.string().nullable(),
+      nominalValue: z.string().nullable(),
+      tolerancePlus: z.string().nullable(),
+      toleranceMinus: z.string().nullable(),
+      unit: z.string().nullable(),
+      regionX: z.number().nullable(),
+      regionY: z.number().nullable(),
+      regionWidth: z.number().nullable(),
+      regionHeight: z.number().nullable(),
+      xCoordinate: z.number().nullable(),
+      yCoordinate: z.number().nullable()
+    })
+  ),
   input: z.looseObject({ inspectionDocumentId: z.string() }),
   permission: { "quality.inspections": "View" },
   async run(ctx, input) {
@@ -4832,24 +6606,18 @@ export const getInspectionPlan = defineServiceFn({
   }
 });
 
-/**
- * Update inspection document sampling
- *
- * @remarks
- * Sets a Draft plan's default sampling rule, as the editor's Default Sampling
- * form saves it: only the values the plan type uses are kept, the others are
- * cleared. A null plan type clears the rule (every characteristic without its
- * own rule is inspected in full).
- *
- * @param samplingSampleSize - First only: how many parts to inspect; left out, 1.
- * @param samplingPercentage - Percentage only: the share of the lot to inspect; left out, 100.
- * @param samplingAql - AQL only; left out, 1.0.
- * @param samplingInspectionLevel - AQL only; left out, II.
- * @param samplingSeverity - AQL only; left out, Normal.
- *
- * @mcp
- */
 export const updateInspectionDocumentSampling = defineServiceFn({
+  publish: true,
+  title: "Update inspection document sampling",
+  description: `Sets a Draft plan's default sampling rule, as the editor's Default Sampling
+form saves it: only the values the plan type uses are kept, the others are
+cleared. A null plan type clears the rule (every characteristic without its
+own rule is inspected in full).`,
+  output: z.array(
+    rows.inspectionDocument
+      .pick({ id: true })
+      .meta({ table: "inspectionDocument" })
+  ),
   input: z.looseObject({
     ...inspectionDocumentSamplingValidator.shape,
     inspectionDocumentId: z.string()
@@ -4871,12 +6639,9 @@ export const updateInspectionDocumentSampling = defineServiceFn({
   }
 });
 
-/**
- * Save inspection document atomic
- *
- * @mcp
- */
 export const saveInspectionDocumentAtomic = defineServiceFn({
+  publish: true,
+  title: "Save inspection document atomic",
   input: z.looseObject({
     inspectionDocumentId: z.string(),
     pdfUrl: z.string().nullable().optional(),

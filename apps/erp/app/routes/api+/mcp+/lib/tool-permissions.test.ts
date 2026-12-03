@@ -4,7 +4,7 @@
 
 import { moduleOf, PAGES, readPages } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
-import metadata from "~/routes/api+/mcp+/lib/tool-metadata.json";
+import { OPERATIONS } from "../../v1+/lib/operations.server";
 
 // Pins the permission every published operation gates on, against the REAL
 // generated manifest. They are read off each service function's own gate,
@@ -37,7 +37,8 @@ const byItemType = (level: string) => ({
   by: ["item.type"]
 });
 
-const allTools = metadata.tools as Tool[];
+// The runtime catalog, built from the registry: no generated file needed.
+const allTools = OPERATIONS as Tool[];
 
 // A gate that needs pages of several modules: each page at its level, in
 // registry order, and the actions of its highest level.

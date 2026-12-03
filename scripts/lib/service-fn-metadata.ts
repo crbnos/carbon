@@ -5,19 +5,25 @@
 /**
  * Manifest entries for the service functions (`defineServiceFn`) that the ERP
  * router publishes. The router (`apps/erp/app/modules/router.server.ts`) is the
- * source: a leaf is published when its TSDoc carries `@mcp`. The summary line
- * is the title, `@remarks` the description, `@mcp destructive` the
- * classification override. Input and response schemas come from the leaf's
+ * source: a leaf is published when its definition sets `publish`, with its
+ * `title` and `description` beside it, the values the runtime catalog
+ * (`packages/api/src/catalog.server.ts`) reads. Input and response schemas come from the leaf's
  * TYPE, through the same reflection the legacy tools use.
  */
 
 import type {
-  Classification,
   ManifestEntry,
   PermissionAction,
   ToolPermission
 } from "../../packages/api/src/manifest-types";
+import {
+  classify,
+  GENERIC_FILTERS_SCHEMA,
+  GENERIC_SORTS_SCHEMA,
+  operationDescription
+} from "../../packages/api/src/catalog.server";
 import { readGate } from "../../packages/api/src/permissions";
+import type { Publish } from "../../packages/api/src/service-fn.server";
 import {
   ACTIONS,
   type AnyGate,
@@ -32,14 +38,12 @@ import {
 import {
   type CallExpression,
   formatSyntaxKind,
-  getTextOfJSDocComment,
   isArrayLiteralExpression,
   isAsExpression,
   isCallExpression,
   isIdentifier,
   isInterfaceDeclaration,
   isJSDoc,
-  isJSDocParameterTag,
   isNoSubstitutionTemplateLiteral,
   isObjectLiteralExpression,
   isPropertyAccessExpression,
@@ -47,6 +51,7 @@ import {
   isSatisfiesExpression,
   isShorthandPropertyAssignment,
   isSourceFile,
+  isSpreadAssignment,
   isStringLiteral,
   isTypeAliasDeclaration,
   isVariableDeclaration,
@@ -88,50 +93,6 @@ function literalName(entry: Node): string | undefined {
   const { name } = entry;
   return isStringLiteral(name) || isIdentifier(name) ? name.text : undefined;
 }
-
-/** `GenericQueryFilters.filters` (`apps/erp/app/utils/query.ts`). */
-const GENERIC_FILTERS_SCHEMA: JsonSchema = {
-  type: "array",
-  description:
-    "Narrows the list: each filter compares one returned field. `in` and `contains` take a comma-separated list, `between` takes `from,to`.",
-  items: {
-    type: "object",
-    properties: {
-      column: { type: "string" },
-      operator: {
-        type: "string",
-        enum: [
-          "between",
-          "contains",
-          "eq",
-          "gt",
-          "gte",
-          "in",
-          "lt",
-          "lte",
-          "neq",
-          "startsWith"
-        ]
-      },
-      value: { type: "string" }
-    },
-    required: ["column", "operator", "value"]
-  }
-};
-
-/** `GenericQueryFilters.sorts`. */
-const GENERIC_SORTS_SCHEMA: JsonSchema = {
-  type: "array",
-  description: "Orders the list by returned fields, first to last.",
-  items: {
-    type: "object",
-    properties: {
-      sortBy: { type: "string" },
-      sortAsc: { type: "boolean" }
-    },
-    required: ["sortBy", "sortAsc"]
-  }
-};
 
 export interface ServiceFnLeaf {
   path: string[];
@@ -235,69 +196,96 @@ export function routerLeaves(
   return leaves;
 }
 
-export interface LeafDocs {
+export interface LeafPublication {
+  publish: Publish | undefined;
   title: string;
-  description: string;
-  /** `@param name - text`: published on the input field of that name. */
-  params: Record<string, string>;
-  published: boolean;
-  destructive: boolean;
-  /** `@mcp read`: changes nothing, whatever its permission names. */
-  read: boolean;
+  description: string | undefined;
 }
 
-/** The leaf's TSDoc: the summary, `@remarks`, and `@mcp [destructive]`. */
-export function leafDocs(leaf: ServiceFnLeaf): LeafDocs {
+const literalText = (node: Node | undefined) =>
+  node && (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node))
+    ? node.text
+    : undefined;
+
+/**
+ * `publish`, `title` and `description` as written on the definition, the
+ * values the runtime catalog reads. A doc block may stay for anything else;
+ * a leftover `@mcp` or `@param` tag is the old channel and fails.
+ */
+export function leafPublication(leaf: ServiceFnLeaf): LeafPublication {
   const where = `router.${leaf.path.join(".")}`;
-  const doc = leaf.declaration.parent.parent.jsDoc?.filter(isJSDoc).at(-1);
-  const summary =
-    getTextOfJSDocComment(doc?.comment)?.trim().split(/\n\s*\n/)[0] ?? "";
-  const title = summary.replace(/\s+/g, " ").replace(/\.$/, "");
-  const tags = doc?.tags ?? [];
-  const text = (name: string) => {
-    const tag = tags.find((candidate) => candidate.tagName.text === name);
-    return getTextOfJSDocComment(tag?.comment)?.trim();
-  };
-  const remarks = text("remarks");
-  const returns = text("returns");
-  const params: Record<string, string> = {};
-  for (const tag of tags) {
-    if (!isJSDocParameterTag(tag)) continue;
-    const description = getTextOfJSDocComment(tag.comment)
-      ?.replace(/^\s*-\s*/, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!description) throw new Error(`${where}: @param needs a name and a text`);
-    params[tag.name.getText()] = description;
+  const definition = leaf.call.arguments[0];
+  if (!definition || !isObjectLiteralExpression(definition)) {
+    throw new Error(`${where}: the definition must be an object literal`);
   }
-  const mcp = tags.filter((tag) => tag.tagName.text === "mcp");
-  if (mcp.length > 1) throw new Error(`${where}: more than one @mcp tag`);
-  const modifier = getTextOfJSDocComment(mcp[0]?.comment)?.trim() ?? "";
-  if (modifier !== "" && modifier !== "destructive" && modifier !== "read") {
+  // The runtime reads the evaluated definition; this reads the source. A
+  // value it cannot read would leave the manifest short of an operation the
+  // API publishes, so it fails here instead.
+  for (const entry of definition.properties) {
+    if (isSpreadAssignment(entry)) {
+      throw new Error(
+        `${where}: the definition spreads ${entry.expression.getText()}; write publish, title and description as literal properties`
+      );
+    }
+    if (
+      isShorthandPropertyAssignment(entry) &&
+      ["publish", "title", "description"].includes(entry.name.getText())
+    ) {
+      throw new Error(
+        `${where}: \`${entry.name.getText()}\` must be a literal property, not a shorthand`
+      );
+    }
+  }
+  const tags = (leaf.declaration.parent.parent.jsDoc ?? [])
+    .filter(isJSDoc)
+    .flatMap((doc) => (doc.tags ?? []).map((tag) => tag.tagName.text));
+  for (const tag of ["mcp", "param"]) {
+    if (tags.includes(tag)) {
+      throw new Error(
+        `${where}: @${tag} is no longer read; publish with \`publish\`, \`title\` and \`description\` on the definition and \`.describe()\` on the field`
+      );
+    }
+  }
+  const publishNode = valueOf(definition, "publish");
+  let publish: Publish | undefined;
+  if (publishNode) {
+    const value = literalText(publishNode);
+    if (publishNode.getText() === "true") publish = true;
+    else if (value === "read" || value === "destructive") publish = value;
+    else {
+      throw new Error(
+        `${where}: publish takes true, "read" or "destructive", not ${publishNode.getText()}`
+      );
+    }
+  }
+  const titleNode = valueOf(definition, "title");
+  if (titleNode && literalText(titleNode) === undefined) {
+    throw new Error(`${where}: \`title\` must be a string literal`);
+  }
+  const title = literalText(titleNode)?.trim() ?? "";
+  if (publish && !title) {
     throw new Error(
-      `${where}: @mcp takes nothing, "read" or "destructive", not "${modifier}"`
+      `${where}: a published service function needs a literal \`title\``
     );
   }
-  if (mcp.length > 0 && !title) {
-    throw new Error(`${where}: a published service function needs a summary`);
-  }
-  // A summary someone cut short: it is the tool's title and description.
+  // A title someone cut short: it is the tool's title and description.
   if (
     /(…|\.\.\.)$/.test(title) ||
     (title.match(/`/g)?.length ?? 0) % 2 === 1 ||
     (title.match(/\(/g)?.length ?? 0) !== (title.match(/\)/g)?.length ?? 0)
   ) {
-    throw new Error(`${where}: the summary is cut off: "${title}"`);
+    throw new Error(`${where}: the title is cut off: "${title}"`);
   }
-  const sentence = title ? `${title}.` : "";
-  const parts = [sentence, remarks, returns ? `Returns ${returns}` : ""];
+  const descriptionNode = valueOf(definition, "description");
+  if (descriptionNode && literalText(descriptionNode) === undefined) {
+    throw new Error(
+      `${where}: \`description\` must be a string or template literal without substitutions`
+    );
+  }
   return {
+    publish,
     title,
-    description: parts.filter(Boolean).join("\n\n"),
-    params,
-    published: mcp.length > 0,
-    destructive: modifier === "destructive",
-    read: modifier === "read"
+    description: literalText(descriptionNode)?.trim() || undefined
   };
 }
 
@@ -644,18 +632,6 @@ function alternativesOf(gate: AnyGate): [string, string][][] {
   );
 }
 
-function classify(
-  actions: PermissionAction[],
-  destructive: boolean,
-  read = false
-): Classification {
-  if (read) return "READ";
-  if (destructive || actions.includes("delete")) return "DESTRUCTIVE";
-  return actions.length > 0 && actions.every((a) => a === "view")
-    ? "READ"
-    : "WRITE";
-}
-
 /**
  * The compiler orders a union's members by where their types are declared, so
  * moving a file could reorder one and change the schema's digest. JSON Schema
@@ -744,21 +720,16 @@ export function buildServiceFnTools(
   leaves = routerLeaves(program, routerFile)
 ): ManifestEntry[] {
   return leaves.flatMap((leaf) => {
-    const docs = leafDocs(leaf);
-    if (!docs.published) return [];
+    const docs = leafPublication(leaf);
+    if (!docs.publish) return [];
     const where = `router.${leaf.path.join(".")}`;
     if (leaf.path.length < 2) {
       throw new Error(`${where}: a published leaf needs a module namespace`);
     }
+    const name = leaf.path.join("_");
     const { permission, actions } = leafPermission(program, leaf);
-    const writes = actions.filter((action) => action !== "view");
-    if (docs.read && writes.length > 0) {
-      // A READ tool is offered as safe to run unasked; a permission that
-      // names a write says the function may change something.
-      throw new Error(
-        `${where}: @mcp read on a function whose permission names ${writes.join(", ")}; drop "read" or gate it on view`
-      );
-    }
+    // The same rule the runtime catalog applies (a "read" that writes throws).
+    const classification = classify(name, docs.publish, actions);
     const { input, response: returned } = schemasOf(program, leaf);
     const rows = pagedRows(returned);
     if (rows && ![rows.type].flat().includes("array")) {
@@ -781,23 +752,16 @@ export function buildServiceFnTools(
         undefined &&
       appliesGenericFilters(leaf.call)
     ) {
-      properties.filters ??= GENERIC_FILTERS_SCHEMA;
-      properties.sorts ??= GENERIC_SORTS_SCHEMA;
-    }
-    for (const [name, text] of Object.entries(docs.params)) {
-      const property = properties?.[name];
-      if (!property) {
-        throw new Error(`${where}: @param ${name} is not a field of its input`);
-      }
-      property.description = text;
+      properties.filters ??= GENERIC_FILTERS_SCHEMA as JsonSchema;
+      properties.sorts ??= GENERIC_SORTS_SCHEMA as JsonSchema;
     }
     return [
       {
-        name: leaf.path.join("_"),
+        name,
         module: leaf.path[0]!,
-        classification: classify(actions, docs.destructive, docs.read),
+        classification,
         title: docs.title,
-        description: docs.description,
+        description: operationDescription(docs.title, docs.description),
         permission,
         paginates: rows !== undefined,
         schema: input,

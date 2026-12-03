@@ -29,6 +29,7 @@ cd e2e && pnpm exec vitest list database/platform
 - A call from jobs, ee or the MES into the ERP: `PostingContract`, `posting`.
 - A signed server-to-server call: `signInternalCall`, `verifyInternalCall` (`packages/api/src/internal-call.ts`).
 - The helpers around a one-function operation: `payload`, `unwrap`.
+- What the API and the MCP publish: `buildOperationCatalog`, `publishedPermission` (`packages/api/src/catalog.server.ts`).
 
 ## Domain terms
 
@@ -37,14 +38,15 @@ cd e2e && pnpm exec vitest list database/platform
 - Refusal — a returned `CarbonError`. `ctx.transaction` rolls back on a returned refusal, not only on a throw.
 - Internal error — a failure that is not the caller's. Its message is withheld and logged. A database refusal the caller can fix (a duplicate, a missing reference) goes out as that refusal instead (`databaseRefusal`).
 - Posting — an ERP write that `@carbon/jobs`, `@carbon/ee` or the MES needs but cannot import. The contract is here; the ERP registers the implementations with `registerPostings`. A new caller adds its posting to `PostingContract`, and the ERP fails to typecheck until it implements it.
-- Manifest — the generated list of every operation (`ManifestEntry`). The data is `tool-metadata.json` in the ERP, written by `pnpm generate:mcp` and not committed. Its digest is committed and checked by `pnpm check:manifest`.
-- Input and output wrappers — `jsonSchemaInput` validates a request. `jsonSchema` validates nothing, because the HTTP body is reshaped after the operation returns and does not match the declared response schema.
+- Catalog — every operation whose definition sets `publish`, built from the router at startup (`buildOperationCatalog`): its title, description and `output` from the definition, its input schema from its zod validator, its permission read as the generator reads it. The API and the MCP run from it.
+- Manifest — the generated list of every operation (`ManifestEntry`). The data is `tool-metadata.json` in the ERP, written by `pnpm generate:mcp` and not committed; nothing at runtime reads it. It feeds the docs, the digest (committed, checked by `pnpm check:manifest`) and the check that each declared `output` matches the real return type.
+- Input and output wrappers — `zodInput` validates a request with the operation's own validator and passes the original value through. `jsonSchemaInput` validates against a JSON Schema. `jsonSchema` validates nothing, because the HTTP body is reshaped after the operation returns and does not match the declared response schema.
 - Identity on a payload — `payload` overwrites `companyId` and the audit fields from the caller, whatever the input holds. `userId` is set only on request, because some inputs name another user with it.
 - Stock stripe — a project's stock, or common stock (null). See `apps/erp/app/modules/inventory/docs/inventory-system.md` (Project stock).
 
 ## Never
 
-- Hand-edit the manifest or its digest. Change the generator (`scripts/lib/service-fn-metadata.ts`) and the manifest types together.
+- Hand-edit the manifest or its digest. Change the generator (`scripts/lib/service-fn-metadata.ts`), the catalog (`packages/api/src/catalog.server.ts`) and the manifest types together: the generator imports `classify`, `operationDescription` and the list filter schemas from the catalog so the two cannot disagree.
 - Import app code. An app hands in its router and context through `registerCarbon`, and the type of `api` through `Register` in `@carbon/auth/auth.server`.
 - Rename `packages/api/src/internal-call.ts` to a `.server` file. MES services that client components import load it lazily, and React Router refuses a `.server` import anywhere in the client graph.
 - Import `@orpc/openapi` as a value in `packages/api/src/schema.ts`. It is a devDependency; keep the import type-only.

@@ -4,6 +4,7 @@
 
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { rows } from "@carbon/database/row-schemas";
 import { z } from "zod";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
 import { employeeJobValidator } from "./people.models";
@@ -30,16 +31,12 @@ const shiftInput = z.object({
   customFields: customFieldValues.optional()
 });
 
-/**
- * Create a shift.
- *
- * @remarks
- * Saves a work schedule at a location: its start and end times and the days
- * of the week it runs.
- *
- * @mcp
- */
 export const createShift = defineServiceFn({
+  publish: true,
+  title: "Create a shift",
+  description: `Saves a work schedule at a location: its start and end times and the days
+of the week it runs.`,
+  output: rows.shift.pick({ id: true }).meta({ table: "shift" }),
   input: shiftInput,
   permission: { "people.shifts": "Create" },
   async run(ctx, shift) {
@@ -63,17 +60,13 @@ export const createShift = defineServiceFn({
   }
 });
 
-/**
- * Change a shift.
- *
- * @remarks
- * Saves the shift, then marks the company's active jobs as needing a new
- * schedule, because the hours people can work have changed. Refused when the
- * shift is not the company's.
- *
- * @mcp
- */
 export const updateShift = defineServiceFn({
+  publish: true,
+  title: "Change a shift",
+  description: `Saves the shift, then marks the company's active jobs as needing a new
+schedule, because the hours people can work have changed. Refused when the
+shift is not the company's.`,
+  output: rows.shift.pick({ id: true }).meta({ table: "shift" }),
   input: shiftInput.extend({ id: z.string().min(1) }),
   // The route gated on create; the write runs under the update policy.
   permission: { "people.shifts": "Edit" },
@@ -110,22 +103,19 @@ export const updateShift = defineServiceFn({
   }
 });
 
-/**
- * Change a person's job: title, start date, location, shift, department,
- * manager, and the project time fields (labor category, FLSA status,
- * officer, timesheet required).
- *
- * @remarks
- * Every id is checked against the company, and the person's shift
- * assignment for scheduling is kept in step with the job, in one
- * transaction. Then the company's active jobs are marked as needing a new
- * schedule. Refused when the person, location, shift, department, manager
- * or labor category is not in the company. `isOfficer` and
- * `timesheetRequired` left out keep their stored values.
- *
- * @mcp
- */
 export const updatePersonJob = defineServiceFn({
+  publish: true,
+  title:
+    "Change a person's job: title, start date, location, shift, department, manager, and the project time fields (labor category, FLSA status, officer, timesheet required)",
+  description: `Every id is checked against the company, and the person's shift
+assignment for scheduling is kept in step with the job, in one
+transaction. Then the company's active jobs are marked as needing a new
+schedule. Refused when the person, location, shift, department, manager
+or labor category is not in the company. \`isOfficer\` and
+\`timesheetRequired\` left out keep their stored values.`,
+  output: z.object({
+    employeeId: z.string()
+  }),
   input: employeeJobValidator.extend({
     employeeId: z.string().min(1),
     customFields: customFieldValues.optional()
@@ -298,12 +288,14 @@ export const clockOutSelf = defineServiceFn({
     return { employeeId: ctx.auditUserId };
   }
 });
-/**
- * Delete attribute
- *
- * @mcp destructive
- */
 export const deleteAttribute = defineServiceFn({
+  publish: "destructive",
+  title: "Delete attribute",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ attributeId: z.string() }),
   permission: { "people.attributes": "Full" },
   async run(ctx, input) {
@@ -317,12 +309,14 @@ export const deleteAttribute = defineServiceFn({
   }
 });
 
-/**
- * Delete attribute category
- *
- * @mcp destructive
- */
 export const deleteAttributeCategory = defineServiceFn({
+  publish: "destructive",
+  title: "Delete attribute category",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ attributeCategoryId: z.string() }),
   permission: { "people.attributes": "Full" },
   async run(ctx, input) {
@@ -336,12 +330,12 @@ export const deleteAttributeCategory = defineServiceFn({
   }
 });
 
-/**
- * Delete department
- *
- * @mcp destructive
- */
 export const deleteDepartment = defineServiceFn({
+  publish: "destructive",
+  title: "Delete department",
+  output: z.array(
+    rows.department.pick({ id: true }).meta({ table: "department" })
+  ),
   input: z.looseObject({ departmentId: z.string() }),
   permission: { "people.departments": "Full" },
   async run(ctx, input) {
@@ -355,12 +349,10 @@ export const deleteDepartment = defineServiceFn({
   }
 });
 
-/**
- * Delete holiday
- *
- * @mcp destructive
- */
 export const deleteHoliday = defineServiceFn({
+  publish: "destructive",
+  title: "Delete holiday",
+  output: z.array(rows.holiday.pick({ id: true }).meta({ table: "holiday" })),
   input: z.looseObject({ holidayId: z.string() }),
   permission: { "people.holidays": "Full" },
   async run(ctx, input) {
@@ -381,12 +373,10 @@ export const deleteHoliday = defineServiceFn({
   }
 });
 
-/**
- * Delete shift
- *
- * @mcp destructive
- */
 export const deleteShift = defineServiceFn({
+  publish: "destructive",
+  title: "Delete shift",
+  output: z.array(rows.shift.pick({ id: true }).meta({ table: "shift" })),
   input: z.looseObject({ shiftId: z.string() }),
   permission: { "people.shifts": "Full" },
   async run(ctx, input) {
@@ -405,12 +395,26 @@ export const deleteShift = defineServiceFn({
   }
 });
 
-/**
- * Get attribute
- *
- * @mcp read
- */
 export const getAttribute = defineServiceFn({
+  publish: "read",
+  title: "Get attribute",
+  output: z.object({
+    active: z.boolean().nullable(),
+    attributeDataTypeId: z.number(),
+    canSelfManage: z.boolean().nullable(),
+    createdAt: z.string(),
+    createdBy: z.string(),
+    id: z.string(),
+    listOptions: z.array(z.string()).nullable(),
+    name: z.string(),
+    sortOrder: z.number(),
+    updatedAt: z.string().nullable(),
+    updatedBy: z.string().nullable(),
+    userAttributeCategoryId: z.string(),
+    userAttributeCategory: z.object({
+      name: z.string()
+    })
+  }),
   input: z.looseObject({ attributeId: z.string() }),
   permission: { "people.attributes": "View" },
   async run(ctx, input) {
@@ -424,12 +428,35 @@ export const getAttribute = defineServiceFn({
   }
 });
 
-/**
- * Get attribute categories
- *
- * @mcp read
- */
 export const getAttributeCategories = defineServiceFn({
+  publish: "read",
+  title: "Get attribute categories",
+  output: z
+    .array(
+      z.object({
+        active: z.boolean().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        emoji: z.string().nullable(),
+        id: z.string(),
+        name: z.string(),
+        protected: z.boolean().nullable(),
+        public: z.boolean().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        userAttribute: z.array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            attributeDataType: z.object({
+              id: z.number()
+            })
+          })
+        )
+      })
+    )
+    .nullable(),
   input: z.looseObject({
     search: z.string().nullable().optional(),
     limit: z
@@ -452,12 +479,40 @@ export const getAttributeCategories = defineServiceFn({
   }
 });
 
-/**
- * Get attribute category
- *
- * @mcp read
- */
 export const getAttributeCategory = defineServiceFn({
+  publish: "read",
+  title: "Get attribute category",
+  output: z.object({
+    active: z.boolean().nullable(),
+    companyId: z.string().nullable(),
+    createdAt: z.string(),
+    createdBy: z.string(),
+    emoji: z.string().nullable(),
+    id: z.string(),
+    name: z.string(),
+    protected: z.boolean().nullable(),
+    public: z.boolean().nullable(),
+    updatedAt: z.string().nullable(),
+    updatedBy: z.string().nullable(),
+    userAttribute: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        sortOrder: z.number(),
+        attributeDataType: z.object({
+          id: z.number(),
+          label: z.string(),
+          isBoolean: z.boolean(),
+          isDate: z.boolean(),
+          isList: z.boolean(),
+          isNumeric: z.boolean(),
+          isText: z.boolean(),
+          isUser: z.boolean(),
+          isFile: z.boolean()
+        })
+      })
+    )
+  }),
   input: z.looseObject({ id: z.string() }),
   permission: { "people.attributes": "View" },
   async run(ctx, input) {
@@ -471,12 +526,10 @@ export const getAttributeCategory = defineServiceFn({
   }
 });
 
-/**
- * Get attribute data types
- *
- * @mcp read
- */
 export const getAttributeDataTypes = defineServiceFn({
+  publish: "read",
+  title: "Get attribute data types",
+  output: z.array(rows.attributeDataType),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -487,12 +540,79 @@ export const getAttributeDataTypes = defineServiceFn({
   }
 });
 
-/**
- * Get department
- *
- * @mcp read
- */
 export const getDepartment = defineServiceFn({
+  publish: "read",
+  title: "Get department",
+  output: rows.department
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      name: true,
+      parentDepartmentId: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "department" }),
   input: z.looseObject({ departmentId: z.string() }),
   permission: { "people.departments": "View" },
   async run(ctx, input) {
@@ -506,12 +626,12 @@ export const getDepartment = defineServiceFn({
   }
 });
 
-/**
- * Get departments list
- *
- * @mcp read
- */
 export const getDepartmentsList = defineServiceFn({
+  publish: "read",
+  title: "Get departments list",
+  output: z.array(
+    rows.department.pick({ id: true, name: true }).meta({ table: "department" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -522,12 +642,14 @@ export const getDepartmentsList = defineServiceFn({
   }
 });
 
-/**
- * Get departments tree
- *
- * @mcp read
- */
 export const getDepartmentsTree = defineServiceFn({
+  publish: "read",
+  title: "Get departments tree",
+  output: z.array(
+    rows.department
+      .pick({ id: true, name: true, parentDepartmentId: true })
+      .meta({ table: "department" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "people.departments": "View" },
   async run(ctx) {
@@ -538,12 +660,86 @@ export const getDepartmentsTree = defineServiceFn({
   }
 });
 
-/**
- * Get employee job
- *
- * @mcp read
- */
 export const getEmployeeJob = defineServiceFn({
+  publish: "read",
+  title: "Get employee job",
+  output: rows.employeeJob
+    .pick({
+      companyId: true,
+      defaultStorageUnitId: true,
+      departmentId: true,
+      flsaStatus: true,
+      id: true,
+      isOfficer: true,
+      laborCategoryId: true,
+      locationId: true,
+      managerId: true,
+      shiftId: true,
+      startDate: true,
+      tags: true,
+      timesheetRequired: true,
+      title: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "employeeJob" }),
   input: z.looseObject({ employeeId: z.string() }),
   permission: { "people.employees": "View" },
   async run(ctx, input) {
@@ -558,12 +754,10 @@ export const getEmployeeJob = defineServiceFn({
   }
 });
 
-/**
- * Get employee summary
- *
- * @mcp read
- */
 export const getEmployeeSummary = defineServiceFn({
+  publish: "read",
+  title: "Get employee summary",
+  output: rows.employeeSummary,
   input: z.looseObject({ employeeId: z.string() }),
   permission: { "people.employees": "View" },
   async run(ctx, input) {
@@ -578,12 +772,80 @@ export const getEmployeeSummary = defineServiceFn({
   }
 });
 
-/**
- * Get holiday
- *
- * @mcp read
- */
 export const getHoliday = defineServiceFn({
+  publish: "read",
+  title: "Get holiday",
+  output: rows.holiday
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      date: true,
+      id: true,
+      name: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true,
+      year: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "holiday" }),
   input: z.looseObject({ holidayId: z.string() }),
   permission: { "people.holidays": "View" },
   async run(ctx, input) {
@@ -594,12 +856,56 @@ export const getHoliday = defineServiceFn({
   }
 });
 
-/**
- * Get holidays
- *
- * @mcp read
- */
 export const getHolidays = defineServiceFn({
+  publish: "read",
+  title: "Get holidays",
+  output: z
+    .array(
+      rows.holiday
+        .pick({
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          date: true,
+          id: true,
+          name: true,
+          tags: true,
+          updatedAt: true,
+          updatedBy: true,
+          year: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "holiday" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -622,12 +928,10 @@ export const getHolidays = defineServiceFn({
   }
 });
 
-/**
- * Get holiday years
- *
- * @mcp read
- */
 export const getHolidayYears = defineServiceFn({
+  publish: "read",
+  title: "Get holiday years",
+  output: z.array(rows.holidayYears.pick({ year: true })),
   input: z.record(z.string(), z.unknown()),
   permission: { "people.holidays": "View" },
   async run(ctx) {
@@ -638,12 +942,10 @@ export const getHolidayYears = defineServiceFn({
   }
 });
 
-/**
- * Get people
- *
- * @mcp read
- */
 export const getPeople = defineServiceFn({
+  publish: "read",
+  title: "Get people",
+  output: z.array(z.unknown()),
   input: z.looseObject({
     limit: z
       .number()
@@ -666,12 +968,89 @@ export const getPeople = defineServiceFn({
   }
 });
 
-/**
- * Get shift
- *
- * @mcp read
- */
 export const getShift = defineServiceFn({
+  publish: "read",
+  title: "Get shift",
+  output: rows.shifts
+    .pick({
+      active: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      endTime: true,
+      friday: true,
+      id: true,
+      locationId: true,
+      locationName: true,
+      monday: true,
+      name: true,
+      saturday: true,
+      startTime: true,
+      sunday: true,
+      thursday: true,
+      tuesday: true,
+      updatedAt: true,
+      updatedBy: true,
+      wednesday: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "shift" }),
   input: z.looseObject({ shiftId: z.string() }),
   permission: { "people.shifts": "View" },
   async run(ctx, input) {
@@ -682,12 +1061,65 @@ export const getShift = defineServiceFn({
   }
 });
 
-/**
- * Get shifts
- *
- * @mcp read
- */
 export const getShifts = defineServiceFn({
+  publish: "read",
+  title: "Get shifts",
+  output: z
+    .array(
+      rows.shifts
+        .pick({
+          active: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          endTime: true,
+          friday: true,
+          id: true,
+          locationId: true,
+          locationName: true,
+          monday: true,
+          name: true,
+          saturday: true,
+          startTime: true,
+          sunday: true,
+          thursday: true,
+          tuesday: true,
+          updatedAt: true,
+          updatedBy: true,
+          wednesday: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "shift" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -710,12 +1142,12 @@ export const getShifts = defineServiceFn({
   }
 });
 
-/**
- * Get shifts list
- *
- * @mcp read
- */
 export const getShiftsList = defineServiceFn({
+  publish: "read",
+  title: "Get shifts list",
+  output: z.array(
+    rows.shift.pick({ id: true, name: true }).meta({ table: "shift" })
+  ),
   input: z.looseObject({ locationId: z.string().nullable() }),
   permission: "employee",
   async run(ctx, input) {
@@ -730,12 +1162,14 @@ export const getShiftsList = defineServiceFn({
   }
 });
 
-/**
- * Get employee shifts
- *
- * @mcp read
- */
 export const getEmployeeShifts = defineServiceFn({
+  publish: "read",
+  title: "Get employee shifts",
+  output: z.array(
+    rows.employeeShift
+      .pick({ employeeId: true, shiftId: true })
+      .meta({ table: "employeeShift" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "people.employees": "View" },
   async run(ctx) {
@@ -746,12 +1180,15 @@ export const getEmployeeShifts = defineServiceFn({
   }
 });
 
-/**
- * Get employee departments
- *
- * @mcp read
- */
 export const getEmployeeDepartments = defineServiceFn({
+  publish: "read",
+  title: "Get employee departments",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      departmentId: z.string().nullable()
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -765,12 +1202,26 @@ export const getEmployeeDepartments = defineServiceFn({
   }
 });
 
-/**
- * Get shifts with times
- *
- * @mcp read
- */
 export const getShiftsWithTimes = defineServiceFn({
+  publish: "read",
+  title: "Get shifts with times",
+  output: z.array(
+    rows.shift
+      .pick({
+        id: true,
+        name: true,
+        startTime: true,
+        endTime: true,
+        monday: true,
+        tuesday: true,
+        wednesday: true,
+        thursday: true,
+        friday: true,
+        saturday: true,
+        sunday: true
+      })
+      .meta({ table: "shift" })
+  ),
   input: z.looseObject({ locationId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -785,12 +1236,12 @@ export const getShiftsWithTimes = defineServiceFn({
   }
 });
 
-/**
- * Insert attribute
- *
- * @mcp
- */
 export const insertAttribute = defineServiceFn({
+  publish: true,
+  title: "Insert attribute",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({
     name: z.string(),
     attributeDataTypeId: z.number(),
@@ -810,12 +1261,12 @@ export const insertAttribute = defineServiceFn({
   }
 });
 
-/**
- * Insert attribute category
- *
- * @mcp
- */
 export const insertAttributeCategory = defineServiceFn({
+  publish: true,
+  title: "Insert attribute category",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({
     name: z.string(),
     emoji: z.string().optional(),
@@ -833,12 +1284,86 @@ export const insertAttributeCategory = defineServiceFn({
   }
 });
 
-/**
- * Insert employee job
- *
- * @mcp
- */
 export const insertEmployeeJob = defineServiceFn({
+  publish: true,
+  title: "Insert employee job",
+  output: rows.employeeJob
+    .pick({
+      companyId: true,
+      defaultStorageUnitId: true,
+      departmentId: true,
+      flsaStatus: true,
+      id: true,
+      isOfficer: true,
+      laborCategoryId: true,
+      locationId: true,
+      managerId: true,
+      shiftId: true,
+      startDate: true,
+      tags: true,
+      timesheetRequired: true,
+      title: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "employeeJob" }),
   input: z.looseObject({ id: z.string(), locationId: z.string() }),
   permission: { "people.employees": "Create" },
   async run(ctx, input) {
@@ -852,12 +1377,14 @@ export const insertEmployeeJob = defineServiceFn({
   }
 });
 
-/**
- * Update attribute
- *
- * @mcp
- */
 export const updateAttribute = defineServiceFn({
+  publish: true,
+  title: "Update attribute",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({
     id: z.string().optional(),
     name: z.string(),
@@ -876,12 +1403,14 @@ export const updateAttribute = defineServiceFn({
   }
 });
 
-/**
- * Update attribute category
- *
- * @mcp
- */
 export const updateAttributeCategory = defineServiceFn({
+  publish: true,
+  title: "Update attribute category",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({
     id: z.string(),
     name: z.string(),
@@ -900,12 +1429,10 @@ export const updateAttributeCategory = defineServiceFn({
   }
 });
 
-/**
- * Update attribute sort order
- *
- * @mcp
- */
 export const updateAttributeSortOrder = defineServiceFn({
+  publish: true,
+  title: "Update attribute sort order",
+  output: z.array(z.null()),
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
@@ -921,15 +1448,80 @@ export const updateAttributeSortOrder = defineServiceFn({
   }
 });
 
-/**
- * Create a department
- *
- * @remarks
- * Upsert department
- *
- * @mcp
- */
 export const createDepartment = defineServiceFn({
+  publish: true,
+  title: "Create a department",
+  description: "Upsert department",
+  output: rows.department
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      name: true,
+      parentDepartmentId: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "department" }),
   input: z.looseObject({
     name: z.string().min(1),
     parentDepartmentId: z.string().optional(),
@@ -951,15 +1543,80 @@ export const createDepartment = defineServiceFn({
   }
 });
 
-/**
- * Update a department
- *
- * @remarks
- * Upsert department
- *
- * @mcp
- */
 export const updateDepartment = defineServiceFn({
+  publish: true,
+  title: "Update a department",
+  description: "Upsert department",
+  output: rows.department
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      name: true,
+      parentDepartmentId: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "department" }),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -983,15 +1640,81 @@ export const updateDepartment = defineServiceFn({
   }
 });
 
-/**
- * Create a holiday
- *
- * @remarks
- * Upsert holiday
- *
- * @mcp
- */
 export const createHoliday = defineServiceFn({
+  publish: true,
+  title: "Create a holiday",
+  description: "Upsert holiday",
+  output: rows.holiday
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      date: true,
+      id: true,
+      name: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true,
+      year: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "holiday" }),
   input: z.looseObject({
     name: z.string().min(1),
     date: z.string().min(1),
@@ -1020,15 +1743,81 @@ export const createHoliday = defineServiceFn({
   }
 });
 
-/**
- * Update a holiday
- *
- * @remarks
- * Upsert holiday
- *
- * @mcp
- */
 export const updateHoliday = defineServiceFn({
+  publish: true,
+  title: "Update a holiday",
+  description: "Upsert holiday",
+  output: rows.holiday
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      date: true,
+      id: true,
+      name: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true,
+      year: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "holiday" }),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -1059,12 +1848,12 @@ export const updateHoliday = defineServiceFn({
   }
 });
 
-/**
- * Create time card entry
- *
- * @mcp
- */
 export const createTimeCardEntry = defineServiceFn({
+  publish: true,
+  title: "Create time card entry",
+  output: rows.timeCardEntry
+    .pick({ id: true })
+    .meta({ table: "timeCardEntry" }),
   input: z.looseObject({
     employeeId: z.string(),
     clockIn: z.string(),
@@ -1083,12 +1872,12 @@ export const createTimeCardEntry = defineServiceFn({
   }
 });
 
-/**
- * Delete time card entry
- *
- * @mcp destructive
- */
 export const deleteTimeCardEntry = defineServiceFn({
+  publish: "destructive",
+  title: "Delete time card entry",
+  output: z.array(
+    rows.timeCardEntry.pick({ id: true }).meta({ table: "timeCardEntry" })
+  ),
   input: z.looseObject({ entryId: z.string() }),
   permission: { "people.timecards": "Full" },
   async run(ctx, input) {
@@ -1102,12 +1891,10 @@ export const deleteTimeCardEntry = defineServiceFn({
   }
 });
 
-/**
- * Get open clock entry
- *
- * @mcp read
- */
 export const getOpenClockEntry = defineServiceFn({
+  publish: "read",
+  title: "Get open clock entry",
+  output: rows.timeCardEntry,
   input: z.looseObject({ employeeId: z.string() }),
   permission: { "people.employees": "View" },
   async run(ctx, input) {
@@ -1122,12 +1909,10 @@ export const getOpenClockEntry = defineServiceFn({
   }
 });
 
-/**
- * Get time card entry
- *
- * @mcp read
- */
 export const getTimeCardEntry = defineServiceFn({
+  publish: "read",
+  title: "Get time card entry",
+  output: rows.timeCardEntry,
   input: z.looseObject({ entryId: z.string() }),
   permission: { "people.timecards": "View" },
   async run(ctx, input) {
@@ -1141,12 +1926,10 @@ export const getTimeCardEntry = defineServiceFn({
   }
 });
 
-/**
- * Get time card entries
- *
- * @mcp read
- */
 export const getTimeCardEntries = defineServiceFn({
+  publish: "read",
+  title: "Get time card entries",
+  output: z.array(rows.timeCardEntry),
   input: z.looseObject({
     employeeId: z.string(),
     from: z.string().optional(),
@@ -1164,12 +1947,10 @@ export const getTimeCardEntries = defineServiceFn({
   }
 });
 
-/**
- * Get timecard entries
- *
- * @mcp read
- */
 export const getTimecardEntries = defineServiceFn({
+  publish: "read",
+  title: "Get timecard entries",
+  output: z.array(rows.timeCardEntries).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1192,16 +1973,26 @@ export const getTimecardEntries = defineServiceFn({
   }
 });
 
-/**
- * List the imported payroll totals.
- *
- * @remarks
- * One row per employee and pay period, from the payroll system's export:
- * the gross wages and the hours paid. Newest period first.
- *
- * @mcp read
- */
 export const getPayrollPeriodTotals = defineServiceFn({
+  publish: "read",
+  title: "List the imported payroll totals",
+  description: `One row per employee and pay period, from the payroll system's export:
+the gross wages and the hours paid. Newest period first.`,
+  output: z
+    .array(
+      rows.payrollPeriodTotal
+        .pick({
+          id: true,
+          employeeId: true,
+          periodStart: true,
+          periodEnd: true,
+          grossWages: true,
+          hoursPaid: true,
+          importedAt: true
+        })
+        .meta({ table: "payrollPeriodTotal" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1223,12 +2014,12 @@ export const getPayrollPeriodTotals = defineServiceFn({
   }
 });
 
-/**
- * Update time card entry
- *
- * @mcp
- */
 export const updateTimeCardEntry = defineServiceFn({
+  publish: true,
+  title: "Update time card entry",
+  output: z.array(
+    rows.timeCardEntry.pick({ id: true }).meta({ table: "timeCardEntry" })
+  ),
   input: z.looseObject({
     entryId: z.string(),
     clockIn: z.string().optional(),

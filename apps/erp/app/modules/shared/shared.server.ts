@@ -11,6 +11,7 @@ import {
   ITEM_PAGES,
   type PageGate
 } from "@carbon/database/access";
+import { rows } from "@carbon/database/row-schemas";
 import { StripeConnect } from "@carbon/ee";
 import {
   type SyncedEntityType,
@@ -70,30 +71,27 @@ import { invokeCreate } from "./shared.service";
 import type { MethodRowsAdded } from "./types";
 
 const logger = getLogger("erp", "shared");
-// ── Operations ──────────────────────────────────────────────────────────────
-/**
- * Assign a record to a person, and tell them.
- *
- * @remarks
- * Sets `assignee` on the row of `table` with `id`, as the caller: row-level
- * security decides what they may change, and a row they cannot change is
- * `notFound`. An empty `assignee` unassigns it.
- * When someone is assigned and the table has an assignment notification,
- * they are notified: a job operation's names its job, make method and parent
- * material, and an issue task's names its issue. A failed notification comes
- * back as an error after the assignment is saved.
- *
- * @param table - The record's table, e.g. `job` or `jobOperation`.
- * @param id - The record's id.
- * @param assignee - The user id of the person to assign; empty to unassign.
- *
- * @mcp
- */
 export const assignRecord = defineServiceFn({
+  publish: true,
+  title: "Assign a record to a person, and tell them",
+  description: `Sets \`assignee\` on the row of \`table\` with \`id\`, as the caller: row-level
+security decides what they may change, and a row they cannot change is
+\`notFound\`. An empty \`assignee\` unassigns it.
+When someone is assigned and the table has an assignment notification,
+they are notified: a job operation's names its job, make method and parent
+material, and an issue task's names its issue. A failed notification comes
+back as an error after the assignment is saved.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: z.object({
-    table: z.enum(assignableTables),
-    id: z.string().min(1),
-    assignee: z.string()
+    table: z
+      .enum(assignableTables)
+      .describe("The record's table, e.g. `job` or `jobOperation`."),
+    id: z.string().min(1).describe("The record's id."),
+    assignee: z
+      .string()
+      .describe("The user id of the person to assign; empty to unassign.")
   }),
   permission: "employee",
 
@@ -157,34 +155,33 @@ export const assignRecord = defineServiceFn({
   }
 });
 
-/**
- * Set a record's internal, external or general notes.
- *
- * @remarks
- * Replaces one notes field of the record of `table` with `id`, as the caller:
- * row-level security decides what they may change, and a row they cannot
- * change is `notFound`. The tables and fields are the notes a person edits in
- * the app: internal and external notes on sales and purchasing documents and
- * their lines, internal notes on purchase invoices and receipts, and notes on
- * jobs, items, fixed assets, picking lists and stock transfers.
- *
- * @param table - The record's table, e.g. `salesOrder` or `purchaseOrderLine`.
- * @param id - The record's id.
- * @param field - `internalNotes` or `externalNotes`, or `notes` on a job,
- *   item, fixed asset, picking list or stock transfer.
- * @param text - The notes as Markdown: headings, **bold**, _italic_, lists,
- *   links, quotes and code. Empty text clears them. `externalNotes` go on what
- *   the customer or supplier receives (purchase order, RFQ, supplier quote
- *   page, quote, sales order, invoice, packing slip): keep internal notes out.
- *
- * @mcp
- */
 export const setNotes = defineServiceFn({
+  publish: true,
+  title: "Set a record's internal, external or general notes",
+  description: `Replaces one notes field of the record of \`table\` with \`id\`, as the caller:
+row-level security decides what they may change, and a row they cannot
+change is \`notFound\`. The tables and fields are the notes a person edits in
+the app: internal and external notes on sales and purchasing documents and
+their lines, internal notes on purchase invoices and receipts, and notes on
+jobs, items, fixed assets, picking lists and stock transfers.`,
+  output: rows.note.pick({ id: true }).meta({ table: "note" }),
   input: z.object({
-    table: z.enum(noteTables),
-    id: z.string().min(1),
-    field: z.enum(["internalNotes", "externalNotes", "notes"]),
-    text: z.string()
+    table: z
+      .enum(noteTables)
+      .describe(
+        "The record's table, e.g. `salesOrder` or `purchaseOrderLine`."
+      ),
+    id: z.string().min(1).describe("The record's id."),
+    field: z
+      .enum(["internalNotes", "externalNotes", "notes"])
+      .describe(
+        "`internalNotes` or `externalNotes`, or `notes` on a job, item, fixed asset, picking list or stock transfer."
+      ),
+    text: z
+      .string()
+      .describe(
+        "The notes as Markdown: headings, **bold**, _italic_, lists, links, quotes and code. Empty text clears them. `externalNotes` go on what the customer or supplier receives (purchase order, RFQ, supplier quote page, quote, sales order, invoice, packing slip): keep internal notes out."
+      )
   }),
   permission: "employee",
 
@@ -409,19 +406,17 @@ export const createImportLookups = defineServiceFn({
   }
 });
 
-/**
- * Enroll the company in the Implementation Hub, and tell its admins.
- *
- * @remarks
- * Self-serve: anyone who can update company settings may enroll their own
- * company. A company that is already enrolled is left as it is (`enrolled`
- * is false). Every active Admin employee with an email is sent "Your
- * Implementation Hub is ready"; a failed email is logged and never fails the
- * enrollment.
- *
- * @mcp
- */
 export const enrollImplementationHub = defineServiceFn({
+  publish: true,
+  title: "Enroll the company in the Implementation Hub, and tell its admins",
+  description: `Self-serve: anyone who can update company settings may enroll their own
+company. A company that is already enrolled is left as it is (\`enrolled\`
+is false). Every active Admin employee with an email is sent "Your
+Implementation Hub is ready"; a failed email is logged and never fails the
+enrollment.`,
+  output: z.object({
+    enrolled: z.boolean()
+  }),
   input: z.object({}),
   permission: { "settings.company": "Edit" },
 
@@ -1029,12 +1024,14 @@ export const unlinkLinearIssue = defineServiceFn({
     return { actionId };
   }
 });
-/**
- * Delete saved view
- *
- * @mcp destructive
- */
 export const deleteSavedView = defineServiceFn({
+  publish: "destructive",
+  title: "Delete saved view",
+  output: z.array(
+    z.object({
+      id: z.string()
+    })
+  ),
   input: z.looseObject({ viewId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1048,12 +1045,10 @@ export const deleteSavedView = defineServiceFn({
   }
 });
 
-/**
- * Get base64 image from supabase
- *
- * @mcp read
- */
 export const getBase64ImageFromSupabase = defineServiceFn({
+  publish: "read",
+  title: "Get base64 image from supabase",
+  output: z.string(),
   input: z.looseObject({ path: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1074,26 +1069,31 @@ const planningScreens: AnyOfGate = {
   ]
 };
 
-/**
- * List the weekly planning periods of a location.
- *
- * @remarks
- * The weeks the planning screens show, from the week of the location's today,
- * earliest first. A week runs Sunday to Saturday. It adds the weeks missing
- * from the calendar, as each planning screen does when it opens, so it is a
- * write. Pass the ids, in this order, as `periods` to
- * `production_getProductionPlanning`, `production_getProductionProjections`,
- * `purchasing_getPurchasingPlanning`, `items_getItemDemand` and
- * `items_getDemandForecastSources`. Needs View on a page whose screen shows
- * these weeks, as each planning screen does: Material Planning in Production
- * or Purchasing, Demand Forecasts, or an item page.
- *
- * @param locationId - The location whose today starts the first week.
- *
- * @mcp
- */
 export const getPlanningPeriods = defineServiceFn({
-  input: z.object({ locationId: z.string().min(1) }),
+  publish: true,
+  title: "List the weekly planning periods of a location",
+  description: `The weeks the planning screens show, from the week of the location's today,
+earliest first. A week runs Sunday to Saturday. It adds the weeks missing
+from the calendar, as each planning screen does when it opens, so it is a
+write. Pass the ids, in this order, as \`periods\` to
+\`production_getProductionPlanning\`, \`production_getProductionProjections\`,
+\`purchasing_getPurchasingPlanning\`, \`items_getItemDemand\` and
+\`items_getDemandForecastSources\`. Needs View on a page whose screen shows
+these weeks, as each planning screen does: Material Planning in Production
+or Purchasing, Demand Forecasts, or an item page.`,
+  output: z.array(
+    z.object({
+      id: z.string(),
+      startDate: z.string(),
+      endDate: z.string()
+    })
+  ),
+  input: z.object({
+    locationId: z
+      .string()
+      .min(1)
+      .describe("The location whose today starts the first week.")
+  }),
   // Each planning screen gates on its own page, so `run` admits a viewer of
   // any of them, exactly as their routes do.
   permission: "employee",
@@ -1117,12 +1117,10 @@ export const getPlanningPeriods = defineServiceFn({
   }
 });
 
-/**
- * Get countries
- *
- * @mcp read
- */
 export const getCountries = defineServiceFn({
+  publish: "read",
+  title: "Get countries",
+  output: z.array(rows.country),
   input: z.record(z.string(), z.unknown()),
   // The same for everyone, and read by a user being onboarded.
   permission: "authenticated",
@@ -1131,12 +1129,15 @@ export const getCountries = defineServiceFn({
   }
 });
 
-/**
- * Get every ISO currency code and its name
- *
- * @mcp read
- */
 export const getCurrencyCodes = defineServiceFn({
+  publish: "read",
+  title: "Get every ISO currency code and its name",
+  output: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string()
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   // The same for everyone, and read by a user being onboarded.
   permission: "authenticated",
@@ -1145,12 +1146,10 @@ export const getCurrencyCodes = defineServiceFn({
   }
 });
 
-/**
- * The item's CAD model in the same shape the line views expose it, so it drops straight into `<CadModel modelUpload={...} />`
- *
- * @mcp read
- */
 export const getModelByItemId = defineServiceFn({
+  publish: "read",
+  title:
+    "The item's CAD model in the same shape the line views expose it, so it drops straight into `<CadModel modelUpload={...} />`",
   input: z.looseObject({ itemId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1161,12 +1160,21 @@ export const getModelByItemId = defineServiceFn({
   }
 });
 
-/**
- * Get notes
- *
- * @mcp read
- */
 export const getNotes = defineServiceFn({
+  publish: "read",
+  title: "Get notes",
+  output: z.array(
+    rows.note
+      .pick({ id: true, note: true, createdAt: true })
+      .extend({
+        user: z.object({
+          id: z.string(),
+          fullName: z.string().nullable(),
+          avatarUrl: z.string().nullable()
+        })
+      })
+      .meta({ table: "note" })
+  ),
   input: z.looseObject({ documentId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1177,12 +1185,14 @@ export const getNotes = defineServiceFn({
   }
 });
 
-/**
- * Get tags list
- *
- * @mcp read
- */
 export const getTagsList = defineServiceFn({
+  publish: "read",
+  title: "Get tags list",
+  output: z.array(
+    z.object({
+      name: z.string()
+    })
+  ),
   input: z.looseObject({ table: z.string().nullable().optional() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1197,12 +1207,10 @@ export const getTagsList = defineServiceFn({
   }
 });
 
-/**
- * Insert note
- *
- * @mcp
- */
 export const insertNote = defineServiceFn({
+  publish: true,
+  title: "Insert note",
+  output: rows.note,
   input: z.looseObject({ note: z.string(), documentId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1216,12 +1224,10 @@ export const insertNote = defineServiceFn({
   }
 });
 
-/**
- * Insert tag
- *
- * @mcp
- */
 export const insertTag = defineServiceFn({
+  publish: true,
+  title: "Insert tag",
+  output: rows.tag,
   input: z.looseObject({
     createdAt: z.string().optional(),
     name: z.string(),
@@ -1239,12 +1245,10 @@ export const insertTag = defineServiceFn({
   }
 });
 
-/**
- * Get external link
- *
- * @mcp read
- */
 export const getExternalLink = defineServiceFn({
+  publish: "read",
+  title: "Get external link",
+  output: rows.externalLink,
   input: z.looseObject({ id: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1255,12 +1259,31 @@ export const getExternalLink = defineServiceFn({
   }
 });
 
-/**
- * Get customer portals
- *
- * @mcp read
- */
 export const getCustomerPortals = defineServiceFn({
+  publish: "read",
+  title: "Get customer portals",
+  output: z
+    .array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        customerId: z.string().nullable(),
+        documentId: z.string(),
+        documentType: z.enum([
+          "Customer",
+          "Non-Conformance Supplier",
+          "Quote",
+          "SupplierQuote"
+        ]),
+        expiresAt: z.string().nullable(),
+        id: z.string(),
+        supplierId: z.string().nullable(),
+        customer: z.object({
+          id: z.string()
+        })
+      })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1283,12 +1306,9 @@ export const getCustomerPortals = defineServiceFn({
   }
 });
 
-/**
- * Get customer portal
- *
- * @mcp read
- */
 export const getCustomerPortal = defineServiceFn({
+  publish: "read",
+  title: "Get customer portal",
   input: z.looseObject({ id: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1303,12 +1323,12 @@ export const getCustomerPortal = defineServiceFn({
   }
 });
 
-/**
- * Upsert saved view
- *
- * @mcp
- */
 export const upsertSavedView = defineServiceFn({
+  publish: true,
+  title: "Upsert saved view",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({
     id: z.string().optional(),
     name: z.string(),
@@ -1341,16 +1361,14 @@ export const upsertSavedView = defineServiceFn({
   }
 });
 
-/**
- * Reorder the caller's saved views.
- *
- * @remarks
- * All or nothing: an id that is not one of the caller's views in the company
- * refuses the whole reorder.
- *
- * @mcp
- */
 export const updateSavedViewOrder = defineServiceFn({
+  publish: true,
+  title: "Reorder the caller's saved views",
+  description: `All or nothing: an id that is not one of the caller's views in the company
+refuses the whole reorder.`,
+  output: z.object({
+    updated: z.number()
+  }),
   input: z.looseObject({
     updates: z.array(
       z.looseObject({ id: z.string(), sortOrder: z.number().int() })
@@ -1374,12 +1392,65 @@ export const updateSavedViewOrder = defineServiceFn({
   }
 });
 
-/**
- * Get enforcement rules
- *
- * @mcp read
- */
 export const getEnforcementRules = defineServiceFn({
+  publish: "read",
+  title: "Get enforcement rules",
+  output: z
+    .array(
+      rows.enforcementRule
+        .pick({
+          active: true,
+          appliesToAll: true,
+          companyId: true,
+          conditionAst: true,
+          createdAt: true,
+          createdBy: true,
+          description: true,
+          family: true,
+          filteredItemGroupIds: true,
+          filteredItemMatchAll: true,
+          filteredItemTypes: true,
+          id: true,
+          message: true,
+          name: true,
+          severity: true,
+          surfaces: true,
+          targetType: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "enforcementRule" })
+    )
+    .nullable(),
   input: z.looseObject({
     family: z.enum(["storage", "sales"]),
     limit: z
@@ -1405,12 +1476,89 @@ export const getEnforcementRules = defineServiceFn({
   }
 });
 
-/**
- * Get enforcement rule
- *
- * @mcp read
- */
 export const getEnforcementRule = defineServiceFn({
+  publish: "read",
+  title: "Get enforcement rule",
+  output: rows.enforcementRule
+    .pick({
+      active: true,
+      appliesToAll: true,
+      companyId: true,
+      conditionAst: true,
+      createdAt: true,
+      createdBy: true,
+      description: true,
+      family: true,
+      filteredItemGroupIds: true,
+      filteredItemMatchAll: true,
+      filteredItemTypes: true,
+      id: true,
+      message: true,
+      name: true,
+      severity: true,
+      surfaces: true,
+      targetType: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "enforcementRule" }),
   input: z.looseObject({
     family: z.enum(["storage", "sales"]),
     id: z.string()
@@ -1429,12 +1577,10 @@ export const getEnforcementRule = defineServiceFn({
   }
 });
 
-/**
- * Pin counts per rule id
- *
- * @mcp read
- */
 export const getEnforcementRuleAssignmentCounts = defineServiceFn({
+  publish: "read",
+  title: "Pin counts per rule id",
+  output: z.record(z.string(), z.number()),
   input: z.looseObject({ ruleIds: z.array(z.string()) }),
   permission: "employee",
   async run(ctx, input) {

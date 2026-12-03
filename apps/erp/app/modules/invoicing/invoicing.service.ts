@@ -6299,9 +6299,16 @@ export function fieldUpdate<const F extends readonly [string, ...string[]]>(
   fields: F
 ) {
   return z.object({
-    ids: zfd.repeatableOfType(z.string().min(1)),
-    field: z.enum(fields),
-    value: z.string().nullish()
+    ids: zfd
+      .repeatableOfType(z.string().min(1))
+      .describe("The records to change."),
+    field: z.enum(fields).describe("The field to set."),
+    value: z
+      .string()
+      .nullish()
+      .describe(
+        "The new value: an id, text, a number or a date (YYYY-MM-DD). Empty or null clears the field."
+      )
   });
 }
 

@@ -6,6 +6,7 @@ import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
 import { scrapAllowance } from "@carbon/database/precision";
+import { rows } from "@carbon/database/row-schemas";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import * as timer from "@carbon/lib/production/timer";
@@ -457,40 +458,54 @@ export const releaseCheckedJobs = defineServiceFn({
 
 type JobRef = { jobId: string; readableId: string };
 
-/**
- * Release jobs to the shop floor.
- *
- * @remarks
- * Checks each Draft or Planned job and releases the ones that pass, then
- * schedules their locations. A job that fails a check stays as it is.
- *
- * A job is not released when:
- * - it has nothing to make
- * - manufacturing is blocked for its item
- * - an assembly has no operations
- * - an outside operation has no supplier, or several and none chosen
- * - it is Make to Asset and cannot complete to its asset
- * - a supplier has Draft purchase orders and no choice was sent
- *
- * @param jobIds - The jobs to release.
- * @param supplierProcessByOperationId - The supplier process to use for each outside operation, by operation id.
- * A release of many jobs can run as several calls: `carriedPurchaseOrders`
- * passes in the PO each supplier went on in an earlier call, so the jobs of a
- * later call go on it instead of asking for a choice.
- *
- * @param purchaseOrdersBySupplierId - For each supplier, `new` or the id of one of its Draft purchase orders to add to.
- * @param carriedPurchaseOrders - The PO each supplier went on in an earlier call of the same release, as that call returned it
- *
- * @returns `released`, `failed` (each with its reason), `skipped` (not Draft or Planned), `warnings` (released, but a purchase order or its serial numbers failed), whether the locations were `scheduled`, and `purchaseOrdersBySupplierId` for the next call.
- *
- * @mcp
- */
 export const releaseJobs = defineServiceFn({
+  publish: true,
+  title: "Release jobs to the shop floor",
+  description: `Checks each Draft or Planned job and releases the ones that pass, then
+schedules their locations. A job that fails a check stays as it is.
+
+A job is not released when:
+- it has nothing to make
+- manufacturing is blocked for its item
+- an assembly has no operations
+- an outside operation has no supplier, or several and none chosen
+- it is Make to Asset and cannot complete to its asset
+- a supplier has Draft purchase orders and no choice was sent
+
+Returns \`released\`, \`failed\` (each with its reason), \`skipped\` (not Draft or Planned), \`warnings\` (released, but a purchase order or its serial numbers failed), whether the locations were \`scheduled\`, and \`purchaseOrdersBySupplierId\` for the next call.`,
+  output: z.object({
+    released: z.array(
+      z.object({
+        jobId: z.string(),
+        readableId: z.string()
+      })
+    ),
+    warnings: z.array(z.unknown()),
+    failed: z.array(z.unknown()),
+    skipped: z.array(z.unknown()),
+    scheduled: z.boolean(),
+    purchaseOrdersBySupplierId: z.record(z.string(), z.string())
+  }),
   input: z.object({
-    jobIds: z.array(z.string()).min(1),
-    purchaseOrdersBySupplierId: z.record(z.string(), z.string()).optional(),
-    carriedPurchaseOrders: z.record(z.string(), z.string()).optional(),
-    supplierProcessByOperationId: z.record(z.string(), z.string()).default({})
+    jobIds: z.array(z.string()).min(1).describe("The jobs to release."),
+    purchaseOrdersBySupplierId: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        "For each supplier, `new` or the id of one of its Draft purchase orders to add to."
+      ),
+    carriedPurchaseOrders: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        "The PO each supplier went on in an earlier call of the same release, as that call returned it"
+      ),
+    supplierProcessByOperationId: z
+      .record(z.string(), z.string())
+      .default({})
+      .describe(
+        "The supplier process to use for each outside operation, by operation id. A release of many jobs can run as several calls: `carriedPurchaseOrders` passes in the PO each supplier went on in an earlier call, so the jobs of a later call go on it instead of asking for a choice."
+      )
   }),
   permission: { "production.jobs": "Edit" },
 
@@ -649,25 +664,31 @@ export const releaseJobs = defineServiceFn({
     };
   }
 });
-/**
- * Cancel a job.
- *
- * @remarks
- * The one cancel path: the job status route and the planning Cancel action
- * both call it, so neither can skip a step. In order:
- *   1. set the job Cancelled and clear its assignee, only while it is in
- *      `fromStatuses` (by default any status a job can be cancelled from),
- *   2. return the picked material the job did not consume,
- *   3. cancel its lines on every open picking list.
- * A refused cancel changes nothing. The job stays Cancelled when step 2 or 3
- * fails; that failure is returned as `warning`.
- *
- * Returns `notFound` for a job that is not this company's, and `conflict`
- * when the job is not in `fromStatuses`.
- *
- * @mcp
- */
 export const cancelJob = defineServiceFn({
+  publish: true,
+  title: "Cancel a job",
+  description: `The one cancel path: the job status route and the planning Cancel action
+both call it, so neither can skip a step. In order:
+  1. set the job Cancelled and clear its assignee, only while it is in
+     \`fromStatuses\` (by default any status a job can be cancelled from),
+  2. return the picked material the job did not consume,
+  3. cancel its lines on every open picking list.
+A refused cancel changes nothing. The job stays Cancelled when step 2 or 3
+fails; that failure is returned as \`warning\`.
+
+Returns \`notFound\` for a job that is not this company's, and \`conflict\`
+when the job is not in \`fromStatuses\`.`,
+  output: z.union([
+    z.object({
+      jobId: z.string(),
+      warning: z.string()
+    }),
+    z.object({
+      jobId: z.string(),
+      warning: z.null()
+    }),
+    z.null()
+  ]),
   input: z.object({
     jobId: z.string(),
     /**
@@ -749,16 +770,26 @@ export const cancelJob = defineServiceFn({
     return { jobId, warning: null };
   }
 });
-/**
- * Pause a job on the floor.
- *
- * @remarks
- * Only a Ready or In Progress job can be paused. The status is the only
- * change: its operations, picks and schedule stay as they are.
- *
- * @mcp
- */
 export const pauseJob = defineServiceFn({
+  publish: true,
+  title: "Pause a job on the floor",
+  description: `Only a Ready or In Progress job can be paused. The status is the only
+change: its operations, picks and schedule stay as they are.`,
+  output: z.object({
+    jobId: z.string(),
+    status: z.enum([
+      "Cancelled",
+      "Closed",
+      "Completed",
+      "Draft",
+      "Due Today",
+      "In Progress",
+      "Overdue",
+      "Paused",
+      "Planned",
+      "Ready"
+    ])
+  }),
   input: z.object({ jobId: z.string() }),
   permission: { "production.jobs": "Edit" },
 
@@ -771,20 +802,30 @@ export const pauseJob = defineServiceFn({
   }
 });
 
-/**
- * Resume a paused job.
- *
- * @remarks
- * Only a Paused job can be resumed, and it goes back to Ready. It is refused
- * when its item's manufacturing is blocked, and for a Make to Asset job when
- * the item cannot complete to the asset (`makeToAssetItemError`) or the job is
- * on a sales order line. Then, in order: the requirements are recalculated and
- * MRP runs (a failure of either is logged and does not stop the resume), and
- * the status flips.
- *
- * @mcp
- */
 export const resumeJob = defineServiceFn({
+  publish: true,
+  title: "Resume a paused job",
+  description: `Only a Paused job can be resumed, and it goes back to Ready. It is refused
+when its item's manufacturing is blocked, and for a Make to Asset job when
+the item cannot complete to the asset (\`makeToAssetItemError\`) or the job is
+on a sales order line. Then, in order: the requirements are recalculated and
+MRP runs (a failure of either is logged and does not stop the resume), and
+the status flips.`,
+  output: z.object({
+    jobId: z.string(),
+    status: z.enum([
+      "Cancelled",
+      "Closed",
+      "Completed",
+      "Draft",
+      "Due Today",
+      "In Progress",
+      "Overdue",
+      "Paused",
+      "Planned",
+      "Ready"
+    ])
+  }),
   input: z.object({ jobId: z.string() }),
   permission: { "production.jobs": "Edit" },
 
@@ -862,17 +903,27 @@ const REOPENED_STATUS = {
   Completed: "In Progress"
 } as const satisfies Partial<Record<JobStatus, JobStatus>>;
 
-/**
- * Reopen a cancelled or completed job.
- *
- * @remarks
- * A Cancelled job goes back to Draft, a Completed one to In Progress; any
- * other status is refused. Leaving a completed state clears the completed
- * date. Nothing that the completion received or consumed is reversed.
- *
- * @mcp
- */
 export const reopenJob = defineServiceFn({
+  publish: true,
+  title: "Reopen a cancelled or completed job",
+  description: `A Cancelled job goes back to Draft, a Completed one to In Progress; any
+other status is refused. Leaving a completed state clears the completed
+date. Nothing that the completion received or consumed is reversed.`,
+  output: z.object({
+    jobId: z.string(),
+    status: z.enum([
+      "Cancelled",
+      "Closed",
+      "Completed",
+      "Draft",
+      "Due Today",
+      "In Progress",
+      "Overdue",
+      "Paused",
+      "Planned",
+      "Ready"
+    ])
+  }),
   input: z.object({ jobId: z.string() }),
   permission: { "production.jobs": "Edit" },
 
@@ -902,20 +953,50 @@ export const reopenJob = defineServiceFn({
   }
 });
 
-/**
- * Close a completed job.
- *
- * @remarks
- * Only a Completed job can be closed, and not while an outside processing
- * order line for it is still to receive (receive it or stop receiving the
- * line first). The status flips to Closed, then whatever is left in WIP for
- * the job is written off as production variance (`close-job`; Provisional
- * before the accounting cutover, Posted after). A failed write-off leaves
- * the job Closed and is returned as `warning`.
- *
- * @mcp
- */
 export const closeJob = defineServiceFn({
+  publish: true,
+  title: "Close a completed job",
+  description: `Only a Completed job can be closed, and not while an outside processing
+order line for it is still to receive (receive it or stop receiving the
+line first). The status flips to Closed, then whatever is left in WIP for
+the job is written off as production variance (\`close-job\`; Provisional
+before the accounting cutover, Posted after). A failed write-off leaves
+the job Closed and is returned as \`warning\`.`,
+  output: z.union([
+    z.object({
+      warning: z.string(),
+      jobId: z.string(),
+      status: z.enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ])
+    }),
+    z.object({
+      warning: z.null(),
+      jobId: z.string(),
+      status: z.enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ])
+    }),
+    z.null()
+  ]),
   input: z.object({ jobId: z.string() }),
   permission: { "production.jobs": "Edit" },
 
@@ -950,25 +1031,31 @@ export const closeJob = defineServiceFn({
   }
 });
 
-/**
- * Complete a job to inventory.
- *
- * @remarks
- * `quantityComplete` is CUMULATIVE: the job's total good quantity so far, not
- * this completion's. `complete_job_to_inventory` receives the difference from
- * what was already received (into `storageUnitId` at `locationId`, else the
- * job's own), backflushes materials, rolls up cost and, for a Make to Asset
- * job, creates the fixed assets. It refuses a quantity of zero or below what
- * was received, a fractional quantity on a serial job, and the Make to Asset
- * rules; its message says what to fix (a `rule` error). Units it takes that
- * have no serial number yet (a deferred serial number timing) are numbered by
- * the same function, so a refused completion spends no numbers. Then the
- * picked material the job did not consume is returned to the warehouse; a
- * failure there leaves the job completed and is returned as `warning`.
- *
- * @mcp
- */
 export const completeJob = defineServiceFn({
+  publish: true,
+  title: "Complete a job to inventory",
+  description: `\`quantityComplete\` is CUMULATIVE: the job's total good quantity so far, not
+this completion's. \`complete_job_to_inventory\` receives the difference from
+what was already received (into \`storageUnitId\` at \`locationId\`, else the
+job's own), backflushes materials, rolls up cost and, for a Make to Asset
+job, creates the fixed assets. It refuses a quantity of zero or below what
+was received, a fractional quantity on a serial job, and the Make to Asset
+rules; its message says what to fix (a \`rule\` error). Units it takes that
+have no serial number yet (a deferred serial number timing) are numbered by
+the same function, so a refused completion spends no numbers. Then the
+picked material the job did not consume is returned to the warehouse; a
+failure there leaves the job completed and is returned as \`warning\`.`,
+  output: z.union([
+    z.object({
+      jobId: z.string(),
+      warning: z.string()
+    }),
+    z.object({
+      jobId: z.string(),
+      warning: z.null()
+    }),
+    z.null()
+  ]),
   input: z.object({
     jobId: z.string(),
     expectedUnitIds: z.array(z.string()).optional(),
@@ -1160,30 +1247,39 @@ export const releaseBatchMemberJobs = defineServiceFn({
   }
 });
 
-/**
- * Release operation batches.
- *
- * @remarks
- * What the batch drawer's Release and the batches table's Release run. Per
- * Planned batch, in order: release its Draft / Planned member jobs through
- * the job page's checks (any problem refuses the batch untouched), put the
- * batch on the floor, then tell the scheduler. A batch that is not Planned is
- * listed in `skipped`. `purchaseOrdersBySupplierId` is the release dialog's
- * choice; without one, a batch whose suppliers have Draft purchase orders is
- * refused, except for the PO this release itself made: a supplier's
- * outside operations from every batch go on the one PO the first batch
- * created. `carriedPurchaseOrders` names the POs an earlier call of the same
- * release made; the result returns the map for the next call.
- *
- * @param carriedPurchaseOrders - The PO each supplier went on in an earlier call of the same release, as that call returned it
- *
- * @mcp
- */
 export const releaseBatches = defineServiceFn({
+  publish: true,
+  title: "Release operation batches",
+  description: `What the batch drawer's Release and the batches table's Release run. Per
+Planned batch, in order: release its Draft / Planned member jobs through
+the job page's checks (any problem refuses the batch untouched), put the
+batch on the floor, then tell the scheduler. A batch that is not Planned is
+listed in \`skipped\`. \`purchaseOrdersBySupplierId\` is the release dialog's
+choice; without one, a batch whose suppliers have Draft purchase orders is
+refused, except for the PO this release itself made: a supplier's
+outside operations from every batch go on the one PO the first batch
+created. \`carriedPurchaseOrders\` names the POs an earlier call of the same
+release made; the result returns the map for the next call.`,
+  output: z.object({
+    released: z.array(
+      z.object({
+        batchId: z.string(),
+        readableId: z.string()
+      })
+    ),
+    failed: z.array(z.unknown()),
+    skipped: z.array(z.unknown()),
+    purchaseOrdersBySupplierId: z.record(z.string(), z.string())
+  }),
   input: z.object({
     batchIds: z.array(z.string()).min(1),
     purchaseOrdersBySupplierId: z.record(z.string(), z.string()).optional(),
-    carriedPurchaseOrders: z.record(z.string(), z.string()).optional()
+    carriedPurchaseOrders: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        "The PO each supplier went on in an earlier call of the same release, as that call returned it"
+      )
   }),
   permission: { "production.batches": "Edit" },
 
@@ -1308,23 +1404,21 @@ export const releaseBatches = defineServiceFn({
   }
 });
 
-/**
- * Move operations on the schedule board: into a work center's column, in a
- * dispatch order.
- *
- * @remarks
- * Writes the priorities (and work center) a drop on the operations board gives
- * one card or several, as one all-or-nothing statement. Every operation must
- * exist and be open, its job unlocked and at the work center's location, and
- * the work center active and running its process; anything else is "Invalid
- * scheduling request". A job or operation that changed between the checks and
- * the write is a `conflict`. When any operation changed work center, the
- * scheduler is told, so the forecast follows; a reorder within one work center
- * only re-sequences the dispatch order.
- *
- * @mcp
- */
 export const reorderScheduleOperations = defineServiceFn({
+  publish: true,
+  title:
+    "Move operations on the schedule board: into a work center's column, in a dispatch order",
+  description: `Writes the priorities (and work center) a drop on the operations board gives
+one card or several, as one all-or-nothing statement. Every operation must
+exist and be open, its job unlocked and at the work center's location, and
+the work center active and running its process; anything else is "Invalid
+scheduling request". A job or operation that changed between the checks and
+the write is a \`conflict\`. When any operation changed work center, the
+scheduler is told, so the forecast follows; a reorder within one work center
+only re-sequences the dispatch order.`,
+  output: z.object({
+    workCenterChanged: z.boolean()
+  }),
   input: scheduleOperationReorderValidator,
   permission: { "production.priorities": "Edit" },
 
@@ -1453,22 +1547,21 @@ export const reorderScheduleOperations = defineServiceFn({
   }
 });
 
-/**
- * Move a job on the dates board: to a due date column, in a dispatch order.
- *
- * @remarks
- * `columnId` is a date (`YYYY-MM-DD`) or one of the board's undated columns,
- * which clears the due date. Writes the due date and priority of a job at
- * `locationId` that is not locked; a job elsewhere or locked is a `conflict`.
- * The deadline type follows the date: a dated "No Deadline" or "ASAP" job
- * becomes "Soft Deadline", and an undated Hard or Soft Deadline job becomes
- * "No Deadline".
- * Then the scheduler is told; the debounced wave regenerates the location in
- * due date, then priority, order. A failed notice is logged and not returned.
- *
- * @mcp
- */
 export const moveScheduleJob = defineServiceFn({
+  publish: true,
+  title:
+    "Move a job on the dates board: to a due date column, in a dispatch order",
+  description: `\`columnId\` is a date (\`YYYY-MM-DD\`) or one of the board's undated columns,
+which clears the due date. Writes the due date and priority of a job at
+\`locationId\` that is not locked; a job elsewhere or locked is a \`conflict\`.
+The deadline type follows the date: a dated "No Deadline" or "ASAP" job
+becomes "Soft Deadline", and an undated Hard or Soft Deadline job becomes
+"No Deadline".
+Then the scheduler is told; the debounced wave regenerates the location in
+due date, then priority, order. A failed notice is logged and not returned.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: scheduleJobUpdateValidator,
   permission: { "production.priorities": "Edit" },
 
@@ -1529,18 +1622,18 @@ export const moveScheduleJob = defineServiceFn({
   }
 });
 
-/**
- * Record a production event (labor, machine or setup time) on a job operation.
- *
- * @remarks
- * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled). An event sent with an `endTime` is posted to the GL right away
- * (`post-production-event`); when that is skipped or fails the event is still
- * saved and the reason is returned as `postingError`.
- *
- * @mcp
- */
 export const createProductionEvent = defineServiceFn({
+  publish: true,
+  title:
+    "Record a production event (labor, machine or setup time) on a job operation",
+  description: `Refused when the operation's job is locked (Completed, Closed or
+Cancelled). An event sent with an \`endTime\` is posted to the GL right away
+(\`post-production-event\`); when that is skipped or fails the event is still
+saved and the reason is returned as \`postingError\`.`,
+  output: z.object({
+    id: z.string(),
+    postingError: z.string().nullable()
+  }),
   input: productionEventValidator,
   permission: { "production.jobs": "Create" },
 
@@ -1586,19 +1679,18 @@ export const createProductionEvent = defineServiceFn({
   }
 });
 
-/**
- * Update a production event.
- *
- * @remarks
- * Writes the event's operation, type, employee, work center, times and notes.
- * An event that now has an `endTime` is posted to the GL again
- * (`post-production-event` posts the difference from what it posted before);
- * when that is skipped or fails the update still stands and the reason is
- * returned as `postingError`.
- *
- * @mcp
- */
 export const updateProductionEvent = defineServiceFn({
+  publish: true,
+  title: "Update a production event",
+  description: `Writes the event's operation, type, employee, work center, times and notes.
+An event that now has an \`endTime\` is posted to the GL again
+(\`post-production-event\` posts the difference from what it posted before);
+when that is skipped or fails the update still stands and the reason is
+returned as \`postingError\`.`,
+  output: z.object({
+    id: z.string(),
+    postingError: z.string().nullable()
+  }),
   input: productionEventValidator.safeExtend({ id: z.string() }),
   permission: { "production.jobs": "Edit" },
 
@@ -1631,32 +1723,40 @@ export const updateProductionEvent = defineServiceFn({
 const TIMER_NEEDS_SIGN_IN =
   "Starting or ending a timer needs your own sign-in; API keys can't record shop-floor time";
 
-/**
- * Start a shop-floor timer on a job operation.
- *
- * @remarks
- * Runs what the MES Start button runs, with the same checks, and records the
- * time against the signed-in caller. An API key is refused: it must be the
- * caller's own sign-in (the MCP connector or a session). Refused for
- * Outside Processing, an operation whose job (or batch) is not released to the
- * floor, a work center that does not run the operation's process, a work
- * center blocked for maintenance, a missing required ability, and a unit the
- * operation cannot run. A Machine timer on a work center ends
- * the work center's other Machine time; those events are posted to the GL, and
- * a posting that is skipped or fails is returned in `postingErrors`.
- *
- * @param workCenterId - The work center the time runs on. Defaults to the operation's work center; another must run the operation's process.
- * @param trackedEntityId - The serial unit to run the timer on. A unit not open at the operation is dropped; on the first operation the timer then runs on the next open unit.
- * @returns `id`, the started event, and `unitId`, the unit it runs on.
- *
- * @mcp
- */
 export const startOperationTimer = defineServiceFn({
+  publish: true,
+  title: "Start a shop-floor timer on a job operation",
+  description: `Runs what the MES Start button runs, with the same checks, and records the
+time against the signed-in caller. An API key is refused: it must be the
+caller's own sign-in (the MCP connector or a session). Refused for
+Outside Processing, an operation whose job (or batch) is not released to the
+floor, a work center that does not run the operation's process, a work
+center blocked for maintenance, a missing required ability, and a unit the
+operation cannot run. A Machine timer on a work center ends
+the work center's other Machine time; those events are posted to the GL, and
+a posting that is skipped or fails is returned in \`postingErrors\`.
+
+Returns \`id\`, the started event, and \`unitId\`, the unit it runs on.`,
+  output: z.object({
+    id: z.string().nullable(),
+    unitId: z.string().nullable(),
+    postingErrors: z.array(z.string())
+  }),
   input: z.object({
     jobOperationId: z.string().min(1),
     type: z.enum(["Setup", "Labor", "Machine"]),
-    workCenterId: z.string().optional(),
-    trackedEntityId: z.string().optional()
+    workCenterId: z
+      .string()
+      .optional()
+      .describe(
+        "The work center the time runs on. Defaults to the operation's work center; another must run the operation's process."
+      ),
+    trackedEntityId: z
+      .string()
+      .optional()
+      .describe(
+        "The serial unit to run the timer on. A unit not open at the operation is dropped; on the first operation the timer then runs on the next open unit."
+      )
   }),
   permission: { "production.jobs": "Create" },
 
@@ -1684,25 +1784,31 @@ export const startOperationTimer = defineServiceFn({
   }
 });
 
-/**
- * End a running shop-floor timer.
- *
- * @remarks
- * Runs what the MES pause button runs. Ends the event on its own work center
- * and type; a Machine event is ended with a press, which ends every open
- * Machine event on the work center. Needs the caller's own sign-in (the MCP
- * connector or a session); an API key is refused. Refused when the event has
- * already ended, and for a Setup or Labor event of another operator (Machine
- * time is the machine's: anyone may end it). Each event it ended is posted to the GL, and a posting that is
- * skipped or fails is returned in `postingErrors`.
- *
- * @param productionEventId - The running event, as `production_startOperationTimer` returned it.
- * @returns `id`, the event, and `endedEventIds`, every event the End ended.
- *
- * @mcp
- */
 export const endOperationTimer = defineServiceFn({
-  input: z.object({ productionEventId: z.string().min(1) }),
+  publish: true,
+  title: "End a running shop-floor timer",
+  description: `Runs what the MES pause button runs. Ends the event on its own work center
+and type; a Machine event is ended with a press, which ends every open
+Machine event on the work center. Needs the caller's own sign-in (the MCP
+connector or a session); an API key is refused. Refused when the event has
+already ended, and for a Setup or Labor event of another operator (Machine
+time is the machine's: anyone may end it). Each event it ended is posted to the GL, and a posting that is
+skipped or fails is returned in \`postingErrors\`.
+
+Returns \`id\`, the event, and \`endedEventIds\`, every event the End ended.`,
+  output: z.object({
+    id: z.string(),
+    endedEventIds: z.array(z.string()),
+    postingErrors: z.array(z.string())
+  }),
+  input: z.object({
+    productionEventId: z
+      .string()
+      .min(1)
+      .describe(
+        "The running event, as `production_startOperationTimer` returned it."
+      )
+  }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { productionEventId }) {
@@ -1732,20 +1838,19 @@ export const endOperationTimer = defineServiceFn({
 
 const jobIdsInput = z.array(z.string()).min(1);
 
-/**
- * Delete jobs.
- *
- * @remarks
- * Deletes the Draft and Planned jobs (and old Due Today and Overdue ones) and
- * skips the rest. The status is part of the DELETE, so a job released since
- * it was selected stays. Refused when none of the jobs could be deleted. The
- * jobs' methods, materials and operations go with them.
- *
- * @returns `ids`, the jobs deleted, and `skipped`, how many were not.
- *
- * @mcp destructive
- */
 export const deleteJobs = defineServiceFn({
+  publish: "destructive",
+  title: "Delete jobs",
+  description: `Deletes the Draft and Planned jobs (and old Due Today and Overdue ones) and
+skips the rest. The status is part of the DELETE, so a job released since
+it was selected stays. Refused when none of the jobs could be deleted. The
+jobs' methods, materials and operations go with them.
+
+Returns \`ids\`, the jobs deleted, and \`skipped\`, how many were not.`,
+  output: z.object({
+    ids: z.array(z.string()),
+    skipped: z.number()
+  }),
   input: z.object({ ids: jobIdsInput }),
   permission: { "production.jobs": "Full" },
 
@@ -1773,21 +1878,19 @@ export const deleteJobs = defineServiceFn({
   }
 });
 
-/**
- * Change the item jobs make.
- *
- * @remarks
- * Refused when any job is locked or its method has production, a supplier
- * invoice or a picking list recorded against it, and for a Make to Asset job when the new
- * item cannot complete to the asset (`makeToAssetItemError`, judged at the
- * item's lot size when it has one). Then each job takes the item's unit of
- * measure and model, its lot size as the quantity (when it has one) and the
- * scrap that lot size allows; its root method is re-pulled from the item
- * (`itemToJob`) and its requirements are recalculated in the background.
- *
- * @mcp
- */
 export const setJobItem = defineServiceFn({
+  publish: true,
+  title: "Change the item jobs make",
+  description: `Refused when any job is locked or its method has production, a supplier
+invoice or a picking list recorded against it, and for a Make to Asset job when the new
+item cannot complete to the asset (\`makeToAssetItemError\`, judged at the
+item's lot size when it has one). Then each job takes the item's unit of
+measure and model, its lot size as the quantity (when it has one) and the
+scrap that lot size allows; its root method is re-pulled from the item
+(\`itemToJob\`) and its requirements are recalculated in the background.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({ ids: jobIdsInput, itemId: z.string() }),
   permission: { "production.jobs": "Edit" },
 
@@ -1886,21 +1989,19 @@ export const setJobItem = defineServiceFn({
   }
 });
 
-/**
- * Change jobs' due date or deadline type.
- *
- * @remarks
- * Refused when any job is locked. Each job's priority is recalculated among
- * the jobs at its location on the new date (`nextJobPriority`), in one read
- * and one write for every job. A field left out keeps the job's current
- * value; a `dueDate` of null clears it. The two stay in step
- * (`nextJobDeadline`): ASAP and No Deadline clear the date, and a date given
- * to a No Deadline or ASAP job makes it a Soft Deadline. Then the scheduler is
- * told; a failed notice is logged and not returned.
- *
- * @mcp
- */
 export const setJobDeadline = defineServiceFn({
+  publish: true,
+  title: "Change jobs' due date or deadline type",
+  description: `Refused when any job is locked. Each job's priority is recalculated among
+the jobs at its location on the new date (\`nextJobPriority\`), in one read
+and one write for every job. A field left out keeps the job's current
+value; a \`dueDate\` of null clears it. The two stay in step
+(\`nextJobDeadline\`): ASAP and No Deadline clear the date, and a date given
+to a No Deadline or ASAP job makes it a Soft Deadline. Then the scheduler is
+told; a failed notice is logged and not returned.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: jobIdsInput,
     dueDate: z.string().nullable().optional(),
@@ -1986,16 +2087,14 @@ export const setJobDeadline = defineServiceFn({
   }
 });
 
-/**
- * Change jobs' quantity or scrap quantity.
- *
- * @remarks
- * Refused when any job is locked. After the write, each job's requirements
- * are recalculated; the first failure stops there and is returned.
- *
- * @mcp
- */
 export const setJobQuantity = defineServiceFn({
+  publish: true,
+  title: "Change jobs' quantity or scrap quantity",
+  description: `Refused when any job is locked. After the write, each job's requirements
+are recalculated; the first failure stops there and is returned.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: jobIdsInput,
     quantity: z.number().min(0).optional(),
@@ -2041,19 +2140,17 @@ export const setJobQuantity = defineServiceFn({
   }
 });
 
-/**
- * Link jobs to a sales order line, or unlink them.
- *
- * @remarks
- * Refused when any job is locked. A line links the jobs to its order and its
- * order's customer; a line of a completed or cancelled order is refused, and
- * so is linking a job that consumes to a project or receives into project
- * stock.
- * `null` clears the order and line and leaves the customer.
- *
- * @mcp
- */
 export const setJobSalesOrderLine = defineServiceFn({
+  publish: true,
+  title: "Link jobs to a sales order line, or unlink them",
+  description: `Refused when any job is locked. A line links the jobs to its order and its
+order's customer; a line of a completed or cancelled order is refused, and
+so is linking a job that consumes to a project or receives into project
+stock.
+\`null\` clears the order and line and leaves the customer.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: jobIdsInput,
     salesOrderLineId: z.string().nullable()
@@ -2122,28 +2219,29 @@ export const setJobSalesOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Set or clear jobs' charge number: the project and, optionally, one of its
- * elements.
- *
- * @remarks
- * Refused when any job is locked, and once any job is released (only Draft
- * and Planned jobs): issued material and labor already carry the charge
- * number. The project must be this company's and the element one of its
- * elements. Consume to project is cleared when there is no project or it is
- * Statistical; receive to project stock is cleared when the project has no
- * project stock.
- *
- * @param projectId - The project, or null to clear the charge number.
- * @param projectElementId - One of the project's elements, or null.
- *
- * @mcp
- */
 export const setJobChargeNumber = defineServiceFn({
+  publish: true,
+  title:
+    "Set or clear jobs' charge number: the project and, optionally, one of its elements",
+  description: `Refused when any job is locked, and once any job is released (only Draft
+and Planned jobs): issued material and labor already carry the charge
+number. The project must be this company's and the element one of its
+elements. Consume to project is cleared when there is no project or it is
+Statistical; receive to project stock is cleared when the project has no
+project stock.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: jobIdsInput,
-    projectId: z.string().nullable(),
-    projectElementId: z.string().nullable()
+    projectId: z
+      .string()
+      .nullable()
+      .describe("The project, or null to clear the charge number."),
+    projectElementId: z
+      .string()
+      .nullable()
+      .describe("One of the project's elements, or null.")
   }),
   permission: { "production.jobs": "Edit" },
 
@@ -2205,17 +2303,15 @@ export const setJobChargeNumber = defineServiceFn({
   }
 });
 
-/**
- * Change jobs' plain fields: customer, job number, location, storage unit,
- * start date or unit of measure.
- *
- * @remarks
- * Refused when any job is locked. A field left out is unchanged; null clears
- * it. Nothing is recalculated or rescheduled.
- *
- * @mcp
- */
 export const setJobFields = defineServiceFn({
+  publish: true,
+  title:
+    "Change jobs' plain fields: customer, job number, location, storage unit, start date or unit of measure",
+  description: `Refused when any job is locked. A field left out is unchanged; null clears
+it. Nothing is recalculated or rescheduled.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: jobIdsInput,
     customerId: z.string().nullable().optional(),
@@ -2258,24 +2354,23 @@ const customFieldsInput = z
   .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
   .optional();
 
-/**
- * Save a job's details: item, quantities, dates, deadline, location, unit of
- * measure, customer, model and Make to Asset target.
- *
- * @remarks
- * Refused when the job is locked. The asset class or asset must be this
- * company's, and the item must be able to complete to it
- * (`makeToAssetItemError`). The charge number is checked as in `createJob`. A
- * job that consumes to its project is checked against the project's budget:
- * its new amount is quantity × the item's unit cost less the job's cost
- * already in the project ledger. Block refuses the save, Warn saves and
- * returns the overrun as `budgetNote`. A changed date or deadline type
- * re-ranks the job's priority. Then the job's requirements are recalculated;
- * a failure there is returned after the details are saved.
- *
- * @mcp
- */
 export const updateJobDetails = defineServiceFn({
+  publish: true,
+  title:
+    "Save a job's details: item, quantities, dates, deadline, location, unit of measure, customer, model and Make to Asset target",
+  description: `Refused when the job is locked. The asset class or asset must be this
+company's, and the item must be able to complete to it
+(\`makeToAssetItemError\`). The charge number is checked as in \`createJob\`. A
+job that consumes to its project is checked against the project's budget:
+its new amount is quantity × the item's unit cost less the job's cost
+already in the project ledger. Block refuses the save, Warn saves and
+returns the overrun as \`budgetNote\`. A changed date or deadline type
+re-ranks the job's priority. Then the job's requirements are recalculated;
+a failure there is returned after the details are saved.`,
+  output: z.object({
+    budgetNote: z.string().nullable().optional(),
+    id: z.string()
+  }),
   input: jobValidator.safeExtend({
     id: z.string(),
     customFields: customFieldsInput
@@ -2361,18 +2456,17 @@ export const updateJobDetails = defineServiceFn({
   }
 });
 
-/**
- * Configure a job: save its configuration and rebuild its method from it.
- *
- * @remarks
- * Saves `configuration` on the job, re-pulls the root method from the job's
- * item with that configuration (`itemToJob`), and recalculates the job's
- * requirements in the background. Refused when the job's method has
- * production, a supplier invoice or a picking list recorded against it.
- *
- * @mcp
- */
 export const configureJob = defineServiceFn({
+  publish: true,
+  title:
+    "Configure a job: save its configuration and rebuild its method from it",
+  description: `Saves \`configuration\` on the job, re-pulls the root method from the job's
+item with that configuration (\`itemToJob\`), and recalculates the job's
+requirements in the background. Refused when the job's method has
+production, a supplier invoice or a picking list recorded against it.`,
+  output: z.object({
+    jobId: z.string()
+  }),
   input: z.object({
     jobId: z.string(),
     configuration: z.record(z.string(), z.unknown())
@@ -2442,21 +2536,19 @@ export const configureJob = defineServiceFn({
     return { jobId };
   }
 });
-/**
- * Create several jobs for one item, splitting a total quantity.
- *
- * @remarks
- * `totalQuantity` is split into jobs of `quantityPerJob`, the last taking the
- * remainder. With both due dates, the jobs' due dates are spread between them
- * (`spreadDueDates`); with only the first, every job is due then. The item,
- * location, customer and model must be this company's. Every job takes the
- * item's default storage unit at the location and its method; their
- * requirements are recalculated in the background. It stops at the first job
- * that cannot be created; the jobs before it stay.
- *
- * @mcp
- */
 export const createJobs = defineServiceFn({
+  publish: true,
+  title: "Create several jobs for one item, splitting a total quantity",
+  description: `\`totalQuantity\` is split into jobs of \`quantityPerJob\`, the last taking the
+remainder. With both due dates, the jobs' due dates are spread between them
+(\`spreadDueDates\`); with only the first, every job is due then. The item,
+location, customer and model must be this company's. Every job takes the
+item's default storage unit at the location and its method; their
+requirements are recalculated in the background. It stops at the first job
+that cannot be created; the jobs before it stay.`,
+  output: z.object({
+    jobIds: z.array(z.string())
+  }),
   input: bulkJobValidator.extend({ customFields: customFieldsInput }),
   permission: { "production.jobs": "Create" },
 
@@ -2529,25 +2621,24 @@ export const createJobs = defineServiceFn({
   }
 });
 
-/**
- * Create a job.
- *
- * @remarks
- * The item, location, customer, model, and fixed-asset class or asset must be
- * this company's. Refused for an item an unreleased change notice holds (the
- * job would take its draft method) and for a Make to Asset job whose item
- * cannot complete to an asset. The charge number (`projectId`,
- * `projectElementId`) must be this company's project and one of its elements;
- * a job that consumes to the project needs an Expense or Contract project, and
- * one that receives into project stock a project with project stock. A job
- * that consumes to its project is checked against the project's budget
- * (quantity × the item's unit cost): Block refuses it, Warn creates it and
- * returns the overrun as `budgetNote`. The job takes the item's method and its
- * requirements are calculated.
- *
- * @mcp
- */
 export const createJob = defineServiceFn({
+  publish: true,
+  title: "Create a job",
+  description: `The item, location, customer, model, and fixed-asset class or asset must be
+this company's. Refused for an item an unreleased change notice holds (the
+job would take its draft method) and for a Make to Asset job whose item
+cannot complete to an asset. The charge number (\`projectId\`,
+\`projectElementId\`) must be this company's project and one of its elements;
+a job that consumes to the project needs an Expense or Contract project, and
+one that receives into project stock a project with project stock. A job
+that consumes to its project is checked against the project's budget
+(quantity × the item's unit cost): Block refuses it, Warn creates it and
+returns the overrun as \`budgetNote\`. The job takes the item's method and its
+requirements are calculated.`,
+  output: z.object({
+    budgetNote: z.string().nullable().optional(),
+    jobId: z.string()
+  }),
   input: jobValidator.safeExtend({ customFields: customFieldsInput }),
   permission: { "production.jobs": "Create" },
 
@@ -2606,22 +2697,20 @@ const methodPartsInput = z.object({
   steps: z.boolean(),
   workInstructions: z.boolean()
 });
-/**
- * Overwrite a job's method with another: an item's make method, a quote
- * line's method, or another job's.
- *
- * @remarks
- * Copies the chosen parts (bill of material, bill of process and, with it,
- * parameters, tools, steps and work instructions) of `sourceId` onto job
- * `targetId`, using the item's make method version `versionId` when given and
- * `configuration` for a configurable item. Then the job's requirements and
- * operation dependencies are recalculated. Refused when the operations or
- * materials it replaces have production, a supplier invoice or a picking list
- * recorded against them.
- *
- * @mcp
- */
 export const copyMethodToJob = defineServiceFn({
+  publish: true,
+  title:
+    "Overwrite a job's method with another: an item's make method, a quote line's method, or another job's",
+  description: `Copies the chosen parts (bill of material, bill of process and, with it,
+parameters, tools, steps and work instructions) of \`sourceId\` onto job
+\`targetId\`, using the item's make method version \`versionId\` when given and
+\`configuration\` for a configurable item. Then the job's requirements and
+operation dependencies are recalculated. Refused when the operations or
+materials it replaces have production, a supplier invoice or a picking list
+recorded against them.`,
+  output: z.object({
+    jobId: z.string()
+  }),
   input: z.object({
     type: z.enum(["item", "quoteLine", "job"]),
     sourceId: z.string(),
@@ -2671,19 +2760,18 @@ export const copyMethodToJob = defineServiceFn({
   }
 });
 
-/**
- * Overwrite a made sub-assembly's method on a job with an item's make method.
- *
- * @remarks
- * `targetId` is the job material's make method. Copies the chosen parts of
- * item `sourceId`'s make method (version `versionId` when given, with
- * `configuration` for a configurable item) into it. Refused when the
- * operations or materials it replaces have production, a supplier invoice or
- * a picking list recorded against them.
- *
- * @mcp
- */
 export const copyMethodToMaterial = defineServiceFn({
+  publish: true,
+  title:
+    "Overwrite a made sub-assembly's method on a job with an item's make method",
+  description: `\`targetId\` is the job material's make method. Copies the chosen parts of
+item \`sourceId\`'s make method (version \`versionId\` when given, with
+\`configuration\` for a configurable item) into it. Refused when the
+operations or materials it replaces have production, a supplier invoice or
+a picking list recorded against them.`,
+  output: z.object({
+    jobMakeMethodId: z.string()
+  }),
   input: z.object({
     sourceId: z.string(),
     targetId: z.string(),
@@ -2749,21 +2837,17 @@ const jobMaterialInput = z.object({
   customFields: customFieldsInput
 });
 
-/**
- * Add a material to a job's method.
- *
- * @remarks
- * The make method, and the operation when one is given, must be this job's.
- * A Make to Order material pulls its item's method into its own make method.
- * When the job is already released (not Draft or Planned), the method's
- * requirements and the job's operation dependencies are recalculated; a
- * Draft or Planned job's estimates fill in at release.
- *
- * @mcp
- */
 export const createJobMaterial = defineServiceFn({
   // The bill of material sends its new row's id, so the row keeps its key;
   // without one the table makes it.
+  publish: true,
+  title: "Add a material to a job's method",
+  description: `The make method, and the operation when one is given, must be this job's.
+A Make to Order material pulls its item's method into its own make method.
+When the job is already released (not Draft or Planned), the method's
+requirements and the job's operation dependencies are recalculated; a
+Draft or Planned job's estimates fill in at release.`,
+  output: rows.jobMaterial.pick({ id: true }).meta({ table: "jobMaterial" }),
   input: jobMaterialInput.extend({ id: z.string().min(1).optional() }),
   permission: { "production.jobs": "Create" },
 
@@ -2827,20 +2911,18 @@ export const createJobMaterial = defineServiceFn({
   }
 });
 
-/**
- * Update a material of a job's method.
- *
- * @remarks
- * The material must be on this job and make method, and the operation, when
- * given, on this job; the material never moves to another job or method.
- * Changing it INTO Make to Order pulls its item's method (a material that was
- * already Make to Order keeps its edited method). Then the method's
- * requirements are recalculated, and for a Make to Order material on an
- * operation the job's operation dependencies too.
- *
- * @mcp
- */
 export const updateJobMaterial = defineServiceFn({
+  publish: true,
+  title: "Update a material of a job's method",
+  description: `The material must be on this job and make method, and the operation, when
+given, on this job; the material never moves to another job or method.
+Changing it INTO Make to Order pulls its item's method (a material that was
+already Make to Order keeps its edited method). Then the method's
+requirements are recalculated, and for a Make to Order material on an
+operation the job's operation dependencies too.`,
+  output: rows.jobMaterial
+    .pick({ id: true, methodType: true })
+    .meta({ table: "jobMaterial" }),
   input: jobMaterialInput.extend({ id: z.string() }),
   permission: { "production.jobs": "Create" },
 
@@ -2918,16 +3000,12 @@ export const updateJobMaterial = defineServiceFn({
     return { id, methodType: update.data.methodType };
   }
 });
-/**
- * Remove a material from a job's method.
- *
- * @remarks
- * Deletes the material (a Make to Order material's make method goes with
- * it), then recalculates the job's operation dependencies.
- *
- * @mcp destructive
- */
 export const deleteJobMaterial = defineServiceFn({
+  publish: "destructive",
+  title: "Remove a material from a job's method",
+  description: `Deletes the material (a Make to Order material's make method goes with
+it), then recalculates the job's operation dependencies.`,
+  output: rows.jobMaterial.pick({ id: true }).meta({ table: "jobMaterial" }),
   input: z.object({ jobId: z.string(), id: z.string() }),
   permission: { "production.jobs": "Full" },
 
@@ -3011,20 +3089,16 @@ const newJobOperationInput = jobOperationFields
   .extend({ id: z.string().min(1).optional() })
   .refine(...inspectionPlanRequired);
 
-/**
- * Add an operation to a job's method.
- *
- * @remarks
- * The make method must be this job's. Times, units and rates left out are
- * filled as the bill of process form fills them: from the work center, else
- * the process's default standard factor and the average of its active work
- * centers, with times 0; an outside operation's minimum cost and lead time
- * come from its supplier process. Then the method's requirements and the
- * job's operation dependencies are recalculated.
- *
- * @mcp
- */
 export const createJobOperation = defineServiceFn({
+  publish: true,
+  title: "Add an operation to a job's method",
+  description: `The make method must be this job's. Times, units and rates left out are
+filled as the bill of process form fills them: from the work center, else
+the process's default standard factor and the average of its active work
+centers, with times 0; an outside operation's minimum cost and lead time
+come from its supplier process. Then the method's requirements and the
+job's operation dependencies are recalculated.`,
+  output: rows.jobOperation.pick({ id: true }).meta({ table: "jobOperation" }),
   input: newJobOperationInput,
   permission: { "production.jobs": "Create" },
 
@@ -3058,17 +3132,13 @@ export const createJobOperation = defineServiceFn({
   }
 });
 
-/**
- * Update an operation of a job's method.
- *
- * @remarks
- * Writes the operation's process, type, times, rates, work center, outside
- * processing costs and links; a field left out keeps its value. It never
- * moves to another job or method. Nothing is recalculated.
- *
- * @mcp
- */
 export const updateJobOperation = defineServiceFn({
+  publish: true,
+  title: "Update an operation of a job's method",
+  description: `Writes the operation's process, type, times, rates, work center, outside
+processing costs and links; a field left out keeps its value. It never
+moves to another job or method. Nothing is recalculated.`,
+  output: rows.jobOperation.pick({ id: true }).meta({ table: "jobOperation" }),
   input: jobOperationInput,
   permission: { "production.jobs": "Create" },
 
@@ -3091,22 +3161,21 @@ export const updateJobOperation = defineServiceFn({
   }
 });
 
-/**
- * Set the work instruction of a job operation.
- *
- * @remarks
- * Replaces the operation's work instruction; the rest of the operation is
- * unchanged. Refused while the job is locked (completed or cancelled), as
- * the job's editor is.
- *
- * @param id - The job operation's id.
- * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
- *
- * @mcp
- */
 export const setJobOperationWorkInstruction = defineServiceFn({
-  input: z.object({ id: z.string().min(1), text: z.string() }),
+  publish: true,
+  title: "Set the work instruction of a job operation",
+  description: `Replaces the operation's work instruction; the rest of the operation is
+unchanged. Refused while the job is locked (completed or cancelled), as
+the job's editor is.`,
+  output: rows.jobOperation.pick({ id: true }).meta({ table: "jobOperation" }),
+  input: z.object({
+    id: z.string().min(1).describe("The job operation's id."),
+    text: z
+      .string()
+      .describe(
+        "The work instruction as Markdown: headings, **bold**, _italic_, lists, links, quotes and code. Empty text clears it."
+      )
+  }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, text }) {
@@ -3130,16 +3199,12 @@ export const setJobOperationWorkInstruction = defineServiceFn({
   }
 });
 
-/**
- * Remove an operation from a job's method.
- *
- * @remarks
- * Refused when production events are recorded against the operation. Then
- * the job's operation dependencies are recalculated.
- *
- * @mcp destructive
- */
 export const deleteJobOperation = defineServiceFn({
+  publish: "destructive",
+  title: "Remove an operation from a job's method",
+  description: `Refused when production events are recorded against the operation. Then
+the job's operation dependencies are recalculated.`,
+  output: rows.jobOperation.pick({ id: true }).meta({ table: "jobOperation" }),
   input: z.object({ jobId: z.string(), id: z.string() }),
   permission: { "production.jobs": "Full" },
 
@@ -3238,17 +3303,15 @@ export const deleteJobOperations = defineServiceFn({
   }
 });
 
-/**
- * Reorder a job's operations.
- *
- * @remarks
- * `orders` maps an operation id to its new order. All or nothing: an id that
- * is not one of the job's operations refuses the whole reorder. Then the
- * job's operation dependencies are recalculated.
- *
- * @mcp
- */
 export const reorderJobOperations = defineServiceFn({
+  publish: true,
+  title: "Reorder a job's operations",
+  description: `\`orders\` maps an operation id to its new order. All or nothing: an id that
+is not one of the job's operations refuses the whole reorder. Then the
+job's operation dependencies are recalculated.`,
+  output: rows.jobOperation
+    .pick({ jobId: true })
+    .meta({ table: "jobOperation" }),
   input: z.object({
     jobId: z.string(),
     orders: z.record(z.string(), z.number())
@@ -3283,18 +3346,24 @@ export const reorderJobOperations = defineServiceFn({
   }
 });
 
-/**
- * Set a job operation's status.
- *
- * @remarks
- * Marking it Done may complete the job (a database trigger), so the picked
- * material the operation (or the job) did not consume is then returned to the
- * warehouse; a failure there leaves the status changed and is returned as
- * `warning`.
- *
- * @mcp
- */
 export const setJobOperationStatus = defineServiceFn({
+  publish: true,
+  title: "Set a job operation's status",
+  description: `Marking it Done may complete the job (a database trigger), so the picked
+material the operation (or the job) did not consume is then returned to the
+warehouse; a failure there leaves the status changed and is returned as
+\`warning\`.`,
+  output: z.union([
+    z.object({
+      id: z.string(),
+      warning: z.string()
+    }),
+    z.object({
+      id: z.string(),
+      warning: z.null()
+    }),
+    z.null()
+  ]),
   input: z.object({ id: z.string(), status: z.enum(jobOperationStatus) }),
   permission: { "production.jobs": "Edit" },
 
@@ -3341,23 +3410,23 @@ export const setJobOperationStatus = defineServiceFn({
   }
 });
 
-/**
- * Report a produced quantity on a job operation, and finish the operation
- * when it reaches its target.
- *
- * @remarks
- * For an operation whose item is not serial or batch tracked; a tracked one is
- * completed per tracked entity at the MES station. In order: the good
- * quantity is recorded (refused on a locked job), the operation's materials
- * are backflushed (`issue`), and when good plus reworked quantity reaches the
- * operation's target it is set Done, which completes the job when it was the
- * last operation. Then its ended production events are posted to the GL and
- * the picked material it did not consume is returned; a failure there is
- * returned as `warning`. A failed backflush leaves the quantity recorded.
- *
- * @mcp
- */
 export const completeOperation = defineServiceFn({
+  publish: true,
+  title:
+    "Report a produced quantity on a job operation, and finish the operation when it reaches its target",
+  description: `For an operation whose item is not serial or batch tracked; a tracked one is
+completed per tracked entity at the MES station. In order: the good
+quantity is recorded (refused on a locked job), the operation's materials
+are backflushed (\`issue\`), and when good plus reworked quantity reaches the
+operation's target it is set Done, which completes the job when it was the
+last operation. Then its ended production events are posted to the GL and
+the picked material it did not consume is returned; a failure there is
+returned as \`warning\`. A failed backflush leaves the quantity recorded.`,
+  output: z.object({
+    operationId: z.string(),
+    done: z.boolean(),
+    warning: z.string().nullable()
+  }),
   input: z.object({
     operationId: z.string(),
     quantity: z.number().positive()
@@ -3518,18 +3587,14 @@ export const completeOperation = defineServiceFn({
   }
 });
 
-/**
- * Pin a job operation's need-by date, or clear the pin.
- *
- * @remarks
- * A date marks the operation manually scheduled: the scheduler takes it as
- * the operation's need-by and never overwrites it; null hands it back to the
- * scheduler. Then the schedule is regenerated, so the pin propagates to the
- * operations upstream.
- *
- * @mcp
- */
 export const setJobOperationDueDate = defineServiceFn({
+  publish: true,
+  title: "Pin a job operation's need-by date, or clear the pin",
+  description: `A date marks the operation manually scheduled: the scheduler takes it as
+the operation's need-by and never overwrites it; null hands it back to the
+scheduler. Then the schedule is regenerated, so the pin propagates to the
+operations upstream.`,
+  output: rows.jobOperation.pick({ id: true }).meta({ table: "jobOperation" }),
   input: z.object({ id: z.string(), dueDate: z.string().nullable() }),
   permission: { "production.jobs": "Edit" },
 
@@ -3559,16 +3624,14 @@ export const setJobOperationDueDate = defineServiceFn({
   }
 });
 
-/**
- * Copy a procedure's steps and parameters onto a job operation.
- *
- * @remarks
- * Syncs procedure `procedureId` into operation `operationId`
- * (`get-method` `procedureToOperation`).
- *
- * @mcp
- */
 export const syncJobOperationProcedure = defineServiceFn({
+  publish: true,
+  title: "Copy a procedure's steps and parameters onto a job operation",
+  description: `Syncs procedure \`procedureId\` into operation \`operationId\`
+(\`get-method\` \`procedureToOperation\`).`,
+  output: z.object({
+    operationId: z.string()
+  }),
   input: z.object({ operationId: z.string(), procedureId: z.string() }),
   permission: { "production.jobs": "Edit" },
 
@@ -3611,17 +3674,16 @@ export const syncJobOperationProcedure = defineServiceFn({
   }
 });
 
-/**
- * Move a batch card on the operations board: its place in the dispatch order.
- *
- * @remarks
- * A batch card sits at its earliest member's priority, so every open member
- * takes `priority`. Only the dispatch order changes; nothing is rescheduled.
- * A Completing or Completed batch is read-only ("Batch unavailable").
- *
- * @mcp
- */
 export const reprioritizeBatch = defineServiceFn({
+  publish: true,
+  title:
+    "Move a batch card on the operations board: its place in the dispatch order",
+  description: `A batch card sits at its earliest member's priority, so every open member
+takes \`priority\`. Only the dispatch order changes; nothing is rescheduled.
+A Completing or Completed batch is read-only ("Batch unavailable").`,
+  output: z.object({
+    batchId: z.string()
+  }),
   input: z.object({
     batchId: z.string().min(1),
     priority: z.number().refine(Number.isFinite, "Priority must be finite")
@@ -3665,19 +3727,17 @@ export const reprioritizeBatch = defineServiceFn({
   }
 });
 
-/**
- * Merge a completed batch's output lots of one item into one lot.
- *
- * @remarks
- * The ERP catch-up for a batch whose completion prompt was skipped. Only a
- * Completed batch qualifies. Its members' Available output lots of `itemId`
- * are read here, never taken from the caller; fewer than two is refused. The
- * merged lot's genealogy keeps every source job (`issue`
- * `mergeTrackedEntities`).
- *
- * @mcp
- */
 export const mergeBatchOutputs = defineServiceFn({
+  publish: true,
+  title: "Merge a completed batch's output lots of one item into one lot",
+  description: `The ERP catch-up for a batch whose completion prompt was skipped. Only a
+Completed batch qualifies. Its members' Available output lots of \`itemId\`
+are read here, never taken from the caller; fewer than two is refused. The
+merged lot's genealogy keeps every source job (\`issue\`
+\`mergeTrackedEntities\`).`,
+  output: z.object({
+    readableId: z.record(z.string(), z.unknown()).nullable()
+  }),
   input: z.object({ batchId: z.string().min(1), itemId: z.string() }),
   permission: { "production.batches": "Edit" },
 
@@ -3733,22 +3793,21 @@ export const mergeBatchOutputs = defineServiceFn({
   }
 });
 
-/**
- * Create an operation batch, optionally released at once.
- *
- * @remarks
- * Groups open operations of one batchable process at `locationId` into a
- * Planned batch (`batch-operations` `create`: eligibility, the process's
- * material rules and the planned output lots are checked there). With
- * `release`, the operations' Draft / Planned jobs are then released through
- * the job page's checks (`purchaseOrdersBySupplierId` is the release dialog's
- * choice), the batch is put on the floor and the scheduler is told. When the
- * jobs' checks refuse, nothing is released and the batch is taken apart
- * again; any other failure leaves it Planned, to release or dissolve.
- *
- * @mcp
- */
 export const createBatch = defineServiceFn({
+  publish: true,
+  title: "Create an operation batch, optionally released at once",
+  description: `Groups open operations of one batchable process at \`locationId\` into a
+Planned batch (\`batch-operations\` \`create\`: eligibility, the process's
+material rules and the planned output lots are checked there). With
+\`release\`, the operations' Draft / Planned jobs are then released through
+the job page's checks (\`purchaseOrdersBySupplierId\` is the release dialog's
+choice), the batch is put on the floor and the scheduler is told. When the
+jobs' checks refuse, nothing is released and the batch is taken apart
+again; any other failure leaves it Planned, to release or dissolve.`,
+  output: z.object({
+    batchId: z.string().nullable(),
+    readableId: z.string().nullable()
+  }),
   input: z.object({
     locationId: z.string().min(1),
     workCenterId: z.string().optional(),
@@ -3849,16 +3908,14 @@ export const createBatch = defineServiceFn({
   }
 });
 
-/**
- * Take a released batch back off the floor.
- *
- * @remarks
- * Allowed only before its first production event (`batch-operations`
- * `unrelease`); the batch goes back to Planned. Then the scheduler is told.
- *
- * @mcp
- */
 export const unreleaseBatch = defineServiceFn({
+  publish: true,
+  title: "Take a released batch back off the floor",
+  description: `Allowed only before its first production event (\`batch-operations\`
+\`unrelease\`); the batch goes back to Planned. Then the scheduler is told.`,
+  output: z.object({
+    batchId: z.string()
+  }),
   input: z.object({ batchId: z.string().min(1) }),
   permission: { "production.batches": "Edit" },
 
@@ -3895,19 +3952,17 @@ export const unreleaseBatch = defineServiceFn({
   }
 });
 
-/**
- * Change a batch's members or work center, or dissolve it.
- *
- * @remarks
- * `add` and `remove` take `jobOperationIds`; `update` sets the work center
- * (none clears it); `dissolve` deletes a batch that has not started. The
- * `batch-operations` server function checks each (eligibility, the material
- * rules, the batch's status) and its refusal is returned as a `rule` error.
- * Release and unrelease are their own operations.
- *
- * @mcp
- */
 export const updateBatch = defineServiceFn({
+  publish: true,
+  title: "Change a batch's members or work center, or dissolve it",
+  description: `\`add\` and \`remove\` take \`jobOperationIds\`; \`update\` sets the work center
+(none clears it); \`dissolve\` deletes a batch that has not started. The
+\`batch-operations\` server function checks each (eligibility, the material
+rules, the batch's status) and its refusal is returned as a \`rule\` error.
+Release and unrelease are their own operations.`,
+  output: z.object({
+    batchId: z.string()
+  }),
   input: z.object({
     batchId: z.string().min(1),
     type: z.enum(["add", "remove", "update", "dissolve"]),
@@ -3989,19 +4044,16 @@ export const dissolveBatches = defineServiceFn({
   }
 });
 
-// --- People board ---------------------------------------------------------
-/**
- * Put a person at a work center for a date.
- *
- * @remarks
- * Without `hours` the person works the whole shift there and their other
- * stations that day are replaced; with `hours` this station gets that part of
- * the day. The employee, location, work center and shift must be this
- * company's. Then the work center is rescheduled.
- *
- * @mcp
- */
 export const assignPerson = defineServiceFn({
+  publish: true,
+  title: "Put a person at a work center for a date",
+  description: `Without \`hours\` the person works the whole shift there and their other
+stations that day are replaced; with \`hours\` this station gets that part of
+the day. The employee, location, work center and shift must be this
+company's. Then the work center is rescheduled.`,
+  output: z.object({
+    employeeId: z.string()
+  }),
   input: peopleAssignmentValidator.omit({ id: true }),
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4033,15 +4085,13 @@ export const assignPerson = defineServiceFn({
   }
 });
 
-/**
- * Remove a person's assignment.
- *
- * @remarks
- * Then the work center it was at is rescheduled.
- *
- * @mcp destructive
- */
 export const unassignPerson = defineServiceFn({
+  publish: "destructive",
+  title: "Remove a person's assignment",
+  description: "Then the work center it was at is rescheduled.",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.object({ id: z.string().min(1) }),
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4065,16 +4115,14 @@ export const unassignPerson = defineServiceFn({
   }
 });
 
-/**
- * Mark a person absent on a date.
- *
- * @remarks
- * The scheduler stops counting them that day; every work center they are
- * assigned at is rescheduled.
- *
- * @mcp
- */
 export const markPersonAbsent = defineServiceFn({
+  publish: true,
+  title: "Mark a person absent on a date",
+  description: `The scheduler stops counting them that day; every work center they are
+assigned at is rescheduled.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: peopleAbsenceValidator.omit({ id: true }),
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4104,16 +4152,14 @@ export const markPersonAbsent = defineServiceFn({
   }
 });
 
-/**
- * Clear a person's absence.
- *
- * @remarks
- * Every work center they are assigned at on `date` (the company's today when
- * not given) is rescheduled.
- *
- * @mcp destructive
- */
 export const clearPersonAbsence = defineServiceFn({
+  publish: "destructive",
+  title: "Clear a person's absence",
+  description: `Every work center they are assigned at on \`date\` (the company's today when
+not given) is rescheduled.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: z.object({ id: z.string().min(1), date: z.string().optional() }),
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4141,16 +4187,14 @@ export const clearPersonAbsence = defineServiceFn({
   }
 });
 
-/**
- * Move a person's assignment to another work center.
- *
- * @remarks
- * A move onto a station the person already works that day merges the two.
- * Both the station they left and the one they joined are rescheduled.
- *
- * @mcp
- */
 export const movePerson = defineServiceFn({
+  publish: true,
+  title: "Move a person's assignment to another work center",
+  description: `A move onto a station the person already works that day merges the two.
+Both the station they left and the one they joined are rescheduled.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: peopleMoveValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4179,19 +4223,17 @@ export const movePerson = defineServiceFn({
   }
 });
 
-/**
- * Move a person's assignment to another person or another day, at the same
- * work center.
- *
- * @remarks
- * A move onto a day where that person already works the same work center
- * merges the two (hours add); onto a day where they work another work center,
- * their day is split across both. Refused when the person is absent that day.
- * The work center is rescheduled.
- *
- * @mcp
- */
 export const movePersonCell = defineServiceFn({
+  publish: true,
+  title:
+    "Move a person's assignment to another person or another day, at the same work center",
+  description: `A move onto a day where that person already works the same work center
+merges the two (hours add); onto a day where they work another work center,
+their day is split across both. Refused when the person is absent that day.
+The work center is rescheduled.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: peopleMoveCellValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4223,18 +4265,16 @@ export const movePersonCell = defineServiceFn({
   }
 });
 
-/**
- * Set a person's whole day: the stations they work, their hours at each, the
- * day's note and overtime.
- *
- * @remarks
- * The given rows become the day's assignments in one transaction (updated,
- * inserted or deleted to match). Every station they are at afterwards is
- * rescheduled.
- *
- * @mcp
- */
 export const setPersonDay = defineServiceFn({
+  publish: true,
+  title:
+    "Set a person's whole day: the stations they work, their hours at each, the day's note and overtime",
+  description: `The given rows become the day's assignments in one transaction (updated,
+inserted or deleted to match). Every station they are at afterwards is
+rescheduled.`,
+  output: z.object({
+    employeeId: z.string()
+  }),
   input: peopleDayValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4269,16 +4309,14 @@ export const setPersonDay = defineServiceFn({
   }
 });
 
-/**
- * Set the hours of one assignment; none means the whole shift.
- *
- * @remarks
- * Lowering them frees the rest of the day for another station. Then the work
- * center is rescheduled.
- *
- * @mcp
- */
 export const setPersonHours = defineServiceFn({
+  publish: true,
+  title: "Set the hours of one assignment; none means the whole shift",
+  description: `Lowering them frees the rest of the day for another station. Then the work
+center is rescheduled.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: peopleHoursValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4298,19 +4336,18 @@ export const setPersonHours = defineServiceFn({
   }
 });
 
-/**
- * Authorize overtime for every assignment at a location on a date, or a range
- * of dates.
- *
- * @remarks
- * Optionally only a department's work centers or one shift. One UPDATE, so it
- * applies to all or none. Every work center touched is rescheduled. Returns
- * how many assignments were updated (`updated`), and on how many person-days
- * (`personDays`: a person split across stations is one).
- *
- * @mcp
- */
 export const setPeopleOvertime = defineServiceFn({
+  publish: true,
+  title:
+    "Authorize overtime for every assignment at a location on a date, or a range of dates",
+  description: `Optionally only a department's work centers or one shift. One UPDATE, so it
+applies to all or none. Every work center touched is rescheduled. Returns
+how many assignments were updated (\`updated\`), and on how many person-days
+(\`personDays\`: a person split across stations is one).`,
+  output: z.object({
+    updated: z.number(),
+    personDays: z.number()
+  }),
   input: peopleOvertimeBulkValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4349,16 +4386,15 @@ export const setPeopleOvertime = defineServiceFn({
   }
 });
 
-/**
- * Copy one day's people board at a location to another date.
- *
- * @remarks
- * People already assigned on the target date, or absent there, are skipped;
- * overtime is not copied. Then the location is rescheduled.
- *
- * @mcp
- */
 export const copyPeopleDay = defineServiceFn({
+  publish: true,
+  title: "Copy one day's people board at a location to another date",
+  description: `People already assigned on the target date, or absent there, are skipped;
+overtime is not copied. Then the location is rescheduled.`,
+  output: z.object({
+    copied: z.number(),
+    skipped: z.number()
+  }),
   input: copyPeopleBoardValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4389,20 +4425,20 @@ export const copyPeopleDay = defineServiceFn({
   }
 });
 
-/**
- * Put a person at a work center for a whole week.
- *
- * @remarks
- * One assignment per working day of their shift (Monday to Friday when it has
- * none) from `weekStart`, leaving a day they are off or already booked in that
- * shift as it is. Then the work center is rescheduled.
- *
- * @returns `assigned`, the days written, and `skipped`, the working days left
- * as they were.
- *
- * @mcp
- */
 export const assignPersonWeek = defineServiceFn({
+  publish: true,
+  title: "Put a person at a work center for a whole week",
+  description: `One assignment per working day of their shift (Monday to Friday when it has
+none) from \`weekStart\`, leaving a day they are off or already booked in that
+shift as it is. Then the work center is rescheduled.
+
+Returns \`assigned\`, the days written, and \`skipped\`, the working days left
+as they were.`,
+  output: z.object({
+    employeeId: z.string(),
+    assigned: z.number(),
+    skipped: z.number()
+  }),
   input: peopleWeekAssignValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4437,15 +4473,13 @@ export const assignPersonWeek = defineServiceFn({
   }
 });
 
-/**
- * Remove a person from a work center for the week from `weekStart`.
- *
- * @remarks
- * Then the work center is rescheduled.
- *
- * @mcp destructive
- */
 export const unassignPersonWeek = defineServiceFn({
+  publish: "destructive",
+  title: "Remove a person from a work center for the week from `weekStart`",
+  description: "Then the work center is rescheduled.",
+  output: z.object({
+    employeeId: z.string()
+  }),
   input: peopleWeekUnassignValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4475,15 +4509,13 @@ export const unassignPersonWeek = defineServiceFn({
   }
 });
 
-/**
- * Move a person's week from one work center to another.
- *
- * @remarks
- * Then the work center they joined is rescheduled.
- *
- * @mcp
- */
 export const movePersonWeek = defineServiceFn({
+  publish: true,
+  title: "Move a person's week from one work center to another",
+  description: "Then the work center they joined is rescheduled.",
+  output: z.object({
+    employeeId: z.string()
+  }),
   input: peopleWeekMoveValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4513,16 +4545,15 @@ export const movePersonWeek = defineServiceFn({
   }
 });
 
-/**
- * Copy a whole week's people board at a location to another week.
- *
- * @remarks
- * The same skip rules as a day copy, day by day. Then the location is
- * rescheduled.
- *
- * @mcp
- */
 export const copyPeopleWeekBoard = defineServiceFn({
+  publish: true,
+  title: "Copy a whole week's people board at a location to another week",
+  description: `The same skip rules as a day copy, day by day. Then the location is
+rescheduled.`,
+  output: z.object({
+    copied: z.number(),
+    skipped: z.number()
+  }),
   input: copyPeopleWeekValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4553,16 +4584,15 @@ export const copyPeopleWeekBoard = defineServiceFn({
   }
 });
 
-/**
- * Mark a person absent for a range of dates (at most 62 days).
- *
- * @remarks
- * One absence per date; a date already marked is skipped. Then the scheduler
- * is told. Returns how many days were marked.
- *
- * @mcp
- */
 export const markPersonAbsentRange = defineServiceFn({
+  publish: true,
+  title: "Mark a person absent for a range of dates (at most 62 days)",
+  description: `One absence per date; a date already marked is skipped. Then the scheduler
+is told. Returns how many days were marked.`,
+  output: z.object({
+    created: z.number(),
+    skipped: z.number()
+  }),
   input: peopleAbsenceRangeValidator,
   permission: { "production.resourcePlanning": "Edit" },
 
@@ -4589,34 +4619,48 @@ export const markPersonAbsentRange = defineServiceFn({
   }
 });
 
-// --- Production planning --------------------------------------------------
-
-/**
- * Create planned jobs for planning's suggested Make orders.
- *
- * @remarks
- * `items` are the parts being ordered, each with its orders (quantity, start
- * and due date, the planning week). Only new jobs: an order naming an
- * existing job is refused, since an existing job is changed through
- * `updatePlannedJob` or Apply. The location and every item must
- * be this company's. Per item: one whose manufacturing is blocked, needs
- * configuration or is held by an unreleased change notice is skipped and
- * named in `errors`. An order with a date that is not a real `YYYY-MM-DD` day
- * is named in `errors`. An order that starts (its start date, else its due
- * date less the item's lead time) before the location's today is refused and
- * listed in `refusedOrders` (item, segment and its index in the item's
- * `orders`). The item's other orders are still made. Each
- * becomes a Planned job (ASAP or Soft Deadline) at the location with the
- * item's method; the Make suggestions the orders answer are settled by the
- * quantity ordered. A job whose method could not be copied is kept and named
- * in `warnings`. The jobs' supply is recorded per week (`supplyForecast`) and
- * their requirements are recalculated. An item with no orders is counted as already planned (it has
- * an open job) or as needing nothing. When not one item could be ordered the
- * call fails with the first errors.
- *
- * @mcp
- */
 export const orderPlannedJobs = defineServiceFn({
+  publish: true,
+  title: "Create planned jobs for planning's suggested Make orders",
+  description: `\`items\` are the parts being ordered, each with its orders (quantity, start
+and due date, the planning week). Only new jobs: an order naming an
+existing job is refused, since an existing job is changed through
+\`updatePlannedJob\` or Apply. The location and every item must
+be this company's. Per item: one whose manufacturing is blocked, needs
+configuration or is held by an unreleased change notice is skipped and
+named in \`errors\`. An order with a date that is not a real \`YYYY-MM-DD\` day
+is named in \`errors\`. An order that starts (its start date, else its due
+date less the item's lead time) before the location's today is refused and
+listed in \`refusedOrders\` (item, segment and its index in the item's
+\`orders\`). The item's other orders are still made. Each
+becomes a Planned job (ASAP or Soft Deadline) at the location with the
+item's method; the Make suggestions the orders answer are settled by the
+quantity ordered. A job whose method could not be copied is kept and named
+in \`warnings\`. The jobs' supply is recorded per week (\`supplyForecast\`) and
+their requirements are recalculated. An item with no orders is counted as already planned (it has
+an open job) or as needing nothing. When not one item could be ordered the
+call fails with the first errors.`,
+  output: z.object({
+    jobs: z.array(
+      z.object({
+        id: z.string(),
+        readableId: z.string()
+      })
+    ),
+    alreadyPlannedItemCount: z.number(),
+    noDemandItemCount: z.number(),
+    processedItems: z.number(),
+    totalItems: z.number(),
+    refusedOrders: z.array(
+      z.object({
+        itemId: z.string(),
+        planningSegmentId: z.string(),
+        index: z.number()
+      })
+    ),
+    warnings: z.array(z.string()),
+    errors: z.array(z.string())
+  }),
   input: z.object({
     locationId: z.string(),
     items: z
@@ -5013,20 +5057,19 @@ export const orderPlannedJobs = defineServiceFn({
 const notEditableFromPlanning =
   "This job is no longer Draft or Planned. Change it on the job.";
 
-/**
- * Change a planned job's quantity or due date from the planning drawer.
- *
- * @remarks
- * Only a Draft or Planned job at `locationId` (`isJobEditableFromPlanning`,
- * checked again in the UPDATE itself), so a job released to the floor is
- * never edited from planning; a quantity change restates the scrap. Then a
- * new quantity recalculates the job's requirements, a new date tells the
- * scheduler. A failure there leaves the edit saved and is returned as
- * `warning`.
- *
- * @mcp
- */
 export const updatePlannedJob = defineServiceFn({
+  publish: true,
+  title: "Change a planned job's quantity or due date from the planning drawer",
+  description: `Only a Draft or Planned job at \`locationId\` (\`isJobEditableFromPlanning\`,
+checked again in the UPDATE itself), so a job released to the floor is
+never edited from planning; a quantity change restates the scrap. Then a
+new quantity recalculates the job's requirements, a new date tells the
+scheduler. A failure there leaves the edit saved and is returned as
+\`warning\`.`,
+  output: z.object({
+    id: z.string(),
+    warning: z.string().nullable()
+  }),
   input: z.object({
     locationId: z.string(),
     job: z.discriminatedUnion("field", [
@@ -5103,18 +5146,17 @@ export const updatePlannedJob = defineServiceFn({
     };
   }
 });
-/**
- * Plan a Draft job from the planning drawer.
- *
- * @remarks
- * Only this location's make-to-stock Draft jobs: a job a sales order owns is
- * that order's, not planning's. Then `planDraftJob`: the requirements
- * recalculation, Draft → Planned, and MRP, so the job counts as supply and
- * the Make suggestion shrinks by it. `warning` is set when MRP did not run.
- *
- * @mcp
- */
 export const planJobFromPlanning = defineServiceFn({
+  publish: true,
+  title: "Plan a Draft job from the planning drawer",
+  description: `Only this location's make-to-stock Draft jobs: a job a sales order owns is
+that order's, not planning's. Then \`planDraftJob\`: the requirements
+recalculation, Draft → Planned, and MRP, so the job counts as supply and
+the Make suggestion shrinks by it. \`warning\` is set when MRP did not run.`,
+  output: z.object({
+    id: z.string(),
+    warning: z.string().nullable()
+  }),
   input: z.object({ locationId: z.string(), jobId: z.string().min(1) }),
   permission: { "production.jobs": "Edit" },
 
@@ -5153,36 +5195,48 @@ const CHANGE_ACTION_TYPES = [
   "Cancel"
 ] as const;
 
-/**
- * Apply MRP's change suggestions to their jobs.
- *
- * @remarks
- * Every id is read from the persisted worklist (only an Open change action on
- * a job or a planned order; the type, job and suggested value come from the row, never the
- * caller); `type` keeps only actions of that type. A job that is not Draft or
- * Planned is never edited from planning: its action is listed in
- * `requiresManualAction`. Expedite / Defer move the jobs' due dates in one
- * transaction, then the scheduler is told once. Increase / Decrease set the
- * job's quantity (guarded on Draft / Planned in the UPDATE) and recalculate
- * it; Cancel runs `cancelJob` from Draft / Planned. Each of those
- * is claimed right before its change, three jobs at a time, and a failed one
- * gives its claim back. An action on a Make planned order edits that order
- * in one transaction: Expedite / Defer set its due date (the release date
- * moves by the same days), Increase / Decrease its quantity, and the order
- * becomes Firm; Cancel deletes it. When any such action applied, MRP runs
- * once the batch is written (`replanAfterChange`), as after a firm or an
- * edit. With no `type`, an Open Transfer or Borrow creates a
- * Draft project stock transfer (`applyTransferPlanningActions`, which needs
- * Edit on Projects). Returns what was `applied`, the `transfers` created,
- * what needs review, `warnings` (applied, with a follow-up step that failed)
- * and `errors`. Needs Edit on Material Planning; an action on a job also
- * needs Edit on Jobs, else it is listed in `errors`. Every read comes before
- * the first write, so once something is applied a later failure is listed in
- * `errors` and the answer still names what was applied.
- *
- * @mcp
- */
 export const applyPlanningActions = defineServiceFn({
+  publish: true,
+  title: "Apply MRP's change suggestions to their jobs",
+  description: `Every id is read from the persisted worklist (only an Open change action on
+a job or a planned order; the type, job and suggested value come from the row, never the
+caller); \`type\` keeps only actions of that type. A job that is not Draft or
+Planned is never edited from planning: its action is listed in
+\`requiresManualAction\`. Expedite / Defer move the jobs' due dates in one
+transaction, then the scheduler is told once. Increase / Decrease set the
+job's quantity (guarded on Draft / Planned in the UPDATE) and recalculate
+it; Cancel runs \`cancelJob\` from Draft / Planned. Each of those
+is claimed right before its change, three jobs at a time, and a failed one
+gives its claim back. An action on a Make planned order edits that order
+in one transaction: Expedite / Defer set its due date (the release date
+moves by the same days), Increase / Decrease its quantity, and the order
+becomes Firm; Cancel deletes it. When any such action applied, MRP runs
+once the batch is written (\`replanAfterChange\`), as after a firm or an
+edit. With no \`type\`, an Open Transfer or Borrow creates a
+Draft project stock transfer (\`applyTransferPlanningActions\`, which needs
+Edit on Projects). Returns what was \`applied\`, the \`transfers\` created,
+what needs review, \`warnings\` (applied, with a follow-up step that failed)
+and \`errors\`. Needs Edit on Material Planning; an action on a job also
+needs Edit on Jobs, else it is listed in \`errors\`. Every read comes before
+the first write, so once something is applied a later failure is listed in
+\`errors\` and the answer still names what was applied.`,
+  output: z.object({
+    applied: z.array(z.string()),
+    transfers: z.array(
+      z.object({
+        id: z.string(),
+        projectStockTransferId: z.string()
+      })
+    ),
+    requiresManualAction: z.array(
+      z.object({
+        id: z.string(),
+        jobId: z.string().nullable()
+      })
+    ),
+    warnings: z.array(z.string()),
+    errors: z.array(z.string())
+  }),
   input: z.object({
     planningActionIds: planningActionIdsInput,
     type: z.enum(CHANGE_ACTION_TYPES).optional()
@@ -5713,16 +5767,15 @@ export const updatePlannedOrder = defineServiceFn({
   }
 });
 
-/**
- * Dismiss production planning suggestions.
- *
- * @remarks
- * Only Open Make-side actions change; a dismissed one stays dismissed until
- * its need changes materially. Returns how many changed.
- *
- * @mcp
- */
 export const dismissProductionPlanningActions = defineServiceFn({
+  publish: true,
+  title: "Dismiss production planning suggestions",
+  description: `Only Open Make-side actions change; a dismissed one stays dismissed until
+its need changes materially. Returns how many changed.`,
+  output: z.object({
+    changed: z.number(),
+    requested: z.number()
+  }),
   input: z.object({ planningActionIds: planningActionIdsInput }),
   permission: { "production.materialPlanning": "Edit" },
 
@@ -5742,15 +5795,15 @@ export const dismissProductionPlanningActions = defineServiceFn({
   }
 });
 
-/**
- * Reopen dismissed production planning suggestions.
- *
- * @remarks
- * Only Dismissed Make-side actions change. Returns how many changed.
- *
- * @mcp
- */
 export const reopenProductionPlanningActions = defineServiceFn({
+  publish: true,
+  title: "Reopen dismissed production planning suggestions",
+  description:
+    "Only Dismissed Make-side actions change. Returns how many changed.",
+  output: z.object({
+    changed: z.number(),
+    requested: z.number()
+  }),
   input: z.object({ planningActionIds: planningActionIdsInput }),
   permission: { "production.materialPlanning": "Edit" },
 
@@ -5773,17 +5826,17 @@ export const reopenProductionPlanningActions = defineServiceFn({
   }
 });
 
-/**
- * Assign production planning suggestions to an employee, or unassign them.
- *
- * @remarks
- * The assignee must be an active employee of this company; none unassigns.
- * The assignment overrides the owner MRP would resolve on its next run. Only
- * Open and Dismissed Make-side actions change. Returns how many changed.
- *
- * @mcp
- */
 export const assignProductionPlanningActions = defineServiceFn({
+  publish: true,
+  title:
+    "Assign production planning suggestions to an employee, or unassign them",
+  description: `The assignee must be an active employee of this company; none unassigns.
+The assignment overrides the owner MRP would resolve on its next run. Only
+Open and Dismissed Make-side actions change. Returns how many changed.`,
+  output: z.object({
+    changed: z.number(),
+    requested: z.number()
+  }),
   input: z.object({
     planningActionIds: planningActionIdsInput,
     assignee: z.string().optional()
@@ -5817,19 +5870,16 @@ export const assignProductionPlanningActions = defineServiceFn({
   }
 });
 
-// --- Production quantities and procedures ---------------------------------
-
-/**
- * Record a production quantity (good, scrap or rework) on a job operation.
- *
- * @remarks
- * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled). A scrap reason is kept only on Scrap. A back-office entry: the
- * work event says it came from the ERP, not the shop floor.
- *
- * @mcp
- */
 export const createProductionQuantity = defineServiceFn({
+  publish: true,
+  title:
+    "Record a production quantity (good, scrap or rework) on a job operation",
+  description: `Refused when the operation's job is locked (Completed, Closed or
+Cancelled). A scrap reason is kept only on Scrap. A back-office entry: the
+work event says it came from the ERP, not the shop floor.`,
+  output: rows.productionQuantity
+    .pick({ id: true })
+    .meta({ table: "productionQuantity" }),
   input: productionQuantityValidator,
   permission: { "production.jobs": "Create" },
 
@@ -5930,15 +5980,14 @@ export const updateProductionQuantity = defineServiceFn({
   }
 });
 
-/**
- * Change procedures' name, content, status, process or tags.
- *
- * @remarks
- * A field left out is unchanged. One UPDATE for every procedure given.
- *
- * @mcp
- */
 export const setProcedureFields = defineServiceFn({
+  publish: true,
+  title: "Change procedures' name, content, status, process or tags",
+  description:
+    "A field left out is unchanged. One UPDATE for every procedure given.",
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: z.array(z.string()).min(1),
     name: z.string().optional(),
@@ -5973,21 +6022,19 @@ export const setProcedureFields = defineServiceFn({
   }
 });
 
-// --- Assembly instructions -------------------------------------------------
-/**
- * Create an assembly instruction for an item from its 3D model.
- *
- * @remarks
- * The model is `modelUploadId` when it is this company's and usable, else
- * the item's own. Refused when there is no usable model, and when the model
- * still needs converting while the geometry service is down. Then the
- * instruction is created, and the model converted when it is not yet, or
- * motion planning started when it is converted and has no plan. `autogen`
- * says the page should generate the steps once the plan is ready.
- *
- * @mcp
- */
 export const createAssemblyInstruction = defineServiceFn({
+  publish: true,
+  title: "Create an assembly instruction for an item from its 3D model",
+  description: `The model is \`modelUploadId\` when it is this company's and usable, else
+the item's own. Refused when there is no usable model, and when the model
+still needs converting while the geometry service is down. Then the
+instruction is created, and the model converted when it is not yet, or
+motion planning started when it is converted and has no plan. \`autogen\`
+says the page should generate the steps once the plan is ready.`,
+  output: z.object({
+    id: z.string(),
+    autogen: z.boolean()
+  }),
   input: z.object({
     itemId: z.string().min(1),
     modelUploadId: z.string().optional()
@@ -6080,20 +6127,18 @@ export const createAssemblyInstruction = defineServiceFn({
   }
 });
 
-/**
- * Re-run motion planning for an instruction's model.
- *
- * @remarks
- * The model must be converted, the geometry service up and no plan running.
- * A stale Queued or Processing plan row (its event lost, or its worker gone)
- * is failed first so it can't shadow the new run. With steps, the plan keeps
- * their order and re-plans the motions; `fresh` (Regenerate Steps) plans from
- * scratch, re-detecting grouping, and is refused while a step is manually
- * authored or Done. `mode` says which run started.
- *
- * @mcp
- */
 export const replanAssembly = defineServiceFn({
+  publish: true,
+  title: "Re-run motion planning for an instruction's model",
+  description: `The model must be converted, the geometry service up and no plan running.
+A stale Queued or Processing plan row (its event lost, or its worker gone)
+is failed first so it can't shadow the new run. With steps, the plan keeps
+their order and re-plans the motions; \`fresh\` (Regenerate Steps) plans from
+scratch, re-detecting grouping, and is refused while a step is manually
+authored or Done. \`mode\` says which run started.`,
+  output: z.object({
+    mode: z.enum(["fresh", "plan", "remotion"])
+  }),
   input: z.object({ id: z.string(), fresh: z.boolean().default(false) }),
   permission: { "production.assemblies": "Edit" },
 
@@ -6178,20 +6223,20 @@ export const replanAssembly = defineServiceFn({
   }
 });
 
-/**
- * Generate an instruction's steps from its model's motion plan.
- *
- * @remarks
- * `generate` needs an instruction with no steps; `regenerate` replaces them
- * and is refused while a step is manually authored or Done. With no plan yet
- * this starts one (planning is lazy) unless the model is still converting or a
- * plan is already running, and answers `planning: true`: the page polls and
- * submits again when the plan lands. Steps are seeded with the BOM items the
- * components map to; `unmappedComponentCount` is the components with none.
- *
- * @mcp destructive
- */
 export const generateAssemblySteps = defineServiceFn({
+  publish: "destructive",
+  title: "Generate an instruction's steps from its model's motion plan",
+  description: `\`generate\` needs an instruction with no steps; \`regenerate\` replaces them
+and is refused while a step is manually authored or Done. With no plan yet
+this starts one (planning is lazy) unless the model is still converting or a
+plan is already running, and answers \`planning: true\`: the page polls and
+submits again when the plan lands. Steps are seeded with the BOM items the
+components map to; \`unmappedComponentCount\` is the components with none.`,
+  output: z.object({
+    planning: z.boolean(),
+    created: z.number(),
+    unmappedComponentCount: z.number()
+  }),
   input: z.object({
     id: z.string(),
     mode: z.enum(["generate", "regenerate"]).default("generate")
@@ -6254,18 +6299,16 @@ export const generateAssemblySteps = defineServiceFn({
   }
 });
 
-/**
- * Cancel an instruction's running model conversion or motion plan.
- *
- * @remarks
- * Fails the Processing job rows of that `kind`, then tells the geometry
- * service to stop them (best effort: without it, a finishing job would bring
- * the run back). Cancelling a conversion fails the model's conversion too.
- * `cancelled` is how many jobs were running.
- *
- * @mcp destructive
- */
 export const cancelAssemblyJob = defineServiceFn({
+  publish: "destructive",
+  title: "Cancel an instruction's running model conversion or motion plan",
+  description: `Fails the Processing job rows of that \`kind\`, then tells the geometry
+service to stop them (best effort: without it, a finishing job would bring
+the run back). Cancelling a conversion fails the model's conversion too.
+\`cancelled\` is how many jobs were running.`,
+  output: z.object({
+    cancelled: z.number()
+  }),
   input: z.object({ id: z.string(), kind: z.enum(["convert", "plan"]) }),
   permission: { "production.assemblies": "Edit" },
 
@@ -6322,13 +6365,13 @@ export const cancelAssemblyJob = defineServiceFn({
   }
 });
 
-/**
- * Throw away an instruction's converted model and plans, and convert it
- * again from the source file.
- *
- * @mcp destructive
- */
 export const reconvertAssemblyModel = defineServiceFn({
+  publish: "destructive",
+  title:
+    "Throw away an instruction's converted model and plans, and convert it again from the source file",
+  output: z.object({
+    modelUploadId: z.string()
+  }),
   input: z.object({ id: z.string() }),
   permission: { "production.assemblies": "Edit" },
 
@@ -6355,18 +6398,16 @@ export const reconvertAssemblyModel = defineServiceFn({
   }
 });
 
-/**
- * Convert an instruction's model that has not been converted, or whose last
- * conversion failed.
- *
- * @remarks
- * Refused while a conversion is running, for a converted model, for a format
- * the geometry service cannot convert (only STEP), and while the service is
- * down.
- *
- * @mcp
- */
 export const convertAssemblyModel = defineServiceFn({
+  publish: true,
+  title:
+    "Convert an instruction's model that has not been converted, or whose last conversion failed",
+  description: `Refused while a conversion is running, for a converted model, for a format
+the geometry service cannot convert (only STEP), and while the service is
+down.`,
+  output: z.object({
+    modelUploadId: z.string()
+  }),
   input: z.object({ id: z.string() }),
   permission: { "production.assemblies": "Edit" },
 
@@ -6399,19 +6440,21 @@ export const convertAssemblyModel = defineServiceFn({
   }
 });
 
-/**
- * Match an instruction's model components to its item's bill of materials.
- *
- * @remarks
- * Strong name matches first, then unique quantity matches as low-confidence
- * fallbacks; existing mappings are kept. Then every step's materials are
- * backfilled from the full mapping set (additive: manual edits survive).
- * Returns how many components were mapped, the BOM lines left unmatched and
- * the step materials added.
- *
- * @mcp
- */
 export const matchAssemblyBom = defineServiceFn({
+  publish: true,
+  title:
+    "Match an instruction's model components to its item's bill of materials",
+  description: `Strong name matches first, then unique quantity matches as low-confidence
+fallbacks; existing mappings are kept. Then every step's materials are
+backfilled from the full mapping set (additive: manual edits survive).
+Returns how many components were mapped, the BOM lines left unmatched and
+the step materials added.`,
+  output: z.object({
+    materialsCreated: z.number(),
+    mapped: z.number(),
+    totalComponents: z.number(),
+    unmatchedBomItems: z.array(z.string())
+  }),
   input: z.object({ id: z.string() }),
   permission: { "production.assemblies": "Edit" },
 
@@ -6434,16 +6477,14 @@ export const matchAssemblyBom = defineServiceFn({
   }
 });
 
-/**
- * Map one model component (by geometry) to a BOM item.
- *
- * @remarks
- * A human-confirmed (high-confidence) mapping. The item flows onto every step
- * of the instruction that installs the component (additive).
- *
- * @mcp
- */
 export const mapAssemblyComponent = defineServiceFn({
+  publish: true,
+  title: "Map one model component (by geometry) to a BOM item",
+  description: `A human-confirmed (high-confidence) mapping. The item flows onto every step
+of the instruction that installs the component (additive).`,
+  output: z.object({
+    geometryHash: z.string()
+  }),
   input: z.object({
     id: z.string(),
     modelUploadId: z.string().min(1),
@@ -6482,18 +6523,16 @@ export const mapAssemblyComponent = defineServiceFn({
   }
 });
 
-/**
- * Move, copy or remove model components between an instruction's steps.
- *
- * @remarks
- * `move` takes them off every other step, `duplicate` adds them to the target
- * and keeps them where they are, `remove` takes them off every step. One
- * transaction. The target step then gets the BOM items those components map
- * to.
- *
- * @mcp destructive
- */
 export const reassignAssemblyComponents = defineServiceFn({
+  publish: "destructive",
+  title: "Move, copy or remove model components between an instruction's steps",
+  description: `\`move\` takes them off every other step, \`duplicate\` adds them to the target
+and keeps them where they are, \`remove\` takes them off every step. One
+transaction. The target step then gets the BOM items those components map
+to.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: assemblyStepComponentsReassignValidator.safeExtend({ id: z.string() }),
   permission: { "production.assemblies": "Edit" },
 
@@ -6528,16 +6567,14 @@ export const reassignAssemblyComponents = defineServiceFn({
   }
 });
 
-/**
- * Set the model components a step installs.
- *
- * @remarks
- * The components added pull their mapped BOM items onto the step's materials
- * (additive: a removal or a manual material edit is left alone).
- *
- * @mcp
- */
 export const setAssemblyStepComponents = defineServiceFn({
+  publish: true,
+  title: "Set the model components a step installs",
+  description: `The components added pull their mapped BOM items onto the step's materials
+(additive: a removal or a manual material edit is left alone).`,
+  output: z.object({
+    stepId: z.string()
+  }),
   input: z.object({
     id: z.string(),
     stepId: z.string(),
@@ -6583,19 +6620,23 @@ export const setAssemblyStepComponents = defineServiceFn({
   }
 });
 
-/**
- * Copy an instruction's steps into a job operation.
- *
- * @remarks
- * Refused when the operation's job is locked. Steps are matched by the
- * instruction step they came from: updated, inserted, or deleted when gone;
- * the operation's own steps are untouched. Each synced step's BOM parts,
- * slides and tools are linked from the operation's materials and tools.
- * Returns the counts, and the parts that had no matching material.
- *
- * @mcp destructive
- */
 export const syncAssemblyToOperation = defineServiceFn({
+  publish: "destructive",
+  title: "Copy an instruction's steps into a job operation",
+  description: `Refused when the operation's job is locked. Steps are matched by the
+instruction step they came from: updated, inserted, or deleted when gone;
+the operation's own steps are untouched. Each synced step's BOM parts,
+slides and tools are linked from the operation's materials and tools.
+Returns the counts, and the parts that had no matching material.`,
+  output: z.object({
+    created: z.number(),
+    updated: z.number(),
+    deleted: z.number(),
+    partsLinked: z.number(),
+    partsUnmatched: z.number(),
+    slidesSynced: z.number(),
+    toolsLinked: z.number()
+  }),
   input: z.object({ id: z.string(), operationId: z.string().min(1) }),
   permission: utils.syncAssemblyToOperationPermission,
 
@@ -6631,20 +6672,18 @@ export const syncAssemblyToOperation = defineServiceFn({
     }
   }
 });
-/**
- * Convert sales order lines to jobs
- *
- * @remarks
- * One job per lot (the item's batch size) for every Make to Order line of
- * order `orderId` that has no job yet, each with the line's configuration and
- * its quote line's method (the item's when the line was reconfigured). A line
- * whose item an unreleased change notice holds gets no job. A line that is
- * refused or fails is named in the refusal; the jobs made for the other lines
- * stay.
- *
- * @mcp
- */
 export const convertSalesOrderLinesToJobs = defineServiceFn({
+  publish: true,
+  title: "Convert sales order lines to jobs",
+  description: `One job per lot (the item's batch size) for every Make to Order line of
+order \`orderId\` that has no job yet, each with the line's configuration and
+its quote line's method (the item's when the line was reconfigured). A line
+whose item an unreleased change notice holds gets no job. A line that is
+refused or fails is named in the refusal; the jobs made for the other lines
+stay.`,
+  output: z.object({
+    orderId: z.string()
+  }),
   input: z.object({ orderId: z.string() }),
   permission: { "production.jobs": "Create" },
   async run(ctx, { orderId }) {
@@ -6783,12 +6822,12 @@ export const createSalesOrderLineJob = defineServiceFn({
   }
 });
 
-/**
- * Delete job operation step
- *
- * @mcp destructive
- */
 export const deleteJobOperationStep = defineServiceFn({
+  publish: "destructive",
+  title: "Delete job operation step",
+  output: z.array(
+    rows.jobOperationStep.pick({ id: true }).meta({ table: "jobOperationStep" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
@@ -6802,12 +6841,14 @@ export const deleteJobOperationStep = defineServiceFn({
   }
 });
 
-/**
- * Delete job operation step slide
- *
- * @mcp destructive
- */
 export const deleteJobOperationStepSlide = defineServiceFn({
+  publish: "destructive",
+  title: "Delete job operation step slide",
+  output: z.array(
+    rows.jobOperationStepSlide
+      .pick({ id: true })
+      .meta({ table: "jobOperationStepSlide" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
@@ -6821,12 +6862,14 @@ export const deleteJobOperationStepSlide = defineServiceFn({
   }
 });
 
-/**
- * Delete job operation parameter
- *
- * @mcp destructive
- */
 export const deleteJobOperationParameter = defineServiceFn({
+  publish: "destructive",
+  title: "Delete job operation parameter",
+  output: z.array(
+    rows.jobOperationParameter
+      .pick({ id: true })
+      .meta({ table: "jobOperationParameter" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
@@ -6840,12 +6883,12 @@ export const deleteJobOperationParameter = defineServiceFn({
   }
 });
 
-/**
- * Delete job operation tool
- *
- * @mcp destructive
- */
 export const deleteJobOperationTool = defineServiceFn({
+  publish: "destructive",
+  title: "Delete job operation tool",
+  output: z.array(
+    rows.jobOperationTool.pick({ id: true }).meta({ table: "jobOperationTool" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
@@ -6859,12 +6902,12 @@ export const deleteJobOperationTool = defineServiceFn({
   }
 });
 
-/**
- * Delete procedure
- *
- * @mcp destructive
- */
 export const deleteProcedure = defineServiceFn({
+  publish: "destructive",
+  title: "Delete procedure",
+  output: z.array(
+    rows.procedure.pick({ id: true }).meta({ table: "procedure" })
+  ),
   input: z.looseObject({ procedureId: z.string() }),
   permission: { "production.procedures": "Full" },
   async run(ctx, input) {
@@ -6878,12 +6921,12 @@ export const deleteProcedure = defineServiceFn({
   }
 });
 
-/**
- * Delete procedure step
- *
- * @mcp destructive
- */
 export const deleteProcedureStep = defineServiceFn({
+  publish: "destructive",
+  title: "Delete procedure step",
+  output: z.array(
+    rows.procedureStep.pick({ id: true }).meta({ table: "procedureStep" })
+  ),
   input: z.looseObject({ procedureStepId: z.string() }),
   permission: { "production.procedures": "Full" },
   async run(ctx, input) {
@@ -6898,12 +6941,14 @@ export const deleteProcedureStep = defineServiceFn({
   }
 });
 
-/**
- * Delete procedure parameter
- *
- * @mcp destructive
- */
 export const deleteProcedureParameter = defineServiceFn({
+  publish: "destructive",
+  title: "Delete procedure parameter",
+  output: z.array(
+    rows.procedureParameter
+      .pick({ id: true })
+      .meta({ table: "procedureParameter" })
+  ),
   input: z.looseObject({ procedureParameterId: z.string() }),
   permission: { "production.procedures": "Full" },
   async run(ctx, input) {
@@ -6918,12 +6963,12 @@ export const deleteProcedureParameter = defineServiceFn({
   }
 });
 
-/**
- * Delete production event
- *
- * @mcp destructive
- */
 export const deleteProductionEvent = defineServiceFn({
+  publish: "destructive",
+  title: "Delete production event",
+  output: z.array(
+    rows.productionEvent.pick({ id: true }).meta({ table: "productionEvent" })
+  ),
   input: z.looseObject({ productionEventId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
@@ -6940,12 +6985,14 @@ export const deleteProductionEvent = defineServiceFn({
   }
 });
 
-/**
- * Delete production quantity
- *
- * @mcp destructive
- */
 export const deleteProductionQuantity = defineServiceFn({
+  publish: "destructive",
+  title: "Delete production quantity",
+  output: z.array(
+    rows.productionQuantity
+      .pick({ id: true })
+      .meta({ table: "productionQuantity" })
+  ),
   input: z.looseObject({ productionQuantityId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
@@ -6959,12 +7006,12 @@ export const deleteProductionQuantity = defineServiceFn({
   }
 });
 
-/**
- * Get active job operation by job id
- *
- * @mcp read
- */
 export const getActiveJobOperationByJobId = defineServiceFn({
+  publish: "read",
+  title: "Get active job operation by job id",
+  output: rows.jobOperation
+    .pick({ id: true, setupTime: true, laborTime: true, machineTime: true })
+    .meta({ table: "jobOperation" }),
   input: z.looseObject({ jobId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -6976,12 +7023,117 @@ export const getActiveJobOperationByJobId = defineServiceFn({
   }
 });
 
-/**
- * Get active job operations by location
- *
- * @mcp read
- */
 export const getActiveJobOperationsByLocation = defineServiceFn({
+  publish: "read",
+  title: "Get active job operations by location",
+  output: z.array(
+    z.object({
+      assignee: z.string(),
+      batchReadableId: z.string(),
+      conflictReason: z.string(),
+      customerName: z.string(),
+      description: z.string(),
+      hasConflict: z.boolean(),
+      id: z.string(),
+      itemDescription: z.string(),
+      itemReadableId: z.string(),
+      jobCustomerId: z.string(),
+      jobDeadlineType: z.enum([
+        "ASAP",
+        "Hard Deadline",
+        "No Deadline",
+        "Soft Deadline"
+      ]),
+      jobDueDate: z.string(),
+      jobId: z.string(),
+      jobMakeMethodId: z.string(),
+      jobOperationBatchId: z.string(),
+      jobReadableId: z.string(),
+      jobStatus: z.enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ]),
+      laborTime: z.number(),
+      laborUnit: z.enum([
+        "Hours/100 Pieces",
+        "Hours/1000 Pieces",
+        "Hours/Piece",
+        "Minutes/100 Pieces",
+        "Minutes/1000 Pieces",
+        "Minutes/Piece",
+        "Pieces/Hour",
+        "Pieces/Minute",
+        "Seconds/Piece",
+        "Total Hours",
+        "Total Minutes"
+      ]),
+      machineTime: z.number(),
+      machineUnit: z.enum([
+        "Hours/100 Pieces",
+        "Hours/1000 Pieces",
+        "Hours/Piece",
+        "Minutes/100 Pieces",
+        "Minutes/1000 Pieces",
+        "Minutes/Piece",
+        "Pieces/Hour",
+        "Pieces/Minute",
+        "Seconds/Piece",
+        "Total Hours",
+        "Total Minutes"
+      ]),
+      operationDueDate: z.string(),
+      operationOrder: z.number(),
+      operationOrderType: z.enum(["After Previous", "With Previous"]),
+      operationQuantity: z.number(),
+      operationStatus: z.enum([
+        "Canceled",
+        "Done",
+        "In Progress",
+        "Paused",
+        "Ready",
+        "Todo",
+        "Waiting"
+      ]),
+      parentMaterialId: z.string(),
+      priority: z.number(),
+      processBatchable: z.boolean(),
+      processId: z.string(),
+      projectedCompletionAt: z.string(),
+      quantityComplete: z.number(),
+      quantityReworked: z.number(),
+      quantityScrapped: z.number(),
+      reworkId: z.string(),
+      salesOrderId: z.string(),
+      salesOrderLineId: z.string(),
+      salesOrderReadableId: z.string(),
+      setupTime: z.number(),
+      setupUnit: z.enum([
+        "Hours/100 Pieces",
+        "Hours/1000 Pieces",
+        "Hours/Piece",
+        "Minutes/100 Pieces",
+        "Minutes/1000 Pieces",
+        "Minutes/Piece",
+        "Pieces/Hour",
+        "Pieces/Minute",
+        "Seconds/Piece",
+        "Total Hours",
+        "Total Minutes"
+      ]),
+      tags: z.array(z.string()),
+      targetQuantity: z.number(),
+      thumbnailPath: z.string(),
+      workCenterId: z.string()
+    })
+  ),
   input: z.looseObject({
     locationId: z.string(),
     workCenterIds: z.array(z.string()).optional()
@@ -6999,12 +7151,56 @@ export const getActiveJobOperationsByLocation = defineServiceFn({
   }
 });
 
-/**
- * Get jobs by date range
- *
- * @mcp read
- */
 export const getJobsByDateRange = defineServiceFn({
+  publish: "read",
+  title: "Get jobs by date range",
+  output: z.array(
+    z.object({
+      assignee: z.string(),
+      completedDate: z.string(),
+      completedOperationCount: z.number(),
+      customerId: z.string(),
+      customerName: z.string(),
+      deadlineType: z.enum([
+        "ASAP",
+        "Hard Deadline",
+        "No Deadline",
+        "Soft Deadline"
+      ]),
+      dueDate: z.string(),
+      hasConflict: z.boolean(),
+      id: z.string(),
+      itemDescription: z.string(),
+      itemId: z.string(),
+      itemReadableId: z.string(),
+      jobId: z.string(),
+      jobMakeMethodId: z.string(),
+      operationCount: z.number(),
+      priority: z.number(),
+      projectedCompletionAt: z.string(),
+      quantity: z.number(),
+      quantityComplete: z.number(),
+      quantityShipped: z.number(),
+      salesOrderId: z.string(),
+      salesOrderLineId: z.string(),
+      salesOrderReadableId: z.string(),
+      scheduleOutdatedReason: z.string(),
+      status: z.enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ]),
+      tags: z.array(z.string()),
+      thumbnailPath: z.string()
+    })
+  ),
   input: z.looseObject({
     locationId: z.string(),
     startDate: z.string(),
@@ -7024,12 +7220,54 @@ export const getJobsByDateRange = defineServiceFn({
   }
 });
 
-/**
- * Get unscheduled jobs
- *
- * @mcp read
- */
 export const getUnscheduledJobs = defineServiceFn({
+  publish: "read",
+  title: "Get unscheduled jobs",
+  output: z.array(
+    z.object({
+      assignee: z.string(),
+      completedDate: z.string(),
+      completedOperationCount: z.number(),
+      customerId: z.string(),
+      customerName: z.string(),
+      deadlineType: z.enum([
+        "ASAP",
+        "Hard Deadline",
+        "No Deadline",
+        "Soft Deadline"
+      ]),
+      dueDate: z.string(),
+      hasConflict: z.boolean(),
+      id: z.string(),
+      itemDescription: z.string(),
+      itemId: z.string(),
+      itemReadableId: z.string(),
+      jobId: z.string(),
+      jobMakeMethodId: z.string(),
+      operationCount: z.number(),
+      priority: z.number(),
+      quantity: z.number(),
+      quantityComplete: z.number(),
+      quantityShipped: z.number(),
+      salesOrderId: z.string(),
+      salesOrderLineId: z.string(),
+      salesOrderReadableId: z.string(),
+      status: z.enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ]),
+      tags: z.array(z.string()),
+      thumbnailPath: z.string()
+    })
+  ),
   input: z.looseObject({ locationId: z.string() }),
   permission: { "production.priorities": "View" },
   async run(ctx, input) {
@@ -7043,12 +7281,29 @@ export const getUnscheduledJobs = defineServiceFn({
   }
 });
 
-/**
- * Get active production events
- *
- * @mcp read
- */
 export const getActiveProductionEvents = defineServiceFn({
+  publish: "read",
+  title: "Get active production events",
+  output: z.array(
+    rows.productionEvent
+      .extend({
+        description: z.string().nullable(),
+        jobId: z.string(),
+        jobReadableId: z.string(),
+        customerId: z.string().nullable(),
+        dueDate: z.string().nullable(),
+        deadlineType: z.enum([
+          "ASAP",
+          "Hard Deadline",
+          "No Deadline",
+          "Soft Deadline"
+        ]),
+        salesOrderLineId: z.string().nullable(),
+        salesOrderId: z.string().nullable(),
+        salesOrderReadableId: z.string().nullable()
+      })
+      .meta({ table: "productionEvent" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "production.jobs": "View" },
   async run(ctx) {
@@ -7062,12 +7317,12 @@ export const getActiveProductionEvents = defineServiceFn({
   }
 });
 
-/**
- * Delete scrap reason
- *
- * @mcp destructive
- */
 export const deleteScrapReason = defineServiceFn({
+  publish: "destructive",
+  title: "Delete scrap reason",
+  output: z.array(
+    rows.scrapReason.pick({ id: true }).meta({ table: "scrapReason" })
+  ),
   input: z.looseObject({ scrapReasonId: z.string() }),
   permission: { "production.scrapReasons": "Full" },
   async run(ctx, input) {
@@ -7081,25 +7336,42 @@ export const deleteScrapReason = defineServiceFn({
   }
 });
 
-/**
- * Get an item's demand projections at a location.
- *
- * @remarks
- * Each row has its week's start date (`weekStart`), the date the projection
- * writes take. Without `periodIds`, the weeks the writes take (see
- * `createDemandProjections`).
- *
- * @param itemId - The item.
- * @param locationId - The location.
- * @param periodIds - The weekly period ids to read (see `shared_getPlanningPeriods`). Leave it out for the weeks the writes take.
- *
- * @mcp read
- */
 export const getDemandProjections = defineServiceFn({
+  publish: "read",
+  title: "Get an item's demand projections at a location",
+  description: `Each row has its week's start date (\`weekStart\`), the date the projection
+writes take. Without \`periodIds\`, the weeks the writes take (see
+\`createDemandProjections\`).`,
+  output: z.array(
+    z
+      .object({
+        companyId: z.string(),
+        confidence: z.number().nullable(),
+        consumedQuantity: z.number(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        forecastMethod: z.string().nullable(),
+        forecastQuantity: z.number(),
+        id: z.string(),
+        itemId: z.string(),
+        locationId: z.string(),
+        notes: z.string().nullable(),
+        periodId: z.string(),
+        updatedAt: z.string(),
+        updatedBy: z.string(),
+        weekStart: z.string()
+      })
+      .meta({ table: "demandProjection" })
+  ),
   input: z.looseObject({
-    itemId: z.string(),
-    locationId: z.string(),
-    periodIds: z.array(z.string()).optional()
+    itemId: z.string().describe("The item."),
+    locationId: z.string().describe("The location."),
+    periodIds: z
+      .array(z.string())
+      .optional()
+      .describe(
+        "The weekly period ids to read (see `shared_getPlanningPeriods`). Leave it out for the weeks the writes take."
+      )
   }),
   permission: { "production.demandForecasts": "View" },
   async run(ctx, input) {
@@ -7108,8 +7380,8 @@ export const getDemandProjections = defineServiceFn({
 });
 
 const demandProjectionInput = z.object({
-  itemId: z.string().min(1),
-  locationId: z.string().min(1),
+  itemId: z.string().min(1).describe("The item."),
+  locationId: z.string().min(1).describe("The location."),
   weeks: z
     .array(
       z.object({
@@ -7120,28 +7392,34 @@ const demandProjectionInput = z.object({
       })
     )
     .min(1)
+    .describe(
+      "The weekly quantities: `weekStart` (YYYY-MM-DD, a Sunday) and `quantity`."
+    )
 });
 
-/**
- * Create the demand projections of an item at a location.
- *
- * @remarks
- * Needs demand forecasting (the FORECAST feature). A projection is a weekly
- * quantity the planning run counts as demand. A week is named by its start
- * date, a Sunday, among the 52 weeks from this week on in the company's time
- * zone or in the location's (the two can differ by a week). The week before
- * them is skipped and not written: a form left open over a week boundary
- * still sends it. Only weeks above 0 are written, and at least one must be.
- * A week the item already has is overwritten.
- *
- * @param itemId - The item.
- * @param locationId - The location.
- * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, a Sunday) and `quantity`.
- * @returns The weeks written, each with its period id (see production_getDemandProjections).
- *
- * @mcp
- */
 export const createDemandProjections = defineServiceFn({
+  publish: true,
+  title: "Create the demand projections of an item at a location",
+  description: `Needs demand forecasting (the FORECAST feature). A projection is a weekly
+quantity the planning run counts as demand. A week is named by its start
+date, a Sunday, among the 52 weeks from this week on in the company's time
+zone or in the location's (the two can differ by a week). The week before
+them is skipped and not written: a form left open over a week boundary
+still sends it. Only weeks above 0 are written, and at least one must be.
+A week the item already has is overwritten.
+
+Returns The weeks written, each with its period id (see production_getDemandProjections).`,
+  output: z.object({
+    itemId: z.string(),
+    locationId: z.string(),
+    weeks: z.array(
+      z.object({
+        weekStart: z.string(),
+        periodId: z.string(),
+        quantity: z.number()
+      })
+    )
+  }),
   input: demandProjectionInput,
   permission: { "production.demandForecasts": "Create" },
   async run(ctx, input) {
@@ -7155,24 +7433,27 @@ export const createDemandProjections = defineServiceFn({
   }
 });
 
-/**
- * Set weeks of an item's demand projections at a location.
- *
- * @remarks
- * Needs demand forecasting (the FORECAST feature). Every week sent is
- * written: 0 removes its projection. Weeks not sent keep their quantity. A
- * week is named by its start date, a Sunday, among the weeks a create takes
- * (see `createDemandProjections`); the week before them is skipped, as a
- * create skips it.
- *
- * @param itemId - The item.
- * @param locationId - The location.
- * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, a Sunday) and `quantity`.
- * @returns The weeks written, each with its period id (see production_getDemandProjections).
- *
- * @mcp
- */
 export const updateDemandProjections = defineServiceFn({
+  publish: true,
+  title: "Set weeks of an item's demand projections at a location",
+  description: `Needs demand forecasting (the FORECAST feature). Every week sent is
+written: 0 removes its projection. Weeks not sent keep their quantity. A
+week is named by its start date, a Sunday, among the weeks a create takes
+(see \`createDemandProjections\`); the week before them is skipped, as a
+create skips it.
+
+Returns The weeks written, each with its period id (see production_getDemandProjections).`,
+  output: z.object({
+    itemId: z.string(),
+    locationId: z.string(),
+    weeks: z.array(
+      z.object({
+        weekStart: z.string(),
+        periodId: z.string(),
+        quantity: z.number()
+      })
+    )
+  }),
   input: demandProjectionInput,
   permission: { "production.demandForecasts": "Edit" },
   async run(ctx, input) {
@@ -7182,23 +7463,27 @@ export const updateDemandProjections = defineServiceFn({
   }
 });
 
-/**
- * Delete an item's demand projections at a location.
- *
- * @remarks
- * Needs demand forecasting (the FORECAST feature). Removes the weeks a
- * create takes (see `createDemandProjections`); earlier weeks stay.
- *
- * @param itemId - The item.
- * @param locationId - The location.
- * @returns The weeks cleared, each with its period id and a quantity of 0.
- *
- * @mcp destructive
- */
 export const deleteDemandProjections = defineServiceFn({
+  publish: "destructive",
+  title: "Delete an item's demand projections at a location",
+  description: `Needs demand forecasting (the FORECAST feature). Removes the weeks a
+create takes (see \`createDemandProjections\`); earlier weeks stay.
+
+Returns The weeks cleared, each with its period id and a quantity of 0.`,
+  output: z.object({
+    itemId: z.string(),
+    locationId: z.string(),
+    weeks: z.array(
+      z.object({
+        weekStart: z.string(),
+        periodId: z.string(),
+        quantity: z.number()
+      })
+    )
+  }),
   input: z.object({
-    itemId: z.string().min(1),
-    locationId: z.string().min(1)
+    itemId: z.string().min(1).describe("The item."),
+    locationId: z.string().min(1).describe("The location.")
   }),
   permission: { "production.demandForecasts": "Full" },
   async run(ctx, input) {
@@ -7212,30 +7497,51 @@ export const deleteDemandProjections = defineServiceFn({
   }
 });
 
-/**
- * Get dated demand forecasts for a management report
- *
- * @remarks Returns one row per item and week for the selected location. Forecast
- * quantity is the original planner forecast; consumed quantity is the portion
- * matched to open sales orders or job materials by MRP. Remaining quantity is
- * their nonnegative difference.
- * Results are ordered by week and item in fixed pages of 100. Pass nextCursor
- * from one response as cursor on the next request; null means the report is complete.
- *
- * @param locationId - Location whose forecasts to read.
- * @param itemId - Optional item to narrow the report.
- * @param startDate - Optional first week start date, in YYYY-MM-DD format.
- * @param endDate - Optional last week start date, in YYYY-MM-DD format.
- * @param cursor - Opaque nextCursor returned by the previous page.
- * @mcp read
- */
 export const getDemandForecastReport = defineServiceFn({
+  publish: "read",
+  title: "Get dated demand forecasts for a management report",
+  description: `Returns one row per item and week for the selected location. Forecast
+quantity is the original planner forecast; consumed quantity is the portion
+matched to open sales orders or job materials by MRP. Remaining quantity is
+their nonnegative difference.
+Results are ordered by week and item in fixed pages of 100. Pass nextCursor
+from one response as cursor on the next request; null means the report is complete.`,
+  output: z.object({
+    results: z.array(
+      z.object({
+        itemId: z.string(),
+        item: z.string().nullable(),
+        itemName: z.string(),
+        unitOfMeasureCode: z.string().nullable(),
+        startDate: z.string(),
+        endDate: z.string(),
+        forecastQuantity: z.number(),
+        consumedQuantity: z.number(),
+        remainingQuantity: z.number()
+      })
+    ),
+    nextCursor: z.string().nullable()
+  }),
   input: z.object({
-    locationId: z.string().min(1),
-    itemId: z.string().min(1).optional(),
-    startDate: z.iso.date().optional(),
-    endDate: z.iso.date().optional(),
-    cursor: z.string().min(1).optional()
+    locationId: z.string().min(1).describe("Location whose forecasts to read."),
+    itemId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Optional item to narrow the report."),
+    startDate: z.iso
+      .date()
+      .optional()
+      .describe("Optional first week start date, in YYYY-MM-DD format."),
+    endDate: z.iso
+      .date()
+      .optional()
+      .describe("Optional last week start date, in YYYY-MM-DD format."),
+    cursor: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Opaque nextCursor returned by the previous page.")
   }),
   permission: { "production.demandForecasts": "View" },
   async run(ctx, input) {
@@ -7288,12 +7594,10 @@ export const getDemandForecastReport = defineServiceFn({
   }
 });
 
-/**
- * Get job documents
- *
- * @mcp read
- */
 export const getJobDocuments = defineServiceFn({
+  publish: "read",
+  title: "Get job documents",
+  output: z.array(z.unknown()),
   input: z.looseObject({
     id: z.string().nullable(),
     salesOrderLineId: z.string().nullable().optional(),
@@ -7310,12 +7614,10 @@ export const getJobDocuments = defineServiceFn({
   }
 });
 
-/**
- * Get job documents with item id
- *
- * @mcp read
- */
 export const getJobDocumentsWithItemId = defineServiceFn({
+  publish: "read",
+  title: "Get job documents with item id",
+  output: z.array(z.unknown()),
   input: z.looseObject({
     job: z.looseObject({
       id: z.string().nullable(),
@@ -7335,12 +7637,251 @@ export const getJobDocumentsWithItemId = defineServiceFn({
   }
 });
 
-/**
- * Get job
- *
- * @mcp read
- */
 export const getJob = defineServiceFn({
+  publish: "read",
+  title: "Get job",
+  output: z.object({
+    active: z.boolean().nullable(),
+    actualTime: z.number().nullable(),
+    assignee: z.string().nullable(),
+    autodeskUrn: z.string().nullable(),
+    companyId: z.string().nullable(),
+    completedDate: z.string().nullable(),
+    configuration: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    createdAt: z.string().nullable(),
+    createdBy: z.string().nullable(),
+    customerId: z.string().nullable(),
+    customFields: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    deadlineType: z
+      .enum(["ASAP", "Hard Deadline", "No Deadline", "Soft Deadline"])
+      .nullable(),
+    description: z.string().nullable(),
+    dueDate: z.string().nullable(),
+    estimatedTime: z.number().nullable(),
+    fixedAssetClassId: z.string().nullable(),
+    fixedAssetId: z.string().nullable(),
+    id: z.string().nullable(),
+    itemId: z.string().nullable(),
+    itemReadableIdWithRevision: z.string().nullable(),
+    itemTrackingType: z
+      .enum(["Batch", "Inventory", "Non-Inventory", "Serial"])
+      .nullable(),
+    itemType: z
+      .enum(["Consumable", "Fixture", "Material", "Part", "Service", "Tool"])
+      .nullable(),
+    jobId: z.string().nullable(),
+    jobMakeMethodId: z.string().nullable(),
+    locationId: z.string().nullable(),
+    modelId: z.string().nullable(),
+    modelName: z.string().nullable(),
+    modelPath: z.string().nullable(),
+    modelSize: z.number().nullable(),
+    modelUploadId: z.string().nullable(),
+    name: z.string().nullable(),
+    notes: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    priority: z.number().nullable(),
+    productionQuantity: z.number().nullable(),
+    projectedCompletionAt: z.string().nullable(),
+    quantity: z.number().nullable(),
+    quantityComplete: z.number().nullable(),
+    quantityReceivedToInventory: z.number().nullable(),
+    quantityShipped: z.number().nullable(),
+    quoteId: z.string().nullable(),
+    quoteLineId: z.string().nullable(),
+    quoteReadableId: z.string().nullable(),
+    releasedDate: z.string().nullable(),
+    replenishmentSystem: z.enum(["Buy", "Buy and Make", "Make"]).nullable(),
+    salesOrderId: z.string().nullable(),
+    salesOrderLineId: z.string().nullable(),
+    salesOrderReadableId: z.string().nullable(),
+    scheduleOutdatedAt: z.string().nullable(),
+    scheduleOutdatedReason: z.string().nullable(),
+    scrapQuantity: z.number().nullable(),
+    secondsToComplete: z.number().nullable(),
+    startDate: z.string().nullable(),
+    status: z
+      .enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ])
+      .nullable(),
+    storageUnitId: z.string().nullable(),
+    tags: z.array(z.string()).nullable(),
+    thumbnailPath: z.string().nullable(),
+    unitOfMeasureCode: z.string().nullable(),
+    updatedAt: z.string().nullable(),
+    updatedBy: z.string().nullable()
+  }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7351,12 +7892,13 @@ export const getJob = defineServiceFn({
   }
 });
 
-/**
- * Get job expedite forecast
- *
- * @mcp read
- */
 export const getJobExpediteForecast = defineServiceFn({
+  publish: "read",
+  title: "Get job expedite forecast",
+  output: z.object({
+    projectedCompletionAt: z.string().nullable(),
+    cause: z.string().nullable()
+  }),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7373,12 +7915,14 @@ export const getJobExpediteForecast = defineServiceFn({
   }
 });
 
-/**
- * Get job by operation id
- *
- * @mcp read
- */
 export const getJobByOperationId = defineServiceFn({
+  publish: "read",
+  title: "Get job by operation id",
+  output: z.object({
+    id: z.string(),
+    companyId: z.string(),
+    customerId: z.string().nullable()
+  }),
   input: z.looseObject({ operationId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7392,12 +7936,47 @@ export const getJobByOperationId = defineServiceFn({
   }
 });
 
-/**
- * Get job purchase order lines
- *
- * @mcp read
- */
 export const getJobPurchaseOrderLines = defineServiceFn({
+  publish: "read",
+  title: "Get job purchase order lines",
+  output: z.array(
+    rows.purchaseOrderLine
+      .pick({
+        id: true,
+        itemId: true,
+        purchaseQuantity: true,
+        quantityReceived: true,
+        quantityShipped: true
+      })
+      .extend({
+        purchaseOrder: z.object({
+          id: z.string(),
+          purchaseOrderId: z.string(),
+          status: z.enum([
+            "Closed",
+            "Completed",
+            "Draft",
+            "Needs Approval",
+            "Planned",
+            "Rejected",
+            "To Invoice",
+            "To Receive",
+            "To Receive and Invoice",
+            "To Review"
+          ]),
+          supplierId: z.string(),
+          supplierInteractionId: z.string()
+        }),
+        jobOperation: z
+          .object({
+            id: z.string(),
+            description: z.string().nullable(),
+            operationQuantity: z.number().nullable()
+          })
+          .nullable()
+      })
+      .meta({ table: "purchaseOrderLine" })
+  ),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7411,13 +7990,83 @@ export const getJobPurchaseOrderLines = defineServiceFn({
   }
 });
 
-/**
- * The Outbound report: open jobs at a location that fill a sales order, with
- * where each one ships, ordered by the plant-calendar day they complete.
- *
- * @mcp read
- */
 export const getCompletionJobs = defineServiceFn({
+  publish: "read",
+  title:
+    "The Outbound report: open jobs at a location that fill a sales order, with where each one ships, ordered by the plant-calendar day they complete",
+  output: z.array(
+    z.object({
+      completionDate: z.string(),
+      customerId: z.string(),
+      customerName: z.string(),
+      customerReference: z.string(),
+      dropShipment: z.boolean(),
+      dueDate: z.string(),
+      id: z.string(),
+      itemName: z.string(),
+      itemReadableIdWithRevision: z.string(),
+      itemType: z.enum([
+        "Consumable",
+        "Fixture",
+        "Material",
+        "Part",
+        "Service",
+        "Tool"
+      ]),
+      jobId: z.string(),
+      jobOperations: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      productionQuantity: z.number(),
+      projectedCompletionAt: z.string(),
+      promisedDate: z.string(),
+      quantityComplete: z.number(),
+      salesOrderId: z.string(),
+      salesOrderReadableId: z.string(),
+      shippingMethod: z.string(),
+      shipToCity: z.string(),
+      shipToCountryCode: z.string(),
+      shipToName: z.string(),
+      shipToState: z.string(),
+      status: z.enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ]),
+      thumbnailPath: z.string()
+    })
+  ),
   input: z.looseObject({
     locationId: z.string(),
     timeZone: z.string(),
@@ -7436,12 +8085,82 @@ export const getCompletionJobs = defineServiceFn({
   }
 });
 
-/**
- * Get capacity reservations for resources
- *
- * @mcp read
- */
 export const getCapacityReservationsForResources = defineServiceFn({
+  publish: "read",
+  title: "Get capacity reservations for resources",
+  output: z.array(
+    rows.capacityReservation
+      .pick({
+        id: true,
+        operationId: true,
+        jobId: true,
+        resourceKind: true,
+        resourceId: true,
+        startAt: true,
+        endAt: true,
+        scheduleNote: true,
+        workHours: true,
+        isPlaceholder: true,
+        jobOperationBatchId: true
+      })
+      .extend({
+        job: z.object({
+          jobId: z.string(),
+          status: z.enum([
+            "Cancelled",
+            "Closed",
+            "Completed",
+            "Draft",
+            "Due Today",
+            "In Progress",
+            "Overdue",
+            "Paused",
+            "Planned",
+            "Ready"
+          ]),
+          dueDate: z.string().nullable(),
+          locationId: z.string()
+        }),
+        jobOperation: z.object({
+          description: z.string().nullable(),
+          status: z.enum([
+            "Canceled",
+            "Done",
+            "In Progress",
+            "Paused",
+            "Ready",
+            "Todo",
+            "Waiting"
+          ]),
+          processId: z.string(),
+          hasConflict: z.boolean().nullable(),
+          conflictReason: z.string().nullable(),
+          jobMakeMethod: z
+            .object({
+              item: z.object({
+                readableIdWithRevision: z.string().nullable(),
+                name: z.string(),
+                thumbnailPath: z.string().nullable(),
+                type: z.enum([
+                  "Consumable",
+                  "Fixture",
+                  "Material",
+                  "Part",
+                  "Service",
+                  "Tool"
+                ])
+              })
+            })
+            .nullable()
+        }),
+        jobOperationBatch: z
+          .object({
+            readableId: z.string()
+          })
+          .nullable()
+      })
+      .meta({ table: "capacityReservation" })
+  ),
   input: z.looseObject({
     locationId: z.string().optional(),
     window: z
@@ -7465,12 +8184,20 @@ export const getCapacityReservationsForResources = defineServiceFn({
   }
 });
 
-/**
- * Get maintenance downtime for resources
- *
- * @mcp read
- */
 export const getMaintenanceDowntimeForResources = defineServiceFn({
+  publish: "read",
+  title: "Get maintenance downtime for resources",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      maintenanceDispatchId: z.string(),
+      workCenterId: z.string(),
+      plannedStartTime: z.string().nullable(),
+      plannedEndTime: z.string().nullable(),
+      actualStartTime: z.string().nullable(),
+      actualEndTime: z.string().nullable()
+    })
+  ),
   input: z.looseObject({ locationId: z.string().optional() }),
   permission: { "production.forecast": "View" },
   async run(ctx, input) {
@@ -7485,12 +8212,156 @@ export const getMaintenanceDowntimeForResources = defineServiceFn({
   }
 });
 
-/**
- * Get jobs
- *
- * @mcp read
- */
 export const getJobs = defineServiceFn({
+  publish: "read",
+  title: "Get jobs",
+  output: z
+    .array(
+      rows.jobs
+        .pick({
+          active: true,
+          actualTime: true,
+          assignee: true,
+          autodeskUrn: true,
+          companyId: true,
+          completedDate: true,
+          createdAt: true,
+          createdBy: true,
+          customerId: true,
+          deadlineType: true,
+          description: true,
+          dueDate: true,
+          estimatedTime: true,
+          fixedAssetClassId: true,
+          fixedAssetId: true,
+          id: true,
+          itemId: true,
+          itemReadableIdWithRevision: true,
+          itemTrackingType: true,
+          itemType: true,
+          jobId: true,
+          jobMakeMethodId: true,
+          locationId: true,
+          modelId: true,
+          modelName: true,
+          modelPath: true,
+          modelSize: true,
+          modelUploadId: true,
+          name: true,
+          priority: true,
+          productionQuantity: true,
+          projectedCompletionAt: true,
+          quantity: true,
+          quantityComplete: true,
+          quantityReceivedToInventory: true,
+          quantityShipped: true,
+          quoteId: true,
+          quoteLineId: true,
+          quoteReadableId: true,
+          releasedDate: true,
+          replenishmentSystem: true,
+          salesOrderId: true,
+          salesOrderLineId: true,
+          salesOrderReadableId: true,
+          scheduleOutdatedAt: true,
+          scheduleOutdatedReason: true,
+          scrapQuantity: true,
+          secondsToComplete: true,
+          startDate: true,
+          status: true,
+          storageUnitId: true,
+          tags: true,
+          thumbnailPath: true,
+          unitOfMeasureCode: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          configuration: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          notes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "job" })
+    )
+    .nullable(),
   input: z.looseObject({
     search: z.string().nullable().optional(),
     limit: z
@@ -7513,12 +8384,154 @@ export const getJobs = defineServiceFn({
   }
 });
 
-/**
- * Get jobs by sales order line
- *
- * @mcp read
- */
 export const getJobsBySalesOrderLine = defineServiceFn({
+  publish: "read",
+  title: "Get jobs by sales order line",
+  output: z.array(
+    rows.jobs
+      .pick({
+        active: true,
+        actualTime: true,
+        assignee: true,
+        autodeskUrn: true,
+        companyId: true,
+        completedDate: true,
+        createdAt: true,
+        createdBy: true,
+        customerId: true,
+        deadlineType: true,
+        description: true,
+        dueDate: true,
+        estimatedTime: true,
+        fixedAssetClassId: true,
+        fixedAssetId: true,
+        id: true,
+        itemId: true,
+        itemReadableIdWithRevision: true,
+        itemTrackingType: true,
+        itemType: true,
+        jobId: true,
+        jobMakeMethodId: true,
+        locationId: true,
+        modelId: true,
+        modelName: true,
+        modelPath: true,
+        modelSize: true,
+        modelUploadId: true,
+        name: true,
+        priority: true,
+        productionQuantity: true,
+        projectedCompletionAt: true,
+        quantity: true,
+        quantityComplete: true,
+        quantityReceivedToInventory: true,
+        quantityShipped: true,
+        quoteId: true,
+        quoteLineId: true,
+        quoteReadableId: true,
+        releasedDate: true,
+        replenishmentSystem: true,
+        salesOrderId: true,
+        salesOrderLineId: true,
+        salesOrderReadableId: true,
+        scheduleOutdatedAt: true,
+        scheduleOutdatedReason: true,
+        scrapQuantity: true,
+        secondsToComplete: true,
+        startDate: true,
+        status: true,
+        storageUnitId: true,
+        tags: true,
+        thumbnailPath: true,
+        unitOfMeasureCode: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        configuration: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        notes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "job" })
+  ),
   input: z.looseObject({ salesOrderLineId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7532,12 +8545,15 @@ export const getJobsBySalesOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Get jobs list
- *
- * @mcp read
- */
 export const getJobsList = defineServiceFn({
+  publish: "read",
+  title: "Get jobs list",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      jobId: z.string()
+    })
+  ),
   input: z.looseObject({
     statuses: z
       .array(
@@ -7569,12 +8585,94 @@ export const getJobsList = defineServiceFn({
   }
 });
 
-/**
- * Get job make method by id
- *
- * @mcp read
- */
 export const getJobMakeMethodById = defineServiceFn({
+  publish: "read",
+  title: "Get job make method by id",
+  output: rows.jobMakeMethod
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      itemId: true,
+      itemScrapPercentage: true,
+      jobId: true,
+      parentMaterialId: true,
+      quantityPerParent: true,
+      requiresBatchTracking: true,
+      requiresSerialTracking: true,
+      trackedEntityId: true,
+      updatedAt: true,
+      updatedBy: true,
+      version: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      itemType: z.enum([
+        "Consumable",
+        "Fixture",
+        "Material",
+        "Part",
+        "Service",
+        "Tool"
+      ]),
+      methodRevision: z.string().nullable()
+    })
+    .meta({ table: "jobMakeMethod" }),
   input: z.looseObject({ jobMakeMethodId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -7589,12 +8687,90 @@ export const getJobMakeMethodById = defineServiceFn({
   }
 });
 
-/**
- * Get root make method
- *
- * @mcp read
- */
 export const getRootMakeMethod = defineServiceFn({
+  publish: "read",
+  title: "Get root make method",
+  output: z.object({
+    companyId: z.string(),
+    createdAt: z.string(),
+    createdBy: z.string(),
+    customFields: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    id: z.string(),
+    itemId: z.string(),
+    itemScrapPercentage: z.number(),
+    jobId: z.string(),
+    parentMaterialId: z.string().nullable(),
+    quantityPerParent: z.number(),
+    requiresBatchTracking: z.boolean(),
+    requiresSerialTracking: z.boolean(),
+    trackedEntityId: z.string().nullable(),
+    updatedAt: z.string().nullable(),
+    updatedBy: z.string().nullable(),
+    version: z.number(),
+    itemType: z.enum([
+      "Consumable",
+      "Fixture",
+      "Material",
+      "Part",
+      "Service",
+      "Tool"
+    ]),
+    methodRevision: z.string().nullable()
+  }),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7609,12 +8785,55 @@ export const getRootMakeMethod = defineServiceFn({
   }
 });
 
-/**
- * Get job materials with quantity on hand
- *
- * @mcp read
- */
 export const getJobMaterialsWithQuantityOnHand = defineServiceFn({
+  publish: "read",
+  title: "Get job materials with quantity on hand",
+  output: z.array(
+    z.object({
+      description: z.string(),
+      estimatedQuantity: z.number(),
+      id: z.string(),
+      itemReadableId: z.string(),
+      itemScrapPercentage: z.number(),
+      itemTrackingType: z.enum([
+        "Batch",
+        "Inventory",
+        "Non-Inventory",
+        "Serial"
+      ]),
+      jobMakeMethodId: z.string(),
+      jobMaterialItemId: z.string(),
+      methodType: z.enum([
+        "Make to Order",
+        "Pull from Inventory",
+        "Purchase to Order"
+      ]),
+      name: z.string(),
+      quantityFromProductionOrderInStorageUnit: z.number(),
+      quantityFromProductionOrderNotInStorageUnit: z.number(),
+      quantityInTransitToStorageUnit: z.number(),
+      quantityIssued: z.number(),
+      quantityOnHandInStorageUnit: z.number(),
+      quantityOnHandNotInStorageUnit: z.number(),
+      quantityOnProductionOrder: z.number(),
+      quantityOnPurchaseOrder: z.number(),
+      quantityOnSalesOrder: z.number(),
+      quantityPerParent: z.number(),
+      storageUnitId: z.string(),
+      storageUnitName: z.string(),
+      substitutedFromItemId: z.string(),
+      thumbnailPath: z.string(),
+      type: z.enum([
+        "Consumable",
+        "Fixture",
+        "Material",
+        "Part",
+        "Service",
+        "Tool"
+      ]),
+      unitOfMeasureCode: z.string()
+    })
+  ),
   input: z.looseObject({
     jobId: z.string(),
     locationId: z.string(),
@@ -7641,12 +8860,12 @@ export const getJobMaterialsWithQuantityOnHand = defineServiceFn({
   }
 });
 
-/**
- * Get job material item ids
- *
- * @mcp read
- */
 export const getJobMaterialItemIds = defineServiceFn({
+  publish: "read",
+  title: "Get job material item ids",
+  output: z.array(
+    rows.jobMaterial.pick({ itemId: true }).meta({ table: "jobMaterial" })
+  ),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7661,12 +8880,50 @@ export const getJobMaterialItemIds = defineServiceFn({
   }
 });
 
-/**
- * Get job order status map
- *
- * @mcp read
- */
 export const getJobOrderStatusMap = defineServiceFn({
+  publish: "read",
+  title: "Get job order status map",
+  output: z.record(
+    z.string(),
+    z.object({
+      needsOrder: z.boolean(),
+      needsJob: z.boolean(),
+      shortfall: z.number(),
+      substituteItemId: z.string().nullable(),
+      status: z
+        .enum([
+          "Closed",
+          "Completed",
+          "Draft",
+          "Needs Approval",
+          "Planned",
+          "Rejected",
+          "To Invoice",
+          "To Receive",
+          "To Receive and Invoice",
+          "To Review"
+        ])
+        .nullable(),
+      supplyJobStatus: z
+        .enum([
+          "Cancelled",
+          "Closed",
+          "Completed",
+          "Draft",
+          "Due Today",
+          "In Progress",
+          "Overdue",
+          "Paused",
+          "Planned",
+          "Ready"
+        ])
+        .nullable(),
+      coveredByOnHand: z.boolean(),
+      isIssued: z.boolean(),
+      ordered: z.number(),
+      received: z.number()
+    })
+  ),
   input: z.looseObject({
     jobId: z.string(),
     locationId: z.string(),
@@ -7733,12 +8990,40 @@ export const getJobOrderStatusMap = defineServiceFn({
   }
 });
 
-/**
- * Get job method tree
- *
- * @mcp read
- */
 export const getJobMethodTree = defineServiceFn({
+  publish: "read",
+  title: "Get job method tree",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      data: z.object({
+        description: z.string(),
+        isRoot: z.boolean(),
+        itemId: z.string(),
+        itemReadableId: z.string(),
+        itemType: z.string(),
+        jobId: z.string(),
+        jobMakeMethodId: z.string(),
+        jobMaterialMakeMethodId: z.string(),
+        kit: z.boolean(),
+        methodMaterialId: z.string(),
+        methodType: z.enum([
+          "Make to Order",
+          "Pull from Inventory",
+          "Purchase to Order"
+        ]),
+        order: z.number(),
+        parentMaterialId: z.string(),
+        quantity: z.number(),
+        replenishmentSystem: z.enum(["Buy", "Buy and Make", "Make"]),
+        revision: z.string(),
+        storageUnitId: z.string(),
+        unitCost: z.number(),
+        version: z.number()
+      }),
+      children: z.array(z.record(z.string(), z.unknown()))
+    })
+  ),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7749,12 +9034,88 @@ export const getJobMethodTree = defineServiceFn({
   }
 });
 
-/**
- * Get job materials by method id
- *
- * @mcp read
- */
 export const getJobMaterialsByMethodId = defineServiceFn({
+  publish: "read",
+  title: "Get job materials by method id",
+  output: z.array(
+    rows.jobMaterial
+      .pick({
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        defaultStorageUnit: true,
+        description: true,
+        estimatedQuantity: true,
+        id: true,
+        itemId: true,
+        itemScrapPercentage: true,
+        itemType: true,
+        jobId: true,
+        jobMakeMethodId: true,
+        jobOperationId: true,
+        kit: true,
+        methodType: true,
+        order: true,
+        quantity: true,
+        quantityIssued: true,
+        quantityToIssue: true,
+        requiresBatchTracking: true,
+        requiresSerialTracking: true,
+        scrapQuantity: true,
+        storageUnitId: true,
+        substitutedFromItemId: true,
+        substitutionFactor: true,
+        unitCost: true,
+        unitOfMeasureCode: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        item: z.object({
+          replenishmentSystem: z.enum(["Buy", "Buy and Make", "Make"]),
+          itemTrackingType: z.enum([
+            "Batch",
+            "Inventory",
+            "Non-Inventory",
+            "Serial"
+          ])
+        }),
+        jobMaterialStep: z.array(
+          z.object({
+            jobOperationStepId: z.string(),
+            quantity: z.number().nullable()
+          })
+        )
+      })
+      .meta({ table: "jobMaterial" })
+  ),
   input: z.looseObject({ jobMakeMethodId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7768,12 +9129,103 @@ export const getJobMaterialsByMethodId = defineServiceFn({
   }
 });
 
-/**
- * Get job operations
- *
- * @mcp read
- */
 export const getJobOperations = defineServiceFn({
+  publish: "read",
+  title: "Get job operations",
+  output: z
+    .array(
+      rows.jobOperation
+        .pick({
+          assemblyInstructionId: true,
+          assignee: true,
+          companyId: true,
+          conflictReason: true,
+          createdAt: true,
+          createdBy: true,
+          description: true,
+          dueDate: true,
+          hasConflict: true,
+          id: true,
+          inspectionDocumentId: true,
+          jobId: true,
+          jobMakeMethodId: true,
+          jobOperationBatchId: true,
+          laborRate: true,
+          laborTime: true,
+          laborUnit: true,
+          machineRate: true,
+          machineTime: true,
+          machineUnit: true,
+          manuallyScheduled: true,
+          operationLeadTime: true,
+          operationMinimumCost: true,
+          operationOrder: true,
+          operationQuantity: true,
+          operationSupplierProcessId: true,
+          operationType: true,
+          operationUnitCost: true,
+          order: true,
+          overheadRate: true,
+          priority: true,
+          procedureId: true,
+          processId: true,
+          projectedCompletionAt: true,
+          quantityComplete: true,
+          quantityReworked: true,
+          quantityScrapped: true,
+          readyAt: true,
+          reworkId: true,
+          setupTime: true,
+          setupUnit: true,
+          startDate: true,
+          status: true,
+          tags: true,
+          targetQuantity: true,
+          updatedAt: true,
+          updatedBy: true,
+          workCenterId: true,
+          workInstruction: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          jobMakeMethod: z
+            .object({
+              parentMaterialId: z.string().nullable(),
+              item: z.object({
+                readableIdWithRevision: z.string().nullable()
+              })
+            })
+            .nullable()
+        })
+        .meta({ table: "jobOperation" })
+    )
+    .nullable(),
   input: z.looseObject({
     jobId: z.string(),
     search: z.string().nullable().optional(),
@@ -7797,12 +9249,15 @@ export const getJobOperations = defineServiceFn({
   }
 });
 
-/**
- * Get job operation dependencies
- *
- * @mcp read
- */
 export const getJobOperationDependencies = defineServiceFn({
+  publish: "read",
+  title: "Get job operation dependencies",
+  output: z.array(
+    z.object({
+      operationId: z.string(),
+      dependsOnId: z.string()
+    })
+  ),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7816,12 +9271,10 @@ export const getJobOperationDependencies = defineServiceFn({
   }
 });
 
-/**
- * Get job operation attachments
- *
- * @mcp read
- */
 export const getJobOperationAttachments = defineServiceFn({
+  publish: "read",
+  title: "Get job operation attachments",
+  output: z.record(z.string(), z.array(z.string())),
   input: z.looseObject({ jobOperationIds: z.array(z.string()) }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7832,12 +9285,14 @@ export const getJobOperationAttachments = defineServiceFn({
   }
 });
 
-/**
- * Get job operations list
- *
- * @mcp read
- */
 export const getJobOperationsList = defineServiceFn({
+  publish: "read",
+  title: "Get job operations list",
+  output: z.array(
+    rows.jobOperation
+      .pick({ id: true, description: true, order: true })
+      .meta({ table: "jobOperation" })
+  ),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7851,12 +9306,296 @@ export const getJobOperationsList = defineServiceFn({
   }
 });
 
-/**
- * Get job operations by method id
- *
- * @mcp read
- */
 export const getJobOperationsByMethodId = defineServiceFn({
+  publish: "read",
+  title: "Get job operations by method id",
+  output: z.array(
+    z
+      .object({
+        assemblyInstructionId: z.string().nullable(),
+        assignee: z.string().nullable(),
+        companyId: z.string(),
+        conflictReason: z.string().nullable(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        description: z.string().nullable(),
+        dueDate: z.string().nullable(),
+        hasConflict: z.boolean().nullable(),
+        id: z.string(),
+        inspectionDocumentId: z.string().nullable(),
+        jobId: z.string(),
+        jobMakeMethodId: z.string().nullable(),
+        jobOperationBatchId: z.string().nullable(),
+        laborRate: z.number(),
+        laborTime: z.number(),
+        laborUnit: z.enum([
+          "Hours/100 Pieces",
+          "Hours/1000 Pieces",
+          "Hours/Piece",
+          "Minutes/100 Pieces",
+          "Minutes/1000 Pieces",
+          "Minutes/Piece",
+          "Pieces/Hour",
+          "Pieces/Minute",
+          "Seconds/Piece",
+          "Total Hours",
+          "Total Minutes"
+        ]),
+        machineRate: z.number().nullable(),
+        machineTime: z.number(),
+        machineUnit: z.enum([
+          "Hours/100 Pieces",
+          "Hours/1000 Pieces",
+          "Hours/Piece",
+          "Minutes/100 Pieces",
+          "Minutes/1000 Pieces",
+          "Minutes/Piece",
+          "Pieces/Hour",
+          "Pieces/Minute",
+          "Seconds/Piece",
+          "Total Hours",
+          "Total Minutes"
+        ]),
+        manuallyScheduled: z.boolean(),
+        operationLeadTime: z.number(),
+        operationMinimumCost: z.number(),
+        operationOrder: z.enum(["After Previous", "With Previous"]),
+        operationQuantity: z.number().nullable(),
+        operationSupplierProcessId: z.string().nullable(),
+        operationType: z.enum([
+          "Assembly",
+          "Inspection",
+          "Outside Processing",
+          "Process"
+        ]),
+        operationUnitCost: z.number(),
+        order: z.number(),
+        overheadRate: z.number(),
+        priority: z.number(),
+        procedureId: z.string().nullable(),
+        processId: z.string(),
+        projectedCompletionAt: z.string().nullable(),
+        quantityComplete: z.number().nullable(),
+        quantityReworked: z.number().nullable(),
+        quantityScrapped: z.number().nullable(),
+        readyAt: z.string().nullable(),
+        reworkId: z.string().nullable(),
+        setupTime: z.number(),
+        setupUnit: z.enum([
+          "Hours/100 Pieces",
+          "Hours/1000 Pieces",
+          "Hours/Piece",
+          "Minutes/100 Pieces",
+          "Minutes/1000 Pieces",
+          "Minutes/Piece",
+          "Pieces/Hour",
+          "Pieces/Minute",
+          "Seconds/Piece",
+          "Total Hours",
+          "Total Minutes"
+        ]),
+        startDate: z.string().nullable(),
+        status: z.enum([
+          "Canceled",
+          "Done",
+          "In Progress",
+          "Paused",
+          "Ready",
+          "Todo",
+          "Waiting"
+        ]),
+        tags: z.array(z.string()).nullable(),
+        targetQuantity: z.number().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        workCenterId: z.string().nullable(),
+        workInstruction: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        jobOperationBatch: z
+          .object({
+            id: z.string(),
+            notes: z.string().nullable(),
+            readableId: z.string(),
+            status: z.enum(["Active", "Completed", "Completing", "Planned"])
+          })
+          .nullable(),
+        jobOperationParameter: z.array(
+          z.object({
+            companyId: z.string(),
+            createdAt: z.string(),
+            createdBy: z.string(),
+            id: z.string(),
+            key: z.string(),
+            operationId: z.string(),
+            updatedAt: z.string().nullable(),
+            updatedBy: z.string().nullable(),
+            value: z.string()
+          })
+        ),
+        jobOperationStep: z.array(
+          z.object({
+            assemblyInstructionStepId: z.string().nullable(),
+            companyId: z.string(),
+            createdAt: z.string(),
+            createdBy: z.string(),
+            description: z
+              .union([
+                z.record(z.string(), z.unknown().nullable()),
+                z.array(z.unknown().nullable()),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable(),
+            fileTypes: z.array(z.string()).nullable(),
+            id: z.string(),
+            listValues: z.array(z.string()).nullable(),
+            maxValue: z.number().nullable(),
+            minValue: z.number().nullable(),
+            name: z.string(),
+            nonConformanceActionId: z.string().nullable(),
+            nonConformanceInvestigationId: z.string().nullable(),
+            operationId: z.string(),
+            photoCaptures: z
+              .union([
+                z.record(z.string(), z.unknown().nullable()),
+                z.array(z.unknown().nullable()),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable(),
+            required: z.boolean().nullable(),
+            sortOrder: z.number(),
+            type: z.enum([
+              "Checkbox",
+              "File",
+              "Inspection",
+              "List",
+              "Measurement",
+              "Person",
+              "Task",
+              "Timestamp",
+              "Value"
+            ]),
+            unitOfMeasureCode: z.string().nullable(),
+            updatedAt: z.string().nullable(),
+            updatedBy: z.string().nullable(),
+            jobOperationStepRecord: z.array(
+              z.object({
+                booleanValue: z.boolean().nullable(),
+                companyId: z.string(),
+                createdAt: z.string(),
+                createdBy: z.string(),
+                id: z.string(),
+                index: z.number(),
+                jobOperationStepId: z.string(),
+                numericValue: z.number().nullable(),
+                updatedAt: z.string().nullable(),
+                updatedBy: z.string().nullable(),
+                userValue: z.string().nullable(),
+                value: z.string().nullable(),
+                jobOperationStepRecordFile: z.array(z.unknown())
+              })
+            ),
+            jobOperationStepSlide: z.array(
+              z.object({
+                annotations: z.unknown().nullable(),
+                caption: z.string().nullable(),
+                companyId: z.string(),
+                createdAt: z.string(),
+                createdBy: z.string(),
+                id: z.string(),
+                imagePath: z.string().nullable(),
+                modelUploadId: z.string().nullable(),
+                size: z.string(),
+                sortOrder: z.number(),
+                stepId: z.string(),
+                updatedAt: z.string().nullable(),
+                updatedBy: z.string().nullable()
+              })
+            )
+          })
+        ),
+        jobOperationTool: z.array(
+          z.object({
+            companyId: z.string(),
+            createdAt: z.string(),
+            createdBy: z.string(),
+            id: z.string(),
+            operationId: z.string(),
+            quantity: z.number(),
+            toolId: z.string(),
+            updatedAt: z.string(),
+            updatedBy: z.string().nullable(),
+            jobOperationToolStep: z.array(
+              z.object({
+                jobOperationStepId: z.string()
+              })
+            )
+          })
+        )
+      })
+      .meta({ table: "jobOperation" })
+  ),
   input: z.looseObject({ jobMakeMethodId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -7870,12 +9609,46 @@ export const getJobOperationsByMethodId = defineServiceFn({
   }
 });
 
-/**
- * Get job operation step records
- *
- * @mcp read
- */
 export const getJobOperationStepRecords = defineServiceFn({
+  publish: "read",
+  title: "Get job operation step records",
+  output: z
+    .array(
+      z.object({
+        booleanValue: z.boolean(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        id: z.string(),
+        index: z.number(),
+        itemId: z.string(),
+        itemReadableId: z.string(),
+        jobOperationStepId: z.string(),
+        maxValue: z.number(),
+        minValue: z.number(),
+        name: z.string(),
+        numericValue: z.number(),
+        operationDescription: z.string(),
+        operationId: z.string(),
+        type: z.enum([
+          "Checkbox",
+          "File",
+          "Inspection",
+          "List",
+          "Measurement",
+          "Person",
+          "Task",
+          "Timestamp",
+          "Value"
+        ]),
+        unitOfMeasureCode: z.string(),
+        updatedAt: z.string(),
+        updatedBy: z.string(),
+        userValue: z.string(),
+        value: z.string()
+      })
+    )
+    .nullable(),
   input: z.looseObject({
     jobId: z.string(),
     limit: z
@@ -7900,19 +9673,44 @@ export const getJobOperationStepRecords = defineServiceFn({
   }
 });
 
-/**
- * Get step timings for a job operation
- *
- * @remarks
- * Estimates how long each step of a job operation took, from the times its steps were recorded. A step's time is measured from the same operator's previous step record on this operation, or from their latest clock-in to it, whichever is later. Steps recorded at the same instant (a manager's Complete All, or a batch record) are flagged `bulk` and left out of the per-step statistics. A step's time includes any break the operator did not clock out for, and steps recorded together after the work was done read as near zero.
- *
- * @param jobOperationId - The job operation whose steps to time.
- * @returns `steps`: each step in order, with the number of timed units and the average, median, minimum and maximum seconds. `records`: every step record in the order it was made, with its 0-based unit index, the operator, the seconds, what they were measured from (`previousStep`, `clockIn`, or null when there was nothing to measure from) and whether it was a `bulk` record.
- *
- * @mcp read
- */
 export const getJobOperationStepTimings = defineServiceFn({
-  input: z.object({ jobOperationId: z.string() }),
+  publish: "read",
+  title: "Get step timings for a job operation",
+  description: `Estimates how long each step of a job operation took, from the times its steps were recorded. A step's time is measured from the same operator's previous step record on this operation, or from their latest clock-in to it, whichever is later. Steps recorded at the same instant (a manager's Complete All, or a batch record) are flagged \`bulk\` and left out of the per-step statistics. A step's time includes any break the operator did not clock out for, and steps recorded together after the work was done read as near zero.
+
+Returns \`steps\`: each step in order, with the number of timed units and the average, median, minimum and maximum seconds. \`records\`: every step record in the order it was made, with its 0-based unit index, the operator, the seconds, what they were measured from (\`previousStep\`, \`clockIn\`, or null when there was nothing to measure from) and whether it was a \`bulk\` record.`,
+  output: z.object({
+    steps: z.array(
+      z.object({
+        jobOperationStepId: z.string(),
+        name: z.string(),
+        sortOrder: z.number(),
+        assemblyInstructionStepId: z.string().nullable(),
+        timedUnits: z.number(),
+        averageSeconds: z.number().nullable(),
+        medianSeconds: z.number().nullable(),
+        minSeconds: z.number().nullable(),
+        maxSeconds: z.number().nullable()
+      })
+    ),
+    records: z.array(
+      z.object({
+        jobOperationStepId: z.string(),
+        name: z.string(),
+        unitIndex: z.number(),
+        recordedAt: z.string(),
+        recordedBy: z.string(),
+        seconds: z.number().nullable(),
+        measuredFrom: z.enum(["clockIn", "previousStep"]).nullable(),
+        bulk: z.boolean()
+      })
+    )
+  }),
+  input: z.object({
+    jobOperationId: z
+      .string()
+      .describe("The job operation whose steps to time.")
+  }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
     const timings = unwrap(
@@ -7929,12 +9727,15 @@ export const getJobOperationStepTimings = defineServiceFn({
   }
 });
 
-/**
- * Get outside operations by job id
- *
- * @mcp read
- */
 export const getOutsideOperationsByJobId = defineServiceFn({
+  publish: "read",
+  title: "Get outside operations by job id",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      description: z.string().nullable()
+    })
+  ),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -7949,12 +9750,190 @@ export const getOutsideOperationsByJobId = defineServiceFn({
   }
 });
 
-/**
- * Get procedure
- *
- * @mcp read
- */
 export const getProcedure = defineServiceFn({
+  publish: "read",
+  title: "Get procedure",
+  output: z
+    .object({
+      assignee: z.string().nullable(),
+      companyId: z.string().nullable(),
+      content: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      description: z.string().nullable(),
+      id: z.string(),
+      name: z.string(),
+      processId: z.string().nullable(),
+      status: z.enum(["Active", "Archived", "Draft"]),
+      tags: z.array(z.string()).nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable(),
+      version: z.number(),
+      procedureParameter: z.array(
+        z.object({
+          companyId: z.string().nullable(),
+          createdAt: z.string(),
+          createdBy: z.string(),
+          id: z.string(),
+          key: z.string(),
+          procedureId: z.string(),
+          updatedAt: z.string().nullable(),
+          updatedBy: z.string().nullable(),
+          value: z.string()
+        })
+      ),
+      procedureStep: z.array(
+        z.object({
+          companyId: z.string().nullable(),
+          createdAt: z.string(),
+          createdBy: z.string(),
+          description: z
+            .union([
+              z.record(
+                z.string(),
+                z
+                  .union([
+                    z.array(z.unknown()),
+                    z.boolean(),
+                    z.number(),
+                    z.record(z.string(), z.unknown()),
+                    z.string()
+                  ])
+                  .nullable()
+              ),
+              z.array(
+                z
+                  .union([
+                    z.record(z.string(), z.unknown()),
+                    z.array(z.unknown()),
+                    z.boolean(),
+                    z.number(),
+                    z.string()
+                  ])
+                  .nullable()
+              ),
+              z.boolean(),
+              z.number(),
+              z.string()
+            ])
+            .nullable(),
+          fileTypes: z.array(z.string()).nullable(),
+          id: z.string(),
+          listValues: z.array(z.string()).nullable(),
+          maxValue: z.number().nullable(),
+          minValue: z.number().nullable(),
+          name: z.string(),
+          photoCaptures: z
+            .union([
+              z.record(
+                z.string(),
+                z
+                  .union([
+                    z.array(z.unknown()),
+                    z.boolean(),
+                    z.number(),
+                    z.record(z.string(), z.unknown()),
+                    z.string()
+                  ])
+                  .nullable()
+              ),
+              z.array(
+                z
+                  .union([
+                    z.record(z.string(), z.unknown()),
+                    z.array(z.unknown()),
+                    z.boolean(),
+                    z.number(),
+                    z.string()
+                  ])
+                  .nullable()
+              ),
+              z.boolean(),
+              z.number(),
+              z.string()
+            ])
+            .nullable(),
+          procedureId: z.string(),
+          required: z.boolean().nullable(),
+          sortOrder: z.number(),
+          type: z.enum([
+            "Checkbox",
+            "File",
+            "Inspection",
+            "List",
+            "Measurement",
+            "Person",
+            "Task",
+            "Timestamp",
+            "Value"
+          ]),
+          unitOfMeasureCode: z.string().nullable(),
+          updatedAt: z.string().nullable(),
+          updatedBy: z.string().nullable()
+        })
+      )
+    })
+    .meta({ table: "procedure" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.procedures": "View" },
   async run(ctx, input) {
@@ -7965,12 +9944,10 @@ export const getProcedure = defineServiceFn({
   }
 });
 
-/**
- * Get procedure versions
- *
- * @mcp read
- */
 export const getProcedureVersions = defineServiceFn({
+  publish: "read",
+  title: "Get procedure versions",
+  output: z.array(rows.procedure),
   input: z.looseObject({ name: z.string(), version: z.number() }),
   permission: { "production.procedures": "View" },
   async run(ctx, input) {
@@ -7985,12 +9962,54 @@ export const getProcedureVersions = defineServiceFn({
   }
 });
 
-/**
- * Get procedures
- *
- * @mcp read
- */
 export const getProcedures = defineServiceFn({
+  publish: "read",
+  title: "Get procedures",
+  output: z
+    .array(
+      rows.procedures
+        .pick({
+          assignee: true,
+          companyId: true,
+          id: true,
+          name: true,
+          processId: true,
+          status: true,
+          tags: true,
+          version: true
+        })
+        .extend({
+          versions: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "procedure" })
+    )
+    .nullable(),
   input: z.looseObject({
     search: z.string().nullable().optional(),
     limit: z
@@ -8013,12 +10032,18 @@ export const getProcedures = defineServiceFn({
   }
 });
 
-/**
- * Get procedures list
- *
- * @mcp read
- */
 export const getProceduresList = defineServiceFn({
+  publish: "read",
+  title: "Get procedures list",
+  output: z.array(
+    rows.procedure
+      .pick({ id: true, name: true, version: true })
+      .extend({
+        processId: z.string(),
+        status: z.string()
+      })
+      .meta({ table: "procedure" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "production.procedures": "View" },
   async run(ctx) {
@@ -8029,12 +10054,16 @@ export const getProceduresList = defineServiceFn({
   }
 });
 
-/**
- * Get production event
- *
- * @mcp read
- */
 export const getProductionEvent = defineServiceFn({
+  publish: "read",
+  title: "Get production event",
+  output: rows.productionEvent
+    .extend({
+      jobOperation: z.object({
+        description: z.string().nullable()
+      })
+    })
+    .meta({ table: "productionEvent" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -8045,12 +10074,28 @@ export const getProductionEvent = defineServiceFn({
   }
 });
 
-/**
- * Get production events
- *
- * @mcp read
- */
 export const getProductionEvents = defineServiceFn({
+  publish: "read",
+  title: "Get production events",
+  output: z
+    .array(
+      rows.productionEvent
+        .extend({
+          jobOperation: z.object({
+            description: z.string().nullable(),
+            jobMakeMethod: z
+              .object({
+                parentMaterialId: z.string().nullable(),
+                item: z.object({
+                  readableIdWithRevision: z.string().nullable()
+                })
+              })
+              .nullable()
+          })
+        })
+        .meta({ table: "productionEvent" })
+    )
+    .nullable(),
   input: z.looseObject({
     jobOperationIds: z.array(z.string()),
     search: z.string().nullable().optional(),
@@ -8074,20 +10119,123 @@ export const getProductionEvents = defineServiceFn({
   }
 });
 
-/**
- * Get production planning
- *
- * @param locationId - The location to plan.
- * @param periods - The weekly period ids, earliest first, from
- *   `shared_getPlanningPeriods` for the same location.
- * @param asOf - The location's today (YYYY-MM-DD).
- *
- * @mcp read
- */
 export const getProductionPlanning = defineServiceFn({
+  publish: "read",
+  title: "Get production planning",
+  output: z
+    .array(
+      z.object({
+        active: z.boolean(),
+        demandAccumulationPeriod: z.number(),
+        demandAccumulationSafetyStock: z.number(),
+        firstNegativeDate: z.string(),
+        id: z.string(),
+        itemPostingGroupId: z.string(),
+        itemTrackingType: z.enum([
+          "Batch",
+          "Inventory",
+          "Non-Inventory",
+          "Serial"
+        ]),
+        latestOrderDate: z.string(),
+        leadTime: z.number(),
+        lotSize: z.number(),
+        manufacturingBlocked: z.boolean(),
+        maximumInventoryQuantity: z.number(),
+        maximumOrderQuantity: z.number(),
+        minimumOrderQuantity: z.number(),
+        minimumReserveQuantity: z.number(),
+        name: z.string(),
+        orderMultiple: z.number(),
+        orderQuantity: z.number(),
+        planningHorizonDays: z.number(),
+        planningSegmentId: z.string(),
+        quantityOnHand: z.number(),
+        quantityToOrder: z.number(),
+        readableIdWithRevision: z.string(),
+        reorderingPolicy: z.enum([
+          "Demand-Based Reorder",
+          "Fixed Reorder Quantity",
+          "Manual Reorder",
+          "Maximum Quantity"
+        ]),
+        reorderPoint: z.number(),
+        reorderQuantity: z.number(),
+        replenishmentSystem: z.enum(["Buy", "Buy and Make", "Make"]),
+        supersessionMode: z.string(),
+        thumbnailPath: z.string(),
+        timeFenceDate: z.string(),
+        type: z.enum([
+          "Consumable",
+          "Fixture",
+          "Material",
+          "Part",
+          "Service",
+          "Tool"
+        ]),
+        unitOfMeasureCode: z.string(),
+        week1: z.number(),
+        week10: z.number(),
+        week11: z.number(),
+        week12: z.number(),
+        week13: z.number(),
+        week14: z.number(),
+        week15: z.number(),
+        week16: z.number(),
+        week17: z.number(),
+        week18: z.number(),
+        week19: z.number(),
+        week2: z.number(),
+        week20: z.number(),
+        week21: z.number(),
+        week22: z.number(),
+        week23: z.number(),
+        week24: z.number(),
+        week25: z.number(),
+        week26: z.number(),
+        week27: z.number(),
+        week28: z.number(),
+        week29: z.number(),
+        week3: z.number(),
+        week30: z.number(),
+        week31: z.number(),
+        week32: z.number(),
+        week33: z.number(),
+        week34: z.number(),
+        week35: z.number(),
+        week36: z.number(),
+        week37: z.number(),
+        week38: z.number(),
+        week39: z.number(),
+        week4: z.number(),
+        week40: z.number(),
+        week41: z.number(),
+        week42: z.number(),
+        week43: z.number(),
+        week44: z.number(),
+        week45: z.number(),
+        week46: z.number(),
+        week47: z.number(),
+        week48: z.number(),
+        week49: z.number(),
+        week5: z.number(),
+        week50: z.number(),
+        week51: z.number(),
+        week52: z.number(),
+        week6: z.number(),
+        week7: z.number(),
+        week8: z.number(),
+        week9: z.number()
+      })
+    )
+    .nullable(),
   input: z.looseObject({
-    locationId: z.string(),
-    periods: z.array(z.string()),
+    locationId: z.string().describe("The location to plan."),
+    periods: z
+      .array(z.string())
+      .describe(
+        "The weekly period ids, earliest first, from `shared_getPlanningPeriods` for the same location."
+      ),
     limit: z
       .number()
       .int()
@@ -8095,7 +10243,7 @@ export const getProductionPlanning = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0),
     search: z.string().nullable().optional(),
-    asOf: z.string(),
+    asOf: z.string().describe("The location's today (YYYY-MM-DD)."),
     actionTypes: z.array(z.string()).optional(),
     actionAssignees: z.array(z.string()).optional()
   }),
@@ -8114,19 +10262,113 @@ export const getProductionPlanning = defineServiceFn({
   }
 });
 
-/**
- * Get production projections
- *
- * @param locationId - The location to read.
- * @param periods - The weekly period ids, earliest first, from
- *   `shared_getPlanningPeriods` for the same location.
- *
- * @mcp read
- */
 export const getProductionProjections = defineServiceFn({
+  publish: "read",
+  title: "Get production projections",
+  output: z
+    .array(
+      z.object({
+        active: z.boolean(),
+        demandAccumulationPeriod: z.number(),
+        demandAccumulationSafetyStock: z.number(),
+        id: z.string(),
+        itemTrackingType: z.enum([
+          "Batch",
+          "Inventory",
+          "Non-Inventory",
+          "Serial"
+        ]),
+        leadTime: z.number(),
+        lotSize: z.number(),
+        manufacturingBlocked: z.boolean(),
+        maximumInventoryQuantity: z.number(),
+        maximumOrderQuantity: z.number(),
+        minimumOrderQuantity: z.number(),
+        name: z.string(),
+        orderMultiple: z.number(),
+        quantityOnHand: z.number(),
+        readableIdWithRevision: z.string(),
+        reorderingPolicy: z.enum([
+          "Demand-Based Reorder",
+          "Fixed Reorder Quantity",
+          "Manual Reorder",
+          "Maximum Quantity"
+        ]),
+        reorderPoint: z.number(),
+        reorderQuantity: z.number(),
+        replenishmentSystem: z.enum(["Buy", "Buy and Make", "Make"]),
+        thumbnailPath: z.string(),
+        type: z.enum([
+          "Consumable",
+          "Fixture",
+          "Material",
+          "Part",
+          "Service",
+          "Tool"
+        ]),
+        unitOfMeasureCode: z.string(),
+        week1: z.number(),
+        week10: z.number(),
+        week11: z.number(),
+        week12: z.number(),
+        week13: z.number(),
+        week14: z.number(),
+        week15: z.number(),
+        week16: z.number(),
+        week17: z.number(),
+        week18: z.number(),
+        week19: z.number(),
+        week2: z.number(),
+        week20: z.number(),
+        week21: z.number(),
+        week22: z.number(),
+        week23: z.number(),
+        week24: z.number(),
+        week25: z.number(),
+        week26: z.number(),
+        week27: z.number(),
+        week28: z.number(),
+        week29: z.number(),
+        week3: z.number(),
+        week30: z.number(),
+        week31: z.number(),
+        week32: z.number(),
+        week33: z.number(),
+        week34: z.number(),
+        week35: z.number(),
+        week36: z.number(),
+        week37: z.number(),
+        week38: z.number(),
+        week39: z.number(),
+        week4: z.number(),
+        week40: z.number(),
+        week41: z.number(),
+        week42: z.number(),
+        week43: z.number(),
+        week44: z.number(),
+        week45: z.number(),
+        week46: z.number(),
+        week47: z.number(),
+        week48: z.number(),
+        week49: z.number(),
+        week5: z.number(),
+        week50: z.number(),
+        week51: z.number(),
+        week52: z.number(),
+        week6: z.number(),
+        week7: z.number(),
+        week8: z.number(),
+        week9: z.number()
+      })
+    )
+    .nullable(),
   input: z.looseObject({
-    locationId: z.string(),
-    periods: z.array(z.string()),
+    locationId: z.string().describe("The location to read."),
+    periods: z
+      .array(z.string())
+      .describe(
+        "The weekly period ids, earliest first, from `shared_getPlanningPeriods` for the same location."
+      ),
     limit: z
       .number()
       .int()
@@ -8150,12 +10392,16 @@ export const getProductionProjections = defineServiceFn({
   }
 });
 
-/**
- * Get production quantity
- *
- * @mcp read
- */
 export const getProductionQuantity = defineServiceFn({
+  publish: "read",
+  title: "Get production quantity",
+  output: rows.productionQuantity
+    .extend({
+      jobOperation: z.object({
+        description: z.string().nullable()
+      })
+    })
+    .meta({ table: "productionQuantity" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -8169,12 +10415,42 @@ export const getProductionQuantity = defineServiceFn({
   }
 });
 
-/**
- * Get production quantities
- *
- * @mcp read
- */
 export const getProductionQuantities = defineServiceFn({
+  publish: "read",
+  title: "Get production quantities",
+  output: z
+    .array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        id: z.string(),
+        inspectionId: z.string().nullable(),
+        inspectionSampleId: z.string().nullable(),
+        jobOperationId: z.string(),
+        laborProductionEventId: z.string().nullable(),
+        machineProductionEventId: z.string().nullable(),
+        notes: z.string().nullable(),
+        quantity: z.number(),
+        scrapReasonId: z.string().nullable(),
+        setupProductionEventId: z.string().nullable(),
+        type: z.enum(["Production", "Rework", "Scrap"]),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        jobOperation: z.object({
+          description: z.string().nullable(),
+          jobMakeMethod: z
+            .object({
+              parentMaterialId: z.string().nullable(),
+              item: z.object({
+                readableIdWithRevision: z.string().nullable()
+              })
+            })
+            .nullable()
+        })
+      })
+    )
+    .nullable(),
   input: z.looseObject({
     jobOperationIds: z.array(z.string()),
     search: z.string().nullable().optional(),
@@ -8198,12 +10474,86 @@ export const getProductionQuantities = defineServiceFn({
   }
 });
 
-/**
- * Get production data by operations
- *
- * @mcp read
- */
 export const getProductionDataByOperations = defineServiceFn({
+  publish: "read",
+  title: "Get production data by operations",
+  output: z.object({
+    quantities: z.array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        id: z.string(),
+        inspectionId: z.string().nullable(),
+        inspectionSampleId: z.string().nullable(),
+        jobOperationId: z.string(),
+        laborProductionEventId: z.string().nullable(),
+        machineProductionEventId: z.string().nullable(),
+        notes: z.string().nullable(),
+        quantity: z.number(),
+        scrapReasonId: z.string().nullable(),
+        setupProductionEventId: z.string().nullable(),
+        type: z.enum(["Production", "Rework", "Scrap"]),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        jobOperation: z.object({
+          description: z.string().nullable(),
+          jobMakeMethod: z
+            .object({
+              parentMaterialId: z.string().nullable(),
+              item: z.object({
+                readableIdWithRevision: z.string().nullable()
+              })
+            })
+            .nullable()
+        })
+      })
+    ),
+    events: z.array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        duration: z.number().nullable(),
+        employeeId: z.string().nullable(),
+        endTime: z.string().nullable(),
+        id: z.string(),
+        jobOperationBatchId: z.string().nullable(),
+        jobOperationId: z.string(),
+        notes: z.string().nullable(),
+        postedToGL: z.boolean(),
+        startTime: z.string(),
+        type: z.enum(["Labor", "Machine", "Setup"]).nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        workCenterId: z.string().nullable(),
+        jobOperation: z.object({
+          description: z.string().nullable(),
+          jobMakeMethod: z
+            .object({
+              parentMaterialId: z.string().nullable(),
+              item: z.object({
+                readableIdWithRevision: z.string().nullable()
+              })
+            })
+            .nullable()
+        })
+      })
+    ),
+    notes: z.array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        id: z.string(),
+        jobOperationId: z.string(),
+        note: z.string(),
+        productionQuantityId: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    )
+  }),
   input: z.looseObject({ jobOperationIds: z.array(z.string()) }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -8214,12 +10564,14 @@ export const getProductionDataByOperations = defineServiceFn({
   }
 });
 
-/**
- * Get scrap reasons list
- *
- * @mcp read
- */
 export const getScrapReasonsList = defineServiceFn({
+  publish: "read",
+  title: "Get scrap reasons list",
+  output: z.array(
+    rows.scrapReason
+      .pick({ id: true, name: true })
+      .meta({ table: "scrapReason" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -8230,12 +10582,77 @@ export const getScrapReasonsList = defineServiceFn({
   }
 });
 
-/**
- * Get scrap reason
- *
- * @mcp read
- */
 export const getScrapReason = defineServiceFn({
+  publish: "read",
+  title: "Get scrap reason",
+  output: rows.scrapReason
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      name: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "scrapReason" }),
   input: z.looseObject({ scrapReasonId: z.string() }),
   permission: { "production.scrapReasons": "View" },
   async run(ctx, input) {
@@ -8249,12 +10666,44 @@ export const getScrapReason = defineServiceFn({
   }
 });
 
-/**
- * Get scrap reasons
- *
- * @mcp read
- */
 export const getScrapReasons = defineServiceFn({
+  publish: "read",
+  title: "Get scrap reasons",
+  output: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -8277,12 +10726,10 @@ export const getScrapReasons = defineServiceFn({
   }
 });
 
-/**
- * Get tracked entity by job id
- *
- * @mcp read
- */
 export const getTrackedEntityByJobId = defineServiceFn({
+  publish: "read",
+  title: "Get tracked entity by job id",
+  output: rows.trackedEntity,
   input: z.looseObject({ jobId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -8296,12 +10743,10 @@ export const getTrackedEntityByJobId = defineServiceFn({
   }
 });
 
-/**
- * Get tracked entities by job id
- *
- * @mcp read
- */
 export const getTrackedEntitiesByJobId = defineServiceFn({
+  publish: "read",
+  title: "Get tracked entities by job id",
+  output: z.array(rows.trackedEntity),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -8315,12 +10760,15 @@ export const getTrackedEntitiesByJobId = defineServiceFn({
   }
 });
 
-/**
- * What a job has already received to inventory: its received quantity, the tracked entities its receipts posted, and its Consumed units booked out of stock (issued or shipped), which a completion still receives unless the job already received them
- *
- * @mcp read
- */
 export const getJobReceiptSnapshot = defineServiceFn({
+  publish: "read",
+  title:
+    "What a job has already received to inventory: its received quantity, the tracked entities its receipts posted, and its Consumed units booked out of stock (issued or shipped), which a completion still receives unless the job already received them",
+  output: z.object({
+    issuedTrackedEntityIds: z.array(z.string()),
+    quantityReceivedToInventory: z.number(),
+    trackedEntityIds: z.array(z.string())
+  }),
   input: z.looseObject({ jobId: z.string() }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -8332,12 +10780,12 @@ export const getJobReceiptSnapshot = defineServiceFn({
   }
 });
 
-/**
- * Recalculate job requirements
- *
- * @mcp
- */
 export const recalculateJobRequirements = defineServiceFn({
+  publish: true,
+  title: "Recalculate job requirements",
+  output: z.object({
+    success: z.boolean()
+  }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "Edit" },
   async run(ctx, input) {
@@ -8352,19 +10800,18 @@ export const recalculateJobRequirements = defineServiceFn({
   }
 });
 
-/**
- * Run MRP
- *
- * @remarks
- * Plans the whole company whatever `type` and `id` name (they are logged),
- * and rewrites its forecasts and planning actions. It reads with the service
- * role, as every MRP run does: a caller's partial view would plan from part of
- * the demand. The planning pages' Recalculate (`api+/mrp.ts`) needs the same
- * inventory update.
- *
- * @mcp
- */
 export const runMRP = defineServiceFn({
+  publish: true,
+  title: "Run MRP",
+  description: `Plans the whole company whatever \`type\` and \`id\` name (they are logged),
+and rewrites its forecasts and planning actions. It reads with the service
+role, as every MRP run does: a caller's partial view would plan from part of
+the demand. The planning pages' Recalculate (\`api+/mrp.ts\`) needs the same
+inventory update.`,
+  output: z.object({
+    success: z.boolean(),
+    skipped: z.boolean()
+  }),
   input: z.object({
     type: z.enum([
       "company",
@@ -8390,31 +10837,33 @@ export const runMRP = defineServiceFn({
   }
 });
 
-/**
- * Set the serial or batch number of a unit of a job.
- *
- * @remarks
- * Renames one tracked entity (`readableId`): the Serial and Batch Number
- * fields on the job page. The unit must be one of the job's own units or a
- * unit of one of its Make to Order sub-assemblies. Refused on a Completed,
- * Closed or Cancelled job. The value is trimmed, and an empty value clears
- * the number. It is not checked against the item's serial sequence or
- * against other units.
- *
- * @param jobId - The job (its `id`) whose unit it is.
- * @param trackedEntityId - The unit. A job's own units come from
- *   `production_getTrackedEntitiesByJobId`; a sub-assembly's from
- *   `inventory_getTrackedEntitiesByMakeMethodId`.
- * @param value - The new serial or batch number; null or empty clears it.
- * @returns The unit's id and its number.
- *
- * @mcp
- */
 export const updateJobBatchNumber = defineServiceFn({
+  publish: true,
+  title: "Set the serial or batch number of a unit of a job",
+  description: `Renames one tracked entity (\`readableId\`): the Serial and Batch Number
+fields on the job page. The unit must be one of the job's own units or a
+unit of one of its Make to Order sub-assemblies. Refused on a Completed,
+Closed or Cancelled job. The value is trimmed, and an empty value clears
+the number. It is not checked against the item's serial sequence or
+against other units.
+
+Returns The unit's id and its number.`,
+  output: z.object({
+    id: z.string(),
+    readableId: z.string().nullable()
+  }),
   input: z.object({
-    jobId: z.string().min(1),
-    trackedEntityId: z.string().min(1),
-    value: z.string().nullable()
+    jobId: z.string().min(1).describe("The job (its `id`) whose unit it is."),
+    trackedEntityId: z
+      .string()
+      .min(1)
+      .describe(
+        "The unit. A job's own units come from `production_getTrackedEntitiesByJobId`; a sub-assembly's from `inventory_getTrackedEntitiesByMakeMethodId`."
+      ),
+    value: z
+      .string()
+      .nullable()
+      .describe("The new serial or batch number; null or empty clears it.")
   }),
   permission: { "production.jobs": "Edit" },
   async run(ctx, input) {
@@ -8441,12 +10890,65 @@ export const updateJobBatchNumber = defineServiceFn({
   }
 });
 
-/**
- * Get job release readiness
- *
- * @mcp read
- */
 export const getJobReleaseReadiness = defineServiceFn({
+  publish: "read",
+  title: "Get job release readiness",
+  output: z.object({
+    jobs: z.array(
+      z.object({
+        id: z.string(),
+        jobId: z.string(),
+        status: z
+          .enum([
+            "Cancelled",
+            "Closed",
+            "Completed",
+            "Draft",
+            "Due Today",
+            "In Progress",
+            "Overdue",
+            "Paused",
+            "Planned",
+            "Ready"
+          ])
+          .nullable(),
+        manufacturingBlocked: z.boolean(),
+        nothingToMake: z.boolean(),
+        makeToAssetError: z.string().nullable(),
+        missingAssemblies: z.array(
+          z.object({
+            makeMethodId: z.string(),
+            description: z.string()
+          })
+        ),
+        outsideOperationsWithoutSupplier: z.array(
+          z.object({
+            id: z.string(),
+            description: z.string(),
+            missing: z.enum(["choose", "none"])
+          })
+        ),
+        supplierIds: z.array(z.string()),
+        materialsWithoutStorageUnit: z.array(
+          z.object({
+            id: z.string(),
+            description: z.string()
+          })
+        )
+      })
+    ),
+    suppliers: z.array(
+      z.object({
+        supplierId: z.string(),
+        draftPurchaseOrders: z.array(
+          z.object({
+            id: z.string(),
+            purchaseOrderId: z.string()
+          })
+        )
+      })
+    )
+  }),
   input: z.looseObject({ jobIds: z.array(z.string()) }),
   permission: { "production.jobs": "View" },
   async run(ctx, input) {
@@ -8461,12 +10963,10 @@ export const getJobReleaseReadiness = defineServiceFn({
   }
 });
 
-/**
- * Update job material order
- *
- * @mcp
- */
 export const updateJobMaterialOrder = defineServiceFn({
+  publish: true,
+  title: "Update job material order",
+  output: z.array(z.null()),
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), order: z.number() }))
   }),
@@ -8482,12 +10982,10 @@ export const updateJobMaterialOrder = defineServiceFn({
   }
 });
 
-/**
- * Update job operation step order
- *
- * @mcp
- */
 export const updateJobOperationStepOrder = defineServiceFn({
+  publish: true,
+  title: "Update job operation step order",
+  output: z.array(z.null()),
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
@@ -8503,12 +11001,10 @@ export const updateJobOperationStepOrder = defineServiceFn({
   }
 });
 
-/**
- * Update kanban job
- *
- * @mcp
- */
 export const updateKanbanJob = defineServiceFn({
+  publish: true,
+  title: "Update kanban job",
+  output: z.array(rows.kanban.pick({ id: true }).meta({ table: "kanban" })),
   input: z.looseObject({ id: z.string(), jobId: z.string().nullable() }),
   permission: { "inventory.kanbans": "Edit" },
   async run(ctx, input) {
@@ -8527,17 +11023,15 @@ const stepOrderInput = z.object({
   updates: z.array(z.object({ id: z.string(), sortOrder: z.number() })).min(1)
 });
 
-/**
- * Reorder the steps of a quote line's operation.
- *
- * @remarks
- * All or nothing: a step that is not on `operationId` refuses the whole
- * reorder. Needs sales update, as the quote's method editor does, and
- * production update, which the step rows require.
- *
- * @mcp
- */
 export const updateQuoteOperationStepOrder = defineServiceFn({
+  publish: true,
+  title: "Reorder the steps of a quote line's operation",
+  description: `All or nothing: a step that is not on \`operationId\` refuses the whole
+reorder. Needs sales update, as the quote's method editor does, and
+production update, which the step rows require.`,
+  output: rows.quoteOperationStep
+    .pick({ operationId: true })
+    .meta({ table: "quoteOperationStep" }),
   input: stepOrderInput,
   permission: { "sales.quotes": "Edit", "production.jobs": "Edit" },
   async run(ctx, { operationId, updates }) {
@@ -8553,19 +11047,17 @@ export const updateQuoteOperationStepOrder = defineServiceFn({
   }
 });
 
-/**
- * Reorder the steps of an item's make method operation.
- *
- * @remarks
- * Refused unless the method is a Draft, when the item's revision is released
- * and release control enforces it, and while a change notice holds the
- * method. All or nothing: a step that is not on `operationId` refuses the
- * whole reorder. Needs Edit on the page of the item's type, as the method
- * editor does; the step rows check the same page.
- *
- * @mcp
- */
 export const updateMethodOperationStepOrder = defineServiceFn({
+  publish: true,
+  title: "Reorder the steps of an item's make method operation",
+  description: `Refused unless the method is a Draft, when the item's revision is released
+and release control enforces it, and while a change notice holds the
+method. All or nothing: a step that is not on \`operationId\` refuses the
+whole reorder. Needs Edit on the page of the item's type, as the method
+editor does; the step rows check the same page.`,
+  output: rows.methodOperationStep
+    .pick({ operationId: true })
+    .meta({ table: "methodOperationStep" }),
   input: stepOrderInput,
   permission: itemRule("Edit", { id: "operationId", from: "methodOperation" }),
   async run(ctx, { operationId, updates }) {
@@ -8593,12 +11085,10 @@ export const updateMethodOperationStepOrder = defineServiceFn({
   }
 });
 
-/**
- * Update procedure step order
- *
- * @mcp
- */
 export const updateProcedureStepOrder = defineServiceFn({
+  publish: true,
+  title: "Update procedure step order",
+  output: z.array(z.null()),
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
@@ -8614,19 +11104,18 @@ export const updateProcedureStepOrder = defineServiceFn({
   }
 });
 
-/**
- * Create a job for an item.
- *
- * @remarks
- * Draft unless `status` is Planned; a job reaches the floor only through its
- * release. The records it names must be this company's, and it is refused for
- * an item an unreleased change notice holds and for a Make to Asset item that
- * cannot complete to an asset, as `createJob` is. `options.source` is
- * telemetry only: it records which surface raised the job.
- *
- * @mcp
- */
 export const insertJob = defineServiceFn({
+  publish: true,
+  title: "Create a job for an item",
+  description: `Draft unless \`status\` is Planned; a job reaches the floor only through its
+release. The records it names must be this company's, and it is refused for
+an item an unreleased change notice holds and for a Make to Asset item that
+cannot complete to an asset, as \`createJob\` is. \`options.source\` is
+telemetry only: it records which surface raised the job.`,
+  output: z.object({
+    id: z.string(),
+    jobId: z.string()
+  }),
   input: z.looseObject({
     itemId: z.string(),
     quantity: z.number(),
@@ -8694,15 +11183,13 @@ export const insertJob = defineServiceFn({
   }
 });
 
-/**
- * Create a job operation step
- *
- * @remarks
- * Upsert job operation step
- *
- * @mcp
- */
 export const createJobOperationStep = defineServiceFn({
+  publish: true,
+  title: "Create a job operation step",
+  description: "Upsert job operation step",
+  output: rows.jobOperationStep
+    .pick({ id: true })
+    .meta({ table: "jobOperationStep" }),
   input: z.looseObject({
     operationId: z.string().min(1),
     name: z.string().min(1),
@@ -8741,15 +11228,13 @@ export const createJobOperationStep = defineServiceFn({
   }
 });
 
-/**
- * Update a job operation step
- *
- * @remarks
- * Upsert job operation step
- *
- * @mcp
- */
 export const updateJobOperationStep = defineServiceFn({
+  publish: true,
+  title: "Update a job operation step",
+  description: "Upsert job operation step",
+  output: rows.jobOperationStep
+    .pick({ id: true })
+    .meta({ table: "jobOperationStep" }),
   input: z
     .looseObject({
       operationId: z.string().min(1),
@@ -8790,12 +11275,12 @@ export const updateJobOperationStep = defineServiceFn({
   }
 });
 
-/**
- * Duplicate job operation step
- *
- * @mcp
- */
 export const duplicateJobOperationStep = defineServiceFn({
+  publish: true,
+  title: "Duplicate job operation step",
+  output: rows.jobOperationStep
+    .pick({ id: true })
+    .meta({ table: "jobOperationStep" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.jobs": "Create" },
   async run(ctx, input) {
@@ -8809,15 +11294,13 @@ export const duplicateJobOperationStep = defineServiceFn({
   }
 });
 
-/**
- * Create a job operation step slide
- *
- * @remarks
- * Upsert job operation step slide
- *
- * @mcp
- */
 export const createJobOperationStepSlide = defineServiceFn({
+  publish: true,
+  title: "Create a job operation step slide",
+  description: "Upsert job operation step slide",
+  output: rows.jobOperationStepSlide
+    .pick({ id: true })
+    .meta({ table: "jobOperationStepSlide" }),
   input: z.looseObject({
     stepId: z.string().min(1),
     imagePath: z.string().optional(),
@@ -8856,15 +11339,13 @@ export const createJobOperationStepSlide = defineServiceFn({
   }
 });
 
-/**
- * Update a job operation step slide
- *
- * @remarks
- * Upsert job operation step slide
- *
- * @mcp
- */
 export const updateJobOperationStepSlide = defineServiceFn({
+  publish: true,
+  title: "Update a job operation step slide",
+  description: "Upsert job operation step slide",
+  output: rows.jobOperationStepSlide
+    .pick({ id: true })
+    .meta({ table: "jobOperationStepSlide" }),
   input: z
     .looseObject({
       stepId: z.string().min(1),
@@ -8905,15 +11386,13 @@ export const updateJobOperationStepSlide = defineServiceFn({
   }
 });
 
-/**
- * Create a job operation parameter
- *
- * @remarks
- * Upsert job operation parameter
- *
- * @mcp
- */
 export const createJobOperationParameter = defineServiceFn({
+  publish: true,
+  title: "Create a job operation parameter",
+  description: "Upsert job operation parameter",
+  output: rows.jobOperationParameter
+    .pick({ id: true })
+    .meta({ table: "jobOperationParameter" }),
   input: z.looseObject({
     operationId: z.string().min(1),
     key: z.string().min(1),
@@ -8936,15 +11415,13 @@ export const createJobOperationParameter = defineServiceFn({
   }
 });
 
-/**
- * Update a job operation parameter
- *
- * @remarks
- * Upsert job operation parameter
- *
- * @mcp
- */
 export const updateJobOperationParameter = defineServiceFn({
+  publish: true,
+  title: "Update a job operation parameter",
+  description: "Upsert job operation parameter",
+  output: rows.jobOperationParameter
+    .pick({ id: true })
+    .meta({ table: "jobOperationParameter" }),
   input: z
     .looseObject({
       operationId: z.string().min(1),
@@ -8969,15 +11446,13 @@ export const updateJobOperationParameter = defineServiceFn({
   }
 });
 
-/**
- * Create a job operation tool
- *
- * @remarks
- * Upsert job operation tool
- *
- * @mcp
- */
 export const createJobOperationTool = defineServiceFn({
+  publish: true,
+  title: "Create a job operation tool",
+  description: "Upsert job operation tool",
+  output: rows.jobOperationTool
+    .pick({ id: true })
+    .meta({ table: "jobOperationTool" }),
   input: z.looseObject({
     operationId: z.string().min(1),
     toolId: z.string().min(1),
@@ -9000,15 +11475,13 @@ export const createJobOperationTool = defineServiceFn({
   }
 });
 
-/**
- * Update a job operation tool
- *
- * @remarks
- * Upsert job operation tool
- *
- * @mcp
- */
 export const updateJobOperationTool = defineServiceFn({
+  publish: true,
+  title: "Update a job operation tool",
+  description: "Upsert job operation tool",
+  output: rows.jobOperationTool
+    .pick({ id: true })
+    .meta({ table: "jobOperationTool" }),
   input: z
     .looseObject({
       operationId: z.string().min(1),
@@ -9033,12 +11506,10 @@ export const updateJobOperationTool = defineServiceFn({
   }
 });
 
-/**
- * Set job material step link
- *
- * @mcp destructive
- */
 export const setJobMaterialStepLink = defineServiceFn({
+  publish: "destructive",
+  title: "Set job material step link",
+  output: z.null(),
   input: z.looseObject({
     jobMaterialId: z.string(),
     jobOperationStepId: z.string(),
@@ -9057,12 +11528,10 @@ export const setJobMaterialStepLink = defineServiceFn({
   }
 });
 
-/**
- * Set job operation tool step link
- *
- * @mcp destructive
- */
 export const setJobOperationToolStepLink = defineServiceFn({
+  publish: "destructive",
+  title: "Set job operation tool step link",
+  output: z.null(),
   input: z.looseObject({
     operationId: z.string(),
     toolId: z.string(),
@@ -9087,18 +11556,17 @@ const saveMethodInput = z.object({
   parts: methodPartsInput.optional()
 });
 
-/**
- * Save a job's method onto an item's make method (Save Method).
- *
- * @remarks
- * Overwrites make method `targetId` with job `sourceId`'s root method, the
- * parts `parts` names. Needs Edit on the page of the item's type, since it
- * rewrites the item's bill of material and process, and Edit on Jobs. It is
- * refused under the same revision lock.
- *
- * @mcp destructive
- */
 export const upsertMakeMethodFromJob = defineServiceFn({
+  publish: "destructive",
+  title: "Save a job's method onto an item's make method (Save Method)",
+  description: `Overwrites make method \`targetId\` with job \`sourceId\`'s root method, the
+parts \`parts\` names. Needs Edit on the page of the item's type, since it
+rewrites the item's bill of material and process, and Edit on Jobs. It is
+refused under the same revision lock.`,
+  output: z.object({
+    success: z.boolean(),
+    newQuoteId: z.string().nullable().optional()
+  }),
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
@@ -9118,17 +11586,13 @@ export const upsertMakeMethodFromJob = defineServiceFn({
   }
 });
 
-/**
- * Save a job's sub-assembly method onto an item's make method.
- *
- * @remarks
- * Overwrites make method `targetId` with job make method `sourceId`, the
- * parts `parts` names. Needs Edit on the page of the item's type and on Jobs,
- * and is refused under the same revision lock as `upsertMakeMethodFromJob`.
- *
- * @mcp destructive
- */
 export const upsertMakeMethodFromJobMethod = defineServiceFn({
+  publish: "destructive",
+  title: "Save a job's sub-assembly method onto an item's make method",
+  description: `Overwrites make method \`targetId\` with job make method \`sourceId\`, the
+parts \`parts\` names. Needs Edit on the page of the item's type and on Jobs,
+and is refused under the same revision lock as \`upsertMakeMethodFromJob\`.`,
+  output: z.null(),
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
@@ -9148,15 +11612,11 @@ export const upsertMakeMethodFromJobMethod = defineServiceFn({
   }
 });
 
-/**
- * Create a procedure
- *
- * @remarks
- * Upsert procedure
- *
- * @mcp
- */
 export const createProcedure = defineServiceFn({
+  publish: true,
+  title: "Create a procedure",
+  description: "Upsert procedure",
+  output: rows.procedure.pick({ id: true }).meta({ table: "procedure" }),
   input: z.looseObject({
     name: z.string().min(1),
     version: z.number().min(0),
@@ -9180,15 +11640,11 @@ export const createProcedure = defineServiceFn({
   }
 });
 
-/**
- * Update a procedure
- *
- * @remarks
- * Upsert procedure
- *
- * @mcp
- */
 export const updateProcedure = defineServiceFn({
+  publish: true,
+  title: "Update a procedure",
+  description: "Upsert procedure",
+  output: rows.procedure.pick({ id: true }).meta({ table: "procedure" }),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -9214,15 +11670,13 @@ export const updateProcedure = defineServiceFn({
   }
 });
 
-/**
- * Create a procedure step
- *
- * @remarks
- * Upsert procedure step
- *
- * @mcp
- */
 export const createProcedureStep = defineServiceFn({
+  publish: true,
+  title: "Create a procedure step",
+  description: "Upsert procedure step",
+  output: rows.procedureStep
+    .pick({ id: true })
+    .meta({ table: "procedureStep" }),
   input: z.looseObject({
     procedureId: z.string().min(1),
     name: z.string().min(1),
@@ -9260,15 +11714,13 @@ export const createProcedureStep = defineServiceFn({
   }
 });
 
-/**
- * Update a procedure step
- *
- * @remarks
- * Upsert procedure step
- *
- * @mcp
- */
 export const updateProcedureStep = defineServiceFn({
+  publish: true,
+  title: "Update a procedure step",
+  description: "Upsert procedure step",
+  output: rows.procedureStep
+    .pick({ id: true })
+    .meta({ table: "procedureStep" }),
   input: z
     .looseObject({
       procedureId: z.string().min(1),
@@ -9308,15 +11760,13 @@ export const updateProcedureStep = defineServiceFn({
   }
 });
 
-/**
- * Create a procedure parameter
- *
- * @remarks
- * Upsert procedure parameter
- *
- * @mcp
- */
 export const createProcedureParameter = defineServiceFn({
+  publish: true,
+  title: "Create a procedure parameter",
+  description: "Upsert procedure parameter",
+  output: rows.procedureParameter
+    .pick({ id: true })
+    .meta({ table: "procedureParameter" }),
   input: z.looseObject({
     procedureId: z.string().min(1),
     key: z.string().min(1),
@@ -9338,15 +11788,13 @@ export const createProcedureParameter = defineServiceFn({
   }
 });
 
-/**
- * Update a procedure parameter
- *
- * @remarks
- * Upsert procedure parameter
- *
- * @mcp
- */
 export const updateProcedureParameter = defineServiceFn({
+  publish: true,
+  title: "Update a procedure parameter",
+  description: "Upsert procedure parameter",
+  output: rows.procedureParameter
+    .pick({ id: true })
+    .meta({ table: "procedureParameter" }),
   input: z
     .looseObject({
       procedureId: z.string().min(1),
@@ -9370,15 +11818,13 @@ export const updateProcedureParameter = defineServiceFn({
   }
 });
 
-/**
- * Create a scrap reason
- *
- * @remarks
- * Upsert scrap reason
- *
- * @mcp
- */
 export const createScrapReason = defineServiceFn({
+  publish: true,
+  title: "Create a scrap reason",
+  description: "Upsert scrap reason",
+  output: z.array(
+    rows.scrapReason.pick({ id: true }).meta({ table: "scrapReason" })
+  ),
   input: z.looseObject({
     name: z.string().min(1),
     customFields: z.unknown().optional(),
@@ -9399,15 +11845,13 @@ export const createScrapReason = defineServiceFn({
   }
 });
 
-/**
- * Update a scrap reason
- *
- * @remarks
- * Upsert scrap reason
- *
- * @mcp
- */
 export const updateScrapReason = defineServiceFn({
+  publish: true,
+  title: "Update a scrap reason",
+  description: "Upsert scrap reason",
+  output: z.array(
+    rows.scrapReason.pick({ id: true }).meta({ table: "scrapReason" })
+  ),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -9430,12 +11874,23 @@ export const updateScrapReason = defineServiceFn({
   }
 });
 
-/**
- * Get people assignments
- *
- * @mcp read
- */
 export const getPeopleAssignments = defineServiceFn({
+  publish: "read",
+  title: "Get people assignments",
+  output: z.array(
+    rows.peopleAssignment
+      .pick({
+        id: true,
+        workCenterId: true,
+        employeeId: true,
+        shiftId: true,
+        note: true,
+        date: true,
+        overtimeHours: true,
+        hours: true
+      })
+      .meta({ table: "peopleAssignment" })
+  ),
   input: z.looseObject({ locationId: z.string(), date: z.string() }),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx, input) {
@@ -9450,12 +11905,20 @@ export const getPeopleAssignments = defineServiceFn({
   }
 });
 
-/**
- * Get people absences
- *
- * @mcp read
- */
 export const getPeopleAbsences = defineServiceFn({
+  publish: "read",
+  title: "Get people absences",
+  output: z.array(
+    rows.peopleAbsence
+      .pick({
+        id: true,
+        employeeId: true,
+        shiftId: true,
+        note: true,
+        date: true
+      })
+      .meta({ table: "peopleAbsence" })
+  ),
   input: z.looseObject({ date: z.string() }),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx, input) {
@@ -9470,12 +11933,23 @@ export const getPeopleAbsences = defineServiceFn({
   }
 });
 
-/**
- * Get people assignments range
- *
- * @mcp read
- */
 export const getPeopleAssignmentsRange = defineServiceFn({
+  publish: "read",
+  title: "Get people assignments range",
+  output: z.array(
+    rows.peopleAssignment
+      .pick({
+        id: true,
+        workCenterId: true,
+        employeeId: true,
+        shiftId: true,
+        date: true,
+        note: true,
+        overtimeHours: true,
+        hours: true
+      })
+      .meta({ table: "peopleAssignment" })
+  ),
   input: z.looseObject({
     locationId: z.string(),
     startDate: z.string(),
@@ -9494,12 +11968,14 @@ export const getPeopleAssignmentsRange = defineServiceFn({
   }
 });
 
-/**
- * Get people absences range
- *
- * @mcp read
- */
 export const getPeopleAbsencesRange = defineServiceFn({
+  publish: "read",
+  title: "Get people absences range",
+  output: z.array(
+    rows.peopleAbsence
+      .pick({ id: true, employeeId: true, shiftId: true, date: true })
+      .meta({ table: "peopleAbsence" })
+  ),
   input: z.looseObject({ startDate: z.string(), endDate: z.string() }),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx, input) {
@@ -9514,12 +11990,62 @@ export const getPeopleAbsencesRange = defineServiceFn({
   }
 });
 
-/**
- * Open job-operation hours per work center for the capacity view
- *
- * @mcp read
- */
 export const getPeopleCapacityOperations = defineServiceFn({
+  publish: "read",
+  title: "Open job-operation hours per work center for the capacity view",
+  output: z.array(
+    z.object({
+      started: z.boolean(),
+      id: z.string(),
+      workCenterId: z.string().nullable(),
+      dueDate: z.string().nullable(),
+      status: z.string(),
+      operationQuantity: z.number().nullable(),
+      quantityComplete: z.number().nullable(),
+      setupTime: z.number(),
+      setupUnit: z.enum([
+        "Hours/100 Pieces",
+        "Hours/1000 Pieces",
+        "Hours/Piece",
+        "Minutes/100 Pieces",
+        "Minutes/1000 Pieces",
+        "Minutes/Piece",
+        "Pieces/Hour",
+        "Pieces/Minute",
+        "Seconds/Piece",
+        "Total Hours",
+        "Total Minutes"
+      ]),
+      laborTime: z.number(),
+      laborUnit: z.enum([
+        "Hours/100 Pieces",
+        "Hours/1000 Pieces",
+        "Hours/Piece",
+        "Minutes/100 Pieces",
+        "Minutes/1000 Pieces",
+        "Minutes/Piece",
+        "Pieces/Hour",
+        "Pieces/Minute",
+        "Seconds/Piece",
+        "Total Hours",
+        "Total Minutes"
+      ]),
+      machineTime: z.number(),
+      machineUnit: z.enum([
+        "Hours/100 Pieces",
+        "Hours/1000 Pieces",
+        "Hours/Piece",
+        "Minutes/100 Pieces",
+        "Minutes/1000 Pieces",
+        "Minutes/Piece",
+        "Pieces/Hour",
+        "Pieces/Minute",
+        "Seconds/Piece",
+        "Total Hours",
+        "Total Minutes"
+      ])
+    })
+  ),
   input: z.looseObject({
     locationId: z.string(),
     startDate: z.string().nullable(),
@@ -9538,12 +12064,15 @@ export const getPeopleCapacityOperations = defineServiceFn({
   }
 });
 
-/**
- * The `workCenterShift` links (rung 1 of the availability ladder) for a set of work centers, in ONE `.in()` query
- *
- * @mcp read
- */
 export const getWorkCenterShifts = defineServiceFn({
+  publish: "read",
+  title:
+    "The `workCenterShift` links (rung 1 of the availability ladder) for a set of work centers, in ONE `.in()` query",
+  output: z.array(
+    rows.workCenterShift
+      .pick({ workCenterId: true, shiftId: true })
+      .meta({ table: "workCenterShift" })
+  ),
   input: z.looseObject({ workCenterIds: z.array(z.string()) }),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx, input) {
@@ -9558,12 +12087,20 @@ export const getWorkCenterShifts = defineServiceFn({
   }
 });
 
-/**
- * WorkCenter-kind reservations overlapping a window — the Capacity view's Scheduled series
- *
- * @mcp read
- */
 export const getWorkCenterReservationsRange = defineServiceFn({
+  publish: "read",
+  title:
+    "WorkCenter-kind reservations overlapping a window — the Capacity view's Scheduled series",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      resourceId: z.string(),
+      operationId: z.string(),
+      startAt: z.string(),
+      endAt: z.string(),
+      workHours: z.number().nullable()
+    })
+  ),
   input: z.looseObject({ startAt: z.string(), endAt: z.string() }),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx, input) {
@@ -9578,12 +12115,14 @@ export const getWorkCenterReservationsRange = defineServiceFn({
   }
 });
 
-/**
- * Get location employees
- *
- * @mcp read
- */
 export const getLocationEmployees = defineServiceFn({
+  publish: "read",
+  title: "Get location employees",
+  output: z.array(
+    rows.employees
+      .pick({ id: true, name: true, avatarUrl: true })
+      .meta({ table: "user" })
+  ),
   input: z.looseObject({ locationId: z.string() }),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx, input) {
@@ -9598,12 +12137,17 @@ export const getLocationEmployees = defineServiceFn({
   }
 });
 
-/**
- * Gated abilities per work center at a location, for the people board's advisory qualification badge
- *
- * @mcp read
- */
 export const getWorkCenterRequiredAbilities = defineServiceFn({
+  publish: "read",
+  title:
+    "Gated abilities per work center at a location, for the people board's advisory qualification badge",
+  output: z.array(
+    z.object({
+      workCenterId: z.string(),
+      abilityId: z.string(),
+      abilityName: z.string()
+    })
+  ),
   input: z.looseObject({ locationId: z.string() }),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx, input) {
@@ -9618,12 +12162,21 @@ export const getWorkCenterRequiredAbilities = defineServiceFn({
   }
 });
 
-/**
- * Get active employee abilities
- *
- * @mcp read
- */
 export const getActiveEmployeeAbilities = defineServiceFn({
+  publish: "read",
+  title: "Get active employee abilities",
+  output: z.array(
+    z.object({
+      employeeId: z.string(),
+      abilityId: z.string(),
+      expiresAt: z.string().nullable(),
+      ability: z.object({
+        process: z.object({
+          name: z.string()
+        })
+      })
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "production.resourcePlanning": "View" },
   async run(ctx) {
@@ -9637,12 +12190,11 @@ export const getActiveEmployeeAbilities = defineServiceFn({
   }
 });
 
-/**
- * Reactive replanning: notify that a scheduling INPUT changed (shift, qualification, work center, location)
- *
- * @mcp
- */
 export const notifyScheduleInputsChanged = defineServiceFn({
+  publish: true,
+  title:
+    "Reactive replanning: notify that a scheduling INPUT changed (shift, qualification, work center, location)",
+  output: z.null(),
   input: z.looseObject({
     kind: z.enum([
       "ability",
@@ -9668,12 +12220,31 @@ export const notifyScheduleInputsChanged = defineServiceFn({
   }
 });
 
-/**
- * Get unbatched batchable operation count
- *
- * @mcp read
- */
 export const getUnbatchedBatchableOperationCount = defineServiceFn({
+  publish: "read",
+  title: "Get unbatched batchable operation count",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      process: z.object({
+        batchable: z.boolean()
+      }),
+      job: z.object({
+        status: z.enum([
+          "Cancelled",
+          "Closed",
+          "Completed",
+          "Draft",
+          "Due Today",
+          "In Progress",
+          "Overdue",
+          "Paused",
+          "Planned",
+          "Ready"
+        ])
+      })
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "production.jobs": "View" },
   async run(ctx) {
@@ -9687,12 +12258,68 @@ export const getUnbatchedBatchableOperationCount = defineServiceFn({
   }
 });
 
-/**
- * Get job operation batches
- *
- * @mcp read
- */
 export const getJobOperationBatches = defineServiceFn({
+  publish: "read",
+  title: "Get job operation batches",
+  output: z
+    .array(
+      rows.jobOperationBatch
+        .pick({
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          id: true,
+          locationId: true,
+          mergeOutput: true,
+          notes: true,
+          outputLotNumber: true,
+          processId: true,
+          readableId: true,
+          status: true,
+          updatedAt: true,
+          updatedBy: true,
+          workCenterId: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          process: z.object({
+            name: z.string()
+          }),
+          workCenter: z
+            .object({
+              name: z.string()
+            })
+            .nullable()
+        })
+        .meta({ table: "jobOperationBatch" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -9715,12 +12342,17 @@ export const getJobOperationBatches = defineServiceFn({
   }
 });
 
-/**
- * Get job operation batch member stats
- *
- * @mcp read
- */
 export const getJobOperationBatchMemberStats = defineServiceFn({
+  publish: "read",
+  title: "Get job operation batch member stats",
+  output: z.record(
+    z.string(),
+    z.object({
+      memberCount: z.number(),
+      totalQuantity: z.number(),
+      workCenterName: z.string().nullable()
+    })
+  ),
   input: z.looseObject({ batchIds: z.array(z.string()) }),
   permission: { "production.batches": "View" },
   async run(ctx, input) {
@@ -9735,12 +12367,25 @@ export const getJobOperationBatchMemberStats = defineServiceFn({
   }
 });
 
-/**
- * Get job operation batch members
- *
- * @mcp read
- */
 export const getJobOperationBatchMembers = defineServiceFn({
+  publish: "read",
+  title: "Get job operation batch members",
+  output: z.record(
+    z.string(),
+    z.array(
+      z.object({
+        id: z.string(),
+        jobId: z.string().nullable(),
+        jobReadableId: z.string().nullable(),
+        itemReadableId: z.string().nullable(),
+        itemName: z.string().nullable(),
+        thumbnailPath: z.string().nullable(),
+        operationQuantity: z.number(),
+        quantityComplete: z.number(),
+        quantityScrapped: z.number()
+      })
+    )
+  ),
   input: z.looseObject({ batchIds: z.array(z.string()) }),
   permission: { "production.batches": "View" },
   async run(ctx, input) {
@@ -9755,12 +12400,20 @@ export const getJobOperationBatchMembers = defineServiceFn({
   }
 });
 
-/**
- * Get batch output lots
- *
- * @mcp read
- */
 export const getBatchOutputLots = defineServiceFn({
+  publish: "read",
+  title: "Get batch output lots",
+  output: z.union([
+    z.array(z.unknown()),
+    z.array(
+      z.object({
+        id: z.string(),
+        readableId: z.string().nullable(),
+        itemId: z.string().nullable()
+      })
+    ),
+    z.null()
+  ]),
   input: z.looseObject({ batchId: z.string() }),
   permission: { "production.batches": "View" },
   async run(ctx, input) {
@@ -9775,12 +12428,194 @@ export const getBatchOutputLots = defineServiceFn({
   }
 });
 
-/**
- * Get job operation batch with members
- *
- * @mcp read
- */
 export const getJobOperationBatchWithMembers = defineServiceFn({
+  publish: "read",
+  title: "Get job operation batch with members",
+  output: rows.jobOperationBatch
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      locationId: true,
+      mergeOutput: true,
+      notes: true,
+      outputLotNumber: true,
+      processId: true,
+      readableId: true,
+      status: true,
+      updatedAt: true,
+      updatedBy: true,
+      workCenterId: true
+    })
+    .extend({
+      workCenterName: z.string().nullable(),
+      members: z.array(
+        z.object({
+          id: z.string(),
+          description: z.string().nullable(),
+          operationQuantity: z.number().nullable(),
+          quantityComplete: z.number().nullable(),
+          quantityScrapped: z.number().nullable(),
+          status: z.enum([
+            "Canceled",
+            "Done",
+            "In Progress",
+            "Paused",
+            "Ready",
+            "Todo",
+            "Waiting"
+          ]),
+          setupTime: z.number(),
+          setupUnit: z.enum([
+            "Hours/100 Pieces",
+            "Hours/1000 Pieces",
+            "Hours/Piece",
+            "Minutes/100 Pieces",
+            "Minutes/1000 Pieces",
+            "Minutes/Piece",
+            "Pieces/Hour",
+            "Pieces/Minute",
+            "Seconds/Piece",
+            "Total Hours",
+            "Total Minutes"
+          ]),
+          laborTime: z.number(),
+          laborUnit: z.enum([
+            "Hours/100 Pieces",
+            "Hours/1000 Pieces",
+            "Hours/Piece",
+            "Minutes/100 Pieces",
+            "Minutes/1000 Pieces",
+            "Minutes/Piece",
+            "Pieces/Hour",
+            "Pieces/Minute",
+            "Seconds/Piece",
+            "Total Hours",
+            "Total Minutes"
+          ]),
+          machineTime: z.number(),
+          machineUnit: z.enum([
+            "Hours/100 Pieces",
+            "Hours/1000 Pieces",
+            "Hours/Piece",
+            "Minutes/100 Pieces",
+            "Minutes/1000 Pieces",
+            "Minutes/Piece",
+            "Pieces/Hour",
+            "Pieces/Minute",
+            "Seconds/Piece",
+            "Total Hours",
+            "Total Minutes"
+          ]),
+          workCenter: z
+            .object({
+              name: z.string()
+            })
+            .nullable(),
+          job: z.object({
+            id: z.string(),
+            jobId: z.string(),
+            customerId: z.string().nullable(),
+            salesOrderId: z.string().nullable(),
+            status: z.enum([
+              "Cancelled",
+              "Closed",
+              "Completed",
+              "Draft",
+              "Due Today",
+              "In Progress",
+              "Overdue",
+              "Paused",
+              "Planned",
+              "Ready"
+            ])
+          }),
+          jobMakeMethod: z
+            .object({
+              item: z.object({
+                readableIdWithRevision: z.string().nullable(),
+                name: z.string(),
+                thumbnailPath: z.string().nullable(),
+                modelUpload: z
+                  .object({
+                    thumbnailPath: z.string().nullable()
+                  })
+                  .nullable()
+              })
+            })
+            .nullable()
+        })
+      ),
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      process: z.object({
+        name: z.string(),
+        batchType: z.enum(["Sequential", "Simultaneous"])
+      }),
+      workCenter: z
+        .object({
+          name: z.string()
+        })
+        .nullable(),
+      location: z.object({
+        name: z.string()
+      })
+    })
+    .meta({ table: "jobOperationBatch" }),
   input: z.looseObject({ batchId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -9795,12 +12630,20 @@ export const getJobOperationBatchWithMembers = defineServiceFn({
   }
 });
 
-/**
- * Get job operation batch events
- *
- * @mcp read
- */
 export const getJobOperationBatchEvents = defineServiceFn({
+  publish: "read",
+  title: "Get job operation batch events",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      type: z.enum(["Labor", "Machine", "Setup"]).nullable(),
+      startTime: z.string(),
+      endTime: z.string().nullable(),
+      duration: z.number().nullable(),
+      employeeId: z.string().nullable(),
+      jobOperationId: z.string()
+    })
+  ),
   input: z.looseObject({ batchId: z.string() }),
   permission: { "production.batches": "View" },
   async run(ctx, input) {
@@ -9815,12 +12658,79 @@ export const getJobOperationBatchEvents = defineServiceFn({
   }
 });
 
-/**
- * Get batchable operations
- *
- * @mcp read
- */
 export const getBatchableOperations = defineServiceFn({
+  publish: "read",
+  title: "Get batchable operations",
+  output: z.array(
+    z.object({
+      batchReadableId: z.string(),
+      batchStatus: z.enum(["Active", "Completed", "Completing", "Planned"]),
+      batchWorkCenterId: z.string(),
+      companyId: z.string(),
+      description: z.string(),
+      id: z.string(),
+      itemDescription: z.string(),
+      itemId: z.string(),
+      itemReadableId: z.string(),
+      jobDueDate: z.string(),
+      jobId: z.string(),
+      jobOperationBatchId: z.string(),
+      jobReadableId: z.string(),
+      jobStatus: z.enum([
+        "Cancelled",
+        "Closed",
+        "Completed",
+        "Draft",
+        "Due Today",
+        "In Progress",
+        "Overdue",
+        "Paused",
+        "Planned",
+        "Ready"
+      ]),
+      lotNumber: z.string(),
+      materials: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      operationQuantity: z.number(),
+      requiresBatchTracking: z.boolean(),
+      status: z.enum([
+        "Canceled",
+        "Done",
+        "In Progress",
+        "Paused",
+        "Ready",
+        "Todo",
+        "Waiting"
+      ]),
+      trackedEntityId: z.string(),
+      workCenterId: z.string()
+    })
+  ),
   input: z.looseObject({ locationId: z.string(), processId: z.string() }),
   permission: { "production.batches": "View" },
   async run(ctx, input) {
@@ -9835,12 +12745,43 @@ export const getBatchableOperations = defineServiceFn({
   }
 });
 
-/**
- * Get batchable processes
- *
- * @mcp read
- */
 export const getBatchableProcesses = defineServiceFn({
+  publish: "read",
+  title: "Get batchable processes",
+  output: z.array(
+    rows.process
+      .pick({ id: true, name: true, batchable: true, batchType: true })
+      .extend({
+        batchRules: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "process" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -9851,12 +12792,161 @@ export const getBatchableProcesses = defineServiceFn({
   }
 });
 
-/**
- * Get assembly instruction
- *
- * @mcp read
- */
 export const getAssemblyInstruction = defineServiceFn({
+  publish: "read",
+  title: "Get assembly instruction",
+  output: rows.assemblyInstruction
+    .pick({
+      assemblyPlanJobId: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      itemId: true,
+      modelUploadId: true,
+      name: true,
+      publishedAt: true,
+      rootInstructionId: true,
+      status: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true,
+      version: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      settings: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      modelUpload: z.object({
+        id: z.string(),
+        name: z.string().nullable(),
+        modelPath: z.string(),
+        glbPath: z.string().nullable(),
+        graphPath: z.string().nullable(),
+        componentCount: z.number().nullable(),
+        processingStatus: z.enum([
+          "Failed",
+          "Idle",
+          "Processing",
+          "Queued",
+          "Success"
+        ]),
+        processingError: z.string().nullable()
+      }),
+      item: z
+        .object({
+          modelUploadId: z.string().nullable()
+        })
+        .nullable()
+    })
+    .meta({ table: "assemblyInstruction" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -9870,12 +12960,129 @@ export const getAssemblyInstruction = defineServiceFn({
   }
 });
 
-/**
- * Get assembly instructions
- *
- * @mcp read
- */
 export const getAssemblyInstructions = defineServiceFn({
+  publish: "read",
+  title: "Get assembly instructions",
+  output: z
+    .array(
+      rows.assemblyInstructions
+        .pick({
+          assemblyPlanJobId: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          id: true,
+          itemId: true,
+          modelUploadId: true,
+          name: true,
+          publishedAt: true,
+          rootInstructionId: true,
+          status: true,
+          tags: true,
+          updatedAt: true,
+          updatedBy: true,
+          version: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          settings: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          versions: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          modelUpload: z
+            .object({
+              id: z.string(),
+              name: z.string().nullable(),
+              componentCount: z.number().nullable(),
+              processingStatus: z.enum([
+                "Failed",
+                "Idle",
+                "Processing",
+                "Queued",
+                "Success"
+              ])
+            })
+            .nullable()
+        })
+        .meta({ table: "assemblyInstruction" })
+    )
+    .nullable(),
   input: z.looseObject({
     search: z.string().optional(),
     status: z.enum(["Draft", "Published", "Archived"]).optional(),
@@ -9895,12 +13102,14 @@ export const getAssemblyInstructions = defineServiceFn({
   }
 });
 
-/**
- * Get assembly instructions for item
- *
- * @mcp read
- */
 export const getAssemblyInstructionsForItem = defineServiceFn({
+  publish: "read",
+  title: "Get assembly instructions for item",
+  output: z.array(
+    rows.assemblyInstruction
+      .pick({ id: true, name: true, version: true, status: true })
+      .meta({ table: "assemblyInstruction" })
+  ),
   input: z.looseObject({ itemId: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -9915,12 +13124,322 @@ export const getAssemblyInstructionsForItem = defineServiceFn({
   }
 });
 
-/**
- * Get assembly instruction steps
- *
- * @mcp read
- */
 export const getAssemblyInstructionSteps = defineServiceFn({
+  publish: "read",
+  title: "Get assembly instruction steps",
+  output: z.array(
+    z
+      .object({
+        assemblyInstructionId: z.string(),
+        buildWave: z.number().nullable(),
+        camera: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        companyId: z.string(),
+        componentNodeIds: z.array(z.string()),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        description: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        durationSeconds: z.number().nullable(),
+        explode: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        fastener: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        fileTypes: z.array(z.string()).nullable(),
+        hiddenComponentNodeIds: z.array(z.string()),
+        id: z.string(),
+        instructionText: z.string().nullable(),
+        isSubAssembly: z.boolean(),
+        listValues: z.array(z.string()).nullable(),
+        maxValue: z.number().nullable(),
+        minValue: z.number().nullable(),
+        motion: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        notes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        orientation: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        parentStepId: z.string().nullable(),
+        photoCaptures: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        planConfidence: z.string(),
+        required: z.boolean().nullable(),
+        rootStepId: z.string().nullable(),
+        sortOrder: z.number(),
+        status: z.enum(["Done", "Review", "Todo"]),
+        title: z.string().nullable(),
+        type: z.enum([
+          "Checkbox",
+          "File",
+          "Inspection",
+          "List",
+          "Measurement",
+          "Person",
+          "Task",
+          "Timestamp",
+          "Value"
+        ]),
+        unitOfMeasureCode: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        usedInStepId: z.string().nullable(),
+        warnings: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable()
+      })
+      .meta({ table: "assemblyInstructionStep" })
+  ),
   input: z.looseObject({ assemblyInstructionId: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -9934,12 +13453,12 @@ export const getAssemblyInstructionSteps = defineServiceFn({
   }
 });
 
-/**
- * Upsert assembly instruction
- *
- * @mcp
- */
 export const upsertAssemblyInstruction = defineServiceFn({
+  publish: true,
+  title: "Upsert assembly instruction",
+  output: rows.assemblyInstruction
+    .pick({ id: true })
+    .meta({ table: "assemblyInstruction" }),
   input: z.looseObject({
     id: z.string().optional(),
     name: z.string(),
@@ -9958,12 +13477,12 @@ export const upsertAssemblyInstruction = defineServiceFn({
   }
 });
 
-/**
- * Update assembly instruction status
- *
- * @mcp
- */
 export const updateAssemblyInstructionStatus = defineServiceFn({
+  publish: true,
+  title: "Update assembly instruction status",
+  output: rows.assemblyInstruction
+    .pick({ id: true })
+    .meta({ table: "assemblyInstruction" }),
   input: z.looseObject({
     id: z.string(),
     data: z.looseObject({ status: z.enum(["Draft", "Published", "Archived"]) })
@@ -9981,12 +13500,21 @@ export const updateAssemblyInstructionStatus = defineServiceFn({
   }
 });
 
-/**
- * Sibling versions of an instruction, for the header's version switcher
- *
- * @mcp read
- */
 export const getAssemblyInstructionVersions = defineServiceFn({
+  publish: "read",
+  title:
+    "Sibling versions of an instruction, for the header's version switcher",
+  output: z.array(
+    rows.assemblyInstruction
+      .pick({
+        id: true,
+        name: true,
+        version: true,
+        status: true,
+        rootInstructionId: true
+      })
+      .meta({ table: "assemblyInstruction" })
+  ),
   input: z.looseObject({
     id: z.string(),
     rootInstructionId: z.string().nullable().optional()
@@ -10003,17 +13531,15 @@ export const getAssemblyInstructionVersions = defineServiceFn({
   }
 });
 
-/**
- * Create a new Draft version of an assembly instruction as a copy of an
- * existing one, with every step and its materials, slides and tools.
- *
- * @remarks
- * The new version is the highest version plus one. A copy that fails partway
- * leaves a Draft that can be deleted.
- *
- * @mcp
- */
 export const copyAssemblyInstructionAsVersion = defineServiceFn({
+  publish: true,
+  title:
+    "Create a new Draft version of an assembly instruction as a copy of an existing one, with every step and its materials, slides and tools",
+  description: `The new version is the highest version plus one. A copy that fails partway
+leaves a Draft that can be deleted.`,
+  output: rows.assemblyInstruction
+    .pick({ id: true })
+    .meta({ table: "assemblyInstruction" }),
   input: z.looseObject({ copyFromId: z.string() }),
   permission: { "production.assemblies": "Create" },
   async run(ctx, input) {
@@ -10027,17 +13553,15 @@ export const copyAssemblyInstructionAsVersion = defineServiceFn({
   }
 });
 
-/**
- * Publish a version of an assembly instruction: archive the version that was
- * Published, publish this one, and move in-flight work to it.
- *
- * @remarks
- * Only job operations that are not Done or Canceled, on jobs that are not
- * Completed, Closed or Cancelled, move. Method operations are not changed.
- *
- * @mcp
- */
 export const activateAssemblyInstructionVersion = defineServiceFn({
+  publish: true,
+  title:
+    "Publish a version of an assembly instruction: archive the version that was Published, publish this one, and move in-flight work to it",
+  description: `Only job operations that are not Done or Canceled, on jobs that are not
+Completed, Closed or Cancelled, move. Method operations are not changed.`,
+  output: rows.assemblyInstruction
+    .pick({ id: true })
+    .meta({ table: "assemblyInstruction" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Edit" },
   async run(ctx, input) {
@@ -10054,12 +13578,14 @@ export const activateAssemblyInstructionVersion = defineServiceFn({
   }
 });
 
-/**
- * Delete assembly instruction
- *
- * @mcp destructive
- */
 export const deleteAssemblyInstruction = defineServiceFn({
+  publish: "destructive",
+  title: "Delete assembly instruction",
+  output: z.array(
+    rows.assemblyInstruction
+      .pick({ id: true })
+      .meta({ table: "assemblyInstruction" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Full" },
   async run(ctx, input) {
@@ -10073,12 +13599,12 @@ export const deleteAssemblyInstruction = defineServiceFn({
   }
 });
 
-/**
- * Upsert assembly instruction step
- *
- * @mcp
- */
 export const upsertAssemblyInstructionStep = defineServiceFn({
+  publish: true,
+  title: "Upsert assembly instruction step",
+  output: rows.assemblyInstructionStep
+    .pick({ id: true })
+    .meta({ table: "assemblyInstructionStep" }),
   input: z.looseObject({
     title: z.string().nullable().optional(),
     type: z
@@ -10203,12 +13729,13 @@ export const upsertAssemblyInstructionStep = defineServiceFn({
   }
 });
 
-/**
- * Partial update of a step's viewer-authored motion path and/or camera pose
- *
- * @mcp
- */
 export const updateAssemblyStepMotion = defineServiceFn({
+  publish: true,
+  title:
+    "Partial update of a step's viewer-authored motion path and/or camera pose",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({
     id: z.string(),
     motion: z
@@ -10305,12 +13832,12 @@ export const updateAssemblyStepMotion = defineServiceFn({
   }
 });
 
-/**
- * Update assembly step hidden components
- *
- * @mcp
- */
 export const updateAssemblyStepHiddenComponents = defineServiceFn({
+  publish: true,
+  title: "Update assembly step hidden components",
+  output: z.object({
+    id: z.string()
+  }),
   input: z.looseObject({
     id: z.string(),
     assemblyInstructionId: z.string(),
@@ -10328,12 +13855,11 @@ export const updateAssemblyStepHiddenComponents = defineServiceFn({
   }
 });
 
-/**
- * Wrap a top-level step into a new sub-assembly; the step becomes its first step
- *
- * @mcp
- */
 export const makeAssemblySubAssembly = defineServiceFn({
+  publish: true,
+  title:
+    "Wrap a top-level step into a new sub-assembly; the step becomes its first step",
+  output: z.string(),
   input: z.looseObject({
     assemblyInstructionId: z.string(),
     stepId: z.string()
@@ -10347,12 +13873,11 @@ export const makeAssemblySubAssembly = defineServiceFn({
   }
 });
 
-/**
- * Add a step at the end of the instruction, or at the end of the sub-assembly `parentStepId` names (directly before its header)
- *
- * @mcp
- */
 export const insertAssemblyInstructionStep = defineServiceFn({
+  publish: true,
+  title:
+    "Add a step at the end of the instruction, or at the end of the sub-assembly `parentStepId` names (directly before its header)",
+  output: z.string(),
   input: z.looseObject({
     title: z.string().nullable().optional(),
     type: z
@@ -10473,12 +13998,10 @@ export const insertAssemblyInstructionStep = defineServiceFn({
   }
 });
 
-/**
- * Rename a sub-assembly and/or set the step that uses it (`null` = it joins the main build)
- *
- * @mcp
- */
 export const updateAssemblySubAssembly = defineServiceFn({
+  publish: true,
+  title:
+    "Rename a sub-assembly and/or set the step that uses it (`null` = it joins the main build)",
   input: z.looseObject({
     assemblyInstructionId: z.string(),
     headerId: z.string(),
@@ -10494,12 +14017,10 @@ export const updateAssemblySubAssembly = defineServiceFn({
   }
 });
 
-/**
- * Remove the sub-assembly but keep its steps: they return to the top level in place
- *
- * @mcp destructive
- */
 export const ungroupAssemblySubAssembly = defineServiceFn({
+  publish: "destructive",
+  title:
+    "Remove the sub-assembly but keep its steps: they return to the top level in place",
   input: z.looseObject({
     assemblyInstructionId: z.string(),
     headerId: z.string()
@@ -10513,12 +14034,9 @@ export const ungroupAssemblySubAssembly = defineServiceFn({
   }
 });
 
-/**
- * Delete a sub-assembly together with its steps
- *
- * @mcp destructive
- */
 export const deleteAssemblySubAssembly = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a sub-assembly together with its steps",
   input: z.looseObject({
     assemblyInstructionId: z.string(),
     headerId: z.string()
@@ -10532,12 +14050,12 @@ export const deleteAssemblySubAssembly = defineServiceFn({
   }
 });
 
-/**
- * Update assembly instruction step status
- *
- * @mcp
- */
 export const updateAssemblyInstructionStepStatus = defineServiceFn({
+  publish: true,
+  title: "Update assembly instruction step status",
+  output: rows.assemblyInstructionStep
+    .pick({ id: true })
+    .meta({ table: "assemblyInstructionStep" }),
   input: z.looseObject({
     id: z.string(),
     data: z.looseObject({ status: z.enum(["Todo", "Review", "Done"]) })
@@ -10555,12 +14073,10 @@ export const updateAssemblyInstructionStepStatus = defineServiceFn({
   }
 });
 
-/**
- * Drag-sort of the step list: each step's new position and sub-assembly (`parentStepId`, `null` = top level; omitted = unchanged)
- *
- * @mcp
- */
 export const updateAssemblyInstructionStepOrder = defineServiceFn({
+  publish: true,
+  title:
+    "Drag-sort of the step list: each step's new position and sub-assembly (`parentStepId`, `null` = top level; omitted = unchanged)",
   input: z.looseObject({
     assemblyInstructionId: z.string(),
     updates: z.array(
@@ -10583,12 +14099,14 @@ export const updateAssemblyInstructionStepOrder = defineServiceFn({
   }
 });
 
-/**
- * Delete assembly instruction step
- *
- * @mcp destructive
- */
 export const deleteAssemblyInstructionStep = defineServiceFn({
+  publish: "destructive",
+  title: "Delete assembly instruction step",
+  output: z.array(
+    rows.assemblyInstructionStep
+      .pick({ id: true })
+      .meta({ table: "assemblyInstructionStep" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Full" },
   async run(ctx, input) {
@@ -10602,12 +14120,56 @@ export const deleteAssemblyInstructionStep = defineServiceFn({
   }
 });
 
-/**
- * Get assembly instruction step slides
- *
- * @mcp read
- */
 export const getAssemblyInstructionStepSlides = defineServiceFn({
+  publish: "read",
+  title: "Get assembly instruction step slides",
+  output: z.union([
+    z.array(z.unknown()),
+    z.array(
+      z.object({
+        annotations: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        caption: z.string().nullable(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        id: z.string(),
+        imagePath: z.string().nullable(),
+        modelUploadId: z.string().nullable(),
+        size: z.string(),
+        sortOrder: z.number(),
+        stepId: z.string(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    ),
+    z.null()
+  ]),
   input: z.looseObject({ stepIds: z.array(z.string()) }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -10621,15 +14183,13 @@ export const getAssemblyInstructionStepSlides = defineServiceFn({
   }
 });
 
-/**
- * Create a assembly instruction step slide
- *
- * @remarks
- * Upsert assembly instruction step slide
- *
- * @mcp
- */
 export const createAssemblyInstructionStepSlide = defineServiceFn({
+  publish: true,
+  title: "Create a assembly instruction step slide",
+  description: "Upsert assembly instruction step slide",
+  output: rows.assemblyInstructionStepSlide
+    .pick({ id: true })
+    .meta({ table: "assemblyInstructionStepSlide" }),
   input: z.looseObject({
     stepId: z.string().min(1),
     imagePath: z.string().optional(),
@@ -10668,15 +14228,13 @@ export const createAssemblyInstructionStepSlide = defineServiceFn({
   }
 });
 
-/**
- * Update a assembly instruction step slide
- *
- * @remarks
- * Upsert assembly instruction step slide
- *
- * @mcp
- */
 export const updateAssemblyInstructionStepSlide = defineServiceFn({
+  publish: true,
+  title: "Update a assembly instruction step slide",
+  description: "Upsert assembly instruction step slide",
+  output: rows.assemblyInstructionStepSlide
+    .pick({ id: true })
+    .meta({ table: "assemblyInstructionStepSlide" }),
   input: z
     .looseObject({
       stepId: z.string().min(1),
@@ -10717,12 +14275,14 @@ export const updateAssemblyInstructionStepSlide = defineServiceFn({
   }
 });
 
-/**
- * Delete assembly instruction step slide
- *
- * @mcp destructive
- */
 export const deleteAssemblyInstructionStepSlide = defineServiceFn({
+  publish: "destructive",
+  title: "Delete assembly instruction step slide",
+  output: z.array(
+    rows.assemblyInstructionStepSlide
+      .pick({ id: true })
+      .meta({ table: "assemblyInstructionStepSlide" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Full" },
   async run(ctx, input) {
@@ -10736,12 +14296,32 @@ export const deleteAssemblyInstructionStepSlide = defineServiceFn({
   }
 });
 
-/**
- * Get assembly instruction step tools
- *
- * @mcp read
- */
 export const getAssemblyInstructionStepTools = defineServiceFn({
+  publish: "read",
+  title: "Get assembly instruction step tools",
+  output: z.union([
+    z.array(z.unknown()),
+    z.array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        id: z.string(),
+        itemId: z.string(),
+        quantity: z.number(),
+        sortOrder: z.number(),
+        stepId: z.string(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        item: z.object({
+          id: z.string(),
+          name: z.string(),
+          readableIdWithRevision: z.string().nullable()
+        })
+      })
+    ),
+    z.null()
+  ]),
   input: z.looseObject({ stepIds: z.array(z.string()) }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -10755,12 +14335,12 @@ export const getAssemblyInstructionStepTools = defineServiceFn({
   }
 });
 
-/**
- * Upsert assembly instruction step tool
- *
- * @mcp
- */
 export const upsertAssemblyInstructionStepTool = defineServiceFn({
+  publish: true,
+  title: "Upsert assembly instruction step tool",
+  output: rows.assemblyInstructionStepTool
+    .pick({ id: true })
+    .meta({ table: "assemblyInstructionStepTool" }),
   input: z.looseObject({
     id: z.string().optional(),
     stepId: z.string(),
@@ -10780,12 +14360,14 @@ export const upsertAssemblyInstructionStepTool = defineServiceFn({
   }
 });
 
-/**
- * Delete assembly instruction step tool
- *
- * @mcp destructive
- */
 export const deleteAssemblyInstructionStepTool = defineServiceFn({
+  publish: "destructive",
+  title: "Delete assembly instruction step tool",
+  output: z.array(
+    rows.assemblyInstructionStepTool
+      .pick({ id: true })
+      .meta({ table: "assemblyInstructionStepTool" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Full" },
   async run(ctx, input) {
@@ -10799,12 +14381,32 @@ export const deleteAssemblyInstructionStepTool = defineServiceFn({
   }
 });
 
-/**
- * Get assembly instruction step materials
- *
- * @mcp read
- */
 export const getAssemblyInstructionStepMaterials = defineServiceFn({
+  publish: "read",
+  title: "Get assembly instruction step materials",
+  output: z.union([
+    z.array(z.unknown()),
+    z.array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        id: z.string(),
+        itemId: z.string(),
+        quantity: z.number().nullable(),
+        sortOrder: z.number(),
+        stepId: z.string(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        item: z.object({
+          id: z.string(),
+          name: z.string(),
+          readableIdWithRevision: z.string().nullable()
+        })
+      })
+    ),
+    z.null()
+  ]),
   input: z.looseObject({ stepIds: z.array(z.string()) }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -10818,12 +14420,12 @@ export const getAssemblyInstructionStepMaterials = defineServiceFn({
   }
 });
 
-/**
- * Upsert assembly instruction step material
- *
- * @mcp
- */
 export const upsertAssemblyInstructionStepMaterial = defineServiceFn({
+  publish: true,
+  title: "Upsert assembly instruction step material",
+  output: rows.assemblyInstructionStepMaterial
+    .pick({ id: true })
+    .meta({ table: "assemblyInstructionStepMaterial" }),
   input: z.looseObject({
     id: z.string().optional(),
     stepId: z.string(),
@@ -10843,12 +14445,9 @@ export const upsertAssemblyInstructionStepMaterial = defineServiceFn({
   }
 });
 
-/**
- * Update assembly instruction step material order
- *
- * @mcp
- */
 export const updateAssemblyInstructionStepMaterialOrder = defineServiceFn({
+  publish: true,
+  title: "Update assembly instruction step material order",
   input: z.looseObject({
     assemblyInstructionId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
@@ -10865,12 +14464,14 @@ export const updateAssemblyInstructionStepMaterialOrder = defineServiceFn({
   }
 });
 
-/**
- * Delete assembly instruction step material
- *
- * @mcp destructive
- */
 export const deleteAssemblyInstructionStepMaterial = defineServiceFn({
+  publish: "destructive",
+  title: "Delete assembly instruction step material",
+  output: z.array(
+    rows.assemblyInstructionStepMaterial
+      .pick({ id: true })
+      .meta({ table: "assemblyInstructionStepMaterial" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Full" },
   async run(ctx, input) {
@@ -10884,12 +14485,10 @@ export const deleteAssemblyInstructionStepMaterial = defineServiceFn({
   }
 });
 
-/**
- * Get assembly units
- *
- * @mcp read
- */
 export const getAssemblyUnits = defineServiceFn({
+  publish: "read",
+  title: "Get assembly units",
+  output: z.array(rows.assemblyUnit),
   input: z.looseObject({ modelUploadId: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -10903,12 +14502,10 @@ export const getAssemblyUnits = defineServiceFn({
   }
 });
 
-/**
- * Upsert assembly unit
- *
- * @mcp
- */
 export const upsertAssemblyUnit = defineServiceFn({
+  publish: true,
+  title: "Upsert assembly unit",
+  output: rows.assemblyUnit.pick({ id: true }).meta({ table: "assemblyUnit" }),
   input: z.looseObject({
     id: z.string().optional(),
     modelUploadId: z.string(),
@@ -10928,12 +14525,12 @@ export const upsertAssemblyUnit = defineServiceFn({
   }
 });
 
-/**
- * Delete assembly unit
- *
- * @mcp destructive
- */
 export const deleteAssemblyUnit = defineServiceFn({
+  publish: "destructive",
+  title: "Delete assembly unit",
+  output: z.array(
+    rows.assemblyUnit.pick({ id: true }).meta({ table: "assemblyUnit" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Full" },
   async run(ctx, input) {
@@ -10944,12 +14541,19 @@ export const deleteAssemblyUnit = defineServiceFn({
   }
 });
 
-/**
- * Latest plan job in any state — used to tell "planning is running" apart from "planning failed" and to avoid enqueueing duplicate plan runs
- *
- * @mcp read
- */
 export const getLatestAssemblyPlanJob = defineServiceFn({
+  publish: "read",
+  title:
+    'Latest plan job in any state — used to tell "planning is running" apart from "planning failed" and to avoid enqueueing duplicate plan runs',
+  output: rows.assemblyPlanJob
+    .pick({
+      id: true,
+      status: true,
+      error: true,
+      planPath: true,
+      createdAt: true
+    })
+    .meta({ table: "assemblyPlanJob" }),
   input: z.looseObject({ modelUploadId: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -10963,12 +14567,137 @@ export const getLatestAssemblyPlanJob = defineServiceFn({
   }
 });
 
-/**
- * Downloads and parses plan.json for a model's latest successful plan
- *
- * @mcp read
- */
 export const getAssemblyPlanJson = defineServiceFn({
+  publish: "read",
+  title: "Downloads and parses plan.json for a model's latest successful plan",
+  output: z.object({
+    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    unit: z.literal("mm"),
+    sequence: z.array(z.string()),
+    components: z.record(
+      z.string(),
+      z.object({
+        motion: z.union([
+          z.object({
+            type: z.literal("linear"),
+            direction: z.array(z.number()),
+            distance: z.number()
+          }),
+          z.object({
+            type: z.literal("L"),
+            segments: z.array(
+              z.object({
+                direction: z.unknown(),
+                distance: z.unknown()
+              })
+            )
+          }),
+          z.object({
+            type: z.literal("helix"),
+            axis: z.array(z.number()),
+            origin: z.array(z.number()),
+            pitch: z.number(),
+            turns: z.number(),
+            approach: z.number()
+          }),
+          z.object({
+            type: z.literal("path"),
+            keyframes: z.array(
+              z.object({
+                t: z.unknown(),
+                position: z.unknown(),
+                quaternion: z.unknown()
+              })
+            )
+          }),
+          z.object({
+            type: z.literal("waypoints"),
+            waypoints: z.array(
+              z.object({
+                offset: z.unknown(),
+                rotation: z.unknown()
+              })
+            )
+          }),
+          z.object({
+            type: z.literal("none")
+          })
+        ]),
+        confidence: z.enum(["high", "low"]).nullable().optional(),
+        removalDirection: z.array(z.number()).nullable().optional(),
+        blockedBy: z.array(z.string()).nullable().optional(),
+        tier: z
+          .enum(["L", "base", "escape", "flagged", "group", "linear"])
+          .nullable()
+          .optional(),
+        verified: z.boolean().nullable().optional(),
+        groupId: z.string().nullable().optional(),
+        mergedInto: z.string().nullable().optional(),
+        needsSupport: z.boolean().nullable().optional(),
+        wave: z.number().nullable().optional(),
+        viewDirection: z.array(z.number()).nullable().optional()
+      })
+    ),
+    groups: z
+      .record(
+        z.string(),
+        z.object({
+          componentNodeIds: z.array(z.string()),
+          motion: z.union([
+            z.object({
+              type: z.literal("linear"),
+              direction: z.array(z.number()),
+              distance: z.number()
+            }),
+            z.object({
+              type: z.literal("L"),
+              segments: z.array(
+                z.object({
+                  direction: z.unknown(),
+                  distance: z.unknown()
+                })
+              )
+            }),
+            z.object({
+              type: z.literal("helix"),
+              axis: z.array(z.number()),
+              origin: z.array(z.number()),
+              pitch: z.number(),
+              turns: z.number(),
+              approach: z.number()
+            }),
+            z.object({
+              type: z.literal("path"),
+              keyframes: z.array(
+                z.object({
+                  t: z.unknown(),
+                  position: z.unknown(),
+                  quaternion: z.unknown()
+                })
+              )
+            }),
+            z.object({
+              type: z.literal("waypoints"),
+              waypoints: z.array(
+                z.object({
+                  offset: z.unknown(),
+                  rotation: z.unknown()
+                })
+              )
+            }),
+            z.object({
+              type: z.literal("none")
+            })
+          ]),
+          name: z.string().nullable().optional(),
+          viewDirection: z.array(z.number()).nullable().optional()
+        })
+      )
+      .nullable()
+      .optional(),
+    contacts: z.record(z.string(), z.array(z.string())).nullable().optional(),
+    warnings: z.array(z.string())
+  }),
   input: z.looseObject({ modelUploadId: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -10979,12 +14708,21 @@ export const getAssemblyPlanJson = defineServiceFn({
   }
 });
 
-/**
- * Mappings from distinct model components (geometry hashes) to BOM items
- *
- * @mcp read
- */
 export const getAssemblyComponentMappings = defineServiceFn({
+  publish: "read",
+  title:
+    "Mappings from distinct model components (geometry hashes) to BOM items",
+  output: z.array(
+    rows.assemblyComponentMapping
+      .extend({
+        item: z.object({
+          id: z.string(),
+          name: z.string(),
+          readableIdWithRevision: z.string().nullable()
+        })
+      })
+      .meta({ table: "assemblyComponentMapping" })
+  ),
   input: z.looseObject({ modelUploadId: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -10998,12 +14736,14 @@ export const getAssemblyComponentMappings = defineServiceFn({
   }
 });
 
-/**
- * Delete assembly component mapping
- *
- * @mcp destructive
- */
 export const deleteAssemblyComponentMapping = defineServiceFn({
+  publish: "destructive",
+  title: "Delete assembly component mapping",
+  output: z.array(
+    rows.assemblyComponentMapping
+      .pick({ id: true })
+      .meta({ table: "assemblyComponentMapping" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "production.assemblies": "Full" },
   async run(ctx, input) {
@@ -11017,16 +14757,21 @@ export const deleteAssemblyComponentMapping = defineServiceFn({
   }
 });
 
-/**
- * The engineering bill of materials of a made item, flattened through its Make
- * subassemblies with quantities multiplied per level.
- *
- * @remarks
- * Uses the Active make method, else the first one.
- *
- * @mcp read
- */
 export const getFlattenedBomMaterials = defineServiceFn({
+  publish: "read",
+  title:
+    "The engineering bill of materials of a made item, flattened through its Make subassemblies with quantities multiplied per level",
+  description: "Uses the Active make method, else the first one.",
+  output: z.array(
+    z.object({
+      itemId: z.string(),
+      name: z.string().nullable(),
+      readableIdWithRevision: z.string().nullable(),
+      quantity: z.number(),
+      methodType: z.string(),
+      depth: z.number()
+    })
+  ),
   input: z.looseObject({ itemId: z.string() }),
   permission: { "production.assemblies": "View" },
   async run(ctx, input) {
@@ -11038,12 +14783,14 @@ export const getFlattenedBomMaterials = defineServiceFn({
   }
 });
 
-/**
- * Create a presigned upload URL for a job document
- *
- * @mcp
- */
 export const createJobDocumentUploadUrl = defineServiceFn({
+  publish: true,
+  title: "Create a presigned upload URL for a job document",
+  output: z.object({
+    signedUrl: z.string(),
+    token: z.string(),
+    path: z.string()
+  }),
   input: z.looseObject({ jobId: z.string(), name: z.string() }),
   permission: { "production.jobs": "Create" },
   async run(ctx, input) {
@@ -11057,23 +14804,23 @@ export const createJobDocumentUploadUrl = defineServiceFn({
   }
 });
 
-/**
- * Get a signed download URL for a job document
- *
- * @remarks
- * A signed link to a file on the job's Files tab, valid for an hour
- * (`expiresIn`, in seconds). The response carries the link, never the file.
- * `name` is the file's name as `production_getJobDocuments` lists it, or the
- * name given to `production_createJobDocumentUploadUrl` (an image converted on upload, such as HEIC,
- * is listed as `.jpg` or `.webp`). A file that is not
- * there is not found. `production_getJobDocuments` also lists the item's files
- * (`bucket` `parts`) and the sales line's (`opportunity-line`): get those with
- * `items_getItemDocumentDownloadUrl` and
- * `sales_getOpportunityLineDocumentDownloadUrl`.
- *
- * @mcp read
- */
 export const getJobDocumentDownloadUrl = defineServiceFn({
+  publish: "read",
+  title: "Get a signed download URL for a job document",
+  description: `A signed link to a file on the job's Files tab, valid for an hour
+(\`expiresIn\`, in seconds). The response carries the link, never the file.
+\`name\` is the file's name as \`production_getJobDocuments\` lists it, or the
+name given to \`production_createJobDocumentUploadUrl\` (an image converted on upload, such as HEIC,
+is listed as \`.jpg\` or \`.webp\`). A file that is not
+there is not found. \`production_getJobDocuments\` also lists the item's files
+(\`bucket\` \`parts\`) and the sales line's (\`opportunity-line\`): get those with
+\`items_getItemDocumentDownloadUrl\` and
+\`sales_getOpportunityLineDocumentDownloadUrl\`.`,
+  output: z.object({
+    path: z.string(),
+    signedUrl: z.string(),
+    expiresIn: z.number()
+  }),
   input: z.object({ jobId: z.string().min(1), name: z.string().min(1) }),
   permission: { "production.jobs": "View" },
   async run(ctx, { jobId, name }) {

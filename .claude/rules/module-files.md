@@ -17,7 +17,7 @@ Applies when you add or move code in an ERP module, or write a route loader or a
 - Write each export of `<module>.server.ts` as `export const <name> = defineServiceFn({ input, permission, run })`. Types and plain constants (a `logger`, a lookup `Set`) may sit beside them.
 - Name a service function `<verb><Entity>` (`getCustomers`, `createJob`, `deleteJobOperation`). Its name is public: `api.sales.setQuoteStatus` in a route, the MCP tool `sales_setQuoteStatus`, `POST /api/v1/sales/setQuoteStatus` (`apps/erp/app/modules/router.server.ts` imports each server file as a namespace).
 - When you rename a service function, list the rename in the changelog: it renames the public tool.
-- Publish a const (MCP, HTTP, docs) by giving its TSDoc an `@mcp` tag (`@mcp read`, `@mcp destructive`). See `conventions-services.md` for the TSDoc fields.
+- Publish a const (MCP, HTTP, docs) with `publish` on its definition (`true`, `"read"` or `"destructive"`), beside `title`, `description` and `output`. See `conventions-services.md`.
 - Write a permission the row decides as a helper call in `.service.ts`: `permission: service.itemRule("Edit", { id: "itemId" })`.
 - Import building blocks as a namespace (`import * as service from "./sales.service"`), so a service function and the building block it wraps can share a name.
 - Put a function a component calls in `<module>.utils.ts`, never in `.service.ts`.

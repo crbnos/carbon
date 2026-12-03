@@ -112,7 +112,13 @@ export function inputFieldDescriptions(
     const fieldLists = calls
       .filter(({ expression: callee }) => {
         const name = isPropertyAccessExpression(callee) ? callee.name.text : "";
-        return ["object", "looseObject", "strictObject", "extend"].includes(name);
+        return [
+          "object",
+          "looseObject",
+          "strictObject",
+          "extend",
+          "safeExtend"
+        ].includes(name);
       })
       .map((candidate) => candidate.arguments[0])
       .filter((argument) => argument !== undefined)

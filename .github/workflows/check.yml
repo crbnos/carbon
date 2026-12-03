@@ -110,6 +110,11 @@ jobs:
       - name: Catalog
         if: ${{ !cancelled() }}
         run: pnpm exec oxnode scripts/check-workflow-catalog.ts
+      # Every published service function declares `output`; the generator
+      # reflects the real return type. They must agree, operation by operation.
+      - name: Declared outputs match the reflected return types
+        if: ${{ !cancelled() }}
+        run: pnpm --filter erp exec vitest run app/routes/api+/mcp+/lib/declared-outputs.test.ts
       - name: Audit
         if: ${{ !cancelled() }}
         run: pnpm audit --audit-level=critical

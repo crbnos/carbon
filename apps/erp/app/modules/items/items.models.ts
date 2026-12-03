@@ -361,8 +361,16 @@ export const applyStorageAndShelfLifeRefines = <T extends z.ZodObject>(
 };
 
 export const configurationParameterGroupValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  name: z.string().trim().min(1, { message: "Name is required" })
+  id: zfd
+    .text(z.string().optional())
+    .describe(
+      "The group to rename, from the `groups` of items_getConfigurationParameters; omit it to add a group."
+    ),
+  name: z
+    .string()
+    .trim()
+    .min(1, { message: "Name is required" })
+    .describe("The group's name.")
 });
 
 export const configurationParameterGroupOrderValidator = z.object({

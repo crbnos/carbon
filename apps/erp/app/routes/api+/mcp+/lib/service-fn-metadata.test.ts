@@ -11,6 +11,9 @@ import { buildServiceFnTools } from "../../../../../../../scripts/lib/service-fn
 const HELPER = `
 type Result<T> = { data: T; error: null } | { data: null; error: { message: string } };
 export declare function defineServiceFn<I, R>(definition: {
+  publish?: unknown;
+  title?: unknown;
+  description?: unknown;
   input: unknown;
   permission: unknown;
   run(ctx: unknown, input: I): Promise<R>;
@@ -28,15 +31,10 @@ function toolsFor(files: Record<string, string>) {
 const PRODUCTION = `
 import { defineServiceFn } from "./helper";
 
-/**
- * Cancel a job.
- *
- * @remarks
- * Returns the picked material first.
- *
- * @mcp
- */
 export const cancelJob = defineServiceFn({
+  publish: true,
+  title: "Cancel a job",
+  description: "Returns the picked material first.",
   input: null,
   permission: { "production.jobs": "Edit" },
   async run(_ctx, input: { jobId: string; reason?: string }) {
@@ -44,12 +42,9 @@ export const cancelJob = defineServiceFn({
   }
 });
 
-/**
- * Delete a job.
- *
- * @mcp destructive
- */
 export const deleteJob = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a job",
   input: null,
   permission: { "production.jobs": "Edit", "inventory.quantities": "Edit" },
   async run(_ctx, input: { jobId: string }) {
@@ -74,8 +69,8 @@ export const router = { production };
 
 /** The tools of one published function; a test names what differs. */
 const published = ({
-  summary = "Post a run.",
-  tag = "@mcp",
+  title = "Post a run",
+  publish = "true",
   permission = `{ "production.jobs": "Edit" }`,
   schema = "null",
   input = "{ id: string }",
@@ -84,7 +79,13 @@ const published = ({
   files = {}
 }: Partial<
   Record<
-    "summary" | "tag" | "permission" | "schema" | "input" | "result" | "before",
+    | "title"
+    | "publish"
+    | "permission"
+    | "schema"
+    | "input"
+    | "result"
+    | "before",
     string
   >
 > & { files?: Record<string, string> }) =>
@@ -93,12 +94,9 @@ const published = ({
     "/m/production.ts": `
 import { defineServiceFn } from "./helper";
 ${before}
-/**
- * ${summary}
- *
- * ${tag}
- */
 export const postRun = defineServiceFn({
+  publish: ${publish},
+  title: ${JSON.stringify(title)},
   input: ${schema},
   permission: ${permission},
   async run(_ctx, input: ${input}) {
@@ -115,7 +113,7 @@ describe("buildServiceFnTools", () => {
   });
   const cancel = tools.find((tool) => tool.name === "production_cancelJob");
 
-  it("publishes only the leaves tagged @mcp, named module_function", () => {
+  it("publishes only the leaves with `publish`, named module_function", () => {
     expect(tools.map((tool) => tool.name)).toEqual([
       "production_cancelJob",
       "production_deleteJob"
@@ -132,7 +130,7 @@ describe("buildServiceFnTools", () => {
     ).toThrow(/export helper is not a defineServiceFn/);
   });
 
-  it("takes the title from the summary and the description from @remarks", () => {
+  it("takes the title and the description from the definition", () => {
     expect(cancel?.title).toBe("Cancel a job");
     expect(cancel?.description).toBe(
       "Cancel a job.\n\nReturns the picked material first."
@@ -205,31 +203,31 @@ describe("buildServiceFnTools", () => {
     ).toThrow("a paged result's rows must be a list");
   });
 
-  it("refuses @mcp read on a function whose permission names a write", () => {
+  it('refuses publish "read" on a function whose permission names a write', () => {
     const read = (permission: string) =>
-      published({ tag: "@mcp read", permission });
+      published({ publish: `"read"`, permission });
     expect(() => read(`{ "settings.apiKeys": "Edit" }`)).toThrow(
-      "@mcp read on a function whose permission names create, update"
+      'publish "read" on a permission that requires create, update'
     );
     expect(read(`{ "settings.apiKeys": "View" }`)[0]?.classification).toBe(
       "READ"
     );
   });
 
-  it("refuses a summary that was cut off", () => {
-    const tool = (summary: string) =>
+  it("refuses a title that was cut off", () => {
+    const tool = (title: string) =>
       published({
-        summary,
-        tag: "@mcp read",
+        title,
+        publish: `"read"`,
         permission: `{ "production.jobs": "View" }`
       });
     expect(() => tool("Get the job and the operations it…")).toThrow(
-      "the summary is cut off"
+      "the title is cut off"
     );
     expect(() => tool("Get the job (with its `operations")).toThrow(
-      "the summary is cut off"
+      "the title is cut off"
     );
-    expect(tool("Get the job (with its `operations`).")[0]?.title).toBe(
+    expect(tool("Get the job (with its `operations`)")[0]?.title).toBe(
       "Get the job (with its `operations`)"
     );
   });
@@ -379,10 +377,20 @@ let loose = "Not a const.";`,
     ).not.toHaveProperty("description");
   });
 
+  it("refuses a leftover @mcp tag", () => {
+    const tagged = PRODUCTION.replace(
+      "export const cancelJob = defineServiceFn({",
+      "/** Cancel a job.\n *\n * @mcp\n */\nexport const cancelJob = defineServiceFn({"
+    );
+    expect(() =>
+      toolsFor({ "/m/production.ts": tagged, "/m/router.ts": ROUTER })
+    ).toThrow("@mcp is no longer read");
+  });
+
   it("refuses to publish a system-only function", () => {
     const withSystem = PRODUCTION.replace(
-      "/** Re-plan an item. Not published. */",
-      "/**\n * Re-plan an item.\n *\n * @mcp\n */"
+      "export const replan = defineServiceFn({",
+      'export const replan = defineServiceFn({\n  publish: true,\n  title: "Re-plan an item",'
     );
     expect(() =>
       toolsFor({ "/m/production.ts": withSystem, "/m/router.ts": ROUTER })

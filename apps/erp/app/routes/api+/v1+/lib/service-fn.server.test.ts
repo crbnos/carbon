@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { paged } from "@carbon/api/service-tools.server";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -23,8 +24,8 @@ const cancel = defineServiceFn({
 const list = defineServiceFn({
   input: z.object({}),
   permission: { "production.jobs": "View" },
-  async run(_ctx, _input) {
-    return { rows: [{ id: "j1" }], count: 7 };
+  async run(ctx, _input) {
+    return paged(ctx, { data: [{ id: "j1" }], count: 7, error: null });
   }
 });
 
@@ -44,33 +45,39 @@ const caller = (
   role: authKind === "api-key" ? null : "employee"
 });
 
-const single = { paginates: false };
-
 describe("callServiceFn", () => {
   it("runs an API key as the key, with its creator as the audit user", async () => {
     await expect(
-      callServiceFn(cancel, single, caller("api-key"), { jobId: "j1" })
-    ).resolves.toEqual({ data: { jobId: "j1", actor: "apiKey", by: "u1" } });
+      callServiceFn(cancel, caller("api-key"), { jobId: "j1" })
+    ).resolves.toEqual({
+      data: { jobId: "j1", actor: "apiKey", by: "u1" },
+      list: false
+    });
   });
 
   it.each(["oauth", "session"] as const)(
     "runs a %s caller as its user",
     async (kind) => {
       await expect(
-        callServiceFn(cancel, single, caller(kind), { jobId: "j1" })
-      ).resolves.toEqual({ data: { jobId: "j1", actor: "user", by: "u1" } });
+        callServiceFn(cancel, caller(kind), { jobId: "j1" })
+      ).resolves.toEqual({
+        data: { jobId: "j1", actor: "user", by: "u1" },
+        list: false
+      });
     }
   );
 
   it("sends a list's rows as the data and its total beside them", async () => {
-    await expect(
-      callServiceFn(list, { paginates: true }, caller("api-key"), {})
-    ).resolves.toEqual({ data: [{ id: "j1" }], count: 7 });
+    await expect(callServiceFn(list, caller("api-key"), {})).resolves.toEqual({
+      data: [{ id: "j1" }],
+      count: 7,
+      list: true
+    });
   });
 
   it("sends a refusal as its category's code and status", async () => {
     await expect(
-      callServiceFn(cancel, single, caller("oauth"), { jobId: "moved" })
+      callServiceFn(cancel, caller("oauth"), { jobId: "moved" })
     ).rejects.toMatchObject({
       code: "CONFLICT",
       status: 409,
@@ -92,9 +99,7 @@ describe("callServiceFn", () => {
     "refuses a %s caller who lacks the permission in this company",
     async (kind, permissions) => {
       await expect(
-        callServiceFn(cancel, single, caller(kind, permissions), {
-          jobId: "j1"
-        })
+        callServiceFn(cancel, caller(kind, permissions), { jobId: "j1" })
       ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
     }
   );
@@ -124,7 +129,6 @@ describe("callServiceFn", () => {
 
     await callServiceFn(
       touch,
-      single,
       {
         ...caller("session"),
         client: client as unknown as AuthedContext["client"]
@@ -149,7 +153,7 @@ describe("callServiceFn", () => {
       }
     });
     await expect(
-      callServiceFn(echo, single, { ...caller("api-key"), origin }, {})
-    ).resolves.toEqual({ data: origin });
+      callServiceFn(echo, { ...caller("api-key"), origin }, {})
+    ).resolves.toEqual({ data: origin, list: false });
   });
 });

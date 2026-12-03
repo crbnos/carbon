@@ -11,6 +11,7 @@ import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import * as paymentRequests from "@carbon/database/payment-requests";
 import { deriveRate } from "@carbon/database/precision";
+import { rows } from "@carbon/database/row-schemas";
 import { isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
@@ -120,28 +121,22 @@ const salesInvoiceFields = [
   "datePaid"
 ] as const;
 
-/**
- * Set one field on one or more sales invoices.
- *
- * @remarks
- * Refused when any of the invoices is posted, except for the issue, due and
- * paid dates. A new invoice customer brings its currency at today's rate
- * (a customer with none keeps the invoice's) and clears the invoice contact
- * and address. A new customer clears the ship-to of each invoice whose
- * customer changes; the customer, the invoice customer and the issue date
- * cannot be cleared. A new issue date or payment term recomputes the due
- * date, so it takes one invoice at a time. A new currency brings today's
- * exchange rate. An empty value clears any other field. A customer, contact,
- * location or payment term must be the company's. Refused when none of the
- * invoices is the company's.
- *
- * @param ids - The sales invoices to change. See invoicing_getSalesInvoices.
- * @param field - The field to set.
- * @param value - The new value: an id, text, a number or a date (YYYY-MM-DD). Empty or null clears the field.
- *
- * @mcp
- */
 export const updateSalesInvoiceField = defineServiceFn({
+  publish: true,
+  title: "Set one field on one or more sales invoices",
+  description: `Refused when any of the invoices is posted, except for the issue, due and
+paid dates. A new invoice customer brings its currency at today's rate
+(a customer with none keeps the invoice's) and clears the invoice contact
+and address. A new customer clears the ship-to of each invoice whose
+customer changes; the customer, the invoice customer and the issue date
+cannot be cleared. A new issue date or payment term recomputes the due
+date, so it takes one invoice at a time. A new currency brings today's
+exchange rate. An empty value clears any other field. A customer, contact,
+location or payment term must be the company's. Refused when none of the
+invoices is the company's.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: service.fieldUpdate(salesInvoiceFields),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -169,21 +164,33 @@ const salesInvoiceLineInput = salesInvoiceLineValidator.safeExtend({
   acknowledged: z.boolean().default(false)
 });
 
-/**
- * Add a line to a sales invoice.
- *
- * @remarks
- * Refused while the invoice is posted. `discountPercent` is in percent points
- * (0–100). A line with an item is first checked against the sales rules at
- * the invoice's ship-to (none is assumed when the invoice has none): an
- * error, or a warning not `acknowledged`, returns `violations` and adds
- * nothing.
- *
- * @mcp
- */
 export const createSalesInvoiceLine = defineServiceFn({
   // A plain string, not the form validator's text field: the route sends
   // "" for a code the user cleared, which must not read as "not sent".
+  publish: true,
+  title: "Add a line to a sales invoice",
+  description: `Refused while the invoice is posted. \`discountPercent\` is in percent points
+(0–100). A line with an item is first checked against the sales rules at
+the invoice's ship-to (none is assumed when the invoice has none): an
+error, or a warning not \`acknowledged\`, returns \`violations\` and adds
+nothing.`,
+  output: z.union([
+    z.object({
+      violations: z.array(
+        z.object({
+          ruleId: z.string(),
+          severity: z.enum(["error", "warn"]),
+          message: z.string(),
+          lineId: z.string().nullable().optional()
+        })
+      ),
+      ruleNames: z.record(z.string(), z.string())
+    }),
+    z.object({
+      salesInvoiceLineId: z.string()
+    }),
+    z.null()
+  ]),
   input: salesInvoiceLineInput.safeExtend({
     taxCodeId: z.string().optional()
   }),
@@ -272,18 +279,30 @@ export const createSalesInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Change a sales invoice line.
- *
- * @remarks
- * Refused while the invoice is posted, and for a line that is not on
- * `invoiceId`. A line with an item is first checked against the sales rules
- * (see `createSalesInvoiceLine`); a line converted from a sales order is
- * checked at that order's ship-to.
- *
- * @mcp
- */
 export const updateSalesInvoiceLine = defineServiceFn({
+  publish: true,
+  title: "Change a sales invoice line",
+  description: `Refused while the invoice is posted, and for a line that is not on
+\`invoiceId\`. A line with an item is first checked against the sales rules
+(see \`createSalesInvoiceLine\`); a line converted from a sales order is
+checked at that order's ship-to.`,
+  output: z.union([
+    z.object({
+      violations: z.array(
+        z.object({
+          ruleId: z.string(),
+          severity: z.enum(["error", "warn"]),
+          message: z.string(),
+          lineId: z.string().nullable().optional()
+        })
+      ),
+      ruleNames: z.record(z.string(), z.string())
+    }),
+    z.object({
+      salesInvoiceLineId: z.string()
+    }),
+    z.null()
+  ]),
   input: salesInvoiceLineInput.safeExtend({ id: z.string() }),
   permission: { "invoicing.salesInvoices": "Create" },
 
@@ -408,17 +427,16 @@ export const updateSalesInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Delete a line of a Draft sales invoice.
- *
- * @remarks
- * Refused while the invoice is posted. A line that billed a rental period, a
- * rental charge or a contract schedule line releases it in the same
- * transaction, so the next invoice run bills it again.
- *
- * @mcp destructive
- */
 export const deleteDraftSalesInvoiceLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a line of a Draft sales invoice",
+  description: `Refused while the invoice is posted. A line that billed a rental period, a
+rental charge or a contract schedule line releases it in the same
+transaction, so the next invoice run bills it again.`,
+  output: z.object({
+    invoiceId: z.string(),
+    lineId: z.string()
+  }),
   input: z.object({ invoiceId: z.string(), lineId: z.string() }),
   permission: { "invoicing.salesInvoices": "Full" },
 
@@ -443,18 +461,17 @@ export const deleteDraftSalesInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Recalculate the tax of every line on a sales invoice.
- *
- * @remarks
- * Refused while the invoice is posted. Each line takes the tax decision for
- * its item at the invoice's ship-to (`recalculateSalesDocumentTaxes`): run
- * it after the ship-to or the customer's tax code changed. Rental and
- * contract lines keep the tax of their agreement or contract.
- *
- * @mcp
- */
 export const recalculateSalesInvoiceTaxes = defineServiceFn({
+  publish: true,
+  title: "Recalculate the tax of every line on a sales invoice",
+  description: `Refused while the invoice is posted. Each line takes the tax decision for
+its item at the invoice's ship-to (\`recalculateSalesDocumentTaxes\`): run
+it after the ship-to or the customer's tax code changed. Rental and
+contract lines keep the tax of their agreement or contract.`,
+  output: z.object({
+    invoiceId: z.string(),
+    updated: z.number()
+  }),
   input: z.object({ invoiceId: z.string() }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -483,17 +500,15 @@ export const recalculateSalesInvoiceTaxes = defineServiceFn({
   }
 });
 
-/**
- * Delete a Draft sales invoice.
- *
- * @remarks
- * Refused once the invoice is posted. An invoice that billed rental periods,
- * rental charges or contract schedule lines releases them in the same
- * transaction, so the next invoice run bills them again.
- *
- * @mcp destructive
- */
 export const deleteDraftSalesInvoice = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a Draft sales invoice",
+  description: `Refused once the invoice is posted. An invoice that billed rental periods,
+rental charges or contract schedule lines releases them in the same
+transaction, so the next invoice run bills them again.`,
+  output: rows.salesInvoice
+    .pick({ invoiceId: true })
+    .meta({ table: "salesInvoice" }),
   input: z.object({ invoiceId: z.string() }),
   permission: { "invoicing.salesInvoices": "Full" },
 
@@ -517,18 +532,16 @@ export const deleteDraftSalesInvoice = defineServiceFn({
   }
 });
 
-/**
- * Void a posted sales invoice.
- *
- * @remarks
- * Refused for an invoice that was never posted, is already voided, or has a
- * payment applied (reverse the payment first). The `post-sales-invoice`
- * server function reverses its journal, its stock and its order and shipment
- * updates; its refusal is returned as it is.
- *
- * @mcp destructive
- */
 export const voidSalesInvoice = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted sales invoice",
+  description: `Refused for an invoice that was never posted, is already voided, or has a
+payment applied (reverse the payment first). The \`post-sales-invoice\`
+server function reverses its journal, its stock and its order and shipment
+updates; its refusal is returned as it is.`,
+  output: rows.salesInvoice
+    .pick({ invoiceId: true })
+    .meta({ table: "salesInvoice" }),
   input: z.object({ invoiceId: z.string() }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -581,17 +594,15 @@ export const voidSalesInvoice = defineServiceFn({
   }
 });
 
-/**
- * Send a posted sales invoice again, after its send failed.
- *
- * @remarks
- * Refused for an invoice that is not posted, is voided, or was already sent.
- * Queues invoice automation with `resend`: it sends through Stripe when the
- * invoice's recurring source sends via Stripe, otherwise by email.
- *
- * @mcp
- */
 export const sendSalesInvoice = defineServiceFn({
+  publish: true,
+  title: "Send a posted sales invoice again, after its send failed",
+  description: `Refused for an invoice that is not posted, is voided, or was already sent.
+Queues invoice automation with \`resend\`: it sends through Stripe when the
+invoice's recurring source sends via Stripe, otherwise by email.`,
+  output: rows.salesInvoice
+    .pick({ invoiceId: true })
+    .meta({ table: "salesInvoice" }),
   input: z.object({ invoiceId: z.string() }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -628,33 +639,47 @@ export const sendSalesInvoice = defineServiceFn({
     return { invoiceId };
   }
 });
-/**
- * Post a Draft sales invoice, then send it.
- *
- * @remarks
- * In order, before anything is written: the customer must have a reachable
- * contact when the company requires one; the sales-rule gate re-checks every
- * line (an error, or a warning not `acknowledged`, returns `violations` and
- * posts nothing); for `notification` Stripe, the Stripe customer the user
- * confirmed (`stripeCustomerAction`) is resolved and linked. Then the invoice
- * is claimed (Draft to Pending, refused when it is no longer a Draft) and
- * posted by the `post-sales-invoice` server function; a failed post returns
- * the invoice to Draft. After the post: the PDF is filed and, with Email, it
- * is emailed to `customerContact` (and `cc`), or with Stripe the invoice is
- * sent through the connected account. A failure after the post keeps the
- * invoice posted, stamps the send error on it and returns `warning`.
- * `locale` formats the PDF.
- *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
- *
- * @mcp
- */
 export const postSalesInvoice = defineServiceFn({
+  publish: true,
+  title: "Post a Draft sales invoice, then send it",
+  description: `In order, before anything is written: the customer must have a reachable
+contact when the company requires one; the sales-rule gate re-checks every
+line (an error, or a warning not \`acknowledged\`, returns \`violations\` and
+posts nothing); for \`notification\` Stripe, the Stripe customer the user
+confirmed (\`stripeCustomerAction\`) is resolved and linked. Then the invoice
+is claimed (Draft to Pending, refused when it is no longer a Draft) and
+posted by the \`post-sales-invoice\` server function; a failed post returns
+the invoice to Draft. After the post: the PDF is filed and, with Email, it
+is emailed to \`customerContact\` (and \`cc\`), or with Stripe the invoice is
+sent through the connected account. A failure after the post keeps the
+invoice posted, stamps the send error on it and returns \`warning\`.
+\`locale\` formats the PDF.`,
+  output: z.union([
+    z.object({
+      violations: z.array(
+        z.object({
+          ruleId: z.string(),
+          severity: z.enum(["error", "warn"]),
+          message: z.string(),
+          lineId: z.string().nullable().optional()
+        })
+      ),
+      ruleNames: z.record(z.string(), z.string())
+    }),
+    z.object({
+      invoiceId: z.string(),
+      sentVia: z.enum(["Email", "Stripe"]).nullable(),
+      warning: z.string().nullable()
+    }),
+    z.null()
+  ]),
   input: salesInvoicePostValidator.safeExtend({
     invoiceId: z.string(),
     acknowledged: z.boolean().default(false),
     locale: z.string().default("en-US"),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput.describe(
+      "A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue. The invoice keeps its date issued (this date when it has none, or a later one) and due date."
+    )
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -867,22 +892,19 @@ export const postSalesInvoice = defineServiceFn({
     return { invoiceId, sentVia, warning };
   }
 });
-// --- Purchase invoices --------------------------------------------------------
-/**
- * Create a purchase invoice.
- *
- * @remarks
- * The invoice is created with its supplier interaction and delivery, and the
- * supplier's payment and shipping defaults. Then, optionally: one line per
- * extracted `lines` entry that has a part number or description (an item
- * when its text matches one directly, otherwise a Comment line), with the
- * whole `taxAmount` on the first line; and the file at `documentPath` (an
- * extraction upload) copied onto the supplier interaction as a document. A
- * failed line or copy does not fail the invoice.
- *
- * @mcp
- */
 export const createPurchaseInvoice = defineServiceFn({
+  publish: true,
+  title: "Create a purchase invoice",
+  description: `The invoice is created with its supplier interaction and delivery, and the
+supplier's payment and shipping defaults. Then, optionally: one line per
+extracted \`lines\` entry that has a part number or description (an item
+when its text matches one directly, otherwise a Comment line), with the
+whole \`taxAmount\` on the first line; and the file at \`documentPath\` (an
+extraction upload) copied onto the supplier interaction as a document. A
+failed line or copy does not fail the invoice.`,
+  output: rows.purchaseInvoice
+    .pick({ id: true, invoiceId: true })
+    .meta({ table: "purchaseInvoice" }),
   input: purchaseInvoiceValidator.safeExtend({
     customFields: customFieldValues.optional(),
     lines: z
@@ -1016,27 +1038,21 @@ const purchaseInvoiceFields = [
   "datePaid"
 ] as const;
 
-/**
- * Set one field on one or more purchase invoices.
- *
- * @remarks
- * Refused when any of the invoices is posted, except for the issue, due and
- * paid dates. A new invoice supplier brings its currency at today's rate
- * (a supplier with none keeps the invoice's) and clears the invoice contact
- * and address; the invoice supplier and the issue date cannot be cleared. A
- * new issue date or payment term recomputes the due date, so it takes one
- * invoice at a time.
- * A new currency brings today's exchange rate. An empty value clears any
- * other field. A supplier, contact, location or payment term must be the
- * company's. Refused when none of the invoices is the company's.
- *
- * @param ids - The purchase invoices to change. See invoicing_getPurchaseInvoices.
- * @param field - The field to set.
- * @param value - The new value: an id, text, a number or a date (YYYY-MM-DD). Empty or null clears the field.
- *
- * @mcp
- */
 export const updatePurchaseInvoiceField = defineServiceFn({
+  publish: true,
+  title: "Set one field on one or more purchase invoices",
+  description: `Refused when any of the invoices is posted, except for the issue, due and
+paid dates. A new invoice supplier brings its currency at today's rate
+(a supplier with none keeps the invoice's) and clears the invoice contact
+and address; the invoice supplier and the issue date cannot be cleared. A
+new issue date or payment term recomputes the due date, so it takes one
+invoice at a time.
+A new currency brings today's exchange rate. An empty value clears any
+other field. A supplier, contact, location or payment term must be the
+company's. Refused when none of the invoices is the company's.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: service.fieldUpdate(purchaseInvoiceFields),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
@@ -1049,28 +1065,27 @@ export const updatePurchaseInvoiceField = defineServiceFn({
   }
 });
 
-/**
- * Post a Draft purchase invoice.
- *
- * @remarks
- * The supplier must have a reachable contact when the company requires one.
- * The invoice is claimed (Draft to Pending; refused once posted or while
- * another post holds it) and posted by the `post-purchase-invoice` server
- * function, which receives its lines; with `skipReceiptPost` the receipt is
- * created but not posted, for tracked items, and its id is returned as
- * `receiptId`. When the company updates purchase prices on invoice post, they
- * are updated next. A failed post returns the invoice to Draft; a failed
- * price update is logged and leaves the posted invoice Open.
- *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line, lease or project, or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
- *
- * @mcp
- */
 export const postPurchaseInvoice = defineServiceFn({
+  publish: true,
+  title: "Post a Draft purchase invoice",
+  description: `The supplier must have a reachable contact when the company requires one.
+The invoice is claimed (Draft to Pending; refused once posted or while
+another post holds it) and posted by the \`post-purchase-invoice\` server
+function, which receives its lines; with \`skipReceiptPost\` the receipt is
+created but not posted, for tracked items, and its id is returned as
+\`receiptId\`. When the company updates purchase prices on invoice post, they
+are updated next. A failed post returns the invoice to Draft; a failed
+price update is logged and leaves the posted invoice Open.`,
+  output: z.object({
+    invoiceId: z.string(),
+    receiptId: z.string().nullable()
+  }),
   input: z.object({
     invoiceId: z.string(),
     skipReceiptPost: z.boolean().default(false),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput.describe(
+      "A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line, lease or project, or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date."
+    )
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
@@ -1238,18 +1253,16 @@ export const postPurchaseInvoice = defineServiceFn({
   }
 });
 
-/**
- * Void a posted purchase invoice.
- *
- * @remarks
- * Refused for an invoice that was never posted, is already voided, or has a
- * payment applied (reverse the payment first). The `post-purchase-invoice`
- * server function reverses its journal and its receipts; its refusal is
- * returned as it is.
- *
- * @mcp destructive
- */
 export const voidPurchaseInvoice = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted purchase invoice",
+  description: `Refused for an invoice that was never posted, is already voided, or has a
+payment applied (reverse the payment first). The \`post-purchase-invoice\`
+server function reverses its journal and its receipts; its refusal is
+returned as it is.`,
+  output: rows.purchaseInvoice
+    .pick({ invoiceId: true })
+    .meta({ table: "purchaseInvoice" }),
   input: z.object({ invoiceId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
@@ -1305,17 +1318,15 @@ export const voidPurchaseInvoice = defineServiceFn({
   }
 });
 
-/**
- * Delete a Draft purchase invoice.
- *
- * @remarks
- * Refused once the invoice is posted. An invoice that billed lease payment
- * rows returns them to Pending in the same transaction, so the next lease
- * run bills them again.
- *
- * @mcp destructive
- */
 export const deleteDraftPurchaseInvoice = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a Draft purchase invoice",
+  description: `Refused once the invoice is posted. An invoice that billed lease payment
+rows returns them to Pending in the same transaction, so the next lease
+run bills them again.`,
+  output: rows.purchaseInvoice
+    .pick({ invoiceId: true })
+    .meta({ table: "purchaseInvoice" }),
   input: z.object({ invoiceId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "Full" },
 
@@ -1339,16 +1350,15 @@ export const deleteDraftPurchaseInvoice = defineServiceFn({
   }
 });
 
-/**
- * Delete a line of a Draft purchase invoice.
- *
- * @remarks
- * Refused while the invoice is posted. A Lease line returns the payment row
- * it billed to Pending in the same transaction.
- *
- * @mcp destructive
- */
 export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a line of a Draft purchase invoice",
+  description: `Refused while the invoice is posted. A Lease line returns the payment row
+it billed to Pending in the same transaction.`,
+  output: z.object({
+    invoiceId: z.string(),
+    lineId: z.string()
+  }),
   input: z.object({ invoiceId: z.string(), lineId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "Full" },
 
@@ -1377,19 +1387,17 @@ export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Map a purchase invoice's extracted Comment lines to items.
- *
- * @remarks
- * Every line must be on the invoice and every named item the company's.
- * `map` sets the line's item; `create` first reuses the item whose part
- * number is `createName` (or the description), or creates it as a bought
- * part; `ignore` skips the line. A mapped line becomes a Part line.
- * `failed` counts the lines that could not be mapped.
- *
- * @mcp
- */
 export const mapPurchaseInvoiceLines = defineServiceFn({
+  publish: true,
+  title: "Map a purchase invoice's extracted Comment lines to items",
+  description: `Every line must be on the invoice and every named item the company's.
+\`map\` sets the line's item; \`create\` first reuses the item whose part
+number is \`createName\` (or the description), or creates it as a bought
+part; \`ignore\` skips the line. A mapped line becomes a Part line.
+\`failed\` counts the lines that could not be mapped.`,
+  output: z.object({
+    failed: z.number()
+  }),
   input: z.object({
     invoiceId: z.string(),
     mappings: z.array(
@@ -1543,26 +1551,25 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
   }
 });
 
-// --- Payments -----------------------------------------------------------------
-/**
- * Create a Draft payment.
- *
- * @remarks
- * A deposit (`salesOrderId` / `rentalAgreementId` / `customerContractId`)
- * must name this company's and this customer's document, and a supplier
- * prepayment (`purchaseOrderId`) this supplier's purchase order; a new one
- * needs an open document. That refusal is a `validation` error. The currency must be
- * configured for the company. Without a `paymentId` the next number is used.
- * A contract deposit made from a financing request (`financingRequestId`)
- * receives that request; a failed link is logged and the payment kept. Then
- * one application is seeded per `seedInvoiceIds` invoice of the payment's
- * party in the payment's currency, for its full open balance less any
- * early-payment discount as of the payment date. When seeding fails the
- * payment is kept and `warning` says so.
- *
- * @mcp
- */
 export const createPayment = defineServiceFn({
+  publish: true,
+  title: "Create a Draft payment",
+  description: `A deposit (\`salesOrderId\` / \`rentalAgreementId\` / \`customerContractId\`)
+must name this company's and this customer's document, and a supplier
+prepayment (\`purchaseOrderId\`) this supplier's purchase order; a new one
+needs an open document. That refusal is a \`validation\` error. The currency must be
+configured for the company. Without a \`paymentId\` the next number is used.
+A contract deposit made from a financing request (\`financingRequestId\`)
+receives that request; a failed link is logged and the payment kept. Then
+one application is seeded per \`seedInvoiceIds\` invoice of the payment's
+party in the payment's currency, for its full open balance less any
+early-payment discount as of the payment date. When seeding fails the
+payment is kept and \`warning\` says so.`,
+  output: z.object({
+    id: z.string(),
+    paymentId: z.string(),
+    warning: z.string().nullable()
+  }),
   input: paymentValidator.safeExtend({
     customFields: customFieldValues.optional(),
     seedInvoiceIds: z.array(z.string()).default([]),
@@ -1665,18 +1672,14 @@ export const createPayment = defineServiceFn({
     return { id, paymentId, warning };
   }
 });
-/**
- * Post a Draft payment.
- *
- * @remarks
- * The `post-payment` server function books the payment's journal and its
- * applications; its refusal is returned as it is. The contract financing
- * requests the payment receives are then Paid (a failure is logged, the
- * payment stays posted).
- *
- * @mcp
- */
 export const postPayment = defineServiceFn({
+  publish: true,
+  title: "Post a Draft payment",
+  description: `The \`post-payment\` server function books the payment's journal and its
+applications; its refusal is returned as it is. The contract financing
+requests the payment receives are then Paid (a failure is logged, the
+payment stays posted).`,
+  output: rows.payment.pick({ paymentId: true }).meta({ table: "payment" }),
   input: z.object({ paymentId: z.string() }),
   permission: { "invoicing.payments": "Edit" },
 
@@ -1713,16 +1716,12 @@ export const postPayment = defineServiceFn({
   }
 });
 
-/**
- * Void a posted payment.
- *
- * @remarks
- * The `post-payment` server function reverses the payment's journal and its
- * applications; its refusal is returned as it is.
- *
- * @mcp destructive
- */
 export const voidPayment = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted payment",
+  description: `The \`post-payment\` server function reverses the payment's journal and its
+applications; its refusal is returned as it is.`,
+  output: rows.payment.pick({ paymentId: true }).meta({ table: "payment" }),
   input: z.object({ paymentId: z.string() }),
   permission: { "invoicing.payments": "Edit" },
 
@@ -1758,24 +1757,18 @@ export const voidPayment = defineServiceFn({
   }
 });
 
-// --- Memos and charges ---------------------------------------------------------
-
-/**
- * Post a Draft credit or debit memo.
- *
- * @remarks
- * The `post-memo` server function books its journal; its refusal is
- * returned as it is. A memo already posted on another date than `postingDate`
- * is refused.
- *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open memo before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the memo may not credit a return order, rental or customer contract. The memo keeps its memo date.
- *
- * @mcp
- */
 export const postMemo = defineServiceFn({
+  publish: true,
+  title: "Post a Draft credit or debit memo",
+  description: `The \`post-memo\` server function books its journal; its refusal is
+returned as it is. A memo already posted on another date than \`postingDate\`
+is refused.`,
+  output: rows.memo.pick({ memoId: true }).meta({ table: "memo" }),
   input: z.object({
     memoId: z.string(),
-    postingDate: backdatedPostingDateInput
+    postingDate: backdatedPostingDateInput.describe(
+      "A past date to post on (YYYY-MM-DD), to load an open memo before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the memo may not credit a return order, rental or customer contract. The memo keeps its memo date."
+    )
   }),
   permission: rowRule("memo", "Edit", { id: "memoId" }),
 
@@ -1799,16 +1792,12 @@ export const postMemo = defineServiceFn({
   }
 });
 
-/**
- * Void a posted credit or debit memo.
- *
- * @remarks
- * The `post-memo` server function reverses its journal; its refusal is
- * returned as it is.
- *
- * @mcp destructive
- */
 export const voidMemo = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted credit or debit memo",
+  description: `The \`post-memo\` server function reverses its journal; its refusal is
+returned as it is.`,
+  output: rows.memo.pick({ memoId: true }).meta({ table: "memo" }),
   input: z.object({ memoId: z.string() }),
   permission: rowRule("memo", "Edit", { id: "memoId" }),
 
@@ -1831,17 +1820,16 @@ export const voidMemo = defineServiceFn({
   }
 });
 
-/**
- * Delete a Draft credit or debit memo.
- *
- * @remarks
- * Refused once the memo is posted. A rental early-return credit returns the
- * billing periods it credits to Pending in the same transaction, so the next
- * invoice run credits them again. `party` says which list the memo was on.
- *
- * @mcp destructive
- */
 export const deleteDraftMemo = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a Draft credit or debit memo",
+  description: `Refused once the memo is posted. A rental early-return credit returns the
+billing periods it credits to Pending in the same transaction, so the next
+invoice run credits them again. \`party\` says which list the memo was on.`,
+  output: z.object({
+    memoId: z.string(),
+    party: z.string()
+  }),
   input: z.object({ memoId: z.string() }),
   permission: rowRule("memo", "Full", { id: "memoId" }),
 
@@ -1883,16 +1871,12 @@ export const deleteDraftMemo = defineServiceFn({
   }
 });
 
-/**
- * Void a posted card charge.
- *
- * @remarks
- * The `post-charge` server function posts the reversing journal; its refusal
- * (an already voided charge, a Draft one) is returned as it is.
- *
- * @mcp destructive
- */
 export const voidCharge = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted card charge",
+  description: `The \`post-charge\` server function posts the reversing journal; its refusal
+(an already voided charge, a Draft one) is returned as it is.`,
+  output: rows.charge.pick({ chargeId: true }).meta({ table: "charge" }),
   input: z.object({ chargeId: z.string() }),
   permission: { "invoicing.charges": "Edit" },
 
@@ -1918,37 +1902,49 @@ export const voidCharge = defineServiceFn({
 // --- Receivables and payables ------------------------------------------------
 const adjustInput = z.object({ asOfDate: z.string().optional() });
 
-/**
- * Create a Draft journal entry for the receivables tie-out variance.
- *
- * @remarks
- * Refused before the accounting cutover, and when there is no variance as
- * of `asOfDate` (default: today). The variance is recomputed here. When the
- * subledger is above the GL, receivables is debited; otherwise it is
- * credited; the rounding account takes the other side. When the lines
- * cannot be written the Draft entry is kept and `warning` says so.
- *
- * @mcp
- */
 export const adjustReceivables = defineServiceFn({
+  publish: true,
+  title: "Create a Draft journal entry for the receivables tie-out variance",
+  description: `Refused before the accounting cutover, and when there is no variance as
+of \`asOfDate\` (default: today). The variance is recomputed here. When the
+subledger is above the GL, receivables is debited; otherwise it is
+credited; the rounding account takes the other side. When the lines
+cannot be written the Draft entry is kept and \`warning\` says so.`,
+  output: z.union([
+    z.object({
+      journalId: z.string(),
+      warning: z.string()
+    }),
+    z.object({
+      journalId: z.string(),
+      warning: z.null()
+    }),
+    z.null()
+  ]),
   input: adjustInput,
   permission: { "accounting.journalEntries": "Create" },
   run: (ctx, { asOfDate }) => service.adjustTieOut(ctx, "receivables", asOfDate)
 });
 
-/**
- * Create a Draft journal entry for the payables tie-out variance.
- *
- * @remarks
- * Refused before the accounting cutover, and when there is no variance as
- * of `asOfDate` (default: today). The variance is recomputed here. When the
- * subledger is above the GL, payables is credited; otherwise it is debited;
- * the rounding account takes the other side. When the lines cannot be
- * written the Draft entry is kept and `warning` says so.
- *
- * @mcp
- */
 export const adjustPayables = defineServiceFn({
+  publish: true,
+  title: "Create a Draft journal entry for the payables tie-out variance",
+  description: `Refused before the accounting cutover, and when there is no variance as
+of \`asOfDate\` (default: today). The variance is recomputed here. When the
+subledger is above the GL, payables is credited; otherwise it is debited;
+the rounding account takes the other side. When the lines cannot be
+written the Draft entry is kept and \`warning\` says so.`,
+  output: z.union([
+    z.object({
+      journalId: z.string(),
+      warning: z.string()
+    }),
+    z.object({
+      journalId: z.string(),
+      warning: z.null()
+    }),
+    z.null()
+  ]),
   input: adjustInput,
   permission: { "accounting.journalEntries": "Create" },
   run: (ctx, { asOfDate }) => service.adjustTieOut(ctx, "payables", asOfDate)
@@ -1962,19 +1958,17 @@ const reimbursementInput = reimbursementUpdateValidator.safeExtend({
   lines: reimbursementLinesValidator
 });
 
-/**
- * Change a Draft reimbursement and replace its coding lines.
- *
- * @remarks
- * Refused once the reimbursement is posted, and when a line's charge number
- * is not this company's project or an element of it. The header is updated,
- * then the lines are replaced as sent (each with its dimension pairs).
- * Currency and exchange rate are the source transaction's facts and are not
- * changed.
- *
- * @mcp
- */
 export const saveReimbursement = defineServiceFn({
+  publish: true,
+  title: "Change a Draft reimbursement and replace its coding lines",
+  description: `Refused once the reimbursement is posted, and when a line's charge number
+is not this company's project or an element of it. The header is updated,
+then the lines are replaced as sent (each with its dimension pairs).
+Currency and exchange rate are the source transaction's facts and are not
+changed.`,
+  output: rows.reimbursement
+    .pick({ reimbursementId: true })
+    .meta({ table: "reimbursement" }),
   input: reimbursementInput,
   permission: { "invoicing.reimbursements": "Edit" },
 
@@ -2028,17 +2022,15 @@ export const saveReimbursement = defineServiceFn({
   }
 });
 
-/**
- * Change a Draft reimbursement, replace its coding lines, then post it.
- *
- * @remarks
- * Before anything is written, the lines must sum to the amount. Then as
- * `saveReimbursement`, then as `postReimbursement`. When the post fails
- * the changes are kept.
- *
- * @mcp
- */
 export const saveAndPostReimbursement = defineServiceFn({
+  publish: true,
+  title: "Change a Draft reimbursement, replace its coding lines, then post it",
+  description: `Before anything is written, the lines must sum to the amount. Then as
+\`saveReimbursement\`, then as \`postReimbursement\`. When the post fails
+the changes are kept.`,
+  output: rows.reimbursement
+    .pick({ reimbursementId: true })
+    .meta({ table: "reimbursement" }),
   input: reimbursementInput,
   permission: { "invoicing.reimbursements": "Edit" },
 
@@ -2059,17 +2051,15 @@ export const saveAndPostReimbursement = defineServiceFn({
   }
 });
 
-/**
- * Post a Draft reimbursement.
- *
- * @remarks
- * Refused unless the reimbursement is a Draft whose coding lines sum to its
- * amount. The `post-reimbursement` server function books its journal; its
- * refusal is returned as it is.
- *
- * @mcp
- */
 export const postReimbursement = defineServiceFn({
+  publish: true,
+  title: "Post a Draft reimbursement",
+  description: `Refused unless the reimbursement is a Draft whose coding lines sum to its
+amount. The \`post-reimbursement\` server function books its journal; its
+refusal is returned as it is.`,
+  output: rows.reimbursement
+    .pick({ reimbursementId: true })
+    .meta({ table: "reimbursement" }),
   input: z.object({ reimbursementId: z.string() }),
   permission: { "invoicing.reimbursements": "Edit" },
 
@@ -2106,16 +2096,14 @@ export const postReimbursement = defineServiceFn({
   }
 });
 
-/**
- * Void a posted reimbursement.
- *
- * @remarks
- * The `post-reimbursement` server function reverses whatever was posted; its
- * refusal is returned as it is.
- *
- * @mcp destructive
- */
 export const voidReimbursement = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted reimbursement",
+  description: `The \`post-reimbursement\` server function reverses whatever was posted; its
+refusal is returned as it is.`,
+  output: rows.reimbursement
+    .pick({ reimbursementId: true })
+    .meta({ table: "reimbursement" }),
   input: z.object({ reimbursementId: z.string() }),
   permission: { "invoicing.reimbursements": "Edit" },
 
@@ -2140,20 +2128,26 @@ export const voidReimbursement = defineServiceFn({
   }
 });
 
-/**
- * Pay a posted reimbursement to the employee.
- *
- * @remarks
- * Refused unless the reimbursement is Posted, has a balance due, and
- * `amount` (in its currency) is at most that balance, read again here. The
- * currency must be configured for the company. Creates a disbursement to
- * the employee at the reimbursement's own exchange rate, applies it to the
- * reimbursement, and posts it with `post-payment`. When the application or
- * the post fails, the Draft payment is kept and `warning` says so.
- *
- * @mcp
- */
 export const payReimbursement = defineServiceFn({
+  publish: true,
+  title: "Pay a posted reimbursement to the employee",
+  description: `Refused unless the reimbursement is Posted, has a balance due, and
+\`amount\` (in its currency) is at most that balance, read again here. The
+currency must be configured for the company. Creates a disbursement to
+the employee at the reimbursement's own exchange rate, applies it to the
+reimbursement, and posts it with \`post-payment\`. When the application or
+the post fails, the Draft payment is kept and \`warning\` says so.`,
+  output: z.union([
+    z.object({
+      paymentId: z.string(),
+      warning: z.string()
+    }),
+    z.object({
+      paymentId: z.string(),
+      warning: z.null()
+    }),
+    z.null()
+  ]),
   input: reimbursementPaymentValidator.safeExtend({
     reimbursementId: z.string()
   }),
@@ -2294,12 +2288,20 @@ export const payReimbursement = defineServiceFn({
     return { paymentId, warning: null };
   }
 });
-/**
- * Create purchase invoice from purchase order
- *
- * @mcp
- */
 export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
+  publish: true,
+  title: "Create purchase invoice from purchase order",
+  output: z.union([
+    z.object({
+      id: z.string(),
+      convertedId: z.null().optional()
+    }),
+    z.object({
+      convertedId: z.string(),
+      id: z.null().optional()
+    }),
+    z.null()
+  ]),
   input: z.looseObject({ purchaseOrderId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "Create" },
   async run(ctx, input) {
@@ -2323,12 +2325,20 @@ export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
   }
 });
 
-/**
- * Create sales invoice from sales order
- *
- * @mcp
- */
 export const createSalesInvoiceFromSalesOrder = defineServiceFn({
+  publish: true,
+  title: "Create sales invoice from sales order",
+  output: z.union([
+    z.object({
+      id: z.string(),
+      convertedId: z.null().optional()
+    }),
+    z.object({
+      convertedId: z.string(),
+      id: z.null().optional()
+    }),
+    z.null()
+  ]),
   input: z.looseObject({ salesOrderId: z.string() }),
   permission: { "invoicing.salesInvoices": "Create" },
   async run(ctx, input) {
@@ -2345,12 +2355,20 @@ export const createSalesInvoiceFromSalesOrder = defineServiceFn({
   }
 });
 
-/**
- * Create sales invoice from shipment
- *
- * @mcp
- */
 export const createSalesInvoiceFromShipment = defineServiceFn({
+  publish: true,
+  title: "Create sales invoice from shipment",
+  output: z.union([
+    z.object({
+      id: z.string(),
+      convertedId: z.null().optional()
+    }),
+    z.object({
+      convertedId: z.string(),
+      id: z.null().optional()
+    }),
+    z.null()
+  ]),
   input: z.looseObject({ shipmentId: z.string() }),
   permission: { "invoicing.salesInvoices": "Create" },
   async run(ctx, input) {
@@ -2367,12 +2385,161 @@ export const createSalesInvoiceFromShipment = defineServiceFn({
   }
 });
 
-/**
- * Get purchase invoice
- *
- * @mcp read
- */
 export const getPurchaseInvoice = defineServiceFn({
+  publish: "read",
+  title: "Get purchase invoice",
+  output: rows.purchaseInvoices
+    .pick({
+      assignee: true,
+      balance: true,
+      baseStatus: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      currencyCode: true,
+      dateDue: true,
+      dateIssued: true,
+      datePaid: true,
+      exchangeRate: true,
+      exchangeRateUpdatedAt: true,
+      id: true,
+      invoiceId: true,
+      invoiceSupplierContactId: true,
+      invoiceSupplierId: true,
+      invoiceSupplierLocationId: true,
+      itemType: true,
+      locationId: true,
+      orderTotal: true,
+      paymentTermId: true,
+      paymentTermName: true,
+      postingDate: true,
+      purchaseOrderIds: true,
+      purchaseOrderReadableIds: true,
+      status: true,
+      subtotal: true,
+      supplierId: true,
+      supplierInteractionId: true,
+      supplierReference: true,
+      thumbnailPath: true,
+      totalAmount: true,
+      totalDiscount: true,
+      totalTax: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      internalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "purchaseInvoice" }),
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
@@ -2386,12 +2553,69 @@ export const getPurchaseInvoice = defineServiceFn({
   }
 });
 
-/**
- * Get purchase invoices
- *
- * @mcp read
- */
 export const getPurchaseInvoices = defineServiceFn({
+  publish: "read",
+  title: "Get purchase invoices",
+  output: z
+    .array(
+      rows.purchaseInvoices
+        .pick({
+          id: true,
+          invoiceId: true,
+          supplierId: true,
+          invoiceSupplierId: true,
+          supplierReference: true,
+          purchaseOrderIds: true,
+          purchaseOrderReadableIds: true,
+          postingDate: true,
+          dateIssued: true,
+          dateDue: true,
+          datePaid: true,
+          balance: true,
+          assignee: true,
+          createdBy: true,
+          createdAt: true,
+          updatedBy: true,
+          updatedAt: true,
+          companyId: true,
+          thumbnailPath: true,
+          itemType: true,
+          orderTotal: true,
+          status: true,
+          paymentTermName: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "purchaseInvoice" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -2415,12 +2639,80 @@ export const getPurchaseInvoices = defineServiceFn({
   }
 });
 
-/**
- * Get purchase invoice delivery
- *
- * @mcp read
- */
 export const getPurchaseInvoiceDelivery = defineServiceFn({
+  publish: "read",
+  title: "Get purchase invoice delivery",
+  output: rows.purchaseInvoiceDelivery
+    .pick({
+      companyId: true,
+      id: true,
+      incoterm: true,
+      incotermLocation: true,
+      locationId: true,
+      shippingMethodId: true,
+      shippingTermId: true,
+      supplierShippingCost: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "purchaseInvoiceDelivery" }),
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
@@ -2434,12 +2726,143 @@ export const getPurchaseInvoiceDelivery = defineServiceFn({
   }
 });
 
-/**
- * Get purchase invoice lines
- *
- * @mcp read
- */
 export const getPurchaseInvoiceLines = defineServiceFn({
+  publish: "read",
+  title: "Get purchase invoice lines",
+  output: z.array(
+    z
+      .object({
+        accountId: z.string().nullable(),
+        accountName: z.string().nullable(),
+        assetId: z.string().nullable(),
+        assetName: z.string().nullable(),
+        assetReadableId: z.string().nullable(),
+        companyId: z.string().nullable(),
+        conversionFactor: z.number().nullable(),
+        costCenterId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        description: z.string().nullable(),
+        exchangeRate: z.number().nullable(),
+        extendedPrice: z.number().nullable(),
+        id: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        inventoryUnitOfMeasureCode: z.string().nullable(),
+        invoiceId: z.string().nullable(),
+        invoiceLineType: z
+          .enum([
+            "Comment",
+            "Consumable",
+            "Fixed Asset",
+            "Fixture",
+            "G/L Account",
+            "Lease",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        itemDescription: z.string().nullable(),
+        itemId: z.string().nullable(),
+        itemName: z.string().nullable(),
+        itemReadableId: z.string().nullable(),
+        jobOperationId: z.string().nullable(),
+        leaseId: z.string().nullable(),
+        leaseName: z.string().nullable(),
+        leasePaymentId: z.string().nullable(),
+        leaseReadableId: z.string().nullable(),
+        locationId: z.string().nullable(),
+        modelUploadId: z.string().nullable(),
+        ownerId: z.string().nullable(),
+        projectElementId: z.string().nullable(),
+        projectId: z.string().nullable(),
+        purchaseOrderId: z.string().nullable(),
+        purchaseOrderLineId: z.string().nullable(),
+        purchaseUnitOfMeasureCode: z.string().nullable(),
+        quantity: z.number().nullable(),
+        requiredDate: z.string().nullable(),
+        serviceId: z.string().nullable(),
+        shippingCost: z.number().nullable(),
+        sortOrder: z.number().nullable(),
+        storageUnitId: z.string().nullable(),
+        supplierExtendedPrice: z.number().nullable(),
+        supplierPartId: z.string().nullable(),
+        supplierShippingCost: z.number().nullable(),
+        supplierTaxAmount: z.number().nullable(),
+        supplierUnitPrice: z.number().nullable(),
+        tags: z.array(z.string()).nullable(),
+        taxAmount: z.number().nullable(),
+        taxCodeId: z.string().nullable(),
+        taxPercent: z.number().nullable(),
+        thumbnailPath: z.string().nullable(),
+        totalAmount: z.number().nullable(),
+        unitCost: z.number().nullable(),
+        unitPrice: z.number().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+      .meta({ table: "purchaseInvoiceLine" })
+  ),
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
@@ -2453,12 +2876,203 @@ export const getPurchaseInvoiceLines = defineServiceFn({
   }
 });
 
-/**
- * Get purchase invoice line
- *
- * @mcp read
- */
 export const getPurchaseInvoiceLine = defineServiceFn({
+  publish: "read",
+  title: "Get purchase invoice line",
+  output: z
+    .object({
+      accountId: z.string().nullable(),
+      accountName: z.string().nullable(),
+      assetId: z.string().nullable(),
+      assetName: z.string().nullable(),
+      assetReadableId: z.string().nullable(),
+      companyId: z.string().nullable(),
+      conversionFactor: z.number().nullable(),
+      costCenterId: z.string().nullable(),
+      createdAt: z.string().nullable(),
+      createdBy: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      description: z.string().nullable(),
+      exchangeRate: z.number().nullable(),
+      extendedPrice: z.number().nullable(),
+      id: z.string().nullable(),
+      internalNotes: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      inventoryUnitOfMeasureCode: z.string().nullable(),
+      invoiceId: z.string().nullable(),
+      invoiceLineType: z
+        .enum([
+          "Comment",
+          "Consumable",
+          "Fixed Asset",
+          "Fixture",
+          "G/L Account",
+          "Lease",
+          "Material",
+          "Part",
+          "Service",
+          "Tool"
+        ])
+        .nullable(),
+      itemDescription: z.string().nullable(),
+      itemId: z.string().nullable(),
+      itemName: z.string().nullable(),
+      itemReadableId: z.string().nullable(),
+      jobOperationId: z.string().nullable(),
+      leaseId: z.string().nullable(),
+      leaseName: z.string().nullable(),
+      leasePaymentId: z.string().nullable(),
+      leaseReadableId: z.string().nullable(),
+      locationId: z.string().nullable(),
+      modelUploadId: z.string().nullable(),
+      ownerId: z.string().nullable(),
+      projectElementId: z.string().nullable(),
+      projectId: z.string().nullable(),
+      purchaseOrderId: z.string().nullable(),
+      purchaseOrderLineId: z.string().nullable(),
+      purchaseUnitOfMeasureCode: z.string().nullable(),
+      quantity: z.number().nullable(),
+      requiredDate: z.string().nullable(),
+      serviceId: z.string().nullable(),
+      shippingCost: z.number().nullable(),
+      sortOrder: z.number().nullable(),
+      storageUnitId: z.string().nullable(),
+      supplierExtendedPrice: z.number().nullable(),
+      supplierPartId: z.string().nullable(),
+      supplierShippingCost: z.number().nullable(),
+      supplierTaxAmount: z.number().nullable(),
+      supplierUnitPrice: z.number().nullable(),
+      tags: z.array(z.string()).nullable(),
+      taxAmount: z.number().nullable(),
+      taxCodeId: z.string().nullable(),
+      taxPercent: z.number().nullable(),
+      thumbnailPath: z.string().nullable(),
+      totalAmount: z.number().nullable(),
+      unitCost: z.number().nullable(),
+      unitPrice: z.number().nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable()
+    })
+    .meta({ table: "purchaseInvoiceLine" }),
   input: z.looseObject({ purchaseInvoiceLineId: z.string() }),
   permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
@@ -2472,12 +3086,287 @@ export const getPurchaseInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Get sales invoice
- *
- * @mcp read
- */
 export const getSalesInvoice = defineServiceFn({
+  publish: "read",
+  title: "Get sales invoice",
+  output: z
+    .object({
+      assignee: z.string().nullable(),
+      automationHoldReason: z.string().nullable(),
+      balance: z.number().nullable(),
+      baseStatus: z
+        .enum([
+          "Credit Note Issued",
+          "Draft",
+          "Overdue",
+          "Paid",
+          "Partially Paid",
+          "Pending",
+          "Return",
+          "Submitted",
+          "Voided"
+        ])
+        .nullable(),
+      companyId: z.string().nullable(),
+      createdAt: z.string().nullable(),
+      createdBy: z.string().nullable(),
+      currencyCode: z.string().nullable(),
+      customerId: z.string().nullable(),
+      customerName: z.string().nullable(),
+      customerReference: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      dateDue: z.string().nullable(),
+      dateIssued: z.string().nullable(),
+      datePaid: z.string().nullable(),
+      exchangeRate: z.number().nullable(),
+      exchangeRateUpdatedAt: z.string().nullable(),
+      externalNotes: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      id: z.string().nullable(),
+      internalNotes: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      invoiceCustomerContactId: z.string().nullable(),
+      invoiceCustomerId: z.string().nullable(),
+      invoiceCustomerLocationId: z.string().nullable(),
+      invoiceCustomerName: z.string().nullable(),
+      invoiceId: z.string().nullable(),
+      invoiceTotal: z.number().nullable(),
+      itemType: z
+        .enum(["Consumable", "Fixture", "Material", "Part", "Service", "Tool"])
+        .nullable(),
+      lines: z
+        .array(
+          z
+            .union([
+              z.record(
+                z.string(),
+                z
+                  .union([
+                    z.array(z.unknown().nullable()),
+                    z.boolean(),
+                    z.number(),
+                    z.record(z.string(), z.unknown()),
+                    z.string()
+                  ])
+                  .nullable()
+              ),
+              z.array(
+                z
+                  .union([
+                    z.record(z.string(), z.unknown().nullable()),
+                    z.array(z.unknown().nullable()),
+                    z.boolean(),
+                    z.number(),
+                    z.string()
+                  ])
+                  .nullable()
+              ),
+              z.boolean(),
+              z.number(),
+              z.string()
+            ])
+            .nullable()
+        )
+        .nullable(),
+      locationId: z.string().nullable(),
+      needsReview: z.boolean().nullable(),
+      opportunityId: z.string().nullable(),
+      paymentTermId: z.string().nullable(),
+      paymentTermName: z.string().nullable(),
+      postingDate: z.string().nullable(),
+      sendError: z.string().nullable(),
+      sentAt: z.string().nullable(),
+      sentTo: z.string().nullable(),
+      shipmentId: z.string().nullable(),
+      status: z.string().nullable(),
+      subtotal: z.number().nullable(),
+      tags: z.array(z.string()).nullable(),
+      thumbnailPath: z.string().nullable(),
+      totalAmount: z.number().nullable(),
+      totalDiscount: z.number().nullable(),
+      totalTax: z.number().nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable()
+    })
+    .meta({ table: "salesInvoice" }),
   input: z.looseObject({ salesInvoiceId: z.string() }),
   permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
@@ -2491,12 +3380,81 @@ export const getSalesInvoice = defineServiceFn({
   }
 });
 
-/**
- * Get sales invoices
- *
- * @mcp read
- */
 export const getSalesInvoices = defineServiceFn({
+  publish: "read",
+  title: "Get sales invoices",
+  output: z.array(
+    z
+      .object({
+        assignee: z.string().nullable(),
+        automationHoldReason: z.string().nullable(),
+        balance: z.number().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        customerId: z.string().nullable(),
+        customerName: z.string().nullable(),
+        customerReference: z.string().nullable(),
+        dateDue: z.string().nullable(),
+        dateIssued: z.string().nullable(),
+        datePaid: z.string().nullable(),
+        id: z.string().nullable(),
+        invoiceCustomerId: z.string().nullable(),
+        invoiceCustomerName: z.string().nullable(),
+        invoiceId: z.string().nullable(),
+        invoiceTotal: z.number().nullable(),
+        itemType: z
+          .enum([
+            "Consumable",
+            "Fixture",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        needsReview: z.boolean().nullable(),
+        paymentTermName: z.string().nullable(),
+        postingDate: z.string().nullable(),
+        sendError: z.string().nullable(),
+        sentAt: z.string().nullable(),
+        status: z.string().nullable(),
+        thumbnailPath: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+      .meta({ table: "salesInvoice" })
+  ),
   input: z.looseObject({
     limit: z
       .number()
@@ -2520,12 +3478,10 @@ export const getSalesInvoices = defineServiceFn({
   }
 });
 
-/**
- * Get sales invoice shipment
- *
- * @mcp read
- */
 export const getSalesInvoiceShipment = defineServiceFn({
+  publish: "read",
+  title: "Get sales invoice shipment",
+  output: rows.salesInvoiceShipment,
   input: z.looseObject({ salesInvoiceId: z.string() }),
   permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
@@ -2539,12 +3495,185 @@ export const getSalesInvoiceShipment = defineServiceFn({
   }
 });
 
-/**
- * Get sales invoice lines
- *
- * @mcp read
- */
 export const getSalesInvoiceLines = defineServiceFn({
+  publish: "read",
+  title: "Get sales invoice lines",
+  output: z.array(
+    z
+      .object({
+        accountId: z.string().nullable(),
+        addOnCost: z.number().nullable(),
+        assetId: z.string().nullable(),
+        assetName: z.string().nullable(),
+        assetReadableId: z.string().nullable(),
+        companyId: z.string().nullable(),
+        convertedAddOnCost: z.number().nullable(),
+        convertedNetUnitPrice: z.number().nullable(),
+        convertedNonTaxableAddOnCost: z.number().nullable(),
+        convertedSetupPrice: z.number().nullable(),
+        convertedShippingCost: z.number().nullable(),
+        convertedUnitPrice: z.number().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        customerContractId: z.string().nullable(),
+        customerContractInvoiceLineId: z.string().nullable(),
+        customerContractLineId: z.string().nullable(),
+        customerPartId: z.string().nullable(),
+        customerPartRevision: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        description: z.string().nullable(),
+        discountPercent: z.number().nullable(),
+        exchangeRate: z.number().nullable(),
+        externalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        id: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        invoiceId: z.string().nullable(),
+        invoiceLineType: z
+          .enum([
+            "Comment",
+            "Consumable",
+            "Fixed Asset",
+            "Fixture",
+            "Labor",
+            "Material",
+            "Part",
+            "Rental",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        itemDescription: z.string().nullable(),
+        itemId: z.string().nullable(),
+        itemName: z.string().nullable(),
+        itemReadableId: z.string().nullable(),
+        locationId: z.string().nullable(),
+        methodType: z
+          .enum(["Make to Order", "Pull from Inventory", "Purchase to Order"])
+          .nullable(),
+        modelUploadId: z.string().nullable(),
+        netUnitPrice: z.number().nullable(),
+        nonTaxableAddOnCost: z.number().nullable(),
+        opportunityId: z.string().nullable(),
+        partNumberDisplay: z
+          .enum(["Ours First", "Ours Only", "Theirs First", "Theirs Only"])
+          .nullable(),
+        projectId: z.string().nullable(),
+        quantity: z.number().nullable(),
+        rentalAgreementChargeId: z.string().nullable(),
+        rentalAgreementId: z.string().nullable(),
+        rentalAgreementLineId: z.string().nullable(),
+        rentalBillingPeriodId: z.string().nullable(),
+        rentalLineType: z
+          .enum(["Charge", "Purchase Option", "Rent"])
+          .nullable(),
+        salesOrderId: z.string().nullable(),
+        salesOrderLineId: z.string().nullable(),
+        serviceEndDate: z.string().nullable(),
+        serviceJobId: z.string().nullable(),
+        serviceStartDate: z.string().nullable(),
+        setupPrice: z.number().nullable(),
+        shippingCost: z.number().nullable(),
+        sortOrder: z.number().nullable(),
+        storageUnitId: z.string().nullable(),
+        taxCodeId: z.string().nullable(),
+        taxesShipping: z.boolean().nullable(),
+        taxPercent: z.number().nullable(),
+        thumbnailPath: z.string().nullable(),
+        unitCost: z.number().nullable(),
+        unitOfMeasureCode: z.string().nullable(),
+        unitPrice: z.number().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+      .meta({ table: "salesInvoiceLine" })
+  ),
   input: z.looseObject({ salesInvoiceId: z.string() }),
   permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
@@ -2558,12 +3687,10 @@ export const getSalesInvoiceLines = defineServiceFn({
   }
 });
 
-/**
- * Get sales invoice line
- *
- * @mcp read
- */
 export const getSalesInvoiceLine = defineServiceFn({
+  publish: "read",
+  title: "Get sales invoice line",
+  output: rows.salesInvoiceLine,
   input: z.looseObject({ salesInvoiceLineId: z.string() }),
   permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
@@ -2577,12 +3704,12 @@ export const getSalesInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Update purchase invoice exchange rate
- *
- * @mcp
- */
 export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
+  publish: true,
+  title: "Update purchase invoice exchange rate",
+  output: z.array(
+    rows.purchaseInvoice.pick({ id: true }).meta({ table: "purchaseInvoice" })
+  ),
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
@@ -2596,12 +3723,12 @@ export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
   }
 });
 
-/**
- * Update sales invoice exchange rate
- *
- * @mcp
- */
 export const updateSalesInvoiceExchangeRate = defineServiceFn({
+  publish: true,
+  title: "Update sales invoice exchange rate",
+  output: z.array(
+    rows.exchangeRate.pick({ id: true }).meta({ table: "exchangeRate" })
+  ),
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
   permission: { "invoicing.salesInvoices": "Edit" },
   async run(ctx, input) {
@@ -2615,12 +3742,12 @@ export const updateSalesInvoiceExchangeRate = defineServiceFn({
   }
 });
 
-/**
- * Update purchase invoice
- *
- * @mcp
- */
 export const updatePurchaseInvoice = defineServiceFn({
+  publish: true,
+  title: "Update purchase invoice",
+  output: rows.purchaseInvoice
+    .pick({ id: true })
+    .meta({ table: "purchaseInvoice" }),
   input: z.looseObject({
     id: z.string(),
     invoiceId: z.string().optional(),
@@ -2650,12 +3777,12 @@ export const updatePurchaseInvoice = defineServiceFn({
   }
 });
 
-/**
- * Updates an invoice's delivery
- *
- * @mcp
- */
 export const upsertPurchaseInvoiceDelivery = defineServiceFn({
+  publish: true,
+  title: "Updates an invoice's delivery",
+  output: rows.purchaseInvoiceDelivery
+    .pick({ id: true })
+    .meta({ table: "purchaseInvoiceDelivery" }),
   input: z.looseObject({
     id: z.string(),
     locationId: z.string().optional(),
@@ -2692,19 +3819,17 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
   }
 });
 
-/**
- * Create a purchase invoice line
- *
- * @remarks
- * Upsert purchase invoice line. A line sent with no `taxCodeId` takes the
- * supplier's tax code at the invoice date; an empty `taxCodeId` keeps the
- * sent percent with no code. A sent code sets the rate (its rate on the
- * invoice date), and a Reverse Charge code refuses a supplier tax amount. A
- * non-taxable item carries no tax, whatever was sent.
- *
- * @mcp
- */
 export const createPurchaseInvoiceLine = defineServiceFn({
+  publish: true,
+  title: "Create a purchase invoice line",
+  description: `Upsert purchase invoice line. A line sent with no \`taxCodeId\` takes the
+supplier's tax code at the invoice date; an empty \`taxCodeId\` keeps the
+sent percent with no code. A sent code sets the rate (its rate on the
+invoice date), and a Reverse Charge code refuses a supplier tax amount. A
+non-taxable item carries no tax, whatever was sent.`,
+  output: rows.purchaseInvoiceLine
+    .pick({ id: true })
+    .meta({ table: "purchaseInvoiceLine" }),
   input: z.looseObject({
     invoiceId: z.string().min(1),
     invoiceLineType: z.enum([
@@ -2817,20 +3942,18 @@ export const createPurchaseInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Update a purchase invoice line
- *
- * @remarks
- * Upsert purchase invoice line. A charge number (`projectId`,
- * `projectElementId`) must name this company's project and an element of it.
- * A non-taxable item carries no tax, whatever was sent. A sent code (or the
- * stored one, when only a percent is sent) sets the rate; an empty
- * `taxCodeId` clears the code. A Reverse Charge code refuses a supplier tax
- * amount.
- *
- * @mcp
- */
 export const updatePurchaseInvoiceLine = defineServiceFn({
+  publish: true,
+  title: "Update a purchase invoice line",
+  description: `Upsert purchase invoice line. A charge number (\`projectId\`,
+\`projectElementId\`) must name this company's project and an element of it.
+A non-taxable item carries no tax, whatever was sent. A sent code (or the
+stored one, when only a percent is sent) sets the rate; an empty
+\`taxCodeId\` clears the code. A Reverse Charge code refuses a supplier tax
+amount.`,
+  output: rows.purchaseInvoiceLine
+    .pick({ id: true })
+    .meta({ table: "purchaseInvoiceLine" }),
   input: z
     .looseObject({
       invoiceId: z.string().min(1),
@@ -2959,12 +4082,9 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
   }
 });
 
-/**
- * Update purchase invoice line order
- *
- * @mcp
- */
 export const updatePurchaseInvoiceLineOrder = defineServiceFn({
+  publish: true,
+  title: "Update purchase invoice line order",
   input: z.looseObject({
     invoiceId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
@@ -2981,12 +4101,12 @@ export const updatePurchaseInvoiceLineOrder = defineServiceFn({
   }
 });
 
-/**
- * Insert sales invoice
- *
- * @mcp destructive
- */
 export const insertSalesInvoice = defineServiceFn({
+  publish: "destructive",
+  title: "Insert sales invoice",
+  output: rows.salesInvoice
+    .pick({ id: true, invoiceId: true })
+    .meta({ table: "salesInvoice" }),
   input: z.looseObject({
     customerId: z.string(),
     invoiceId: z.string().optional(),
@@ -3018,12 +4138,12 @@ export const insertSalesInvoice = defineServiceFn({
   }
 });
 
-/**
- * Updates an invoice's shipment
- *
- * @mcp
- */
 export const upsertSalesInvoiceShipment = defineServiceFn({
+  publish: true,
+  title: "Updates an invoice's shipment",
+  output: rows.salesInvoiceShipment
+    .pick({ id: true })
+    .meta({ table: "salesInvoiceShipment" }),
   input: z.looseObject({
     id: z.string(),
     locationId: z.string().optional(),
@@ -3061,12 +4181,9 @@ export const upsertSalesInvoiceShipment = defineServiceFn({
   }
 });
 
-/**
- * Update sales invoice line order
- *
- * @mcp
- */
 export const updateSalesInvoiceLineOrder = defineServiceFn({
+  publish: true,
+  title: "Update sales invoice line order",
   input: z.looseObject({
     invoiceId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
@@ -3083,12 +4200,104 @@ export const updateSalesInvoiceLineOrder = defineServiceFn({
   }
 });
 
-/**
- * Get payment
- *
- * @mcp read
- */
 export const getPayment = defineServiceFn({
+  publish: "read",
+  title: "Get payment",
+  output: z
+    .object({
+      bankAccount: z.string(),
+      companyId: z.string(),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      currencyCode: z.string(),
+      customerContractId: z.string().nullable(),
+      customerId: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      employeeId: z.string().nullable(),
+      exchangeRate: z.number(),
+      id: z.string(),
+      journalId: z.string().nullable(),
+      memo: z.string().nullable(),
+      paymentDate: z.string(),
+      paymentId: z.string(),
+      paymentType: z.enum(["Disbursement", "Receipt"]),
+      postedAt: z.string().nullable(),
+      postedBy: z.string().nullable(),
+      postError: z.string().nullable(),
+      postingDate: z.string().nullable(),
+      purchaseOrderId: z.string().nullable(),
+      reference: z.string().nullable(),
+      rentalAgreementId: z.string().nullable(),
+      salesOrderId: z.string().nullable(),
+      status: z.enum(["Draft", "Posted", "Voided"]),
+      supplierId: z.string().nullable(),
+      totalAmount: z.number(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable(),
+      voidedAt: z.string().nullable(),
+      voidedBy: z.string().nullable()
+    })
+    .meta({ table: "payment" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
@@ -3103,12 +4312,75 @@ export const getPayment = defineServiceFn({
   }
 });
 
-/**
- * Get payments
- *
- * @mcp read
- */
 export const getPayments = defineServiceFn({
+  publish: "read",
+  title: "Get payments",
+  output: z.array(
+    z
+      .object({
+        bankAccount: z.string(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        currencyCode: z.string(),
+        customerContractId: z.string().nullable(),
+        customerId: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        employeeId: z.string().nullable(),
+        exchangeRate: z.number(),
+        id: z.string(),
+        journalId: z.string().nullable(),
+        memo: z.string().nullable(),
+        paymentDate: z.string(),
+        paymentId: z.string(),
+        paymentType: z.enum(["Disbursement", "Receipt"]),
+        postedAt: z.string().nullable(),
+        postedBy: z.string().nullable(),
+        postError: z.string().nullable(),
+        postingDate: z.string().nullable(),
+        purchaseOrderId: z.string().nullable(),
+        reference: z.string().nullable(),
+        rentalAgreementId: z.string().nullable(),
+        salesOrderId: z.string().nullable(),
+        status: z.enum(["Draft", "Posted", "Voided"]),
+        supplierId: z.string().nullable(),
+        totalAmount: z.number(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        voidedAt: z.string().nullable(),
+        voidedBy: z.string().nullable()
+      })
+      .meta({ table: "payment" })
+  ),
   input: z.looseObject({
     limit: z
       .number()
@@ -3136,12 +4408,142 @@ export const getPayments = defineServiceFn({
   }
 });
 
-/**
- * Get charge
- *
- * @mcp read
- */
 export const getCharge = defineServiceFn({
+  publish: "read",
+  title: "Get charge",
+  output: rows.charge
+    .pick({
+      amount: true,
+      cardAccountId: true,
+      cardHolderName: true,
+      cardLast4: true,
+      chargeId: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      currencyCode: true,
+      exchangeRate: true,
+      id: true,
+      integration: true,
+      journalId: true,
+      memo: true,
+      merchantName: true,
+      offsetAccountId: true,
+      postedAt: true,
+      postedBy: true,
+      postingDate: true,
+      status: true,
+      supplierId: true,
+      transactionDate: true,
+      type: true,
+      updatedAt: true,
+      updatedBy: true,
+      voidedAt: true,
+      voidedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      chargeLine: z.array(
+        z.object({
+          accountId: z.string(),
+          amount: z.number(),
+          chargeId: z.string(),
+          companyId: z.string(),
+          costCenterId: z.string().nullable(),
+          createdAt: z.string(),
+          createdBy: z.string(),
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          description: z.string().nullable(),
+          id: z.string(),
+          projectElementId: z.string().nullable(),
+          projectId: z.string().nullable(),
+          sequence: z.number(),
+          updatedAt: z.string().nullable(),
+          updatedBy: z.string().nullable()
+        })
+      )
+    })
+    .meta({ table: "charge" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "invoicing.charges": "View" },
   async run(ctx, input) {
@@ -3156,12 +4558,73 @@ export const getCharge = defineServiceFn({
   }
 });
 
-/**
- * Get charges
- *
- * @mcp read
- */
 export const getCharges = defineServiceFn({
+  publish: "read",
+  title: "Get charges",
+  output: z
+    .array(
+      rows.charge
+        .pick({
+          amount: true,
+          cardAccountId: true,
+          cardHolderName: true,
+          cardLast4: true,
+          chargeId: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          currencyCode: true,
+          exchangeRate: true,
+          id: true,
+          integration: true,
+          journalId: true,
+          memo: true,
+          merchantName: true,
+          offsetAccountId: true,
+          postedAt: true,
+          postedBy: true,
+          postingDate: true,
+          status: true,
+          supplierId: true,
+          transactionDate: true,
+          type: true,
+          updatedAt: true,
+          updatedBy: true,
+          voidedAt: true,
+          voidedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "charge" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3189,12 +4652,148 @@ export const getCharges = defineServiceFn({
   }
 });
 
-/**
- * Get reimbursement
- *
- * @mcp read
- */
 export const getReimbursement = defineServiceFn({
+  publish: "read",
+  title: "Get reimbursement",
+  output: rows.reimbursement
+    .pick({
+      amount: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      currencyCode: true,
+      employeeId: true,
+      exchangeRate: true,
+      id: true,
+      integration: true,
+      journalId: true,
+      notes: true,
+      payableAccountId: true,
+      postedAt: true,
+      postedBy: true,
+      postingDate: true,
+      reference: true,
+      reimbursementDate: true,
+      reimbursementId: true,
+      status: true,
+      updatedAt: true,
+      updatedBy: true,
+      voidedAt: true,
+      voidedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      reimbursementLine: z.array(
+        z.object({
+          accountId: z.string(),
+          amount: z.number(),
+          companyId: z.string(),
+          costCenterId: z.string().nullable(),
+          createdAt: z.string(),
+          createdBy: z.string(),
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          description: z.string().nullable(),
+          id: z.string(),
+          projectElementId: z.string().nullable(),
+          projectId: z.string().nullable(),
+          reimbursementId: z.string(),
+          sequence: z.number(),
+          updatedAt: z.string().nullable(),
+          updatedBy: z.string().nullable(),
+          reimbursementLineDimension: z.array(
+            z.object({
+              companyId: z.string(),
+              createdAt: z.string(),
+              dimensionId: z.string(),
+              id: z.string(),
+              reimbursementLineId: z.string(),
+              valueId: z.string()
+            })
+          )
+        })
+      )
+    })
+    .meta({ table: "reimbursement" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "invoicing.reimbursements": "View" },
   async run(ctx, input) {
@@ -3209,12 +4808,69 @@ export const getReimbursement = defineServiceFn({
   }
 });
 
-/**
- * Get reimbursements
- *
- * @mcp read
- */
 export const getReimbursements = defineServiceFn({
+  publish: "read",
+  title: "Get reimbursements",
+  output: z
+    .array(
+      rows.reimbursement
+        .pick({
+          amount: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          currencyCode: true,
+          employeeId: true,
+          exchangeRate: true,
+          id: true,
+          integration: true,
+          journalId: true,
+          notes: true,
+          payableAccountId: true,
+          postedAt: true,
+          postedBy: true,
+          postingDate: true,
+          reference: true,
+          reimbursementDate: true,
+          reimbursementId: true,
+          status: true,
+          updatedAt: true,
+          updatedBy: true,
+          voidedAt: true,
+          voidedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "reimbursement" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3239,12 +4895,19 @@ export const getReimbursements = defineServiceFn({
   }
 });
 
-/**
- * The payments that settle a reimbursement, for its Documents panel
- *
- * @mcp read
- */
 export const getReimbursementRelatedItems = defineServiceFn({
+  publish: "read",
+  title: "The payments that settle a reimbursement, for its Documents panel",
+  output: z.object({
+    payments: z.array(
+      z.object({
+        id: z.string(),
+        status: z.enum(["Draft", "Posted", "Voided"]),
+        paymentId: z.string(),
+        paymentDate: z.string()
+      })
+    )
+  }),
   input: z.looseObject({ reimbursementId: z.string() }),
   permission: { "invoicing.reimbursements": "View" },
   async run(ctx, input) {
@@ -3256,12 +4919,10 @@ export const getReimbursementRelatedItems = defineServiceFn({
   }
 });
 
-/**
- * Get invoice settlements
- *
- * @mcp read
- */
 export const getInvoiceSettlements = defineServiceFn({
+  publish: "read",
+  title: "Get invoice settlements",
+  output: z.array(z.unknown()),
   input: z.looseObject({ paymentId: z.string() }),
   permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
@@ -3276,17 +4937,47 @@ export const getInvoiceSettlements = defineServiceFn({
   }
 });
 
-/**
- * Get invoice settlements for invoice
- *
- * @remarks
- * Lists posted payments and memos applied to the invoice, and the
- * applications of Draft payments with `pending: true`. A pending row pays
- * nothing until its payment posts, so leave it out of what is paid.
- *
- * @mcp read
- */
 export const getInvoiceSettlementsForInvoice = defineServiceFn({
+  publish: "read",
+  title: "Get invoice settlements for invoice",
+  description: `Lists posted payments and memos applied to the invoice, and the
+applications of Draft payments with \`pending: true\`. A pending row pays
+nothing until its payment posts, so leave it out of what is paid.`,
+  output: z.array(
+    z
+      .object({
+        id: z.string(),
+        sourceAmount: z.number().nullable(),
+        appliedAmount: z.number(),
+        discountAmount: z.number(),
+        writeOffAmount: z.number(),
+        fxGainLossAmount: z.number().nullable(),
+        targetExchangeRate: z.number(),
+        sourceExchangeRate: z.number().nullable(),
+        appliedDate: z.string(),
+        source: z.union([
+          z.object({
+            type: z.literal("memo"),
+            id: z.string(),
+            readableId: z.string(),
+            status: z.string().nullable(),
+            date: z.string().nullable(),
+            currencyCode: z.string(),
+            direction: z.string()
+          }),
+          z.object({
+            type: z.literal("payment"),
+            id: z.string(),
+            readableId: z.string(),
+            status: z.string().nullable(),
+            date: z.string().nullable(),
+            currencyCode: z.string()
+          })
+        ]),
+        pending: z.boolean()
+      })
+      .meta({ table: "invoiceSettlement" })
+  ),
   input: z.looseObject({
     side: z.enum(["sales", "purchase"]),
     invoiceId: z.string()
@@ -3305,12 +4996,38 @@ export const getInvoiceSettlementsForInvoice = defineServiceFn({
   }
 });
 
-/**
- * Get memo applications
- *
- * @mcp read
- */
 export const getMemoApplications = defineServiceFn({
+  publish: "read",
+  title: "Get memo applications",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      appliedAmount: z.number(),
+      appliedDate: z.string(),
+      target: z.union([
+        z.object({
+          type: z.literal("salesInvoice"),
+          id: z.string(),
+          readableId: z.string()
+        }),
+        z.object({
+          type: z.literal("purchaseInvoice"),
+          id: z.string(),
+          readableId: z.string()
+        }),
+        z.object({
+          type: z.literal("memo"),
+          id: z.string(),
+          readableId: z.string()
+        }),
+        z.object({
+          type: z.literal("reimbursement"),
+          id: z.string(),
+          readableId: z.string()
+        })
+      ])
+    })
+  ),
   input: z.looseObject({ memoId: z.string() }),
   permission: rowRule("memo", "View", { id: "memoId" }),
   async run(ctx, input) {
@@ -3325,12 +5042,30 @@ export const getMemoApplications = defineServiceFn({
   }
 });
 
-/**
- * Get open sales invoices for customer
- *
- * @mcp read
- */
 export const getOpenSalesInvoicesForCustomer = defineServiceFn({
+  publish: "read",
+  title: "Get open sales invoices for customer",
+  output: z.array(
+    z
+      .object({
+        dateDue: z.string().nullable(),
+        dateIssued: z.string().nullable(),
+        exchangeRate: z.number().nullable(),
+        invoiceId: z.string().nullable(),
+        paymentTermId: z.string().nullable(),
+        status: z.string().nullable(),
+        totalAmount: z.number().nullable(),
+        id: z.string(),
+        currencyCode: z.string(),
+        balance: z.number(),
+        remainingDocument: z.number(),
+        rentalAgreementIds: z.array(z.string()),
+        salesOrderIds: z.array(z.string()),
+        customerContractIds: z.array(z.string()),
+        purchaseOrderIds: z.array(z.string())
+      })
+      .meta({ table: "salesInvoice" })
+  ),
   input: z.looseObject({
     customerId: z.string(),
     currencyCode: z.string().optional()
@@ -3349,12 +5084,30 @@ export const getOpenSalesInvoicesForCustomer = defineServiceFn({
   }
 });
 
-/**
- * Get open purchase invoices for supplier
- *
- * @mcp read
- */
 export const getOpenPurchaseInvoicesForSupplier = defineServiceFn({
+  publish: "read",
+  title: "Get open purchase invoices for supplier",
+  output: z.array(
+    z
+      .object({
+        dateDue: z.string().nullable(),
+        dateIssued: z.string().nullable(),
+        exchangeRate: z.number().nullable(),
+        invoiceId: z.string().nullable(),
+        paymentTermId: z.string().nullable(),
+        status: z.string().nullable(),
+        totalAmount: z.number().nullable(),
+        id: z.string(),
+        currencyCode: z.string(),
+        balance: z.number(),
+        remainingDocument: z.number(),
+        rentalAgreementIds: z.array(z.string()),
+        salesOrderIds: z.array(z.string()),
+        customerContractIds: z.array(z.string()),
+        purchaseOrderIds: z.array(z.string())
+      })
+      .meta({ table: "purchaseInvoice" })
+  ),
   input: z.looseObject({
     supplierId: z.string(),
     currencyCode: z.string().optional()
@@ -3373,17 +5126,28 @@ export const getOpenPurchaseInvoicesForSupplier = defineServiceFn({
   }
 });
 
-/**
- * Posted reimbursements an employee is still owed money on.
- *
- * @remarks
- * The apply table's target list when a payment's payee is an employee, and the
- * balance the Pay expense modal defaults to. A read only: posting a payment
- * locks and checks the reimbursements again.
- *
- * @mcp read
- */
 export const getOpenReimbursementsForEmployee = defineServiceFn({
+  publish: "read",
+  title: "Posted reimbursements an employee is still owed money on",
+  description: `The apply table's target list when a payment's payee is an employee, and the
+balance the Pay expense modal defaults to. A read only: posting a payment
+locks and checks the reimbursements again.`,
+  output: z.array(
+    rows.reimbursement
+      .pick({
+        id: true,
+        reimbursementId: true,
+        reimbursementDate: true,
+        currencyCode: true,
+        exchangeRate: true
+      })
+      .extend({
+        totalAmount: z.number(),
+        balance: z.number(),
+        remainingDocument: z.number()
+      })
+      .meta({ table: "reimbursement" })
+  ),
   input: z.looseObject({
     employeeId: z.string(),
     currencyCode: z.string().optional()
@@ -3402,12 +5166,13 @@ export const getOpenReimbursementsForEmployee = defineServiceFn({
   }
 });
 
-/**
- * Get payment currency configuration
- *
- * @mcp read
- */
 export const getPaymentCurrencyConfiguration = defineServiceFn({
+  publish: "read",
+  title: "Get payment currency configuration",
+  output: z.object({
+    baseCurrencyCode: z.string(),
+    currencyDecimals: z.number()
+  }),
   input: z.looseObject({ currencyCode: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -3419,12 +5184,35 @@ export const getPaymentCurrencyConfiguration = defineServiceFn({
   }
 });
 
-/**
- * Get available on account credit sources
- *
- * @mcp read
- */
 export const getAvailableOnAccountCreditSources = defineServiceFn({
+  publish: "read",
+  title: "Get available on account credit sources",
+  output: z.object({
+    sources: z.array(
+      z.object({
+        paymentId: z.string(),
+        postingDate: z.string(),
+        exchangeRate: z.number(),
+        remainingDocument: z.number(),
+        remainingBase: z.number(),
+        scope: z
+          .object({
+            type: z.enum([
+              "customerContract",
+              "purchaseOrder",
+              "rentalAgreement",
+              "salesOrder"
+            ]),
+            id: z.string(),
+            readableId: z.string().nullable().optional()
+          })
+          .nullable()
+          .optional()
+      })
+    ),
+    availableDocumentAmount: z.number(),
+    availableBaseAmount: z.number()
+  }),
   input: z.looseObject({
     party: z.union([
       z.looseObject({
@@ -3454,15 +5242,13 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
   }
 });
 
-/**
- * Update a payment
- *
- * @remarks
- * Upsert payment
- *
- * @mcp
- */
 export const updatePayment = defineServiceFn({
+  publish: true,
+  title: "Update a payment",
+  description: "Upsert payment",
+  output: rows.payment
+    .pick({ id: true, paymentId: true })
+    .meta({ table: "payment" }),
   input: z
     .looseObject({
       paymentType: z.enum(["Receipt", "Disbursement"]),
@@ -3504,12 +5290,10 @@ export const updatePayment = defineServiceFn({
   }
 });
 
-/**
- * Delete payment
- *
- * @mcp destructive
- */
 export const deletePayment = defineServiceFn({
+  publish: "destructive",
+  title: "Delete payment",
+  output: z.array(rows.payment.pick({ id: true }).meta({ table: "payment" })),
   input: z.looseObject({ id: z.string() }),
   permission: { "invoicing.payments": "Full" },
   async run(ctx, input) {
@@ -3524,12 +5308,9 @@ export const deletePayment = defineServiceFn({
   }
 });
 
-/**
- * Replace invoice settlements
- *
- * @mcp destructive
- */
 export const replaceInvoiceSettlements = defineServiceFn({
+  publish: "destructive",
+  title: "Replace invoice settlements",
   input: z.looseObject({
     paymentId: z.string(),
     applications: z.array(
@@ -3558,12 +5339,104 @@ export const replaceInvoiceSettlements = defineServiceFn({
   }
 });
 
-/**
- * Get memo
- *
- * @mcp read
- */
 export const getMemo = defineServiceFn({
+  publish: "read",
+  title: "Get memo",
+  output: z
+    .object({
+      amount: z.number(),
+      companyId: z.string(),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      currencyCode: z.string(),
+      customerContractId: z.string().nullable(),
+      customerId: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      direction: z.enum(["Credit", "Debit"]),
+      exchangeRate: z.number(),
+      id: z.string(),
+      journalId: z.string().nullable(),
+      memoDate: z.string(),
+      memoId: z.string(),
+      notes: z.string().nullable(),
+      postedAt: z.string().nullable(),
+      postedBy: z.string().nullable(),
+      postingDate: z.string().nullable(),
+      purchaseReturnOrderId: z.string().nullable(),
+      reasonAccount: z.string().nullable(),
+      reference: z.string().nullable(),
+      rentalAgreementId: z.string().nullable(),
+      salesReturnOrderId: z.string().nullable(),
+      status: z.enum(["Draft", "Posted", "Voided"]),
+      supplierId: z.string().nullable(),
+      taxAmount: z.number(),
+      taxCodeId: z.string().nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable(),
+      voidedAt: z.string().nullable(),
+      voidedBy: z.string().nullable()
+    })
+    .meta({ table: "memo" }),
   input: z.looseObject({ id: z.string() }),
   permission: rowRule("memo", "View", { id: "id" }),
   async run(ctx, input) {
@@ -3578,12 +5451,75 @@ export const getMemo = defineServiceFn({
   }
 });
 
-/**
- * Get memos
- *
- * @mcp read
- */
 export const getMemos = defineServiceFn({
+  publish: "read",
+  title: "Get memos",
+  output: z.array(
+    z
+      .object({
+        amount: z.number(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        currencyCode: z.string(),
+        customerContractId: z.string().nullable(),
+        customerId: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        direction: z.enum(["Credit", "Debit"]),
+        exchangeRate: z.number(),
+        id: z.string(),
+        journalId: z.string().nullable(),
+        memoDate: z.string(),
+        memoId: z.string(),
+        notes: z.string().nullable(),
+        postedAt: z.string().nullable(),
+        postedBy: z.string().nullable(),
+        postingDate: z.string().nullable(),
+        purchaseReturnOrderId: z.string().nullable(),
+        reasonAccount: z.string().nullable(),
+        reference: z.string().nullable(),
+        rentalAgreementId: z.string().nullable(),
+        salesReturnOrderId: z.string().nullable(),
+        status: z.enum(["Draft", "Posted", "Voided"]),
+        supplierId: z.string().nullable(),
+        taxAmount: z.number(),
+        taxCodeId: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        voidedAt: z.string().nullable(),
+        voidedBy: z.string().nullable()
+      })
+      .meta({ table: "memo" })
+  ),
   input: z.looseObject({
     limit: z
       .number()
@@ -3610,15 +5546,11 @@ export const getMemos = defineServiceFn({
   }
 });
 
-/**
- * Create a memo
- *
- * @remarks
- * Upsert memo
- *
- * @mcp
- */
 export const createMemo = defineServiceFn({
+  publish: true,
+  title: "Create a memo",
+  description: "Upsert memo",
+  output: rows.memo.pick({ id: true, memoId: true }).meta({ table: "memo" }),
   input: z.looseObject({
     direction: z.enum(["Credit", "Debit"]),
     customerId: z.string().optional(),
@@ -3668,15 +5600,11 @@ export const createMemo = defineServiceFn({
   }
 });
 
-/**
- * Update a memo
- *
- * @remarks
- * Upsert memo
- *
- * @mcp
- */
 export const updateMemo = defineServiceFn({
+  publish: true,
+  title: "Update a memo",
+  description: "Upsert memo",
+  output: rows.memo.pick({ id: true, memoId: true }).meta({ table: "memo" }),
   input: z
     .looseObject({
       direction: z.enum(["Credit", "Debit"]),
@@ -3728,12 +5656,21 @@ export const updateMemo = defineServiceFn({
   }
 });
 
-/**
- * Get available credits for party
- *
- * @mcp read
- */
 export const getAvailableCreditsForParty = defineServiceFn({
+  publish: "read",
+  title: "Get available credits for party",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      memoId: z.string(),
+      direction: z.string(),
+      currencyCode: z.string(),
+      exchangeRate: z.number(),
+      amount: z.number(),
+      remaining: z.number(),
+      remainingDocument: z.number()
+    })
+  ),
   input: z.looseObject({
     party: z.union([
       z.looseObject({ side: z.literal("sales"), customerId: z.string() }),
@@ -3757,12 +5694,10 @@ export const getAvailableCreditsForParty = defineServiceFn({
   }
 });
 
-/**
- * Get company has open credits
- *
- * @mcp read
- */
 export const getCompanyHasOpenCredits = defineServiceFn({
+  publish: "read",
+  title: "Get company has open credits",
+  output: z.boolean().nullable(),
   input: z.looseObject({ side: z.enum(["sales", "purchase"]) }),
   permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
@@ -3774,12 +5709,17 @@ export const getCompanyHasOpenCredits = defineServiceFn({
   }
 });
 
-/**
- * Get staged credits for payment
- *
- * @mcp read
- */
 export const getStagedCreditsForPayment = defineServiceFn({
+  publish: "read",
+  title: "Get staged credits for payment",
+  output: z.array(
+    z.object({
+      memoId: z.string(),
+      invoiceId: z.string(),
+      amount: z.number(),
+      sourceAmount: z.number().nullable()
+    })
+  ),
   input: z.looseObject({
     paymentId: z.string(),
     side: z.enum(["sales", "purchase"])
@@ -3798,12 +5738,9 @@ export const getStagedCreditsForPayment = defineServiceFn({
   }
 });
 
-/**
- * Apply credits to invoices
- *
- * @mcp destructive
- */
 export const applyCreditsToInvoices = defineServiceFn({
+  publish: "destructive",
+  title: "Apply credits to invoices",
   input: z.looseObject({
     paymentId: z.string(),
     appliedDate: z.string(),
@@ -3826,12 +5763,14 @@ export const applyCreditsToInvoices = defineServiceFn({
   }
 });
 
-/**
- * Get ar tie out
- *
- * @mcp read
- */
 export const getArTieOut = defineServiceFn({
+  publish: "read",
+  title: "Get ar tie out",
+  output: z.object({
+    glBalance: z.number(),
+    subledgerBalance: z.number(),
+    variance: z.number()
+  }),
   input: z.looseObject({ asOfDate: z.string() }),
   permission: { "invoicing.receivables": "View" },
   async run(ctx, input) {
@@ -3846,12 +5785,14 @@ export const getArTieOut = defineServiceFn({
   }
 });
 
-/**
- * Get ap tie out
- *
- * @mcp read
- */
 export const getApTieOut = defineServiceFn({
+  publish: "read",
+  title: "Get ap tie out",
+  output: z.object({
+    glBalance: z.number(),
+    subledgerBalance: z.number(),
+    variance: z.number()
+  }),
   input: z.looseObject({ asOfDate: z.string() }),
   permission: { "invoicing.payables": "View" },
   async run(ctx, input) {
@@ -3866,12 +5807,26 @@ export const getApTieOut = defineServiceFn({
   }
 });
 
-/**
- * Get ar open by customer
- *
- * @mcp read
- */
 export const getArOpenByCustomer = defineServiceFn({
+  publish: "read",
+  title: "Get ar open by customer",
+  output: z.array(
+    z.object({
+      currencyCode: z.string(),
+      customerId: z.string(),
+      dateDue: z.string(),
+      documentId: z.string(),
+      documentNumber: z.string(),
+      documentType: z.string(),
+      exchangeRate: z.number(),
+      openInBase: z.number(),
+      openInCurrency: z.number(),
+      originalInBase: z.number(),
+      settled: z.number(),
+      totalAmount: z.number(),
+      transactionDate: z.string()
+    })
+  ),
   input: z.looseObject({ asOfDate: z.string() }),
   permission: { "invoicing.receivables": "View" },
   async run(ctx, input) {
@@ -3886,12 +5841,27 @@ export const getArOpenByCustomer = defineServiceFn({
   }
 });
 
-/**
- * Get ap open by supplier
- *
- * @mcp read
- */
 export const getApOpenBySupplier = defineServiceFn({
+  publish: "read",
+  title: "Get ap open by supplier",
+  output: z.array(
+    z.object({
+      currencyCode: z.string(),
+      dateDue: z.string(),
+      documentId: z.string(),
+      documentNumber: z.string(),
+      documentType: z.string(),
+      exchangeRate: z.number(),
+      openInBase: z.number(),
+      openInCurrency: z.number(),
+      originalInBase: z.number(),
+      settled: z.number(),
+      supplierId: z.string(),
+      supplierReference: z.string(),
+      totalAmount: z.number(),
+      transactionDate: z.string()
+    })
+  ),
   input: z.looseObject({ asOfDate: z.string() }),
   permission: { "invoicing.payables": "View" },
   async run(ctx, input) {
@@ -3906,12 +5876,22 @@ export const getApOpenBySupplier = defineServiceFn({
   }
 });
 
-/**
- * Get ar aging
- *
- * @mcp read
- */
 export const getArAging = defineServiceFn({
+  publish: "read",
+  title: "Get ar aging",
+  output: z.array(
+    z.object({
+      bucket1: z.number(),
+      bucket2: z.number(),
+      bucket3: z.number(),
+      bucket4: z.number(),
+      current: z.number(),
+      customerId: z.string(),
+      paymentTerm: z.string(),
+      total: z.number(),
+      unapplied: z.number()
+    })
+  ),
   input: z.looseObject({
     asOfDate: z.string(),
     options: z
@@ -3935,12 +5915,22 @@ export const getArAging = defineServiceFn({
   }
 });
 
-/**
- * Get ap aging
- *
- * @mcp read
- */
 export const getApAging = defineServiceFn({
+  publish: "read",
+  title: "Get ap aging",
+  output: z.array(
+    z.object({
+      bucket1: z.number(),
+      bucket2: z.number(),
+      bucket3: z.number(),
+      bucket4: z.number(),
+      current: z.number(),
+      paymentTerm: z.string(),
+      supplierId: z.string(),
+      total: z.number(),
+      unapplied: z.number()
+    })
+  ),
   input: z.looseObject({
     asOfDate: z.string(),
     options: z
@@ -4530,30 +6520,36 @@ export const cancelDocumentForceDelete = defineServiceFn({
   }
 });
 
-/**
- * Change the GL account of a posted sales invoice line.
- *
- * @remarks
- * Posts one journal, dated on the invoice's posting date in its accounting
- * period, that moves the line's posted revenue from the account it is on to
- * `accountId` (an active Revenue account that is not a group), with the
- * line's dimensions, and records the new account on the line. Only a line
- * whose revenue posted to the Sales account can change: deferred, contract,
- * rental, service job and fixed asset lines cannot. Refused while the period
- * is Locked or Closed (the refusal names it), for an invoice dated before the
- * accounting cutover, and for a voided invoice. A void of the invoice
- * reverses the change with the posting. Needs Edit on Sales Invoices and
- * Journal Entries.
- *
- * @param accountId - The Revenue account the line's revenue moves to.
- *
- * @mcp
- */
 export const changeSalesInvoiceLineAccount = defineServiceFn({
+  publish: true,
+  title: "Change the GL account of a posted sales invoice line",
+  description: `Posts one journal, dated on the invoice's posting date in its accounting
+period, that moves the line's posted revenue from the account it is on to
+\`accountId\` (an active Revenue account that is not a group), with the
+line's dimensions, and records the new account on the line. Only a line
+whose revenue posted to the Sales account can change: deferred, contract,
+rental, service job and fixed asset lines cannot. Refused while the period
+is Locked or Closed (the refusal names it), for an invoice dated before the
+accounting cutover, and for a voided invoice. A void of the invoice
+reverses the change with the posting. Needs Edit on Sales Invoices and
+Journal Entries.`,
+  output: z.object({
+    invoiceId: z.string(),
+    lineId: z.string(),
+    journalId: z.string(),
+    journalEntryId: z.string(),
+    fromAccountId: z.string(),
+    toAccountId: z.string(),
+    amount: z.number(),
+    postingDate: z.string()
+  }),
   input: z.object({
     invoiceId: z.string().min(1),
     lineId: z.string().min(1),
-    accountId: z.string().min(1)
+    accountId: z
+      .string()
+      .min(1)
+      .describe("The Revenue account the line's revenue moves to.")
   }),
   permission: {
     "invoicing.salesInvoices": "Edit",
@@ -4566,31 +6562,38 @@ export const changeSalesInvoiceLineAccount = defineServiceFn({
   }
 });
 
-/**
- * Change the GL account of a posted purchase invoice line.
- *
- * @remarks
- * Posts one journal, dated on the invoice's posting date in its accounting
- * period, that moves the line's posted cost from the account it is on to
- * `accountId` (an active Asset, Liability, Equity or Expense account that
- * is not a group), with the
- * line's dimensions, and records the new account on the line. Only a G/L
- * Account line can change, and not one charged to a project. Refused while
- * the period is Locked or Closed (the refusal names it), for an invoice dated
- * before the accounting cutover, and for a voided invoice. A void of the
- * invoice reverses the change with the posting. Needs Edit on Purchase
- * Invoices and Journal Entries.
- *
- * @param accountId - The Asset, Liability, Equity or Expense account the
- *   line's cost moves to.
- *
- * @mcp
- */
 export const changePurchaseInvoiceLineAccount = defineServiceFn({
+  publish: true,
+  title: "Change the GL account of a posted purchase invoice line",
+  description: `Posts one journal, dated on the invoice's posting date in its accounting
+period, that moves the line's posted cost from the account it is on to
+\`accountId\` (an active Asset, Liability, Equity or Expense account that
+is not a group), with the
+line's dimensions, and records the new account on the line. Only a G/L
+Account line can change, and not one charged to a project. Refused while
+the period is Locked or Closed (the refusal names it), for an invoice dated
+before the accounting cutover, and for a voided invoice. A void of the
+invoice reverses the change with the posting. Needs Edit on Purchase
+Invoices and Journal Entries.`,
+  output: z.object({
+    invoiceId: z.string(),
+    lineId: z.string(),
+    journalId: z.string(),
+    journalEntryId: z.string(),
+    fromAccountId: z.string(),
+    toAccountId: z.string(),
+    amount: z.number(),
+    postingDate: z.string()
+  }),
   input: z.object({
     invoiceId: z.string().min(1),
     lineId: z.string().min(1),
-    accountId: z.string().min(1)
+    accountId: z
+      .string()
+      .min(1)
+      .describe(
+        "The Asset, Liability, Equity or Expense account the line's cost moves to."
+      )
   }),
   permission: {
     "invoicing.purchaseInvoices": "Edit",
@@ -4603,39 +6606,40 @@ export const changePurchaseInvoiceLineAccount = defineServiceFn({
   }
 });
 
-/**
- * Adjust a purchase invoice's total for rounding.
- *
- * @remarks
- * Brings the invoice total to `targetTotal`, the amount the supplier actually
- * charged (for example a card charge a cent off the computed total), with a
- * single G/L Account line described "Rounding" on the company's default
- * Rounding Account; other lines on that account are left alone. The other
- * lines, inventory lines included, keep their prices, so receipts and
- * purchase orders are untouched. Calling again with another total replaces
- * the adjustment; a total the other lines already match removes it.
- *
- * On a posted invoice it also posts the change: one journal dated on the
- * invoice's posting date, debiting the Rounding Account and crediting the
- * invoice's Accounts Payable (the reverse for a lower total), so balances
- * and payments read the new total and a void reverses it. That needs
- * Edit on Journal Entries too, and is refused when the period is Locked
- * or Closed, for an invoice dated before the accounting cutover, and for a
- * lower total than is already paid.
- *
- * Refused for a Pending or Voided invoice, when no Rounding Account is set,
- * and when the difference is more than 100 minor units of the invoice's
- * currency (1.00 USD). Returns the rounding line's amount in the invoice's
- * currency, and on a posted invoice the journal it posted.
- *
- * @param targetTotal - The invoice total to reach, in the invoice's currency.
- *
- * @mcp
- */
 export const adjustPurchaseInvoiceRounding = defineServiceFn({
+  publish: true,
+  title: "Adjust a purchase invoice's total for rounding",
+  description: `Brings the invoice total to \`targetTotal\`, the amount the supplier actually
+charged (for example a card charge a cent off the computed total), with a
+single G/L Account line described "Rounding" on the company's default
+Rounding Account; other lines on that account are left alone. The other
+lines, inventory lines included, keep their prices, so receipts and
+purchase orders are untouched. Calling again with another total replaces
+the adjustment; a total the other lines already match removes it.
+
+On a posted invoice it also posts the change: one journal dated on the
+invoice's posting date, debiting the Rounding Account and crediting the
+invoice's Accounts Payable (the reverse for a lower total), so balances
+and payments read the new total and a void reverses it. That needs
+Edit on Journal Entries too, and is refused when the period is Locked
+or Closed, for an invoice dated before the accounting cutover, and for a
+lower total than is already paid.
+
+Refused for a Pending or Voided invoice, when no Rounding Account is set,
+and when the difference is more than 100 minor units of the invoice's
+currency (1.00 USD). Returns the rounding line's amount in the invoice's
+currency, and on a posted invoice the journal it posted.`,
+  output: z.object({
+    amount: z.number(),
+    journalId: z.string().nullable().optional(),
+    journalEntryId: z.string().nullable().optional()
+  }),
   input: z.object({
     invoiceId: z.string().min(1),
-    targetTotal: z.number().finite()
+    targetTotal: z
+      .number()
+      .finite()
+      .describe("The invoice total to reach, in the invoice's currency.")
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
@@ -4694,17 +6698,34 @@ const paymentRequestTarget = z
     message: "Give one purchaseInvoiceId or one purchaseOrderId"
   });
 
-/**
- * Get payment requests
- *
- * @remarks
- * Lists the company's payment requests with their document and supplier.
- * Without a status filter it lists Planned and Ready requests, earliest due
- * first: what is still to pay. Pages by offset.
- *
- * @mcp read
- */
 export const getPaymentRequests = defineServiceFn({
+  publish: "read",
+  title: "Get payment requests",
+  description: `Lists the company's payment requests with their document and supplier.
+Without a status filter it lists Planned and Ready requests, earliest due
+first: what is still to pay. Pages by offset.`,
+  output: z.object({
+    requests: z.array(
+      z.object({
+        amount: z.number().nullable(),
+        currencyCode: z.string(),
+        description: z.string().nullable(),
+        dueDate: z.string().nullable(),
+        id: z.string(),
+        invoiceReadableId: z.string().nullable(),
+        isAutomatic: z.boolean(),
+        purchaseInvoiceId: z.string().nullable(),
+        purchaseOrderId: z.string().nullable(),
+        purchaseOrderReadableId: z.string().nullable(),
+        requestNumber: z.number(),
+        status: z.enum(["Cancelled", "Paid", "Planned", "Ready", "Sent"]),
+        supplierId: z.string().nullable(),
+        supplierName: z.string().nullable()
+      })
+    ),
+    hasMore: z.boolean(),
+    sendsToRamp: z.boolean()
+  }),
   input: z.object({
     status: z.array(z.enum(paymentRequestStatusTypes)).optional(),
     supplierId: z.string().optional(),
@@ -4777,17 +6798,45 @@ export const getPaymentRequests = defineServiceFn({
   }
 });
 
-/**
- * Get the payment requests of one invoice or purchase order
- *
- * @remarks
- * Returns the requests in number order with the document's open balance,
- * the amount its open requests hold, the Planned total and the allowance a
- * new request may still use. The card and the form show these as they are.
- *
- * @mcp read
- */
 export const getPaymentRequestsForDocument = defineServiceFn({
+  publish: "read",
+  title: "Get the payment requests of one invoice or purchase order",
+  description: `Returns the requests in number order with the document's open balance,
+the amount its open requests hold, the Planned total and the allowance a
+new request may still use. The card and the form show these as they are.`,
+  output: z.object({
+    openBalance: z.number(),
+    requested: z.number(),
+    allowance: z.number(),
+    requests: z.array(
+      z.object({
+        amount: z.number().nullable(),
+        createdAt: z.string(),
+        currencyCode: z.string(),
+        description: z.string().nullable(),
+        documentPath: z.string().nullable(),
+        dueDate: z.string().nullable(),
+        id: z.string(),
+        isAutomatic: z.boolean(),
+        paymentId: z.string().nullable(),
+        purchaseInvoiceId: z.string().nullable(),
+        purchaseOrderId: z.string().nullable(),
+        requestNumber: z.number(),
+        status: z.enum(["Cancelled", "Paid", "Planned", "Ready", "Sent"])
+      })
+    ),
+    planned: z.number(),
+    paymentOptions: z.array(
+      z.object({
+        currencyCode: z.string(),
+        id: z.string(),
+        paymentDate: z.string(),
+        paymentId: z.string(),
+        totalAmount: z.number()
+      })
+    ),
+    sendsToRamp: z.boolean()
+  }),
   input: paymentRequestTarget,
   permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
@@ -4798,18 +6847,29 @@ export const getPaymentRequestsForDocument = defineServiceFn({
   }
 });
 
-/**
- * Create a payment request
- *
- * @remarks
- * Adds a Planned or Ready request to a purchase invoice, or a deposit request
- * to a purchase order. The amount may not exceed the document's allowance
- * (`getPaymentRequestsForDocument`). A Ready request needs an amount and a
- * due date. A repeated `idempotencyKey` returns the first request.
- *
- * @mcp
- */
 export const createPaymentRequest = defineServiceFn({
+  publish: true,
+  title: "Create a payment request",
+  description: `Adds a Planned or Ready request to a purchase invoice, or a deposit request
+to a purchase order. The amount may not exceed the document's allowance
+(\`getPaymentRequestsForDocument\`). A Ready request needs an amount and a
+due date. A repeated \`idempotencyKey\` returns the first request.`,
+  output: z.object({
+    replayed: z.boolean(),
+    amount: z.number().nullable(),
+    createdAt: z.string(),
+    currencyCode: z.string(),
+    description: z.string().nullable(),
+    documentPath: z.string().nullable(),
+    dueDate: z.string().nullable(),
+    id: z.string(),
+    isAutomatic: z.boolean(),
+    paymentId: z.string().nullable(),
+    purchaseInvoiceId: z.string().nullable(),
+    purchaseOrderId: z.string().nullable(),
+    requestNumber: z.number(),
+    status: z.enum(["Cancelled", "Paid", "Planned", "Ready", "Sent"])
+  }),
   input: paymentRequestValidator,
   permission: { "invoicing.payments": "Create" },
   async run(ctx, input) {
@@ -4833,18 +6893,30 @@ export const createPaymentRequest = defineServiceFn({
   }
 });
 
-/**
- * Update a payment request
- *
- * @remarks
- * Edits the amount, due date, description and status (Planned or Ready) of a
- * Planned or Ready request. A field left out keeps its value; null clears it.
- * Refused once Ramp holds the bill. The amount may not exceed the allowance
- * the other requests leave.
- *
- * @mcp
- */
 export const updatePaymentRequest = defineServiceFn({
+  publish: true,
+  title: "Update a payment request",
+  description: `Edits the amount, due date, description and status (Planned or Ready) of a
+Planned or Ready request. A field left out keeps its value; null clears it.
+Refused once Ramp holds the bill. The amount may not exceed the allowance
+the other requests leave.`,
+  output: z
+    .object({
+      amount: z.number().nullable(),
+      createdAt: z.string(),
+      currencyCode: z.string(),
+      description: z.string().nullable(),
+      documentPath: z.string().nullable(),
+      dueDate: z.string().nullable(),
+      id: z.string(),
+      isAutomatic: z.boolean(),
+      paymentId: z.string().nullable(),
+      purchaseInvoiceId: z.string().nullable(),
+      purchaseOrderId: z.string().nullable(),
+      requestNumber: z.number(),
+      status: z.enum(["Cancelled", "Paid", "Planned", "Ready", "Sent"])
+    })
+    .meta({ table: "paymentRequest" }),
   input: z.object({
     id: z.string().min(1),
     amount: z.number().positive().nullable().optional(),
@@ -4870,17 +6942,27 @@ export const updatePaymentRequest = defineServiceFn({
   }
 });
 
-/**
- * Mark a payment request Ready
- *
- * @remarks
- * Planned to Ready: the request is due and goes to Ramp at the next sync.
- * Requires an amount and a due date, and the amount must still fit the
- * document's allowance.
- *
- * @mcp
- */
 export const markPaymentRequestReady = defineServiceFn({
+  publish: true,
+  title: "Mark a payment request Ready",
+  description: `Planned to Ready: the request is due and goes to Ramp at the next sync.
+Requires an amount and a due date, and the amount must still fit the
+document's allowance.`,
+  output: z.object({
+    amount: z.number().nullable(),
+    createdAt: z.string(),
+    currencyCode: z.string(),
+    description: z.string().nullable(),
+    documentPath: z.string().nullable(),
+    dueDate: z.string().nullable(),
+    id: z.string(),
+    isAutomatic: z.boolean(),
+    paymentId: z.string().nullable(),
+    purchaseInvoiceId: z.string().nullable(),
+    purchaseOrderId: z.string().nullable(),
+    requestNumber: z.number(),
+    status: z.enum(["Cancelled", "Paid", "Planned", "Ready", "Sent"])
+  }),
   input: z.object({ id: z.string().min(1) }),
   permission: { "invoicing.payments": "Edit" },
   async run(ctx, { id }) {
@@ -4895,15 +6977,26 @@ export const markPaymentRequestReady = defineServiceFn({
   }
 });
 
-/**
- * Mark a payment request Planned
- *
- * @remarks
- * Ready to Planned: only while Ramp does not hold the request's bill.
- *
- * @mcp
- */
 export const markPaymentRequestPlanned = defineServiceFn({
+  publish: true,
+  title: "Mark a payment request Planned",
+  description:
+    "Ready to Planned: only while Ramp does not hold the request's bill.",
+  output: z.object({
+    amount: z.number().nullable(),
+    createdAt: z.string(),
+    currencyCode: z.string(),
+    description: z.string().nullable(),
+    documentPath: z.string().nullable(),
+    dueDate: z.string().nullable(),
+    id: z.string(),
+    isAutomatic: z.boolean(),
+    paymentId: z.string().nullable(),
+    purchaseInvoiceId: z.string().nullable(),
+    purchaseOrderId: z.string().nullable(),
+    requestNumber: z.number(),
+    status: z.enum(["Cancelled", "Paid", "Planned", "Ready", "Sent"])
+  }),
   input: z.object({ id: z.string().min(1) }),
   permission: { "invoicing.payments": "Edit" },
   async run(ctx, { id }) {
@@ -4917,18 +7010,29 @@ export const markPaymentRequestPlanned = defineServiceFn({
   }
 });
 
-/**
- * Cancel a payment request
- *
- * @remarks
- * Planned, Ready or Sent to Cancelled. When Ramp holds the request's draft bill
- * (always once Sent, and for a request changed while it was being sent)
- * `warning` says to discard it in Ramp by hand; a payment Ramp still makes on
- * it is applied all the same.
- *
- * @mcp destructive
- */
 export const cancelPaymentRequest = defineServiceFn({
+  publish: "destructive",
+  title: "Cancel a payment request",
+  description: `Planned, Ready or Sent to Cancelled. When Ramp holds the request's draft bill
+(always once Sent, and for a request changed while it was being sent)
+\`warning\` says to discard it in Ramp by hand; a payment Ramp still makes on
+it is applied all the same.`,
+  output: z.object({
+    warning: z.string().nullable(),
+    amount: z.number().nullable(),
+    createdAt: z.string(),
+    currencyCode: z.string(),
+    description: z.string().nullable(),
+    documentPath: z.string().nullable(),
+    dueDate: z.string().nullable(),
+    id: z.string(),
+    isAutomatic: z.boolean(),
+    paymentId: z.string().nullable(),
+    purchaseInvoiceId: z.string().nullable(),
+    purchaseOrderId: z.string().nullable(),
+    requestNumber: z.number(),
+    status: z.enum(["Cancelled", "Paid", "Planned", "Ready", "Sent"])
+  }),
   input: z.object({ id: z.string().min(1) }),
   permission: { "invoicing.payments": "Edit" },
   async run(ctx, { id }) {
@@ -4962,17 +7066,17 @@ export const cancelPaymentRequest = defineServiceFn({
   }
 });
 
-/**
- * Link a payment to a payment request
- *
- * @remarks
- * Records that a Posted payment the user entered by hand settled the request,
- * and sets it Paid. The payment must be to the document's supplier; a deposit
- * request takes a prepayment on its own purchase order.
- *
- * @mcp
- */
 export const linkPaymentRequestPayment = defineServiceFn({
+  publish: true,
+  title: "Link a payment to a payment request",
+  description: `Records that a Posted payment the user entered by hand settled the request,
+and sets it Paid. The payment must be to the document's supplier; a deposit
+request takes a prepayment on its own purchase order.`,
+  output: z.object({
+    id: z.string(),
+    paymentId: z.string(),
+    alreadyLinked: z.boolean()
+  }),
   input: z.object({ id: z.string().min(1), paymentId: z.string().min(1) }),
   permission: { "invoicing.payments": "Edit" },
   async run(ctx, { id, paymentId }) {

@@ -77,14 +77,12 @@ export async function getItems(
 // items.server.ts
 import * as service from "./items.service";
 
-/**
- * List items.
- *
- * @mcp
- */
 export const getItems = defineServiceFn({
-  input: z.object({ search: z.string().optional() }),
-  permission: { view: "parts" },
+  publish: true,
+  title: "List items",
+  output: z.array(rows.item),
+  input: z.object({ search: z.string().optional().describe("Matches the name") }),
+  permission: { "parts.parts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,

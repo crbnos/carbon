@@ -18,6 +18,7 @@ import {
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
+import { rows } from "@carbon/database/row-schemas";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -188,21 +189,17 @@ const customFieldsInput = z.record(
   z.string(),
   z.union([z.string(), z.number(), z.boolean()])
 );
-// ── RFQs ────────────────────────────────────────────────────────────────────
-
-/**
- * Create a request for quotation.
- *
- * @remarks
- * Creates the RFQ, numbered from the `purchasingRfq` sequence unless `rfqId`
- * is given, then invites `supplierIds`. The two writes are separate: when the
- * suppliers cannot be saved, the RFQ exists without them and the error says
- * so.
- *
- * @mcp
- */
 
 export const createPurchasingRfq = defineServiceFn({
+  publish: true,
+  title: "Create a request for quotation",
+  description: `Creates the RFQ, numbered from the \`purchasingRfq\` sequence unless \`rfqId\`
+is given, then invites \`supplierIds\`. The two writes are separate: when the
+suppliers cannot be saved, the RFQ exists without them and the error says
+so.`,
+  output: rows.purchasingRfq
+    .pick({ id: true, rfqId: true })
+    .meta({ table: "purchasingRfq" }),
   input: purchasingRfqValidator
     .omit({ id: true })
     .extend({ customFields: customFieldsInput.optional() }),
@@ -245,18 +242,16 @@ const rfqDateFields = [
   "rfqDate"
 ] as const;
 
-/**
- * Change one field of RFQs.
- *
- * @remarks
- * The RFQ properties panel's edit. `employeeId`, `expirationDate`,
- * `locationId` and `rfqDate` take one value (null clears it); `supplierIds`
- * replaces the invited suppliers of every RFQ. Refused when any of the RFQs is
- * locked (Requested or Closed).
- *
- * @mcp
- */
 export const updatePurchasingRfqs = defineServiceFn({
+  publish: true,
+  title: "Change one field of RFQs",
+  description: `The RFQ properties panel's edit. \`employeeId\`, \`expirationDate\`,
+\`locationId\` and \`rfqDate\` take one value (null clears it); \`supplierIds\`
+replaces the invited suppliers of every RFQ. Refused when any of the RFQs is
+locked (Requested or Closed).`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.discriminatedUnion("field", [
     z.object({
       ids: z.array(z.string()).min(1),
@@ -328,16 +323,14 @@ export const updatePurchasingRfqs = defineServiceFn({
   }
 });
 
-/**
- * Cancel an RFQ.
- *
- * @remarks
- * Closes the RFQ, clears its assignee, and cancels every supplier quote it
- * raised. A failure to cancel the quotes is logged; the RFQ stays Closed.
- *
- * @mcp destructive
- */
 export const cancelPurchasingRfq = defineServiceFn({
+  publish: "destructive",
+  title: "Cancel an RFQ",
+  description: `Closes the RFQ, clears its assignee, and cancels every supplier quote it
+raised. A failure to cancel the quotes is logged; the RFQ stays Closed.`,
+  output: rows.purchasingRfq
+    .pick({ rfqId: true })
+    .meta({ table: "purchasingRfq" }),
   input: z.object({ rfqId: z.string() }),
   permission: { "purchasing.rfqs": "Edit" },
 
@@ -375,19 +368,22 @@ export const cancelPurchasingRfq = defineServiceFn({
   }
 });
 
-/**
- * List the files sent with an RFQ or supplier quote for these items.
- *
- * @remarks
- * Each item's model, then the files on its Files tab, as
- * `getItemSupplierFiles` finds them. A file's `path` is what `partFiles`
- * takes on `finalizePurchasingRfqAndNotify` and `sendSupplierQuoteToSupplier`.
- * `includeSupplierPartFiles` (company settings) is whether the send dialogs
- * start with every file ticked.
- *
- * @mcp read
- */
 export const listItemSupplierFiles = defineServiceFn({
+  publish: "read",
+  title: "List the files sent with an RFQ or supplier quote for these items",
+  description: `Each item's model, then the files on its Files tab, as
+\`getItemSupplierFiles\` finds them. A file's \`path\` is what \`partFiles\`
+takes on \`finalizePurchasingRfqAndNotify\` and \`sendSupplierQuoteToSupplier\`.
+\`includeSupplierPartFiles\` (company settings) is whether the send dialogs
+start with every file ticked.`,
+  output: z.array(
+    z.object({
+      itemId: z.string(),
+      filename: z.string(),
+      path: z.string(),
+      size: z.number()
+    })
+  ),
   input: z.object({ itemIds: z.array(z.string()) }),
   permission: {
     anyOf: [
@@ -416,25 +412,24 @@ export const listItemSupplierFiles = defineServiceFn({
   }
 });
 
-/**
- * Send an RFQ to its suppliers.
- *
- * @remarks
- * Creates one supplier quote per invited supplier, with the RFQ's lines and a
- * share link, and marks the RFQ Requested, in one transaction
- * (`finalize-purchasing-rfq`, which refuses an RFQ that is not Draft). Then,
- * for each supplier with a `contactId`, emails the contact the quote's link
- * with the RFQ's documents attached; a failed email is logged and the rest
- * still go. Refused when the RFQ has no lines.
- *
- * `partFiles` are the storage paths of the line items' files to share
- * (`listItemSupplierFiles`); a path that is not one of them is ignored, and
- * none are shared when it is left out. They go in each email and are saved
- * on each quote (`sharedFilePaths`), whose share page lists only them.
- *
- * @mcp
- */
 export const finalizePurchasingRfqAndNotify = defineServiceFn({
+  publish: true,
+  title: "Send an RFQ to its suppliers",
+  description: `Creates one supplier quote per invited supplier, with the RFQ's lines and a
+share link, and marks the RFQ Requested, in one transaction
+(\`finalize-purchasing-rfq\`, which refuses an RFQ that is not Draft). Then,
+for each supplier with a \`contactId\`, emails the contact the quote's link
+with the RFQ's documents attached; a failed email is logged and the rest
+still go. Refused when the RFQ has no lines.
+
+\`partFiles\` are the storage paths of the line items' files to share
+(\`listItemSupplierFiles\`); a path that is not one of them is ignored, and
+none are shared when it is left out. They go in each email and are saved
+on each quote (\`sharedFilePaths\`), whose share page lists only them.`,
+  output: z.object({
+    quotesCreated: z.number(),
+    emailsSent: z.number()
+  }),
   input: purchasingRfqFinalizeValidator.extend({ rfqId: z.string() }),
   permission: finalizePurchasingRfqAndNotifyPermission,
 
@@ -582,20 +577,18 @@ const supplierQuoteTextFields = [
   "quotedDate"
 ] as const;
 
-/**
- * Change one field of supplier quotes.
- *
- * @remarks
- * The supplier quote properties panel's edit; `value` null clears the field.
- * A new `supplierId` on one quote takes the supplier's currency. A new
- * `currencyCode` takes today's exchange rate (refused when there is none).
- * A new `expirationDate` (`YYYY-MM-DD`) sets the quote Expired when it is
- * before today on the company's calendar, else Active. Refused when any of
- * the quotes is locked.
- *
- * @mcp
- */
 export const updateSupplierQuotes = defineServiceFn({
+  publish: true,
+  title: "Change one field of supplier quotes",
+  description: `The supplier quote properties panel's edit; \`value\` null clears the field.
+A new \`supplierId\` on one quote takes the supplier's currency. A new
+\`currencyCode\` takes today's exchange rate (refused when there is none).
+A new \`expirationDate\` (\`YYYY-MM-DD\`) sets the quote Expired when it is
+before today on the company's calendar, else Active. Refused when any of
+the quotes is locked.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: z.array(z.string()).min(1),
     field: z.enum([
@@ -684,18 +677,16 @@ export const updateSupplierQuotes = defineServiceFn({
     return { ids };
   }
 });
-/**
- * Finalize a supplier quote.
- *
- * @remarks
- * Refused when the company requires a reachable supplier contact and the
- * supplier has none. Makes sure the quote has a share link, then
- * (`finalize-supplier-quote`, one transaction) checks every line is priced,
- * marks the quote Active and writes the supplier's price list.
- *
- * @mcp
- */
 export const finalizeSupplierQuoteWithLink = defineServiceFn({
+  publish: true,
+  title: "Finalize a supplier quote",
+  description: `Refused when the company requires a reachable supplier contact and the
+supplier has none. Makes sure the quote has a share link, then
+(\`finalize-supplier-quote\`, one transaction) checks every line is priced,
+marks the quote Active and writes the supplier's price list.`,
+  output: rows.supplierQuote
+    .pick({ supplierQuoteId: true })
+    .meta({ table: "supplierQuote" }),
   input: z.object({ supplierQuoteId: z.string() }),
   permission: { "purchasing.supplierQuotes": "Create" },
 
@@ -745,25 +736,23 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
   }
 });
 
-/**
- * Send a supplier quote to the supplier.
- *
- * @remarks
- * Makes sure the quote has a share link and stamps it sent; the status stays
- * as it is. With `notification` Email, emails `supplierContact` (required
- * then) the link, copying `cc`, with the interaction's and the lines'
- * documents and the picked part files attached (`supplierFileEmailParts`).
- * Share sends nothing: the link is shared by hand.
- *
- * `partFiles` are the storage paths of the line items' files to share
- * (`listItemSupplierFiles`); a path that is not one of them is ignored. When
- * sent, they replace the quote's `sharedFilePaths` (what its share page
- * lists); left out, the email carries no part files and the quote keeps
- * the ones it had.
- *
- * @mcp
- */
 export const sendSupplierQuoteToSupplier = defineServiceFn({
+  publish: true,
+  title: "Send a supplier quote to the supplier",
+  description: `Makes sure the quote has a share link and stamps it sent; the status stays
+as it is. With \`notification\` Email, emails \`supplierContact\` (required
+then) the link, copying \`cc\`, with the interaction's and the lines'
+documents and the picked part files attached (\`supplierFileEmailParts\`).
+Share sends nothing: the link is shared by hand.
+
+\`partFiles\` are the storage paths of the line items' files to share
+(\`listItemSupplierFiles\`); a path that is not one of them is ignored. When
+sent, they replace the quote's \`sharedFilePaths\` (what its share page
+lists); left out, the email carries no part files and the quote keeps
+the ones it had.`,
+  output: rows.supplierQuote
+    .pick({ supplierQuoteId: true })
+    .meta({ table: "supplierQuote" }),
   input: supplierQuoteFinalizeValidator.safeExtend({
     supplierQuoteId: z.string()
   }),
@@ -1242,19 +1231,15 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
   }
 });
 
-// ── Suppliers ───────────────────────────────────────────────────────────────
-
-/**
- * Submit a supplier for approval.
- *
- * @remarks
- * Opens an approval request under the company's supplier approval rule, sets
- * the supplier Pending, and notifies the rule's approvers. Refused when
- * suppliers need no approval, or a request is already pending.
- *
- * @mcp
- */
 export const requestSupplierApproval = defineServiceFn({
+  publish: true,
+  title: "Submit a supplier for approval",
+  description: `Opens an approval request under the company's supplier approval rule, sets
+the supplier Pending, and notifies the rule's approvers. Refused when
+suppliers need no approval, or a request is already pending.`,
+  output: z.object({
+    supplierId: z.string()
+  }),
   input: z.object({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "Edit" },
 
@@ -1319,16 +1304,14 @@ export const requestSupplierApproval = defineServiceFn({
   }
 });
 
-/**
- * Deactivate a supplier.
- *
- * @remarks
- * Sets the supplier Inactive. Only someone who may approve suppliers may do
- * it.
- *
- * @mcp destructive
- */
 export const deactivateSupplier = defineServiceFn({
+  publish: "destructive",
+  title: "Deactivate a supplier",
+  description: `Sets the supplier Inactive. Only someone who may approve suppliers may do
+it.`,
+  output: z.object({
+    supplierId: z.string()
+  }),
   input: z.object({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "Edit" },
 
@@ -1372,17 +1355,16 @@ export const deactivateSupplier = defineServiceFn({
   }
 });
 
-/**
- * Approve or reject a supplier's pending approval request.
- *
- * @remarks
- * Only an approver under the supplier rule may decide. Approving sets the
- * supplier Active; rejecting sets it Rejected. The requester is notified when
- * someone else decided.
- *
- * @mcp
- */
 export const decideSupplierApproval = defineServiceFn({
+  publish: true,
+  title: "Approve or reject a supplier's pending approval request",
+  description: `Only an approver under the supplier rule may decide. Approving sets the
+supplier Active; rejecting sets it Rejected. The requester is notified when
+someone else decided.`,
+  output: z.object({
+    supplierId: z.string(),
+    decision: z.enum(["Approved", "Rejected"])
+  }),
   input: approvalDecisionValidator.extend({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "Edit" },
 
@@ -1448,18 +1430,16 @@ const returnOrderTextFields = [
   "orderDate"
 ] as const;
 
-/**
- * Change one field of purchase return orders.
- *
- * @remarks
- * The return order properties panel's edit; `value` null clears the field. A
- * new `supplierId` on one return takes the supplier's currency and today's
- * rate. A new `currencyCode` takes today's rate (refused when there is
- * none). Refused when any of the returns is Completed or Cancelled.
- *
- * @mcp
- */
 export const updateReturnOrders = defineServiceFn({
+  publish: true,
+  title: "Change one field of purchase return orders",
+  description: `The return order properties panel's edit; \`value\` null clears the field. A
+new \`supplierId\` on one return takes the supplier's currency and today's
+rate. A new \`currencyCode\` takes today's rate (refused when there is
+none). Refused when any of the returns is Completed or Cancelled.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: z.array(z.string()).min(1),
     field: z.enum(["supplierId", "currencyCode", ...returnOrderTextFields]),
@@ -1525,17 +1505,15 @@ export const updateReturnOrders = defineServiceFn({
   }
 });
 
-/**
- * Cancel a purchase return order.
- *
- * @remarks
- * Refused when the return is Completed or Cancelled, or has a shipment or
- * shipped quantity. Locks the return first, so a shipment posting at the
- * same time either wins or sees it Cancelled.
- *
- * @mcp destructive
- */
 export const cancelReturnOrder = defineServiceFn({
+  publish: "destructive",
+  title: "Cancel a purchase return order",
+  description: `Refused when the return is Completed or Cancelled, or has a shipment or
+shipped quantity. Locks the return first, so a shipment posting at the
+same time either wins or sees it Cancelled.`,
+  output: z.object({
+    purchaseReturnOrderId: z.string()
+  }),
   input: z.object({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "Edit" },
 
@@ -1553,16 +1531,14 @@ export const cancelReturnOrder = defineServiceFn({
   }
 });
 
-/**
- * Reopen a purchase return order.
- *
- * @remarks
- * Sets a To Ship or Cancelled return back to Draft, so its lines can be
- * edited and it can be confirmed again. Refused when anything has shipped.
- *
- * @mcp
- */
 export const reopenReturnOrder = defineServiceFn({
+  publish: true,
+  title: "Reopen a purchase return order",
+  description: `Sets a To Ship or Cancelled return back to Draft, so its lines can be
+edited and it can be confirmed again. Refused when anything has shipped.`,
+  output: z.object({
+    purchaseReturnOrderId: z.string()
+  }),
   input: z.object({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "Edit" },
 
@@ -1587,20 +1563,18 @@ const returnOrderLineInput = purchaseReturnOrderLineValidator
     customFields: customFieldsInput.optional()
   });
 
-/**
- * Add a line to a purchase return order.
- *
- * @remarks
- * Only while the return is Draft: quantities are checked against their
- * source lines at Confirm. A line added from a purchase order or receipt
- * line links the return to that purchase order when it has none yet (best
- * effort). The batch or serial to send back is `trackedEntityIds`; with none
- * given and a receipt line holding exactly one Available entity, that one is
- * chosen.
- *
- * @mcp
- */
 export const addReturnOrderLine = defineServiceFn({
+  publish: true,
+  title: "Add a line to a purchase return order",
+  description: `Only while the return is Draft: quantities are checked against their
+source lines at Confirm. A line added from a purchase order or receipt
+line links the return to that purchase order when it has none yet (best
+effort). The batch or serial to send back is \`trackedEntityIds\`; with none
+given and a receipt line holding exactly one Available entity, that one is
+chosen.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: returnOrderLineInput,
   permission: { "purchasing.returns": "Create" },
 
@@ -1703,19 +1677,17 @@ export const addReturnOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Change a line of a purchase return order.
- *
- * @remarks
- * Refused when the return is Completed or Cancelled, or the line is not on
- * it. Once the return is confirmed, the quantity, item, unit price,
- * restocking fee, unit of measure and source links are locked: they were
- * checked against their source lines at Confirm. `trackedEntityIds`
- * replaces the line's batches and serials.
- *
- * @mcp
- */
 export const updateReturnOrderLine = defineServiceFn({
+  publish: true,
+  title: "Change a line of a purchase return order",
+  description: `Refused when the return is Completed or Cancelled, or the line is not on
+it. Once the return is confirmed, the quantity, item, unit price,
+restocking fee, unit of measure and source links are locked: they were
+checked against their source lines at Confirm. \`trackedEntityIds\`
+replaces the line's batches and serials.`,
+  output: z.object({
+    id: z.string()
+  }),
   input: returnOrderLineInput.extend({ lineId: z.string() }),
   permission: { "purchasing.returns": "Edit" },
 
@@ -1781,21 +1753,16 @@ export const updateReturnOrderLine = defineServiceFn({
   }
 });
 
-// ── Leases (lessee) ─────────────────────────────────────────────────────────
-/**
- * Activate a Draft lease.
- *
- * @remarks
- * Classifies and measures each leased asset, posts the commencement journal
- * (or the opening balance, for a lease that commenced before the accounting
- * cutover) and writes the monthly schedule, in one transaction. Refused for a
- * lease that is not Draft, has no asset, an asset with no payment row, a
- * currency other than the base currency, or a Skipped payment no opening
- * balance holds.
- *
- * @mcp
- */
 export const activateLease = defineServiceFn({
+  publish: true,
+  title: "Activate a Draft lease",
+  description: `Classifies and measures each leased asset, posts the commencement journal
+(or the opening balance, for a lease that commenced before the accounting
+cutover) and writes the monthly schedule, in one transaction. Refused for a
+lease that is not Draft, has no asset, an asset with no payment row, a
+currency other than the base currency, or a Skipped payment no opening
+balance holds.`,
+  output: rows.lease.pick({ leaseId: true }).meta({ table: "lease" }),
   input: z.object({ leaseId: z.string() }),
   permission: { "purchasing.leases": "Edit" },
 
@@ -1809,18 +1776,14 @@ export const activateLease = defineServiceFn({
   }
 });
 
-/**
- * Cancel an Active lease.
- *
- * @remarks
- * Undoes an activation: voids its commencement or opening journal and deletes
- * the schedule. Refused for a Draft (delete it instead), and for a lease with
- * a Modify, Terminate or Purchase, an invoiced payment, or a posted or held
- * lease run month.
- *
- * @mcp destructive
- */
 export const cancelLease = defineServiceFn({
+  publish: "destructive",
+  title: "Cancel an Active lease",
+  description: `Undoes an activation: voids its commencement or opening journal and deletes
+the schedule. Refused for a Draft (delete it instead), and for a lease with
+a Modify, Terminate or Purchase, an invoiced payment, or a posted or held
+lease run month.`,
+  output: rows.lease.pick({ leaseId: true }).meta({ table: "lease" }),
   input: z.object({ leaseId: z.string() }),
   permission: { "purchasing.leases": "Edit" },
 
@@ -1834,19 +1797,15 @@ export const cancelLease = defineServiceFn({
   }
 });
 
-/**
- * Modify an Active lease from an effective date.
- *
- * @remarks
- * Updates the term, rate, frequency and escalation, cuts each active asset's
- * remaining payments again at the payment in `lines`, remeasures each
- * capitalized asset, posts the adjustment and rewrites the unposted schedule,
- * in one transaction. The effective date must start a lease month and a
- * payment period, after every posted lease run month.
- *
- * @mcp
- */
 export const modifyLease = defineServiceFn({
+  publish: true,
+  title: "Modify an Active lease from an effective date",
+  description: `Updates the term, rate, frequency and escalation, cuts each active asset's
+remaining payments again at the payment in \`lines\`, remeasures each
+capitalized asset, posts the adjustment and rewrites the unposted schedule,
+in one transaction. The effective date must start a lease month and a
+payment period, after every posted lease run month.`,
+  output: rows.lease.pick({ leaseId: true }).meta({ table: "lease" }),
   input: leaseModifyValidator.safeExtend({ leaseId: z.string() }),
   permission: { "purchasing.leases": "Edit" },
 
@@ -1860,18 +1819,17 @@ export const modifyLease = defineServiceFn({
   }
 });
 
-/**
- * Terminate one leased asset early.
- *
- * @remarks
- * Deletes its Pending payments after the date, adds a Termination Penalty
- * payment of `penaltyAmount`, posts the derecognition with its gain or loss,
- * and sets the asset Terminated; the lease ends with its last asset. The
- * date must end a payment period, on or after the commencement.
- *
- * @mcp destructive
- */
 export const terminateLeaseLine = defineServiceFn({
+  publish: "destructive",
+  title: "Terminate one leased asset early",
+  description: `Deletes its Pending payments after the date, adds a Termination Penalty
+payment of \`penaltyAmount\`, posts the derecognition with its gain or loss,
+and sets the asset Terminated; the lease ends with its last asset. The
+date must end a payment period, on or after the commencement.`,
+  output: z.object({
+    leaseId: z.string(),
+    leaseLineId: z.string()
+  }),
   input: leaseTerminateValidator.extend({
     leaseId: z.string(),
     leaseLineId: z.string()
@@ -1894,18 +1852,17 @@ export const terminateLeaseLine = defineServiceFn({
   }
 });
 
-/**
- * Exercise a leased asset's purchase option.
- *
- * @remarks
- * Posts the purchase, adds an Active fixed asset of `fixedAssetClassId` at
- * the asset's location, and sets the leased asset Purchased. Refused for a
- * Short-Term asset, and one with neither a purchase option nor ownership
- * transfer.
- *
- * @mcp
- */
 export const purchaseLeaseLine = defineServiceFn({
+  publish: true,
+  title: "Exercise a leased asset's purchase option",
+  description: `Posts the purchase, adds an Active fixed asset of \`fixedAssetClassId\` at
+the asset's location, and sets the leased asset Purchased. Refused for a
+Short-Term asset, and one with neither a purchase option nor ownership
+transfer.`,
+  output: z.object({
+    leaseId: z.string(),
+    leaseLineId: z.string()
+  }),
   input: leasePurchaseValidator.extend({
     leaseId: z.string(),
     leaseLineId: z.string()
@@ -1927,16 +1884,15 @@ export const purchaseLeaseLine = defineServiceFn({
     return refused ?? { leaseId, leaseLineId };
   }
 });
-/**
- * Override a Draft lease asset's classification.
- *
- * @remarks
- * Sets the asset Operating or Finance whatever the five tests say, with the
- * reason; activation keeps it. Only while the lease is Draft. Audit logged.
- *
- * @mcp
- */
 export const overrideLeaseLineClassification = defineServiceFn({
+  publish: true,
+  title: "Override a Draft lease asset's classification",
+  description: `Sets the asset Operating or Finance whatever the five tests say, with the
+reason; activation keeps it. Only while the lease is Draft. Audit logged.`,
+  output: z.object({
+    leaseLineId: z.string(),
+    classification: z.enum(["Finance", "Operating"])
+  }),
   input: leaseClassificationValidator.extend({
     leaseId: z.string(),
     leaseLineId: z.string()
@@ -1953,16 +1909,14 @@ export const overrideLeaseLineClassification = defineServiceFn({
   }
 });
 
-/**
- * Remove a Draft lease asset's classification override.
- *
- * @remarks
- * The five tests decide the classification again. Only while the lease is
- * Draft. Audit logged.
- *
- * @mcp
- */
 export const removeLeaseLineClassificationOverride = defineServiceFn({
+  publish: true,
+  title: "Remove a Draft lease asset's classification override",
+  description: `The five tests decide the classification again. Only while the lease is
+Draft. Audit logged.`,
+  output: z.object({
+    leaseLineId: z.string()
+  }),
   input: z.object({ leaseId: z.string(), leaseLineId: z.string() }),
   permission: { "accounting.leases": "Edit" },
 
@@ -1992,26 +1946,24 @@ const purchaseOrderDeliveryFields = [
   "deliveryDate"
 ] as const;
 
-/**
- * Change one field of purchase orders.
- *
- * @remarks
- * The purchase order properties panel's edit; `value` null clears the field
- * (an empty `supplierId` changes nothing). A new `supplierId` on one order
- * takes the supplier's currency and today's rate; a new `currencyCode` takes
- * today's rate (refused when there is none). `receiptRequestedDate`,
- * `receiptPromisedDate`, `locationId` and `deliveryDate` are the delivery's;
- * a new date also moves the lines still on the order's previous one. Refused
- * on an order in Needs Approval, Completed or Closed, except for
- * `deliveryDate`; `supplierId` and `currencyCode` are also refused on a
- * released order. `receiptPromisedDate` is refused once the order is fully
- * received (To Invoice, Completed or Closed). A new `exchangeRate` on a
- * released order that takes it above its approved amount sends it back to
- * Needs Approval.
- *
- * @mcp
- */
 export const updatePurchaseOrders = defineServiceFn({
+  publish: true,
+  title: "Change one field of purchase orders",
+  description: `The purchase order properties panel's edit; \`value\` null clears the field
+(an empty \`supplierId\` changes nothing). A new \`supplierId\` on one order
+takes the supplier's currency and today's rate; a new \`currencyCode\` takes
+today's rate (refused when there is none). \`receiptRequestedDate\`,
+\`receiptPromisedDate\`, \`locationId\` and \`deliveryDate\` are the delivery's;
+a new date also moves the lines still on the order's previous one. Refused
+on an order in Needs Approval, Completed or Closed, except for
+\`deliveryDate\`; \`supplierId\` and \`currencyCode\` are also refused on a
+released order. \`receiptPromisedDate\` is refused once the order is fully
+received (To Invoice, Completed or Closed). A new \`exchangeRate\` on a
+released order that takes it above its approved amount sends it back to
+Needs Approval.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
     ids: z.array(z.string()).min(1),
     field: z.enum([
@@ -2172,24 +2124,27 @@ export const updatePurchaseOrders = defineServiceFn({
   }
 });
 
-/**
- * Change one date of a purchase order line.
- *
- * @remarks
- * The requested date is refused once the order is released, the promised date
- * once the line or the order is received; the delivery date can always be
- * corrected.
- *
- * @param lineId - The purchase order line's id.
- * @param field - Which date: `requiredDate`, `promisedDate` or `receivedDate`.
- * @param value - The date, `YYYY-MM-DD`, or null to clear it.
- * @mcp
- */
 export const updatePurchaseOrderLineDate = defineServiceFn({
+  publish: true,
+  title: "Change one date of a purchase order line",
+  description: `The requested date is refused once the order is released, the promised date
+once the line or the order is received; the delivery date can always be
+corrected.`,
+  output: z.object({
+    lineId: z.string()
+  }),
   input: z.object({
-    lineId: z.string().min(1),
-    field: z.enum(purchaseOrderLineDateFields),
-    value: z.string().refine(isIsoDate, "Use a YYYY-MM-DD date").nullable()
+    lineId: z.string().min(1).describe("The purchase order line's id."),
+    field: z
+      .enum(purchaseOrderLineDateFields)
+      .describe(
+        "Which date: `requiredDate`, `promisedDate` or `receivedDate`."
+      ),
+    value: z
+      .string()
+      .refine(isIsoDate, "Use a YYYY-MM-DD date")
+      .nullable()
+      .describe("The date, `YYYY-MM-DD`, or null to clear it.")
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
 
@@ -2310,20 +2265,19 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
   }
 });
 
-/**
- * Delete purchase orders.
- *
- * @remarks
- * Deletes the Draft and Planned orders, and the Needs Approval orders the
- * caller requested (their pending approval requests are cancelled first),
- * and skips the rest: an approver rejects an order instead of deleting it.
- * Refused, with the first order's reason, when none could be deleted.
- *
- * @returns `purchaseOrderIds`, the orders deleted, and `skipped`, how many were not.
- *
- * @mcp destructive
- */
 export const deletePurchaseOrders = defineServiceFn({
+  publish: "destructive",
+  title: "Delete purchase orders",
+  description: `Deletes the Draft and Planned orders, and the Needs Approval orders the
+caller requested (their pending approval requests are cancelled first),
+and skips the rest: an approver rejects an order instead of deleting it.
+Refused, with the first order's reason, when none could be deleted.
+
+Returns \`purchaseOrderIds\`, the orders deleted, and \`skipped\`, how many were not.`,
+  output: z.object({
+    purchaseOrderIds: z.array(z.string()),
+    skipped: z.number()
+  }),
   input: z.object({ purchaseOrderIds: z.array(z.string()).min(1) }),
   permission: { "purchasing.purchaseOrders": "Full" },
 
@@ -3061,21 +3015,21 @@ const MRP_SUPPLY_STATUSES = new Set<string>([
   "To Receive",
   "To Receive and Invoice"
 ]);
-/**
- * Reopen a purchase order.
- *
- * @remarks
- * Moves the order back to Draft (from the order page) or Planned (from the
- * planning pages: Draft is not MRP supply). Reopening a released order needs
- * Full on Purchase Orders. Pending approval requests are cancelled; an order
- * that needs approval can be reopened only by its requester or an approver.
- * With `createRevision`, a released order is reopened as its next revision
- * (refused for an order never released). Reopening to Planned runs MRP for
- * the order unless it already was supply.
- *
- * @mcp
- */
 export const reopenPurchaseOrder = defineServiceFn({
+  publish: true,
+  title: "Reopen a purchase order",
+  description: `Moves the order back to Draft (from the order page) or Planned (from the
+planning pages: Draft is not MRP supply). Reopening a released order needs
+Full on Purchase Orders. Pending approval requests are cancelled; an order
+that needs approval can be reopened only by its requester or an approver.
+With \`createRevision\`, a released order is reopened as its next revision
+(refused for an order never released). Reopening to Planned runs MRP for
+the order unless it already was supply.`,
+  output: z.object({
+    purchaseOrderId: z.string(),
+    status: z.enum(["Draft", "Planned"]),
+    revision: z.boolean()
+  }),
   input: z.object({
     purchaseOrderId: z.string(),
     status: z.enum(PURCHASE_ORDER_REOPEN_STATUSES),
@@ -3221,17 +3175,15 @@ export const reopenPurchaseOrder = defineServiceFn({
   }
 });
 
-/**
- * Close a purchase order.
- *
- * @remarks
- * Sets the order Closed and clears its assignee; nothing more is received or
- * invoiced against it. Its pending approval requests are cancelled. Needs
- * permission to update and to delete purchase orders.
- *
- * @mcp destructive
- */
 export const closePurchaseOrderAndApprovals = defineServiceFn({
+  publish: "destructive",
+  title: "Close a purchase order",
+  description: `Sets the order Closed and clears its assignee; nothing more is received or
+invoiced against it. Its pending approval requests are cancelled. Needs
+permission to update and to delete purchase orders.`,
+  output: rows.purchaseOrder
+    .pick({ purchaseOrderId: true })
+    .meta({ table: "purchaseOrder" }),
   input: z.object({ purchaseOrderId: z.string() }),
   // The status write runs as the system: update is what RLS demanded of it.
   permission: { "purchasing.purchaseOrders": "Full" },
@@ -3281,27 +3233,27 @@ const purchaseOrderNotification = {
   locale: z.string().optional()
 };
 
-/**
- * Finalize a purchase order.
- *
- * @remarks
- * Refused when the company requires a reachable supplier contact and the
- * supplier has none, or requires approved suppliers and this one is not
- * Active. The order gets its status from its lines and today's order date.
- * When the company's approval rule covers its total (a planning order skips
- * it if the company allows), it goes to Needs Approval instead: an approval
- * request is opened and the approvers notified, and nothing else happens
- * until it is approved. Otherwise the supplier prices are updated (when the
- * company does that on finalize), the PDF is stored as a document, and with
- * `notification` Email the supplier contact gets it with the interaction's
- * files and the default attachments (refused over the attachment limit).
- * Every line charged to a project is checked against the project's budget
- * as a new commitment: a Block project refuses the finalize, a Warn project
- * finalizes and the overrun comes back as `budgetWarning`.
- *
- * @mcp
- */
 export const finalizePurchaseOrderAndNotify = defineServiceFn({
+  publish: true,
+  title: "Finalize a purchase order",
+  description: `Refused when the company requires a reachable supplier contact and the
+supplier has none, or requires approved suppliers and this one is not
+Active. The order gets its status from its lines and today's order date.
+When the company's approval rule covers its total (a planning order skips
+it if the company allows), it goes to Needs Approval instead: an approval
+request is opened and the approvers notified, and nothing else happens
+until it is approved. Otherwise the supplier prices are updated (when the
+company does that on finalize), the PDF is stored as a document, and with
+\`notification\` Email the supplier contact gets it with the interaction's
+files and the default attachments (refused over the attachment limit).
+Every line charged to a project is checked against the project's budget
+as a new commitment: a Block project refuses the finalize, a Warn project
+finalizes and the overrun comes back as \`budgetWarning\`.`,
+  output: z.object({
+    purchaseOrderId: z.string(),
+    needsApproval: z.boolean(),
+    budgetWarning: z.string().nullable()
+  }),
   input: z
     .object({ purchaseOrderId: z.string(), ...purchaseOrderNotification })
     .refine((d) => (d.notification === "Email" ? !!d.supplierContact : true), {
@@ -3619,23 +3571,23 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
   }
 });
 
-/**
- * Approve or reject a purchase order's pending approval request.
- *
- * @remarks
- * Only an approver whose tier covers the order's amount may decide. The
- * requester is notified, and so are the approvers of every lower tier. An
- * approved order is released: the supplier prices are updated (when the
- * company does that on finalize), the PDF is stored as a document, and with
- * `notification` Email the supplier contact gets it. Those follow-ups are
- * logged when they fail; the decision stands. Rejecting the request for an
- * edit of a released order puts back the version that was approved; when
- * that version can no longer be written, the order is left Rejected with the
- * edited values and `warning` says so.
- *
- * @mcp
- */
 export const decidePurchaseOrderApproval = defineServiceFn({
+  publish: true,
+  title: "Approve or reject a purchase order's pending approval request",
+  description: `Only an approver whose tier covers the order's amount may decide. The
+requester is notified, and so are the approvers of every lower tier. An
+approved order is released: the supplier prices are updated (when the
+company does that on finalize), the PDF is stored as a document, and with
+\`notification\` Email the supplier contact gets it. Those follow-ups are
+logged when they fail; the decision stands. Rejecting the request for an
+edit of a released order puts back the version that was approved; when
+that version can no longer be written, the order is left Rejected with the
+edited values and \`warning\` says so.`,
+  output: z.object({
+    purchaseOrderId: z.string(),
+    decision: z.enum(["Approved", "Rejected"]),
+    warning: z.string().nullable()
+  }),
   input: z
     .object({
       purchaseOrderId: z.string(),
@@ -3800,18 +3752,24 @@ export const decidePurchaseOrderApproval = defineServiceFn({
     return { purchaseOrderId, decision, warning };
   }
 });
-/**
- * Confirm a purchase return order.
- *
- * @remarks
- * Moves a Draft return to To Ship after checking, under row locks, that no
- * line returns more than its source received, ordered or was invoiced. Then
- * stores the return's PDF as a document; when that fails the return stays
- * confirmed and `warning` says so.
- *
- * @mcp
- */
 export const confirmReturnOrder = defineServiceFn({
+  publish: true,
+  title: "Confirm a purchase return order",
+  description: `Moves a Draft return to To Ship after checking, under row locks, that no
+line returns more than its source received, ordered or was invoiced. Then
+stores the return's PDF as a document; when that fails the return stays
+confirmed and \`warning\` says so.`,
+  output: z.union([
+    z.object({
+      purchaseReturnOrderId: z.string(),
+      warning: z.string()
+    }),
+    z.object({
+      purchaseReturnOrderId: z.string(),
+      warning: z.null()
+    }),
+    z.null()
+  ]),
   input: z.object({
     purchaseReturnOrderId: z.string(),
     /** The PDF's locale (BCP 47); en-US when absent. */
@@ -3896,45 +3854,54 @@ export const confirmReturnOrder = defineServiceFn({
   }
 });
 
-// ── Purchasing planning ─────────────────────────────────────────────────────
-/**
- * Order purchasing suggestions at a location.
- *
- * @remarks
- * The purchasing planning page's Order. Each suggested order with a supplier
- * and a period becomes a line on a Planned purchase order: one order per
- * supplier per week (`planningPurchaseOrderWeek`), reusing the supplier's open
- * Draft / Planned order at the location that covers only that week in the
- * supplier's currency, else a new one. An order for an item the purchase
- * order already has on the same date adds to that line. The quantity is
- * raised to the supplier part's minimum; the price is the supplier part's,
- * converted at today's rate (refused for a currency with no rate); the tax is
- * the supplier's. An item whose purchasing is blocked is skipped. An order
- * with a date that is not a real `YYYY-MM-DD` day is named in `errors`. An
- * order that starts (its order date, else its due date less the item's lead
- * time) before the location's today is refused and listed in `refusedOrders`
- * (item, segment and its index in the item's `orders`); the item's other
- * orders are still placed. An order joins an existing line only
- * when the line has the same conversion factor. The orders
- * raised keep their planning approval bypass, the supply forecast is
- * recorded, and the Order suggestions they answer are settled. The same
- * settle converts the Buy planned orders the new lines stand for: an order
- * with a `plannedOrderId` converts that planned order while it is still
- * Planned or Firm for the same item, location and segment; any other order
- * converts one of its week's planned orders by quantity.
- *
- * Existing lines are changed with `purchasing_updatePlanningPurchaseOrderLine` or
- * `purchasing_applyPlanningActions`, never here. Refused when nothing could be
- * ordered; otherwise the problems are listed in `errors`.
- *
- * @param items - One entry per planning row (item and netting segment), with
- * the orders to place. An order's `plannedOrderId` names the Buy planned
- * order it stands for (from the suggested orders); leave it out for an order
- * the planner added.
- *
- * @mcp
- */
 export const orderPlannedPurchases = defineServiceFn({
+  publish: true,
+  title: "Order purchasing suggestions at a location",
+  description: `The purchasing planning page's Order. Each suggested order with a supplier
+and a period becomes a line on a Planned purchase order: one order per
+supplier per week (\`planningPurchaseOrderWeek\`), reusing the supplier's open
+Draft / Planned order at the location that covers only that week in the
+supplier's currency, else a new one. An order for an item the purchase
+order already has on the same date adds to that line. The quantity is
+raised to the supplier part's minimum; the price is the supplier part's,
+converted at today's rate (refused for a currency with no rate); the tax is
+the supplier's. An item whose purchasing is blocked is skipped. An order
+with a date that is not a real \`YYYY-MM-DD\` day is named in \`errors\`. An
+order that starts (its order date, else its due date less the item's lead
+time) before the location's today is refused and listed in \`refusedOrders\`
+(item, segment and its index in the item's \`orders\`); the item's other
+orders are still placed. An order joins an existing line only
+when the line has the same conversion factor. The orders
+raised keep their planning approval bypass, the supply forecast is
+recorded, and the Order suggestions they answer are settled. The same
+settle converts the Buy planned orders the new lines stand for: an order
+with a \`plannedOrderId\` converts that planned order while it is still
+Planned or Firm for the same item, location and segment; any other order
+converts one of its week's planned orders by quantity.
+
+Existing lines are changed with \`purchasing_updatePlanningPurchaseOrderLine\` or
+\`purchasing_applyPlanningActions\`, never here. Refused when nothing could be
+ordered; otherwise the problems are listed in \`errors\`.`,
+  output: z.object({
+    message: z.string(),
+    processedItems: z.number(),
+    totalItems: z.number(),
+    purchaseOrders: z.array(
+      z.object({
+        id: z.string(),
+        readableId: z.string()
+      })
+    ),
+    refusedOrders: z.array(
+      z.object({
+        itemId: z.string(),
+        planningSegmentId: z.string(),
+        index: z.number()
+      })
+    ),
+    warnings: z.array(z.string()),
+    errors: z.array(z.string()).nullable()
+  }),
   input: z.object({
     locationId: z.string(),
     items: z
@@ -3947,6 +3914,9 @@ export const orderPlannedPurchases = defineServiceFn({
         })
       )
       .min(1, "No items were provided to create purchase orders")
+      .describe(
+        "One entry per planning row (item and netting segment), with the orders to place. An order's `plannedOrderId` names the Buy planned order it stands for (from the suggested orders); leave it out for an order the planner added."
+      )
   }),
   permission: { "purchasing.purchaseOrders": "Create" },
 
@@ -4668,18 +4638,17 @@ export const orderPlannedPurchases = defineServiceFn({
   }
 });
 
-/**
- * Change the quantity or due date of a purchase order line from planning.
- *
- * @remarks
- * The planning drawer's Open Orders cell. Only a line at `locationId`, on a
- * Draft or Planned order (not in approval, not sent), and for a due date only
- * when the supplier has promised none. The tax pair is restated with the
- * quantity.
- *
- * @mcp
- */
 export const updatePlanningPurchaseOrderLine = defineServiceFn({
+  publish: true,
+  title:
+    "Change the quantity or due date of a purchase order line from planning",
+  description: `The planning drawer's Open Orders cell. Only a line at \`locationId\`, on a
+Draft or Planned order (not in approval, not sent), and for a due date only
+when the supplier has promised none. The tax pair is restated with the
+quantity.`,
+  output: z.object({
+    message: z.string()
+  }),
   input: z.object({
     locationId: z.string(),
     line: z.discriminatedUnion("field", [
@@ -4799,34 +4768,47 @@ type PlanningLine = {
   receiptPromisedDate: string | null;
 };
 
-/**
- * Apply MRP's suggestions to their purchase order lines.
- *
- * @remarks
- * Each Open planning action is applied as it was suggested (the type, line,
- * quantity and date come from the stored action, never the caller):
- * Expedite and Defer move the line's required date, Increase and Decrease
- * its quantity, Cancel deletes the line (needs Full on Purchase Orders). `type`
- * `apply` takes any of them; the others only their own. An action on a Buy
- * planned order edits that order instead: Expedite / Defer set its due date
- * (the release date moves by the same days), Increase / Decrease its
- * quantity, and the order becomes Firm; Cancel deletes it; when any such
- * action applied, MRP runs once the batch is written. An action whose
- * order is in approval or sent, or whose date the supplier promised, is
- * listed in `requiresManualAction` to review on the order. With `apply`, an
- * Open Transfer or Borrow creates a Draft project stock transfer
- * (`applyTransferPlanningActions`, which needs Edit on Projects), returned
- * in `transfers`. The PO lines are written in one transaction, the planned
- * orders in another. Needs Edit on Purchase Orders or on Purchasing →
- * Material Planning; an action on a PO line needs the first, one on a
- * planned order the second, else it is listed in `errors`. Every read comes
- * before the first write, so once something is applied a later failure is
- * listed in `errors` and the answer still names what was applied. `success`
- * is false when an action failed or nothing could be applied.
- *
- * @mcp
- */
 export const applyPlanningActions = defineServiceFn({
+  publish: true,
+  title: "Apply MRP's suggestions to their purchase order lines",
+  description: `Each Open planning action is applied as it was suggested (the type, line,
+quantity and date come from the stored action, never the caller):
+Expedite and Defer move the line's required date, Increase and Decrease
+its quantity, Cancel deletes the line (needs Full on Purchase Orders). \`type\`
+\`apply\` takes any of them; the others only their own. An action on a Buy
+planned order edits that order instead: Expedite / Defer set its due date
+(the release date moves by the same days), Increase / Decrease its
+quantity, and the order becomes Firm; Cancel deletes it; when any such
+action applied, MRP runs once the batch is written. An action whose
+order is in approval or sent, or whose date the supplier promised, is
+listed in \`requiresManualAction\` to review on the order. With \`apply\`, an
+Open Transfer or Borrow creates a Draft project stock transfer
+(\`applyTransferPlanningActions\`, which needs Edit on Projects), returned
+in \`transfers\`. The PO lines are written in one transaction, the planned
+orders in another. Needs Edit on Purchase Orders or on Purchasing →
+Material Planning; an action on a PO line needs the first, one on a
+planned order the second, else it is listed in \`errors\`. Every read comes
+before the first write, so once something is applied a later failure is
+listed in \`errors\` and the answer still names what was applied. \`success\`
+is false when an action failed or nothing could be applied.`,
+  output: z.object({
+    success: z.boolean(),
+    message: z.string(),
+    applied: z.array(z.string()),
+    transfers: z.array(
+      z.object({
+        id: z.string(),
+        projectStockTransferId: z.string()
+      })
+    ),
+    requiresManualAction: z.array(
+      z.object({
+        id: z.string(),
+        purchaseOrderId: z.string().nullable()
+      })
+    ),
+    errors: z.array(z.string()).nullable()
+  }),
   input: z.object({
     planningActionIds,
     type: z.enum([
@@ -5125,17 +5107,16 @@ export const applyPlanningActions = defineServiceFn({
       };
     })
 });
-/**
- * Dismiss purchasing suggestions.
- *
- * @remarks
- * Hides Open Buy planning actions from the worklist until their need changes
- * materially. An action applied or changed since it was read is skipped;
- * refused when none changed.
- *
- * @mcp
- */
 export const dismissPurchasingPlanningActions = defineServiceFn({
+  publish: true,
+  title: "Dismiss purchasing suggestions",
+  description: `Hides Open Buy planning actions from the worklist until their need changes
+materially. An action applied or changed since it was read is skipped;
+refused when none changed.`,
+  output: z.object({
+    changed: z.number(),
+    message: z.string()
+  }),
   input: z.object({ planningActionIds }),
   permission: { "purchasing.materialPlanning": "Edit" },
 
@@ -5162,16 +5143,15 @@ export const dismissPurchasingPlanningActions = defineServiceFn({
   }
 });
 
-/**
- * Reopen dismissed purchasing suggestions.
- *
- * @remarks
- * Puts dismissed Buy planning actions back on the worklist. An action that
- * changed since it was read is skipped; refused when none changed.
- *
- * @mcp
- */
 export const reopenPurchasingPlanningActions = defineServiceFn({
+  publish: true,
+  title: "Reopen dismissed purchasing suggestions",
+  description: `Puts dismissed Buy planning actions back on the worklist. An action that
+changed since it was read is skipped; refused when none changed.`,
+  output: z.object({
+    changed: z.number(),
+    message: z.string()
+  }),
   input: z.object({ planningActionIds }),
   permission: { "purchasing.materialPlanning": "Edit" },
 
@@ -5198,18 +5178,17 @@ export const reopenPurchasingPlanningActions = defineServiceFn({
   }
 });
 
-/**
- * Assign purchasing suggestions to a person.
- *
- * @remarks
- * Sets the owner of Buy planning actions, which MRP then keeps; no
- * `assignee` clears it. The assignee must be an active employee of the
- * company. An action that changed since it was read is skipped; refused when
- * none changed.
- *
- * @mcp
- */
 export const assignPurchasingPlanningActions = defineServiceFn({
+  publish: true,
+  title: "Assign purchasing suggestions to a person",
+  description: `Sets the owner of Buy planning actions, which MRP then keeps; no
+\`assignee\` clears it. The assignee must be an active employee of the
+company. An action that changed since it was read is skipped; refused when
+none changed.`,
+  output: z.object({
+    changed: z.number(),
+    message: z.string()
+  }),
   input: z.object({ planningActionIds, assignee: z.string().optional() }),
   permission: { "purchasing.materialPlanning": "Edit" },
 
@@ -5247,16 +5226,22 @@ export const assignPurchasingPlanningActions = defineServiceFn({
     );
   }
 });
-/**
- * Convert supplier quote to order
- *
- * @remarks
- * Refused while supplier approval is on and the quote's supplier is not
- * Active.
- *
- * @mcp
- */
 export const convertSupplierQuoteToOrder = defineServiceFn({
+  publish: true,
+  title: "Convert supplier quote to order",
+  description: `Refused while supplier approval is on and the quote's supplier is not
+Active.`,
+  output: z.union([
+    z.object({
+      id: z.string(),
+      convertedId: z.null().optional()
+    }),
+    z.object({
+      convertedId: z.string(),
+      id: z.null().optional()
+    }),
+    z.null()
+  ]),
   input: z.looseObject({
     id: z.string(),
     selectedLines: z.record(z.string(), z.unknown())
@@ -5301,17 +5286,17 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
   }
 });
 
-/**
- * Delete purchase order line
- *
- * @remarks
- * Refused in Needs Approval, Completed and Closed, on a released order (lower
- * the line's quantity instead), and for a line with anything received or
- * invoiced.
- *
- * @mcp destructive
- */
 export const deletePurchaseOrderLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete purchase order line",
+  description: `Refused in Needs Approval, Completed and Closed, on a released order (lower
+the line's quantity instead), and for a line with anything received or
+invoiced.`,
+  output: z.array(
+    rows.purchaseOrderLine
+      .pick({ id: true })
+      .meta({ table: "purchaseOrderLine" })
+  ),
   input: z.looseObject({ purchaseOrderLineId: z.string() }),
   permission: { "purchasing.purchaseOrders": "Full" },
   async run(ctx, input) {
@@ -5345,12 +5330,12 @@ export const deletePurchaseOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Duplicate purchase order
- *
- * @mcp
- */
 export const duplicatePurchaseOrder = defineServiceFn({
+  publish: true,
+  title: "Duplicate purchase order",
+  output: rows.purchaseOrder
+    .pick({ id: true, purchaseOrderId: true })
+    .meta({ table: "purchaseOrder" }),
   input: z.looseObject({ sourcePurchaseOrderId: z.string() }),
   permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
@@ -5364,12 +5349,10 @@ export const duplicatePurchaseOrder = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier
- *
- * @mcp destructive
- */
 export const deleteSupplier = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier",
+  output: z.array(rows.supplier.pick({ id: true }).meta({ table: "supplier" })),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "Full" },
   async run(ctx, input) {
@@ -5383,12 +5366,12 @@ export const deleteSupplier = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier contact
- *
- * @mcp destructive
- */
 export const deleteSupplierContact = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier contact",
+  output: rows.supplierContact
+    .pick({ contactId: true })
+    .meta({ table: "supplierContact" }),
   input: z.looseObject({
     supplierId: z.string(),
     supplierContactId: z.string()
@@ -5406,12 +5389,12 @@ export const deleteSupplierContact = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier location
- *
- * @mcp destructive
- */
 export const deleteSupplierLocation = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier location",
+  output: z.array(
+    rows.supplierLocation.pick({ id: true }).meta({ table: "supplierLocation" })
+  ),
   input: z.looseObject({
     supplierId: z.string(),
     supplierLocationId: z.string()
@@ -5429,12 +5412,14 @@ export const deleteSupplierLocation = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier bank account
- *
- * @mcp destructive
- */
 export const deleteSupplierBankAccount = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier bank account",
+  output: z.array(
+    rows.supplierBankAccount
+      .pick({ id: true })
+      .meta({ table: "supplierBankAccount" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "accounting.bankAccounts": "Full" },
   async run(ctx, input) {
@@ -5448,12 +5433,64 @@ export const deleteSupplierBankAccount = defineServiceFn({
   }
 });
 
-/**
- * Lists a supplier's bank accounts
- *
- * @mcp read
- */
 export const getSupplierBankAccounts = defineServiceFn({
+  publish: "read",
+  title: "Lists a supplier's bank accounts",
+  output: z.array(
+    rows.supplierBankAccount
+      .pick({
+        accountHolderName: true,
+        accountNumber: true,
+        active: true,
+        bankAddress: true,
+        bankCode: true,
+        bankName: true,
+        companyId: true,
+        countryCode: true,
+        createdAt: true,
+        createdBy: true,
+        currencyCode: true,
+        id: true,
+        isPrimary: true,
+        name: true,
+        notes: true,
+        supplierId: true,
+        swiftBic: true,
+        tags: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "supplierBankAccount" })
+  ),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "accounting.bankAccounts": "View" },
   async run(ctx, input) {
@@ -5467,15 +5504,13 @@ export const getSupplierBankAccounts = defineServiceFn({
   }
 });
 
-/**
- * Create a supplier bank account
- *
- * @remarks
- * Upsert supplier bank account
- *
- * @mcp
- */
 export const createSupplierBankAccount = defineServiceFn({
+  publish: true,
+  title: "Create a supplier bank account",
+  description: "Upsert supplier bank account",
+  output: rows.supplierBankAccount
+    .pick({ id: true })
+    .meta({ table: "supplierBankAccount" }),
   input: z.looseObject({
     supplierId: z.string().min(1),
     name: z.string().min(1),
@@ -5503,15 +5538,13 @@ export const createSupplierBankAccount = defineServiceFn({
   }
 });
 
-/**
- * Update a supplier bank account
- *
- * @remarks
- * Upsert supplier bank account
- *
- * @mcp
- */
 export const updateSupplierBankAccount = defineServiceFn({
+  publish: true,
+  title: "Update a supplier bank account",
+  description: "Upsert supplier bank account",
+  output: rows.supplierBankAccount
+    .pick({ id: true })
+    .meta({ table: "supplierBankAccount" }),
   input: z
     .looseObject({
       supplierId: z.string().min(1),
@@ -5541,12 +5574,12 @@ export const updateSupplierBankAccount = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier process
- *
- * @mcp destructive
- */
 export const deleteSupplierProcess = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier process",
+  output: z.array(
+    rows.supplierProcess.pick({ id: true }).meta({ table: "supplierProcess" })
+  ),
   input: z.looseObject({ supplierProcessId: z.string() }),
   permission: { "resources.processes": "Full" },
   async run(ctx, input) {
@@ -5560,12 +5593,12 @@ export const deleteSupplierProcess = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier quote
- *
- * @mcp destructive
- */
 export const deleteSupplierQuote = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier quote",
+  output: z.array(
+    rows.supplierQuote.pick({ id: true }).meta({ table: "supplierQuote" })
+  ),
   input: z.looseObject({ supplierQuoteId: z.string() }),
   permission: { "purchasing.supplierQuotes": "Full" },
   async run(ctx, input) {
@@ -5579,12 +5612,14 @@ export const deleteSupplierQuote = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier quote line
- *
- * @mcp destructive
- */
 export const deleteSupplierQuoteLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier quote line",
+  output: z.array(
+    rows.supplierQuoteLine
+      .pick({ id: true })
+      .meta({ table: "supplierQuoteLine" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "purchasing.supplierQuotes": "Full" },
   async run(ctx, input) {
@@ -5598,12 +5633,12 @@ export const deleteSupplierQuoteLine = defineServiceFn({
   }
 });
 
-/**
- * Delete supplier type
- *
- * @mcp destructive
- */
 export const deleteSupplierType = defineServiceFn({
+  publish: "destructive",
+  title: "Delete supplier type",
+  output: z.array(
+    rows.supplierType.pick({ id: true }).meta({ table: "supplierType" })
+  ),
   input: z.looseObject({ supplierTypeId: z.string() }),
   permission: { "purchasing.types": "Full" },
   async run(ctx, input) {
@@ -5617,12 +5652,279 @@ export const deleteSupplierType = defineServiceFn({
   }
 });
 
-/**
- * Get purchase order
- *
- * @mcp read
- */
 export const getPurchaseOrder = defineServiceFn({
+  publish: "read",
+  title: "Get purchase order",
+  output: z
+    .object({
+      accountManagerEmail: z.string().nullable(),
+      accountManagerFullName: z.string().nullable(),
+      accountManagerPhone: z.string().nullable(),
+      assignee: z.string().nullable(),
+      assigneeEmail: z.string().nullable(),
+      assigneeFullName: z.string().nullable(),
+      assigneePhone: z.string().nullable(),
+      closedAt: z.string().nullable(),
+      closedBy: z.string().nullable(),
+      companyId: z.string().nullable(),
+      createdAt: z.string().nullable(),
+      createdBy: z.string().nullable(),
+      createdByEmail: z.string().nullable(),
+      createdByFullName: z.string().nullable(),
+      createdByPhone: z.string().nullable(),
+      currencyCode: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      deliveryDate: z.string().nullable(),
+      dropShipment: z.boolean().nullable(),
+      exchangeRate: z.number().nullable(),
+      exchangeRateUpdatedAt: z.string().nullable(),
+      expectedReceiptDate: z.string().nullable(),
+      externalNotes: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      id: z.string().nullable(),
+      incoterm: z
+        .enum([
+          "CFR",
+          "CIF",
+          "CIP",
+          "CPT",
+          "DAP",
+          "DDP",
+          "DPU",
+          "EXW",
+          "FAS",
+          "FCA",
+          "FOB"
+        ])
+        .nullable(),
+      incotermLocation: z.string().nullable(),
+      internalNotes: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      itemType: z
+        .enum(["Consumable", "Fixture", "Material", "Part", "Service", "Tool"])
+        .nullable(),
+      jobId: z.string().nullable(),
+      jobReadableId: z.string().nullable(),
+      locationId: z.string().nullable(),
+      orderDate: z.string().nullable(),
+      orderTotal: z.number().nullable(),
+      paymentTermId: z.string().nullable(),
+      purchaseOrderId: z.string().nullable(),
+      purchaseOrderType: z
+        .enum(["Outside Processing", "Purchase", "Return"])
+        .nullable(),
+      receiptPromisedDate: z.string().nullable(),
+      receiptRequestedDate: z.string().nullable(),
+      receivableQuantity: z.number().nullable(),
+      receivedQuantity: z.number().nullable(),
+      revisionId: z.number().nullable(),
+      shippedDate: z.string().nullable(),
+      shippingMethodId: z.string().nullable(),
+      shippingTermId: z.string().nullable(),
+      status: z
+        .enum([
+          "Closed",
+          "Completed",
+          "Draft",
+          "Needs Approval",
+          "Planned",
+          "Rejected",
+          "To Invoice",
+          "To Receive",
+          "To Receive and Invoice",
+          "To Review"
+        ])
+        .nullable(),
+      supplierContactId: z.string().nullable(),
+      supplierId: z.string().nullable(),
+      supplierInteractionId: z.string().nullable(),
+      supplierLocationId: z.string().nullable(),
+      supplierReference: z.string().nullable(),
+      supplierShippingCost: z.number().nullable(),
+      tags: z.array(z.string()).nullable(),
+      thumbnailPath: z.string().nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable()
+    })
+    .meta({ table: "purchaseOrder" }),
   input: z.looseObject({ purchaseOrderId: z.string() }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
@@ -5636,21 +5938,26 @@ export const getPurchaseOrder = defineServiceFn({
   }
 });
 
-/**
- * Get who approved a purchase order and when.
- *
- * @remarks
- * Reads the order's latest approval request that was not cancelled. When it
- * is Approved, answers the approver (`approvedBy` is the name, `approvedById`
- * the user id) and `approvedDate`, the business day of the decision in the
- * company's timezone. All three are null when the order was never approved,
- * is waiting on a decision, or its latest request was rejected.
- *
- * @param purchaseOrderId - The purchase order's id (`po_…`), not its number.
- * @mcp read
- */
 export const getPurchaseOrderApproval = defineServiceFn({
-  input: z.object({ purchaseOrderId: z.string().min(1) }),
+  publish: "read",
+  title: "Get who approved a purchase order and when",
+  description: `Reads the order's latest approval request that was not cancelled. When it
+is Approved, answers the approver (\`approvedBy\` is the name, \`approvedById\`
+the user id) and \`approvedDate\`, the business day of the decision in the
+company's timezone. All three are null when the order was never approved,
+is waiting on a decision, or its latest request was rejected.`,
+  output: z.object({
+    purchaseOrderId: z.string(),
+    approvedBy: z.string().nullable(),
+    approvedById: z.string().nullable(),
+    approvedDate: z.string().nullable()
+  }),
+  input: z.object({
+    purchaseOrderId: z
+      .string()
+      .min(1)
+      .describe("The purchase order's id (`po_…`), not its number.")
+  }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, { purchaseOrderId }) {
     // approvalRequest has no RLS policies: prove the caller can see the order.
@@ -5691,12 +5998,95 @@ export const getPurchaseOrderApproval = defineServiceFn({
   }
 });
 
-/**
- * Get purchase orders
- *
- * @mcp read
- */
 export const getPurchaseOrders = defineServiceFn({
+  publish: "read",
+  title: "Get purchase orders",
+  output: z.array(
+    z
+      .object({
+        assignee: z.string().nullable(),
+        assigneeFullName: z.string().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        createdByFullName: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        deliveryDate: z.string().nullable(),
+        dropShipment: z.boolean().nullable(),
+        expectedReceiptDate: z.string().nullable(),
+        id: z.string().nullable(),
+        itemType: z
+          .enum([
+            "Consumable",
+            "Fixture",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        orderDate: z.string().nullable(),
+        orderTotal: z.number().nullable(),
+        paymentTermId: z.string().nullable(),
+        purchaseOrderId: z.string().nullable(),
+        receiptPromisedDate: z.string().nullable(),
+        receiptRequestedDate: z.string().nullable(),
+        receivableQuantity: z.number().nullable(),
+        receivedQuantity: z.number().nullable(),
+        revisionId: z.number().nullable(),
+        shippedDate: z.string().nullable(),
+        shippingMethodId: z.string().nullable(),
+        status: z
+          .enum([
+            "Closed",
+            "Completed",
+            "Draft",
+            "Needs Approval",
+            "Planned",
+            "Rejected",
+            "To Invoice",
+            "To Receive",
+            "To Receive and Invoice",
+            "To Review"
+          ])
+          .nullable(),
+        supplierId: z.string().nullable(),
+        supplierReference: z.string().nullable(),
+        thumbnailPath: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+      .meta({ table: "purchaseOrder" })
+  ),
   input: z.looseObject({
     limit: z
       .number()
@@ -5721,12 +6111,109 @@ export const getPurchaseOrders = defineServiceFn({
   }
 });
 
-/**
- * Get purchase order delivery
- *
- * @mcp read
- */
 export const getPurchaseOrderDelivery = defineServiceFn({
+  publish: "read",
+  title: "Get purchase order delivery",
+  output: z
+    .object({
+      companyId: z.string(),
+      customerId: z.string().nullable(),
+      customerLocationId: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      deliveryDate: z.string().nullable(),
+      dropShipment: z.boolean(),
+      expectedReceiptDate: z.string().nullable(),
+      id: z.string(),
+      incoterm: z
+        .enum([
+          "CFR",
+          "CIF",
+          "CIP",
+          "CPT",
+          "DAP",
+          "DDP",
+          "DPU",
+          "EXW",
+          "FAS",
+          "FCA",
+          "FOB"
+        ])
+        .nullable(),
+      incotermLocation: z.string().nullable(),
+      locationId: z.string().nullable(),
+      notes: z.string().nullable(),
+      receiptPromisedDate: z.string().nullable(),
+      receiptRequestedDate: z.string().nullable(),
+      shippedDate: z.string().nullable(),
+      shippingMethodId: z.string().nullable(),
+      shippingTermId: z.string().nullable(),
+      supplierShippingCost: z.number(),
+      tags: z.array(z.string()).nullable(),
+      trackingNumber: z.string().nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable()
+    })
+    .meta({ table: "purchaseOrderDelivery" }),
   input: z.looseObject({ purchaseOrderId: z.string() }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
@@ -5755,12 +6242,80 @@ export const getPurchaseOrderForceDeleteReceipts = defineServiceFn({
   }
 });
 
-/**
- * Get purchase order payment
- *
- * @mcp read
- */
 export const getPurchaseOrderPayment = defineServiceFn({
+  publish: "read",
+  title: "Get purchase order payment",
+  output: rows.purchaseOrderPayment
+    .pick({
+      companyId: true,
+      id: true,
+      invoiceSupplierContactId: true,
+      invoiceSupplierId: true,
+      invoiceSupplierLocationId: true,
+      paymentComplete: true,
+      paymentTermId: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "purchaseOrderPayment" }),
   input: z.looseObject({ purchaseOrderId: z.string() }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
@@ -5774,12 +6329,186 @@ export const getPurchaseOrderPayment = defineServiceFn({
   }
 });
 
-/**
- * Get purchase order lines
- *
- * @mcp read
- */
 export const getPurchaseOrderLines = defineServiceFn({
+  publish: "read",
+  title: "Get purchase order lines",
+  output: z.array(
+    z
+      .object({
+        accountId: z.string().nullable(),
+        accountName: z.string().nullable(),
+        assetId: z.string().nullable(),
+        assetName: z.string().nullable(),
+        assetReadableId: z.string().nullable(),
+        autodeskUrn: z.string().nullable(),
+        companyId: z.string().nullable(),
+        conversionFactor: z.number().nullable(),
+        costCenterId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        description: z.string().nullable(),
+        exchangeRate: z.number().nullable(),
+        extendedPrice: z.number().nullable(),
+        externalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        id: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        inventoryUnitOfMeasureCode: z.string().nullable(),
+        invoicedComplete: z.boolean().nullable(),
+        itemDescription: z.string().nullable(),
+        itemId: z.string().nullable(),
+        itemName: z.string().nullable(),
+        itemReadableId: z.string().nullable(),
+        jobId: z.string().nullable(),
+        jobOperationDescription: z.string().nullable(),
+        jobOperationId: z.string().nullable(),
+        locationId: z.string().nullable(),
+        modelId: z.string().nullable(),
+        modelName: z.string().nullable(),
+        modelPath: z.string().nullable(),
+        modelSize: z.number().nullable(),
+        modelUploadId: z.string().nullable(),
+        ownerId: z.string().nullable(),
+        partNumberDisplay: z
+          .enum(["Ours First", "Ours Only", "Theirs First", "Theirs Only"])
+          .nullable(),
+        planningGroupId: z.string().nullable(),
+        projectElementId: z.string().nullable(),
+        projectId: z.string().nullable(),
+        promisedDate: z.string().nullable(),
+        purchaseOrderId: z.string().nullable(),
+        purchaseOrderLineType: z
+          .enum([
+            "Comment",
+            "Consumable",
+            "Fixed Asset",
+            "Fixture",
+            "G/L Account",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        purchaseQuantity: z.number().nullable(),
+        purchaseUnitOfMeasureCode: z.string().nullable(),
+        quantityInvoiced: z.number().nullable(),
+        quantityReceived: z.number().nullable(),
+        quantityShipped: z.number().nullable(),
+        quantityToInvoice: z.number().nullable(),
+        quantityToReceive: z.number().nullable(),
+        receivedComplete: z.boolean().nullable(),
+        receivedDate: z.string().nullable(),
+        requiredDate: z.string().nullable(),
+        setupPrice: z.number().nullable(),
+        shippingCost: z.number().nullable(),
+        sortOrder: z.number().nullable(),
+        storageUnitId: z.string().nullable(),
+        supplierExtendedPrice: z.number().nullable(),
+        supplierPartId: z.string().nullable(),
+        supplierPartIdFromSupplier: z.string().nullable(),
+        supplierShippingCost: z.number().nullable(),
+        supplierTaxAmount: z.number().nullable(),
+        supplierUnitPrice: z.number().nullable(),
+        tags: z.array(z.string()).nullable(),
+        taxAmount: z.number().nullable(),
+        taxCodeId: z.string().nullable(),
+        taxPercent: z.number().nullable(),
+        thumbnailPath: z.string().nullable(),
+        unitCost: z.number().nullable(),
+        unitPrice: z.number().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+      .meta({ table: "purchaseOrderLine" })
+  ),
   input: z.looseObject({ purchaseOrderId: z.string() }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
@@ -5793,12 +6522,277 @@ export const getPurchaseOrderLines = defineServiceFn({
   }
 });
 
-/**
- * Get purchase order line
- *
- * @mcp read
- */
 export const getPurchaseOrderLine = defineServiceFn({
+  publish: "read",
+  title: "Get purchase order line",
+  output: z
+    .object({
+      accountId: z.string().nullable(),
+      accountName: z.string().nullable(),
+      assetId: z.string().nullable(),
+      assetName: z.string().nullable(),
+      assetReadableId: z.string().nullable(),
+      autodeskUrn: z.string().nullable(),
+      companyId: z.string().nullable(),
+      conversionFactor: z.number().nullable(),
+      costCenterId: z.string().nullable(),
+      createdAt: z.string().nullable(),
+      createdBy: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      description: z.string().nullable(),
+      exchangeRate: z.number().nullable(),
+      extendedPrice: z.number().nullable(),
+      externalNotes: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      id: z.string().nullable(),
+      internalNotes: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      inventoryUnitOfMeasureCode: z.string().nullable(),
+      invoicedComplete: z.boolean().nullable(),
+      itemDescription: z.string().nullable(),
+      itemId: z.string().nullable(),
+      itemName: z.string().nullable(),
+      itemReadableId: z.string().nullable(),
+      jobId: z.string().nullable(),
+      jobOperationDescription: z.string().nullable(),
+      jobOperationId: z.string().nullable(),
+      locationId: z.string().nullable(),
+      modelId: z.string().nullable(),
+      modelName: z.string().nullable(),
+      modelPath: z.string().nullable(),
+      modelSize: z.number().nullable(),
+      modelUploadId: z.string().nullable(),
+      ownerId: z.string().nullable(),
+      partNumberDisplay: z
+        .enum(["Ours First", "Ours Only", "Theirs First", "Theirs Only"])
+        .nullable(),
+      planningGroupId: z.string().nullable(),
+      projectElementId: z.string().nullable(),
+      projectId: z.string().nullable(),
+      promisedDate: z.string().nullable(),
+      purchaseOrderId: z.string().nullable(),
+      purchaseOrderLineType: z
+        .enum([
+          "Comment",
+          "Consumable",
+          "Fixed Asset",
+          "Fixture",
+          "G/L Account",
+          "Material",
+          "Part",
+          "Service",
+          "Tool"
+        ])
+        .nullable(),
+      purchaseQuantity: z.number().nullable(),
+      purchaseUnitOfMeasureCode: z.string().nullable(),
+      quantityInvoiced: z.number().nullable(),
+      quantityReceived: z.number().nullable(),
+      quantityShipped: z.number().nullable(),
+      quantityToInvoice: z.number().nullable(),
+      quantityToReceive: z.number().nullable(),
+      receivedComplete: z.boolean().nullable(),
+      receivedDate: z.string().nullable(),
+      requiredDate: z.string().nullable(),
+      setupPrice: z.number().nullable(),
+      shippingCost: z.number().nullable(),
+      sortOrder: z.number().nullable(),
+      storageUnitId: z.string().nullable(),
+      supplierExtendedPrice: z.number().nullable(),
+      supplierPartId: z.string().nullable(),
+      supplierPartIdFromSupplier: z.string().nullable(),
+      supplierShippingCost: z.number().nullable(),
+      supplierTaxAmount: z.number().nullable(),
+      supplierUnitPrice: z.number().nullable(),
+      tags: z.array(z.string()).nullable(),
+      taxAmount: z.number().nullable(),
+      taxCodeId: z.string().nullable(),
+      taxPercent: z.number().nullable(),
+      thumbnailPath: z.string().nullable(),
+      unitCost: z.number().nullable(),
+      unitPrice: z.number().nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable()
+    })
+    .meta({ table: "purchaseOrderLine" }),
   input: z.looseObject({ purchaseOrderLineId: z.string() }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
@@ -5812,15 +6806,340 @@ export const getPurchaseOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Get purchasing documents assigned to me
- *
- * @remarks
- * Only the document types the caller can view: purchase orders, supplier quotes and purchase invoices.
- *
- * @mcp read
- */
 export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
+  publish: "read",
+  title: "Get purchasing documents assigned to me",
+  description:
+    "Only the document types the caller can view: purchase orders, supplier quotes and purchase invoices.",
+  output: z.array(
+    z.union([
+      z.object({
+        type: z.string(),
+        assignee: z.string().nullable(),
+        closedAt: z.string().nullable(),
+        closedBy: z.string().nullable(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        createdFromPlanning: z.boolean(),
+        currencyCode: z.string().nullable(),
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        exchangeRate: z.number().nullable(),
+        exchangeRateUpdatedAt: z.string().nullable(),
+        externalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        id: z.string(),
+        internalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        jobId: z.string().nullable(),
+        jobReadableId: z.string().nullable(),
+        orderDate: z.string().nullable(),
+        purchaseOrderId: z.string(),
+        purchaseOrderType: z.enum(["Outside Processing", "Purchase", "Return"]),
+        revisionId: z.number(),
+        status: z.enum([
+          "Closed",
+          "Completed",
+          "Draft",
+          "Needs Approval",
+          "Planned",
+          "Rejected",
+          "To Invoice",
+          "To Receive",
+          "To Receive and Invoice",
+          "To Review"
+        ]),
+        supplierContactId: z.string().nullable(),
+        supplierId: z.string(),
+        supplierInteractionId: z.string(),
+        supplierLocationId: z.string().nullable(),
+        supplierReference: z.string().nullable(),
+        tags: z.array(z.string()).nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      }),
+      z.object({
+        type: z.string(),
+        assignee: z.string().nullable(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        currencyCode: z.string().nullable(),
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        exchangeRate: z.number().nullable(),
+        exchangeRateUpdatedAt: z.string().nullable(),
+        expirationDate: z.string().nullable(),
+        externalLinkId: z.string().nullable(),
+        externalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        id: z.string(),
+        internalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        quotedDate: z.string(),
+        revisionId: z.number(),
+        sharedFilePaths: z.array(z.string()),
+        status: z.enum(["Active", "Cancelled", "Declined", "Draft", "Expired"]),
+        supplierContactId: z.string().nullable(),
+        supplierId: z.string(),
+        supplierInteractionId: z.string(),
+        supplierLocationId: z.string().nullable(),
+        supplierQuoteId: z.string(),
+        supplierQuoteType: z.enum(["Outside Processing", "Purchase", "Return"]),
+        supplierReference: z.string().nullable(),
+        tags: z.array(z.string()).nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      }),
+      z.object({
+        type: z.string(),
+        assignee: z.string().nullable(),
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        currencyCode: z.string(),
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        dateDue: z.string().nullable(),
+        dateIssued: z.string().nullable(),
+        datePaid: z.string().nullable(),
+        exchangeRate: z.number(),
+        exchangeRateUpdatedAt: z.string().nullable(),
+        id: z.string(),
+        internalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        invoiceId: z.string(),
+        invoiceSupplierContactId: z.string().nullable(),
+        invoiceSupplierId: z.string().nullable(),
+        invoiceSupplierLocationId: z.string().nullable(),
+        locationId: z.string().nullable(),
+        paymentTermId: z.string().nullable(),
+        postingDate: z.string().nullable(),
+        status: z.enum([
+          "Debit Note Issued",
+          "Draft",
+          "Open",
+          "Overdue",
+          "Paid",
+          "Partially Paid",
+          "Pending",
+          "Return",
+          "Voided"
+        ]),
+        subtotal: z.number(),
+        supplierId: z.string().nullable(),
+        supplierInteractionId: z.string(),
+        supplierReference: z.string().nullable(),
+        tags: z.array(z.string()).nullable(),
+        totalAmount: z.number(),
+        totalDiscount: z.number(),
+        totalTax: z.number(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    ])
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: {
     anyOf: [
@@ -5845,20 +7164,154 @@ export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
   }
 });
 
-/**
- * Get purchasing planning
- *
- * @param locationId - The location to plan.
- * @param periods - The weekly period ids, earliest first, from
- *   `shared_getPlanningPeriods` for the same location.
- * @param asOf - The location's today (YYYY-MM-DD).
- *
- * @mcp read
- */
 export const getPurchasingPlanning = defineServiceFn({
+  publish: "read",
+  title: "Get purchasing planning",
+  output: z
+    .array(
+      z.object({
+        active: z.boolean(),
+        conversionFactor: z.number(),
+        defaultSupplierId: z.string(),
+        demandAccumulationPeriod: z.number(),
+        demandAccumulationSafetyStock: z.number(),
+        firstNegativeDate: z.string(),
+        id: z.string(),
+        itemPostingGroupId: z.string(),
+        itemTrackingType: z.enum([
+          "Batch",
+          "Inventory",
+          "Non-Inventory",
+          "Serial"
+        ]),
+        latestOrderDate: z.string(),
+        leadTime: z.number(),
+        lotSize: z.number(),
+        maximumInventoryQuantity: z.number(),
+        maximumOrderQuantity: z.number(),
+        minimumOrderQuantity: z.number(),
+        minimumReserveQuantity: z.number(),
+        name: z.string(),
+        orderMultiple: z.number(),
+        orderQuantity: z.number(),
+        planningHorizonDays: z.number(),
+        planningSegmentId: z.string(),
+        preferredSupplierId: z.string(),
+        purchasingBlocked: z.boolean(),
+        purchasingUnitOfMeasureCode: z.string(),
+        quantityOnHand: z.number(),
+        quantityToOrder: z.number(),
+        readableIdWithRevision: z.string(),
+        reorderingPolicy: z.enum([
+          "Demand-Based Reorder",
+          "Fixed Reorder Quantity",
+          "Manual Reorder",
+          "Maximum Quantity"
+        ]),
+        reorderPoint: z.number(),
+        reorderQuantity: z.number(),
+        replenishmentSystem: z.enum(["Buy", "Buy and Make", "Make"]),
+        supersessionMode: z.string(),
+        suppliers: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        thumbnailPath: z.string(),
+        timeFenceDate: z.string(),
+        type: z.enum([
+          "Consumable",
+          "Fixture",
+          "Material",
+          "Part",
+          "Service",
+          "Tool"
+        ]),
+        unitOfMeasureCode: z.string(),
+        week1: z.number(),
+        week10: z.number(),
+        week11: z.number(),
+        week12: z.number(),
+        week13: z.number(),
+        week14: z.number(),
+        week15: z.number(),
+        week16: z.number(),
+        week17: z.number(),
+        week18: z.number(),
+        week19: z.number(),
+        week2: z.number(),
+        week20: z.number(),
+        week21: z.number(),
+        week22: z.number(),
+        week23: z.number(),
+        week24: z.number(),
+        week25: z.number(),
+        week26: z.number(),
+        week27: z.number(),
+        week28: z.number(),
+        week29: z.number(),
+        week3: z.number(),
+        week30: z.number(),
+        week31: z.number(),
+        week32: z.number(),
+        week33: z.number(),
+        week34: z.number(),
+        week35: z.number(),
+        week36: z.number(),
+        week37: z.number(),
+        week38: z.number(),
+        week39: z.number(),
+        week4: z.number(),
+        week40: z.number(),
+        week41: z.number(),
+        week42: z.number(),
+        week43: z.number(),
+        week44: z.number(),
+        week45: z.number(),
+        week46: z.number(),
+        week47: z.number(),
+        week48: z.number(),
+        week49: z.number(),
+        week5: z.number(),
+        week50: z.number(),
+        week51: z.number(),
+        week52: z.number(),
+        week6: z.number(),
+        week7: z.number(),
+        week8: z.number(),
+        week9: z.number()
+      })
+    )
+    .nullable(),
   input: z.looseObject({
-    locationId: z.string(),
-    periods: z.array(z.string()),
+    locationId: z.string().describe("The location to plan."),
+    periods: z
+      .array(z.string())
+      .describe(
+        "The weekly period ids, earliest first, from `shared_getPlanningPeriods` for the same location."
+      ),
     limit: z
       .number()
       .int()
@@ -5866,7 +7319,7 @@ export const getPurchasingPlanning = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0),
     search: z.string().nullable().optional(),
-    asOf: z.string(),
+    asOf: z.string().describe("The location's today (YYYY-MM-DD)."),
     actionTypes: z.array(z.string()).optional(),
     actionAssignees: z.array(z.string()).optional()
   }),
@@ -5885,12 +7338,168 @@ export const getPurchasingPlanning = defineServiceFn({
   }
 });
 
-/**
- * Get supplier
- *
- * @mcp read
- */
 export const getSupplier = defineServiceFn({
+  publish: "read",
+  title: "Get supplier",
+  output: z
+    .object({
+      accountManagerId: z.string().nullable(),
+      assignee: z.string().nullable(),
+      companyId: z.string().nullable(),
+      createdAt: z.string().nullable(),
+      createdBy: z.string().nullable(),
+      currencyCode: z.string().nullable(),
+      customFields: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      defaultCc: z.array(z.string()).nullable(),
+      embedding: z.unknown(),
+      eori: z.string().nullable(),
+      externalId: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      fax: z.string().nullable(),
+      id: z.string().nullable(),
+      logo: z.string().nullable(),
+      name: z.string().nullable(),
+      orderCount: z.number().nullable(),
+      partCount: z.number().nullable(),
+      partNumberDisplay: z
+        .enum(["Ours First", "Ours Only", "Theirs First", "Theirs Only"])
+        .nullable(),
+      phone: z.string().nullable(),
+      purchasingContactId: z.string().nullable(),
+      readableId: z.string().nullable(),
+      stage: z.string().nullable(),
+      status: z.enum(["Active", "Inactive", "Pending", "Rejected"]).nullable(),
+      supplierStageId: z.string().nullable(),
+      supplierTypeId: z.string().nullable(),
+      tags: z.array(z.string()).nullable(),
+      taxId: z.string().nullable(),
+      taxPercent: z.number().nullable(),
+      type: z.string().nullable(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable(),
+      vatNumber: z.string().nullable(),
+      website: z.string().nullable()
+    })
+    .meta({ table: "supplier" }),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -5904,12 +7513,89 @@ export const getSupplier = defineServiceFn({
   }
 });
 
-/**
- * Get supplier contact
- *
- * @mcp read
- */
 export const getSupplierContact = defineServiceFn({
+  publish: "read",
+  title: "Get supplier contact",
+  output: rows.supplierContact
+    .pick({
+      companyId: true,
+      contactId: true,
+      id: true,
+      supplierId: true,
+      supplierLocationId: true,
+      tags: true,
+      userId: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      contact: z.object({
+        id: z.string(),
+        firstName: z.string().nullable(),
+        lastName: z.string().nullable(),
+        email: z.string().nullable(),
+        mobilePhone: z.string().nullable(),
+        homePhone: z.string().nullable(),
+        workPhone: z.string().nullable(),
+        fax: z.string().nullable(),
+        title: z.string().nullable(),
+        notes: z.string().nullable()
+      })
+    })
+    .meta({ table: "supplierContact" }),
   input: z.looseObject({ supplierContactId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -5924,12 +7610,70 @@ export const getSupplierContact = defineServiceFn({
   }
 });
 
-/**
- * Get supplier contacts
- *
- * @mcp read
- */
 export const getSupplierContacts = defineServiceFn({
+  publish: "read",
+  title: "Get supplier contacts",
+  output: z.array(
+    rows.supplierContact
+      .pick({
+        companyId: true,
+        contactId: true,
+        id: true,
+        supplierId: true,
+        supplierLocationId: true,
+        tags: true,
+        userId: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        contact: z.object({
+          id: z.string(),
+          fullName: z.string().nullable(),
+          firstName: z.string().nullable(),
+          lastName: z.string().nullable(),
+          email: z.string().nullable(),
+          mobilePhone: z.string().nullable(),
+          homePhone: z.string().nullable(),
+          workPhone: z.string().nullable(),
+          fax: z.string().nullable(),
+          title: z.string().nullable(),
+          notes: z.string().nullable()
+        }),
+        user: z
+          .object({
+            id: z.string(),
+            active: z.boolean().nullable()
+          })
+          .nullable()
+      })
+      .meta({ table: "supplierContact" })
+  ),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -5943,12 +7687,562 @@ export const getSupplierContacts = defineServiceFn({
   }
 });
 
-/**
- * Get supplier interaction
- *
- * @mcp read
- */
 export const getSupplierInteraction = defineServiceFn({
+  publish: "read",
+  title: "Get supplier interaction",
+  output: z.object({
+    id: z.string(),
+    companyId: z.string(),
+    purchasingRfq: z
+      .object({
+        assignee: z.string().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        employeeId: z.string().nullable(),
+        expirationDate: z.string().nullable(),
+        favorite: z.boolean().nullable(),
+        id: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        locationId: z.string().nullable(),
+        locationName: z.string().nullable(),
+        notes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown().nullable()),
+                  z.array(z.unknown().nullable()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        revisionId: z.number().nullable(),
+        rfqDate: z.string().nullable(),
+        rfqId: z.string().nullable(),
+        status: z.enum(["Closed", "Draft", "Requested"]).nullable(),
+        supplierCount: z.number().nullable(),
+        supplierIds: z.array(z.string()).nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+      .nullable(),
+    supplierQuotes: z.array(
+      z.object({
+        assignee: z.string().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        currencyCode: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        exchangeRate: z.number().nullable(),
+        exchangeRateUpdatedAt: z.string().nullable(),
+        expirationDate: z.string().nullable(),
+        externalLinkId: z.string().nullable(),
+        externalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        id: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        itemType: z
+          .enum([
+            "Consumable",
+            "Fixture",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        quotedDate: z.string().nullable(),
+        revisionId: z.number().nullable(),
+        status: z
+          .enum(["Active", "Cancelled", "Declined", "Draft", "Expired"])
+          .nullable(),
+        supplierContactId: z.string().nullable(),
+        supplierId: z.string().nullable(),
+        supplierInteractionId: z.string().nullable(),
+        supplierLocationId: z.string().nullable(),
+        supplierQuoteId: z.string().nullable(),
+        supplierQuoteType: z
+          .enum(["Outside Processing", "Purchase", "Return"])
+          .nullable(),
+        supplierReference: z.string().nullable(),
+        tags: z.array(z.string()).nullable(),
+        thumbnailPath: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    ),
+    purchaseOrders: z.array(
+      z.object({
+        accountManagerEmail: z.string().nullable(),
+        accountManagerFullName: z.string().nullable(),
+        accountManagerPhone: z.string().nullable(),
+        assignee: z.string().nullable(),
+        assigneeEmail: z.string().nullable(),
+        assigneeFullName: z.string().nullable(),
+        assigneePhone: z.string().nullable(),
+        closedAt: z.string().nullable(),
+        closedBy: z.string().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        createdByEmail: z.string().nullable(),
+        createdByFullName: z.string().nullable(),
+        createdByPhone: z.string().nullable(),
+        currencyCode: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        deliveryDate: z.string().nullable(),
+        dropShipment: z.boolean().nullable(),
+        exchangeRate: z.number().nullable(),
+        exchangeRateUpdatedAt: z.string().nullable(),
+        expectedReceiptDate: z.string().nullable(),
+        externalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        id: z.string().nullable(),
+        incoterm: z
+          .enum([
+            "CFR",
+            "CIF",
+            "CIP",
+            "CPT",
+            "DAP",
+            "DDP",
+            "DPU",
+            "EXW",
+            "FAS",
+            "FCA",
+            "FOB"
+          ])
+          .nullable(),
+        incotermLocation: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        itemType: z
+          .enum([
+            "Consumable",
+            "Fixture",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        jobId: z.string().nullable(),
+        jobReadableId: z.string().nullable(),
+        locationId: z.string().nullable(),
+        orderDate: z.string().nullable(),
+        orderTotal: z.number().nullable(),
+        paymentTermId: z.string().nullable(),
+        purchaseOrderId: z.string().nullable(),
+        purchaseOrderType: z
+          .enum(["Outside Processing", "Purchase", "Return"])
+          .nullable(),
+        receiptPromisedDate: z.string().nullable(),
+        receiptRequestedDate: z.string().nullable(),
+        receivableQuantity: z.number().nullable(),
+        receivedQuantity: z.number().nullable(),
+        revisionId: z.number().nullable(),
+        shippedDate: z.string().nullable(),
+        shippingMethodId: z.string().nullable(),
+        shippingTermId: z.string().nullable(),
+        status: z
+          .enum([
+            "Closed",
+            "Completed",
+            "Draft",
+            "Needs Approval",
+            "Planned",
+            "Rejected",
+            "To Invoice",
+            "To Receive",
+            "To Receive and Invoice",
+            "To Review"
+          ])
+          .nullable(),
+        supplierContactId: z.string().nullable(),
+        supplierId: z.string().nullable(),
+        supplierInteractionId: z.string().nullable(),
+        supplierLocationId: z.string().nullable(),
+        supplierReference: z.string().nullable(),
+        supplierShippingCost: z.number().nullable(),
+        tags: z.array(z.string()).nullable(),
+        thumbnailPath: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    ),
+    purchaseInvoices: z.array(
+      z.object({
+        assignee: z.string().nullable(),
+        balance: z.number().nullable(),
+        baseStatus: z
+          .enum([
+            "Debit Note Issued",
+            "Draft",
+            "Open",
+            "Overdue",
+            "Paid",
+            "Partially Paid",
+            "Pending",
+            "Return",
+            "Voided"
+          ])
+          .nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        currencyCode: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        dateDue: z.string().nullable(),
+        dateIssued: z.string().nullable(),
+        datePaid: z.string().nullable(),
+        exchangeRate: z.number().nullable(),
+        exchangeRateUpdatedAt: z.string().nullable(),
+        id: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        invoiceId: z.string().nullable(),
+        invoiceSupplierContactId: z.string().nullable(),
+        invoiceSupplierId: z.string().nullable(),
+        invoiceSupplierLocationId: z.string().nullable(),
+        itemType: z
+          .enum([
+            "Consumable",
+            "Fixture",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        locationId: z.string().nullable(),
+        orderTotal: z.number().nullable(),
+        paymentTermId: z.string().nullable(),
+        paymentTermName: z.string().nullable(),
+        postingDate: z.string().nullable(),
+        purchaseOrderIds: z.array(z.string()).nullable(),
+        purchaseOrderReadableIds: z.array(z.string()).nullable(),
+        status: z.string().nullable(),
+        subtotal: z.number().nullable(),
+        supplierId: z.string().nullable(),
+        supplierInteractionId: z.string().nullable(),
+        supplierReference: z.string().nullable(),
+        thumbnailPath: z.string().nullable(),
+        totalAmount: z.number().nullable(),
+        totalDiscount: z.number().nullable(),
+        totalTax: z.number().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    )
+  }),
   input: z.looseObject({ opportunityId: z.string().nullable() }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
@@ -5962,12 +8256,61 @@ export const getSupplierInteraction = defineServiceFn({
   }
 });
 
-/**
- * Get supplier interaction documents
- *
- * @mcp read
- */
 export const getSupplierInteractionDocuments = defineServiceFn({
+  publish: "read",
+  title: "Get supplier interaction documents",
+  output: z.array(
+    z.object({
+      bucket: z.string(),
+      name: z.string(),
+      id: z.string().nullable(),
+      updated_at: z.string().nullable(),
+      created_at: z.string().nullable(),
+      last_accessed_at: z.string().nullable(),
+      metadata: z
+        .object({
+          eTag: z.string(),
+          size: z.number(),
+          mimetype: z.string(),
+          cacheControl: z.string(),
+          lastModified: z.string(),
+          contentLength: z.number(),
+          httpStatusCode: z.number()
+        })
+        .nullable(),
+      bucket_id: z.string().nullable().optional(),
+      owner: z.string().nullable().optional(),
+      buckets: z
+        .object({
+          id: z.string(),
+          type: z
+            .union([
+              z.unknown(),
+              z.literal("STANDARD"),
+              z.literal("ANALYTICS"),
+              z.null()
+            ])
+            .optional(),
+          name: z.string(),
+          owner: z.string(),
+          file_size_limit: z.number().nullable().optional(),
+          allowed_mime_types: z.array(z.string()).nullable().optional(),
+          created_at: z.string(),
+          updated_at: z.string(),
+          public: z.boolean(),
+          versioning_status: z
+            .enum(["DISABLED", "ENABLED", "SUSPENDED"])
+            .nullable()
+            .optional()
+        })
+        .nullable()
+        .optional(),
+      version: z.string().nullable().optional(),
+      archived_at: z.string().nullable().optional(),
+      is_delete_marker: z.boolean().nullable().optional(),
+      is_versioned: z.boolean().nullable().optional()
+    })
+  ),
   input: z.looseObject({ interactionId: z.string() }),
   // Read for an invoice too: a cross-module reader.
   permission: {
@@ -5985,12 +8328,61 @@ export const getSupplierInteractionDocuments = defineServiceFn({
   }
 });
 
-/**
- * Get supplier interaction line documents
- *
- * @mcp read
- */
 export const getSupplierInteractionLineDocuments = defineServiceFn({
+  publish: "read",
+  title: "Get supplier interaction line documents",
+  output: z.array(
+    z.object({
+      bucket: z.string(),
+      name: z.string(),
+      id: z.string().nullable(),
+      updated_at: z.string().nullable(),
+      created_at: z.string().nullable(),
+      last_accessed_at: z.string().nullable(),
+      metadata: z
+        .object({
+          eTag: z.string(),
+          size: z.number(),
+          mimetype: z.string(),
+          cacheControl: z.string(),
+          lastModified: z.string(),
+          contentLength: z.number(),
+          httpStatusCode: z.number()
+        })
+        .nullable(),
+      bucket_id: z.string().nullable().optional(),
+      owner: z.string().nullable().optional(),
+      buckets: z
+        .object({
+          id: z.string(),
+          type: z
+            .union([
+              z.unknown(),
+              z.literal("STANDARD"),
+              z.literal("ANALYTICS"),
+              z.null()
+            ])
+            .optional(),
+          name: z.string(),
+          owner: z.string(),
+          file_size_limit: z.number().nullable().optional(),
+          allowed_mime_types: z.array(z.string()).nullable().optional(),
+          created_at: z.string(),
+          updated_at: z.string(),
+          public: z.boolean(),
+          versioning_status: z
+            .enum(["DISABLED", "ENABLED", "SUSPENDED"])
+            .nullable()
+            .optional()
+        })
+        .nullable()
+        .optional(),
+      version: z.string().nullable().optional(),
+      archived_at: z.string().nullable().optional(),
+      is_delete_marker: z.boolean().nullable().optional(),
+      is_versioned: z.boolean().nullable().optional()
+    })
+  ),
   input: z.looseObject({ lineId: z.string() }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, input) {
@@ -6002,12 +8394,64 @@ export const getSupplierInteractionLineDocuments = defineServiceFn({
   }
 });
 
-/**
- * Get supplier locations
- *
- * @mcp read
- */
 export const getSupplierLocations = defineServiceFn({
+  publish: "read",
+  title: "Get supplier locations",
+  output: z.array(
+    rows.supplierLocation
+      .pick({
+        addressId: true,
+        companyId: true,
+        id: true,
+        name: true,
+        supplierId: true,
+        tags: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        address: z.object({
+          id: z.string(),
+          addressLine1: z.string().nullable(),
+          addressLine2: z.string().nullable(),
+          city: z.string().nullable(),
+          stateProvince: z.string().nullable(),
+          country: z
+            .object({
+              alpha2: z.string(),
+              name: z.string()
+            })
+            .nullable(),
+          postalCode: z.string().nullable()
+        })
+      })
+      .meta({ table: "supplierLocation" })
+  ),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -6021,12 +8465,90 @@ export const getSupplierLocations = defineServiceFn({
   }
 });
 
-/**
- * Get supplier location
- *
- * @mcp read
- */
 export const getSupplierLocation = defineServiceFn({
+  publish: "read",
+  title: "Get supplier location",
+  output: rows.supplierLocation
+    .pick({
+      addressId: true,
+      companyId: true,
+      id: true,
+      name: true,
+      supplierId: true,
+      tags: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      address: z.object({
+        id: z.string(),
+        addressLine1: z.string().nullable(),
+        addressLine2: z.string().nullable(),
+        city: z.string().nullable(),
+        stateProvince: z.string().nullable(),
+        country: z
+          .object({
+            alpha2: z.string(),
+            name: z.string()
+          })
+          .nullable(),
+        postalCode: z.string().nullable()
+      })
+    })
+    .meta({ table: "supplierLocation" }),
   input: z.looseObject({ supplierContactId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -6040,12 +8562,79 @@ export const getSupplierLocation = defineServiceFn({
   }
 });
 
-/**
- * Get supplier payment
- *
- * @mcp read
- */
 export const getSupplierPayment = defineServiceFn({
+  publish: "read",
+  title: "Get supplier payment",
+  output: rows.supplierPayment
+    .pick({
+      companyId: true,
+      invoiceSupplierContactId: true,
+      invoiceSupplierId: true,
+      invoiceSupplierLocationId: true,
+      paymentTermId: true,
+      supplierId: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "supplierPayment" }),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -6059,12 +8648,56 @@ export const getSupplierPayment = defineServiceFn({
   }
 });
 
-/**
- * Get supplier processes by process
- *
- * @mcp read
- */
 export const getSupplierProcessesByProcess = defineServiceFn({
+  publish: "read",
+  title: "Get supplier processes by process",
+  output: z.array(
+    rows.supplierProcesses
+      .pick({
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        id: true,
+        leadTime: true,
+        minimumCost: true,
+        processId: true,
+        processName: true,
+        supplierId: true,
+        tags: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "supplierProcess" })
+  ),
   input: z.looseObject({ processId: z.string() }),
   permission: { "resources.processes": "View" },
   async run(ctx, input) {
@@ -6078,12 +8711,56 @@ export const getSupplierProcessesByProcess = defineServiceFn({
   }
 });
 
-/**
- * Get supplier processes by supplier
- *
- * @mcp read
- */
 export const getSupplierProcessesBySupplier = defineServiceFn({
+  publish: "read",
+  title: "Get supplier processes by supplier",
+  output: z.array(
+    rows.supplierProcesses
+      .pick({
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        id: true,
+        leadTime: true,
+        minimumCost: true,
+        processId: true,
+        processName: true,
+        supplierId: true,
+        tags: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "supplierProcess" })
+  ),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -6097,12 +8774,205 @@ export const getSupplierProcessesBySupplier = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quote
- *
- * @mcp read
- */
 export const getSupplierQuote = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quote",
+  output: rows.supplierQuotes
+    .pick({
+      assignee: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      currencyCode: true,
+      exchangeRate: true,
+      exchangeRateUpdatedAt: true,
+      expirationDate: true,
+      externalLinkId: true,
+      id: true,
+      itemType: true,
+      quotedDate: true,
+      revisionId: true,
+      status: true,
+      supplierContactId: true,
+      supplierId: true,
+      supplierInteractionId: true,
+      supplierLocationId: true,
+      supplierQuoteId: true,
+      supplierQuoteType: true,
+      supplierReference: true,
+      tags: true,
+      thumbnailPath: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      externalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      internalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "supplierQuote" }),
   input: z.looseObject({ supplierQuoteId: z.string() }),
   permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
@@ -6116,12 +8986,204 @@ export const getSupplierQuote = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quote by external link id
- *
- * @mcp read
- */
 export const getSupplierQuoteByExternalLinkId = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quote by external link id",
+  output: rows.supplierQuote
+    .pick({
+      assignee: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      currencyCode: true,
+      exchangeRate: true,
+      exchangeRateUpdatedAt: true,
+      expirationDate: true,
+      externalLinkId: true,
+      id: true,
+      quotedDate: true,
+      revisionId: true,
+      sharedFilePaths: true,
+      status: true,
+      supplierContactId: true,
+      supplierId: true,
+      supplierInteractionId: true,
+      supplierLocationId: true,
+      supplierQuoteId: true,
+      supplierQuoteType: true,
+      supplierReference: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      externalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      internalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "supplierQuote" }),
   input: z.looseObject({ externalLinkId: z.string() }),
   permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
@@ -6135,12 +9197,125 @@ export const getSupplierQuoteByExternalLinkId = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quotes
- *
- * @mcp read
- */
 export const getSupplierQuotes = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quotes",
+  output: z
+    .array(
+      rows.supplierQuotes
+        .pick({
+          assignee: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          currencyCode: true,
+          exchangeRate: true,
+          exchangeRateUpdatedAt: true,
+          expirationDate: true,
+          externalLinkId: true,
+          id: true,
+          itemType: true,
+          quotedDate: true,
+          revisionId: true,
+          status: true,
+          supplierContactId: true,
+          supplierId: true,
+          supplierInteractionId: true,
+          supplierLocationId: true,
+          supplierQuoteId: true,
+          supplierQuoteType: true,
+          supplierReference: true,
+          tags: true,
+          thumbnailPath: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          externalNotes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          internalNotes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "supplierQuote" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -6163,12 +9338,207 @@ export const getSupplierQuotes = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quote line
- *
- * @mcp read
- */
 export const getSupplierQuoteLine = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quote line",
+  output: rows.supplierQuoteLines
+    .pick({
+      accountId: true,
+      accountName: true,
+      companyId: true,
+      conversionFactor: true,
+      costCenterId: true,
+      createdBy: true,
+      description: true,
+      id: true,
+      inventoryUnitOfMeasureCode: true,
+      itemId: true,
+      itemReadableId: true,
+      itemType: true,
+      ownerId: true,
+      purchaseUnitOfMeasureCode: true,
+      quantity: true,
+      requiredDate: true,
+      sortOrder: true,
+      supplierPartId: true,
+      supplierPartRevision: true,
+      supplierQuoteId: true,
+      supplierQuoteLineType: true,
+      supplierQuoteRevisionId: true,
+      tags: true,
+      thumbnailPath: true,
+      unitCost: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      externalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      internalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "supplierQuoteLine" }),
   input: z.looseObject({ supplierQuoteLineId: z.string() }),
   permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
@@ -6182,12 +9552,125 @@ export const getSupplierQuoteLine = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quote lines
- *
- * @mcp read
- */
 export const getSupplierQuoteLines = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quote lines",
+  output: z.array(
+    rows.supplierQuoteLines
+      .pick({
+        accountId: true,
+        accountName: true,
+        companyId: true,
+        conversionFactor: true,
+        costCenterId: true,
+        createdBy: true,
+        description: true,
+        id: true,
+        inventoryUnitOfMeasureCode: true,
+        itemId: true,
+        itemReadableId: true,
+        itemType: true,
+        ownerId: true,
+        purchaseUnitOfMeasureCode: true,
+        quantity: true,
+        requiredDate: true,
+        sortOrder: true,
+        supplierPartId: true,
+        supplierPartRevision: true,
+        supplierQuoteId: true,
+        supplierQuoteLineType: true,
+        supplierQuoteRevisionId: true,
+        tags: true,
+        thumbnailPath: true,
+        unitCost: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        externalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        internalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "supplierQuoteLine" })
+  ),
   input: z.looseObject({ supplierQuoteId: z.string() }),
   permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
@@ -6201,12 +9684,10 @@ export const getSupplierQuoteLines = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quote line prices
- *
- * @mcp read
- */
 export const getSupplierQuoteLinePrices = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quote line prices",
+  output: z.array(rows.supplierQuoteLinePrice),
   input: z.looseObject({ supplierQuoteLineId: z.string() }),
   permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
@@ -6220,12 +9701,10 @@ export const getSupplierQuoteLinePrices = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quote line prices by quote id
- *
- * @mcp read
- */
 export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quote line prices by quote id",
+  output: z.array(rows.supplierQuoteLinePrice),
   input: z.looseObject({ supplierQuoteId: z.string() }),
   permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
@@ -6239,12 +9718,82 @@ export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
   }
 });
 
-/**
- * Get supplier shipping
- *
- * @mcp read
- */
 export const getSupplierShipping = defineServiceFn({
+  publish: "read",
+  title: "Get supplier shipping",
+  output: rows.supplierShipping
+    .pick({
+      companyId: true,
+      incoterm: true,
+      incotermLocation: true,
+      shippingMethodId: true,
+      shippingSupplierContactId: true,
+      shippingSupplierId: true,
+      shippingSupplierLocationId: true,
+      shippingTermId: true,
+      supplierId: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "supplierShipping" }),
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -6258,12 +9807,88 @@ export const getSupplierShipping = defineServiceFn({
   }
 });
 
-/**
- * Get supplier report contacts
- *
- * @mcp read
- */
 export const getSupplierReportContacts = defineServiceFn({
+  publish: "read",
+  title: "Get supplier report contacts",
+  output: z.array(
+    z.union([
+      z.array(
+        z.object({
+          id: z.string(),
+          purchasingContact: z
+            .object({
+              contact: z.object({
+                fullName: z.string().nullable(),
+                email: z.string().nullable(),
+                workPhone: z.string().nullable()
+              })
+            })
+            .nullable()
+        })
+      ),
+      z.array(
+        z.object({
+          supplierId: z.string(),
+          invoiceContact: z
+            .object({
+              contact: z.object({
+                fullName: z.string().nullable(),
+                email: z.string().nullable(),
+                workPhone: z.string().nullable()
+              })
+            })
+            .nullable(),
+          invoiceLocation: z
+            .object({
+              address: z.object({
+                addressLine1: z.string().nullable(),
+                addressLine2: z.string().nullable(),
+                city: z.string().nullable(),
+                stateProvince: z.string().nullable(),
+                postalCode: z.string().nullable(),
+                country: z
+                  .object({
+                    name: z.unknown()
+                  })
+                  .nullable()
+              })
+            })
+            .nullable()
+        })
+      ),
+      z.array(
+        z.object({
+          supplierId: z.string(),
+          shippingContact: z
+            .object({
+              contact: z.object({
+                fullName: z.string().nullable(),
+                email: z.string().nullable(),
+                workPhone: z.string().nullable()
+              })
+            })
+            .nullable(),
+          shippingLocation: z
+            .object({
+              address: z.object({
+                addressLine1: z.string().nullable(),
+                addressLine2: z.string().nullable(),
+                city: z.string().nullable(),
+                stateProvince: z.string().nullable(),
+                postalCode: z.string().nullable(),
+                country: z
+                  .object({
+                    name: z.unknown()
+                  })
+                  .nullable()
+              })
+            })
+            .nullable()
+        })
+      ),
+      z.null()
+    ])
+  ),
   input: z.looseObject({ supplierIds: z.array(z.string()) }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -6278,12 +9903,66 @@ export const getSupplierReportContacts = defineServiceFn({
   }
 });
 
-/**
- * Get suppliers
- *
- * @mcp read
- */
 export const getSuppliers = defineServiceFn({
+  publish: "read",
+  title: "Get suppliers",
+  output: z.array(
+    z
+      .object({
+        accountManagerId: z.string().nullable(),
+        companyId: z.string().nullable(),
+        createdAt: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        currencyCode: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        fax: z.string().nullable(),
+        id: z.string().nullable(),
+        name: z.string().nullable(),
+        phone: z.string().nullable(),
+        readableId: z.string().nullable(),
+        stage: z.string().nullable(),
+        status: z
+          .enum(["Active", "Inactive", "Pending", "Rejected"])
+          .nullable(),
+        supplierStageId: z.string().nullable(),
+        supplierTypeId: z.string().nullable(),
+        tags: z.array(z.string()).nullable(),
+        type: z.string().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable(),
+        website: z.string().nullable()
+      })
+      .meta({ table: "supplier" })
+  ),
   input: z.looseObject({
     limit: z
       .number()
@@ -6308,12 +9987,12 @@ export const getSuppliers = defineServiceFn({
   }
 });
 
-/**
- * Get suppliers list
- *
- * @mcp read
- */
 export const getSuppliersList = defineServiceFn({
+  publish: "read",
+  title: "Get suppliers list",
+  output: z.array(
+    rows.supplier.pick({ id: true, name: true }).meta({ table: "supplier" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx) {
@@ -6324,12 +10003,79 @@ export const getSuppliersList = defineServiceFn({
   }
 });
 
-/**
- * Get supplier type
- *
- * @mcp read
- */
 export const getSupplierType = defineServiceFn({
+  publish: "read",
+  title: "Get supplier type",
+  output: rows.supplierType
+    .pick({
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      name: true,
+      protected: true,
+      tags: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "supplierType" }),
   input: z.looseObject({ supplierTypeId: z.string() }),
   permission: { "purchasing.types": "View" },
   async run(ctx, input) {
@@ -6343,12 +10089,55 @@ export const getSupplierType = defineServiceFn({
   }
 });
 
-/**
- * Get supplier types
- *
- * @mcp read
- */
 export const getSupplierTypes = defineServiceFn({
+  publish: "read",
+  title: "Get supplier types",
+  output: z
+    .array(
+      rows.supplierType
+        .pick({
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          id: true,
+          name: true,
+          protected: true,
+          tags: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "supplierType" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -6371,12 +10160,14 @@ export const getSupplierTypes = defineServiceFn({
   }
 });
 
-/**
- * Get supplier types list
- *
- * @mcp read
- */
 export const getSupplierTypesList = defineServiceFn({
+  publish: "read",
+  title: "Get supplier types list",
+  output: z.array(
+    rows.supplierType
+      .pick({ id: true, name: true })
+      .meta({ table: "supplierType" })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "purchasing.types": "View" },
   async run(ctx) {
@@ -6387,12 +10178,12 @@ export const getSupplierTypesList = defineServiceFn({
   }
 });
 
-/**
- * Insert supplier contact
- *
- * @mcp
- */
 export const insertSupplierContact = defineServiceFn({
+  publish: true,
+  title: "Insert supplier contact",
+  output: rows.supplierContact
+    .pick({ id: true })
+    .meta({ table: "supplierContact" }),
   input: z.looseObject({
     supplierId: z.string(),
     contact: z.looseObject({
@@ -6428,12 +10219,12 @@ export const insertSupplierContact = defineServiceFn({
   }
 });
 
-/**
- * Insert supplier location
- *
- * @mcp
- */
 export const insertSupplierLocation = defineServiceFn({
+  publish: true,
+  title: "Insert supplier location",
+  output: rows.supplierLocation
+    .pick({ id: true })
+    .meta({ table: "supplierLocation" }),
   input: z.looseObject({
     supplierId: z.string(),
     name: z.string(),
@@ -6459,12 +10250,12 @@ export const insertSupplierLocation = defineServiceFn({
   }
 });
 
-/**
- * Update purchase order exchange rate
- *
- * @mcp
- */
 export const updatePurchaseOrderExchangeRate = defineServiceFn({
+  publish: true,
+  title: "Update purchase order exchange rate",
+  output: z.array(
+    rows.purchaseOrder.pick({ id: true }).meta({ table: "purchaseOrder" })
+  ),
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
   permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
@@ -6480,15 +10271,12 @@ export const updatePurchaseOrderExchangeRate = defineServiceFn({
   }
 });
 
-/**
- * Mark or unmark a purchase order as one of the caller's favorites.
- *
- * @remarks
- * Changes only the caller's own favorites list; the record is unchanged.
- *
- * @mcp
- */
 export const updatePurchaseOrderFavorite = defineServiceFn({
+  publish: true,
+  title: "Mark or unmark a purchase order as one of the caller's favorites",
+  description:
+    "Changes only the caller's own favorites list; the record is unchanged.",
+  output: z.null(),
   input: z.looseObject({ id: z.string(), favorite: z.boolean() }),
   permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, input) {
@@ -6502,12 +10290,12 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
   }
 });
 
-/**
- * Update supplier contact
- *
- * @mcp
- */
 export const updateSupplierContact = defineServiceFn({
+  publish: true,
+  title: "Update supplier contact",
+  output: rows.supplierContact
+    .pick({ id: true })
+    .meta({ table: "supplierContact" }),
   input: z.looseObject({
     contactId: z.string(),
     contact: z.looseObject({
@@ -6543,12 +10331,12 @@ export const updateSupplierContact = defineServiceFn({
   }
 });
 
-/**
- * Update supplier location
- *
- * @mcp
- */
 export const updateSupplierLocation = defineServiceFn({
+  publish: true,
+  title: "Update supplier location",
+  output: rows.supplierLocation
+    .pick({ id: true })
+    .meta({ table: "supplierLocation" }),
   input: z.looseObject({
     addressId: z.string(),
     name: z.string(),
@@ -6574,12 +10362,10 @@ export const updateSupplierLocation = defineServiceFn({
   }
 });
 
-/**
- * Update supplier payment
- *
- * @mcp
- */
 export const updateSupplierPayment = defineServiceFn({
+  publish: true,
+  title: "Update supplier payment",
+  output: z.null(),
   input: z.looseObject({
     supplierId: z.string().min(1),
     invoiceSupplierId: z.string().optional(),
@@ -6600,12 +10386,12 @@ export const updateSupplierPayment = defineServiceFn({
   }
 });
 
-/**
- * Update supplier quote exchange rate
- *
- * @mcp
- */
 export const updateSupplierQuoteExchangeRate = defineServiceFn({
+  publish: true,
+  title: "Update supplier quote exchange rate",
+  output: z.array(
+    rows.supplierQuote.pick({ id: true }).meta({ table: "supplierQuote" })
+  ),
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
   permission: { "purchasing.supplierQuotes": "Edit" },
   async run(ctx, input) {
@@ -6619,12 +10405,12 @@ export const updateSupplierQuoteExchangeRate = defineServiceFn({
   }
 });
 
-/**
- * Update supplier quote status
- *
- * @mcp
- */
 export const updateSupplierQuoteStatus = defineServiceFn({
+  publish: true,
+  title: "Update supplier quote status",
+  output: z.array(
+    rows.supplierQuote.pick({ id: true }).meta({ table: "supplierQuote" })
+  ),
   input: z.looseObject({
     id: z.string(),
     status: z.enum(["Draft", "Active", "Expired", "Declined", "Cancelled"]),
@@ -6642,12 +10428,10 @@ export const updateSupplierQuoteStatus = defineServiceFn({
   }
 });
 
-/**
- * Update supplier shipping
- *
- * @mcp
- */
 export const updateSupplierShipping = defineServiceFn({
+  publish: true,
+  title: "Update supplier shipping",
+  output: z.null(),
   input: z.looseObject({
     supplierId: z.string().min(1),
     shippingSupplierId: z.string().optional(),
@@ -6684,12 +10468,10 @@ export const updateSupplierShipping = defineServiceFn({
   }
 });
 
-/**
- * Get supplier tax
- *
- * @mcp read
- */
 export const getSupplierTax = defineServiceFn({
+  publish: "read",
+  title: "Get supplier tax",
+  output: rows.supplierTax,
   input: z.looseObject({ supplierId: z.string() }),
   permission: { "purchasing.suppliers": "View" },
   async run(ctx, input) {
@@ -6703,12 +10485,10 @@ export const getSupplierTax = defineServiceFn({
   }
 });
 
-/**
- * Update supplier tax
- *
- * @mcp
- */
 export const updateSupplierTax = defineServiceFn({
+  publish: true,
+  title: "Update supplier tax",
+  output: z.null(),
   input: z.looseObject({
     supplierId: z.string().min(1),
     taxId: z.string().optional(),
@@ -6746,23 +10526,21 @@ export const updateSupplierTax = defineServiceFn({
   }
 });
 
-/**
- * Assign a tax code to suppliers
- *
- * @remarks
- * Sets the tax code (`supplierTax.taxCodeId`) of each supplier to one active
- * tax code of the company. New purchase lines for these suppliers default to
- * it.
- *
- * @param ids - The suppliers to update.
- * @param taxCodeId - An active tax code of the company.
- *
- * @mcp
- */
 export const assignSupplierTaxCode = defineServiceFn({
+  publish: true,
+  title: "Assign a tax code to suppliers",
+  description: `Sets the tax code (\`supplierTax.taxCodeId\`) of each supplier to one active
+tax code of the company. New purchase lines for these suppliers default to
+it.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
-    ids: z.array(z.string()),
-    taxCodeId: z.string().min(1, { message: "Select a tax code" })
+    ids: z.array(z.string()).describe("The suppliers to update."),
+    taxCodeId: z
+      .string()
+      .min(1, { message: "Select a tax code" })
+      .describe("An active tax code of the company.")
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, { ids, taxCodeId }) {
@@ -6807,17 +10585,18 @@ export const assignSupplierTaxCode = defineServiceFn({
   }
 });
 
-/**
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier
- *
- * @remarks
- * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier. LLM can create a PO with just supplierId.
- * A supplier contact or location that is not sent is filled from the supplier's defaults (send null to leave it empty): its purchasing contact, and its shipping location when that is one of the supplier's own, else its only location.
- * The order starts as Draft (or Planned): finalize it to release it, through approval when a rule applies.
- *
- * @mcp
- */
 export const insertPurchaseOrder = defineServiceFn({
+  publish: true,
+  title:
+    "Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier",
+  description: `Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier. LLM can create a PO with just supplierId.
+A supplier contact or location that is not sent is filled from the supplier's defaults (send null to leave it empty): its purchasing contact, and its shipping location when that is one of the supplier's own, else its only location.
+The order starts as Draft (or Planned): finalize it to release it, through approval when a rule applies.`,
+  output: z.object({
+    id: z.string(),
+    purchaseOrderId: z.string(),
+    exchangeRate: z.number()
+  }),
   input: z.looseObject({
     supplierId: z.string(),
     purchaseOrderId: z.string().optional(),
@@ -6851,19 +10630,17 @@ export const insertPurchaseOrder = defineServiceFn({
   }
 });
 
-/**
- * Update a purchase order's header.
- *
- * @remarks
- * The supplier, its contact and location, the supplier reference, the type,
- * the order date, the currency (its exchange rate is read again), internal
- * notes and custom fields. Refused in Needs Approval, Completed and Closed,
- * and a new supplier or currency is refused on a released order. The status
- * changes only through finalize, approval, reopen and close.
- *
- * @mcp
- */
 export const updatePurchaseOrder = defineServiceFn({
+  publish: true,
+  title: "Update a purchase order's header",
+  description: `The supplier, its contact and location, the supplier reference, the type,
+the order date, the currency (its exchange rate is read again), internal
+notes and custom fields. Refused in Needs Approval, Completed and Closed,
+and a new supplier or currency is refused on a released order. The status
+changes only through finalize, approval, reopen and close.`,
+  output: rows.purchaseOrder
+    .pick({ id: true })
+    .meta({ table: "purchaseOrder" }),
   input: z.object({
     id: z.string(),
     currencyCode: z.string().optional(),
@@ -6901,12 +10678,12 @@ export const updatePurchaseOrder = defineServiceFn({
   }
 });
 
-/**
- * Upsert purchase order delivery
- *
- * @mcp
- */
 export const upsertPurchaseOrderDelivery = defineServiceFn({
+  publish: true,
+  title: "Upsert purchase order delivery",
+  output: rows.purchaseOrderDelivery
+    .pick({ id: true })
+    .meta({ table: "purchaseOrderDelivery" }),
   input: z.looseObject({
     id: z.string(),
     locationId: z.string().optional(),
@@ -6959,19 +10736,17 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
   }
 });
 
-/**
- * Create a purchase order line
- *
- * @remarks
- * Upsert purchase order line. A line sent with no `taxCodeId` takes the
- * supplier's tax code at the order date; an empty `taxCodeId` keeps the sent
- * percent with no code. A sent code sets the rate (its rate on the order
- * date), and a Reverse Charge code refuses a supplier tax amount. A
- * non-taxable item carries no tax, whatever was sent.
- *
- * @mcp
- */
 export const createPurchaseOrderLine = defineServiceFn({
+  publish: true,
+  title: "Create a purchase order line",
+  description: `Upsert purchase order line. A line sent with no \`taxCodeId\` takes the
+supplier's tax code at the order date; an empty \`taxCodeId\` keeps the sent
+percent with no code. A sent code sets the rate (its rate on the order
+date), and a Reverse Charge code refuses a supplier tax amount. A
+non-taxable item carries no tax, whatever was sent.`,
+  output: rows.purchaseOrderLine
+    .pick({ id: true })
+    .meta({ table: "purchaseOrderLine" }),
   input: z.looseObject({
     purchaseOrderId: z.string().min(1),
     purchaseOrderLineType: z.enum([
@@ -7085,18 +10860,16 @@ export const createPurchaseOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Update a purchase order line
- *
- * @remarks
- * Upsert purchase order line. A non-taxable item carries no tax, whatever was
- * sent. A sent code (or the stored one, when only a percent is sent) sets
- * the rate; an empty `taxCodeId` clears the code. A Reverse Charge code
- * refuses a supplier tax amount.
- *
- * @mcp
- */
 export const updatePurchaseOrderLine = defineServiceFn({
+  publish: true,
+  title: "Update a purchase order line",
+  description: `Upsert purchase order line. A non-taxable item carries no tax, whatever was
+sent. A sent code (or the stored one, when only a percent is sent) sets
+the rate; an empty \`taxCodeId\` clears the code. A Reverse Charge code
+refuses a supplier tax amount.`,
+  output: rows.purchaseOrderLine
+    .pick({ id: true })
+    .meta({ table: "purchaseOrderLine" }),
   input: z
     .looseObject({
       purchaseOrderId: z.string().min(1),
@@ -7238,12 +11011,9 @@ export const updatePurchaseOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Update purchase order line order
- *
- * @mcp
- */
 export const updatePurchaseOrderLineOrder = defineServiceFn({
+  publish: true,
+  title: "Update purchase order line order",
   input: z.looseObject({
     purchaseOrderId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
@@ -7260,19 +11030,36 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
   }
 });
 
-/**
- * Short-close ("stop receiving") or reopen a purchase order line whose remaining quantity will never arrive.
- * Only on a released order (To Receive, To Receive and Invoice, To Invoice, Completed): the header status is
- * recomputed from the line flags, so on an unreleased order this would stand in for approval.
- *
- * @mcp
- * @param intent - `close` stops receiving the line's remainder; `reopen` resumes it
- */
 export const shortClosePurchaseOrderLine = defineServiceFn({
+  publish: true,
+  title:
+    'Short-close ("stop receiving") or reopen a purchase order line whose remaining quantity will never arrive. Only on a released order (To Receive, To Receive and Invoice, To Invoice, Completed): the header status is recomputed from the line flags, so on an unreleased order this would stand in for approval',
+  output: z.object({
+    purchaseOrderId: z.string(),
+    lineId: z.string(),
+    status: z
+      .enum([
+        "Closed",
+        "Completed",
+        "Draft",
+        "Needs Approval",
+        "Planned",
+        "Rejected",
+        "To Invoice",
+        "To Receive",
+        "To Receive and Invoice",
+        "To Review"
+      ])
+      .nullable()
+  }),
   input: z.object({
     lineId: z.string(),
     purchaseOrderId: z.string(),
-    intent: z.enum(purchaseOrderLineReceivingIntents)
+    intent: z
+      .enum(purchaseOrderLineReceivingIntents)
+      .describe(
+        "`close` stops receiving the line's remainder; `reopen` resumes it"
+      )
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
   async run(ctx, { lineId, purchaseOrderId, intent }) {
@@ -7291,12 +11078,12 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Upsert purchase order payment
- *
- * @mcp
- */
 export const upsertPurchaseOrderPayment = defineServiceFn({
+  publish: true,
+  title: "Upsert purchase order payment",
+  output: rows.purchaseOrderPayment
+    .pick({ id: true })
+    .meta({ table: "purchaseOrderPayment" }),
   input: z.looseObject({
     id: z.string(),
     invoiceSupplierId: z.string().optional(),
@@ -7323,15 +11110,11 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
   }
 });
 
-/**
- * Create a supplier
- *
- * @remarks
- * Upsert supplier
- *
- * @mcp
- */
 export const createSupplier = defineServiceFn({
+  publish: true,
+  title: "Create a supplier",
+  description: "Upsert supplier",
+  output: rows.supplier.pick({ id: true }).meta({ table: "supplier" }),
   input: z.looseObject({
     readableId: z.string().optional(),
     name: z.string().min(1),
@@ -7370,15 +11153,11 @@ export const createSupplier = defineServiceFn({
   }
 });
 
-/**
- * Update a supplier
- *
- * @remarks
- * Upsert supplier
- *
- * @mcp
- */
 export const updateSupplier = defineServiceFn({
+  publish: true,
+  title: "Update a supplier",
+  description: "Upsert supplier",
+  output: rows.supplier.pick({ id: true }).meta({ table: "supplier" }),
   input: z
     .looseObject({
       readableId: z.string().optional(),
@@ -7419,15 +11198,13 @@ export const updateSupplier = defineServiceFn({
   }
 });
 
-/**
- * Create a supplier process
- *
- * @remarks
- * Upsert supplier process
- *
- * @mcp
- */
 export const createSupplierProcess = defineServiceFn({
+  publish: true,
+  title: "Create a supplier process",
+  description: "Upsert supplier process",
+  output: rows.supplierProcess
+    .pick({ id: true })
+    .meta({ table: "supplierProcess" }),
   input: z.looseObject({
     supplierId: z.string().min(1),
     processId: z.string().min(1),
@@ -7451,15 +11228,13 @@ export const createSupplierProcess = defineServiceFn({
   }
 });
 
-/**
- * Update a supplier process
- *
- * @remarks
- * Upsert supplier process
- *
- * @mcp
- */
 export const updateSupplierProcess = defineServiceFn({
+  publish: true,
+  title: "Update a supplier process",
+  description: "Upsert supplier process",
+  output: rows.supplierProcess
+    .pick({ id: true })
+    .meta({ table: "supplierProcess" }),
   input: z
     .looseObject({
       supplierId: z.string().min(1),
@@ -7485,15 +11260,15 @@ export const updateSupplierProcess = defineServiceFn({
   }
 });
 
-/**
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link
- *
- * @remarks
- * Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link. LLM can create a quote with just supplierId.
- *
- * @mcp
- */
 export const insertSupplierQuote = defineServiceFn({
+  publish: true,
+  title:
+    "Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link",
+  description:
+    "Create a new supplier quote with all business logic - generates sequence, creates supplier interaction, sets up external link. LLM can create a quote with just supplierId.",
+  output: rows.supplierQuote
+    .pick({ id: true, supplierQuoteId: true })
+    .meta({ table: "supplierQuote" }),
   input: z.looseObject({
     supplierId: z.string(),
     supplierQuoteId: z.string().optional(),
@@ -7523,12 +11298,13 @@ export const insertSupplierQuote = defineServiceFn({
   }
 });
 
-/**
- * Update an existing supplier quote - handles exchange rate updates when currency changes
- *
- * @mcp
- */
 export const updateSupplierQuote = defineServiceFn({
+  publish: true,
+  title:
+    "Update an existing supplier quote - handles exchange rate updates when currency changes",
+  output: rows.supplierQuote
+    .pick({ id: true })
+    .meta({ table: "supplierQuote" }),
   input: z.looseObject({
     id: z.string(),
     status: z
@@ -7553,15 +11329,13 @@ export const updateSupplierQuote = defineServiceFn({
   }
 });
 
-/**
- * Create a supplier quote line
- *
- * @remarks
- * Upsert supplier quote line
- *
- * @mcp
- */
 export const createSupplierQuoteLine = defineServiceFn({
+  publish: true,
+  title: "Create a supplier quote line",
+  description: "Upsert supplier quote line",
+  output: rows.supplierQuoteLine
+    .pick({ id: true })
+    .meta({ table: "supplierQuoteLine" }),
   input: z.looseObject({
     supplierQuoteId: z.string(),
     supplierQuoteLineType: z.enum([
@@ -7603,15 +11377,13 @@ export const createSupplierQuoteLine = defineServiceFn({
   }
 });
 
-/**
- * Update a supplier quote line
- *
- * @remarks
- * Upsert supplier quote line
- *
- * @mcp
- */
 export const updateSupplierQuoteLine = defineServiceFn({
+  publish: true,
+  title: "Update a supplier quote line",
+  description: "Upsert supplier quote line",
+  output: rows.supplierQuoteLine
+    .pick({ id: true })
+    .meta({ table: "supplierQuoteLine" }),
   input: z
     .looseObject({
       supplierQuoteId: z.string(),
@@ -7655,12 +11427,9 @@ export const updateSupplierQuoteLine = defineServiceFn({
   }
 });
 
-/**
- * Update supplier quote line order
- *
- * @mcp
- */
 export const updateSupplierQuoteLineOrder = defineServiceFn({
+  publish: true,
+  title: "Update supplier quote line order",
   input: z.looseObject({
     supplierQuoteId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
@@ -7677,15 +11446,21 @@ export const updateSupplierQuoteLineOrder = defineServiceFn({
   }
 });
 
-/**
- * Create a supplier type
- *
- * @remarks
- * Upsert supplier type
- *
- * @mcp
- */
 export const createSupplierType = defineServiceFn({
+  publish: true,
+  title: "Create a supplier type",
+  description: "Upsert supplier type",
+  output: z.union([
+    z.object({
+      id: z.string()
+    }),
+    z.array(
+      z.object({
+        id: z.string()
+      })
+    ),
+    z.null()
+  ]),
   input: z.looseObject({
     name: z.string().min(1),
     customFields: z.unknown().optional(),
@@ -7706,15 +11481,21 @@ export const createSupplierType = defineServiceFn({
   }
 });
 
-/**
- * Update a supplier type
- *
- * @remarks
- * Upsert supplier type
- *
- * @mcp
- */
 export const updateSupplierType = defineServiceFn({
+  publish: true,
+  title: "Update a supplier type",
+  description: "Upsert supplier type",
+  output: z.union([
+    z.object({
+      id: z.string()
+    }),
+    z.array(
+      z.object({
+        id: z.string()
+      })
+    ),
+    z.null()
+  ]),
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -7737,12 +11518,12 @@ export const updateSupplierType = defineServiceFn({
   }
 });
 
-/**
- * Delete purchasing r f q
- *
- * @mcp destructive
- */
 export const deletePurchasingRFQ = defineServiceFn({
+  publish: "destructive",
+  title: "Delete purchasing r f q",
+  output: z.array(
+    rows.purchasingRfq.pick({ id: true }).meta({ table: "purchasingRfq" })
+  ),
   input: z.looseObject({ purchasingRfqId: z.string() }),
   permission: { "purchasing.rfqs": "Full" },
   async run(ctx, input) {
@@ -7756,12 +11537,14 @@ export const deletePurchasingRFQ = defineServiceFn({
   }
 });
 
-/**
- * Delete purchasing r f q line
- *
- * @mcp destructive
- */
 export const deletePurchasingRFQLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete purchasing r f q line",
+  output: z.array(
+    rows.purchasingRfqLine
+      .pick({ id: true })
+      .meta({ table: "purchasingRfqLine" })
+  ),
   input: z.looseObject({ purchasingRfqLineId: z.string() }),
   permission: { "purchasing.rfqs": "Full" },
   async run(ctx, input) {
@@ -7775,12 +11558,198 @@ export const deletePurchasingRFQLine = defineServiceFn({
   }
 });
 
-/**
- * Get purchasing r f q
- *
- * @mcp read
- */
 export const getPurchasingRFQ = defineServiceFn({
+  publish: "read",
+  title: "Get purchasing r f q",
+  output: rows.purchasingRfqs
+    .pick({
+      assignee: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      employeeId: true,
+      expirationDate: true,
+      favorite: true,
+      id: true,
+      locationId: true,
+      locationName: true,
+      revisionId: true,
+      rfqDate: true,
+      rfqId: true,
+      status: true,
+      supplierCount: true,
+      supplierIds: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      internalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      notes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "purchasingRfq" }),
   input: z.looseObject({ id: z.string() }),
   permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
@@ -7791,12 +11760,118 @@ export const getPurchasingRFQ = defineServiceFn({
   }
 });
 
-/**
- * Get purchasing r f qs
- *
- * @mcp read
- */
 export const getPurchasingRFQs = defineServiceFn({
+  publish: "read",
+  title: "Get purchasing r f qs",
+  output: z
+    .array(
+      rows.purchasingRfqs
+        .pick({
+          assignee: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          employeeId: true,
+          expirationDate: true,
+          favorite: true,
+          id: true,
+          locationId: true,
+          locationName: true,
+          revisionId: true,
+          rfqDate: true,
+          rfqId: true,
+          status: true,
+          supplierCount: true,
+          supplierIds: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          internalNotes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          notes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "purchasingRfq" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -7819,12 +11894,199 @@ export const getPurchasingRFQs = defineServiceFn({
   }
 });
 
-/**
- * Get purchasing r f q line
- *
- * @mcp read
- */
 export const getPurchasingRFQLine = defineServiceFn({
+  publish: "read",
+  title: "Get purchasing r f q line",
+  output: rows.purchasingRfqLines
+    .pick({
+      companyId: true,
+      conversionFactor: true,
+      createdAt: true,
+      createdBy: true,
+      description: true,
+      id: true,
+      inventoryUnitOfMeasureCode: true,
+      itemId: true,
+      itemName: true,
+      itemReadableId: true,
+      itemType: true,
+      modelPath: true,
+      order: true,
+      purchaseUnitOfMeasureCode: true,
+      purchasingRfqId: true,
+      quantity: true,
+      thumbnailPath: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      externalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      internalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "purchasingRfqLine" }),
   input: z.looseObject({ lineId: z.string() }),
   permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
@@ -7838,12 +12100,117 @@ export const getPurchasingRFQLine = defineServiceFn({
   }
 });
 
-/**
- * Get purchasing r f q lines
- *
- * @mcp read
- */
 export const getPurchasingRFQLines = defineServiceFn({
+  publish: "read",
+  title: "Get purchasing r f q lines",
+  output: z.array(
+    rows.purchasingRfqLines
+      .pick({
+        companyId: true,
+        conversionFactor: true,
+        createdAt: true,
+        createdBy: true,
+        description: true,
+        id: true,
+        inventoryUnitOfMeasureCode: true,
+        itemId: true,
+        itemName: true,
+        itemReadableId: true,
+        itemType: true,
+        modelPath: true,
+        order: true,
+        purchaseUnitOfMeasureCode: true,
+        purchasingRfqId: true,
+        quantity: true,
+        thumbnailPath: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        externalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        internalNotes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+      .meta({ table: "purchasingRfqLine" })
+  ),
   input: z.looseObject({ purchasingRfqId: z.string() }),
   permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
@@ -7857,12 +12224,12 @@ export const getPurchasingRFQLines = defineServiceFn({
   }
 });
 
-/**
- * Upsert purchasing r f q
- *
- * @mcp
- */
 export const upsertPurchasingRFQ = defineServiceFn({
+  publish: true,
+  title: "Upsert purchasing r f q",
+  output: rows.purchasingRfq
+    .pick({ id: true })
+    .meta({ table: "purchasingRfq" }),
   input: z.looseObject({
     id: z.string().optional(),
     rfqId: z.string(),
@@ -7885,15 +12252,13 @@ export const upsertPurchasingRFQ = defineServiceFn({
   }
 });
 
-/**
- * Create a purchasing rfqline
- *
- * @remarks
- * Upsert purchasing r f q line
- *
- * @mcp
- */
 export const createPurchasingRFQLine = defineServiceFn({
+  publish: true,
+  title: "Create a purchasing rfqline",
+  description: "Upsert purchasing r f q line",
+  output: rows.purchasingRfqLine
+    .pick({ id: true })
+    .meta({ table: "purchasingRfqLine" }),
   input: z.looseObject({
     purchasingRfqId: z.string(),
     itemId: z.string(),
@@ -7917,15 +12282,13 @@ export const createPurchasingRFQLine = defineServiceFn({
   }
 });
 
-/**
- * Update a purchasing rfqline
- *
- * @remarks
- * Upsert purchasing r f q line
- *
- * @mcp
- */
 export const updatePurchasingRFQLine = defineServiceFn({
+  publish: true,
+  title: "Update a purchasing rfqline",
+  description: "Upsert purchasing r f q line",
+  output: rows.purchasingRfqLine
+    .pick({ id: true })
+    .meta({ table: "purchasingRfqLine" }),
   input: z.looseObject({
     id: z.string(),
     purchasingRfqId: z.string(),
@@ -7950,12 +12313,9 @@ export const updatePurchasingRFQLine = defineServiceFn({
   }
 });
 
-/**
- * Update purchasing r f q line order
- *
- * @mcp
- */
 export const updatePurchasingRFQLineOrder = defineServiceFn({
+  publish: true,
+  title: "Update purchasing r f q line order",
   input: z.looseObject({
     purchasingRfqId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
@@ -7972,12 +12332,18 @@ export const updatePurchasingRFQLineOrder = defineServiceFn({
   }
 });
 
-/**
- * Upsert purchasing r f q suppliers
- *
- * @mcp destructive
- */
 export const upsertPurchasingRFQSuppliers = defineServiceFn({
+  publish: "destructive",
+  title: "Upsert purchasing r f q suppliers",
+  output: z.union([
+    z.array(z.unknown()),
+    z.array(
+      z.object({
+        id: z.string()
+      })
+    ),
+    z.null()
+  ]),
   input: z.looseObject({
     purchasingRfqId: z.string(),
     supplierIds: z.array(z.string())
@@ -7997,12 +12363,12 @@ export const upsertPurchasingRFQSuppliers = defineServiceFn({
   }
 });
 
-/**
- * Update purchasing r f q status
- *
- * @mcp
- */
 export const updatePurchasingRFQStatus = defineServiceFn({
+  publish: true,
+  title: "Update purchasing r f q status",
+  output: rows.purchasingRfq
+    .pick({ id: true })
+    .meta({ table: "purchasingRfq" }),
   input: z.looseObject({
     id: z.string(),
     status: z.enum(["Draft", "Requested", "Closed"]),
@@ -8020,12 +12386,15 @@ export const updatePurchasingRFQStatus = defineServiceFn({
   }
 });
 
-/**
- * Get linked supplier quotes
- *
- * @mcp read
- */
 export const getLinkedSupplierQuotes = defineServiceFn({
+  publish: "read",
+  title: "Get linked supplier quotes",
+  output: z.array(
+    z.object({
+      supplierQuoteId: z.string(),
+      supplierQuote: z.unknown()
+    })
+  ),
   input: z.looseObject({ purchasingRfqId: z.string() }),
   permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
@@ -8039,12 +12408,15 @@ export const getLinkedSupplierQuotes = defineServiceFn({
   }
 });
 
-/**
- * Get sibling quotes for quote
- *
- * @mcp read
- */
 export const getSiblingQuotesForQuote = defineServiceFn({
+  publish: "read",
+  title: "Get sibling quotes for quote",
+  output: z.array(
+    z.object({
+      supplierQuoteId: z.string(),
+      supplierQuote: z.unknown()
+    })
+  ),
   input: z.looseObject({ supplierQuoteId: z.string() }),
   permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
@@ -8058,12 +12430,166 @@ export const getSiblingQuotesForQuote = defineServiceFn({
   }
 });
 
-/**
- * Get supplier quotes for comparison
- *
- * @mcp read
- */
 export const getSupplierQuotesForComparison = defineServiceFn({
+  publish: "read",
+  title: "Get supplier quotes for comparison",
+  output: z.object({
+    quotes: z.array(z.unknown()),
+    lines: z.array(
+      z.object({
+        accountId: z.string().nullable(),
+        accountName: z.string().nullable(),
+        companyId: z.string().nullable(),
+        conversionFactor: z.number().nullable(),
+        costCenterId: z.string().nullable(),
+        createdBy: z.string().nullable(),
+        customFields: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        description: z.string().nullable(),
+        externalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        id: z.string().nullable(),
+        internalNotes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        inventoryUnitOfMeasureCode: z.string().nullable(),
+        itemId: z.string().nullable(),
+        itemReadableId: z.string().nullable(),
+        itemType: z
+          .enum([
+            "Consumable",
+            "Fixture",
+            "Material",
+            "Part",
+            "Service",
+            "Tool"
+          ])
+          .nullable(),
+        ownerId: z.string().nullable(),
+        purchaseUnitOfMeasureCode: z.string().nullable(),
+        quantity: z.array(z.number()).nullable(),
+        requiredDate: z.string().nullable(),
+        sortOrder: z.number().nullable(),
+        supplierPartId: z.string().nullable(),
+        supplierPartRevision: z.string().nullable(),
+        supplierQuoteId: z.string().nullable(),
+        supplierQuoteLineType: z.string().nullable(),
+        supplierQuoteRevisionId: z.number().nullable(),
+        tags: z.array(z.string()).nullable(),
+        thumbnailPath: z.string().nullable(),
+        unitCost: z.number().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    ),
+    prices: z.array(
+      z.object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        exchangeRate: z.number().nullable(),
+        extendedPrice: z.number().nullable(),
+        leadTime: z.number(),
+        quantity: z.number(),
+        shippingCost: z.number().nullable(),
+        supplierExtendedPrice: z.number().nullable(),
+        supplierQuoteId: z.string(),
+        supplierQuoteLineId: z.string(),
+        supplierShippingCost: z.number(),
+        supplierTaxAmount: z.number(),
+        supplierUnitPrice: z.number(),
+        taxAmount: z.number().nullable(),
+        taxCodeId: z.string().nullable(),
+        taxPercent: z.number().nullable(),
+        unitPrice: z.number().nullable(),
+        updatedAt: z.string().nullable(),
+        updatedBy: z.string().nullable()
+      })
+    )
+  }),
   input: z.looseObject({ purchasingRfqId: z.string() }),
   permission: { "purchasing.supplierQuotes": "View" },
   async run(ctx, input) {
@@ -8077,12 +12603,10 @@ export const getSupplierQuotesForComparison = defineServiceFn({
   }
 });
 
-/**
- * Get purchasing r f q suppliers with links
- *
- * @mcp read
- */
 export const getPurchasingRFQSuppliersWithLinks = defineServiceFn({
+  publish: "read",
+  title: "Get purchasing r f q suppliers with links",
+  output: z.array(z.unknown()),
   input: z.looseObject({ purchasingRfqId: z.string() }),
   permission: { "purchasing.rfqs": "View" },
   async run(ctx, input) {
@@ -8096,12 +12620,17 @@ export const getPurchasingRFQSuppliersWithLinks = defineServiceFn({
   }
 });
 
-/**
- * Get default attachments for p o
- *
- * @mcp read
- */
 export const getDefaultAttachmentsForPO = defineServiceFn({
+  publish: "read",
+  title: "Get default attachments for p o",
+  output: z.array(
+    z.object({
+      source: z.enum(["company", "item", "supplier"]),
+      name: z.string(),
+      size: z.number().nullable(),
+      path: z.string()
+    })
+  ),
   input: z.looseObject({
     supplierId: z.string().nullable(),
     itemIds: z.array(z.string())
@@ -8115,12 +12644,124 @@ export const getDefaultAttachmentsForPO = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return orders
- *
- * @mcp read
- */
 export const getPurchaseReturnOrders = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return orders",
+  output: z
+    .array(
+      rows.purchaseReturnOrders
+        .pick({
+          assignee: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          currencyCode: true,
+          exchangeRate: true,
+          expirationDate: true,
+          id: true,
+          linesCount: true,
+          locationId: true,
+          orderDate: true,
+          purchaseOrderId: true,
+          purchaseReturnOrderId: true,
+          quantityAuthorized: true,
+          quantityCredited: true,
+          quantityShipped: true,
+          replacementPurchaseOrderId: true,
+          status: true,
+          supplierContactId: true,
+          supplierId: true,
+          supplierLocationId: true,
+          supplierReference: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          externalNotes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ]),
+          internalNotes: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "purchaseReturnOrder" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -8145,12 +12786,204 @@ export const getPurchaseReturnOrders = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return order
- *
- * @mcp read
- */
 export const getPurchaseReturnOrder = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return order",
+  output: rows.purchaseReturnOrders
+    .pick({
+      assignee: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      currencyCode: true,
+      exchangeRate: true,
+      expirationDate: true,
+      id: true,
+      linesCount: true,
+      locationId: true,
+      orderDate: true,
+      purchaseOrderId: true,
+      purchaseReturnOrderId: true,
+      quantityAuthorized: true,
+      quantityCredited: true,
+      quantityShipped: true,
+      replacementPurchaseOrderId: true,
+      status: true,
+      supplierContactId: true,
+      supplierId: true,
+      supplierLocationId: true,
+      supplierReference: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      externalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      internalNotes: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "purchaseReturnOrder" }),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8164,12 +12997,79 @@ export const getPurchaseReturnOrder = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return order lines
- *
- * @mcp read
- */
 export const getPurchaseReturnOrderLines = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return order lines",
+  output: z.array(
+    rows.purchaseReturnOrderLine
+      .pick({
+        closedComplete: true,
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        id: true,
+        itemId: true,
+        lineNumber: true,
+        purchaseInvoiceLineId: true,
+        purchaseOrderLineId: true,
+        purchaseReturnOrderId: true,
+        quantity: true,
+        quantityShipped: true,
+        receiptLineId: true,
+        restockFeePercent: true,
+        returnReasonId: true,
+        unitOfMeasureCode: true,
+        unitPrice: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        customFields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        returnReason: z
+          .object({
+            name: z.string()
+          })
+          .nullable(),
+        item: z.object({
+          name: z.string(),
+          readableIdWithRevision: z.string().nullable(),
+          itemTrackingType: z.enum([
+            "Batch",
+            "Inventory",
+            "Non-Inventory",
+            "Serial"
+          ]),
+          thumbnailPath: z.string().nullable()
+        })
+      })
+      .meta({ table: "purchaseReturnOrderLine" })
+  ),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8184,12 +13084,89 @@ export const getPurchaseReturnOrderLines = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return order line
- *
- * @mcp read
- */
 export const getPurchaseReturnOrderLine = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return order line",
+  output: rows.purchaseReturnOrderLine
+    .pick({
+      closedComplete: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      id: true,
+      itemId: true,
+      lineNumber: true,
+      purchaseInvoiceLineId: true,
+      purchaseOrderLineId: true,
+      purchaseReturnOrderId: true,
+      quantity: true,
+      quantityShipped: true,
+      receiptLineId: true,
+      restockFeePercent: true,
+      returnReasonId: true,
+      unitOfMeasureCode: true,
+      unitPrice: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "purchaseReturnOrderLine" }),
   input: z.looseObject({ lineId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8203,12 +13180,38 @@ export const getPurchaseReturnOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return order line tracked entities
- *
- * @mcp read
- */
 export const getPurchaseReturnOrderLineTrackedEntities = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return order line tracked entities",
+  output: z.array(
+    rows.purchaseReturnOrderLine
+      .pick({
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        quantity: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        purchaseReturnOrderLineId: z.string(),
+        trackedEntityId: z.string(),
+        trackedEntity: z.object({
+          id: z.string(),
+          readableId: z.string().nullable(),
+          status: z.enum([
+            "Available",
+            "Consumed",
+            "On Hold",
+            "Rejected",
+            "Reserved",
+            "Scrapped"
+          ]),
+          quantity: z.number()
+        })
+      })
+      .meta({ table: "purchaseReturnOrderLine" })
+  ),
   input: z.looseObject({ lineIds: z.array(z.string()) }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8222,12 +13225,12 @@ export const getPurchaseReturnOrderLineTrackedEntities = defineServiceFn({
   }
 });
 
-/**
- * Insert purchase return order
- *
- * @mcp
- */
 export const insertPurchaseReturnOrder = defineServiceFn({
+  publish: true,
+  title: "Insert purchase return order",
+  output: rows.purchaseReturnOrder
+    .pick({ id: true, purchaseReturnOrderId: true })
+    .meta({ table: "purchaseReturnOrder" }),
   input: z.looseObject({
     supplierId: z.string(),
     purchaseReturnOrderId: z.string().optional(),
@@ -8254,12 +13257,14 @@ export const insertPurchaseReturnOrder = defineServiceFn({
   }
 });
 
-/**
- * Delete purchase return order
- *
- * @mcp destructive
- */
 export const deletePurchaseReturnOrder = defineServiceFn({
+  publish: "destructive",
+  title: "Delete purchase return order",
+  output: z.array(
+    rows.purchaseReturnOrder
+      .pick({ id: true })
+      .meta({ table: "purchaseReturnOrder" })
+  ),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "Full" },
   async run(ctx, input) {
@@ -8273,12 +13278,14 @@ export const deletePurchaseReturnOrder = defineServiceFn({
   }
 });
 
-/**
- * Delete purchase return order line
- *
- * @mcp destructive
- */
 export const deletePurchaseReturnOrderLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete purchase return order line",
+  output: z.array(
+    rows.purchaseReturnOrderLine
+      .pick({ id: true })
+      .meta({ table: "purchaseReturnOrderLine" })
+  ),
   input: z.looseObject({ lineId: z.string() }),
   permission: { "purchasing.returns": "Full" },
   async run(ctx, input) {
@@ -8292,12 +13299,20 @@ export const deletePurchaseReturnOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return order shipments
- *
- * @mcp read
- */
 export const getPurchaseReturnOrderShipments = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return order shipments",
+  output: z.array(
+    rows.shipment
+      .pick({
+        id: true,
+        shipmentId: true,
+        status: true,
+        postingDate: true,
+        createdAt: true
+      })
+      .meta({ table: "shipment" })
+  ),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8312,12 +13327,20 @@ export const getPurchaseReturnOrderShipments = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return order credits
- *
- * @mcp read
- */
 export const getPurchaseReturnOrderCredits = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return order credits",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      memoId: z.string(),
+      status: z.enum(["Draft", "Posted", "Voided"]),
+      amount: z.number(),
+      currencyCode: z.string(),
+      memoDate: z.string(),
+      postingDate: z.string().nullable()
+    })
+  ),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8332,12 +13355,21 @@ export const getPurchaseReturnOrderCredits = defineServiceFn({
   }
 });
 
-/**
- * Get purchase return order issues
- *
- * @mcp read
- */
 export const getPurchaseReturnOrderIssues = defineServiceFn({
+  publish: "read",
+  title: "Get purchase return order issues",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      purchaseReturnOrderLineId: z.string(),
+      nonConformance: z.object({
+        id: z.string(),
+        nonConformanceId: z.string(),
+        name: z.string(),
+        status: z.enum(["Closed", "In Progress", "Registered"])
+      })
+    })
+  ),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8352,12 +13384,10 @@ export const getPurchaseReturnOrderIssues = defineServiceFn({
   }
 });
 
-/**
- * Short-close ("stop expecting") a supplier return line — the shortClosePurchaseOrderLine mechanic
- *
- * @mcp
- */
 export const shortClosePurchaseReturnOrderLine = defineServiceFn({
+  publish: true,
+  title:
+    'Short-close ("stop expecting") a supplier return line — the shortClosePurchaseOrderLine mechanic',
   input: z.looseObject({
     lineId: z.string(),
     purchaseReturnOrderId: z.string(),
@@ -8372,12 +13402,28 @@ export const shortClosePurchaseReturnOrderLine = defineServiceFn({
   }
 });
 
-/**
- * Returnable receipt lines for a supplier, searched + paginated in the database via the get_returnable_receipt_lines RPC
- *
- * @mcp read
- */
 export const getReturnableLinesForSupplier = defineServiceFn({
+  publish: "read",
+  title:
+    "Returnable receipt lines for a supplier, searched + paginated in the database via the get_returnable_receipt_lines RPC",
+  output: z.array(
+    z.object({
+      alreadyReturned: z.number(),
+      itemId: z.string(),
+      itemName: z.string(),
+      itemReadableId: z.string(),
+      itemTrackingType: z.string(),
+      purchaseOrderLineId: z.string(),
+      purchaseOrderReadableId: z.string(),
+      receiptLineId: z.string(),
+      receiptReadableId: z.string(),
+      receivedQuantity: z.number(),
+      returnableQuantity: z.number(),
+      totalCount: z.number(),
+      unitOfMeasureCode: z.string(),
+      unitPrice: z.number()
+    })
+  ),
   input: z.looseObject({
     supplierId: z.string(),
     purchaseOrderId: z.string().optional(),
@@ -8399,12 +13445,56 @@ export const getReturnableLinesForSupplier = defineServiceFn({
   }
 });
 
-/**
- * Entity picker source for supplier return lines: serials/batches on hand that were received from this supplier
- *
- * @mcp read
- */
 export const getReturnableEntitiesForSupplier = defineServiceFn({
+  publish: "read",
+  title:
+    "Entity picker source for supplier return lines: serials/batches on hand that were received from this supplier",
+  output: z.union([
+    z.array(z.unknown()),
+    z.array(
+      z.object({
+        id: z.string(),
+        readableId: z.string().nullable(),
+        quantity: z.number(),
+        status: z.enum([
+          "Available",
+          "Consumed",
+          "On Hold",
+          "Rejected",
+          "Reserved",
+          "Scrapped"
+        ]),
+        attributes: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      })
+    ),
+    z.null()
+  ]),
   input: z.looseObject({ supplierId: z.string(), itemId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8420,12 +13510,20 @@ export const getReturnableEntitiesForSupplier = defineServiceFn({
   }
 });
 
-/**
- * Per-line creditable pool = shipped − already credited
- *
- * @mcp read
- */
 export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
+  publish: "read",
+  title: "Per-line creditable pool = shipped − already credited",
+  output: z.array(
+    z.object({
+      purchaseReturnOrderLineId: z.string(),
+      lineNumber: z.number(),
+      quantityShipped: z.number(),
+      quantityCredited: z.number(),
+      creditableQuantity: z.number(),
+      unitPrice: z.number(),
+      restockFeePercent: z.number()
+    })
+  ),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.returns": "View" },
   async run(ctx, input) {
@@ -8440,12 +13538,11 @@ export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
   }
 });
 
-/**
- * Issue supplier credit: one AP memo + per-line purchaseReturnOrderCreditLine breakdown
- *
- * @mcp
- */
 export const createPurchaseReturnOrderCredit = defineServiceFn({
+  publish: true,
+  title:
+    "Issue supplier credit: one AP memo + per-line purchaseReturnOrderCreditLine breakdown",
+  output: z.string(),
   input: z.looseObject({
     purchaseReturnOrderId: z.string(),
     memoDate: z.string(),
@@ -8466,16 +13563,14 @@ export const createPurchaseReturnOrderCredit = defineServiceFn({
   }
 });
 
-/**
- * Create a replacement purchase order from a supplier return: a Draft order of
- * the return lines, priced from the linked order line, else the supplier part.
- *
- * @remarks
- * One replacement per return.
- *
- * @mcp
- */
 export const createReplacementPurchaseOrder = defineServiceFn({
+  publish: true,
+  title:
+    "Create a replacement purchase order from a supplier return: a Draft order of the return lines, priced from the linked order line, else the supplier part",
+  description: "One replacement per return.",
+  output: rows.purchaseOrder
+    .pick({ id: true })
+    .meta({ table: "purchaseOrder" }),
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
   permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
@@ -8490,12 +13585,15 @@ export const createReplacementPurchaseOrder = defineServiceFn({
   }
 });
 
-/**
- * Create a presigned upload URL for a supplier interaction (purchase order/supplier quote/RFQ) document
- *
- * @mcp
- */
 export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
+  publish: true,
+  title:
+    "Create a presigned upload URL for a supplier interaction (purchase order/supplier quote/RFQ) document",
+  output: z.object({
+    signedUrl: z.string(),
+    token: z.string(),
+    path: z.string()
+  }),
   input: z.looseObject({ interactionId: z.string(), name: z.string() }),
   permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
@@ -8509,21 +13607,22 @@ export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
   }
 });
 
-/**
- * Get a signed download URL for a supplier interaction (purchase order/supplier quote/RFQ) document
- *
- * @remarks
- * A signed link to a file on the supplier interaction's Files tab, valid for an
- * hour (`expiresIn`, in seconds). The response carries the link, never the
- * file. `name` is the file's name as
- * `purchasing_getSupplierInteractionDocuments` lists it, or the name given to
- * `purchasing_createSupplierInteractionDocumentUploadUrl` (an image converted on upload, such as HEIC,
- * is listed as `.jpg` or `.webp`). A file that is not
- * there is not found.
- *
- * @mcp read
- */
 export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
+  publish: "read",
+  title:
+    "Get a signed download URL for a supplier interaction (purchase order/supplier quote/RFQ) document",
+  description: `A signed link to a file on the supplier interaction's Files tab, valid for an
+hour (\`expiresIn\`, in seconds). The response carries the link, never the
+file. \`name\` is the file's name as
+\`purchasing_getSupplierInteractionDocuments\` lists it, or the name given to
+\`purchasing_createSupplierInteractionDocumentUploadUrl\` (an image converted on upload, such as HEIC,
+is listed as \`.jpg\` or \`.webp\`). A file that is not
+there is not found.`,
+  output: z.object({
+    path: z.string(),
+    signedUrl: z.string(),
+    expiresIn: z.number()
+  }),
   input: z.object({
     interactionId: z.string().min(1),
     name: z.string().min(1)
@@ -8544,12 +13643,15 @@ export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
   }
 });
 
-/**
- * Create a presigned upload URL for a supplier interaction LINE document
- *
- * @mcp
- */
 export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
+  publish: true,
+  title:
+    "Create a presigned upload URL for a supplier interaction LINE document",
+  output: z.object({
+    signedUrl: z.string(),
+    token: z.string(),
+    path: z.string()
+  }),
   input: z.looseObject({ lineId: z.string(), name: z.string() }),
   permission: { "purchasing.purchaseOrders": "Create" },
   async run(ctx, input) {
@@ -8563,21 +13665,21 @@ export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
   }
 });
 
-/**
- * Get a signed download URL for a supplier interaction LINE document
- *
- * @remarks
- * A signed link to a file on the line's Files tab, valid for an hour
- * (`expiresIn`, in seconds). The response carries the link, never the file.
- * `name` is the file's name as `purchasing_getSupplierInteractionLineDocuments`
- * lists it, or the name given to
- * `purchasing_createSupplierInteractionLineDocumentUploadUrl` (an image converted on upload, such as HEIC,
- * is listed as `.jpg` or `.webp`). A file that is
- * not there is not found.
- *
- * @mcp read
- */
 export const getSupplierInteractionLineDocumentDownloadUrl = defineServiceFn({
+  publish: "read",
+  title: "Get a signed download URL for a supplier interaction LINE document",
+  description: `A signed link to a file on the line's Files tab, valid for an hour
+(\`expiresIn\`, in seconds). The response carries the link, never the file.
+\`name\` is the file's name as \`purchasing_getSupplierInteractionLineDocuments\`
+lists it, or the name given to
+\`purchasing_createSupplierInteractionLineDocumentUploadUrl\` (an image converted on upload, such as HEIC,
+is listed as \`.jpg\` or \`.webp\`). A file that is
+not there is not found.`,
+  output: z.object({
+    path: z.string(),
+    signedUrl: z.string(),
+    expiresIn: z.number()
+  }),
   input: z.object({ lineId: z.string().min(1), name: z.string().min(1) }),
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, { lineId, name }) {
@@ -8589,12 +13691,81 @@ export const getSupplierInteractionLineDocumentDownloadUrl = defineServiceFn({
   }
 });
 
-/**
- * Get leases
- *
- * @mcp read
- */
 export const getLeases = defineServiceFn({
+  publish: "read",
+  title: "Get leases",
+  output: z
+    .array(
+      rows.leases
+        .pick({
+          activatedAt: true,
+          annualEscalationPercent: true,
+          assetCount: true,
+          assignee: true,
+          classification: true,
+          closedAt: true,
+          commencementDate: true,
+          commencementJournalId: true,
+          companyId: true,
+          createdAt: true,
+          createdBy: true,
+          currencyCode: true,
+          currentLiability: true,
+          description: true,
+          discountRate: true,
+          endDate: true,
+          endRemindedFor: true,
+          id: true,
+          invoiceFromDate: true,
+          leaseId: true,
+          locationId: true,
+          name: true,
+          nextDueDate: true,
+          noticeDate: true,
+          noticeRemindedFor: true,
+          paymentAmount: true,
+          paymentFrequency: true,
+          paymentTiming: true,
+          status: true,
+          supplierContactId: true,
+          supplierId: true,
+          supplierLocationId: true,
+          supplierName: true,
+          updatedAt: true,
+          updatedBy: true
+        })
+        .extend({
+          customFields: z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        })
+        .meta({ table: "lease" })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -8617,12 +13788,105 @@ export const getLeases = defineServiceFn({
   }
 });
 
-/**
- * Get lease
- *
- * @mcp read
- */
 export const getLease = defineServiceFn({
+  publish: "read",
+  title: "Get lease",
+  output: rows.leases
+    .pick({
+      activatedAt: true,
+      annualEscalationPercent: true,
+      assetCount: true,
+      assignee: true,
+      classification: true,
+      closedAt: true,
+      commencementDate: true,
+      commencementJournalId: true,
+      companyId: true,
+      createdAt: true,
+      createdBy: true,
+      currencyCode: true,
+      currentLiability: true,
+      description: true,
+      discountRate: true,
+      endDate: true,
+      endRemindedFor: true,
+      id: true,
+      invoiceFromDate: true,
+      leaseId: true,
+      locationId: true,
+      name: true,
+      nextDueDate: true,
+      noticeDate: true,
+      noticeRemindedFor: true,
+      paymentAmount: true,
+      paymentFrequency: true,
+      paymentTiming: true,
+      status: true,
+      supplierContactId: true,
+      supplierId: true,
+      supplierLocationId: true,
+      supplierName: true,
+      updatedAt: true,
+      updatedBy: true
+    })
+    .extend({
+      customFields: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "lease" }),
   input: z.looseObject({ leaseId: z.string() }),
   permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
@@ -8637,16 +13901,12 @@ export const getLease = defineServiceFn({
   }
 });
 
-/**
- * Create a lease.
- *
- * @remarks
- * The caller supplies `leaseId`, the readable LSE number. The app draws it from
- * the sequence.
- *
- * @mcp
- */
 export const insertLease = defineServiceFn({
+  publish: true,
+  title: "Create a lease",
+  description: `The caller supplies \`leaseId\`, the readable LSE number. The app draws it from
+the sequence.`,
+  output: rows.lease.pick({ id: true, leaseId: true }).meta({ table: "lease" }),
   input: z.looseObject({
     leaseId: z.string(),
     name: z.string().optional(),
@@ -8682,16 +13942,12 @@ export const insertLease = defineServiceFn({
   }
 });
 
-/**
- * Update a lease's details.
- *
- * @remarks
- * The details are its name, notes, owner and notice date (`leaseDetailFields`).
- * They stay editable in every status, because nothing is measured from them.
- *
- * @mcp
- */
 export const updateLeaseDetails = defineServiceFn({
+  publish: true,
+  title: "Update a lease's details",
+  description: `The details are its name, notes, owner and notice date (\`leaseDetailFields\`).
+They stay editable in every status, because nothing is measured from them.`,
+  output: rows.lease.pick({ id: true }).meta({ table: "lease" }),
   input: z.looseObject({
     id: z.string(),
     name: z.string().nullable().optional(),
@@ -8711,12 +13967,10 @@ export const updateLeaseDetails = defineServiceFn({
   }
 });
 
-/**
- * Only a Draft lease can be deleted; cancel an active one
- *
- * @mcp destructive
- */
 export const deleteLease = defineServiceFn({
+  publish: "destructive",
+  title: "Only a Draft lease can be deleted; cancel an active one",
+  output: z.array(rows.lease.pick({ id: true }).meta({ table: "lease" })),
   input: z.looseObject({ leaseId: z.string() }),
   permission: { "purchasing.leases": "Full" },
   async run(ctx, input) {
@@ -8731,12 +13985,79 @@ export const deleteLease = defineServiceFn({
   }
 });
 
-/**
- * The lease's assets in their order
- *
- * @mcp read
- */
 export const getLeaseLines = defineServiceFn({
+  publish: "read",
+  title: "The lease's assets in their order",
+  output: z.array(
+    rows.leaseLine
+      .pick({
+        classificationOverride: true,
+        classificationOverrideReason: true,
+        companyId: true,
+        createdAt: true,
+        createdBy: true,
+        description: true,
+        economicLifeMonths: true,
+        fairValue: true,
+        fixedAssetId: true,
+        id: true,
+        initialLiability: true,
+        initialRouAsset: true,
+        leaseId: true,
+        lesseeClassification: true,
+        locationId: true,
+        ownershipTransfers: true,
+        paymentAmount: true,
+        purchaseOptionAmount: true,
+        purchaseOptionReasonablyCertain: true,
+        rouAssetCost: true,
+        serialNumber: true,
+        sortOrder: true,
+        specializedAsset: true,
+        status: true,
+        updatedAt: true,
+        updatedBy: true
+      })
+      .extend({
+        classificationInputs: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        fixedAsset: z
+          .object({
+            item: z
+              .object({
+                thumbnailPath: z.string().nullable()
+              })
+              .nullable()
+          })
+          .nullable()
+      })
+      .meta({ table: "leaseLine" })
+  ),
   input: z.looseObject({ leaseId: z.string() }),
   permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
@@ -8751,12 +14072,11 @@ export const getLeaseLines = defineServiceFn({
   }
 });
 
-/**
- * Every payment row of every asset: a long lease of many assets runs past PostgREST's 1,000-row page
- *
- * @mcp read
- */
 export const getLeasePayments = defineServiceFn({
+  publish: "read",
+  title:
+    "Every payment row of every asset: a long lease of many assets runs past PostgREST's 1,000-row page",
+  output: z.array(rows.leasePayment),
   input: z.looseObject({ leaseId: z.string() }),
   permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
@@ -8771,12 +14091,12 @@ export const getLeasePayments = defineServiceFn({
   }
 });
 
-/**
- * Removes an asset, and its payment rows with it, from a Draft lease
- *
- * @mcp destructive
- */
 export const deleteLeaseLine = defineServiceFn({
+  publish: "destructive",
+  title: "Removes an asset, and its payment rows with it, from a Draft lease",
+  output: z.array(
+    rows.leaseLine.pick({ id: true }).meta({ table: "leaseLine" })
+  ),
   input: z.looseObject({ leaseId: z.string(), leaseLineId: z.string() }),
   permission: { "purchasing.leases": "Full" },
   async run(ctx, input) {
@@ -8790,12 +14110,11 @@ export const deleteLeaseLine = defineServiceFn({
   }
 });
 
-/**
- * Add or change one payment row of a Draft lease's asset (a rent holiday, an irregular step)
- *
- * @mcp
- */
 export const upsertLeasePayment = defineServiceFn({
+  publish: true,
+  title:
+    "Add or change one payment row of a Draft lease's asset (a rent holiday, an irregular step)",
+  output: rows.leasePayment.pick({ id: true }).meta({ table: "leasePayment" }),
   input: z.looseObject({
     id: z.string().optional(),
     leaseId: z.string().min(1),
@@ -8820,12 +14139,12 @@ export const upsertLeasePayment = defineServiceFn({
   }
 });
 
-/**
- * Delete lease payment
- *
- * @mcp destructive
- */
 export const deleteLeasePayment = defineServiceFn({
+  publish: "destructive",
+  title: "Delete lease payment",
+  output: z.array(
+    rows.leasePayment.pick({ id: true }).meta({ table: "leasePayment" })
+  ),
   input: z.looseObject({ leaseId: z.string(), paymentId: z.string() }),
   permission: { "purchasing.leases": "Full" },
   async run(ctx, input) {
@@ -8839,12 +14158,48 @@ export const deleteLeasePayment = defineServiceFn({
   }
 });
 
-/**
- * The monthly schedule of every asset, each line with whether its lease run rows have posted: a long lease of many assets runs past PostgREST's 1,000-row page
- *
- * @mcp read
- */
 export const getLeaseSchedule = defineServiceFn({
+  publish: "read",
+  title:
+    "The monthly schedule of every asset, each line with whether its lease run rows have posted: a long lease of many assets runs past PostgREST's 1,000-row page",
+  output: z.array(
+    z.object({
+      closingLiability: z.number(),
+      closingRouAsset: z.number(),
+      companyId: z.string(),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      id: z.string(),
+      interestAmount: z.number(),
+      journalId: z.string().nullable(),
+      leaseCost: z.number(),
+      leaseId: z.string(),
+      leaseLineId: z.string(),
+      openingLiability: z.number(),
+      paymentAmount: z.number(),
+      periodDate: z.string(),
+      postedAt: z.string().nullable(),
+      principalAmount: z.number(),
+      rouAmortization: z.number(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable(),
+      rows: z.array(
+        z.object({
+          id: z.string(),
+          type: z.enum([
+            "Accrual",
+            "Amortization",
+            "Cost Relief",
+            "Deferral",
+            "Interest",
+            "Loss Provision"
+          ]),
+          status: z.enum(["Planned", "Posted"]),
+          journalId: z.string().nullable()
+        })
+      )
+    })
+  ),
   input: z.looseObject({ leaseId: z.string() }),
   permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
@@ -8859,12 +14214,10 @@ export const getLeaseSchedule = defineServiceFn({
   }
 });
 
-/**
- * Get lease events
- *
- * @mcp read
- */
 export const getLeaseEvents = defineServiceFn({
+  publish: "read",
+  title: "Get lease events",
+  output: z.array(rows.leaseEvent),
   input: z.looseObject({ leaseId: z.string() }),
   permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
@@ -8879,12 +14232,88 @@ export const getLeaseEvents = defineServiceFn({
   }
 });
 
-/**
- * The purchase invoices that bill the lease, and the journals that name it
- *
- * @mcp read
- */
 export const getLeaseRelatedDocuments = defineServiceFn({
+  publish: "read",
+  title:
+    "The purchase invoices that bill the lease, and the journals that name it",
+  output: z.object({
+    purchaseInvoices: z.array(
+      z.object({
+        id: z.string(),
+        invoiceId: z.string(),
+        status: z.enum([
+          "Debit Note Issued",
+          "Draft",
+          "Open",
+          "Overdue",
+          "Paid",
+          "Partially Paid",
+          "Pending",
+          "Return",
+          "Voided"
+        ]),
+        dateIssued: z.string().nullable()
+      })
+    ),
+    journals: z.array(
+      z.object({
+        id: z.string(),
+        journalEntryId: z.string(),
+        postingDate: z.string(),
+        status: z.enum([
+          "Draft",
+          "Posted",
+          "Provisional",
+          "Reversed",
+          "Superseded"
+        ]),
+        sourceType: z
+          .enum([
+            "Asset Depreciation",
+            "Asset Disposal",
+            "Asset Transfer",
+            "Burden",
+            "Charge",
+            "Credit Memo",
+            "Debit Memo",
+            "Inbound Inspection",
+            "Inventory Adjustment",
+            "Job Close",
+            "Job Consumption",
+            "Job Receipt",
+            "Lease",
+            "Lease Run",
+            "Maintenance Event",
+            "Manual",
+            "Non-Conformance",
+            "Opening Balance",
+            "Payment",
+            "Production Event",
+            "Production Order",
+            "Project Close",
+            "Project Expense",
+            "Project Issue",
+            "Project Transfer",
+            "Purchase Invoice",
+            "Purchase Receipt",
+            "Purchase Return",
+            "Purchase Return Shipment",
+            "Reimbursement",
+            "Revenue Recognition",
+            "Sales Invoice",
+            "Sales Return",
+            "Sales Return Receipt",
+            "Sales Return Shipment",
+            "Sales Shipment",
+            "Service Job",
+            "Service Order",
+            "Timesheet",
+            "Transfer Receipt"
+          ])
+          .nullable()
+      })
+    )
+  }),
   input: z.looseObject({ leaseId: z.string() }),
   permission: { "purchasing.leases": "View" },
   async run(ctx, input) {
@@ -8899,12 +14328,21 @@ export const getLeaseRelatedDocuments = defineServiceFn({
   }
 });
 
-/**
- * Get a supplier stage
- *
- * @mcp read
- */
 export const getSupplierStage = defineServiceFn({
+  publish: "read",
+  title: "Get a supplier stage",
+  output: z
+    .object({
+      color: z.string().nullable(),
+      companyId: z.string(),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      id: z.string(),
+      name: z.string(),
+      updatedAt: z.string().nullable(),
+      updatedBy: z.string().nullable()
+    })
+    .meta({ table: "supplierStage" }),
   input: z.object({ supplierStageId: z.string() }),
   permission: { "purchasing.supplierStages": "View" },
   async run(ctx, { supplierStageId }) {
@@ -8919,12 +14357,18 @@ export const getSupplierStage = defineServiceFn({
   }
 });
 
-/**
- * Get supplier stages
- *
- * @mcp read
- */
 export const getSupplierStages = defineServiceFn({
+  publish: "read",
+  title: "Get supplier stages",
+  output: z.array(
+    z
+      .object({
+        color: z.string().nullable(),
+        id: z.string(),
+        name: z.string()
+      })
+      .meta({ table: "supplierStage" })
+  ),
   input: z.object({
     limit: z
       .number()
@@ -8947,12 +14391,18 @@ export const getSupplierStages = defineServiceFn({
   }
 });
 
-/**
- * Get supplier stages list
- *
- * @mcp read
- */
 export const getSupplierStagesList = defineServiceFn({
+  publish: "read",
+  title: "Get supplier stages list",
+  output: z.array(
+    z
+      .object({
+        color: z.string().nullable(),
+        id: z.string(),
+        name: z.string()
+      })
+      .meta({ table: "supplierStage" })
+  ),
   input: z.object({}),
   permission: "employee",
   async run(ctx) {
@@ -8963,12 +14413,16 @@ export const getSupplierStagesList = defineServiceFn({
   }
 });
 
-/**
- * Create a supplier stage
- *
- * @mcp
- */
 export const createSupplierStage = defineServiceFn({
+  publish: true,
+  title: "Create a supplier stage",
+  output: z.array(
+    z
+      .object({
+        id: z.string()
+      })
+      .meta({ table: "supplierStage" })
+  ),
   input: z.object({
     name: z.string().trim().min(1),
     color: z.enum(colorNames).nullish()
@@ -8987,18 +14441,25 @@ export const createSupplierStage = defineServiceFn({
   }
 });
 
-/**
- * Update a supplier stage
- *
- * @param color - A badge color. Leave out to keep the stage's color; null clears it.
- *
- * @mcp
- */
 export const updateSupplierStage = defineServiceFn({
+  publish: true,
+  title: "Update a supplier stage",
+  output: z.array(
+    z
+      .object({
+        id: z.string()
+      })
+      .meta({ table: "supplierStage" })
+  ),
   input: z.object({
     id: z.string(),
     name: z.string().trim().min(1),
-    color: z.enum(colorNames).nullish()
+    color: z
+      .enum(colorNames)
+      .nullish()
+      .describe(
+        "A badge color. Leave out to keep the stage's color; null clears it."
+      )
   }),
   permission: { "purchasing.supplierStages": "Edit" },
   async run(ctx, { id, name, color }) {
@@ -9015,12 +14476,17 @@ export const updateSupplierStage = defineServiceFn({
   }
 });
 
-/**
- * Delete a supplier stage. Its suppliers keep their Supplier Status and lose the stage.
- *
- * @mcp destructive
- */
 export const deleteSupplierStage = defineServiceFn({
+  publish: "destructive",
+  title:
+    "Delete a supplier stage. Its suppliers keep their Supplier Status and lose the stage",
+  output: z.array(
+    z
+      .object({
+        id: z.string()
+      })
+      .meta({ table: "supplierStage" })
+  ),
   input: z.object({ supplierStageId: z.string() }),
   permission: { "purchasing.supplierStages": "Full" },
   async run(ctx, { supplierStageId }) {
@@ -9035,23 +14501,38 @@ export const deleteSupplierStage = defineServiceFn({
   }
 });
 
-/**
- * Get the parts an item's Request Quote offers.
- *
- * @remarks
- * The item, and the parts to buy for one of it from its Active make method,
- * or its latest version without one; a row's `quantity` is for one of the
- * item, in the part's inventory unit. Each has a supplier to start from
- * (`defaultSupplierId`): the preferred supplier, else the only supplier with
- * a supplier part. purchasing_requestQuoteFromItem takes the rows chosen as
- * its `lines`. Also needs View on the item's own page.
- *
- * @param itemId - The item the quote is for.
- *
- * @mcp
- */
 export const getRequestQuoteRows = defineServiceFn({
-  input: z.object({ itemId: z.string().min(1) }),
+  publish: true,
+  title: "Get the parts an item's Request Quote offers",
+  description: `The item, and the parts to buy for one of it from its Active make method,
+or its latest version without one; a row's \`quantity\` is for one of the
+item, in the part's inventory unit. Each has a supplier to start from
+(\`defaultSupplierId\`): the preferred supplier, else the only supplier with
+a supplier part. purchasing_requestQuoteFromItem takes the rows chosen as
+its \`lines\`. Also needs View on the item's own page.`,
+  output: z.object({
+    item: z.object({
+      id: z.string(),
+      readableId: z.string(),
+      name: z.string(),
+      replenishmentSystem: z.enum(["Buy", "Buy and Make", "Make"]),
+      defaultSupplierId: z.string().nullable()
+    }),
+    rows: z.array(
+      z.object({
+        itemId: z.string(),
+        itemReadableId: z.string(),
+        description: z.string(),
+        unitOfMeasureCode: z.string().nullable(),
+        quantity: z.number(),
+        usedIn: z.array(z.string()),
+        defaultSupplierId: z.string().nullable()
+      })
+    )
+  }),
+  input: z.object({
+    itemId: z.string().min(1).describe("The item the quote is for.")
+  }),
   // The item's own page is checked in `run`: a row rule cannot sit beside a page.
   permission: { "purchasing.rfqs": "View" },
 
@@ -9159,16 +14640,19 @@ export const getRequestQuoteRows = defineServiceFn({
   }
 });
 
-/**
- * Creates the Draft RFQs for an item or its Bill of Material, one per set of
- * suppliers, in one transaction. Nothing goes to a supplier until each RFQ is
- * finalized.
- *
- * @returns `rfqs`, the id and number of each new RFQ.
- *
- * @mcp
- */
 export const requestQuoteFromItem = defineServiceFn({
+  publish: true,
+  title:
+    "Creates the Draft RFQs for an item or its Bill of Material, one per set of suppliers, in one transaction. Nothing goes to a supplier until each RFQ is finalized",
+  description: "Returns `rfqs`, the id and number of each new RFQ.",
+  output: z.object({
+    rfqs: z.array(
+      z.object({
+        id: z.string(),
+        rfqId: z.string()
+      })
+    )
+  }),
   input: requestQuoteValidator,
   permission: { "purchasing.rfqs": "Create" },
 

@@ -9,6 +9,7 @@ import { logOwnershipTransfer } from "@carbon/auth/auth-events.server";
 import { hashApiKey } from "@carbon/auth/auth.server";
 import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
+import { rows } from "@carbon/database/row-schemas";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -173,22 +174,30 @@ const billingAddressInput = z.object({
   fax: z.string().nullable().optional(),
   email: z.string().email().nullable().optional()
 });
-/**
- * Update the accounting settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether money shows its
- * trailing zeros, the fixed-asset tax depreciation (on or off, its rate, and
- * the deferred tax liability and expense accounts on the company's account
- * defaults), and the ASC 842 lease policy (the classification thresholds,
- * the default lessor discount rate and lessee incremental borrowing rate in
- * percentage points, the short-term lease expedient, and how many days ahead
- * a lease's owner is reminded). The lease policy applies to later lease
- * activations only.
- *
- * @mcp
- */
 export const updateAccountingSettings = defineServiceFn({
+  publish: true,
+  title: "Update the accounting settings",
+  description: `Writes the fields sent and leaves the rest: whether money shows its
+trailing zeros, the fixed-asset tax depreciation (on or off, its rate, and
+the deferred tax liability and expense accounts on the company's account
+defaults), and the ASC 842 lease policy (the classification thresholds,
+the default lessor discount rate and lessee incremental borrowing rate in
+percentage points, the short-term lease expedient, and how many days ahead
+a lease's owner is reminded). The lease policy applies to later lease
+activations only.`,
+  output: z.object({
+    showCurrencyTrailingZeros: z.boolean().nullable().optional(),
+    assetTaxDepreciationEnabled: z.boolean().nullable().optional(),
+    assetTaxRate: z.number().nullable().optional(),
+    deferredTaxLiabilityAccountId: z.string().nullable().optional(),
+    deferredTaxExpenseAccountId: z.string().nullable().optional(),
+    leaseMajorPartThresholdPercent: z.number().nullable().optional(),
+    leaseSubstantiallyAllThresholdPercent: z.number().nullable().optional(),
+    leaseDefaultDiscountRate: z.number().nullable().optional(),
+    leaseIncrementalBorrowingRate: z.number().nullable().optional(),
+    leaseShortTermExpedient: z.boolean().nullable().optional(),
+    leaseReminderDays: z.number().nullable().optional()
+  }),
   input: z.object({
     showCurrencyTrailingZeros: z.boolean().optional(),
     assetTaxDepreciationEnabled: z.boolean().optional(),
@@ -242,20 +251,19 @@ export const updateAccountingSettings = defineServiceFn({
   }
 });
 
-/**
- * Write the journals the accounting cutover would have written for documents posted without one.
- *
- * @remarks
- * A company that enabled accounting before the enable wrote journals has
- * documents posted on or after its cutover with no journal. This runs the
- * `journal-legacy-documents` posting, which journals each of them, and
- * returns how many documents it journaled. A document that has a journal is
- * left alone, so a second run journals nothing. Refused before the
- * accounting cutover.
- *
- * @mcp
- */
 export const writeMissingJournals = defineServiceFn({
+  publish: true,
+  title:
+    "Write the journals the accounting cutover would have written for documents posted without one",
+  description: `A company that enabled accounting before the enable wrote journals has
+documents posted on or after its cutover with no journal. This runs the
+\`journal-legacy-documents\` posting, which journals each of them, and
+returns how many documents it journaled. A document that has a journal is
+left alone, so a second run journals nothing. Refused before the
+accounting cutover.`,
+  output: z.object({
+    documents: z.number()
+  }),
   input: z.object({}),
   permission: {
     "settings.accounting": "Edit",
@@ -282,25 +290,46 @@ export const writeMissingJournals = defineServiceFn({
   }
 });
 
-/**
- * Update the inventory settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: what a kanban card prints
- * (label, QR code or URL) and the size its label prints at (a letter sheet of
- * six, or a 4" x 2" or 3" x 2" thermal label), the shelf-life and expiry policy (the near-expiry
- * warning in days, null to turn the badges off; the default shelf life of a
- * new item; which inputs a calculated expiry reads; and what consuming an
- * expired entity does), whether finishing a picking list with unpicked
- * material warns or refuses, and when unconsumed picked material is returned
- * (when the job completes, or when each operation is done), and whether a
- * new receipt's lines start at a received quantity of 0 instead of the
- * quantity still to receive, and whether a purchase order receipt numbers
- * its batches from the purchase order and the day received.
- *
- * @mcp
- */
 export const updateInventorySettings = defineServiceFn({
+  publish: true,
+  title: "Update the inventory settings",
+  description: `Writes the fields sent and leaves the rest: what a kanban card prints
+(label, QR code or URL) and the size its label prints at (a letter sheet of
+six, or a 4" x 2" or 3" x 2" thermal label), the shelf-life and expiry policy (the near-expiry
+warning in days, null to turn the badges off; the default shelf life of a
+new item; which inputs a calculated expiry reads; and what consuming an
+expired entity does), whether finishing a picking list with unpicked
+material warns or refuses, and when unconsumed picked material is returned
+(when the job completes, or when each operation is done), and whether a
+new receipt's lines start at a received quantity of 0 instead of the
+quantity still to receive, and whether a purchase order receipt numbers
+its batches from the purchase order and the day received.`,
+  output: z.object({
+    kanbanOutput: z.enum(["label", "qrcode", "url"]).nullable().optional(),
+    kanbanLabelSize: z
+      .enum(["label3x2", "label4x2", "letter"])
+      .nullable()
+      .optional(),
+    inventoryShelfLife: z
+      .object({
+        nearExpiryWarningDays: z.number().nullable(),
+        defaultShelfLifeDays: z.number(),
+        calculatedInputScope: z.enum(["AllInputs", "ManagedInputsOnly"]),
+        expiredEntityPolicy: z.enum(["Block", "BlockWithOverride", "Warn"])
+      })
+      .nullable()
+      .optional(),
+    incompletePickingListPolicy: z
+      .enum(["error", "warn"])
+      .nullable()
+      .optional(),
+    returnPickedMaterialTiming: z
+      .enum(["job", "operation"])
+      .nullable()
+      .optional(),
+    receiptQuantitiesStartAtZero: z.boolean().nullable().optional(),
+    receiptBatchNumbersFromPurchaseOrder: z.boolean().nullable().optional()
+  }),
   input: z.object({
     kanbanOutput: z.enum(kanbanOutputTypes).optional(),
     kanbanLabelSize: z.enum(kanbanLabelSizes).optional(),
@@ -332,21 +361,46 @@ export const updateInventorySettings = defineServiceFn({
   }
 });
 
-/**
- * Update the invoicing settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: what happens to a recurring
- * invoice when the daily job creates it, the receivables email (the Reply-To
- * and a CC on automated invoice emails), who is also notified about
- * invoices, whether documents print the centralized receivables billing
- * address, that address itself (a null field clears it) and the default CC
- * on customer emails. "Post and Send via Stripe" is refused until Stripe is
- * connected in Integrations, or every recurring invoice would be held.
- *
- * @mcp
- */
 export const updateInvoicingSettings = defineServiceFn({
+  publish: true,
+  title: "Update the invoicing settings",
+  description: `Writes the fields sent and leaves the rest: what happens to a recurring
+invoice when the daily job creates it, the receivables email (the Reply-To
+and a CC on automated invoice emails), who is also notified about
+invoices, whether documents print the centralized receivables billing
+address, that address itself (a null field clears it) and the default CC
+on customer emails. "Post and Send via Stripe" is refused until Stripe is
+connected in Integrations, or every recurring invoice would be held.`,
+  output: z.object({
+    invoiceAutomation: z
+      .enum([
+        "Draft Only",
+        "Post",
+        "Post and Email",
+        "Post and Send via Stripe"
+      ])
+      .nullable()
+      .optional(),
+    accountsReceivableEmail: z.string().nullable().optional(),
+    invoiceNotificationGroup: z.array(z.string()).nullable().optional(),
+    accountsReceivableAddress: z.boolean().nullable().optional(),
+    accountsReceivableBillingAddress: z
+      .object({
+        name: z.string().nullable().optional(),
+        addressLine1: z.string().nullable().optional(),
+        addressLine2: z.string().nullable().optional(),
+        city: z.string().nullable().optional(),
+        state: z.string().nullable().optional(),
+        postalCode: z.string().nullable().optional(),
+        countryCode: z.string().nullable().optional(),
+        phone: z.string().nullable().optional(),
+        fax: z.string().nullable().optional(),
+        email: z.string().nullable().optional()
+      })
+      .nullable()
+      .optional(),
+    defaultCustomerCc: z.array(z.string()).nullable().optional()
+  }),
   input: z.object({
     invoiceAutomation: z.enum(inheritableInvoiceAutomations).optional(),
     accountsReceivableEmail: z.string().email().nullable().optional(),
@@ -396,21 +450,25 @@ export const updateInvoicingSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the items settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether material ids are
- * generated from their properties, whether material sizes use metric units,
- * whether item ids may contain lowercase letters, whether the BoM explorer
- * shows readable ids, how strictly a released revision controls changes
- * (off, warn or enforce), whether a backflush consumes only from a line's Pull
- * From storage unit (strict backflush), and whether a strict backflush refuses
- * to take that storage unit below zero.
- *
- * @mcp
- */
 export const updateItemsSettings = defineServiceFn({
+  publish: true,
+  title: "Update the items settings",
+  description: `Writes the fields sent and leaves the rest: whether material ids are
+generated from their properties, whether material sizes use metric units,
+whether item ids may contain lowercase letters, whether the BoM explorer
+shows readable ids, how strictly a released revision controls changes
+(off, warn or enforce), whether a backflush consumes only from a line's Pull
+From storage unit (strict backflush), and whether a strict backflush refuses
+to take that storage unit below zero.`,
+  output: z.object({
+    materialGeneratedIds: z.boolean().nullable().optional(),
+    useMetric: z.boolean().nullable().optional(),
+    allowLowercaseItemIds: z.boolean().nullable().optional(),
+    showBomExplorerReadableId: z.boolean().nullable().optional(),
+    requireBackflushStorageUnit: z.boolean().nullable().optional(),
+    preventNegativeBackflush: z.boolean().nullable().optional(),
+    plmReleaseControl: z.enum(["enforce", "off", "warn"]).nullable().optional()
+  }),
   input: z.object({
     materialGeneratedIds: z.boolean().optional(),
     useMetric: z.boolean().optional(),
@@ -433,26 +491,50 @@ export const updateItemsSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the production settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: who is notified when an
- * inventory or a sales job completes, whether opening an operation starts its
- * timer, whether the job traveler lists materials and operations, whether
- * tracked material is pre-selected without a picking list, when a produced
- * unit draws its serial number (when the job is created, when it is released,
- * or the first time the unit is worked on, scrapped or received), and whether
- * one location requires an assigned operator before the scheduler places work
- * there, whether travelers print at the pick, whether an operation needs its
- * tracked parts issued before completion, whether releasing a job creates
- * its picking list, and whether that list picks made parts from stock. The staffing rule lives on the location row and is written for the
- * company's own location only, so a settings admin without the resources
- * permission can still set it. Changing it re-plans the location.
- *
- * @mcp
- */
 export const updateProductionSettings = defineServiceFn({
+  publish: true,
+  title: "Update the production settings",
+  description: `Writes the fields sent and leaves the rest: who is notified when an
+inventory or a sales job completes, whether opening an operation starts its
+timer, whether the job traveler lists materials and operations, whether
+tracked material is pre-selected without a picking list, when a produced
+unit draws its serial number (when the job is created, when it is released,
+or the first time the unit is worked on, scrapped or received), and whether
+one location requires an assigned operator before the scheduler places work
+there, whether travelers print at the pick, whether an operation needs its
+tracked parts issued before completion, whether releasing a job creates
+its picking list, and whether that list picks made parts from stock. The staffing rule lives on the location row and is written for the
+company's own location only, so a settings admin without the resources
+permission can still set it. Changing it re-plans the location.`,
+  output: z.object({
+    inventoryJobCompletedNotificationGroup: z
+      .array(z.string())
+      .nullable()
+      .optional(),
+    salesJobCompletedNotificationGroup: z
+      .array(z.string())
+      .nullable()
+      .optional(),
+    autoStartOperationTimer: z.boolean().nullable().optional(),
+    includeMaterialsOnTraveler: z.boolean().nullable().optional(),
+    includeOperationsOnTraveler: z.boolean().nullable().optional(),
+    autoSelectMaterialWithoutPickingList: z.boolean().nullable().optional(),
+    serialNumberTiming: z
+      .enum(["jobCreation", "jobRelease", "production"])
+      .nullable()
+      .optional(),
+    travelerLabels: z.boolean().nullable().optional(),
+    requireTrackedMaterialsIssued: z.boolean().nullable().optional(),
+    autoPickingListOnRelease: z.boolean().nullable().optional(),
+    pickMadePartsOnRelease: z.boolean().nullable().optional(),
+    locationStaffing: z
+      .object({
+        locationId: z.string(),
+        requiresStaffing: z.boolean()
+      })
+      .nullable()
+      .optional()
+  }),
   input: z.object({
     inventoryJobCompletedNotificationGroup: notificationGroup.optional(),
     salesJobCompletedNotificationGroup: notificationGroup.optional(),
@@ -535,25 +617,58 @@ export const updateProductionSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the purchasing settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether documents print the
- * centralized payables billing address, that address itself (a null field
- * clears it), whether a supplier needs a contact with an email before its
- * documents issue, whether every supplier contact needs an email, whether the
- * RFQ and supplier quote send dialogs start with every part file ticked,
- * whether approving a purchase order needs the approver's
- * signature on file, when a purchase updates the item's price (on invoice post
- * or on order finalize), whether a receipt updates the supplier lead time,
- * whether supplier readable ids show, who is notified about supplier quotes,
- * the default CC on supplier emails, and which part numbers new purchase
- * order lines print (a supplier's own choice overrides it).
- *
- * @mcp
- */
 export const updatePurchasingSettings = defineServiceFn({
+  publish: true,
+  title: "Update the purchasing settings",
+  description: `Writes the fields sent and leaves the rest: whether documents print the
+centralized payables billing address, that address itself (a null field
+clears it), whether a supplier needs a contact with an email before its
+documents issue, whether every supplier contact needs an email, whether the
+RFQ and supplier quote send dialogs start with every part file ticked,
+whether approving a purchase order needs the approver's
+signature on file, when a purchase updates the item's price (on invoice post
+or on order finalize), whether a receipt updates the supplier lead time,
+whether supplier readable ids show, who is notified about supplier quotes,
+the default CC on supplier emails, and which part numbers new purchase
+order lines print (a supplier's own choice overrides it).`,
+  output: z.object({
+    accountsPayableAddress: z.boolean().nullable().optional(),
+    accountsPayableBillingAddress: z
+      .object({
+        name: z.string().nullable().optional(),
+        addressLine1: z.string().nullable().optional(),
+        addressLine2: z.string().nullable().optional(),
+        city: z.string().nullable().optional(),
+        state: z.string().nullable().optional(),
+        postalCode: z.string().nullable().optional(),
+        countryCode: z.string().nullable().optional(),
+        phone: z.string().nullable().optional(),
+        fax: z.string().nullable().optional(),
+        email: z.string().nullable().optional()
+      })
+      .nullable()
+      .optional(),
+    requireSupplierContactAndLocation: z.boolean().nullable().optional(),
+    requireSupplierContactEmail: z.boolean().nullable().optional(),
+    includeSupplierPartFiles: z.boolean().nullable().optional(),
+    requirePurchaseOrderApprovalSignature: z.boolean().nullable().optional(),
+    requirePromisedDateToFinalizePurchaseOrder: z
+      .boolean()
+      .nullable()
+      .optional(),
+    purchasePriceUpdateTiming: z
+      .enum(["Purchase Invoice Post", "Purchase Order Finalize"])
+      .nullable()
+      .optional(),
+    updateLeadTimesOnReceipt: z.boolean().nullable().optional(),
+    showSupplierReadableId: z.boolean().nullable().optional(),
+    supplierQuoteNotificationGroup: z.array(z.string()).nullable().optional(),
+    defaultSupplierCc: z.array(z.string()).nullable().optional(),
+    supplierPartNumberDisplay: z
+      .enum(["Ours First", "Ours Only", "Theirs First", "Theirs Only"])
+      .nullable()
+      .optional()
+  }),
   input: z.object({
     accountsPayableAddress: z.boolean().optional(),
     accountsPayableBillingAddress: billingAddressInput.optional(),
@@ -605,24 +720,37 @@ export const updatePurchasingSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the quality settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether an inspection needs a
- * second person to sign it off, whether a serial unit with an open issue is on
- * hold on the shop floor, the sampling standard inspection plans use,
- * the open-issue target on the quality dashboard, and who is notified when a
- * gauge goes out of calibration. Then one location's goods-in storage units:
- * the inspection storage unit received parts wait in, and the rejected
- * storage unit rejected stock moves to (null clears one). Each must be an
- * active storage unit at that location. A location is a
- * resources record: without the resources update permission it is refused.
- * The location and the company settings are written in one transaction.
- *
- * @mcp
- */
 export const updateQualitySettings = defineServiceFn({
+  publish: true,
+  title: "Update the quality settings",
+  description: `Writes the fields sent and leaves the rest: whether an inspection needs a
+second person to sign it off, whether a serial unit with an open issue is on
+hold on the shop floor, the sampling standard inspection plans use,
+the open-issue target on the quality dashboard, and who is notified when a
+gauge goes out of calibration. Then one location's goods-in storage units:
+the inspection storage unit received parts wait in, and the rejected
+storage unit rejected stock moves to (null clears one). Each must be an
+active storage unit at that location. A location is a
+resources record: without the resources update permission it is refused.
+The location and the company settings are written in one transaction.`,
+  output: z.object({
+    enforceInspectionFourEyes: z.boolean().nullable().optional(),
+    holdUnitsWithOpenIssues: z.boolean().nullable().optional(),
+    samplingStandard: z.enum(["ANSI_Z1_4", "ISO_2859_1"]).nullable().optional(),
+    qualityIssueTarget: z.number().nullable().optional(),
+    gaugeCalibrationExpiredNotificationGroup: z
+      .array(z.string())
+      .nullable()
+      .optional(),
+    locationGoodsInStorage: z
+      .object({
+        locationId: z.string(),
+        inspectionStorageUnitId: z.string().nullable().optional(),
+        rejectedStorageUnitId: z.string().nullable().optional()
+      })
+      .nullable()
+      .optional()
+  }),
   input: z.object({
     enforceInspectionFourEyes: z.boolean().optional(),
     holdUnitsWithOpenIssues: z.boolean().optional(),
@@ -713,17 +841,25 @@ export const updateQualitySettings = defineServiceFn({
   }
 });
 
-/**
- * Update the resources settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: who is notified about a new
- * suggestion, and who is notified about a maintenance, quality, operations or
- * other dispatch.
- *
- * @mcp
- */
 export const updateResourcesSettings = defineServiceFn({
+  publish: true,
+  title: "Update the resources settings",
+  description: `Writes the fields sent and leaves the rest: who is notified about a new
+suggestion, and who is notified about a maintenance, quality, operations or
+other dispatch.`,
+  output: z.object({
+    suggestionNotificationGroup: z.array(z.string()).nullable().optional(),
+    maintenanceDispatchNotificationGroup: z
+      .array(z.string())
+      .nullable()
+      .optional(),
+    qualityDispatchNotificationGroup: z.array(z.string()).nullable().optional(),
+    operationsDispatchNotificationGroup: z
+      .array(z.string())
+      .nullable()
+      .optional(),
+    otherDispatchNotificationGroup: z.array(z.string()).nullable().optional()
+  }),
   input: z.object({
     suggestionNotificationGroup: notificationGroup.optional(),
     maintenanceDispatchNotificationGroup: notificationGroup.optional(),
@@ -765,23 +901,49 @@ export const updateResourcesSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the sales settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether a customer needs a
- * contact and location, whether every customer contact needs an email, whether customer readable ids show, the digital quote
- * (on or off, who is notified, and whether accepting one asks for a purchase
- * order), who is notified when an RFQ is ready and when a sales rule is
- * broken, the default markup per cost category on a quote line, the
- * level of the delivery date check a sales order line runs (an item's
- * Planning tab can override it per location), and which part numbers new
- * quote, sales order, invoice and packing slip lines print (a customer's own
- * choice overrides it).
- *
- * @mcp
- */
 export const updateSalesSettings = defineServiceFn({
+  publish: true,
+  title: "Update the sales settings",
+  description: `Writes the fields sent and leaves the rest: whether a customer needs a
+contact and location, whether every customer contact needs an email, whether customer readable ids show, the digital quote
+(on or off, who is notified, and whether accepting one asks for a purchase
+order), who is notified when an RFQ is ready and when a sales rule is
+broken, the default markup per cost category on a quote line, the
+level of the delivery date check a sales order line runs (an item's
+Planning tab can override it per location), and which part numbers new
+quote, sales order, invoice and packing slip lines print (a customer's own
+choice overrides it).`,
+  output: z.object({
+    requireCustomerContactAndLocation: z.boolean().nullable().optional(),
+    requireCustomerContactEmail: z.boolean().nullable().optional(),
+    showCustomerReadableId: z.boolean().nullable().optional(),
+    digitalQuoteEnabled: z.boolean().nullable().optional(),
+    digitalQuoteNotificationGroup: z.array(z.string()).nullable().optional(),
+    digitalQuoteIncludesPurchaseOrders: z.boolean().nullable().optional(),
+    rfqReadyNotificationGroup: z.array(z.string()).nullable().optional(),
+    salesRuleNotificationGroup: z.array(z.string()).nullable().optional(),
+    deliveryDateControl: z
+      .enum(["Capacity", "Lead Time", "None", "Stock"])
+      .nullable()
+      .optional(),
+    quoteLineCategoryMarkups: z
+      .object({
+        materialCost: z.number(),
+        partCost: z.number(),
+        toolCost: z.number(),
+        consumableCost: z.number(),
+        laborCost: z.number(),
+        machineCost: z.number(),
+        overheadCost: z.number(),
+        outsideCost: z.number()
+      })
+      .nullable()
+      .optional(),
+    customerPartNumberDisplay: z
+      .enum(["Ours First", "Ours Only", "Theirs First", "Theirs Only"])
+      .nullable()
+      .optional()
+  }),
   input: z.object({
     requireCustomerContactAndLocation: z.boolean().optional(),
     requireCustomerContactEmail: z.boolean().optional(),
@@ -868,22 +1030,29 @@ export const updatePeopleSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the time settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether timecards are on, the
- * timekeeping controls (Standard or DCAA), the entry window in days, the
- * timecard check on a submitted week (Off, Warn or Block), the
- * certification texts exempt and non-exempt staff sign at submit (empty
- * clears one), and the standard weekly hours an exempt employee's week is
- * diluted to. DCAA is refused without both certification texts, and,
- * when it turns on, while a Released standard project has no cost
- * objective.
- *
- * @mcp
- */
 export const updateTimeSettings = defineServiceFn({
+  publish: true,
+  title: "Update the time settings",
+  description: `Writes the fields sent and leaves the rest: whether timecards are on, the
+timekeeping controls (Standard or DCAA), the entry window in days, the
+timecard check on a submitted week (Off, Warn or Block), the
+certification texts exempt and non-exempt staff sign at submit (empty
+clears one), and the standard weekly hours an exempt employee's week is
+diluted to. DCAA is refused without both certification texts, and,
+when it turns on, while a Released standard project has no cost
+objective.`,
+  output: z.object({
+    timeCardEnabled: z.boolean().nullable().optional(),
+    timekeepingControls: z.enum(["DCAA", "Standard"]).nullable().optional(),
+    timesheetEntryWindowDays: z.number().nullable().optional(),
+    timesheetTimecardCheck: z
+      .enum(["Block", "Off", "Warn"])
+      .nullable()
+      .optional(),
+    certificationTextExempt: z.string().nullable().optional(),
+    certificationTextNonExempt: z.string().nullable().optional(),
+    standardWeeklyHours: z.number().nullable().optional()
+  }),
   input: z.object({
     timeCardEnabled: z.boolean().optional(),
     timekeepingControls: z.enum(timekeepingControlsModes).optional(),
@@ -923,23 +1092,31 @@ export const updateTimeSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the service settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: the labor cost per hour, which
- * each service time entry posts its cost at, and the default bill rate per
- * hour, which a new service job copies. A null rate clears it.
- *
- * @param serviceLaborCostRate - The labor cost per hour, in the company's base currency.
- * @param serviceLaborBillRate - The default bill rate per hour, in the company's base currency.
- *
- * @mcp
- */
 export const updateServiceSettings = defineServiceFn({
+  publish: true,
+  title: "Update the service settings",
+  description: `Writes the fields sent and leaves the rest: the labor cost per hour, which
+each service time entry posts its cost at, and the default bill rate per
+hour, which a new service job copies. A null rate clears it.`,
+  output: z.object({
+    serviceLaborCostRate: z.number().nullable().optional(),
+    serviceLaborBillRate: z.number().nullable().optional()
+  }),
   input: z.object({
-    serviceLaborCostRate: z.number().min(0).nullable().optional(),
-    serviceLaborBillRate: z.number().min(0).nullable().optional()
+    serviceLaborCostRate: z
+      .number()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe("The labor cost per hour, in the company's base currency."),
+    serviceLaborBillRate: z
+      .number()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe(
+        "The default bill rate per hour, in the company's base currency."
+      )
   }),
   permission: { "settings.service": "Edit" },
   async run(ctx, input) {
@@ -954,24 +1131,23 @@ export const updateServiceSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the sequence settings.
- *
- * @remarks
- * How the `%{ww}` token counts weeks in document, serial and batch numbers:
- * `iso` (ISO 8601, the default: weeks start on Monday, and week 1 is the week
- * with the year's first Thursday) or `us` (weeks start on Sunday, and week 1
- * is the week of 1 January). In a format with `%{ww}` and no `%{mm}` or
- * `%{dd}`, `%{yyyy}` and `%{yy}` are the year the week belongs to. Numbers
- * already issued keep their week.
- *
- * @param sequenceWeekNumbering - `iso` or `us`.
- *
- * @mcp
- */
 export const updateSequenceSettings = defineServiceFn({
+  publish: true,
+  title: "Update the sequence settings",
+  description: `How the \`%{ww}\` token counts weeks in document, serial and batch numbers:
+\`iso\` (ISO 8601, the default: weeks start on Monday, and week 1 is the week
+with the year's first Thursday) or \`us\` (weeks start on Sunday, and week 1
+is the week of 1 January). In a format with \`%{ww}\` and no \`%{mm}\` or
+\`%{dd}\`, \`%{yyyy}\` and \`%{yy}\` are the year the week belongs to. Numbers
+already issued keep their week.`,
+  output: z.object({
+    sequenceWeekNumbering: z.enum(["iso", "us"]).nullable().optional()
+  }),
   input: z.object({
-    sequenceWeekNumbering: z.enum(weekNumberings).optional()
+    sequenceWeekNumbering: z
+      .enum(weekNumberings)
+      .optional()
+      .describe("`iso` or `us`.")
   }),
   permission: { "settings.sequences": "Edit" },
   async run(ctx, input) {
@@ -986,17 +1162,16 @@ export const updateSequenceSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the project settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether timesheets need
- * approval before they post, and whether every project charge needs an
- * element.
- *
- * @mcp
- */
 export const updateProjectSettings = defineServiceFn({
+  publish: true,
+  title: "Update the project settings",
+  description: `Writes the fields sent and leaves the rest: whether timesheets need
+approval before they post, and whether every project charge needs an
+element.`,
+  output: z.object({
+    timesheetApprovalRequired: z.boolean().nullable().optional(),
+    requireProjectElement: z.boolean().nullable().optional()
+  }),
   input: z.object({
     timesheetApprovalRequired: z.boolean().optional(),
     requireProjectElement: z.boolean().optional()
@@ -1014,20 +1189,18 @@ export const updateProjectSettings = defineServiceFn({
   }
 });
 
-/**
- * Turn the company-wide two-factor requirement on or off.
- *
- * @remarks
- * Requiring two-factor authentication is a Business plan feature; turning it
- * off is always allowed, so a downgraded company is never locked out. When it
- * goes from off to on, every active employee is emailed. It is not announced
- * when the stored value was already on, when the stored value cannot be read,
- * or in a controlled environment, where two-factor is mandatory from the day
- * of deployment.
- *
- * @mcp
- */
 export const updateSecuritySettings = defineServiceFn({
+  publish: true,
+  title: "Turn the company-wide two-factor requirement on or off",
+  description: `Requiring two-factor authentication is a Business plan feature; turning it
+off is always allowed, so a downgraded company is never locked out. When it
+goes from off to on, every active employee is emailed. It is not announced
+when the stored value was already on, when the stored value cannot be read,
+or in a controlled environment, where two-factor is mandatory from the day
+of deployment.`,
+  output: z.object({
+    requireMfa: z.boolean()
+  }),
   input: z.object({ requireMfa: z.boolean() }),
   permission: { "settings.security": "Edit" },
   async run(ctx, { requireMfa }) {
@@ -1075,28 +1248,48 @@ export const updateSecuritySettings = defineServiceFn({
 
 const employeeOrNone = z.string().min(1).nullable();
 
-/**
- * Update the planning settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest. The planning action owner
- * ladder: the company default responsible employee, one location's
- * responsible employee, and one item group's at a location (null clears a
- * rung, so it inherits from the one above). Each employee must be an active
- * employee of the company. The location's owner is written for the company's
- * own location only, so a settings admin without the locations permission
- * can still set it. Then whether purchase orders
- * the planning pages raise skip approval, the reschedule tolerance in days,
- * the default planning horizon in days (null for no time fence), the forecast
- * consumption window in weekly periods back and forward, the time of day
- * scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
- * it every 3 hours), and whether the planning grids and demand forecasts head
- * their weeks by calendar week (ISO 8601 week of the year) rather than
- * counting from the present week.
- *
- * @mcp
- */
 export const updatePlanningSettings = defineServiceFn({
+  publish: true,
+  title: "Update the planning settings",
+  description: `Writes the fields sent and leaves the rest. The planning action owner
+ladder: the company default responsible employee, one location's
+responsible employee, and one item group's at a location (null clears a
+rung, so it inherits from the one above). Each employee must be an active
+employee of the company. The location's owner is written for the company's
+own location only, so a settings admin without the locations permission
+can still set it. Then whether purchase orders
+the planning pages raise skip approval, the reschedule tolerance in days,
+the default planning horizon in days (null for no time fence), the forecast
+consumption window in weekly periods back and forward, the time of day
+scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
+it every 3 hours), and whether the planning grids and demand forecasts head
+their weeks by calendar week (ISO 8601 week of the year) rather than
+counting from the present week.`,
+  output: z.object({
+    defaultResponsibleEmployee: z.string().nullable().optional(),
+    locationResponsibleEmployee: z
+      .object({
+        locationId: z.string(),
+        responsibleEmployee: z.string().nullable()
+      })
+      .nullable()
+      .optional(),
+    itemGroupResponsibleEmployee: z
+      .object({
+        locationId: z.string(),
+        itemPostingGroupId: z.string(),
+        responsibleEmployee: z.string().nullable()
+      })
+      .nullable()
+      .optional(),
+    skipApprovalForPlanningPurchaseOrders: z.boolean().nullable().optional(),
+    useCalendarWeeks: z.boolean().nullable().optional(),
+    rescheduleToleranceDays: z.number().nullable().optional(),
+    defaultPlanningHorizonDays: z.number().nullable().optional(),
+    forecastConsumptionBackwardPeriods: z.number().nullable().optional(),
+    forecastConsumptionForwardPeriods: z.number().nullable().optional(),
+    mrpRunTime: z.string().nullable().optional()
+  }),
   input: z.object({
     defaultResponsibleEmployee: employeeOrNone.optional(),
     locationResponsibleEmployee: z
@@ -1230,24 +1423,46 @@ export const updatePlanningSettings = defineServiceFn({
     return input;
   }
 });
-/**
- * What a base currency change of a company would do.
- *
- * @remarks
- * The base currency can change until the company records its first
- * transaction. `blockers` lists why it cannot change now (empty when it can):
- * `ledger-has-amounts`, `has-documents`, `has-stock-or-costs`,
- * `has-fixed-assets`, `group-has-data` (a parent whose group holds data) or
- * `accounting-integration`. A change converts nothing: the counts are the
- * stored amounts that keep their numbers and are read in the new currency,
- * and the customers, suppliers and supplier parts set to the current base,
- * which move to the new one unless `keepRecordCurrencies` is sent.
- *
- * @param companyId - A company of the caller's group; the caller's own when omitted.
- * @mcp
- */
 export const getBaseCurrencyChange = defineServiceFn({
-  input: z.object({ companyId: z.string().optional() }),
+  publish: true,
+  title: "What a base currency change of a company would do",
+  description: `The base currency can change until the company records its first
+transaction. \`blockers\` lists why it cannot change now (empty when it can):
+\`ledger-has-amounts\`, \`has-documents\`, \`has-stock-or-costs\`,
+\`has-fixed-assets\`, \`group-has-data\` (a parent whose group holds data) or
+\`accounting-integration\`. A change converts nothing: the counts are the
+stored amounts that keep their numbers and are read in the new currency,
+and the customers, suppliers and supplier parts set to the current base,
+which move to the new one unless \`keepRecordCurrencies\` is sent.`,
+  output: z.object({
+    itemCosts: z.number(),
+    itemPrices: z.number(),
+    workCenterRates: z.number(),
+    approvalRules: z.number(),
+    customers: z.number(),
+    suppliers: z.number(),
+    supplierParts: z.number(),
+    bankAccounts: z.number(),
+    baseCurrencyCode: z.string(),
+    blockers: z.array(
+      z.enum([
+        "accounting-integration",
+        "group-has-data",
+        "has-documents",
+        "has-fixed-assets",
+        "has-stock-or-costs",
+        "ledger-has-amounts"
+      ])
+    )
+  }),
+  input: z.object({
+    companyId: z
+      .string()
+      .optional()
+      .describe(
+        "A company of the caller's group; the caller's own when omitted."
+      )
+  }),
   permission: { "settings.company": "View" },
   async run(ctx, { companyId }) {
     const id = companyId ?? ctx.company.id;
@@ -1268,26 +1483,20 @@ export const getBaseCurrencyChange = defineServiceFn({
   }
 });
 
-/**
- * Update the company's details.
- *
- * @remarks
- * Writes the company's name, address, time zone, base currency, tax and
- * registration numbers and contact details. The base currency can change
- * until the company records its first transaction (see
- * `getBaseCurrencyChange`); a change is refused with its reasons after that.
- * A change converts nothing: stored amounts keep their numbers. In the same
- * transaction it deletes every exchange-rate override (denominated in the old
- * base), makes the new base active in the group's currencies, moves the item
- * price ladders to it and, unless `keepRecordCurrencies`, moves the
- * customers, suppliers, supplier parts and bank accounts set to the old base.
- * The company's cached time zone is dropped, so a new one applies at once.
- *
- * @param baseCurrencyCode - The new base currency; omit it to keep the current one.
- * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and bank accounts in the old base.
- * @mcp
- */
 export const updateCompanyDetails = defineServiceFn({
+  publish: true,
+  title: "Update the company's details",
+  description: `Writes the company's name, address, time zone, base currency, tax and
+registration numbers and contact details. The base currency can change
+until the company records its first transaction (see
+\`getBaseCurrencyChange\`); a change is refused with its reasons after that.
+A change converts nothing: stored amounts keep their numbers. In the same
+transaction it deletes every exchange-rate override (denominated in the old
+base), makes the new base active in the group's currencies, moves the item
+price ladders to it and, unless \`keepRecordCurrencies\`, moves the
+customers, suppliers, supplier parts and bank accounts set to the old base.
+The company's cached time zone is dropped, so a new one applies at once.`,
+  output: rows.company.pick({ id: true }).meta({ table: "company" }),
   input: companyDetailsValidator,
   permission: { "settings.company": "Edit" },
   async run(ctx, { keepRecordCurrencies, ...company }) {
@@ -1754,18 +1963,14 @@ export const removeLabelTemplate = defineServiceFn({
   }
 });
 
-/**
- * Delete a printer route.
- *
- * @remarks
- * Deletes the company's printer route and its API key, then clears it from
- * every printer assignment that named it (a location's default, each of its
- * context printers, and its work centers), so no assignment points at a printer that
- * is gone. The cached printer routing is dropped.
- *
- * @mcp destructive
- */
 export const removePrinterRoute = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a printer route",
+  description: `Deletes the company's printer route and its API key, then clears it from
+every printer assignment that named it (a location's default, each of its
+context printers, and its work centers), so no assignment points at a printer that
+is gone. The cached printer routing is dropped.`,
+  output: rows.printerRoute.pick({ id: true }).meta({ table: "printerRoute" }),
   input: z.object({ id: z.string().min(1) }),
   permission: { "settings.printing": "Edit" },
   async run(ctx, { id }) {
@@ -1850,19 +2055,17 @@ export const removePrinterRoute = defineServiceFn({
   }
 });
 
-/**
- * Assign a printer to a location, one of its contexts or a work center.
- *
- * @remarks
- * Sets which printer route a location prints to by default, for shipping,
- * for receiving, or at one of its work centers (`contextId` names the work
- * center), and whether it prints automatically. An empty route clears the
- * assignment, so the context falls back to the location's default. The
- * cached printer routing is dropped.
- *
- * @mcp
- */
 export const assignPrinter = defineServiceFn({
+  publish: true,
+  title: "Assign a printer to a location, one of its contexts or a work center",
+  description: `Sets which printer route a location prints to by default, for shipping,
+for receiving, or at one of its work centers (\`contextId\` names the work
+center), and whether it prints automatically. An empty route clears the
+assignment, so the context falls back to the location's default. The
+cached printer routing is dropped.`,
+  output: z.object({
+    locationId: z.string()
+  }),
   input: updateAssignmentValidator,
   permission: { "settings.printing": "Edit" },
   async run(ctx, assignment) {
@@ -2001,15 +2204,11 @@ export const reprintPrintJob = defineServiceFn({
   }
 });
 
-/**
- * Delete a print job.
- *
- * @remarks
- * Deletes the company's print job from the print queue history.
- *
- * @mcp destructive
- */
 export const deletePrintJob = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a print job",
+  description: "Deletes the company's print job from the print queue history.",
+  output: rows.printJob.pick({ id: true }).meta({ table: "printJob" }),
   input: z.object({ printJobId: z.string().min(1) }),
   permission: { "settings.printing": "Edit" },
   async run(ctx, { printJobId }) {
@@ -2215,21 +2414,32 @@ export const saveDocumentEdit = defineServiceFn({
   }
 });
 
-/**
- * Save a document's layout.
- *
- * @remarks
- * Writes the company's template for one document type: its blocks, theme,
- * settings and the header and footer sections it uses. The logo and header
- * layout (`headerConfig`) is edited with the template but lives on the
- * company-wide header section, so it is saved onto that section in the same
- * transaction as the template, with the section's name and content kept, and
- * applies wherever the header is used. A built-in header section is forked
- * into the company's own copy.
- *
- * @mcp
- */
 export const saveDocumentTemplate = defineServiceFn({
+  publish: true,
+  title: "Save a document's layout",
+  description: `Writes the company's template for one document type: its blocks, theme,
+settings and the header and footer sections it uses. The logo and header
+layout (\`headerConfig\`) is edited with the template but lives on the
+company-wide header section, so it is saved onto that section in the same
+transaction as the template, with the section's name and content kept, and
+applies wherever the header is used. A built-in header section is forked
+into the company's own copy.`,
+  output: z.object({
+    documentType: z.enum([
+      "issue",
+      "jobTraveler",
+      "packingSlip",
+      "purchaseOrder",
+      "purchaseReturnOrder",
+      "purchasingRfq",
+      "quote",
+      "salesInvoice",
+      "salesOrder",
+      "salesReturnOrder",
+      "stockTransfer",
+      "trackingLabel"
+    ])
+  }),
   input: z.object({
     documentType: documentTemplateTypeSchema,
     blocks: z.array(blockSchema),
@@ -2300,19 +2510,17 @@ export const saveDocumentTemplate = defineServiceFn({
   }
 });
 
-/**
- * Create or update a shared document section.
- *
- * @remarks
- * A section is company-wide rich text placed in a document's header, body or
- * footer. With an `id` the section is updated; editing a built-in section
- * forks it into the company's own copy under the same id, which then
- * overrides the built-in everywhere it is used. Without an `id` a section is
- * created.
- *
- * @mcp
- */
 export const saveDocumentSection = defineServiceFn({
+  publish: true,
+  title: "Create or update a shared document section",
+  description: `A section is company-wide rich text placed in a document's header, body or
+footer. With an \`id\` the section is updated; editing a built-in section
+forks it into the company's own copy under the same id, which then
+overrides the built-in everywhere it is used. Without an \`id\` a section is
+created.`,
+  output: z.object({
+    saved: z.boolean()
+  }),
   input: z.object({
     id: z.string().optional(),
     name: z.string().min(1),
@@ -2350,16 +2558,14 @@ export const saveDocumentSection = defineServiceFn({
   }
 });
 
-/**
- * Delete a shared document section.
- *
- * @remarks
- * Templates refer to their header and footer sections without a foreign
- * key: a template that used the deleted section renders without it.
- *
- * @mcp destructive
- */
 export const removeDocumentSection = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a shared document section",
+  description: `Templates refer to their header and footer sections without a foreign
+key: a template that used the deleted section renders without it.`,
+  output: rows.documentSection
+    .pick({ id: true })
+    .meta({ table: "documentSection" }),
   input: z.object({ id: z.string().min(1) }),
   permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, { id }) {
@@ -2466,18 +2672,16 @@ export const revokeApiKey = defineServiceFn({
   }
 });
 
-/**
- * Disconnect an integration.
- *
- * @remarks
- * Marks the company's integration inactive, runs the integration's own
- * uninstall step (removing its webhooks, for example) and drops its cached
- * health. Integrations outside the always-available set need the plan's
- * integrations feature.
- *
- * @mcp destructive
- */
 export const deactivateCompanyIntegration = defineServiceFn({
+  publish: "destructive",
+  title: "Disconnect an integration",
+  description: `Marks the company's integration inactive, runs the integration's own
+uninstall step (removing its webhooks, for example) and drops its cached
+health. Integrations outside the always-available set need the plan's
+integrations feature.`,
+  output: rows.company
+    .pick({ id: true, name: true })
+    .meta({ table: "company" }),
   input: z.object({ id: z.string().min(1) }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, { id }) {
@@ -2600,16 +2804,14 @@ export const disconnectIntegrationConnection = defineServiceFn({
   }
 });
 
-/**
- * Turn audit logging on.
- *
- * @remarks
- * Records every change to the company's audited tables from now on. Audit
- * logging is a Business plan feature.
- *
- * @mcp
- */
 export const enableCompanyAuditLog = defineServiceFn({
+  publish: true,
+  title: "Turn audit logging on",
+  description: `Records every change to the company's audited tables from now on. Audit
+logging is a Business plan feature.`,
+  output: rows.company
+    .pick({ auditLogEnabled: true })
+    .meta({ table: "company" }),
   input: z.object({}),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
@@ -2628,16 +2830,14 @@ export const enableCompanyAuditLog = defineServiceFn({
   }
 });
 
-/**
- * Turn audit logging off.
- *
- * @remarks
- * Stops recording changes; the log written so far is kept. A controlled
- * environment cannot turn audit logging off.
- *
- * @mcp destructive
- */
 export const disableCompanyAuditLog = defineServiceFn({
+  publish: "destructive",
+  title: "Turn audit logging off",
+  description: `Stops recording changes; the log written so far is kept. A controlled
+environment cannot turn audit logging off.`,
+  output: rows.company
+    .pick({ auditLogEnabled: true })
+    .meta({ table: "company" }),
   input: z.object({}),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
@@ -2797,40 +2997,47 @@ export const setRecordTags = defineServiceFn({
   }
 });
 
-/**
- * Set the custom field values of some records of one table.
- *
- * @remarks
- * Sets the fields sent on each record, as a record's properties panel saves
- * one field: a field not sent keeps its stored value, so two saves of
- * different fields of one record both stand, and a null removes a field of
- * a type that takes null.
- * Only the company's records change, and row-level security decides which of
- * them the caller may change. A table that takes no custom fields is refused.
- * So is a key that is not one of the table's custom fields, and a value its
- * field's input never sends, unless the records already hold that value,
- * which the call then leaves as it is. The values each data type takes:
- * Yes/No "on" or ""; Date a YYYY-MM-DD date or null; List one of the field's
- * options or null; Numeric a number, a numeric string or null; Text any
- * string; Link a web address or ""; User, Customer and Supplier an id. A File
- * field takes none. A call that changes no record is refused. An API key needs
- * Edit on the page that owns the table (Parts for part, Materials for
- * material; any item page for a table every item type shares, such as
- * makeMethod).
- *
- * @param table - A table with custom fields, such as part, customer, salesOrder or job. See settings_getCustomFieldsTables.
- * @param ids - The records to change, at most 100.
- * @param customFields - The fields to set, keyed by custom field id. See settings_getCustomFields.
- *
- * @returns The ids of the records changed.
- *
- * @mcp
- */
 export const setRecordCustomFields = defineServiceFn({
+  publish: true,
+  title: "Set the custom field values of some records of one table",
+  description: `Sets the fields sent on each record, as a record's properties panel saves
+one field: a field not sent keeps its stored value, so two saves of
+different fields of one record both stand, and a null removes a field of
+a type that takes null.
+Only the company's records change, and row-level security decides which of
+them the caller may change. A table that takes no custom fields is refused.
+So is a key that is not one of the table's custom fields, and a value its
+field's input never sends, unless the records already hold that value,
+which the call then leaves as it is. The values each data type takes:
+Yes/No "on" or ""; Date a YYYY-MM-DD date or null; List one of the field's
+options or null; Numeric a number, a numeric string or null; Text any
+string; Link a web address or ""; User, Customer and Supplier an id. A File
+field takes none. A call that changes no record is refused. An API key needs
+Edit on the page that owns the table (Parts for part, Materials for
+material; any item page for a table every item type shares, such as
+makeMethod).
+
+Returns The ids of the records changed.`,
+  output: z.object({
+    ids: z.array(z.string())
+  }),
   input: z.object({
-    table: z.string().min(1),
-    ids: z.array(z.string()).min(1).max(100),
-    customFields: z.record(z.string(), z.unknown())
+    table: z
+      .string()
+      .min(1)
+      .describe(
+        "A table with custom fields, such as part, customer, salesOrder or job. See settings_getCustomFieldsTables."
+      ),
+    ids: z
+      .array(z.string())
+      .min(1)
+      .max(100)
+      .describe("The records to change, at most 100."),
+    customFields: z
+      .record(z.string(), z.unknown())
+      .describe(
+        "The fields to set, keyed by custom field id. See settings_getCustomFields."
+      )
   }),
   permission: "employee",
   async run(ctx, { table, ids, customFields }) {
@@ -2930,17 +3137,16 @@ export const setRecordCustomFields = defineServiceFn({
   }
 });
 
-/**
- * Retry, re-send or skip accounting sync operations.
- *
- * @remarks
- * "Pending" queues each operation for sync again (retry, re-send);
- * "Skipped" drops it from the inbox. Each operation's transition is checked
- * against its current status, and one that cannot move is reported.
- *
- * @mcp
- */
 export const transitionSyncOperations = defineServiceFn({
+  publish: true,
+  title: "Retry, re-send or skip accounting sync operations",
+  description: `"Pending" queues each operation for sync again (retry, re-send);
+"Skipped" drops it from the inbox. Each operation's transition is checked
+against its current status, and one that cannot move is reported.`,
+  output: z.object({
+    count: z.number(),
+    to: z.enum(["Pending", "Skipped"])
+  }),
   input: z.object({
     ids: z
       .array(z.string().min(1))
@@ -3040,18 +3246,17 @@ export const saveAccountMappings = defineServiceFn({
     return { count: mappings.length };
   }
 });
-/**
- * Set which Carbon dimensions ride along on the journals pushed to an accounting integration.
- *
- * @remarks
- * Each slot pairs a Carbon dimension with one of the provider's analytics
- * targets; the slots are checked against the targets the provider declares
- * and its slot limit. No slots turns dimension sync off. Unmapped values are
- * warned about or dropped.
- *
- * @mcp
- */
 export const updateDimensionSync = defineServiceFn({
+  publish: true,
+  title:
+    "Set which Carbon dimensions ride along on the journals pushed to an accounting integration",
+  description: `Each slot pairs a Carbon dimension with one of the provider's analytics
+targets; the slots are checked against the targets the provider declares
+and its slot limit. No slots turns dimension sync off. Unmapped values are
+warned about or dropped.`,
+  output: z.object({
+    integrationId: z.string()
+  }),
   input: z.object({
     integrationId: z.string().min(1),
     slots: z.array(dimensionSlotEntrySchema),
@@ -3251,18 +3456,16 @@ export const saveTaxCodeMappings = defineServiceFn({
   }
 });
 
-/**
- * Turn an accounting integration's sync on or off.
- *
- * @remarks
- * A new connection starts with sync off. Turning it on is refused until
- * every required account is mapped, so the first push cannot park a wall of
- * unmapped-account warnings. Xero and QuickBooks Online also need a provider
- * rate for every tax code in each direction it is used in.
- *
- * @mcp
- */
 export const setIntegrationSyncEnabled = defineServiceFn({
+  publish: true,
+  title: "Turn an accounting integration's sync on or off",
+  description: `A new connection starts with sync off. Turning it on is refused until
+every required account is mapped, so the first push cannot park a wall of
+unmapped-account warnings. Xero and QuickBooks Online also need a provider
+rate for every tax code in each direction it is used in.`,
+  output: z.object({
+    syncEnabled: z.boolean()
+  }),
   input: z.object({
     integrationId: z.string().min(1),
     syncEnabled: z.boolean()
@@ -3337,21 +3540,19 @@ export const setIntegrationSyncEnabled = defineServiceFn({
   }
 });
 
-/**
- * Set how an accounting integration receives postings.
- *
- * @remarks
- * Posting sync is always on. Each journal-represented source type except
- * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
- * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
- * default). Receivables, payables, credit memos and supplier credits each go
- * as documents, as journals or not at all. A posting into a locked provider
- * period is parked or redated, and `lockDate` is the provider's lock date.
- * Keys this form does not own (the weekly reconciliation's) are kept.
- *
- * @mcp
- */
 export const updatePostingSync = defineServiceFn({
+  publish: true,
+  title: "Set how an accounting integration receives postings",
+  description: `Posting sync is always on. Each journal-represented source type except
+Manual is sent, individually or as a daily summary (\`sourceTypeConfigs\`:
+"<source type>|individual" or "|daily-summary"; an unlisted type takes its
+default). Receivables, payables, credit memos and supplier credits each go
+as documents, as journals or not at all. A posting into a locked provider
+period is parked or redated, and \`lockDate\` is the provider's lock date.
+Keys this form does not own (the weekly reconciliation's) are kept.`,
+  output: z.object({
+    integrationId: z.string()
+  }),
   input: z.object({
     integrationId: z.string().min(1),
     sourceTypeConfigs: z.array(
@@ -3529,12 +3730,10 @@ export const saveOeeDeviceMapping = defineServiceFn({
     return { externalDeviceId, workCenterId: workCenterId ?? null };
   }
 });
-/**
- * Get accounts payable billing address
- *
- * @mcp read
- */
 export const getAccountsPayableBillingAddress = defineServiceFn({
+  publish: "read",
+  title: "Get accounts payable billing address",
+  output: rows.companyAccountsPayableBillingAddress,
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.purchasing": "View" },
   async run(ctx) {
@@ -3548,12 +3747,10 @@ export const getAccountsPayableBillingAddress = defineServiceFn({
   }
 });
 
-/**
- * Get accounts receivable billing address
- *
- * @mcp read
- */
 export const getAccountsReceivableBillingAddress = defineServiceFn({
+  publish: "read",
+  title: "Get accounts receivable billing address",
+  output: rows.companyAccountsPayableBillingAddress,
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.invoicing": "View" },
   async run(ctx) {
@@ -3567,12 +3764,84 @@ export const getAccountsReceivableBillingAddress = defineServiceFn({
   }
 });
 
-/**
- * Get api keys
- *
- * @mcp
- */
 export const getApiKeys = defineServiceFn({
+  publish: true,
+  title: "Get api keys",
+  output: z.array(
+    z
+      .object({
+        companyId: z.string(),
+        createdAt: z.string(),
+        createdBy: z.string(),
+        expiresAt: z.string().nullable(),
+        id: z.string(),
+        keyHash: z.string(),
+        keyPreview: z.string().nullable(),
+        lastUsedAt: z.string().nullable(),
+        name: z.string(),
+        rateLimit: z.number(),
+        rateLimitWindow: z.string(),
+        scopes: z
+          .union([
+            z.record(
+              z.string(),
+              z
+                .union([
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.record(z.string(), z.unknown()),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.array(
+              z
+                .union([
+                  z.record(z.string(), z.unknown()),
+                  z.array(z.unknown()),
+                  z.boolean(),
+                  z.number(),
+                  z.string()
+                ])
+                .nullable()
+            ),
+            z.boolean(),
+            z.number(),
+            z.string()
+          ])
+          .nullable(),
+        updatedBy: z.string().nullable(),
+        permission: z.array(
+          z.object({
+            level: z.enum(["Create", "Edit", "Full", "None", "View"]),
+            module: z.enum([
+              "Accounting",
+              "Documents",
+              "Inventory",
+              "Invoicing",
+              "Items",
+              "Messaging",
+              "Parts",
+              "People",
+              "Printing",
+              "Production",
+              "Projects",
+              "Purchasing",
+              "Quality",
+              "Resources",
+              "Sales",
+              "Service",
+              "Settings",
+              "Users",
+              "Workflows"
+            ]),
+            page: z.string().nullable()
+          })
+        )
+      })
+      .meta({ table: "apiKey" })
+  ),
   input: z.looseObject({
     limit: z
       .number()
@@ -3595,12 +3864,10 @@ export const getApiKeys = defineServiceFn({
   }
 });
 
-/**
- * List the companies the caller belongs to, with their logo URLs.
- *
- * @mcp read
- */
 export const getCompanies = defineServiceFn({
+  publish: "read",
+  title: "List the companies the caller belongs to, with their logo URLs",
+  output: z.array(rows.companies),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -3611,12 +3878,10 @@ export const getCompanies = defineServiceFn({
   }
 });
 
-/**
- * The companies a user can enter in the ERP
- *
- * @mcp read
- */
 export const getEmployeeCompanies = defineServiceFn({
+  publish: "read",
+  title: "The companies a user can enter in the ERP",
+  output: z.array(rows.companies),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -3627,12 +3892,17 @@ export const getEmployeeCompanies = defineServiceFn({
   }
 });
 
-/**
- * Get industries
- *
- * @mcp read
- */
 export const getIndustries = defineServiceFn({
+  publish: "read",
+  title: "Get industries",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string().nullable(),
+      iconName: z.string().nullable()
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.company": "View" },
   async run(ctx) {
@@ -3640,12 +3910,10 @@ export const getIndustries = defineServiceFn({
   }
 });
 
-/**
- * Get company
- *
- * @mcp read
- */
 export const getCompany = defineServiceFn({
+  publish: "read",
+  title: "Get company",
+  output: rows.company,
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3656,12 +3924,317 @@ export const getCompany = defineServiceFn({
   }
 });
 
-/**
- * Get company settings
- *
- * @mcp read
- */
 export const getCompanySettings = defineServiceFn({
+  publish: "read",
+  title: "Get company settings",
+  output: z
+    .object({
+      accountingActivatedAt: z.string().nullable(),
+      accountingActivatedBy: z.string().nullable(),
+      accountingCutoverDate: z.string().nullable(),
+      accountingEnabled: z.boolean(),
+      accountsPayableAddress: z.boolean().nullable(),
+      accountsPayableEmail: z.string().nullable(),
+      accountsReceivableAddress: z.boolean().nullable(),
+      accountsReceivableEmail: z.string().nullable(),
+      allowLowercaseItemIds: z.boolean(),
+      assetTaxDepreciationEnabled: z.boolean(),
+      assetTaxRate: z.number().nullable(),
+      autoPickingListOnRelease: z.boolean(),
+      autoSelectMaterialWithoutPickingList: z.boolean(),
+      autoStartOperationTimer: z.boolean(),
+      burdenRateType: z.enum(["Actual", "Final", "Provisional", "Target"]),
+      certificationTextExempt: z.string().nullable(),
+      certificationTextNonExempt: z.string().nullable(),
+      consoleEnabled: z.boolean(),
+      customerPartNumberDisplay: z.enum([
+        "Ours First",
+        "Ours Only",
+        "Theirs First",
+        "Theirs Only"
+      ]),
+      defaultCustomerCc: z.array(z.string()).nullable(),
+      defaultPlanningHorizonDays: z.number().nullable(),
+      defaultResponsibleEmployee: z.string().nullable(),
+      defaultSupplierCc: z.array(z.string()).nullable(),
+      deliveryDateControl: z.enum(["Capacity", "Lead Time", "None", "Stock"]),
+      digitalQuoteEnabled: z.boolean(),
+      digitalQuoteIncludesPurchaseOrders: z.boolean(),
+      digitalQuoteNotificationGroup: z.array(z.string()),
+      enforceInspectionFourEyes: z.boolean(),
+      forecastConsumptionBackwardPeriods: z.number(),
+      forecastConsumptionForwardPeriods: z.number(),
+      gaugeCalibrationExpiredNotificationGroup: z.array(z.string()),
+      holdUnitsWithOpenIssues: z.boolean(),
+      id: z.string(),
+      includeMaterialsOnTraveler: z.boolean(),
+      includeOperationsOnTraveler: z.boolean(),
+      includeSupplierPartFiles: z.boolean(),
+      incompletePickingListPolicy: z.string(),
+      inventoryJobCompletedNotificationGroup: z.array(z.string()),
+      inventoryShelfLife: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      invoiceAutomation: z.enum([
+        "Draft Only",
+        "Manual",
+        "Post",
+        "Post and Email",
+        "Post and Send via Stripe"
+      ]),
+      invoiceNotificationGroup: z.array(z.string()),
+      kanbanLabelSize: z.enum(["label3x2", "label4x2", "letter"]),
+      kanbanOutput: z.enum(["label", "qrcode", "url"]),
+      lastMrpRunStartedAt: z.string().nullable(),
+      leaseDefaultDiscountRate: z.number(),
+      leaseIncrementalBorrowingRate: z.number(),
+      leaseMajorPartThresholdPercent: z.number(),
+      leaseReminderDays: z.number(),
+      leaseShortTermExpedient: z.boolean(),
+      leaseSubstantiallyAllThresholdPercent: z.number(),
+      maintenanceDispatchNotificationGroup: z.array(z.string()).nullable(),
+      materialGeneratedIds: z.boolean(),
+      mrpRunTime: z.string().nullable(),
+      operationsDispatchNotificationGroup: z.array(z.string()).nullable(),
+      otherDispatchNotificationGroup: z.array(z.string()).nullable(),
+      pickMadePartsOnRelease: z.boolean(),
+      plmReleaseControl: z.string(),
+      postAppliedBurden: z.boolean(),
+      preventNegativeBackflush: z.boolean(),
+      printing: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      productLabelSize: z.string().nullable(),
+      purchasePriceUpdateTiming: z.enum([
+        "Purchase Invoice Post",
+        "Purchase Order Finalize"
+      ]),
+      qualityDispatchNotificationGroup: z.array(z.string()).nullable(),
+      qualityIssueTarget: z.number(),
+      quoteLineCategoryMarkups: z
+        .union([
+          z.record(
+            z.string(),
+            z
+              .union([
+                z.array(
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.record(z.string(), z.unknown()),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.array(
+            z
+              .union([
+                z.record(
+                  z.string(),
+                  z
+                    .union([
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.record(z.string(), z.unknown()),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.array(
+                  z
+                    .union([
+                      z.record(z.string(), z.unknown()),
+                      z.array(z.unknown()),
+                      z.boolean(),
+                      z.number(),
+                      z.string()
+                    ])
+                    .nullable()
+                ),
+                z.boolean(),
+                z.number(),
+                z.string()
+              ])
+              .nullable()
+          ),
+          z.boolean(),
+          z.number(),
+          z.string()
+        ])
+        .nullable(),
+      receiptBatchNumbersFromPurchaseOrder: z.boolean(),
+      receiptQuantitiesStartAtZero: z.boolean(),
+      requireBackflushStorageUnit: z.boolean(),
+      requireCustomerContactAndLocation: z.boolean(),
+      requireCustomerContactEmail: z.boolean(),
+      requireMfa: z.boolean(),
+      requireProjectElement: z.boolean(),
+      requirePromisedDateToFinalizePurchaseOrder: z.boolean(),
+      requirePurchaseOrderApprovalSignature: z.boolean(),
+      requireSupplierContactAndLocation: z.boolean(),
+      requireSupplierContactEmail: z.boolean(),
+      requireTrackedMaterialsIssued: z.boolean(),
+      rescheduleToleranceDays: z.number(),
+      returnPickedMaterialTiming: z.string(),
+      rfqReadyNotificationGroup: z.array(z.string()),
+      salesJobCompletedNotificationGroup: z.array(z.string()),
+      salesRuleNotificationGroup: z.array(z.string()),
+      samplingStandard: z.enum(["ANSI_Z1_4", "ISO_2859_1"]),
+      sequenceWeekNumbering: z.string(),
+      serialNumberTiming: z.string(),
+      serviceLaborBillRate: z.number().nullable(),
+      serviceLaborCostRate: z.number().nullable(),
+      shelfLabelSize: z.string().nullable(),
+      showBomExplorerReadableId: z.boolean(),
+      showCurrencyTrailingZeros: z.boolean(),
+      showCustomerReadableId: z.boolean(),
+      showSupplierReadableId: z.boolean(),
+      skipApprovalForPlanningPurchaseOrders: z.boolean(),
+      standardWeeklyHours: z.number(),
+      supplierPartNumberDisplay: z.enum([
+        "Ours First",
+        "Ours Only",
+        "Theirs First",
+        "Theirs Only"
+      ]),
+      supplierQuoteNotificationGroup: z.array(z.string()),
+      timeCardEnabled: z.boolean(),
+      timekeepingControls: z.enum(["DCAA", "Standard"]),
+      timesheetApprovalRequired: z.boolean(),
+      timesheetEntryWindowDays: z.number(),
+      timesheetTimecardCheck: z.string(),
+      travelerLabels: z.boolean(),
+      updateLeadTimesOnReceipt: z.boolean(),
+      useCalendarWeeks: z.boolean(),
+      useMetric: z.boolean()
+    })
+    .meta({ table: "companySettings" }),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3672,12 +4245,10 @@ export const getCompanySettings = defineServiceFn({
   }
 });
 
-/**
- * Get config
- *
- * @mcp read
- */
 export const getConfig = defineServiceFn({
+  publish: "read",
+  title: "Get config",
+  output: rows.config,
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.webhooks": "View" },
   async run(ctx) {
@@ -3685,12 +4256,10 @@ export const getConfig = defineServiceFn({
   }
 });
 
-/**
- * Get current sequence
- *
- * @mcp read
- */
 export const getCurrentSequence = defineServiceFn({
+  publish: "read",
+  title: "Get current sequence",
+  output: z.string(),
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "View" },
   async run(ctx, input) {
@@ -3705,12 +4274,10 @@ export const getCurrentSequence = defineServiceFn({
   }
 });
 
-/**
- * Get custom field
- *
- * @mcp read
- */
 export const getCustomField = defineServiceFn({
+  publish: "read",
+  title: "Get custom field",
+  output: rows.customField,
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.customFields": "View" },
   async run(ctx, input) {
@@ -3721,12 +4288,92 @@ export const getCustomField = defineServiceFn({
   }
 });
 
-/**
- * Get custom fields
- *
- * @mcp read
- */
 export const getCustomFields = defineServiceFn({
+  publish: "read",
+  title: "Get custom fields",
+  output: z.object({
+    companyId: z.string().nullable(),
+    fields: z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.record(
+        z.string(),
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(z.string(), z.unknown()),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.array(
+        z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ])
+      ),
+      z.null()
+    ]),
+    module: z
+      .enum([
+        "Accounting",
+        "Documents",
+        "Inventory",
+        "Invoicing",
+        "Items",
+        "Messaging",
+        "Parts",
+        "People",
+        "Printing",
+        "Production",
+        "Projects",
+        "Purchasing",
+        "Quality",
+        "Resources",
+        "Sales",
+        "Service",
+        "Settings",
+        "Users",
+        "Workflows"
+      ])
+      .nullable(),
+    name: z.string().nullable(),
+    table: z.string().nullable()
+  }),
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.customFields": "View" },
   async run(ctx, input) {
@@ -3741,23 +4388,23 @@ export const getCustomFields = defineServiceFn({
   }
 });
 
-/**
- * Create a custom field definition.
- *
- * @remarks
- * Adds a field to every record of one table, last in its order. A list field
- * needs at least one option. A name the table already has is refused.
- *
- * @param name - The field's label.
- * @param table - The table it belongs to, such as customer, supplier, part, purchaseOrder or salesOrder. See settings_getCustomFieldsTables.
- * @param dataTypeId - 1 Yes/No, 2 Date, 3 List, 4 Numeric, 5 Text, 6 User, 7 Customer, 8 Supplier, 9 File, 10 Link.
- * @param listOptions - The choices of a List field.
- * @param tags - Tags that limit the records it shows on.
- * @param required - Whether a record needs a value. Default false.
- *
- * @mcp
- */
 export const createCustomField = defineServiceFn({
+  publish: true,
+  title: "Create a custom field definition",
+  description: `Adds a field to every record of one table, last in its order. A list field
+needs at least one option. A name the table already has is refused.`,
+  output: z
+    .union([
+      z.array(
+        z.object({
+          id: z.string()
+        })
+      ),
+      z.object({
+        id: z.string()
+      })
+    ])
+    .nullable(),
   input: customFieldInputValidator,
   permission: { "settings.customFields": "Create" },
   async run(ctx, input) {
@@ -3773,29 +4420,39 @@ export const createCustomField = defineServiceFn({
   }
 });
 
-/**
- * Change a custom field definition.
- *
- * @remarks
- * Its table and data type cannot change, as in the field form. A field left
- * out keeps its value. A List field keeps at least one option. Needs Edit on
- * Custom Fields: the row's security policy asks it of an update.
- *
- * @param id - The custom field. See settings_getCustomField.
- * @param name - The field's label.
- * @param listOptions - The choices of a List field.
- * @param tags - Tags that limit the records it shows on.
- * @param required - Whether a record needs a value.
- *
- * @mcp
- */
 export const updateCustomField = defineServiceFn({
+  publish: true,
+  title: "Change a custom field definition",
+  description: `Its table and data type cannot change, as in the field form. A field left
+out keeps its value. A List field keeps at least one option. Needs Edit on
+Custom Fields: the row's security policy asks it of an update.`,
+  output: z
+    .object({
+      id: z.string()
+    })
+    .meta({ table: "customField" }),
   input: z.object({
-    id: z.string().min(1),
-    name: z.string().trim().min(1, { message: "Name is required" }).optional(),
-    listOptions: z.string().min(1).array().optional(),
-    tags: z.array(z.string()).optional(),
-    required: z.boolean().optional()
+    id: z
+      .string()
+      .min(1)
+      .describe("The custom field. See settings_getCustomField."),
+    name: z
+      .string()
+      .trim()
+      .min(1, { message: "Name is required" })
+      .optional()
+      .describe("The field's label."),
+    listOptions: z
+      .string()
+      .min(1)
+      .array()
+      .optional()
+      .describe("The choices of a List field."),
+    tags: z
+      .array(z.string())
+      .optional()
+      .describe("Tags that limit the records it shows on."),
+    required: z.boolean().optional().describe("Whether a record needs a value.")
   }),
   // The field form's route requires Create; the row's RLS update needs Edit.
   permission: { "settings.customFields": "Edit" },
@@ -3850,15 +4507,20 @@ export const updateCustomField = defineServiceFn({
   }
 });
 
-/**
- * Delete a custom field definition.
- *
- * @param id - The custom field. See settings_getCustomField.
- *
- * @mcp destructive
- */
 export const deleteCustomField = defineServiceFn({
-  input: z.object({ id: z.string().min(1) }),
+  publish: "destructive",
+  title: "Delete a custom field definition",
+  output: z
+    .object({
+      id: z.string()
+    })
+    .meta({ table: "customField" }),
+  input: z.object({
+    id: z
+      .string()
+      .min(1)
+      .describe("The custom field. See settings_getCustomField.")
+  }),
   permission: { "settings.customFields": "Full" },
   async run(ctx, { id }) {
     const deleted = await service.deleteCustomField(
@@ -3880,12 +4542,68 @@ export const deleteCustomField = defineServiceFn({
   }
 });
 
-/**
- * Get custom fields tables
- *
- * @mcp read
- */
 export const getCustomFieldsTables = defineServiceFn({
+  publish: "read",
+  title: "Get custom fields tables",
+  output: z
+    .array(
+      z.object({
+        companyId: z.string().nullable(),
+        fields: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.record(
+            z.string(),
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.array(
+            z.union([
+              z.string(),
+              z.number(),
+              z.boolean(),
+              z.record(z.string(), z.unknown()),
+              z.array(z.unknown()),
+              z.null()
+            ])
+          ),
+          z.null()
+        ]),
+        module: z
+          .enum([
+            "Accounting",
+            "Documents",
+            "Inventory",
+            "Invoicing",
+            "Items",
+            "Messaging",
+            "Parts",
+            "People",
+            "Printing",
+            "Production",
+            "Projects",
+            "Purchasing",
+            "Quality",
+            "Resources",
+            "Sales",
+            "Service",
+            "Settings",
+            "Users",
+            "Workflows"
+          ])
+          .nullable(),
+        name: z.string().nullable(),
+        table: z.string().nullable()
+      })
+    )
+    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -3908,12 +4626,10 @@ export const getCustomFieldsTables = defineServiceFn({
   }
 });
 
-/**
- * Get integration
- *
- * @mcp read
- */
 export const getIntegration = defineServiceFn({
+  publish: "read",
+  title: "Get integration",
+  output: rows.companyIntegration,
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.integrations": "View" },
   async run(ctx, input) {
@@ -3928,12 +4644,13 @@ export const getIntegration = defineServiceFn({
   }
 });
 
-/**
- * Get kanban output setting
- *
- * @mcp read
- */
 export const getKanbanOutputSetting = defineServiceFn({
+  publish: "read",
+  title: "Get kanban output setting",
+  output: z.object({
+    kanbanOutput: z.enum(["label", "qrcode", "url"]),
+    kanbanLabelSize: z.enum(["label3x2", "label4x2", "letter"])
+  }),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3947,12 +4664,10 @@ export const getKanbanOutputSetting = defineServiceFn({
   }
 });
 
-/**
- * Takes the next number of a sequence, which advances it
- *
- * @mcp
- */
 export const getNextSequence = defineServiceFn({
+  publish: true,
+  title: "Takes the next number of a sequence, which advances it",
+  output: z.string(),
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "Edit" },
   async run(ctx, input) {
@@ -3967,12 +4682,10 @@ export const getNextSequence = defineServiceFn({
   }
 });
 
-/**
- * Get plans
- *
- * @mcp read
- */
 export const getPlans = defineServiceFn({
+  publish: "read",
+  title: "Get plans",
+  output: z.array(z.unknown()),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3980,12 +4693,10 @@ export const getPlans = defineServiceFn({
   }
 });
 
-/**
- * Get sequence
- *
- * @mcp read
- */
 export const getSequence = defineServiceFn({
+  publish: "read",
+  title: "Get sequence",
+  output: rows.sequence,
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "View" },
   async run(ctx, input) {
@@ -4000,12 +4711,10 @@ export const getSequence = defineServiceFn({
   }
 });
 
-/**
- * Get sequences
- *
- * @mcp read
- */
 export const getSequences = defineServiceFn({
+  publish: "read",
+  title: "Get sequences",
+  output: z.array(rows.sequence).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -4028,12 +4737,10 @@ export const getSequences = defineServiceFn({
   }
 });
 
-/**
- * Get sequences list
- *
- * @mcp read
- */
 export const getSequencesList = defineServiceFn({
+  publish: "read",
+  title: "Get sequences list",
+  output: z.array(rows.sequence.pick({ id: true }).meta({ table: "sequence" })),
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "View" },
   async run(ctx, input) {
@@ -4048,12 +4755,10 @@ export const getSequencesList = defineServiceFn({
   }
 });
 
-/**
- * Get item serial sequences
- *
- * @mcp read
- */
 export const getItemSerialSequences = defineServiceFn({
+  publish: "read",
+  title: "Get item serial sequences",
+  output: z.array(rows.itemSerialSequences).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -4076,12 +4781,10 @@ export const getItemSerialSequences = defineServiceFn({
   }
 });
 
-/**
- * Get item serial sequence
- *
- * @mcp read
- */
 export const getItemSerialSequence = defineServiceFn({
+  publish: "read",
+  title: "Get item serial sequence",
+  output: rows.itemSerialSequences,
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.serialNumbers": "View" },
   async run(ctx, input) {
@@ -4096,29 +4799,41 @@ export const getItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Create a item serial sequence
- *
- * @remarks
- * Gives an item its serial number sequence, as Settings → Serial Numbers →
- * New does; numbers are drawn only for serial- or batch-tracked items. A
- * unit's serial number is the prefix, the counter padded to `size` digits,
- * and the suffix.
- *
- * @param next - The last number issued (the form's Current), not the next one: the next unit gets next + step. Send 0 for a new sequence to start at step (1 with a step of 1).
- * @param step - How much the counter goes up per unit.
- * @param size - The counter's digits, zero-padded.
- *
- * @mcp
- */
 export const createItemSerialSequence = defineServiceFn({
+  publish: true,
+  title: "Create a item serial sequence",
+  description: `Gives an item its serial number sequence, as Settings → Serial Numbers →
+New does; numbers are drawn only for serial- or batch-tracked items. A
+unit's serial number is the prefix, the counter padded to \`size\` digits,
+and the suffix.`,
+  output: z
+    .union([
+      z.array(
+        z.object({
+          id: z.string()
+        })
+      ),
+      z.object({
+        id: z.string()
+      })
+    ])
+    .nullable(),
   input: z.object({
     itemId: z.string().min(1),
     prefix: z.string().optional(),
     suffix: z.string().optional(),
-    next: z.number().min(0),
-    step: z.number().min(1),
-    size: z.number().min(1).max(20),
+    next: z
+      .number()
+      .min(0)
+      .describe(
+        "The last number issued (the form's Current), not the next one: the next unit gets next + step. Send 0 for a new sequence to start at step (1 with a step of 1)."
+      ),
+    step: z.number().min(1).describe("How much the counter goes up per unit."),
+    size: z
+      .number()
+      .min(1)
+      .max(20)
+      .describe("The counter's digits, zero-padded."),
     serialNumberTiming: z
       .enum(serialNumberTimings)
       .nullable()
@@ -4150,29 +4865,32 @@ export const createItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Update a item serial sequence
- *
- * @remarks
- * Changes an item's serial number sequence, as its edit form in Settings →
- * Serial Numbers does. Serial numbers already issued keep their values. A
- * sequence stays on its item: an `itemId` other than its own is refused.
- *
- * @param next - The last number issued (the form's Current), not the next one: the next unit gets next + step.
- * @param step - How much the counter goes up per unit.
- * @param size - The counter's digits, zero-padded.
- *
- * @mcp
- */
 export const updateItemSerialSequence = defineServiceFn({
+  publish: true,
+  title: "Update a item serial sequence",
+  description: `Changes an item's serial number sequence, as its edit form in Settings →
+Serial Numbers does. Serial numbers already issued keep their values. A
+sequence stays on its item: an \`itemId\` other than its own is refused.`,
+  output: rows.itemSerialSequence
+    .pick({ id: true })
+    .meta({ table: "itemSerialSequence" }),
   input: z.object({
     id: z.string().min(1).describe("The serial sequence to change."),
     itemId: z.string().min(1),
     prefix: z.string().optional(),
     suffix: z.string().optional(),
-    next: z.number().min(0),
-    step: z.number().min(1),
-    size: z.number().min(1).max(20),
+    next: z
+      .number()
+      .min(0)
+      .describe(
+        "The last number issued (the form's Current), not the next one: the next unit gets next + step."
+      ),
+    step: z.number().min(1).describe("How much the counter goes up per unit."),
+    size: z
+      .number()
+      .min(1)
+      .max(20)
+      .describe("The counter's digits, zero-padded."),
     serialNumberTiming: z
       .enum(serialNumberTimings)
       .nullable()
@@ -4207,12 +4925,14 @@ export const updateItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Delete item serial sequence
- *
- * @mcp destructive
- */
 export const deleteItemSerialSequence = defineServiceFn({
+  publish: "destructive",
+  title: "Delete item serial sequence",
+  output: z.array(
+    rows.itemSerialSequence
+      .pick({ id: true })
+      .meta({ table: "itemSerialSequence" })
+  ),
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.serialNumbers": "Full" },
   async run(ctx, input) {
@@ -4227,12 +4947,20 @@ export const deleteItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Get subsidiaries
- *
- * @mcp read
- */
 export const getSubsidiaries = defineServiceFn({
+  publish: "read",
+  title: "Get subsidiaries",
+  output: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      baseCurrencyCode: z.string(),
+      countryCode: z.string().nullable(),
+      parentCompanyId: z.string().nullable(),
+      isEliminationEntity: z.boolean(),
+      active: z.boolean()
+    })
+  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -4243,12 +4971,10 @@ export const getSubsidiaries = defineServiceFn({
   }
 });
 
-/**
- * Get subsidiary
- *
- * @mcp read
- */
 export const getSubsidiary = defineServiceFn({
+  publish: "read",
+  title: "Get subsidiary",
+  output: rows.company,
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -4259,12 +4985,124 @@ export const getSubsidiary = defineServiceFn({
   }
 });
 
-/**
- * Get terms
- *
- * @mcp read
- */
 export const getTerms = defineServiceFn({
+  publish: "read",
+  title: "Get terms",
+  output: rows.terms
+    .pick({ id: true, updatedAt: true, updatedBy: true })
+    .extend({
+      purchasingTerms: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ]),
+      salesTerms: z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(
+          z.string(),
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.array(
+          z.union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(
+              z.string(),
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.array(
+              z.union([
+                z.string(),
+                z.number(),
+                z.boolean(),
+                z.record(z.string(), z.unknown()),
+                z.array(z.unknown()),
+                z.null()
+              ])
+            ),
+            z.null()
+          ])
+        ),
+        z.null()
+      ])
+    })
+    .meta({ table: "terms" }),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.documentTemplates": "View" },
   async run(ctx) {
@@ -4275,12 +5113,10 @@ export const getTerms = defineServiceFn({
   }
 });
 
-/**
- * Get document template
- *
- * @mcp read
- */
 export const getDocumentTemplate = defineServiceFn({
+  publish: "read",
+  title: "Get document template",
+  output: rows.documentTemplate,
   input: z.looseObject({
     documentType: documentTemplateTypeSchema
   }),
@@ -4297,12 +5133,404 @@ export const getDocumentTemplate = defineServiceFn({
   }
 });
 
-/**
- * Load a stored document template as a `DocumentTemplate | null` ready to pass to a PDF (which runs it through `resolveTemplate`)
- *
- * @mcp read
- */
 export const getDocumentTemplateConfig = defineServiceFn({
+  publish: "read",
+  title:
+    "Load a stored document template as a `DocumentTemplate | null` ready to pass to a PDF (which runs it through `resolveTemplate`)",
+  output: z.object({
+    formatVersion: z.number(),
+    documentType: z.enum([
+      "issue",
+      "jobTraveler",
+      "packingSlip",
+      "purchaseOrder",
+      "purchaseReturnOrder",
+      "purchasingRfq",
+      "quote",
+      "salesInvoice",
+      "salesOrder",
+      "salesReturnOrder",
+      "stockTransfer",
+      "trackingLabel"
+    ]),
+    blocks: z.array(
+      z.union([
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("richText"),
+          title: z.string().nullable().optional(),
+          content: z.object({
+            type: z.string().nullable().optional(),
+            attrs: z.record(z.string(), z.unknown()).nullable().optional(),
+            content: z
+              .array(z.record(z.string(), z.unknown()))
+              .nullable()
+              .optional(),
+            marks: z
+              .array(
+                z.object({
+                  type: z.unknown(),
+                  attrs: z.unknown().optional()
+                })
+              )
+              .nullable()
+              .optional(),
+            text: z.string().nullable().optional()
+          })
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("approval"),
+          heading: z.string().nullable().optional(),
+          showSignature: z.boolean().nullable().optional(),
+          content: z
+            .object({
+              type: z.string().nullable().optional(),
+              attrs: z.record(z.string(), z.unknown()).nullable().optional(),
+              content: z
+                .array(z.record(z.string(), z.unknown()))
+                .nullable()
+                .optional(),
+              marks: z
+                .array(
+                  z.object({
+                    type: z.unknown(),
+                    attrs: z.unknown().optional()
+                  })
+                )
+                .nullable()
+                .optional(),
+              text: z.string().nullable().optional()
+            })
+            .nullable()
+            .optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("terms"),
+          content: z
+            .object({
+              type: z.string().nullable().optional(),
+              attrs: z.record(z.string(), z.unknown()).nullable().optional(),
+              content: z
+                .array(z.record(z.string(), z.unknown()))
+                .nullable()
+                .optional(),
+              marks: z
+                .array(
+                  z.object({
+                    type: z.unknown(),
+                    attrs: z.unknown().optional()
+                  })
+                )
+                .nullable()
+                .optional(),
+              text: z.string().nullable().optional()
+            })
+            .nullable()
+            .optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("labelLogo"),
+          variant: z.enum(["icon", "mark"]),
+          monochrome: z.boolean().nullable().optional(),
+          crop: z
+            .object({
+              x: z.number(),
+              y: z.number(),
+              width: z.number(),
+              height: z.number(),
+              aspect: z.number()
+            })
+            .nullable()
+            .optional(),
+          height: z.number().nullable().optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("customField"),
+          fieldId: z.string(),
+          label: z.string(),
+          value: z.string().nullable().optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("labelBarcode"),
+          symbology: z.enum(["code128", "datamatrix", "pdf417", "qrcode"]),
+          value: z.string(),
+          placement: z.enum(["center", "full", "right"]),
+          height: z.number().nullable().optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("field"),
+          label: z.string().nullable().optional(),
+          value: z.string()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("labelQuantity"),
+          label: z.string().nullable().optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("labelRevision"),
+          label: z.string().nullable().optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("labelTracking"),
+          label: z.string().nullable().optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("watermark"),
+          opacity: z.number(),
+          placement: z.enum(["bottom", "center", "top"]),
+          size: z.number()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("header"),
+          options: z
+            .object({
+              showLogo: z.boolean(),
+              logoVariant: z.enum(["icon", "mark"]),
+              logoHeight: z.number(),
+              logoCrop: z
+                .object({
+                  x: z.number(),
+                  y: z.number(),
+                  width: z.number(),
+                  height: z.number(),
+                  aspect: z.number()
+                })
+                .nullable()
+                .optional(),
+              showCompanyDetails: z.boolean(),
+              showDocumentTitle: z.boolean(),
+              showDocumentId: z.boolean()
+            })
+            .nullable()
+            .optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("lineItems"),
+          options: z
+            .object({
+              showThumbnails: z.boolean(),
+              zebra: z.boolean(),
+              textOverflow: z.enum(["truncate", "wrap"]),
+              showSupplierPartId: z.boolean()
+            })
+            .nullable()
+            .optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("summary"),
+          options: z
+            .object({
+              taxLabel: z.string()
+            })
+            .nullable()
+            .optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("keyValue"),
+          title: z.string().nullable().optional(),
+          rows: z.array(
+            z.object({
+              label: z.string(),
+              value: z.string()
+            })
+          )
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("shared"),
+          sectionId: z.string()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("operations"),
+          showWorkInstructions: z.boolean()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("spacer"),
+          variant: z.enum(["divider", "pageBreak", "space"]),
+          size: z.number().nullable().optional()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("actionTasks")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("associations")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("details")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("issueDetails")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("jobDetails")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("labelEntityId"),
+          value: z.string()
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("labelHeading")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("notes")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("parties")
+        }),
+        z.object({
+          id: z.string(),
+          visible: z.boolean(),
+          text: z.record(z.string(), z.string()).nullable().optional(),
+          hidden: z.array(z.string()).nullable().optional(),
+          type: z.literal("reviewers")
+        })
+      ])
+    ),
+    theme: z.object({
+      accent: z.string(),
+      accentForeground: z.string(),
+      heading: z.string(),
+      text: z.string()
+    }),
+    settings: z.object({
+      fontFamily: z.enum([
+        "Courier",
+        "Helvetica",
+        "Inter",
+        "Lato",
+        "Lora",
+        "Merriweather",
+        "Montserrat",
+        "Open Sans",
+        "Playfair Display",
+        "Roboto",
+        "Times-Roman"
+      ]),
+      showPageNumbers: z.boolean(),
+      pageNumberFormat: z.enum(["page", "pageOfTotal"]),
+      showRegistrationLine: z.boolean(),
+      text: z.record(z.string(), z.string()).nullable().optional(),
+      hidden: z.array(z.string()).nullable().optional(),
+      valueEdits: z
+        .object({
+          document: z.record(z.string(), z.string()).nullable().optional(),
+          rows: z
+            .record(z.string(), z.record(z.string(), z.string()))
+            .nullable()
+            .optional()
+        })
+        .nullable()
+        .optional()
+    }),
+    headerSectionId: z.string().nullable(),
+    footerSectionId: z.string().nullable()
+  }),
   input: z.looseObject({
     documentType: z.enum([
       "purchaseOrder",
@@ -4328,12 +5556,10 @@ export const getDocumentTemplateConfig = defineServiceFn({
   }
 });
 
-/**
- * Get document sections
- *
- * @mcp read
- */
 export const getDocumentSections = defineServiceFn({
+  publish: "read",
+  title: "Get document sections",
+  output: z.array(rows.documentSection),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.documentTemplates": "View" },
   async run(ctx) {
@@ -4344,12 +5570,44 @@ export const getDocumentSections = defineServiceFn({
   }
 });
 
-/**
- * Fetch the given section ids and return them keyed by id for rendering
- *
- * @mcp
- */
 export const resolveSections = defineServiceFn({
+  publish: true,
+  title:
+    "Fetch the given section ids and return them keyed by id for rendering",
+  output: z.record(
+    z.string(),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      placement: z.enum(["body", "footer", "header"]),
+      // Rich text is Tiptap JSON, a recursive shape: opaque here.
+      content: z.unknown(),
+      config: z
+        .object({
+          showLogo: z.boolean().nullable().optional(),
+          logoVariant: z.enum(["icon", "mark"]).nullable().optional(),
+          logoHeight: z.number().nullable().optional(),
+          logoCrop: z
+            .object({
+              x: z.number(),
+              y: z.number(),
+              width: z.number(),
+              height: z.number(),
+              aspect: z.number()
+            })
+            .nullable()
+            .optional(),
+          showCompanyDetails: z.boolean().nullable().optional(),
+          showDocumentTitle: z.boolean().nullable().optional(),
+          showDocumentId: z.boolean().nullable().optional(),
+          showRegistrationLine: z.boolean().nullable().optional(),
+          registrationNumber: z.string().nullable().optional()
+        })
+        .nullable()
+        .optional(),
+      builtIn: z.boolean().nullable().optional()
+    })
+  ),
   input: z.looseObject({ ids: z.array(z.string()) }),
   permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, input) {
@@ -4361,12 +5619,10 @@ export const resolveSections = defineServiceFn({
   }
 });
 
-/**
- * Get webhook
- *
- * @mcp read
- */
 export const getWebhook = defineServiceFn({
+  publish: "read",
+  title: "Get webhook",
+  output: rows.webhook,
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.webhooks": "View" },
   async run(ctx, input) {
@@ -4377,12 +5633,10 @@ export const getWebhook = defineServiceFn({
   }
 });
 
-/**
- * Get webhooks
- *
- * @mcp read
- */
 export const getWebhooks = defineServiceFn({
+  publish: "read",
+  title: "Get webhooks",
+  output: z.array(rows.webhook).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -4405,12 +5659,10 @@ export const getWebhooks = defineServiceFn({
   }
 });
 
-/**
- * Get webhook tables
- *
- * @mcp read
- */
 export const getWebhookTables = defineServiceFn({
+  publish: "read",
+  title: "Get webhook tables",
+  output: z.array(rows.webhookTable),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -4418,12 +5670,10 @@ export const getWebhookTables = defineServiceFn({
   }
 });
 
-/**
- * Update sequence
- *
- * @mcp
- */
 export const updateSequence = defineServiceFn({
+  publish: true,
+  title: "Update sequence",
+  output: z.null(),
   input: z.looseObject({
     table: z.string(),
     sequence: z.looseObject({

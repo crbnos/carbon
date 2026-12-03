@@ -40,15 +40,16 @@ cd e2e && pnpm exec vitest list database/platform/service-fn
 ## Where to start reading
 
 - The route: `apps/erp/app/routes/api+/mcp+/_index.ts`, then `serveMcpRequest` (`packages/ee/src/mcp/server.ts`).
-- One entry for every server-side caller (MCP, the in-app agent, workflows): `callOperation` (`apps/erp/app/routes/api+/v1+/lib/call.server.ts`), then `runServiceFn`.
-- The generator: `buildServiceFnTools` (`scripts/lib/service-fn-metadata.ts`), `linkIdLookups` (`scripts/lib/id-lookups.ts`).
+- One entry for every server-side caller (MCP, the in-app agent, workflows): `callOperation` (`apps/erp/app/routes/api+/v1+/lib/call.server.ts`), then `callServiceFn`.
+- The catalog the API and MCP run from: `buildOperationCatalog` (`packages/api/src/catalog.server.ts`), built at startup from the router as `OPERATIONS` (`apps/erp/app/routes/api+/v1+/lib/operations.server.ts`). Nothing at runtime reads the generated manifest.
+- The generator (docs, digest, the declared-output check): `buildServiceFnTools` (`scripts/lib/service-fn-metadata.ts`), `linkIdLookups` (`scripts/lib/id-lookups.ts`).
 - Search and output: `createNameComparator`, `formatMcpResult`, `unknownArguments`.
 
 ## Domain terms
 
-- Published — a `defineServiceFn` const in a `<module>.server.ts` whose TSDoc has `@mcp`. Its tool name is <module>_<constName>; its HTTP path is `POST /api/v1/<module>/<constName>`. Renaming or moving the const renames the tool, with no alias.
+- Published — a `defineServiceFn` const in a `<module>.server.ts` whose definition sets `publish`. Its tool name is <module>_<constName>; its HTTP path is `POST /api/v1/<module>/<constName>`. Renaming or moving the const renames the tool, with no alias.
 - Manifest — `apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json`, gitignored output of `pnpm generate:mcp`. The committed record, beside it, is `tool-manifest.digest.json`: one line per operation, so a contract change is one line in review. `pnpm check:manifest` fails when it is stale.
-- Classification — View alone is READ, Full is DESTRUCTIVE, anything else is WRITE. `@mcp read` and `@mcp destructive` override it.
+- Classification — View alone is READ, Full is DESTRUCTIVE, anything else is WRITE. `publish: "read"` and `publish: "destructive"` override it.
 - The four meta-tools — `search_tools`, `describe_tool`, `call_tool`, `call_destructive_tool`. Every operation is reached through them; each call tool refuses the other's tools, so a client can ask before a delete.
 - Auth — an OAuth bearer token, or an API key (`crbn_…`). `companyId` and `userId` always come from the credential. An OAuth connector's calls run on its user's live permissions in the token's company; an API key acts as its creator, within its scopes.
 - Rate limits — per API key, and on Carbon Cloud per company across its keys (`companyPlan.apiRateLimit`). Carbon staff raise both for a bulk load.

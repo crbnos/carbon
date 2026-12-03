@@ -127,12 +127,32 @@ export const indirectPoolValidator = z
 
 export const indirectPoolAccountValidator = z
   .object({
-    id: zfd.text(z.string().optional()),
-    indirectPoolId: z.string().min(1, { message: "Pool is required" }),
-    accountId: z.string().min(1, { message: "Account is required" }),
-    dimensionId: zfd.text(z.string().optional()),
-    dimensionValueId: zfd.text(z.string().optional()),
-    role: z.enum(indirectPoolAccountRoles, { error: "Role is required" })
+    id: zfd
+      .text(z.string().optional())
+      .describe(
+        "The pool account to change. Leave it out to add one. See projects_getIndirectPool."
+      ),
+    indirectPoolId: z
+      .string()
+      .min(1, { message: "Pool is required" })
+      .describe("The indirect pool. See projects_getIndirectPools."),
+    accountId: z
+      .string()
+      .min(1, { message: "Account is required" })
+      .describe("The account."),
+    dimensionId: zfd
+      .text(z.string().optional())
+      .describe(
+        "A dimension that narrows the account. Send it with dimensionValueId, or neither."
+      ),
+    dimensionValueId: zfd
+      .text(z.string().optional())
+      .describe("The dimension's value. Send it with dimensionId, or neither."),
+    role: z
+      .enum(indirectPoolAccountRoles, { error: "Role is required" })
+      .describe(
+        "Cost (the pool's cost) or Base (what the pool's rate applies to)."
+      )
   })
   .refine((data) => !data.dimensionId === !data.dimensionValueId, {
     message: "Select both a dimension and a value, or neither",
@@ -140,22 +160,31 @@ export const indirectPoolAccountValidator = z
   });
 
 export const indirectRateEntryValidator = z.object({
-  indirectPoolId: z.string().min(1, { message: "Pool is required" }),
-  fiscalYear: zfd.numeric(
-    z.number().int({ message: "Fiscal year must be a whole number" })
-  ),
-  fromPeriod: zfd.numeric(
-    z
-      .number()
-      .int({ message: "Period must be a whole number" })
-      .min(1, { message: "Period must be 1 to 12" })
-      .max(12, { message: "Period must be 1 to 12" })
-  ),
-  rateType: z.enum(enteredIndirectRateTypes, {
-    error: "Rate type is required"
-  }),
+  indirectPoolId: z
+    .string()
+    .min(1, { message: "Pool is required" })
+    .describe("The indirect pool. See projects_getIndirectPools."),
+  fiscalYear: zfd
+    .numeric(z.number().int({ message: "Fiscal year must be a whole number" }))
+    .describe("The fiscal year, for example 2026."),
+  fromPeriod: zfd
+    .numeric(
+      z
+        .number()
+        .int({ message: "Period must be a whole number" })
+        .min(1, { message: "Period must be 1 to 12" })
+        .max(12, { message: "Period must be 1 to 12" })
+    )
+    .describe("The first period of the year it applies to, 1 to 12."),
+  rateType: z
+    .enum(enteredIndirectRateTypes, {
+      error: "Rate type is required"
+    })
+    .describe("Provisional, Target or Final."),
   // A fraction: 0.3 is 30 %.
-  rate: zfd.numeric(z.number().min(0, { message: "Rate must be 0 or more" }))
+  rate: zfd
+    .numeric(z.number().min(0, { message: "Rate must be 0 or more" }))
+    .describe("A fraction: 0.3 is 30 %.")
 });
 
 export const contractRateCeilingValidator = z.object({
