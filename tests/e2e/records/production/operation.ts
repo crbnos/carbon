@@ -28,7 +28,7 @@ export const operation = defineRecord({
   name: "operation",
 
   async create({ app, ui }, input: OperationInput) {
-    await app.open(`/x/job/${input.job.id}/details`);
+    await app.goto(`/x/job/${input.job.id}/details`);
     // Opens an empty operation form in the page; nothing is sent yet.
     await ui.action("job.addOperation").tap();
     await ui.action("operation.showLabor").tap();
@@ -45,7 +45,7 @@ export const operation = defineRecord({
     const jobPage = `/x/job/${operation.job.id}/details`;
     /** The MES's page of it, from the link on its job. */
     const openInMes = async () => {
-      await app.open(jobPage);
+      await app.goto(jobPage);
       await ui
         .line(operation.entered.description ?? "")
         .action("operation.openInMes")
@@ -77,8 +77,8 @@ export const operation = defineRecord({
       assert: {
         /** Its form on the job shows what was `entered`. */
         async matchesEntered() {
-          await app.open(jobPage);
-          await ui.named(operation.entered.description ?? "").tap();
+          await app.goto(jobPage);
+          await ui.named(operation.entered.description ?? "").click();
           await ui.action("operation.showLabor").tap();
           await ui.form("job.operation").shows(operation.entered);
         },

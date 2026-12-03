@@ -139,6 +139,7 @@ import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
   useUnitOfMeasure
@@ -2946,10 +2947,12 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // work centers' rates and its suppliers' costs. A cost with nothing to
-  // average keeps its value. The work center stays if it runs the new
-  // process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its work centers' rates and its suppliers'
+  // costs. A cost with nothing to average keeps its value. The work center
+  // stays if it runs the new process, else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["job-operation-process", processData.processId],
     enabled: Boolean(processData.processId),
@@ -2989,7 +2992,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),

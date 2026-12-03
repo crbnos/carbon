@@ -3,8 +3,16 @@
   "agentGuidance": false,
   "tasks": {
     "build": {
-      "dependsOn": ["^build", "//#lingui:compile"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/AGENTS.md", "!**/CLAUDE.md"],
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/AGENTS.md",
+        "!**/README.md",
+        "!**/docs/*.md",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/__tests__/**"
+      ],
       "env": ["VERCEL"],
       "outputs": [
         "dist/**",
@@ -20,29 +28,44 @@
       "inputs": ["scripts/generate-fonts.mjs", "package.json"],
       "outputs": ["src/pdf/fonts.data.ts"]
     },
-    "//#lingui:compile": {
-      "inputs": ["lingui.config.js", "packages/locale/locales/**/*.po"],
-      "outputs": ["packages/locale/locales/**/*.mjs"]
-    },
     "transit": {
       "dependsOn": ["^transit"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/AGENTS.md", "!**/CLAUDE.md"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/AGENTS.md",
+        "!**/README.md",
+        "!**/docs/*.md",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/__tests__/**"
+      ]
     },
     "test": {
       "dependsOn": ["^build", "transit"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/AGENTS.md", "!**/CLAUDE.md"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/AGENTS.md",
+        "!**/README.md",
+        "!**/docs/*.md"
+      ],
       "outputs": []
     },
     "typecheck": {
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/AGENTS.md", "!**/CLAUDE.md"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/AGENTS.md",
+        "!**/README.md",
+        "!**/docs/*.md"
+      ],
       "outputs": []
     },
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/AGENTS.md",
-        "!**/CLAUDE.md",
+        "!**/README.md",
+        "!**/docs/*.md",
         "$TURBO_ROOT$/oxlint.config.ts",
         "$TURBO_ROOT$/ci/checks/oxlint-plugins/carbon.mjs"
       ],
@@ -80,7 +103,12 @@
         "packages/{account,api,auth,database,documents,ee,env,files,form,jobs,kv,lib,locale,logger,notifications,onboarding,planning,printing,react,stripe,utils}/src/**",
         "packages/database/supabase/migrations/**",
         "scripts/generate-mcp.ts",
-        "scripts/lib/**"
+        "scripts/lib/**",
+        "!apps/erp/app/modules/**/*.md",
+        "!apps/erp/app/**/*.test.ts",
+        "!apps/erp/app/**/*.test.tsx",
+        "!packages/*/src/**/*.test.ts",
+        "!packages/*/src/**/*.test.tsx"
       ],
       "outputs": [
         "apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json",

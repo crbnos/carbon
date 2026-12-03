@@ -5,8 +5,8 @@ Purchase orders, suppliers, supplier quotes, RFQs, supplier returns, purchasing 
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/purchasing
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/purchasing
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/purchasing
 ```

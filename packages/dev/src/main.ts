@@ -234,6 +234,12 @@ const main = defineCommand({
           default: false,
           description: "The end-to-end browser tests (tests/e2e)"
         },
+        snapshot: {
+          type: "boolean",
+          default: false,
+          description:
+            "No tests: build the database snapshot image if this checkout has none, and start a stack from it"
+        },
         "all-triggers": {
           type: "boolean",
           default: false,
@@ -258,6 +264,12 @@ const main = defineCommand({
         "mes-image": {
           type: "string",
           description: "E2E tests: the MES image to test"
+        },
+        built: {
+          type: "boolean",
+          default: false,
+          description:
+            "E2E tests: the apps are built already (apps/*/build); start that build without building"
         }
       },
       run: ({ args, rawArgs }) => {
@@ -266,11 +278,13 @@ const main = defineCommand({
           unit: args.unit === true,
           integration: args.integration === true,
           e2e: args.e2e === true,
+          snapshot: args.snapshot === true,
           allTriggers: args["all-triggers"] === true,
           generate: args.generate === true,
           headed: args.headed === true,
           erpImage: stringArg(args["erp-image"]),
           mesImage: stringArg(args["mes-image"]),
+          built: args.built === true,
           args: dashes === -1 ? [] : rawArgs.slice(dashes + 1)
         });
       }

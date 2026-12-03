@@ -7,10 +7,10 @@ A project contract's Time & Materials, Cost Plus and Fixed Price lines bill a pr
 List them before you change anything:
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/sales/generate-contract-billable-items \
-  database/sales/post-customer-contract database/invoicing/create-project-billing-invoices \
-  database/projects/project-revenue database/inventory/post-shipment/customer-contract
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/sales/generate-contract-billable-items \
+  integration/sales/post-customer-contract integration/invoicing/create-project-billing-invoices \
+  integration/projects/project-revenue integration/inventory/post-shipment/customer-contract
 # Pure rules: bill rates, funding, invoice lines
 cd packages/utils && pnpm exec vitest list src/project-billing
 # Percent Complete and Cost Plus pricing (commercial)

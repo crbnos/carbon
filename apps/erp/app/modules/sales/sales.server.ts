@@ -1985,7 +1985,7 @@ export const updateQuoteDetails = defineServiceFn({
       digitalQuoteAcceptedBy: quote.digitalQuoteAcceptedBy || null,
       digitalQuoteAcceptedByEmail: quote.digitalQuoteAcceptedByEmail || null,
       notes: quote.notes,
-      customFields: customFields as Json | undefined,
+      customFields: customFields as NonNullable<Json> | undefined,
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
@@ -2244,7 +2244,7 @@ export const updateSalesOrderShipping = defineServiceFn({
       salesOrderId,
       shipping: shipment,
       shipToCustomerLocationId,
-      customFields: customFields as Json | undefined
+      customFields: customFields as NonNullable<Json> | undefined
     });
     return { salesOrderId };
   }
@@ -2459,7 +2459,7 @@ export const updateSalesOrderDetails = defineServiceFn({
         customerContactId: order.customerContactId || null,
         customerLocationId: order.customerLocationId || null,
         notes: order.notes,
-        customFields: customFields as Json | undefined,
+        customFields: customFields as NonNullable<Json> | undefined,
         updatedBy: ctx.auditUserId
       },
       ctx.asSystem.supabase
@@ -4527,7 +4527,7 @@ export const updateContractTerms = defineServiceFn({
       customFields: {
         ...((current.data.customFields ?? {}) as Record<string, unknown>),
         ...customFields
-      } as Json
+      } as NonNullable<Json>
     });
     if (update.error) {
       return ctx.error(

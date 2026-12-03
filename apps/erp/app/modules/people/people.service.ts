@@ -653,7 +653,7 @@ export async function updateEmployeeJob(
   employeeJob: z.infer<typeof employeeJobValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   // One Kysely transaction: the employeeJob update and the employeeShift
@@ -806,12 +806,12 @@ export async function upsertDepartment(
     | (Omit<z.infer<typeof departmentValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof departmentValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in department) {
@@ -829,12 +829,12 @@ export async function upsertHoliday(
     | (Omit<z.infer<typeof holidayValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof holidayValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in holiday) {
@@ -850,13 +850,13 @@ export async function upsertShift(
     | (Omit<z.infer<typeof shiftValidator>, "id"> & {
         createdBy: string;
         companyId: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof shiftValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in shift) {

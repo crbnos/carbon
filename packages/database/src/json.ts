@@ -18,10 +18,21 @@
  * quote, …) keeps working whatever a previous writer stored. `null` and
  * `undefined` pass through so the column's NULL / DEFAULT semantics are kept.
  */
-export function toJson(value: unknown): string | null | undefined {
-  if (value === null || value === undefined) return value;
-  return JSON.stringify(value);
+export function toJson<T>(value: T): Encoded<T> {
+  if (value === null || value === undefined) return value as Encoded<T>;
+  return JSON.stringify(value) as Encoded<T>;
 }
+
+/** What `toJson` returns for a value of type `T`: a string for a value, and
+ *  null or undefined only when `T` can be one, so a NOT NULL column accepts the
+ *  encoding of a value that cannot be null. */
+export type Encoded<T> = unknown extends T
+  ? string | null | undefined
+  : T extends null
+    ? null
+    : T extends undefined
+      ? undefined
+      : string;
 
 /**
  * Runs `toJson` over a fixed list of jsonb columns on a row read back from
@@ -38,8 +49,8 @@ export function toJson(value: unknown): string | null | undefined {
 export function toJsonColumns<
   T extends Record<string, unknown>,
   K extends keyof T
->(row: T, keys: readonly K[]): { [P in K]: string | null | undefined } {
-  const out = {} as { [P in K]: string | null | undefined };
+>(row: T, keys: readonly K[]): { [P in K]: Encoded<T[P]> } {
+  const out = {} as { [P in K]: Encoded<T[P]> };
   for (const key of keys) {
     out[key] = toJson(row[key]);
   }

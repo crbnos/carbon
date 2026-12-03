@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -96,6 +97,36 @@ import QuoteLeadTimeModal from "./QuoteLeadTimeModal";
 import QuoteLinePriceTraceModal from "./QuoteLinePriceTraceModal";
 
 const logger = getLogger("erp", "sales", "quote-line-pricing");
+
+type QuotePriceInsert =
+  Database["public"]["Tables"]["quoteLinePrice"]["Insert"];
+
+/** A price break the line does not have yet, as it is inserted: the database
+ *  computes the net and converted prices and refuses a value for them. */
+function newBreak(
+  line: {
+    quoteId: string;
+    lineId: string;
+    companyId: string;
+    exchangeRate: number | null | undefined;
+    userId: string;
+  },
+  quantity: number,
+  leadTime: number
+): QuotePriceInsert {
+  return {
+    quoteId: line.quoteId,
+    quoteLineId: line.lineId,
+    companyId: line.companyId,
+    quantity,
+    leadTime,
+    unitPrice: 0,
+    discountPercent: 0,
+    exchangeRate: line.exchangeRate ?? 1,
+    shippingCost: 0,
+    createdBy: line.userId
+  };
+}
 
 const categoryLabels: Record<CostCategoryKey, string> = {
   materialCost: "Material",
@@ -629,26 +660,12 @@ const QuoteLinePricing = ({
       const hasPrice = !!editableFields.prices[quantity];
       const oldPrices = { ...editableFields.prices };
       const newPrices = { ...oldPrices };
-      if (!hasPrice) {
-        newPrices[quantity] = {
-          quoteId,
-          quoteLineId: lineId,
-          quantity,
-          leadTime: 0,
-          unitPrice: 0,
-          discountPercent: 0,
-          exchangeRate: exchangeRate ?? 1,
-          shippingCost: 0,
-          createdBy: userId
-        } as unknown as QuotationPrice;
-      }
       let roundedValue = value;
       if (key === "unitPrice") {
         // Round the value to the precision of the quote line
         roundedValue = round(value, unitPricePrecision);
       }
-      newPrices[quantity] = {
-        ...newPrices[quantity],
+      const edit = {
         [key]: roundedValue,
         // A direct price / virtual-markup edit makes this a manual price:
         // priceSource 'manual' tells every recalc to preserve it, clearing
@@ -658,6 +675,17 @@ const QuoteLinePricing = ({
           ? { categoryMarkups: {}, priceSource: "manual", priceTrace: null }
           : {})
       };
+      const created: QuotePriceInsert = {
+        ...newBreak(
+          { quoteId, lineId, companyId: company.id, exchangeRate, userId },
+          quantity,
+          0
+        ),
+        ...edit
+      };
+      newPrices[quantity] = hasPrice
+        ? { ...newPrices[quantity], ...edit }
+        : (created as unknown as QuotationPrice);
 
       setEditableFields((prev) => ({
         ...prev,
@@ -693,11 +721,7 @@ const QuoteLinePricing = ({
         }
       } else {
         const insert = await save(async () =>
-          carbon?.from("quoteLinePrice").insert({
-            ...newPrices[quantity],
-            quoteLineId: lineId,
-            quantity
-          })
+          carbon?.from("quoteLinePrice").insert(created)
         );
 
         if (insert?.error) {
@@ -775,24 +799,18 @@ const QuoteLinePricing = ({
   const onUpdateLeadTimes = useCallback(
     async (leadTimeByQuantity: Record<number, number>) => {
       const prices = { ...editableFields.prices };
-      const missing: number[] = [];
+      const created: Record<number, QuotePriceInsert> = {};
       for (const [key, days] of Object.entries(leadTimeByQuantity)) {
         const quantity = Number(key);
         if (prices[quantity]) {
           prices[quantity] = { ...prices[quantity], leadTime: days };
         } else {
-          missing.push(quantity);
-          prices[quantity] = {
-            quoteId,
-            quoteLineId: lineId,
+          created[quantity] = newBreak(
+            { quoteId, lineId, companyId: company.id, exchangeRate, userId },
             quantity,
-            leadTime: days,
-            unitPrice: 0,
-            discountPercent: 0,
-            exchangeRate: exchangeRate ?? 1,
-            shippingCost: 0,
-            createdBy: userId
-          } as unknown as QuotationPrice;
+            days
+          );
+          prices[quantity] = created[quantity] as unknown as QuotationPrice;
         }
       }
       setEditableFields((prev) => ({ ...prev, prices }));
@@ -800,10 +818,8 @@ const QuoteLinePricing = ({
         keepEdit(Number(key), prices[Number(key)]);
       const writes = Object.entries(leadTimeByQuantity).map(([key, days]) => {
         const quantity = Number(key);
-        return missing.includes(quantity)
-          ? carbon
-              ?.from("quoteLinePrice")
-              .insert({ ...prices[quantity], quoteLineId: lineId, quantity })
+        return created[quantity]
+          ? carbon?.from("quoteLinePrice").insert(created[quantity])
           : carbon
               ?.from("quoteLinePrice")
               .update({ leadTime: days, quoteLineId: lineId, quantity })
@@ -847,6 +863,7 @@ const QuoteLinePricing = ({
       quoteId,
       exchangeRate,
       userId,
+      company.id,
       t
     ]
   );

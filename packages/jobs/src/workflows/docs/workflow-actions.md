@@ -8,8 +8,8 @@ What a workflow can do (actions), work out (operations) and look up (the Find st
 # Executors: create, update routing, notify, webhook, the address guard
 cd packages/jobs && pnpm exec vitest list src/workflows/actions
 # Against a database: update, operations, search, the entity loader. Every pull request
-cd e2e && pnpm exec vitest list database/workflows/update database/workflows/operations \
-  database/workflows/search database/workflows/entity-loader
+cd tests && pnpm exec vitest list integration/workflows/update integration/workflows/operations \
+  integration/workflows/search integration/workflows/entity-loader
 ```
 
 - What the catalog declares (the generated `<entity>.update` actions, routes, labels) is tested in `packages/ee/src/workflows/catalog/`; see `packages/ee/src/workflows/docs/workflow-event-catalog.md`.

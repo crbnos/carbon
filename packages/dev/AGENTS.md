@@ -41,7 +41,7 @@ cd packages/dev && pnpm exec vitest list
 - Heavy lock — `bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across every worktree. A waiting run prints the holder.
 - `crbn init` — provisions a worktree (slug, env sync, skills). It does not boot the stack; `crbn up` writes the ports and `.env.local`.
 - `crbn restore` — scrubs every email address unless `--no-scrub-emails`, and empties `storage.objects` unless `--keep-storage-objects`. The backup's migration ledger replaces the local one, so the trailing migrate is correct.
-- `crbn test` — `--unit`, `--integration` and `--e2e`, each suite on a stack of its own (Testcontainers): Postgres from a local snapshot image of the migrated database (`crbn-test-db:<key>`, the 3 newest kept), on free ports. It reads no `.env` and no `.env.local`. `--e2e` needs host networking on macOS (Docker Desktop or OrbStack).
+- `crbn test` — `--unit`, `--integration` and `--e2e`, each suite on a stack of its own (Testcontainers): Postgres from a local snapshot image of the migrated database (`crbn-test-db:<key>`, the 3 newest kept), on free ports. It reads no `.env` and no `.env.local`. `--e2e` builds the apps first, unless `--built` says `apps/*/build` is here already (CI restores it from its cache) or `--erp-image` and `--mes-image` name images to start instead. It needs host networking on macOS (Docker Desktop or OrbStack).
 - `crbn prune` — destroys stacks whose worktree folder is gone. Use it after a worktree is deleted without `crbn remove`.
 - `#force` — a key in `.env` marked `#force` is kept as it is when `.env.local` is written (a tunnel, a registered redirect URI).
 

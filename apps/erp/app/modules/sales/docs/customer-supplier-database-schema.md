@@ -7,8 +7,8 @@ The columns are in `packages/database/src/types.ts`; the newest migration wins.
 ## The rules are the test titles
 
 ```bash
-cd e2e && pnpm exec vitest list database/purchasing/supplier-stages
-cd e2e && pnpm exec vitest list database/sales/sales-guards database/purchasing/purchasing-guards
+cd tests && pnpm exec vitest list integration/purchasing/supplier-stages
+cd tests && pnpm exec vitest list integration/sales/sales-guards integration/purchasing/purchasing-guards
 ```
 
 - The readable id's sequence: `tests/integration/sql/document-sequence.test.sql`.

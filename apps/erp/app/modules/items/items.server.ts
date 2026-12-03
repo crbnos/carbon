@@ -6935,14 +6935,15 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
       }
     );
     if (locked) return ctx.error("rule", locked.error.message);
-    return unwrap(
-      ctx,
-      await service.updateChangeNoticeAffectedItemChangeType(
-        ctx.asCaller.supabase,
-        ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpdate() as never
-      )
+    const switched = await service.updateChangeNoticeAffectedItemChangeType(
+      ctx.asCaller.supabase,
+      ctx.asSystem.pg,
+      payload(ctx, input).withUser().forUpdate() as never
     );
+    if (switched.error?.message === service.changeNoticeUpdatedElsewhere) {
+      return ctx.error("conflict", switched.error.message);
+    }
+    return unwrap(ctx, switched);
   }
 });
 

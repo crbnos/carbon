@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("quality.inspection", { session: "user" }, () => {
+test.describe("quality.inspection", () => {
   test("a rejected lot that is used as is goes to its bin", async ({
     carbon
   }) => {

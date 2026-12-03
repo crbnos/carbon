@@ -39,7 +39,7 @@ Check each of these before inventing exotic theories:
 | companyId scoping | A query missing `companyId` filtering → cross-tenant leak or empty results |
 | Stale generated types | Code references columns from a new migration but `pnpm run generate:types` wasn't run — typecheck greens lie |
 | RLS policy gaps | New table/column without policies; check the table's migrations |
-| Permission strings | `requirePermissions()` / `permissions.can()` scopes are string literals — invisible to typecheck; grep the whole repo after any scope rename |
+| Permission page ids | A page id (`sales.quotes`) passed to `authorize()` or `permissions.has()` is also stored in `permission.page`: a rename orphans stored grants (see `BACKWARD_COMPATIBILITY.md`) |
 | Service signature drift | Caller args don't match the service function's current signature |
 | Migration ordering | A migration backdated older than deployed ones applies out of order on remotes |
 | Form submission | `ValidatedForm` only submits on a native submit with a `submitter`; react-aria number/date fields commit hidden inputs on **blur** (see `/test` for details) |
@@ -151,7 +151,7 @@ Produce exactly this structure (~400 words max):
 
 - <e.g. "signature change affects 3 callers">
 
-**BC impact:** <NONE | FROZEN/STABLE surfaces touched, per BACKWARD_COMPATIBILITY.md>
+**BC impact:** <NONE | contracts touched, per BACKWARD_COMPATIBILITY.md>
 ```
 
 ## Guardrails
