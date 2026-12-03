@@ -18,10 +18,10 @@ export type DeliveryDateControl = Enums["deliveryDateControl"];
 const LINE_METHODS: ReadonlySet<string> = new Set(
   Constants.public.Enums.methodType
 );
-const CHECK_DEBOUNCE_MS = 400;
+export const CHECK_DEBOUNCE_MS = 400;
 // The spinner shows only for a check still running after this long, as the
 // tables do (`useSpinDelay`), so a fast answer never flashes one.
-const SPINNER_DELAY_MS = 300;
+export const SPINNER_DELAY_MS = 300;
 
 export type DeliveryDateCheckLine = {
   orderId: string;
