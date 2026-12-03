@@ -8,7 +8,7 @@ import { test } from "../test.ts";
 // What the scheduler decides from these settings is proven beside it, in
 // packages/planning/src/scheduling; these are the pages a planner sets them on.
 test.describe("production.scheduling", () => {
-  test("a work center set to run lights out keeps that setting", async ({
+  test("a work center set to run lights out keeps that setting, and has every hour of the week", async ({
     carbon
   }) => {
     const workCenter = await carbon.workCenter.create({
@@ -17,6 +17,9 @@ test.describe("production.scheduling", () => {
     });
 
     await workCenter.assert.runs("Lights Out (24×7)");
+    // 24 x 7, in a week far ahead that nothing is scheduled in and no clock
+    // change falls in.
+    await workCenter.assert.isFree(168, { monday: "2030-01-07" });
   });
 
   test("a location that requires staffing keeps that setting", async ({

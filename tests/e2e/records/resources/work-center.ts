@@ -59,6 +59,15 @@ export const workCenter = defineRecord({
         await app.goto("/x/resources/work-centers");
         await ui.named(workCenter.name).click();
         await ui.form("workCenter").sees(operatingHours);
+      },
+
+      /** The capacity view (Schedule, People) gives it `hours` free in the
+       *  week starting on Monday `monday`. */
+      async isFree(hours: number, { monday }: { monday: string }) {
+        await app.goto(`/x/priority/people?view=capacity&date=${monday}`);
+        await ui
+          .in("rowgroup", { holding: workCenter.name })
+          .sees(`${hours}h free`);
       }
     }
   })
