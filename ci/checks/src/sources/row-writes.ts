@@ -6,7 +6,8 @@ import { blankComments } from "./comments";
 import { IDENT_PART, IDENT_START } from "./text";
 /**
  * The row writes and row locks a TypeScript file makes, read from its text,
- * for the concurrency checks (`status-write-guarded`, `counter-write-relative`).
+ * for the concurrency checks (`status-write-guarded`,
+ * `status-write-through-machine`, `counter-write-relative`).
  *
  * A write is one of:
  *  - Kysely `.updateTable("t").set({ … })…` (the predicates are its `.where*`)

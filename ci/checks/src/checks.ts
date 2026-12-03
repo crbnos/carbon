@@ -26,6 +26,7 @@ import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
+import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
 import { deploymentsSetRequiredEnv } from "./conformance/drift/deployments-set-required-env";
 import { documentSequenceSynced } from "./conformance/drift/document-sequence-synced";
 import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
@@ -113,6 +114,7 @@ export const CHECKS: Check[] = [
   noDiscardedQueryError,
   mesUnitWriteResolvesUnit,
   statusWriteGuarded,
+  statusWriteThroughMachine,
   counterWriteRelative,
   eventIgnoredColumns,
   providerRoleBackfilled,
