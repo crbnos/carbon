@@ -16,22 +16,27 @@ test.describe("quality.goods-in-storage", () => {
     const inspection = await carbon.storageUnit.create();
     const rejected = await carbon.storageUnit.create();
 
-    await setGoodsInStorage(
-      { app: createApp(page, baseURL ?? ""), ui },
-      "Headquarters",
-      { inspection: inspection.name, rejected: rejected.name }
-    );
-    await ui.sees("Goods-in storage updated");
+    const context = { app: createApp(page, baseURL ?? ""), ui };
+    // It is the whole company's: put back whatever happens.
+    const before = await setGoodsInStorage(context, "Headquarters", {
+      inspection: inspection.name,
+      rejected: rejected.name
+    });
+    try {
+      await ui.sees("Goods-in storage updated");
 
-    const supplier = await carbon.approvedSupplier();
-    const part = await carbon.part.create();
-    await part.requireReceiptInspection(
-      await carbon.inspectionPlan.create({ part })
-    );
-    const order = await carbon.purchaseOrder.create({ supplier });
-    await order.addLine({ part, purchaseQuantity: 4, supplierUnitPrice: 9 });
-    await order.finalize();
-    const receipt = await order.receive();
-    await receipt.assert.receivesInto(inspection.name);
+      const supplier = await carbon.approvedSupplier();
+      const part = await carbon.part.create();
+      await part.requireReceiptInspection(
+        await carbon.inspectionPlan.create({ part })
+      );
+      const order = await carbon.purchaseOrder.create({ supplier });
+      await order.addLine({ part, purchaseQuantity: 4, supplierUnitPrice: 9 });
+      await order.finalize();
+      const receipt = await order.receive();
+      await receipt.assert.receivesInto(inspection.name);
+    } finally {
+      await setGoodsInStorage(context, "Headquarters", before);
+    }
   });
 });

@@ -69,6 +69,9 @@ export interface Ui {
   /** Types into the box labelled so, for one that is in no form of its own. A
    *  date is given as YYYY-MM-DD. */
   type(label: string, value: string | number): Promise<void>;
+  /** What the list labelled so shows picked, for a test that puts back
+   *  what it changed. */
+  chosen(label: string): Promise<string>;
   /** Picks `value` from the list labelled so, for one that is in no form of
    *  its own or that saves when it is picked; `any` picks one it lists. */
   choose(label: string, value: string | typeof any): Promise<void>;
@@ -512,6 +515,12 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
       await box.press("Tab");
       // One that saves as it is left is busy until the answer lands.
       await idle();
+    },
+    async chosen(label) {
+      await idle();
+      const trigger = scope.getByRole("combobox", byName(labelled(label)));
+      const popoverId = await trigger.getAttribute("aria-controls");
+      return popoverId ? page.evaluate(labelOf, popoverId) : textOf(trigger);
     },
     async choose(label, value) {
       await idle();
