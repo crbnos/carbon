@@ -4406,6 +4406,9 @@ msgstr "Dowolna grupa artykułów"
 msgid "Any item type"
 msgstr "Dowolny typ artykułu"
 
+msgid "Any of these Admins"
+msgstr ""
+
 msgid "Any of these Admins can approve it: {names}."
 msgstr ""
 
@@ -4642,6 +4645,9 @@ msgstr "Zatwierdzone przez"
 
 msgid "Approved On"
 msgstr "Zatwierdzono w dniu"
+
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Zatwierdzenie natychmiast usunie {readableId}. Tej operacji nie można cofnąć."

@@ -4406,6 +4406,9 @@ msgstr "Herhangi bir ürün grubu"
 msgid "Any item type"
 msgstr "Herhangi bir stok kartı türü"
 
+msgid "Any of these Admins"
+msgstr ""
+
 msgid "Any of these Admins can approve it: {names}."
 msgstr ""
 
@@ -4642,6 +4645,9 @@ msgstr "Onaylayan"
 
 msgid "Approved On"
 msgstr "Onaylandı"
+
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Onaylamak {readableId} kaydını hemen siler. Bu işlem geri alınamaz."

@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   booleanField,
   forceDeleteApproval,
+  forceDeleteNotifiedApproverIds,
   forceDeleteApprovalRefusal,
   forceDeleteStatusRefusal,
   forceDeleteNotificationId,
@@ -419,24 +420,36 @@ describe("force delete", () => {
     ]);
     expect(forceDeleteApproval(names, "a", "a")).toEqual({
       mode: "others",
-      approverNames: ["Bo"],
+      approvers: [{ id: "b", name: "Bo" }],
       canApprove: false
     });
     expect(forceDeleteApproval(names, "a", "b")).toEqual({
       mode: "others",
-      approverNames: ["Bo"],
+      approvers: [{ id: "b", name: "Bo" }],
       canApprove: true
     });
     expect(forceDeleteApproval(new Map([["a", "Ann"]]), "a", "a")).toEqual({
       mode: "self",
-      approverNames: ["Ann"],
+      approvers: [{ id: "a", name: "Ann" }],
       canApprove: true
     });
     expect(forceDeleteApproval(new Map(), "staff", "staff")).toEqual({
       mode: "nobody",
-      approverNames: [],
+      approvers: [],
       canApprove: false
     });
+  });
+
+  it("notifies the picked approver only, if they can approve", () => {
+    const ids = ["a", "b", "c"];
+    expect(forceDeleteNotifiedApproverIds(ids, "a", undefined)).toEqual([
+      "b",
+      "c"
+    ]);
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "c")).toEqual(["c"]);
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "a")).toBeNull();
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "zz")).toBeNull();
+    expect(forceDeleteNotifiedApproverIds(["a"], "a", "a")).toEqual(["a"]);
   });
 
   it("refuses a Draft, which deletes normally", () => {

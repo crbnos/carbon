@@ -4406,6 +4406,9 @@ msgstr "कोई भी आइटम समूह"
 msgid "Any item type"
 msgstr "किसी भी आइटम प्रकार"
 
+msgid "Any of these Admins"
+msgstr ""
+
 msgid "Any of these Admins can approve it: {names}."
 msgstr ""
 
@@ -4642,6 +4645,9 @@ msgstr "द्वारा अनुमोदित"
 
 msgid "Approved On"
 msgstr "पर अनुमोदित"
+
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "अनुमोदन करते ही {readableId} हट जाएगा। इसे वापस नहीं लाया जा सकता।"

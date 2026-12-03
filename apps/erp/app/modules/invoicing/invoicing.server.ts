@@ -11,7 +11,6 @@ import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import * as paymentRequests from "@carbon/database/payment-requests";
 import { deriveRate } from "@carbon/database/precision";
-import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import { getAdminApprovers, isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
@@ -72,6 +71,8 @@ import {
 import {
   FORCE_DELETE_MIN_REASON_LENGTH,
   FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   forceDeleteApprovalRefusal,
   forceDeleteDocumentLabel,
   forceDeleteStatusRefusal,
@@ -4006,11 +4007,15 @@ export const requestDocumentForceDelete = defineServiceFn({
     documentType: forceDeleteDocumentType,
     documentId: z.string().min(1),
     reason: z.string().trim().min(FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
   permission: forceDeleteRule,
 
-  async run(ctx, { documentType, documentId, reason, confirmation }) {
+  async run(
+    ctx,
+    { documentType, documentId, reason, confirmation, approverId }
+  ) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -4023,8 +4028,15 @@ export const requestDocumentForceDelete = defineServiceFn({
     if (!isAdmin) {
       return ctx.error("forbidden", NOT_ADMIN_DOCUMENT_FORCE_DELETE);
     }
-    const eligible = adminApprovalApproverIds(approverIds, userId);
-    if (eligible.length === 0) {
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return ctx.error("validation", FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE);
+    }
+    if (notified.length === 0) {
       return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
@@ -4110,10 +4122,10 @@ export const requestDocumentForceDelete = defineServiceFn({
       documentId,
       requestId,
       requestedBy: userId,
-      approverIds
+      approverIds: notified
     });
 
-    if (eligible[0] === userId) {
+    if (notified[0] === userId) {
       const decided = await decideDocumentForceDelete(ctx, {
         documentType,
         requestId,

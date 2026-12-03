@@ -4406,6 +4406,9 @@ msgstr "任何项目组"
 msgid "Any item type"
 msgstr "任何物料类型"
 
+msgid "Any of these Admins"
+msgstr ""
+
 msgid "Any of these Admins can approve it: {names}."
 msgstr ""
 
@@ -4642,6 +4645,9 @@ msgstr "批准人"
 
 msgid "Approved On"
 msgstr "批准日期"
+
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "审批将立即删除{readableId}。此操作无法撤销。"

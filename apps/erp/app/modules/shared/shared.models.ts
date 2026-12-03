@@ -677,7 +677,8 @@ export const forceDeleteRequestValidator = z.object({
   confirmation: z
     .string()
     .trim()
-    .min(1, { message: "Type the document number" })
+    .min(1, { message: "Type the document number" }),
+  approverId: zfd.text(z.string().optional())
 });
 
 export const forceDeleteDecisionValidator = z.object({
@@ -720,13 +721,13 @@ export function forceDeleteApprovalRefusal({
 
 export type ForceDeleteApproval = {
   mode: "others" | "self" | "nobody";
-  approverNames: string[];
+  approvers: { id: string; name: string }[];
   canApprove: boolean;
 };
 
 export const NO_FORCE_DELETE_APPROVAL: ForceDeleteApproval = {
   mode: "nobody",
-  approverNames: [],
+  approvers: [],
   canApprove: false
 };
 
@@ -739,9 +740,22 @@ export function forceDeleteApproval(
   return {
     mode:
       ids.length === 0 ? "nobody" : ids[0] === requestedBy ? "self" : "others",
-    approverNames: ids.map((id) => names.get(id) ?? ""),
+    approvers: ids.map((id) => ({ id, name: names.get(id) ?? "" })),
     canApprove: ids.includes(userId)
   };
+}
+
+export const FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE =
+  "Pick one of the Admins who can approve this force delete";
+
+export function forceDeleteNotifiedApproverIds(
+  approverIds: string[],
+  requestedBy: string,
+  approverId: string | undefined
+): string[] | null {
+  const eligible = adminApprovalApproverIds(approverIds, requestedBy);
+  if (!approverId) return eligible;
+  return eligible.includes(approverId) ? [approverId] : null;
 }
 
 export function forceDeleteStatusRefusal(

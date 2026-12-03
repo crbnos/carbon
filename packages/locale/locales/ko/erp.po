@@ -4406,6 +4406,9 @@ msgstr "모든 품목 그룹"
 msgid "Any item type"
 msgstr "모든 품목 유형"
 
+msgid "Any of these Admins"
+msgstr ""
+
 msgid "Any of these Admins can approve it: {names}."
 msgstr ""
 
@@ -4642,6 +4645,9 @@ msgstr "승인자"
 
 msgid "Approved On"
 msgstr "승인 날짜"
+
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "승인하면 {readableId}이(가) 즉시 삭제됩니다. 이 작업은 되돌릴 수 없습니다."

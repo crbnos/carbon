@@ -4406,6 +4406,9 @@ msgstr "Any item group"
 msgid "Any item type"
 msgstr "Any item type"
 
+msgid "Any of these Admins"
+msgstr "Any of these Admins"
+
 msgid "Any of these Admins can approve it: {names}."
 msgstr "Any of these Admins can approve it: {names}."
 
@@ -4642,6 +4645,9 @@ msgstr "Approved By"
 
 msgid "Approved On"
 msgstr "Approved On"
+
+msgid "Approver"
+msgstr "Approver"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Approving deletes {readableId} now. This cannot be undone."

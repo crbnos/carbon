@@ -4406,6 +4406,9 @@ msgstr "任意のアイテムグループ"
 msgid "Any item type"
 msgstr "任意の品目タイプ"
 
+msgid "Any of these Admins"
+msgstr ""
+
 msgid "Any of these Admins can approve it: {names}."
 msgstr ""
 
@@ -4642,6 +4645,9 @@ msgstr "承認者"
 
 msgid "Approved On"
 msgstr "承認日"
+
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "承認すると {readableId} は直ちに削除されます。この操作は元に戻せません。"

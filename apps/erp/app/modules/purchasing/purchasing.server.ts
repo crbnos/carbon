@@ -23,10 +23,7 @@ import {
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
-import {
-  adminApprovalApproverIds,
-  approvalDecisionValidator
-} from "@carbon/ee/approvals";
+import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
   approveRequest,
   canApproveRequest,
@@ -115,6 +112,8 @@ import {
 } from "~/modules/settings/settings.service";
 import {
   FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   incoterms,
   optionalTiptapDoc,
   purchaseOrderExternalNotesNote,
@@ -2503,11 +2502,12 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .string()
       .trim()
       .min(PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
   permission: { "purchasing.purchaseOrders": "Full" },
 
-  async run(ctx, { purchaseOrderId, reason, confirmation }) {
+  async run(ctx, { purchaseOrderId, reason, confirmation, approverId }) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -2518,8 +2518,15 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       userId
     );
     if (!isAdmin) return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
-    const eligible = adminApprovalApproverIds(approverIds, userId);
-    if (eligible.length === 0) {
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return ctx.error("validation", FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE);
+    }
+    if (notified.length === 0) {
       return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
@@ -2618,10 +2625,10 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       purchaseOrderId,
       requestId,
       requestedBy: userId,
-      approverIds
+      approverIds: notified
     });
 
-    if (eligible[0] === userId) {
+    if (notified[0] === userId) {
       const decided = await decidePurchaseOrderForceDelete(ctx, {
         requestId,
         decision: "approve"

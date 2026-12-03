@@ -34,7 +34,8 @@ export async function action(args: ActionFunctionArgs) {
     const result = await api.purchasing.requestPurchaseOrderForceDelete({
       purchaseOrderId: orderId,
       reason: input.data.reason,
-      confirmation: input.data.confirmation
+      confirmation: input.data.confirmation,
+      approverId: input.data.approverId
     });
     if (result.data?.status === "Executed") {
       return respond(args.request, result).redirect(path.to.purchaseOrders, {

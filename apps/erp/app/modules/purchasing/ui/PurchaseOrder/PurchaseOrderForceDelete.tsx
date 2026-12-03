@@ -24,6 +24,7 @@ import { useFetcher, useParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import {
   ForceDeleteApprovalNote,
+  ForceDeleteApproverSelect,
   ForceDeleteWaitingOn
 } from "~/components/ForceDelete/DocumentForceDelete";
 import { Input, Submit, TextArea } from "~/components/Form";
@@ -151,6 +152,7 @@ export function PurchaseOrderForceDeleteModal({
                 label={t`Type ${purchaseOrderReadableId} to confirm`}
                 autoComplete="off"
               />
+              <ForceDeleteApproverSelect approval={approval} />
             </VStack>
           </ModalBody>
           <ModalFooter>

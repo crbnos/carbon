@@ -24,7 +24,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LuInfo, LuShieldAlert, LuTriangleAlert } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { EmployeeAvatar } from "~/components";
-import { Input, Submit, TextArea } from "~/components/Form";
+import { Input, Select, Submit, TextArea } from "~/components/Form";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useUser } from "~/hooks";
 import type { DocumentForceDeleteRequest } from "~/modules/invoicing/invoicing.service";
@@ -47,7 +47,7 @@ export function ForceDeleteApprovalNote({
 }: {
   approval: ForceDeleteApproval;
 }) {
-  const names = approval.approverNames.join(", ");
+  const names = approval.approvers.map((a) => a.name).join(", ");
   return approval.mode === "nobody" ? (
     <Trans>
       Nobody in this account can approve a force delete, so it cannot be
@@ -67,6 +67,24 @@ export function ForceDeleteApprovalNote({
   );
 }
 
+export function ForceDeleteApproverSelect({
+  approval
+}: {
+  approval: ForceDeleteApproval;
+}) {
+  const { t } = useLingui();
+  if (approval.mode !== "others" || approval.approvers.length < 2) return null;
+  return (
+    <Select
+      name="approverId"
+      label={t`Approver`}
+      placeholder={t`Any of these Admins`}
+      isClearable
+      options={approval.approvers.map((a) => ({ value: a.id, label: a.name }))}
+    />
+  );
+}
+
 export function ForceDeleteWaitingOn({
   approval,
   isRequester
@@ -74,7 +92,7 @@ export function ForceDeleteWaitingOn({
   approval: ForceDeleteApproval;
   isRequester: boolean;
 }) {
-  const names = approval.approverNames.join(", ");
+  const names = approval.approvers.map((a) => a.name).join(", ");
   return (
     <>
       <AlertTitle>
@@ -283,6 +301,7 @@ export function DocumentForceDeleteModal({
                 label={t`Type ${readableId} to confirm`}
                 autoComplete="off"
               />
+              <ForceDeleteApproverSelect approval={approval} />
             </VStack>
           </ModalBody>
           <ModalFooter>
