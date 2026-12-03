@@ -86,4 +86,32 @@ test.describe("inventory.stock-transfer", () => {
 
     await part.assert.holds(shelf, batch, "×2", "8");
   });
+
+  test("shipping part of a lot keeps the rest in it and sends a lot of its own", async ({
+    carbon
+  }) => {
+    const customer = await carbon.customer.create();
+    const part = await carbon.part.create({ itemTrackingType: "Batch" });
+    const shelf = await carbon.setup.storageUnit();
+    const batch = unique("LOT");
+    await part.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: shelf,
+      readableId: batch,
+      quantity: 8
+    });
+    const order = await carbon.salesOrder.create({ customer });
+    await order.addLine({ part, saleQuantity: 3, unitPrice: 9 });
+    await order.confirm();
+    const shipment = await order.ship();
+
+    await shipment.shipFromLot(part, batch);
+    await shipment.post();
+
+    await part.assert.holds(shelf, batch, "5");
+    await part.assert.hasLots(batch, [
+      { quantity: 5, status: "Available" },
+      { quantity: 3, status: "Consumed" }
+    ]);
+  });
 });

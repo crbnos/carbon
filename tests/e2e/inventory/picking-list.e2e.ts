@@ -86,4 +86,40 @@ test.describe("inventory.picking-list", () => {
       { quantity: 0, status: "Consumed" }
     ]);
   });
+
+  test("cancelling a job after its pick puts the picked part of a lot back into it", async ({
+    carbon
+  }) => {
+    const material = await carbon.part.create({
+      itemTrackingType: "Batch",
+      unitOfMeasureCode: "Pound"
+    });
+    const shelf = await carbon.setup.storageUnit();
+    const batch = unique("LOT");
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: shelf,
+      readableId: batch,
+      quantity: 5.5
+    });
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 1 });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.addMaterial({ part: material, quantity: 2 });
+    await job.addMaterial({ part: await carbon.part.create(), quantity: 1 });
+    await job.release();
+    const list = await carbon.pickingList.create({ job });
+    await list.pickLot(batch);
+
+    await job.cancel();
+
+    await material.assert.holds(shelf, batch, "5.5");
+    await material.assert.hasLots(batch, [
+      { quantity: 5.5, status: "Available" },
+      { quantity: 0, status: "Consumed" }
+    ]);
+  });
 });

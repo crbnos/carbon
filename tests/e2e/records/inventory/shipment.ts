@@ -29,6 +29,12 @@ export const shipment = defineRecord({
         await ui.dialog("shipment.post").submit();
       },
 
+      /** Ships the line of a batch part from its lot `batch`. */
+      async shipFromLot(part: { readableId: string }, batch: string) {
+        await app.goto(`/x/shipment/${shipment.id}/details`);
+        await ui.type(`Batch number for ${part.readableId}`, batch);
+      },
+
       /** Makes a draft invoice of what was shipped. */
       async invoice() {
         await app.goto(`/x/shipment/${shipment.id}/details`);
