@@ -5,11 +5,13 @@
 import {
   bindRecord,
   defineRecord,
+  expect,
   form,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
 import type {
+  purchaseInvoiceDeliveryValidator,
   purchaseInvoiceLineValidator,
   purchaseInvoiceValidator
 } from "~/modules/invoicing/invoicing.models";
@@ -20,6 +22,9 @@ const newInvoice =
   form<TestFormInput<typeof purchaseInvoiceValidator>>("purchaseInvoice");
 type LineInput = TestFormInput<typeof purchaseInvoiceLineValidator>;
 const newLine = form<LineInput>("purchaseInvoice.line");
+const delivery = form<TestFormInput<typeof purchaseInvoiceDeliveryValidator>>(
+  "purchaseInvoice.delivery"
+);
 
 /** Made from its purchase order (`purchaseOrder.invoice()`), or on its own. */
 export const purchaseInvoice = defineRecord({
@@ -45,6 +50,7 @@ export const purchaseInvoice = defineRecord({
 
   actions: (invoice, context) => {
     const { app, ui } = context;
+    const details = `/x/purchase-invoice/${invoice.id}/details`;
     return {
       async addLine({
         part,
@@ -53,6 +59,22 @@ export const purchaseInvoice = defineRecord({
         await app.open(`/x/purchase-invoice/${invoice.id}/details`);
         await ui.press("Add Line Item");
         await ui.save(newLine, { itemId: part.readableId, ...line });
+      },
+
+      /** Changes the price of the line of `part`. */
+      async repriceLine(
+        part: { readableId: string },
+        supplierUnitPrice: number
+      ) {
+        await app.open(details);
+        await ui.named(part.readableId).tap();
+        await ui.save(newLine, { supplierUnitPrice });
+      },
+
+      /** What the supplier charges for shipping, apart from the lines. */
+      async chargeShipping(supplierShippingCost: number) {
+        await app.open(details);
+        await ui.save(delivery, { supplierShippingCost });
       },
 
       async post() {
@@ -78,6 +100,19 @@ export const purchaseInvoice = defineRecord({
         async hasStatus(status: string) {
           await app.open(`/x/purchase-invoice/${invoice.id}`);
           await ui.status().sees(status);
+        },
+        /** Offers no way to add a line, or change the line of `part` or the
+         *  shipping cost: what it posted is what its journal booked. */
+        async cannotChange(part: { readableId: string }) {
+          await app.open(details);
+          await expect(ui.named("Add Line Item")).toBeDisabled();
+          await expect(
+            ui.form("purchaseInvoice.delivery").named("Save")
+          ).toBeDisabled();
+          await ui.named(part.readableId).tap();
+          await expect(
+            ui.form("purchaseInvoice.line").named("Save")
+          ).toBeDisabled();
         }
       }
     };
