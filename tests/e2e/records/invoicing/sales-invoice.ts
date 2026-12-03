@@ -109,6 +109,14 @@ export const salesInvoice = defineRecord({
           await app.goto(`/x/sales-invoice/${invoice.id}`);
           await ui.status().sees(status);
         },
+        /** The jobs server gives it `status` within a minute: a person
+         *  opening the invoice again sees it. */
+        async becomes(status: string) {
+          await expect(async () => {
+            await app.goto(`/x/sales-invoice/${invoice.id}`);
+            await ui.status().sees(status);
+          }).toPass({ timeout: 60_000 });
+        },
         /** Voiding it is refused while a payment settles it. */
         async cannotVoidWhilePaid() {
           await startToVoid();

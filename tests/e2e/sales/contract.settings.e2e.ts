@@ -81,6 +81,20 @@ test.describe("sales.contract", () => {
     await contract.assert.isCancelled();
   });
 
+  test("a contract set to Post has the jobs server post each invoice it drafts", async ({
+    carbon
+  }) => {
+    const customer = await carbon.customer.create();
+    const contract = await carbon.contract.create({ customer });
+    const { name: service } = await carbon.service.create();
+    await contract.addService({ service, rate: 250 });
+    await contract.confirm();
+    await contract.postInvoicesAutomatically();
+
+    const invoice = await contract.invoice();
+    await invoice.assert.becomes("Submitted");
+  });
+
   test("an invoice that bills again what a voided one billed waits for review", async ({
     carbon
   }) => {
@@ -89,9 +103,10 @@ test.describe("sales.contract", () => {
     const { name: service } = await carbon.service.create();
     await contract.addService({ service, rate: 250 });
     await contract.confirm();
-    const invoice = await contract.invoice();
-    await invoice.post();
     await contract.postInvoicesAutomatically();
+    const invoice = await contract.invoice();
+    // Nothing holds it, so the jobs server posts it.
+    await invoice.assert.becomes("Submitted");
 
     await invoice.void();
     await contract.draftInvoices();
@@ -106,9 +121,10 @@ test.describe("sales.contract", () => {
     const { name: service } = await carbon.service.create();
     await contract.addService({ service, rate: 250 });
     await contract.confirm();
-    const invoice = await contract.invoice();
-    await invoice.post();
     await contract.postInvoicesAutomatically();
+    const invoice = await contract.invoice();
+    // Nothing holds it, so the jobs server posts it.
+    await invoice.assert.becomes("Submitted");
 
     await contract.amendRate({ service, rate: 200, date: inDays(0) });
     await contract.draftInvoices();
