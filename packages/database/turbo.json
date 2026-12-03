@@ -10,9 +10,6 @@
     },
     "typecheck": {
       "inputs": ["$TURBO_EXTENDS$", "!supabase/migrations/**"]
-    },
-    "lint": {
-      "inputs": ["$TURBO_EXTENDS$", "!supabase/migrations/**"]
     }
   }
 }

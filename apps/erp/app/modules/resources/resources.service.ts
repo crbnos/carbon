@@ -1336,14 +1336,15 @@ export async function getProcesses(
 
 export async function getProcessesList(
   client: SupabaseClient<Database>,
-  companyId: string
+  companyId: string,
+  options: { includeInactive?: boolean } = {}
 ) {
-  return client
+  let query = client
     .from("process")
-    .select(`id, name, processType`)
-    .eq("companyId", companyId)
-    .eq("active", true)
-    .order("name");
+    .select(`id, name, processType, active`)
+    .eq("companyId", companyId);
+  if (!options.includeInactive) query = query.eq("active", true);
+  return query.order("name");
 }
 
 export async function getSuggestion(

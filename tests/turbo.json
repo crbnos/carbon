@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turborepo.org/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "typecheck": {
+      // tsconfig.json covers tests/e2e too, which is its own workspace package
+      // (@carbon/e2e-tests), so its files are not this package's by default.
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tests/e2e/**/*.ts",
+        "$TURBO_ROOT$/tests/e2e/package.json",
+        "!$TURBO_ROOT$/tests/e2e/node_modules/**"
+      ]
+    }
+  }
+}

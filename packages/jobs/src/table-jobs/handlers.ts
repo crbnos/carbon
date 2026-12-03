@@ -42,7 +42,12 @@ export interface TableJobHandlers {
     listKey: string,
     context: TableJobContext,
     search: string,
-    page: { cursor: string | null; limit: number; forExport?: boolean }
+    page: {
+      cursor: string | null;
+      limit: number;
+      forExport?: boolean;
+      exportColumns?: string[];
+    }
   ): Promise<TableJobPage>;
   /** The list's unique id column (`id` unless the list says otherwise). */
   listIdColumn(listKey: string): string;

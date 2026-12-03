@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ComboboxProps } from "@carbon/form";
-import { CreatableCombobox } from "@carbon/form";
+import { CreatableCombobox, useControlField } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import { useCallback, useMemo, useRef } from "react";
 import { useDrawerItem } from "~/hooks";
@@ -42,7 +42,9 @@ const Process = ({
   const create = useDrawerItem<string>();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const fetched = useProcesses();
+  const [fieldValue] = useControlField<string | undefined>(props.name);
+  // An inactive process leaves the list, but one the record already names stays.
+  const fetched = useProcesses(props.value ?? fieldValue);
   const sourceOptions = optionsOverride ?? fetched;
 
   const emptyMessage = useEmptyState("process", {
@@ -95,20 +97,21 @@ Process.displayName = "Process";
 
 export default Process;
 
-export const useProcesses = () => {
+/** The active processes, plus `keepId` when it names an inactive one. */
+export const useProcesses = (keepId?: string | null) => {
   const fetcher = useLoaderQuery<Awaited<ReturnType<typeof getProcessesList>>>(
     path.to.api.processes
   );
 
   const options = useMemo(
     () =>
-      fetcher.data?.data
-        ? fetcher.data?.data.map((c) => ({
-            value: c.id,
-            label: c.name
-          }))
-        : [],
-    [fetcher.data]
+      (fetcher.data?.data ?? [])
+        .filter((c) => c.active || c.id === keepId)
+        .map((c) => ({
+          value: c.id,
+          label: c.name
+        })),
+    [fetcher.data, keepId]
   );
 
   return options;

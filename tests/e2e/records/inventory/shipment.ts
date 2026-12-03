@@ -22,7 +22,7 @@ export const shipment = defineRecord({
       /** Makes a draft invoice of what was shipped. */
       async invoice() {
         await app.goto(`/x/shipment/${shipment.id}/details`);
-        await ui.action("shipment.invoice").tap({ waitForSubmission: true });
+        await ui.action("shipment.invoice").tap({ waitForPage: true });
         const id = await ui.recordId("sales-invoice");
         return bindRecord(salesInvoice, { id }, context);
       },

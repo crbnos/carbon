@@ -32,6 +32,12 @@ export interface TableResult {
 /** A run's report, as the reporter below writes it to `report.json`. */
 export interface TableReport {
   run: {
+    /** Playwright's for the whole run: "timedout" and "interrupted" ended it
+     *  early, and "failed" with no test failed failed outside the tests (the
+     *  apps did not start). */
+    status?: string;
+    /** Machines of the run that sent no report. */
+    missing?: number;
     durationMs?: number;
     summary: {
       passed: number;
@@ -184,8 +190,10 @@ export function renderResultsTable(
     passed: `🟢 ${suite} passed`
   }[run];
 
+  const why = unfinished(report.run, tests);
   const lines = [
-    `### ${headline}`,
+    `### ${why && run !== "failed" ? `🔴 ${suite} did not finish` : headline}`,
+    ...(why ? ["", `> ${why}`] : []),
     "",
     "```text",
     ` Test Files  ${counts([...files.values()].map(worst))}`,
@@ -233,15 +241,41 @@ export function renderResultsTable(
   return `${lines.join("\n")}\n`;
 }
 
+/** Why a run did not finish, from its status and its machines; empty when it
+ *  did, whatever its tests did. */
+function unfinished(run: TableReport["run"], tests: readonly Test[]) {
+  const reasons = [
+    run.status === "timedout"
+      ? "The run timed out."
+      : run.status === "interrupted"
+        ? "The run was stopped."
+        : run.status === "failed" &&
+            !tests.some((test) => test.outcome === "failed")
+          ? "The run failed outside its tests."
+          : "",
+    run.missing
+      ? `${run.missing} of its machines sent no report: their tests are not counted.`
+      : ""
+  ];
+  return reasons.filter(Boolean).join(" ");
+}
+
 /**
  * The reports of a run split over machines (`playwright test --shard`), as one: every
  * result, the counts added, and the time of the slowest, which is how long
  * the run took.
  */
-export function mergeReports(reports: readonly TableReport[]): TableReport {
+export function mergeReports(
+  reports: readonly TableReport[],
+  /** How many machines the run had; those with no report are counted. */
+  machines = reports.length
+): TableReport {
   const runs = reports.map((report) => report.run);
+  const missing = Math.max(0, machines - reports.length);
   return {
     run: {
+      status: runs.find((run) => run.status && run.status !== "passed")?.status,
+      ...(missing > 0 ? { missing } : {}),
       durationMs: Math.max(0, ...runs.map((run) => run.durationMs ?? 0)),
       summary: {
         passed: runs.reduce((total, run) => total + run.summary.passed, 0)
@@ -303,6 +337,7 @@ export default class ResultsTable implements Reporter {
       results.filter((each) => each.status === status).length;
     const report: TableReport = {
       run: {
+        status: result.status,
         durationMs: result.duration,
         summary: {
           passed: count("passed"),

@@ -2827,12 +2827,14 @@ export const getProcesses = defineServiceFn({
  * @mcp read
  */
 export const getProcessesList = defineServiceFn({
-  input: z.record(z.string(), z.unknown()),
+  input: z.looseObject({ includeInactive: z.boolean().optional() }),
   permission: "employee",
-  async run(ctx) {
+  async run(ctx, { includeInactive }) {
     return unwrap(
       ctx,
-      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id)
+      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id, {
+        includeInactive
+      })
     );
   }
 });

@@ -12,10 +12,7 @@ import {
   isPurchaseInvoiceLocked,
   purchaseInvoiceDeliveryValidator
 } from "~/modules/invoicing/invoicing.models";
-import {
-  getPurchaseInvoice,
-  upsertPurchaseInvoiceDelivery
-} from "~/modules/invoicing/invoicing.service";
+import { getPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { setCustomFields } from "~/utils/form";
 import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
@@ -49,7 +46,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a confirmed purchase invoice."
   });
 
-  const { client, companyId, userId } = await authorize(request, {
+  const { api } = await authorize(request, {
     "invoicing.purchaseInvoices": "Edit"
   });
 
@@ -62,16 +59,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  const updatePurchaseInvoiceDelivery = await upsertPurchaseInvoiceDelivery(
-    client,
-    {
+  // The operation refuses the write once the invoice is not a Draft, even
+  // if it was posted after the check above.
+  const updatePurchaseInvoiceDelivery =
+    await api.invoicing.upsertPurchaseInvoiceDelivery({
       ...validation.data,
       id: invoiceId,
-      companyId,
-      updatedBy: userId,
       customFields: setCustomFields(formData)
-    }
-  );
+    });
   if (updatePurchaseInvoiceDelivery.error) {
     throw redirect(
       path.to.purchaseInvoice(invoiceId),

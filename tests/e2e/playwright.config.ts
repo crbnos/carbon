@@ -33,7 +33,8 @@ const local = parseEnv(
 const localApi = local.PORT_API
   ? `http://localhost:${local.PORT_API}`
   : local.SUPABASE_URL;
-process.env.CARBON_TEST_EMAIL ??= local.DEV_BYPASS_EMAIL;
+if (local.DEV_BYPASS_EMAIL)
+  process.env.CARBON_TEST_EMAIL ??= local.DEV_BYPASS_EMAIL;
 
 const elsewhere = process.env.CARBON_TEST_ERP_URL;
 if (!elsewhere && !localApi) {
@@ -86,6 +87,9 @@ export default defineConfig({
   ],
   use: {
     baseURL: erpUrl,
+    // The browser's language and region, as the tests read dates ("Dec 15,
+    // 2026") and money ("$1,500.00"); else the machine's own decides.
+    locale: "en-US",
     // Asks the apps for less motion: an animation a test does not look at
     // only slows a machine with no GPU (onboarding's background, on CI).
     reducedMotion: "reduce",
@@ -122,6 +126,9 @@ export default defineConfig({
         url: `${erpUrl}/login`,
         reuseExistingServer: false,
         timeout: 120_000,
+        // serve.ts stops the apps it started, a container included; Playwright
+        // otherwise kills it at once and a container keeps running.
+        gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
         env: {
           NODE_ENV: "production",
           ERP_URL: erpUrl,

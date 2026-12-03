@@ -108,7 +108,6 @@
     "db:seed:dev": "oxnode src/seed-dev.ts",
     "db:seed:dev:admin": "oxnode src/seed-dev-admin.ts",
     "deploy": "supabase link --project-ref $SUPABASE_PROJECT_ID && supabase db push",
-    "lint": "oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"

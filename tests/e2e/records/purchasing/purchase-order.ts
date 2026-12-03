@@ -88,9 +88,7 @@ export const purchaseOrder = defineRecord({
       /** Makes a draft invoice of what was received. */
       async invoice() {
         await app.goto(page);
-        await ui
-          .action("purchaseOrder.invoice")
-          .tap({ waitForSubmission: true });
+        await ui.action("purchaseOrder.invoice").tap({ waitForPage: true });
         const id = await ui.recordId("purchase-invoice");
         return bindRecord(purchaseInvoice, { id }, context);
       },

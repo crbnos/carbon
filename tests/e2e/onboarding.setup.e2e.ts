@@ -28,7 +28,12 @@ const signIn = form<TestFormInput<typeof magicLinkValidator>>("login");
 test("sign in and onboard", async ({ page, baseURL, ui }) => {
   const app = createApp(page, baseURL ?? "");
   await page.goto("/login");
-  await ui.save(signIn, { email: process.env.CARBON_TEST_EMAIL ?? "" });
+  const email = process.env.CARBON_TEST_EMAIL;
+  if (!email)
+    throw new Error(
+      "CARBON_TEST_EMAIL is not set, and .env.local gives no DEV_BYPASS_EMAIL"
+    );
+  await ui.save(signIn, { email });
   const { company } = await onboard({ app, ui });
   await expect
     .poll(() => page.evaluate(() => location.pathname), {
