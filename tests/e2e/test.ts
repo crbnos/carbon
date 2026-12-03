@@ -2,12 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { env } from "node:process";
 import {
   bindCreate,
   createApp,
   faker,
   test as base
 } from "@carbon/testing/helpers";
+import { holdCompany } from "./company-lock.ts";
 import type { Context, Setup } from "./context.ts";
 import { fixedAsset } from "./records/accounting/fixed-asset.ts";
 import { periodClose } from "./records/accounting/period-close.ts";
@@ -114,7 +116,30 @@ export type Carbon = ReturnType<typeof bindRecords> & {
 };
 
 /** `@carbon/testing`'s `test`, with the records as `carbon` in every test. */
-export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
+export const test = base.extend<
+  { carbon: Carbon; company: void },
+  { shared: Shared }
+>({
+  // Each test holds the company, shared, or alone when it changes the
+  // company's settings (`*.settings.e2e.ts`). The wait has a time of its own:
+  // a test that is alone waits for the longest test running.
+  company: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
+    async ({}, use, testInfo) => {
+      const folder = env.CARBON_TEST_COMPANY_LOCK;
+      if (!folder) throw new Error("CARBON_TEST_COMPANY_LOCK is not set");
+      const release = await holdCompany(folder, {
+        alone: /\.settings\.e2e\.ts$/.test(testInfo.file)
+      });
+      try {
+        // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
+        await use();
+      } finally {
+        await release();
+      }
+    },
+    { auto: true, timeout: 600_000 }
+  ],
   shared: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
     async ({}, use) => {

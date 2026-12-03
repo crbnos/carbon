@@ -31,9 +31,7 @@ async function halfPickedList(carbon: Carbon) {
 }
 
 test.describe("inventory.picking-policy", () => {
-  // Both tests change settings of the whole company; each puts back what it changed.
-  test.describe.configure({ mode: "serial" });
-
+  // Each puts back the company's setting it changed.
   test("pre-selecting material without a picking list stays as it was set", async ({
     carbon
   }) => {

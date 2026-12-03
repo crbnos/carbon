@@ -69,6 +69,14 @@ const reached: string[] | null = JSON.parse(
 );
 
 const isSetup = /\.setup\.e2e\.ts$/;
+const changesSettings = /\.settings\.e2e\.ts$/;
+
+// Where the run's tests take the company, alone or shared (`company-lock.ts`):
+// a folder of this run's own, which its workers inherit.
+process.env.CARBON_TEST_COMPANY_LOCK ??= resolve(
+  import.meta.dirname,
+  `.e2e/company-lock-${randomInt(2 ** 31)}`
+);
 
 export default defineConfig({
   testDir: import.meta.dirname,
@@ -80,8 +88,23 @@ export default defineConfig({
     {
       name: "carbon",
       testMatch: reached ?? "**/*.e2e.ts",
-      testIgnore: isSetup,
+      testIgnore: [isSetup, changesSettings],
       dependencies: ["setup"],
+      use: { storageState: sessionFile }
+    },
+    // A test that changes a setting of the whole company is a
+    // `*.settings.e2e.ts`: it runs alone, while no other test does (`test.ts`
+    // holds the company for each), and these run one at a time. Not after the
+    // others as a dependency: Playwright runs a dependency's every test,
+    // whatever files a run names.
+    {
+      name: "settings",
+      testMatch:
+        reached?.filter((file) => changesSettings.test(file)) ??
+        changesSettings,
+      dependencies: ["setup"],
+      fullyParallel: false,
+      workers: 1,
       use: { storageState: sessionFile }
     }
   ],

@@ -5,6 +5,7 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 | File | What it holds |
 | --- | --- |
 | `<module>/*.e2e.ts` | The tests, by module; one can cross from the ERP to the MES |
+| `<module>/*.settings.e2e.ts` | A test that changes a setting of the whole company: it runs alone, while no other test runs (`company-lock.ts`) |
 | `records/<module>/*.ts` | What a test can make, do and see: a part, a job, a purchase order |
 | `records/made-up.ts` | What records fill forms with: an address, a person, a later date |
 | `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
