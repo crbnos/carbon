@@ -18,7 +18,7 @@ import { distinctItemText } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
 import { LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { DateTime, SupplierAvatar } from "~/components";
+import { DateTime } from "~/components";
 import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
@@ -65,9 +65,6 @@ const PurchaseReturnOrderSummary = () => {
             {routeData?.purchaseReturnOrder?.purchaseReturnOrderId}
           </CardTitle>
           <div className="flex flex-col gap-1 items-end">
-            <SupplierAvatar
-              supplierId={routeData?.purchaseReturnOrder?.supplierId ?? null}
-            />
             {routeData?.purchaseReturnOrder?.orderDate && (
               <span className="text-xs text-muted-foreground tracking-tight">
                 <Trans>Ordered</Trans>{" "}
