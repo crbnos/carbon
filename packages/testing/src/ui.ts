@@ -201,22 +201,87 @@ function isAppIdle(): boolean {
 }
 
 /**
+ * Runs in the page. Opens `to` (a path with its query) through the app's own
+ * router, as a link a person follows would, and says whether that stands for
+ * a page load: "loaded", or "reload" when the router could not go there (no
+ * hydrated app, a navigation held back, a redirect), or when it stayed on the
+ * same route, whose forms could still hold what was typed.
+ */
+async function openInApp(to: string): Promise<"loaded" | "reload"> {
+  // A literal: the function runs in the page, without this module.
+  const router = Reflect.get(window, "__reactRouterDataRouter");
+  if (!router || !document.documentElement.hasAttribute("data-app-hydrated"))
+    return "reload";
+  const leaf = () => router.state.matches.at(-1)?.route.id;
+  const from = leaf();
+  // A page load starts with no toasts; the last page's would stay over this
+  // one (one the mouse rests on never times out). Closed as a person closes
+  // them, before the new page shows its own.
+  for (const close of document.querySelectorAll<HTMLElement>(
+    "[data-sonner-toast] [data-close-button]"
+  ))
+    close.click();
+  await router.navigate(to);
+  const want = new URL(to, location.origin);
+  const { pathname, search } = router.state.location;
+  if (pathname + search !== want.pathname + want.search) return "reload";
+  return leaf() === from ? "reload" : "loaded";
+}
+
+/** Opens the app's pages: `app.goto("/x/part/new")`. */
+export interface App {
+  goto(path: string): Promise<void>;
+}
+
+/**
+ * The app's pages, opened as a person moves between them: through the app's
+ * own navigation, at a quarter of a full page load's cost. A full load, as
+ * `page.goto` does, when the page is not yet the app, the path is another
+ * app's than the page's (a path is the ERP's, `baseURL`), or `openInApp` says
+ * so.
+ */
+export function createApp(page: Page, baseURL: string): App {
+  return {
+    async goto(path) {
+      const at = page.url();
+      if (at.startsWith("http")) {
+        // As `page.goto` reads it: a path is the ERP's, from any app's page.
+        const target = new URL(path, baseURL);
+        const opened =
+          target.origin === new URL(at).origin &&
+          (await page.evaluate(openInApp, target.pathname + target.search)) ===
+            "loaded";
+        if (opened) return;
+      }
+      await page.goto(path);
+    }
+  };
+}
+
+/**
  * How long the app may take to answer a submit or settle a page. The dev
  * server compiles a route the first time it opens, which can take seconds.
  */
 const ANSWER_TIMEOUT = 30_000;
+
+/**
+ * Waits as `expect.poll` does, looking again within 100 ms: most waits end in
+ * a moment, and Playwright's own steps grow to a second between looks.
+ */
+const poll = <T>(
+  read: () => T | Promise<T>,
+  options: { message: string; timeout?: number }
+) => expect.poll(read, { intervals: [25, 50, 100], ...options });
 
 /** `scope` narrows every lookup to a dialog or form. */
 export function createUi(page: Page, scope: Page | Locator = page): Scope {
   // A loaded machine can take seconds to settle a page; waiting costs nothing
   // once it has.
   const settled = async (timeout = ANSWER_TIMEOUT) => {
-    await expect
-      .poll(() => page.evaluate(isAppIdle), {
-        message: "the app never became idle",
-        timeout
-      })
-      .toBe(true);
+    await poll(() => page.evaluate(isAppIdle), {
+      message: "the app never became idle",
+      timeout
+    }).toBe(true);
   };
   // A page's introduction, shown to a user until they dismiss it, lies over
   // the page's corner and what is under it. A person closes it and goes on.
@@ -236,12 +301,10 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
     // Set in the page before the tap, so it sees the tap's click first.
     await page.evaluate(watchSave);
     await control.click();
-    await expect
-      .poll(() => page.evaluate(saveEnded), {
-        message: `${what} saved nothing (a field error?)`,
-        timeout: ANSWER_TIMEOUT
-      })
-      .toBe(true);
+    await poll(() => page.evaluate(saveEnded), {
+      message: `${what} saved nothing (a field error?)`,
+      timeout: ANSWER_TIMEOUT
+    }).toBe(true);
     await idle();
   };
 
@@ -262,12 +325,10 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
         const leaving = page.url();
         await locator.click();
         if (!options.waitForPage) return;
-        await expect
-          .poll(() => page.url(), {
-            message: `${id} opened no other page`,
-            timeout: ANSWER_TIMEOUT
-          })
-          .not.toBe(leaving);
+        await poll(() => page.url(), {
+          message: `${id} opened no other page`,
+          timeout: ANSWER_TIMEOUT
+        }).not.toBe(leaving);
         await idle();
       }
     };
@@ -334,12 +395,10 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
       if (saves) await answered(name, control);
       else await control.click();
       if (leaves) {
-        await expect
-          .poll(() => new URL(page.url()).pathname, {
-            message: `${name} did not leave ${leaving}`,
-            timeout: ANSWER_TIMEOUT
-          })
-          .not.toBe(leaving);
+        await poll(() => new URL(page.url()).pathname, {
+          message: `${name} did not leave ${leaving}`,
+          timeout: ANSWER_TIMEOUT
+        }).not.toBe(leaving);
         await idle();
       }
     },
@@ -378,9 +437,9 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
         const texts = await headings.allInnerTexts();
         return texts.findIndex((text) => text.trim() === column);
       };
-      await expect
-        .poll(at, { message: `no grid here has a column ${column}` })
-        .toBeGreaterThanOrEqual(0);
+      await poll(at, {
+        message: `no grid here has a column ${column}`
+      }).toBeGreaterThanOrEqual(0);
       const cell = scope
         .getByRole("row")
         .filter({ has: page.getByText(startsWith(row)) })
@@ -412,15 +471,13 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
     async read(label) {
       await idle();
       let value = "";
-      await expect
-        .poll(
-          async () => {
-            value = await page.evaluate(definitionOf, label);
-            return value;
-          },
-          { message: `the page gives no ${label}` }
-        )
-        .not.toBe("");
+      await poll(
+        async () => {
+          value = await page.evaluate(definitionOf, label);
+          return value;
+        },
+        { message: `the page gives no ${label}` }
+      ).not.toBe("");
       return value;
     },
     async title() {
@@ -453,11 +510,9 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
       await idle();
       for (const [name, value] of Object.entries(values)) {
         if (value === undefined) continue;
-        await expect
-          .poll(() => readField(page, field(name), value), {
-            message: `${getTestId("field", name)} shows something else`
-          })
-          .toEqual(value);
+        await poll(() => readField(page, field(name), value), {
+          message: `${getTestId("field", name)} shows something else`
+        }).toEqual(value);
       }
     },
     async recordId(name) {
@@ -479,11 +534,10 @@ const FILLABLE = ["switch", "combobox", "textbox", "spinbutton"] as const;
 
 /** The roles in a field's group it is filled, and read, through. */
 async function rolesIn(group: Locator) {
-  const found: (typeof FILLABLE)[number][] = [];
-  for (const role of FILLABLE) {
-    if ((await group.getByRole(role).count()) > 0) found.push(role);
-  }
-  return found;
+  const counts = await Promise.all(
+    FILLABLE.map((role) => group.getByRole(role).count())
+  );
+  return FILLABLE.filter((_, at) => (counts[at] ?? 0) > 0);
 }
 
 /** Fills a field by the role of what is in its group; returns what it entered. */
@@ -591,17 +645,15 @@ async function pick(
   const options = popover.getByRole("option");
   // Some lists show nothing until searched (the people pickers): a person
   // types the name they are after first.
-  await expect
-    .poll(async () => (await options.count()) + (await search.count()), {
-      message: `${label} lists nothing`
-    })
-    .toBeGreaterThan(0);
+  await poll(async () => (await options.count()) + (await search.count()), {
+    message: `${label} lists nothing`
+  }).toBeGreaterThan(0);
   if (value !== any && (await search.count()) > 0) {
     await search.fill(String(value));
   }
-  await expect
-    .poll(() => options.count(), { message: `${label} lists nothing` })
-    .toBeGreaterThan(0);
+  await poll(() => options.count(), {
+    message: `${label} lists nothing`
+  }).toBeGreaterThan(0);
   if (value === any) {
     // The list can draw itself again while it loads, and an option's place
     // in it changes: choose one by what it reads, which stays.
@@ -614,27 +666,23 @@ async function pick(
       return options;
     };
     let names: string[] = [];
-    await expect
-      .poll(
-        async () => {
-          names = pickable(await listed());
-          return names.length;
-        },
-        { message: `${label} lists nothing to pick` }
-      )
-      .toBeGreaterThan(0);
+    await poll(
+      async () => {
+        names = pickable(await listed());
+        return names.length;
+      },
+      { message: `${label} lists nothing to pick` }
+    ).toBeGreaterThan(0);
     const name = faker.helpers.arrayElement(names);
-    await expect
-      .poll(
-        async () => {
-          const at = (await listed()).findIndex(({ text }) => text === name);
-          if (at < 0) return false;
-          await options.nth(at).click();
-          return true;
-        },
-        { message: `${label} no longer lists ${name}` }
-      )
-      .toBe(true);
+    await poll(
+      async () => {
+        const at = (await listed()).findIndex(({ text }) => text === name);
+        if (at < 0) return false;
+        await options.nth(at).click();
+        return true;
+      },
+      { message: `${label} no longer lists ${name}` }
+    ).toBe(true);
   } else {
     // A searchable list names an option by more than its key ("P-100
     // Bracket"): after the search, the option that starts with what was typed.
@@ -648,27 +696,23 @@ async function pick(
       .first();
     // A list can close itself while the field's options load (a supplier's
     // contacts). A person opens it again.
-    await expect
-      .poll(
-        async () => {
-          if ((await popover.count()) === 0) await trigger.click();
-          if ((await search.count()) > 0) await search.fill(String(value));
-          if ((await option.count()) === 0) return false;
-          await option.click();
-          return true;
-        },
-        { message: `${label} does not list ${value}` }
-      )
-      .toBe(true);
+    await poll(
+      async () => {
+        if ((await popover.count()) === 0) await trigger.click();
+        if ((await search.count()) > 0) await search.fill(String(value));
+        if ((await option.count()) === 0) return false;
+        await option.click();
+        return true;
+      },
+      { message: `${label} does not list ${value}` }
+    ).toBe(true);
   }
   // A pick can look up data that fills other fields (an item's price).
   // The trigger is busy until that answer lands.
-  await expect
-    .poll(() => trigger.getAttribute("aria-busy"), {
-      message: `${label} never finished looking up its data`,
-      timeout: ANSWER_TIMEOUT
-    })
-    .toBeNull();
+  await poll(() => trigger.getAttribute("aria-busy"), {
+    message: `${label} never finished looking up its data`,
+    timeout: ANSWER_TIMEOUT
+  }).toBeNull();
   return page.evaluate(labelOf, popoverId);
 }
 

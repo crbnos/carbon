@@ -2,7 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { bindCreate, faker, test as base } from "@carbon/testing/helpers";
+import {
+  bindCreate,
+  createApp,
+  faker,
+  test as base
+} from "@carbon/testing/helpers";
 import type { Context, Setup } from "./context.ts";
 import { fixedAsset } from "./records/accounting/fixed-asset.ts";
 import {
@@ -103,7 +108,7 @@ export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
     },
     { scope: "worker" }
   ],
-  carbon: async ({ page, ui, shared, fakerSeed }, use) => {
+  carbon: async ({ page, baseURL, ui, shared, fakerSeed }, use) => {
     /** Makes `name` once per worker; a failure lets the next test try again. */
     async function once<Name extends keyof Shared>(
       name: Name,
@@ -154,7 +159,11 @@ export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
           async () => (await records.storageUnit.create()).name
         )
     };
-    const records = bindRecords({ app: page, ui, setup });
+    const records = bindRecords({
+      app: createApp(page, baseURL ?? ""),
+      ui,
+      setup
+    });
 
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use({

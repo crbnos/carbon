@@ -4,7 +4,7 @@
 
 import { faker } from "@faker-js/faker/locale/en";
 import { test as base } from "@playwright/test";
-import { createUi, type Ui } from "./ui.ts";
+import { type App, createApp, createUi, type Ui } from "./ui.ts";
 
 export { expect } from "@playwright/test";
 export { faker };
@@ -16,7 +16,8 @@ export {
   unique
 } from "./record.ts";
 export { any, form, type TestFormInput } from "./form.ts";
-export type { Ui } from "./ui.ts";
+export { createApp };
+export type { App, Ui };
 
 /** What the suite needs from the place it runs. */
 function setting(name: string): string {

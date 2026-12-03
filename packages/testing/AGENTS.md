@@ -18,6 +18,7 @@ cd packages/testing && pnpm exec vitest list
 - A press that saves fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
 - A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
 - A browser dialog (confirm, alert) the app opens fails the test (`page` in `src/helpers.ts`).
+- `app.goto` moves through the app's own router, closing the last page's toasts first; it loads the page in full when the page is not the app yet, the path is another app's (a path is the ERP's), the router did not get there, or it stayed on the same route (`createApp`, `openInApp` in `src/ui.ts`).
 - A control's name given as a string matches the whole name, case-sensitively, icon glyphs allowed (`byName` in `src/ui.ts`); a page's text is read as drawn (`textOf`).
 
 ## Where to start reading

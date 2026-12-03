@@ -92,7 +92,23 @@ export default defineConfig({
     // Every action and page load has 30 s, as the suite's tests were written for.
     actionTimeout: 30_000,
     navigationTimeout: 30_000,
-    trace: "retain-on-failure"
+    trace: "retain-on-failure",
+    launchOptions: {
+      args: [
+        // No GPU to use (the runner's container, CI): drawing in Chromium's
+        // own process skips its software GPU process, a fifth of the run.
+        "--disable-gpu",
+        // Apps on this machine reach nothing else: a page's calls out (Loom's
+        // video in each introduction, which page loads waited for; Sentry;
+        // favicons) fail at once. The stack and the apps are on 127.0.0.1,
+        // which the rules leave out. An instance elsewhere keeps its network.
+        ...(["127.0.0.1", "localhost"].includes(new URL(erpUrl).hostname)
+          ? [
+              "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost, EXCLUDE *.localhost"
+            ]
+          : [])
+      ]
+    }
   },
   // One more try in CI; CI's own runs pass --retries 0.
   retries: process.env.CI ? 1 : 0,

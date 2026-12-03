@@ -4,6 +4,7 @@
 
 import type { magicLinkValidator } from "@carbon/auth";
 import {
+  createApp,
   expect,
   form,
   test,
@@ -24,22 +25,23 @@ const signIn = form<TestFormInput<typeof magicLinkValidator>>("login");
 // with accounting on, supplier approval required and goods-in storage set,
 // as a company sets them up.
 // The session is the MES's too.
-test("sign in and onboard", async ({ page, ui }) => {
+test("sign in and onboard", async ({ page, baseURL, ui }) => {
+  const app = createApp(page, baseURL ?? "");
   await page.goto("/login");
   await ui.save(signIn, { email: process.env.CARBON_TEST_EMAIL ?? "" });
-  const { company } = await onboard({ app: page, ui });
+  const { company } = await onboard({ app, ui });
   await expect
     .poll(() => page.evaluate(() => location.pathname), {
       message: "onboarding did not end in the app",
       timeout: 30_000
     })
     .toMatch(/^\/x(\/|$)/);
-  await activateAccounting({ app: page, ui }, company.name ?? "");
-  await requireSupplierApproval({ app: page, ui });
+  await activateAccounting({ app, ui }, company.name ?? "");
+  await requireSupplierApproval({ app, ui });
   // Where received goods wait for an inspection, and where rejected ones go.
-  const inspection = await storageUnit.create({ app: page, ui });
-  const rejected = await storageUnit.create({ app: page, ui });
-  await setGoodsInStorage({ app: page, ui }, "Headquarters", {
+  const inspection = await storageUnit.create({ app, ui });
+  const rejected = await storageUnit.create({ app, ui });
+  await setGoodsInStorage({ app, ui }, "Headquarters", {
     inspection: inspection.name,
     rejected: rejected.name
   });
