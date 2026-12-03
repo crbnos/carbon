@@ -238,22 +238,27 @@ export interface App {
  * own navigation, at a quarter of a full page load's cost. A full load, as
  * `page.goto` does, when the page is not yet the app, the path is another
  * app's than the page's (a path is the ERP's, `baseURL`), or `openInApp` says
- * so.
+ * so. Either way it returns once the page is live, as every `ui` call waits
+ * for: a page rendered on the server shows its links before they work.
  */
 export function createApp(page: Page, baseURL: string): App {
+  const open = async (path: string) => {
+    const at = page.url();
+    if (at.startsWith("http")) {
+      // As `page.goto` reads it: a path is the ERP's, from any app's page.
+      const target = new URL(path, baseURL);
+      const opened =
+        target.origin === new URL(at).origin &&
+        (await page.evaluate(openInApp, target.pathname + target.search)) ===
+          "loaded";
+      if (opened) return;
+    }
+    await page.goto(path);
+  };
   return {
     async goto(path) {
-      const at = page.url();
-      if (at.startsWith("http")) {
-        // As `page.goto` reads it: a path is the ERP's, from any app's page.
-        const target = new URL(path, baseURL);
-        const opened =
-          target.origin === new URL(at).origin &&
-          (await page.evaluate(openInApp, target.pathname + target.search)) ===
-            "loaded";
-        if (opened) return;
-      }
-      await page.goto(path);
+      await open(path);
+      await createUi(page).idle();
     }
   };
 }

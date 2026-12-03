@@ -3672,7 +3672,7 @@ export async function upsertPickMethodWithShelfLife(
     locationId: string;
     defaultStorageUnitId?: string | null;
     sortMethod?: (typeof pickMethodSortMethods)[number];
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     companyId: string;
     userId: string;
     shelfLife: ShelfLifeSetup;
@@ -3955,7 +3955,10 @@ async function updateTypedItem(
     companyId: string;
     updatedBy: string;
     type: "Part" | "Tool" | "Consumable" | "Service";
-    item: Omit<Database["public"]["Tables"]["item"]["Update"], "active">;
+    item: Omit<
+      Database["public"]["Tables"]["item"]["Update"],
+      "active" | "readableIdWithRevision"
+    >;
     typed: { customFields?: Json };
   }
 ): Promise<
@@ -4018,7 +4021,7 @@ type NewTypedItem = Pick<
   revision?: string;
   modelUploadId?: string;
   lotSize?: number;
-  customFields?: Json;
+  customFields?: NonNullable<Json>;
   companyId: string;
   createdBy: string;
 };
@@ -4144,7 +4147,7 @@ export async function upsertConsumable(
   consumable: z.infer<typeof consumableValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const updated = await updateTypedItem(client, {
@@ -4344,12 +4347,12 @@ export async function upsertPart(
     | (z.infer<typeof partValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof partValidator> & {
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in part) {
@@ -4545,7 +4548,7 @@ export async function upsertItemCost(
   client: SupabaseClient<Database>,
   itemCost: z.infer<typeof itemCostValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -4560,11 +4563,11 @@ export async function upsertPickMethod(
     | (z.infer<typeof pickMethodValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof pickMethodValidator> & {
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in pickMethod) {
@@ -4585,7 +4588,7 @@ export async function upsertItemManufacturing(
   client: SupabaseClient<Database>,
   partManufacturing: z.infer<typeof itemManufacturingValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -4606,7 +4609,7 @@ export async function upsertItemPlanning(
       }
     | (z.infer<typeof itemPlanningValidator> & {
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in partPlanning) {
@@ -4821,12 +4824,12 @@ export async function upsertItemPostingGroup(
     | (Omit<z.infer<typeof itemPostingGroupValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof itemPostingGroupValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in itemPostingGroup) {
@@ -4851,13 +4854,13 @@ export async function upsertSupplierPart(
     | (Omit<z.infer<typeof supplierPartValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierPartValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplierPart) {
@@ -4906,7 +4909,7 @@ export async function upsertItemUnitSalePrice(
   itemUnitSalePrice: z.infer<typeof itemUnitSalePriceValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { companyId, laborWarrantyMonths, partsWarrantyMonths, ...rest } =
@@ -5159,12 +5162,12 @@ export async function upsertMethodMaterial(
         id?: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof methodMaterialValidator> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // The MCP/API path skips methodMaterialValidator, and the insert spreads the
@@ -5280,17 +5283,17 @@ export async function upsertMethodOperation(
     | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof methodOperationValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in methodOperation) {
@@ -6374,7 +6377,7 @@ export async function updateMaterial(
   material: z.infer<typeof materialValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const generatedIds = await materialIdsAreGenerated(
@@ -6535,7 +6538,7 @@ export async function insertMaterial(
   material: z.infer<typeof materialValidator> & {
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     sizes?: string[];
   },
   plan: {
@@ -6822,12 +6825,12 @@ export async function upsertMaterialForm(
     | (Omit<z.infer<typeof materialFormValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof materialFormValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in materialForm) {
@@ -6972,12 +6975,12 @@ export async function upsertMaterialSubstance(
     | (Omit<z.infer<typeof materialSubstanceValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof materialSubstanceValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in materialSubstance) {
@@ -7010,12 +7013,12 @@ export async function upsertService(
     | (z.infer<typeof serviceValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof serviceValidator> & {
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in service) {
@@ -7227,12 +7230,12 @@ export async function upsertUnitOfMeasure(
     | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in unitOfMeasure) {
@@ -7261,7 +7264,7 @@ export async function upsertTool(
   tool: z.infer<typeof toolValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const updated = await updateTypedItem(client, {
@@ -7369,7 +7372,7 @@ export async function insertChangeNotice(
     description?: Json;
     dueDate?: string;
     assignee?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; changeNoticeId: string } | null;
@@ -7461,11 +7464,11 @@ export async function updateChangeNotice(
     changeOrderTypeId?: string | null;
     nonConformanceId?: string | null;
     openDate?: string;
-    reasonForChange?: Json;
-    description?: Json;
+    reasonForChange?: NonNullable<Json>;
+    description?: NonNullable<Json>;
     dueDate?: string | null;
     assignee?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -7652,14 +7655,14 @@ export async function upsertChangeNoticeType(
         name: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
         name: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   // changeOrderType has no customFields column.

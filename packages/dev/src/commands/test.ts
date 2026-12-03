@@ -8,16 +8,22 @@
 
 import {
   createWriteStream,
+  existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
+  readFileSync,
+  statSync,
   writeFileSync
 } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { intro, log as clackLog, outro } from "@clack/prompts";
 import { execa } from "execa";
 import { join } from "pathe";
+import pc from "picocolors";
 import { getWorktreeRoot } from "../git.js";
 import { ensureDockerRunning } from "../services/compose.js";
 import { withAdmin } from "../services/service-schemas.js";
@@ -29,6 +35,13 @@ import {
   TEST_USER_EMAIL,
   type TestStack
 } from "../services/test-stack.js";
+import {
+  e2eDetail,
+  integrationDetail,
+  renderSummary,
+  type SuiteDetail,
+  type SuiteResult
+} from "./test-summary.js";
 
 export type TestOptions = {
   unit: boolean;
@@ -98,13 +111,16 @@ export async function test(options: TestOptions): Promise<void> {
   process.once("SIGINT", interrupted);
   process.once("SIGTERM", interrupted);
 
-  const failed: string[] = [];
-  const suite = async (name: string, run: () => Promise<boolean>) => {
+  const results: SuiteResult[] = [];
+  const suite = async (name: string, run: () => Promise<Ended>) => {
     const start = performance.now();
     log(`${name}: starting`);
     let passed = false;
+    let detail: SuiteDetail = { failures: [] };
     try {
-      passed = await run();
+      const ended = await run();
+      passed = typeof ended === "boolean" ? ended : ended.passed;
+      if (typeof ended !== "boolean") detail = ended;
     } catch (error) {
       clackLog.error(
         error instanceof Error ? (error.stack ?? error.message) : String(error)
@@ -115,7 +131,13 @@ export async function test(options: TestOptions): Promise<void> {
     const ended = `${name}: ${passed ? "passed" : "failed"} in ${seconds(start)}`;
     if (passed) clackLog.success(ended);
     else clackLog.error(ended);
-    if (!passed) failed.push(name);
+    results.push({
+      name,
+      passed,
+      ms: performance.now() - start,
+      counts: detail.counts,
+      failures: detail.failures
+    });
   };
 
   try {
@@ -146,13 +168,22 @@ export async function test(options: TestOptions): Promise<void> {
     process.off("SIGINT", interrupted);
     process.off("SIGTERM", interrupted);
   }
+  // The suites' own output is long: the run ends with every suite's result in
+  // one place, and each failed test with the file to open.
+  // Plain lines, not a box: a box wraps to the terminal's width, which a
+  // terminal does not always give.
+  clackLog.message(`${pc.bold("Summary")}\n${renderSummary(results)}`);
+  const failed = results.filter((result) => !result.passed);
   if (failed.length) {
-    outro(`failed: ${failed.join(", ")}`);
+    outro(`failed: ${failed.map((result) => result.name).join(", ")}`);
     process.exitCode = 1;
   } else {
     outro("every suite passed");
   }
 }
+
+/** How a suite ended: whether it passed, and what the summary says of it. */
+type Ended = boolean | (SuiteDetail & { passed: boolean });
 
 /** What a suite's process takes of this one's environment: the shell's and
  *  Docker's, never a stack's. */
@@ -199,7 +230,7 @@ async function integrationSuite(
   root: string,
   options: TestOptions,
   running: Running
-): Promise<boolean> {
+): Promise<Ended> {
   const stack = await startTestStack({ root, services: "integration", log });
   running.stacks.push(stack);
   const env = suiteEnv(stack.addresses, stack.jwt);
@@ -216,20 +247,22 @@ async function integrationSuite(
   );
   log(prepared);
 
-  // CI asks for the run's results as files, which its report is made from
-  // (`packages/testing/src/integration-results.ts`). Naming a reporter
-  // replaces Vitest's own, so those are named again.
-  const reportDir = process.env.CARBON_TEST_REPORT_DIR;
-  const reporters = reportDir
-    ? [
-        "--reporter=default",
-        ...(process.env.GITHUB_ACTIONS === "true"
-          ? ["--reporter=github-actions"]
-          : []),
-        "--reporter=json",
-        `--outputFile.json=${join(reportDir, "vitest.json")}`
-      ]
-    : [];
+  // The run's results as files: the summary reads them, and CI makes its
+  // report from them (`packages/testing/src/integration-results.ts`), in the
+  // directory it names. Naming a reporter replaces Vitest's own, so those
+  // are named again.
+  const reportDir =
+    process.env.CARBON_TEST_REPORT_DIR ??
+    mkdtempSync(join(tmpdir(), "crbn-test-"));
+  const vitestJson = join(reportDir, "vitest.json");
+  const reporters = [
+    "--reporter=default",
+    ...(process.env.GITHUB_ACTIONS === "true"
+      ? ["--reporter=github-actions"]
+      : []),
+    "--reporter=json",
+    `--outputFile.json=${vitestJson}`
+  ];
   passed =
     (await runInherit(
       "pnpm",
@@ -295,11 +328,18 @@ async function integrationSuite(
       clackLog.error(`sql ${file}: ${result.all ?? ""}`);
     }
   }
-  if (reportDir) {
-    mkdirSync(reportDir, { recursive: true });
-    writeFileSync(join(reportDir, "sql.json"), JSON.stringify(sqlResults));
-  }
-  return passed;
+  mkdirSync(reportDir, { recursive: true });
+  writeFileSync(join(reportDir, "sql.json"), JSON.stringify(sqlResults));
+  return {
+    passed,
+    ...integrationDetail(
+      existsSync(vitestJson)
+        ? JSON.parse(readFileSync(vitestJson, "utf8"))
+        : undefined,
+      sqlResults,
+      root
+    )
+  };
 }
 
 /** The Playwright image of the version the browser tests run on. */
@@ -373,7 +413,7 @@ async function e2eSuite(
   root: string,
   options: TestOptions,
   running: Running
-): Promise<boolean> {
+): Promise<Ended> {
   const image = await runnerImage(root);
   // Pulled first, with no time limit: the probe below runs the image and has
   // one, and a first pull can take longer than the probe may.
@@ -455,12 +495,23 @@ async function e2eSuite(
     ...(process.env.CI ? { CI: process.env.CI } : {})
   };
   const e2eDir = join(root, "tests/e2e");
+  const started = Date.now();
+  // What the runner's report says of the run, when this run wrote it.
+  const ended = (passed: boolean): Ended => {
+    const report = join(e2eDir, ".e2e/report.json");
+    if (!existsSync(report) || statSync(report).mtimeMs < started) {
+      return passed;
+    }
+    return { passed, ...e2eDetail(JSON.parse(readFileSync(report, "utf8"))) };
+  };
   if (options.headed) {
-    return runInherit(
-      join(e2eDir, "node_modules/.bin/playwright"),
-      ["test", "--headed", ...args],
-      e2eDir,
-      runnerEnv
+    return ended(
+      await runInherit(
+        join(e2eDir, "node_modules/.bin/playwright"),
+        ["test", "--headed", ...args],
+        e2eDir,
+        runnerEnv
+      )
     );
   }
   const { stdout: common } = await execa(
@@ -472,11 +523,14 @@ async function e2eSuite(
   running.containers.push(name);
   const uid = process.getuid?.() ?? 0;
   const gid = process.getgid?.() ?? 0;
-  return runInherit(
+  const passed = await runInherit(
     "docker",
     [
       "run",
       "--rm",
+      // With this terminal, when there is one: the runner then colours its
+      // output and shows the tests as they run, as it does outside Docker.
+      ...(process.stdout.isTTY ? ["-t"] : []),
       "--name",
       name,
       // As Playwright's Docker guide says for Chromium: the host's shared
@@ -504,4 +558,5 @@ async function e2eSuite(
     root,
     runnerEnv
   );
+  return ended(passed);
 }

@@ -24,6 +24,8 @@ export interface TableResult {
       message: string;
       source?: { file: string; line: number };
     };
+    /** What the attempt left, each in a directory of its test's own. */
+    artifacts?: readonly { path: string }[];
   }[];
 }
 
@@ -31,7 +33,14 @@ export interface TableResult {
 export interface TableReport {
   run: {
     durationMs?: number;
-    summary: { passed: number };
+    summary: {
+      passed: number;
+      failed?: number;
+      flaky?: number;
+      skipped?: number;
+      /** Cut short when the run was stopped. */
+      interrupted?: number;
+    };
     results: readonly TableResult[];
   };
 }
@@ -271,21 +280,36 @@ export default class ResultsTable implements Reporter {
   }
 
   async onEnd(result: FullResult) {
-    const results = (this.suite?.allTests() ?? []).map((test) => ({
-      status: OUTCOMES[test.outcome()],
-      file: relative(this.root, test.location.file),
-      // Past the root, project and file suites: the describes and the title.
-      titlePath: test.titlePath().slice(3),
-      attempts: test.results.map((attempt) => ({
-        durationMs: attempt.duration,
-        ...(attempt.error ? { error: this.errorOf(attempt.error) } : {})
-      }))
-    }));
+    const results = (this.suite?.allTests() ?? []).map((test) => {
+      const outputDir = test.parent.project()?.outputDir ?? this.root;
+      return {
+        status:
+          test.results.at(-1)?.status === "interrupted"
+            ? "interrupted"
+            : OUTCOMES[test.outcome()],
+        file: relative(this.root, test.location.file),
+        // Past the root, project and file suites: the describes and the title.
+        titlePath: test.titlePath().slice(3),
+        attempts: test.results.map((attempt) => ({
+          durationMs: attempt.duration,
+          ...(attempt.error ? { error: this.errorOf(attempt.error) } : {}),
+          artifacts: attempt.attachments.flatMap(({ path }) =>
+            path ? [{ path: relative(outputDir, path) }] : []
+          )
+        }))
+      };
+    });
+    const count = (status: string) =>
+      results.filter((each) => each.status === status).length;
     const report: TableReport = {
       run: {
         durationMs: result.duration,
         summary: {
-          passed: results.filter((each) => each.status === "passed").length
+          passed: count("passed"),
+          failed: count("failed"),
+          flaky: count("flaky"),
+          skipped: count("skipped"),
+          interrupted: count("interrupted")
         },
         results
       }
