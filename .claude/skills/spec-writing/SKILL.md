@@ -70,7 +70,7 @@ Run every new or modified entity through this checklist; decided rows go in the 
 | 4 | Permission scoping | Does `requirePermissions` in every route use the correct `{module}_{action}` scope? |
 | 5 | Form pattern | Does every form use `ValidatedForm` + `validator(zodSchema)` + a route action? |
 | 6 | Module layout | One `{module}.service.ts`, one `{module}.models.ts`, barrel `index.ts`? |
-| 7 | Backward compatibility | Any FROZEN/STABLE surface touched (see `BACKWARD_COMPATIBILITY.md`)? What is the migration path? |
+| 7 | Backward compatibility | Any contract touched (see `BACKWARD_COMPATIBILITY.md`: a published operation, the schema, a page id, a saved workflow id, an event name, a route, an environment variable)? What is the migration path? |
 
 At least one open question is required before proceeding. Zero questions means you haven't thought hard enough — re-read the research and the heuristics table.
 

@@ -151,7 +151,7 @@ Produce exactly this structure (~400 words max):
 
 - <e.g. "signature change affects 3 callers">
 
-**BC impact:** <NONE | FROZEN/STABLE surfaces touched, per BACKWARD_COMPATIBILITY.md>
+**BC impact:** <NONE | contracts touched, per BACKWARD_COMPATIBILITY.md>
 ```
 
 ## Guardrails
