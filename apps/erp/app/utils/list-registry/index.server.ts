@@ -11,6 +11,11 @@ import type { Filter, Sort } from "../query";
 import { getGenericQueryFilters } from "../query";
 import { accountingLists } from "./accounting.server";
 import { documentsLists } from "./documents.server";
+import {
+  DEFAULT_EXPORT_NAMES,
+  type ExportNames,
+  withExportNames
+} from "./export-names.server";
 import { type ListExportValues, withExportValues } from "./export-values";
 import { inventoryLists } from "./inventory.server";
 import { invoicingLists } from "./invoicing.server";
@@ -74,6 +79,8 @@ export type ListQueryContext = ListPaging & {
 export type ListRowsContext = {
   client: SupabaseClient<Database>;
   companyId: string;
+  /** Who reads the rows: the signed-in person, or the export's requester. */
+  userId: string;
 };
 
 export type ListDefinition<
@@ -100,6 +107,18 @@ export type ListDefinition<
    * read as "none".
    */
   rows?(rows: TRow[], context: ListRowsContext): Promise<TOut[]>;
+  /**
+   * The columns whose cell is a name the table reads from a client store
+   * (suppliers, people, item groups), by column key. Only the background
+   * CSV export looks them up, so screen pages pay nothing. `itemId`,
+   * `supplierId`, `employeeId` and `customerId` resolve without an entry.
+   */
+  exportNames?: ExportNames;
+  /**
+   * Adds a value only the file needs to one page's rows, after `rows`, that
+   * is not a name (`exportNames`). Only the background export runs it.
+   */
+  exportRows?(rows: TOut[], context: ListRowsContext): Promise<TOut[]>;
   /**
    * The export values (`meta.exportValue`) of the columns that show a value
    * computed from the row, by column key. The background export runs no
@@ -190,7 +209,9 @@ export async function fetchListPage<
 
 /**
  * One page's rows as the background CSV export writes them: the list's own
- * `rows` lookup, then its columns' `exportValues` under their keys.
+ * `rows` and `exportRows` lookups, the names of its `exportNames` columns,
+ * then its columns'
+ * `exportValues` under their keys.
  */
 export async function exportListRows<
   TRow extends Record<string, unknown>,
@@ -200,12 +221,39 @@ export async function exportListRows<
   rows: TRow[],
   context: ListRowsContext
 ): Promise<Record<string, unknown>[]> {
-  const withRows = definition.rows
+  const listRows = definition.rows
     ? await definition.rows(rows, context)
     : (rows as unknown as TOut[]);
+  const exportRows = definition.exportRows
+    ? await definition.exportRows(listRows, context)
+    : listRows;
+  const withRows = (await withExportNames(
+    exportRows,
+    definition.exportNames,
+    new Set(Object.keys(definition.exportValues ?? {})),
+    context
+  )) as TOut[];
   return definition.exportValues
     ? withExportValues(withRows, definition.exportValues)
     : withRows;
+}
+
+/**
+ * The columns the browser computes (`meta.exportValue`) that the list writes
+ * no value for in the background: the file would hold their raw value.
+ */
+export function uncoveredExportColumns(
+  definition: Pick<ListDefinition, "exportNames" | "exportValues">,
+  columns: { key: string; computed?: boolean }[]
+): string[] {
+  const covered = new Set([
+    ...Object.keys(DEFAULT_EXPORT_NAMES),
+    ...Object.keys(definition.exportNames ?? {}),
+    ...Object.keys(definition.exportValues ?? {})
+  ]);
+  return columns
+    .filter((column) => column.computed && !covered.has(column.key))
+    .map((column) => column.key);
 }
 
 /**
@@ -263,6 +311,7 @@ export function searchList<
   service,
   params: readers = {},
   rows,
+  exportNames,
   exportValues
 }: {
   key: string;
@@ -275,13 +324,19 @@ export function searchList<
   ) => PromiseLike<ListQueryResult<TRow>>;
   params?: Record<string, ParamReader>;
   rows?: (rows: TRow[], context: ListRowsContext) => Promise<TOut[]>;
-  exportValues?: Record<string, (row: TOut) => unknown>;
+  exportNames?: ExportNames;
+  // The row also holds the names `exportNames` wrote, under their keys.
+  exportValues?: Record<
+    string,
+    (row: TOut & Record<string, unknown>) => unknown
+  >;
 }): ListDefinition<TRow, TOut> {
   return {
     key,
     gate,
     ...paging,
     ...(rows ? { rows } : {}),
+    ...(exportNames ? { exportNames } : {}),
     ...(exportValues ? { exportValues } : {}),
     query: (
       client,

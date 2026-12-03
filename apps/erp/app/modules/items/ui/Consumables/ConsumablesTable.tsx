@@ -69,6 +69,7 @@ import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { itemTrackingTypes } from "../../items.models";
 import type { ConsumableListItem } from "../../types";
+import { ITEM_LIST_EXPORT_VALUES } from "../item-list-export";
 
 type ConsumablesTableProps = {
   data: ConsumableListItem[];
@@ -148,13 +149,13 @@ const ConsumablesTable = memo(
             icon: <LuBookMarked />,
             // The accessor is the raw item id — export the readable id
             // the cell shows instead of a UUID.
-            exportValue: (row) => row.readableIdWithRevision ?? null
+            exportValue: ITEM_LIST_EXPORT_VALUES.id
           }
         },
         exportOnlyColumn<ConsumableListItem>({
           id: "itemName",
           header: t`Item Name`,
-          value: (row) => row.name ?? null
+          value: ITEM_LIST_EXPORT_VALUES.itemName
         }),
         {
           accessorKey: "description",

@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { chunkArray } from "@carbon/utils/arrays";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ListRowsContext } from "./index.server";
+
+/**
+ * Where the background CSV export reads the name for an id: a table (or view)
+ * of the company and the column it shows. The browser export reads the same
+ * names from its client stores.
+ */
+const NAME_SOURCES = {
+  item: { table: "item", label: "readableIdWithRevision" },
+  itemName: { table: "item", label: "name" },
+  supplier: { table: "supplier", label: "name" },
+  customer: { table: "customer", label: "name" },
+  customerType: { table: "customerType", label: "name" },
+  person: { table: "employees", label: "name" },
+  itemPostingGroup: { table: "itemPostingGroup", label: "name" },
+  workCenter: { table: "workCenter", label: "name" },
+  shippingMethod: { table: "shippingMethod", label: "name" },
+  paymentTerm: { table: "paymentTerm", label: "name" }
+} as const;
+
+export type NameSource = keyof typeof NAME_SOURCES;
+
+/**
+ * Column key → the names to write under it. `from` is the row field holding
+ * the id or ids (an array joins as "a, b"); it defaults to the key.
+ */
+export type ExportNames = Record<
+  string,
+  NameSource | { source: NameSource; from: string }
+>;
+
+/**
+ * The id columns the browser export swaps for names on every table
+ * (`idNameMaps` in `Download.tsx`). A list's own `exportNames` or
+ * `exportValues` for the same key wins.
+ */
+export const DEFAULT_EXPORT_NAMES: ExportNames = {
+  itemId: "itemName",
+  supplierId: "supplier",
+  employeeId: "person",
+  customerId: "customer"
+};
+
+// Ids per `.in()`: 200 ids keep the request URL well under PostgREST's limit.
+const IDS_PER_QUERY = 200;
+
+const idsOf = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).filter(
+    (id): id is string => typeof id === "string" && id.length > 0
+  );
+
+async function readNames(
+  client: SupabaseClient,
+  companyId: string,
+  source: NameSource,
+  ids: string[]
+): Promise<Map<string, string>> {
+  const { table, label } = NAME_SOURCES[source];
+  const names = new Map<string, string>();
+  const pages = await Promise.all(
+    chunkArray(ids, IDS_PER_QUERY).map((chunk) =>
+      client
+        .from(table)
+        .select(`id, ${label}`)
+        .eq("companyId", companyId)
+        .in("id", chunk)
+    )
+  );
+  for (const page of pages) {
+    if (page.error) throw page.error;
+    for (const row of page.data as Record<string, string | null>[]) {
+      if (row.id && row[label]) names.set(row.id, row[label]);
+    }
+  }
+  return names;
+}
+
+/**
+ * One page's rows with a name written under each `exportNames` key (and each
+ * default id column the rows hold). An id with no name keeps the id, as the
+ * browser export does. A failed lookup throws: a blank column would read as
+ * "none".
+ */
+export async function withExportNames(
+  rows: Record<string, unknown>[],
+  exportNames: ExportNames | undefined,
+  skip: ReadonlySet<string>,
+  { client, companyId }: ListRowsContext
+): Promise<Record<string, unknown>[]> {
+  const first = rows[0];
+  if (!first) return rows;
+  const columns = Object.entries({
+    ...Object.fromEntries(
+      Object.entries(DEFAULT_EXPORT_NAMES).filter(([key]) => key in first)
+    ),
+    ...exportNames
+  })
+    .filter(([key]) => !skip.has(key))
+    .map(([key, spec]) =>
+      typeof spec === "string"
+        ? { key, source: spec, from: key }
+        : { key, ...spec }
+    );
+  if (columns.length === 0) return rows;
+
+  const idsBySource = new Map<NameSource, Set<string>>();
+  for (const { source, from } of columns) {
+    const ids = idsBySource.get(source) ?? new Set<string>();
+    for (const row of rows) for (const id of idsOf(row[from])) ids.add(id);
+    idsBySource.set(source, ids);
+  }
+  // The lookup takes a table name as a value, which the typed client cannot
+  // check; every table here has `id`, `companyId` and its label column.
+  const untyped = client as unknown as SupabaseClient;
+  const namesBySource = new Map(
+    await Promise.all(
+      [...idsBySource].map(
+        async ([source, ids]) =>
+          [
+            source,
+            await readNames(untyped, companyId, source, [...ids])
+          ] as const
+      )
+    )
+  );
+
+  return rows.map((row) => {
+    const out = { ...row };
+    for (const { key, source, from } of columns) {
+      const value = row[from];
+      if (value === null || value === undefined) {
+        out[key] = null;
+        continue;
+      }
+      const names = namesBySource.get(source)!;
+      const named = idsOf(value).map((id) => names.get(id) ?? id);
+      out[key] = Array.isArray(value) ? named.join(", ") : (named[0] ?? null);
+    }
+    return out;
+  });
+}

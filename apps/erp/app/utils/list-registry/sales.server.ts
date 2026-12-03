@@ -43,7 +43,13 @@ export const salesOrdersList = searchList({
   gate: { "sales.salesOrders": "View" },
   paging: SALES_ORDERS_PAGING,
   service: getSalesOrders,
-  params: { status: "status", customerId: "customerId" }
+  params: { status: "status", customerId: "customerId" },
+  exportValues: {
+    jobs: (row) =>
+      ((row.jobs ?? []) as { jobId?: string | null }[])
+        .map((job) => job.jobId)
+        .join(", ")
+  }
 });
 
 export const quotesList = searchList({
@@ -65,7 +71,12 @@ export const salesReturnOrdersList = searchList({
   gate: { "sales.returns": "View" },
   paging: SALES_RETURN_ORDERS_PAGING,
   service: getSalesReturnOrders,
-  params: { status: "status", customerId: "customerId" }
+  params: { status: "status", customerId: "customerId" },
+  exportNames: { assignee: "person" },
+  exportValues: {
+    quantityReceived: (row) =>
+      `${row.quantityReceived ?? 0} / ${row.quantityAuthorized ?? 0}`
+  }
 });
 
 export const customersList = searchList({
@@ -97,7 +108,10 @@ export const rentalAgreementsList = searchList({
   key: "rental-agreements",
   gate: { "sales.rentalAgreements": "View" },
   paging: RENTAL_AGREEMENTS_PAGING,
-  service: getRentalAgreements
+  service: getRentalAgreements,
+  exportValues: {
+    units: (row) => `${row.onRentCount ?? 0} / ${row.lineCount ?? 0}`
+  }
 });
 
 // With a customer, a customer type or `scope=all` (every customer) in the URL,
@@ -151,8 +165,34 @@ export const pricingRulesList = searchList({
   gate: { "sales.pricingRules": "View" },
   paging: PRICING_RULES_PAGING,
   service: getPricingRules,
-  params: { search: (params) => params.get("search") ?? undefined }
+  params: { search: (params) => params.get("search") ?? undefined },
+  // The scopes join the names these lookups write; "All" when none is set.
+  exportNames: {
+    customerNames: { source: "customer", from: "customerIds" },
+    customerTypeNames: { source: "customerType", from: "customerTypeIds" },
+    itemPostingGroupName: {
+      source: "itemPostingGroup",
+      from: "itemPostingGroupId"
+    },
+    itemNames: { source: "item", from: "itemIds" }
+  },
+  exportValues: {
+    customerScope: (row) => joinScope(row.customerNames, row.customerTypeNames),
+    itemScope: (row) => joinScope(row.itemPostingGroupName, row.itemNames),
+    // Plain ISO dates, as the background export writes every date.
+    dates: (row) =>
+      row.validFrom || row.validTo
+        ? `${row.validFrom ?? "…"} – ${row.validTo ?? "…"}`
+        : "Always"
+  }
 });
+
+function joinScope(...names: unknown[]): string {
+  const named = names.filter(
+    (name): name is string => typeof name === "string" && name.length > 0
+  );
+  return named.length === 0 ? "All" : named.join(", ");
+}
 
 export const customerPortalsList = searchList({
   key: "customer-portals",

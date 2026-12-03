@@ -125,8 +125,7 @@ const WorkflowsTable = memo(
                 { value: "Draft", label: t`Draft` }
               ]
             },
-            exportValue: (row: WorkflowRow) =>
-              row.publishedVersionId ? "Published" : "Draft"
+            exportValue: WORKFLOW_LIST_EXPORT_VALUES.status
           }
         },
         {

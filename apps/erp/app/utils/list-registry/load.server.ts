@@ -196,7 +196,8 @@ export async function loadListPage<
       list.rows && !page.error
         ? await list.rows(page.rows, {
             client: auth.client,
-            companyId: auth.companyId
+            companyId: auth.companyId,
+            userId: auth.userId
           })
         : (page.rows as unknown as TListRow[]);
     const rows =

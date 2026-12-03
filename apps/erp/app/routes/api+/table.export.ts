@@ -9,7 +9,10 @@ import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
-import { getListDefinition } from "~/utils/list-registry/index.server";
+import {
+  getListDefinition,
+  uncoveredExportColumns
+} from "~/utils/list-registry/index.server";
 import { newTableExportId, type TableJobRefusal } from "~/utils/table-jobs";
 import { startTableJob } from "~/utils/table-jobs.server";
 
@@ -23,7 +26,13 @@ const exportRequestValidator = z.object({
   listKey: z.string().min(1),
   search: z.string().max(10_000),
   columns: z
-    .array(z.object({ key: z.string().min(1), label: z.string() }))
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string(),
+        computed: z.boolean().optional()
+      })
+    )
     .min(1)
     .max(500)
 });
@@ -69,6 +78,14 @@ export async function action({ request }: ActionFunctionArgs) {
     request,
     definition.gate
   );
+  const uncovered = uncoveredExportColumns(definition, columns);
+  if (uncovered.length > 0) {
+    // The file still goes out, with the raw value in these columns.
+    logger.error("Background export has columns its list cannot compute", {
+      listKey,
+      columns: uncovered
+    });
+  }
   // The job reads as a person (an API key's would be its creator, with the creator's rights).
   if (caller === "apiKey") {
     return data(
@@ -91,7 +108,7 @@ export async function action({ request }: ActionFunctionArgs) {
         exportId,
         listKey,
         search,
-        columns
+        columns: columns.map(({ key, label }) => ({ key, label }))
       })
   );
   if (refused) {

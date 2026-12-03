@@ -45,7 +45,11 @@ export const pickingListsList = searchList({
   gate: { "inventory.pickingLists": "View" },
   paging: PICKING_LISTS_PAGING,
   service: getPickingLists,
-  params: { status: "status", assignee: "assignee", locationId: () => null }
+  params: { status: "status", assignee: "assignee", locationId: () => null },
+  exportValues: {
+    assignee: (row) => row.assigneeName,
+    location: (row) => row.locationName
+  }
 });
 
 export const receiptsList = searchList({
@@ -73,14 +77,20 @@ export const stockMovementsList = searchList({
   key: "stock-movements",
   gate: { "inventory.movements": "View" },
   paging: STOCK_MOVEMENTS_PAGING,
-  service: getStockMovements
+  service: getStockMovements,
+  exportValues: {
+    itemName: (row) => row.itemDescription ?? null,
+    isCorrection: (row) => row.correctionOfItemLedgerId ?? ""
+  }
 });
 
 export const storageTypesList = searchList({
   key: "storage-types",
   gate: storageTypesGate("View"),
   paging: STORAGE_TYPES_PAGING,
-  service: getStorageTypes
+  service: getStorageTypes,
+  // The column is "Non-nettable".
+  exportValues: { nettable: (row) => !row.nettable }
 });
 
 type TrackedEntityRow = NonNullable<

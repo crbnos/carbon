@@ -2,12 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { generateDownloadToken } from "@carbon/auth/download-token.server";
+import { ERP_URL } from "@carbon/env";
 import {
   DOCUMENTS_PAGING,
   getDocuments,
   RECENT_DOCUMENTS_PAGING
 } from "~/modules/documents/documents.service";
-import type { ListDefinition } from "./index.server";
+import type { Document } from "~/modules/documents/types";
+import { path } from "~/utils/path";
+import type { ListDefinition, ListRowsContext } from "./index.server";
 
 // `?q=` picks the view: `starred`, `recent`, `trash`, `my` or none (all).
 // `getDocuments` does not filter on `createdBy`, so `my` lists every document.
@@ -36,11 +40,52 @@ function documentsQuery(recent: boolean) {
   };
 }
 
+type DocumentRow = NonNullable<
+  Awaited<ReturnType<typeof getDocuments>>["data"]
+>[number];
+
+/**
+ * A signed download token per file-backed row, for the reader. Signing is a
+ * server-only HS256 op. Each page mints its own, so every loaded row, and
+ * every row of an export, carries one.
+ */
+async function withDownloadTokens(
+  documents: DocumentRow[],
+  { companyId, userId }: ListRowsContext
+): Promise<Document[]> {
+  return Promise.all(
+    documents.map(async (document) => ({
+      ...document,
+      downloadToken:
+        document.id && document.path
+          ? await generateDownloadToken({
+              userId,
+              companyId,
+              documentId: document.id
+            })
+          : undefined
+    }))
+  );
+}
+
+const documentExport = {
+  rows: withDownloadTokens,
+  exportNames: { createdBy: "person" },
+  exportValues: {
+    labels: (row: Document) => row.labels?.join(", ") ?? null,
+    downloadLink: (row: Document) =>
+      row.downloadToken
+        ? `${ERP_URL}${path.to.download(row.downloadToken)}`
+        : ""
+  }
+} satisfies Partial<ListDefinition<DocumentRow, Document>>;
+
 export const documentsList = {
   key: "documents",
   gate: { documents: "View" },
   ...DOCUMENTS_PAGING,
-  query: documentsQuery(false)
+  query: documentsQuery(false),
+  ...documentExport
 } satisfies ListDefinition;
 
 // The "Recent" view has its own default order, so it is its own list: the
@@ -49,7 +94,8 @@ export const recentDocumentsList = {
   key: "recent-documents",
   gate: { documents: "View" },
   ...RECENT_DOCUMENTS_PAGING,
-  query: documentsQuery(true)
+  query: documentsQuery(true),
+  ...documentExport
 } satisfies ListDefinition;
 
 // The documents lists. Each entry follows `sales.server.ts`.

@@ -8,17 +8,41 @@ import {
   EMPLOYEES_PAGING,
   getConsoleOperators,
   getEmployees,
-  getEmployeeTypes
+  getEmployeeTypes,
+  getUsersWithVerifiedMfa
 } from "~/modules/users/users.service";
-import type { ListDefinition } from "./index.server";
+import type { ListDefinition, ListRowsContext } from "./index.server";
 import { searchList } from "./index.server";
 
-export const employeeAccountsList = searchList({
-  key: "employee-accounts",
-  gate: { "users.accounts": "View" },
-  paging: EMPLOYEES_PAGING,
-  service: getEmployees
-});
+/** Each row's MFA status, for the column shown when the company requires it.
+ *  The route reads the same RPC once for the table. */
+async function withMfaStatus<T extends { id?: string | null }>(
+  rows: T[],
+  { client, companyId }: ListRowsContext
+) {
+  const enrolled = await getUsersWithVerifiedMfa(client, companyId);
+  if (enrolled.error) throw enrolled.error;
+  const ids = new Set(
+    ((enrolled.data ?? []) as { userId: string }[]).map((row) => row.userId)
+  );
+  return rows.map((row) => ({
+    ...row,
+    mfa: row.id && ids.has(row.id) ? "Enabled" : "Not set up"
+  }));
+}
+
+export const employeeAccountsList: ListDefinition<
+  NonNullable<Awaited<ReturnType<typeof getEmployees>>["data"]>[number]
+> = {
+  ...searchList({
+    key: "employee-accounts",
+    gate: { "users.accounts": "View" },
+    paging: EMPLOYEES_PAGING,
+    service: getEmployees
+  }),
+  exportRows: withMfaStatus,
+  exportValues: { mfa: (row: Record<string, unknown>) => row.mfa }
+};
 
 export const employeeTypesList = searchList({
   key: "employee-types",

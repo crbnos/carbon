@@ -41,55 +41,93 @@ import {
   TOOLS_PAGING,
   UNIT_OF_MEASURES_PAGING
 } from "~/modules/items/items.service";
+import {
+  ITEM_LIST_EXPORT_VALUES,
+  PART_LIST_EXPORT_VALUES
+} from "~/modules/items/ui/item-list-export";
 import { getCompanySettings } from "~/modules/settings/settings.service";
+import type { ListExportValues } from "./export-values";
 import type { ListDefinition } from "./index.server";
 import { searchList } from "./index.server";
 
-export const partsList = searchList({
-  key: "parts",
-  gate: { "parts.parts": "View" },
-  paging: PARTS_PAGING,
-  service: getParts,
-  params: { supplierId: "supplierId" }
-});
+/** An item list with the export values and names its columns show. A
+ *  helper, not `searchList`'s own options: the shared values would set the
+ *  list's row type. */
+function withItemExport<TRow extends Record<string, unknown>>(
+  list: ListDefinition<TRow>,
+  exportValues: ListExportValues<NoInfer<TRow>>
+): ListDefinition<TRow> {
+  return {
+    ...list,
+    exportNames: {
+      itemPostingGroupId: "itemPostingGroup",
+      suppliers: "supplier"
+    },
+    exportValues
+  };
+}
 
-export const materialsList = searchList({
-  key: "materials",
-  gate: { "parts.materials": "View" },
-  paging: MATERIALS_PAGING,
-  service: getMaterials,
-  params: { supplierId: "supplierId" }
-});
+export const partsList = withItemExport(
+  searchList({
+    key: "parts",
+    gate: { "parts.parts": "View" },
+    paging: PARTS_PAGING,
+    service: getParts,
+    params: { supplierId: "supplierId" }
+  }),
+  PART_LIST_EXPORT_VALUES
+);
 
-export const toolsList = searchList({
-  key: "tools",
-  gate: { "parts.tools": "View" },
-  paging: TOOLS_PAGING,
-  service: getTools,
-  params: { supplierId: "supplierId" }
-});
+export const materialsList = withItemExport(
+  searchList({
+    key: "materials",
+    gate: { "parts.materials": "View" },
+    paging: MATERIALS_PAGING,
+    service: getMaterials,
+    params: { supplierId: "supplierId" }
+  }),
+  ITEM_LIST_EXPORT_VALUES
+);
 
-export const consumablesList = searchList({
-  key: "consumables",
-  gate: { "parts.consumables": "View" },
-  paging: CONSUMABLES_PAGING,
-  service: getConsumables,
-  params: { supplierId: "supplierId" }
-});
+export const toolsList = withItemExport(
+  searchList({
+    key: "tools",
+    gate: { "parts.tools": "View" },
+    paging: TOOLS_PAGING,
+    service: getTools,
+    params: { supplierId: "supplierId" }
+  }),
+  ITEM_LIST_EXPORT_VALUES
+);
 
-export const servicesList = searchList({
-  key: "services",
-  gate: { "parts.services": "View" },
-  paging: SERVICES_PAGING,
-  service: getServices,
-  params: { supplierId: "supplierId", group: "group" }
-});
+export const consumablesList = withItemExport(
+  searchList({
+    key: "consumables",
+    gate: { "parts.consumables": "View" },
+    paging: CONSUMABLES_PAGING,
+    service: getConsumables,
+    params: { supplierId: "supplierId" }
+  }),
+  ITEM_LIST_EXPORT_VALUES
+);
+
+export const servicesList = withItemExport(
+  searchList({
+    key: "services",
+    gate: { "parts.services": "View" },
+    paging: SERVICES_PAGING,
+    service: getServices,
+    params: { supplierId: "supplierId", group: "group" }
+  }),
+  ITEM_LIST_EXPORT_VALUES
+);
 
 export const changeNoticesList = searchList({
   key: "change-notices",
   gate: { "parts.changeNotices": "View" },
   paging: CHANGE_NOTICES_PAGING,
-  service: getChangeNotices
+  service: getChangeNotices,
+  exportNames: { itemIds: "item" }
 });
 
 export const changeNoticeRequiredActionsList = searchList({
@@ -182,7 +220,9 @@ export const methodMaterialsList = searchList({
   key: "method-materials",
   gate: anyOf(ITEM_PAGES, "View"),
   paging: METHOD_MATERIALS_PAGING,
-  service: getMethodMaterials
+  service: getMethodMaterials,
+  // The column's key is its dot-path accessor; the export reads `row[key]`.
+  exportValues: { "item.name": (row) => row.item?.name ?? null }
 });
 
 export const methodOperationsList = searchList({

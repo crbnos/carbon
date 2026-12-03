@@ -168,7 +168,8 @@ async function fetchPage(
     return {
       rows: await exportListRows(definition, result.rows, {
         client,
-        companyId
+        companyId,
+        userId
       }),
       nextCursor: result.nextCursor
     };
