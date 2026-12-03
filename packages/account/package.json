@@ -36,7 +36,6 @@
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "lint": "oxlint --fix",
     "typecheck": "tsc --noEmit"
   }
 }

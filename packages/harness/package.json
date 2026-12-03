@@ -8,7 +8,6 @@
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "gates": "oxnode src/scripts/run-gates.ts",

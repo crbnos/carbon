@@ -53,12 +53,14 @@
     "build": "react-router build",
     "clean": "rimraf .cache .turbo node_modules dist build",
     "dev": "NODE_EXTRA_CA_CERTS=$HOME/.portless/ca.pem react-router dev",
-    "lint": "oxlint --fix",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc --noEmit",
     "typegen": "react-router typegen"
   },
   "sideEffects": [
     "./app/zod.client.ts"
-  ]
+  ],
+  "engines": {
+    "node": "26.x"
+  }
 }

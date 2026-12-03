@@ -1,24 +1,36 @@
 name: Checks
 
-# Pull requests only: a merge to main already passed these on its PR, and a
-# push to main goes straight to Build images.
+# Pull requests, and pushes to main for Typecheck and Test alone: a merge to
+# main already passed these on its PR, so main runs them only to save
+# Turborepo's cache. A pull request can restore a cache saved on its own branch
+# or on main, and none other, so without main's a new pull request starts empty.
 on:
   pull_request:
     branches: [main]
     # ready_for_review: "Working files" below only runs on a ready pull request.
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A run on main is not cancelled: only a finished run saves its cache.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Each run saves a copy of the cache it restored, so what no run still writes
   # has to leave it.
   TURBO_CACHE_MAX_AGE: 7d
+  # What `--affected` compares: HEAD is the pull request merged into its base,
+  # and the checkout's depth 2 keeps that base (HEAD^1). A task runs when a file
+  # its `inputs` match changed, in its package or one it depends on
+  # (futureFlags.affectedUsingTaskInputs in turbo.json); a change to a root file
+  # such as package.json or turbo.json runs every task.
+  TURBO_SCM_BASE: HEAD^1
+  TURBO_SCM_HEAD: HEAD
 
 # Three jobs that need the workspace installed, started together: a job is a
 # fresh runner, and its setup (about a minute) cost more than most checks.
@@ -26,6 +38,7 @@ env:
 jobs:
   lint:
     name: Lint
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       # These jobs run the pull request's code, so the token is not left in
@@ -123,7 +136,8 @@ jobs:
       - *install
       - run: pnpm run typegen
       # The docs site is the Docs workflow's (docs.yml).
-      - run: pnpm run typecheck --filter='!docs'
+      # On main, everything: the cache it saves is what pull requests restore.
+      - run: pnpm run typecheck --filter='!docs' ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   test:
     name: Test
@@ -132,10 +146,11 @@ jobs:
       - *checkout
       - *setup
       - *install
-      - run: pnpm test
+      - run: pnpm test ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   edge-functions:
     name: Edge Functions
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -167,7 +182,7 @@ jobs:
     name: Label
     needs: [lint, typecheck, test, edge-functions]
     if: >-
-      !cancelled() &&
+      !cancelled() && github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5

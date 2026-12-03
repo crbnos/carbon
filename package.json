@@ -24,7 +24,7 @@
     "supabase": "catalog:",
     "tinyglobby": "catalog:",
     "@oxc-node/cli": "catalog:",
-    "turbo": "2.11.7",
+    "turbo": "2.11.13",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"
@@ -77,7 +77,8 @@
     "lingui:clean": "node ./scripts/strip-po-headers.mjs",
     "lingui:compile": "lingui compile --namespace es",
     "lingui:extract": "lingui extract --clean",
-    "lint": "turbo run lint",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "postinstall": "MCP=//#generate:mcp; [ -n \"$VERCEL\" ] && [ \"${INIT_CWD##*/}\" = mes ] && MCP=; [ -n \"$CI\" ] && [ -z \"$VERCEL\" ] && MCP=; turbo run @carbon/documents#build $MCP --output-logs=new-only",
     "prepare": "case \"$(git config core.hooksPath)\" in *.husky) git config --unset core.hooksPath; git config --worktree --unset core.hooksPath;; esac; simple-git-hooks",
     "test": "turbo run test",
@@ -87,7 +88,7 @@
   },
   "packageManager": "pnpm@12.24.0",
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=26.14.0"
   },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "4.60.1"

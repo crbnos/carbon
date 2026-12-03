@@ -1,5 +1,8 @@
 {
   "$schema": "https://turborepo.org/schema.json",
+  "futureFlags": {
+    "affectedUsingTaskInputs": true
+  },
   "agentGuidance": false,
   "tasks": {
     "build": {
@@ -57,17 +60,6 @@
         "!**/AGENTS.md",
         "!**/README.md",
         "!**/docs/*.md"
-      ],
-      "outputs": []
-    },
-    "lint": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/AGENTS.md",
-        "!**/README.md",
-        "!**/docs/*.md",
-        "$TURBO_ROOT$/oxlint.config.ts",
-        "$TURBO_ROOT$/ci/checks/oxlint-plugins/carbon.mjs"
       ],
       "outputs": []
     },

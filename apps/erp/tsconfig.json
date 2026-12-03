@@ -1,15 +1,6 @@
 {
   "extends": "@carbon/config/tsconfig/app.json",
-  "include": [
-    "env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    // They import the app, so a typecheck of their own would be a second of it.
-    "../../tests/*.ts",
-    "../../tests/integration/**/*.ts",
-    "../../tests/helpers/**/*.ts",
-    "../../tests/e2e/**/*.ts"
-  ],
+  "include": ["env.d.ts", "**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules"],
   "compilerOptions": {
     "incremental": true,
