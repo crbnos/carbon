@@ -16,7 +16,7 @@ cd packages/react && pnpm exec vitest list
 ## Rules no test proves yet
 
 - On a phone every modal and drawer renders as a bottom sheet (`DialogSheetContent`).
-- A link prefetches when ForesightJS predicts a click on it (the mouse heading for it, Tab nearing it, a first touch) and at the latest on pointer down, never on hover (`PrefetchLink`). A predicted link prefetches again after 5 seconds, the time the browser keeps the response.
+- A link prefetches on pointer down, not on hover or a predicted click (`PrefetchLink`).
 - A dismissed announcement stays dismissed per user and announcement id (`AnnouncementBar`).
 - An error screen for a lost connection reloads the data when the browser is back online or the tab is shown again (`useNetworkRetry`).
 - A keyboard click or reduced motion gets no icon pulse (`pulseNavIcon`).
