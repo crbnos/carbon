@@ -6,7 +6,7 @@ Item master data: parts, materials, tools, consumables and services; make method
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/items
+cd tests && pnpm exec vitest list integration/items
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/items
 ```

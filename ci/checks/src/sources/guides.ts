@@ -154,6 +154,69 @@ export function loadGuideNames(root: string): GuideNames {
   return { mentions, found };
 }
 
+/** A shell command in a guide that changes folder: `cd <folder> && …`. */
+export type GuideCommand = {
+  file: string;
+  line: number;
+  folder: string;
+  /** False when no tracked file is under `folder`. */
+  folderExists: boolean;
+  /**
+   * For `pnpm exec vitest list|run <filter>…`: the filters that match no
+   * tracked file under `folder`. Vitest matches a filter anywhere in a file's
+   * path, so `kanbanValidator` and `integration/purchasing` are both filters.
+   */
+  unmatched: string[];
+};
+
+/**
+ * Every `cd <folder> && …` line in a guide, rule, feature doc or skill, with
+ * what in it no longer exists. A command spread over lines with a trailing
+ * backslash is read as one. A filter with a placeholder (`{module}`,
+ * `<name>`) is skipped.
+ */
+export function loadGuideCommands(root: string): GuideCommand[] {
+  const tracked = trackedFiles(root);
+  const isGuide = (path: string) =>
+    /(?:^|\/)AGENTS\.md$/.test(path) ||
+    isRule(path) ||
+    isFeatureDoc(path) ||
+    /^\.claude\/skills\/.+\.md$/.test(path);
+  const out: GuideCommand[] = [];
+  for (const file of tracked.filter(isGuide)) {
+    const lines = readFileSync(join(root, file), "utf8").split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const command = /^\s*cd (\S+) && (.*)$/.exec(lines[i] ?? "");
+      if (!command) continue;
+      const line = i + 1;
+      const folder = (command[1] ?? "").replace(/\/$/, "");
+      let rest = command[2] ?? "";
+      while (rest.trimEnd().endsWith("\\") && i + 1 < lines.length) {
+        i++;
+        rest = `${rest.trimEnd().slice(0, -1)} ${lines[i] ?? ""}`;
+      }
+      if (/[{<$]/.test(folder)) continue;
+      const inFolder = tracked.filter((path) => path.startsWith(`${folder}/`));
+      const vitest = /^pnpm exec vitest (?:list|run)\b(.*)$/.exec(rest);
+      const filters = (vitest?.[1] ?? "")
+        .replace(/\s#.*$/, "")
+        .replace(/-t\s+("[^"]*"|'[^']*'|\S+)/g, "")
+        .split(/\s+/)
+        .filter((word) => word && !word.startsWith("-") && !/[{<]/.test(word));
+      out.push({
+        file,
+        line,
+        folder,
+        folderExists: inFolder.length > 0,
+        unmatched: filters.filter(
+          (filter) => !inFolder.some((path) => path.includes(filter))
+        )
+      });
+    }
+  }
+  return out;
+}
+
 /** What an agent loads when it opens one source file. */
 export type FileLoad = {
   /** The source file, repo-relative. */

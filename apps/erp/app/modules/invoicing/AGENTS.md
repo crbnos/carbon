@@ -6,7 +6,7 @@ Sales invoices, purchase invoices, credit and debit memos, payments, card charge
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/invoicing
+cd tests && pnpm exec vitest list integration/invoicing
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/invoicing
 ```

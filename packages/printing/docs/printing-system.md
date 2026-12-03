@@ -6,11 +6,11 @@ Labels and documents printed from a queue of `printJob` rows: generated and deli
 
 ```bash
 # When a unit's label and a picking list's travelers print, and the claim
-cd e2e && pnpm exec vitest list database/production/traveler-print-claim
+cd tests && pnpm exec vitest list integration/production/traveler-print-claim
 cd packages/database && pnpm exec vitest list src/travelers
 # Printer routes: API key, media size, delete
 cd apps/erp && pnpm exec vitest list app/modules/settings/settings.printer-route
-cd e2e && pnpm exec vitest list database/settings/settings-operations
+cd tests && pnpm exec vitest list integration/settings/settings-operations
 # ZPL renderers; label sizes and dpi
 cd packages/documents && pnpm exec vitest list src/zpl
 cd packages/utils && pnpm exec vitest list src/labels

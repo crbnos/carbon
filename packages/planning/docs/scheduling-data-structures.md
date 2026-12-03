@@ -12,7 +12,7 @@ cd packages/jobs && pnpm exec vitest list shift-work-centers
 # The boards, the Forecast and the capacity views
 cd apps/erp && pnpm exec vitest list ui/Schedule capacity-buckets production/forecast schedule-moves
 # Database: the location write, the board moves
-cd e2e && pnpm exec vitest list database/planning/persist-location database/production/job-operations
+cd tests && pnpm exec vitest list integration/planning/persist-location integration/production/job-operations
 ```
 
 - `packages/planning/src/scheduling/determinism.test.ts` pins that need-by targets never move a placement.

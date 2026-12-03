@@ -6,7 +6,7 @@ Scan cards that replenish an item at a location: a Buy card adds a purchase orde
 
 ```bash
 # Scans, keys, replenishment and the level
-cd e2e && pnpm exec vitest list database/inventory/kanban
+cd tests && pnpm exec vitest list integration/inventory/kanban
 # The level math and the transfer lines
 cd packages/database && pnpm exec vitest list src/stock-transfer
 # The validator
