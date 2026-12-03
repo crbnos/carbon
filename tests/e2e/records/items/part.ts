@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  bindRecord,
   defineRecord,
   faker,
   form,
@@ -19,6 +20,7 @@ import type {
 } from "~/modules/items/items.models";
 import type { itemInspectionDocumentAssignmentValidator } from "~/modules/quality/quality.models";
 import type { Context } from "../../context.ts";
+import { stockTransfer } from "../inventory/stock-transfer.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
@@ -118,6 +120,30 @@ export const part = defineRecord({
         await ui.form("part.planning").press("Clear Delivery Date Check");
         await ui.form("part.planning").submit();
       },
+      /** Moves `quantity` of the only lot in the storage unit `from` to the
+       *  one `to`; returns the stock transfer that records the move. */
+      async moveStock({
+        from,
+        to,
+        quantity
+      }: {
+        from: string;
+        to: string;
+        quantity: number;
+      }) {
+        await app.goto(`/x/part/${part.id}/inventory`);
+        await ui.in("group", from).press("Actions");
+        await ui.press("Move to Another Storage Unit");
+        await ui.in("dialog").choose("To", to);
+        await ui.in("dialog").type("Quantity", quantity);
+        await ui.in("dialog").press("Move", { saves: true });
+        // The toast names the transfer that recorded the move.
+        const recorded = await ui.named(/^ST\d+$/).getAttribute("href");
+        await app.goto(recorded ?? "");
+        const id = await ui.recordId("stock-transfer");
+        return bindRecord(stockTransfer, { id }, context);
+      },
+
       async setLeadTime(days: number) {
         await app.goto(`/x/part/${part.id}/purchasing`);
         await ui.save(purchasing, { leadTime: days });
