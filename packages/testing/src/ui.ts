@@ -265,6 +265,13 @@ async function openInApp(to: string): Promise<"loaded" | "reload"> {
 /** Opens the app's pages: `app.goto("/x/part/new")`. */
 export interface App {
   goto(path: string): Promise<void>;
+  /**
+   * Follows a link from the open page to `path` through the app's own
+   * router, even to the same page of another record, which `goto` loads in
+   * full. A page that changes only its record stays mounted: what it took
+   * from the last record must still give way to the new one's.
+   */
+  follow(path: string): Promise<void>;
 }
 
 /**
@@ -293,6 +300,17 @@ export function createApp(page: Page, baseURL: string): App {
     async goto(path) {
       await open(path);
       await createUi(page).idle();
+    },
+    async follow(path) {
+      const ui = createUi(page);
+      await ui.idle();
+      await page.evaluate(async (to) => {
+        await Reflect.get(window, "__reactRouterDataRouter").navigate(to);
+      }, path);
+      await poll(() => new URL(page.url()).pathname, {
+        message: `the app did not follow the link to ${path}`
+      }).toBe(new URL(path, page.url()).pathname);
+      await ui.idle();
     }
   };
 }
