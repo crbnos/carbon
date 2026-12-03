@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: 'Use to "conduct" or "loop on" one small bug, tweak or feature with acceptance criteria: an unattended doer→gate→judge loop that ends in a gated PR. For multi-phase work use /feature.'
+description: 'Use to "conduct" or "loop on" one small bug, tweak or feature with acceptance criteria: an unattended doer→gate→judge loop that ends in a gated PR. For multi-phase work use /spec-writing, then /plan and /execute.'
 ---
 
 # conductor — autonomous doer→gate→judge loop

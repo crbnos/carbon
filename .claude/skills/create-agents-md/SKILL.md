@@ -27,7 +27,7 @@ grep -n "^export" apps/erp/app/modules/{name}/{name}.service.ts
 grep -n "export const.*=.*z\." apps/erp/app/modules/{name}/{name}.models.ts
 grep -rn "\.from(" apps/erp/app/modules/{name}/{name}.service.ts | sed 's/.*\.from("\([^"]*\)").*/\1/' | sort -u
 grep -rn "\.rpc(" apps/erp/app/modules/{name}/ | sed 's/.*\.rpc("\([^"]*\)".*/\1/' | sort -u
-grep -rn "requirePermissions" apps/erp/app/routes/x+/{name}* | head -10
+grep -rn "authorize(" apps/erp/app/routes/x+/{name}* | head -10
 
 # Package:
 ls packages/{name}/src/

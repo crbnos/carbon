@@ -1,6 +1,6 @@
 ---
 name: fix
-description: 'Use to "fix this bug", a failing test or unexpected behavior: root cause, minimal fix, red→green proof and scoped checks. For new features use /feature.'
+description: 'Use to "fix this bug", a failing test or unexpected behavior: root cause, minimal fix, red→green proof and scoped checks. For new features use /spec-writing, then /plan.'
 ---
 
 <!-- Workflow pattern inspired by Open Mercato (MIT License)
