@@ -21363,11 +21363,11 @@ msgstr "No-charge replacement"
 msgid "No-charge Replacement"
 msgstr "No-charge Replacement"
 
-msgid "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
-msgstr "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 
-msgid "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
-msgstr "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"

@@ -724,7 +724,7 @@ export function forceDeleteApprovalRefusal({
 
 /** Asking is refused when nobody could approve the request. */
 export const FORCE_DELETE_NO_APPROVER_MESSAGE =
-  "Nobody in this account can approve a force delete: it needs an active Admin";
+  "Nobody in this account can approve a force delete. Carbon staff do not approve them: one of the company's own Admins must ask";
 
 /**
  * Why `userId` cannot reject or cancel this request, or null. Any Admin may

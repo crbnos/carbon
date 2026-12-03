@@ -39,7 +39,7 @@ export async function action(args: ActionFunctionArgs) {
     return respond(args.request, result).redirect(
       path.to.purchaseOrderDetails(orderId),
       {
-        message: "Force delete requested. Another Admin must approve it."
+        message: "Force delete requested. It waits for an Admin's approval."
       }
     );
   }

@@ -65,7 +65,7 @@ export async function action(args: ActionFunctionArgs) {
       confirmation: input.data.confirmation
     });
     return respond(args.request, result).redirect(page.details(documentId), {
-      message: "Force delete requested. Another Admin must approve it."
+      message: "Force delete requested. It waits for an Admin's approval."
     });
   }
 

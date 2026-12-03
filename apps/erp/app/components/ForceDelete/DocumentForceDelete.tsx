@@ -77,7 +77,8 @@ export function useForceDeleteApprovalNote(approverIds: string[]) {
   const note = nobody ? (
     <Trans>
       Nobody in this account can approve a force delete, so it cannot be
-      requested: it needs an active Admin.
+      requested. Carbon staff do not approve them: one of the company's own
+      Admins must ask.
     </Trans>
   ) : selfApproves ? (
     <Trans>
@@ -119,8 +120,8 @@ export function ForceDeleteWaitingOn({
         <p className="text-sm">
           {nobody ? (
             <Trans>
-              Nobody in this account can approve it now. Cancel it, or make
-              someone an Admin.
+              Nobody in this account can approve it now. Cancel it, or make one
+              of the company's own people an Admin.
             </Trans>
           ) : selfApproves && requestedBy === user.id ? (
             <Trans>
