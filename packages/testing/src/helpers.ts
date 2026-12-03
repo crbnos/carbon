@@ -31,6 +31,9 @@ function setting(name: string): string {
   return value;
 }
 
+/** A built file of the app, as the server sent it. */
+type Asset = { headers: Record<string, string>; body: Buffer };
+
 /** A signed-in session: cookies and local storage, or the file that holds them. */
 export type Session = Parameters<BrowserContext["setStorageState"]>[0];
 
@@ -40,10 +43,7 @@ export type Session = Parameters<BrowserContext["setStorageState"]>[0];
  */
 export const test = base.extend<
   { fakerSeed: number; ui: Ui },
-  {
-    workerSession: Session;
-    workerContext: { context: BrowserContext; saved: Session };
-  }
+  { workerSession: Session; assets: Map<string, Asset> }
 >({
   // The signed-in session a worker's tests start from: the project's
   // `storageState`, or one a suite makes per worker by overriding this.
@@ -56,42 +56,36 @@ export const test = base.extend<
     },
     { scope: "worker" }
   ],
-  // One browser context per worker, and a new tab per test: the browser keeps
-  // the app's code in its cache, which halved a run (7.1 to 3.3 min for 47
-  // tests). A fresh context per test, or Playwright's reuseContext (which
-  // clears the cache), downloaded and parsed it again for every test.
-  // Each test starts from the saved session (cookies, local storage,
-  // IndexedDB), whatever a test before it signed in or stored: accepting an
-  // invite signs its page in as the invited person, and the dashboard opens
-  // the last page a test visited. Only the cache carries over. A second
-  // person: `carbon.someoneElse()`.
-  workerContext: [
-    async ({ browser, workerSession: storageState }, use, workerInfo) => {
-      const {
-        baseURL,
-        locale,
-        reducedMotion,
-        actionTimeout,
-        navigationTimeout
-      } = workerInfo.project.use;
-      const context = await browser.newContext({
-        baseURL,
-        storageState,
-        locale,
-        reducedMotion
-      });
-      context.setDefaultTimeout(actionTimeout ?? 0);
-      context.setDefaultNavigationTimeout(navigationTimeout ?? 0);
-      await use({
-        context,
-        saved: storageState
-      });
-      await context.close();
+  storageState: async ({ workerSession }, use) => {
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
+    await use(workerSession);
+  },
+  // Each test has a context of its own, with its own trace and nothing left
+  // by the test before. A new context starts with an empty cache, so the
+  // app's built files (/assets/, named by their content: they never change
+  // under a name) are kept per worker and given to each new context.
+  assets: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
+    async ({}, use) => {
+      await use(new Map());
     },
     { scope: "worker" }
   ],
-  context: async ({ workerContext: { context, saved } }, use) => {
-    await context.setStorageState(saved);
+  context: async ({ context, assets }, use) => {
+    await context.route(/\/assets\//, async (route) => {
+      const url = route.request().url();
+      let asset = assets.get(url);
+      if (!asset) {
+        const response = await route.fetch();
+        if (!response.ok()) return route.fulfill({ response });
+        asset = {
+          headers: response.headers(),
+          body: await response.body()
+        };
+        assets.set(url, asset);
+      }
+      await route.fulfill({ status: 200, ...asset });
+    });
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use(context);
   },
