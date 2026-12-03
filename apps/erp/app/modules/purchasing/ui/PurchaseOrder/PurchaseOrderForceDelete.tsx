@@ -22,18 +22,25 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LuShieldAlert, LuTriangleAlert } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
+import {
+  ForceDeleteApprovalNote,
+  ForceDeleteApproverSelect,
+  ForceDeleteWaitingOn
+} from "~/components/ForceDelete/DocumentForceDelete";
 import { Input, Submit, TextArea } from "~/components/Form";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useRouteData, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
-  purchaseOrderForceDeleteApprovalRefusal,
-  purchaseOrderForceDeleteRequestValidator
-} from "../../purchasing.models";
+  type ForceDeleteApproval,
+  NO_FORCE_DELETE_APPROVAL
+} from "~/modules/shared/shared.models";
+import { path } from "~/utils/path";
+import { purchaseOrderForceDeleteRequestValidator } from "../../purchasing.models";
 import type { PurchaseOrderForceDeleteRequest } from "../../purchasing.service";
 
 type ForceDeleteRouteData = {
   isAdmin: boolean;
+  forceDeleteApproval: ForceDeleteApproval;
   forceDeleteRequest: PurchaseOrderForceDeleteRequest | null;
   /** The receipts approving reverses (not Voided), by number. */
   forceDeleteReceipts: string[];
@@ -62,6 +69,7 @@ export function PurchaseOrderForceDeleteModal({
     path.to.purchaseOrder(orderId)
   );
   const receipts = (routeData?.forceDeleteReceipts ?? []).join(", ");
+  const approval = routeData?.forceDeleteApproval ?? NO_FORCE_DELETE_APPROVAL;
 
   return (
     <Modal
@@ -107,19 +115,14 @@ export function PurchaseOrderForceDeleteModal({
                       </Trans>
                     </li>
                     <li>
-                      <Trans>
-                        Nothing is deleted yet. The request goes to the other
-                        Admins' approvals, and the order is deleted when one of
-                        them approves it.
-                      </Trans>
+                      <ForceDeleteApprovalNote approval={approval} />
                     </li>
                     {receipts && (
                       <li>
                         <Trans>
-                          Approving also reverses its receipts {receipts}: the
-                          stock they brought in is removed and their postings
-                          are reversed. It is refused if that stock was used
-                          since.
+                          It also reverses its receipts {receipts}: the stock
+                          they brought in is removed and their postings are
+                          reversed. It is refused if that stock was used since.
                         </Trans>
                       </li>
                     )}
@@ -127,8 +130,8 @@ export function PurchaseOrderForceDeleteModal({
                       <Trans>
                         It never touches the supplier's side of the books. Void
                         the order's shipments and prepayments first, and remove
-                        its lines from purchase invoices. The request is refused
-                        until you do.
+                        its lines from purchase invoices. It is refused until
+                        you do.
                       </Trans>
                     </li>
                     <li>
@@ -149,6 +152,7 @@ export function PurchaseOrderForceDeleteModal({
                 label={t`Type ${purchaseOrderReadableId} to confirm`}
                 autoComplete="off"
               />
+              <ForceDeleteApproverSelect approval={approval} />
             </VStack>
           </ModalBody>
           <ModalFooter>
@@ -158,9 +162,15 @@ export function PurchaseOrderForceDeleteModal({
               </Button>
               <Submit
                 variant="destructive"
-                isDisabled={fetcher.state !== "idle"}
+                isDisabled={
+                  fetcher.state !== "idle" || approval.mode === "nobody"
+                }
               >
-                <Trans>Request Force Delete</Trans>
+                {approval.mode === "self" ? (
+                  <Trans>Force Delete</Trans>
+                ) : (
+                  <Trans>Request Force Delete</Trans>
+                )}
               </Submit>
             </HStack>
           </ModalFooter>
@@ -189,14 +199,8 @@ export function PurchaseOrderForceDeleteBanner() {
   const receipts = (routeData?.forceDeleteReceipts ?? []).join(", ");
 
   const isAdmin = routeData?.isAdmin ?? false;
+  const approval = routeData.forceDeleteApproval;
   const isRequester = request.requestedBy === user.id;
-  const canApprove =
-    purchaseOrderForceDeleteApprovalRefusal({
-      status: "Pending",
-      requestedBy: request.requestedBy,
-      userId: user.id,
-      isAdmin
-    }) === null;
   // Another Admin's approval is running: nothing to decide until it ends.
   // A claim older than ten minutes is an approval that stopped: approving
   // again is allowed (the service decides).
@@ -213,9 +217,7 @@ export function PurchaseOrderForceDeleteBanner() {
   return (
     <Alert variant="destructive">
       <LuShieldAlert />
-      <AlertTitle>
-        <Trans>Force delete waiting for another Admin's approval</Trans>
-      </AlertTitle>
+      <ForceDeleteWaitingOn approval={approval} isRequester={isRequester} />
       <AlertDescription>
         <VStack spacing={2} className="w-full">
           <HStack spacing={2} className="text-sm">
@@ -232,7 +234,7 @@ export function PurchaseOrderForceDeleteBanner() {
           )}
           {isAdmin && (
             <HStack spacing={2}>
-              {canApprove && (
+              {approval.canApprove && (
                 <Button
                   variant="destructive"
                   isDisabled={busy}
@@ -241,7 +243,7 @@ export function PurchaseOrderForceDeleteBanner() {
                   <Trans>Approve and Delete</Trans>
                 </Button>
               )}
-              {!isRequester && (
+              {!isRequester && approval.canApprove && (
                 <Button
                   variant="secondary"
                   isDisabled={busy}

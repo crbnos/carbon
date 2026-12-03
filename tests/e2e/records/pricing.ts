@@ -19,7 +19,7 @@ export async function priceOne(ui: Ui, { unitPrice, leadTime }: Price) {
   };
   for (const [cell, value] of Object.entries(cells)) {
     // A cell is text until it is tapped.
-    await ui.named(cell).tap();
+    await ui.named(cell).click();
     await ui.type(cell, value);
   }
 }

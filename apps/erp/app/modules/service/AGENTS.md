@@ -6,7 +6,7 @@ Service jobs (work on a customer's unit, at the depot or on site), customer asse
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/service
+cd tests && pnpm exec vitest list integration/service
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/service
 ```

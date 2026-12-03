@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr ""
+
 msgid "{names} differs"
 msgstr "{names} 다릅니다"
 
@@ -4406,6 +4409,12 @@ msgstr "모든 품목 그룹"
 msgid "Any item type"
 msgstr "모든 품목 유형"
 
+msgid "Any of these Admins"
+msgstr ""
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "모든 약속일이 경고 없이 저장됩니다."
 
@@ -4640,8 +4649,8 @@ msgstr "승인자"
 msgid "Approved On"
 msgstr "승인 날짜"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "승인하면 입고 {receipts}도 역분개됩니다. 입고로 들어온 재고는 제거되고 해당 전기는 역분개됩니다. 그 이후 해당 재고가 사용되었다면 처리되지 않습니다."
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "승인하면 {readableId}이(가) 즉시 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
@@ -7406,6 +7415,9 @@ msgstr "공급업체 선택"
 
 msgid "Choose suppliers"
 msgstr "공급업체 선택"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "전표를 보려면 기초 잔액을 상계할 계정을 선택하세요."
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "현재 기간 또는 그 이전 3개 기간 중 하나의 첫 날을 선택하세요."
@@ -14517,8 +14529,11 @@ msgstr "{purchaseOrderReadableId} 강제 삭제"
 msgid "Force delete {readableId}"
 msgstr "{readableId} 강제 삭제"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "다른 관리자의 승인을 기다리는 중 강제 삭제"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "예측"
@@ -16536,6 +16551,9 @@ msgstr "송장 번호"
 msgid "Invoice posted and sent via Stripe"
 msgstr "송장 전기됨 및 Stripe를 통해 전송됨"
 
+msgid "Invoice posted to the GL"
+msgstr "송장이 총계정원장에 전기됨"
+
 msgid "Invoice Rate"
 msgstr "송장 환율"
 
@@ -16800,6 +16818,9 @@ msgstr "주별 등록 및 마감 이슈"
 msgid "Issues: Hold Units"
 msgstr "이슈: 유닛 보류"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "시작할 수 없습니다. 다시 시도하세요."
 
@@ -16809,8 +16830,8 @@ msgstr "라인의 가격 책정 방식을 결정합니다."
 msgid "It decides what the next step asks for."
 msgstr "다음 단계가 요청하는 것을 결정합니다."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "현재 상태는 {status}입니다. 승인하면 먼저 무효 처리되어 전기가 역분개됩니다. 무효 처리가 거부되면 대신 전표로 전기가 역분개됩니다."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "승인되었지만 적용할 수 없습니다. 다시 열어 이 행을 확인한 후 다시 제출하세요."
@@ -16821,8 +16842,8 @@ msgstr "곧 제공될 예정입니다. 회사에 설정하려면 Carbon에 문�
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "「{table}」 레코드에서 아직 사용 중입니다. 먼저 제거하세요."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "공급업체 측 장부에는 영향을 주지 않습니다. 먼저 해당 발주서의 입고와 선급금을 무효 처리하고, 매입 송장에서 해당 라인을 제거하세요. 그 전까지는 요청이 거부됩니다."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "상태와 관계없이 {readableId}을(를) 영구 삭제합니다. 되돌릴 수 없습니다."
@@ -21351,6 +21372,12 @@ msgstr "무상 교체"
 msgid "No-charge Replacement"
 msgstr "무상 교체"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "{0}에 대해 숙련된 사람이 없습니다"
@@ -21608,11 +21635,8 @@ msgstr "아직 없음"
 msgid "Nothing in the archive"
 msgstr "보관함이 비어 있습니다"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "아직 아무것도 삭제되지 않습니다. 요청은 다른 관리자들의 승인 목록으로 전달되며, 그중 한 명이 승인하면 삭제됩니다."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "아직 삭제되지 않았습니다. 요청은 다른 관리자의 승인 대기로 넘어가며, 관리자 중 한 명이 승인하면 주문이 삭제됩니다."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "기한이 없습니다. 송장은 기간이 도래하면 자동으로 생성됩니다."
@@ -21797,6 +21821,9 @@ msgstr "상쇄된 간접비"
 
 msgid "Offset Account"
 msgstr "상계 계정"
+
+msgid "Offset for value in the opening balance"
+msgstr "기초 잔액 금액에 대한 상계"
 
 msgid "ok"
 msgstr "확인"
@@ -23036,6 +23063,9 @@ msgstr "문서의 품번"
 msgid "Part numbers on documents updated"
 msgstr "문서의 품번이 업데이트됨"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "이 송장의 일부는 이미 기초 재고에 포함되어 있습니다. 그 일부는 재고 대신 이 계정에 전기됩니다."
+
 msgid "Part Supersession"
 msgstr "부품 대체"
 
@@ -23924,6 +23954,9 @@ msgstr "입고 전기"
 
 msgid "Post Shipment"
 msgstr "출하 전기"
+
+msgid "Post to GL"
+msgstr "총계정원장에 전기"
 
 msgid "Postal code"
 msgstr "우편 번호"
@@ -31594,6 +31627,9 @@ msgstr "저장된 방법(자재, 공정 및 작업 표준서)을 작업 지시 �
 msgid "The address must be listed in your GMail account's settings"
 msgstr "주소는 GMail 계정 설정에 나열되어야 합니다"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "목록형 속성에 허용되는 값으로, 사용자는 직접 입력하는 대신 이 중에서 선택합니다."
 
@@ -32583,6 +32619,9 @@ msgstr "이 이슈에 적용되는 사전 정의된 작업 및 승인 요구사�
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "미리보기를 생성할 수 없습니다. 마지막으로 성공한 미리보기를 표시합니다."
 
+msgid "The preview could not be loaded."
+msgstr "미리보기를 불러올 수 없습니다."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "시간 및 자재 라인의 시간 가격: 직원을 위한 라인의 요율, 그렇지 않으면 노무 범주를 위한, 그렇지 않으면 노무 범주의 기본 청구 요율, 그 날 유효합니다."
 
@@ -33362,6 +33401,9 @@ msgstr "이 송장에는 사용 가능한 마감일이 없습니다 — Stripe�
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "이 송장은 {currencyCode}에 대해 환율 1을 사용하고 있지만, 오늘 환율은 {currentRate}입니다"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "이 송장은 회계 전환 이전에 전기되었으며 금액이 총계정원장에 반영되지 않아 결제를 적용할 수 없습니다. 전기하면 각 행이 오늘 기준으로 기록될 내용이 반영됩니다. 입고된 물품은 GR/IR을 정리하고, 아직 재고에 있는 물품은 재고 원가에 더해지며, 사용된 물품은 구매 가격 차이로 처리되고, 매입채무는 송장 금액만큼 대변에 기입됩니다. 송장 자체는 변경되지 않습니다."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "이 송장은 이미 이 Carbon 고객과 연결된 Stripe 고객에게 청구됩니다. 세부 사항을 변경하려면 Stripe 대시보드에서 편집하세요."
@@ -34428,6 +34470,9 @@ msgstr "다른 이름을 시도하세요."
 
 msgid "Try again"
 msgstr "다시 시도"
+
+msgid "Try this first"
+msgstr ""
 
 msgid "Tuesday"
 msgstr "화요일"
@@ -35770,6 +35815,9 @@ msgstr "{0} 무효 처리"
 msgid "Void Charge"
 msgstr "청구 무효 처리"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "송장 무효 처리"
 
@@ -35796,6 +35844,9 @@ msgstr "무효 처리됨 <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "무효 처리됨 <0/> - <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "이 매입 송장을 무효 처리하면:"
@@ -36843,6 +36894,12 @@ msgstr "나"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "초안 버전 {draftVersion}을(를) 편집하고 있습니다. 변경 사항은 이 버전이 활성 버전이 된 후 새 작업 지시에 반영됩니다."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "둘 이상의 회사에 속해 있습니다. 작업할 회사를 선택하세요."

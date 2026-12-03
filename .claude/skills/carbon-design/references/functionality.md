@@ -75,7 +75,7 @@ The details pane (no line selected) is a stack of **working** cards: state → S
 
 ## 5. Locks
 
-- The client asks the model helper: `isSalesOrderLocked`, `isQuoteLocked`, `isPurchaseOrderLocked`, `isSalesReturnOrderLocked` (`modules/sales/sales.models.ts:1094`, `modules/purchasing/purchasing.models.ts`), plus `permissions.can("update", module)`. Locked forms get `isDisabled`; explorers disable Add/Delete.
+- The client asks the model helper: `isSalesOrderLocked`, `isQuoteLocked`, `isPurchaseOrderLocked`, `isSalesReturnOrderLocked` (`modules/sales/sales.models.ts:1094`, `modules/purchasing/purchasing.models.ts`), plus `permissions.has({ "<page>": "Edit" })`. Locked forms get `isDisabled`; explorers disable Add/Delete.
 - The server enforces it: `requireUnlocked` (redirect + flash) and `requireUnlockedBulk` (error object for bulk updates) in `utils/lockedGuard.server.ts:23-67`.
 - Items: revision release lock and change-notice draft lock (`BillOfMaterial.tsx:194-198`, `ReleaseLockAlert.tsx`, `items.server.ts:202-230`); a lock icon tooltip explains why.
 - A locked control stays visible and says why (tooltip or the status pill itself).

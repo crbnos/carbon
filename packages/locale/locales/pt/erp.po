@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr ""
+
 msgid "{names} differs"
 msgstr "{names} difere"
 
@@ -4406,6 +4409,12 @@ msgstr "Qualquer grupo de itens"
 msgid "Any item type"
 msgstr "Qualquer tipo de item"
 
+msgid "Any of these Admins"
+msgstr ""
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Qualquer data prometida é salva sem aviso."
 
@@ -4640,8 +4649,8 @@ msgstr "Aprovado Por"
 msgid "Approved On"
 msgstr "Aprovado em"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Aprovar também estorna seus recebimentos {receipts}: o estoque que eles trouxeram é removido e suas contabilizações são estornadas. A ação é recusada se esse estoque tiver sido utilizado depois."
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Aprovar exclui {readableId} agora. Isso não pode ser desfeito."
@@ -7406,6 +7415,9 @@ msgstr "Escolher fornecedor"
 
 msgid "Choose suppliers"
 msgstr "Escolher fornecedores"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Escolha a conta de contrapartida do saldo de abertura para ver o lançamento."
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Escolha o primeiro dia do período atual ou de um dos 3 períodos anteriores."
@@ -14517,8 +14529,11 @@ msgstr "Forçar exclusão de {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Forçar exclusão de {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Exclusão forçada aguardando a aprovação de outro Admin"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "Previsão"
@@ -16536,6 +16551,9 @@ msgstr "Número da Fatura"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Fatura contabilizada e enviada via Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Fatura contabilizada no razão"
+
 msgid "Invoice Rate"
 msgstr "Taxa de câmbio da fatura"
 
@@ -16800,6 +16818,9 @@ msgstr "Ocorrências abertas e fechadas por semana"
 msgid "Issues: Hold Units"
 msgstr "Problemas: suspender unidades"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Não foi possível iniciar. Tente novamente."
 
@@ -16809,8 +16830,8 @@ msgstr "Define como a linha é precificada."
 msgid "It decides what the next step asks for."
 msgstr "Define o que a próxima etapa pede."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Está {status}: aprovar anula primeiro, o que estorna suas contabilizações. Se a anulação for recusada, suas contabilizações são estornadas por meio de um lançamento de diário."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Está aprovado mas não pode aplicar. Reabra-o, verifique estas linhas, em seguida envie-o novamente."
@@ -16821,8 +16842,8 @@ msgstr "Ela estará disponível em breve. Entre em contato com a Carbon para con
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Ainda é usado por um registro «{table}»; remova esse primeiro."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Não altera o lado do fornecedor nos livros contábeis. Anule antes as remessas e os adiantamentos do pedido e remova suas linhas das faturas de compra. A solicitação é recusada até que isso seja feito."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Exclui permanentemente {readableId}, independentemente do seu status. Isso não pode ser desfeito."
@@ -21351,6 +21372,12 @@ msgstr "Substituição sem custo"
 msgid "No-charge Replacement"
 msgstr "Substituição Sem Custo"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Ninguém está qualificado para {0}"
@@ -21608,11 +21635,8 @@ msgstr "Nada aqui ainda"
 msgid "Nothing in the archive"
 msgstr "Nada no arquivo"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Nada é excluído ainda. A solicitação vai para as aprovações dos outros administradores e é excluída quando um deles a aprovar."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Nada foi excluído ainda. A solicitação vai para as aprovações dos outros administradores e o pedido de compra será excluído quando um deles aprovar."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nada vence. As faturas são criadas automaticamente quando um período vence."
@@ -21797,6 +21821,9 @@ msgstr "Custos Indiretos Absorvidos Compensados"
 
 msgid "Offset Account"
 msgstr "Conta de Compensação"
+
+msgid "Offset for value in the opening balance"
+msgstr "Contrapartida do valor no saldo de abertura"
 
 msgid "ok"
 msgstr "ok"
@@ -23036,6 +23063,9 @@ msgstr "Números de peça nos documentos"
 msgid "Part numbers on documents updated"
 msgstr "Números de peça nos documentos atualizados"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Parte desta fatura já está no estoque inicial. Essa parte é contabilizada nesta conta, em vez de no estoque."
+
 msgid "Part Supersession"
 msgstr "Substituição de Peça"
 
@@ -23924,6 +23954,9 @@ msgstr "Lançar Recebimento"
 
 msgid "Post Shipment"
 msgstr "Contabilizar remessa"
+
+msgid "Post to GL"
+msgstr "Contabilizar no razão"
 
 msgid "Postal code"
 msgstr "Código postal"
@@ -31594,6 +31627,9 @@ msgstr "A ação que copia um método salvo (seus materiais, operações e instr
 msgid "The address must be listed in your GMail account's settings"
 msgstr "O endereço deve estar listado nas configurações de sua conta Gmail"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Os valores permitidos para um atributo do tipo lista; os usuários escolhem entre eles em vez de digitar livremente."
 
@@ -32583,6 +32619,9 @@ msgstr "O pacote predefinido de tarefas e requisitos de aprovação aplicados a 
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "A pré-visualização não pôde ser gerada. Exibindo a última que foi gerada."
 
+msgid "The preview could not be loaded."
+msgstr "Não foi possível carregar a pré-visualização."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "O preço de uma hora em uma linha de Tempo & Materiais: a taxa da linha para o funcionário, senão para a categoria de mão de obra, senão a Taxa de Faturamento padrão da categoria de mão de obra, em vigor no dia."
 
@@ -33362,6 +33401,9 @@ msgstr "Esta fatura não possui uma data de vencimento utilizável — escolha u
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Esta fatura usa uma taxa de câmbio de 1 para {currencyCode}, mas a taxa de hoje é {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Esta fatura foi contabilizada antes da migração contábil, e seu valor nunca chegou ao razão, por isso pagamentos não podem ser aplicados a ela. A contabilização lança o que cada linha lançaria hoje: mercadorias recebidas compensam GR/IR, mercadorias ainda em estoque somam ao custo de estoque, mercadorias consumidas vão para a variação de preço de compra, e contas a pagar são creditadas pela fatura. A própria fatura não muda."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Esta fatura será cobrada do cliente Stripe já vinculado a este cliente Carbon. Para alterar seus detalhes, edite-o no painel Stripe."
@@ -34428,6 +34470,9 @@ msgstr "Tente um nome diferente."
 
 msgid "Try again"
 msgstr "Tente novamente"
+
+msgid "Try this first"
+msgstr ""
 
 msgid "Tuesday"
 msgstr "Terça-feira"
@@ -35770,6 +35815,9 @@ msgstr "Anular {0}"
 msgid "Void Charge"
 msgstr "Anular cobrança"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "Anular Fatura"
 
@@ -35796,6 +35844,9 @@ msgstr "Anulado <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Anulado <0/> por <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Anular esta fatura de compra irá:"
@@ -36843,6 +36894,12 @@ msgstr "Você"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Você está editando a versão rascunho {draftVersion}. As alterações chegam às novas ordens de produção quando ela for a versão ativa."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Você pertence a mais de uma empresa. Escolha onde trabalhar."

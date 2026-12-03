@@ -152,7 +152,7 @@ const WidgetsTable = memo(({ data, count }: Props) => {
     (row: Widget) => (
       <>
         <MenuItem
-          disabled={!permissions.can("update", "sales")}
+          disabled={!permissions.has({ "sales.customers": "Edit" })}
           onClick={() => navigate(path.to.widgetDetails(row.id!))}
         >
           <MenuIcon icon={<LuPencil />} />
@@ -160,7 +160,7 @@ const WidgetsTable = memo(({ data, count }: Props) => {
         </MenuItem>
         <MenuItem
           destructive
-          disabled={!permissions.can("delete", "sales")}
+          disabled={!permissions.has({ "sales.customers": "Full" })}
           onClick={() => onDelete(row)}
         >
           <MenuIcon icon={<LuTrash />} />
@@ -182,7 +182,7 @@ const WidgetsTable = memo(({ data, count }: Props) => {
       defaultColumnPinning={{ left: ["widgetId"] }}
       defaultColumnVisibility={{ createdAt: false }}
       primaryAction={
-        permissions.can("create", "sales") && (
+        permissions.has({ "sales.customers": "Create" }) && (
           <New label={t`Widget`} to={path.to.newWidget} />
         )
       }

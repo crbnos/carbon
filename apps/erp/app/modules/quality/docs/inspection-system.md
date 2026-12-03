@@ -6,7 +6,7 @@ Inspection lots (Receipt, Job Operation, Manual), the engine that records and de
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/quality database/mes/inspection-outcome.test.ts
+cd tests && pnpm exec vitest list integration/quality integration/mes/inspection-outcome.test.ts
 # The engine's pure rules: verdicts, rejection, sampling
 cd packages/database && pnpm exec vitest list src/quality.test.ts src/inspection-verdict.test.ts
 # Unit tests beside the code: sampling tables, plan autosave, MES outcome, grid entry

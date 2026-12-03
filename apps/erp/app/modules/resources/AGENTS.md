@@ -6,7 +6,7 @@ Locations, work centers, processes, abilities, partners, contractors, maintenanc
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/resources
+cd tests && pnpm exec vitest list integration/resources
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/resources
 ```

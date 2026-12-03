@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr ""
+
 msgid "{names} differs"
 msgstr "{names} unterscheidet sich"
 
@@ -4406,6 +4409,12 @@ msgstr "Beliebige Artikelgruppe"
 msgid "Any item type"
 msgstr "Beliebiger Artikeltyp"
 
+msgid "Any of these Admins"
+msgstr ""
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Jedes zugesagte Datum wird ohne Warnung gespeichert."
 
@@ -4640,8 +4649,8 @@ msgstr "Genehmigt von"
 msgid "Approved On"
 msgstr "Genehmigt am"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Beim Genehmigen werden außerdem die Wareneingänge {receipts} storniert: Der dadurch eingebuchte Bestand wird entfernt und deren Buchungen werden umgekehrt. Der Vorgang wird abgelehnt, wenn dieser Bestand inzwischen verwendet wurde."
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Beim Genehmigen wird {readableId} jetzt gelöscht. Dies kann nicht rückgängig gemacht werden."
@@ -7406,6 +7415,9 @@ msgstr "Lieferant wählen"
 
 msgid "Choose suppliers"
 msgstr "Lieferanten wählen"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Wählen Sie das Gegenkonto für den Eröffnungssaldo, um den Buchungssatz zu sehen."
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Wählen Sie den ersten Tag der aktuellen Periode oder einen der 3 Perioden davor."
@@ -14517,8 +14529,11 @@ msgstr "{purchaseOrderReadableId} zwangslöschen"
 msgid "Force delete {readableId}"
 msgstr "{readableId} zwangslöschen"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Zwangslöschen wartet auf die Genehmigung durch einen anderen Administrator"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "Prognose"
@@ -16536,6 +16551,9 @@ msgstr "Rechnungsnummer"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Rechnung gebucht und über Stripe versendet"
 
+msgid "Invoice posted to the GL"
+msgstr "Rechnung im Hauptbuch gebucht"
+
 msgid "Invoice Rate"
 msgstr "Wechselkurs der Rechnung"
 
@@ -16800,6 +16818,9 @@ msgstr "Geöffnete und abgeschlossene Vorgänge pro Woche"
 msgid "Issues: Hold Units"
 msgstr "Probleme: Einheiten anhalten"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Es konnte nicht gestartet werden. Versuchen Sie es erneut."
 
@@ -16809,8 +16830,8 @@ msgstr "Es entscheidet, wie die Position bepreist wird."
 msgid "It decides what the next step asks for."
 msgstr "Es entscheidet, was der nächste Schritt anfordert."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Die Bestellung ist {status}: Beim Genehmigen wird sie zuerst storniert, wodurch ihre Buchungen umgekehrt werden. Wird die Stornierung abgelehnt, werden ihre Buchungen stattdessen über einen Buchungssatz umgekehrt."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Es ist genehmigt, kann aber nicht angewendet werden. Öffnen Sie es erneut, überprüfen Sie diese Zeilen und reichen Sie es erneut ein."
@@ -16821,8 +16842,8 @@ msgstr "Sie ist bald verfügbar. Wenden Sie sich an Carbon, um sie für Ihr Unte
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Es wird noch von einem „{table}\"-Datensatz verwendet; entfernen Sie diesen zuerst."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Die Buchungen auf Lieferantenseite bleiben unberührt. Stornieren Sie zuerst die Lieferungen und Anzahlungen der Bestellung und entfernen Sie ihre Positionen aus den Eingangsrechnungen. Die Anfrage wird so lange abgelehnt, bis Sie das getan haben."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Dies löscht {readableId} dauerhaft, unabhängig vom Status. Dies kann nicht rückgängig gemacht werden."
@@ -21351,6 +21372,12 @@ msgstr "Kostenlos Austausch"
 msgid "No-charge Replacement"
 msgstr "Kostenlos Austausch"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Niemand ist für {0} qualifiziert"
@@ -21608,11 +21635,8 @@ msgstr "Noch nichts hier"
 msgid "Nothing in the archive"
 msgstr "Nichts im Archiv"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Noch wird nichts gelöscht. Die Anfrage geht an die Genehmigungen der anderen Admins und wird gelöscht, sobald einer von ihnen dies genehmigt."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Noch nichts gelöscht. Die Anfrage geht an die Genehmigung durch die anderen Administratoren, und die Bestellung wird gelöscht, sobald einer von ihnen sie genehmigt."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nichts ist fällig. Rechnungen werden automatisch erstellt, wenn ein Zeitraum fällig wird."
@@ -21797,6 +21821,9 @@ msgstr "Ausgleich absorbierter Gemeinkosten"
 
 msgid "Offset Account"
 msgstr "Gegenkonto"
+
+msgid "Offset for value in the opening balance"
+msgstr "Gegenkonto für Wert im Eröffnungssaldo"
 
 msgid "ok"
 msgstr "ok"
@@ -23036,6 +23063,9 @@ msgstr "Teilenummern auf Dokumenten"
 msgid "Part numbers on documents updated"
 msgstr "Teilenummern auf Dokumenten aktualisiert"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Ein Teil dieser Rechnung ist bereits im Eröffnungsbestand enthalten. Dieser Teil wird stattdessen auf diesem Konto gebucht und nicht auf den Bestand."
+
 msgid "Part Supersession"
 msgstr "Teil-Ablösung"
 
@@ -23924,6 +23954,9 @@ msgstr "Beleg buchen"
 
 msgid "Post Shipment"
 msgstr "Lieferung buchen"
+
+msgid "Post to GL"
+msgstr "Im Hauptbuch buchen"
 
 msgid "Postal code"
 msgstr "Postleitzahl"
@@ -31594,6 +31627,9 @@ msgstr "Die Aktion, die eine gespeicherte Methode (ihre Werkstoffe, Arbeitsgäng
 msgid "The address must be listed in your GMail account's settings"
 msgstr "Die Adresse muss in den Einstellungen Ihres GMail-Kontos aufgeführt sein"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Die zulässigen Werte für ein listenartiges Attribut; Benutzer wählen aus diesen anstelle von frei tippseln."
 
@@ -32583,6 +32619,9 @@ msgstr "Das vordefinierte Paket aus Aufgaben und Genehmigungsanforderungen, das 
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "Die Vorschau konnte nicht erstellt werden. Angezeigt wird die zuletzt erfolgreich erstellte."
 
+msgid "The preview could not be loaded."
+msgstr "Die Vorschau konnte nicht geladen werden."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Der Preis einer Stunde auf einer Zeit & Material-Position: der Satz der Position für den Mitarbeiter, andernfalls für die Personal-Kategorie, andernfalls der standardmäßige Abrechnungssatz der Personal-Kategorie, der am Tag gültig ist."
 
@@ -33362,6 +33401,9 @@ msgstr "Diese Rechnung hat kein verwendbares Fälligkeitsdatum — wählen Sie e
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Diese Rechnung verwendet für {currencyCode} einen Kurs von 1, aber der heutige Kurs beträgt {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Diese Rechnung wurde vor der Buchhaltungsumstellung gebucht, und ihr Betrag ist nie im Hauptbuch angekommen, daher können ihr keine Zahlungen zugeordnet werden. Das Buchen bucht, was jede Position heute buchen würde: Eingegangene Ware löst WE/RE auf, noch auf Lager befindliche Ware erhöht deren Bestandskosten, verbrauchte Ware geht in die Einkaufspreisabweichung, und die Verbindlichkeiten werden für die Rechnung gutgeschrieben. Die Rechnung selbst ändert sich nicht."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Diese Rechnung wird dem Stripe-Kunden in Rechnung gestellt, der bereits mit diesem Carbon-Kunden verknüpft ist. Um die Details zu ändern, bearbeiten Sie sie im Stripe-Dashboard."
@@ -34428,6 +34470,9 @@ msgstr "Versuchen Sie einen anderen Namen."
 
 msgid "Try again"
 msgstr "Versuchen Sie es erneut"
+
+msgid "Try this first"
+msgstr ""
 
 msgid "Tuesday"
 msgstr "Dienstag"
@@ -35770,6 +35815,9 @@ msgstr "Stornieren {0}"
 msgid "Void Charge"
 msgstr "Belastung stornieren"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "Rechnung stornieren"
 
@@ -35796,6 +35844,9 @@ msgstr "Storniert <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Storniert <0/> von <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Das Stornieren dieser Eingangsrechnung wird:"
@@ -36843,6 +36894,12 @@ msgstr "Du"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Sie bearbeiten die Entwurfsversion {draftVersion}. Ihre Änderungen gelten für neue Fertigungsaufträge, sobald sie die aktive Version ist."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Du gehörst mehr als einem Unternehmen an. Wähle aus, wo du arbeiten möchtest."

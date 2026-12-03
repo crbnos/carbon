@@ -47,6 +47,7 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 | `test-driven-development` | The red→green loop with vitest: agree the seams, prove first, commit a test only when it earns it (`.claude/rules/testing.md`). Parts adapted from mattpocock/skills `tdd` (MIT) | tests-first code |
 | `resolving-merge-conflicts` | External (mattpocock/skills, MIT, `3216582`; since removed upstream): THE default for any in-progress merge or rebase conflict — find each side's intent, resolve every hunk, run the checks, finish | a finished merge/rebase |
 | `writing-skills` | House guide for authoring skills | skills |
+| `context-audit` | Measure what the guides and rules cost, sweep for stale text no check reads, fix what is safe | report + PR |
 | `explain` | HTML explainer (STE-80 prose + one diagram) for a spec, plan or research file | `{source}.html` beside the `.md` |
 | `pr` | External (show-me by Dex Horthy, see `CREDITS.md`): THE format for every PR body — Summary, Evidence, Merge Danger | PR description |
 | `carbon-design` | Carbon's design language: principles, page archetypes, components, states, copy, anti-patterns + mandatory design review for any ERP/MES UI | design brief + reviewed UI |

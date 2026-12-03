@@ -1,0 +1,18 @@
+{
+  "$schema": "https://turborepo.org/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", "!supabase/migrations/**"]
+    },
+    "transit": {
+      "inputs": ["$TURBO_EXTENDS$", "!supabase/migrations/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_EXTENDS$", "!supabase/migrations/**"]
+    },
+    "lint": {
+      "inputs": ["$TURBO_EXTENDS$", "!supabase/migrations/**"]
+    }
+  }
+}

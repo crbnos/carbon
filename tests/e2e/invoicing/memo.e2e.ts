@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("invoicing.memo", { session: "user" }, () => {
+test.describe("invoicing.memo", () => {
   test("a customer's credit is posted, and voiding it takes it back", async ({
     carbon
   }) => {

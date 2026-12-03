@@ -201,7 +201,6 @@ export default function RiskRegisterCard({
           }}
           title={t`Delete Risk`}
           text={t`Are you sure you want to delete this risk?`}
-          // @ts-expect-error TS2345 - TODO: fix type
           action={path.to.deleteRisk(selectedRisk.id)}
         />
       )}
@@ -266,7 +265,6 @@ function RiskRegisterCardItem({
         <div>
           <Assignee
             table="riskRegister"
-            // @ts-expect-error TS2322 - TODO: fix type
             id={risk.id}
             size="sm"
             value={risk.assignee ?? undefined}

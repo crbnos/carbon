@@ -2007,7 +2007,8 @@ export const purchaseOrderForceDeleteRequestValidator = z.object({
     .min(PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH, {
       message: `Explain why, in at least ${PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH} characters`
     }),
-  confirmation: z.string().trim().min(1, { message: "Type the order number" })
+  confirmation: z.string().trim().min(1, { message: "Type the order number" }),
+  approverId: zfd.text(z.string().optional())
 });
 
 export const purchaseOrderForceDeleteDecisionValidator = z.object({

@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr ""
+
 msgid "{names} differs"
 msgstr "{names} अलग है"
 
@@ -4406,6 +4409,12 @@ msgstr "कोई भी आइटम समूह"
 msgid "Any item type"
 msgstr "किसी भी आइटम प्रकार"
 
+msgid "Any of these Admins"
+msgstr ""
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "कोई भी वादा की गई तारीख बिना चेतावनी के सहेजी जाती है।"
 
@@ -4640,8 +4649,8 @@ msgstr "द्वारा अनुमोदित"
 msgid "Approved On"
 msgstr "पर अनुमोदित"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "अनुमोदन करने पर इसकी प्राप्तियाँ {receipts} भी प्रतिवर्तित हो जाती हैं: उनके द्वारा लाया गया स्टॉक हटा दिया जाता है और उनकी पोस्टिंग प्रतिवर्तित कर दी जाती है। यदि उस स्टॉक का तब से उपयोग हो चुका है, तो यह अस्वीकार कर दिया जाता है।"
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "अनुमोदन करते ही {readableId} हट जाएगा। इसे वापस नहीं लाया जा सकता।"
@@ -7406,6 +7415,9 @@ msgstr "आपूर्तिकर्ता चुनें"
 
 msgid "Choose suppliers"
 msgstr "आपूर्तिकर्ता चुनें"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "जर्नल देखने के लिए वह खाता चुनें जिससे प्रारंभिक शेष राशि का ऑफ़सेट किया जाए।"
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "वर्तमान अवधि के पहले दिन या उससे पहले की 3 अवधियों में से किसी एक के पहले दिन को चुनें।"
@@ -14517,8 +14529,11 @@ msgstr "{purchaseOrderReadableId} को ज़बरदस्ती हटा�
 msgid "Force delete {readableId}"
 msgstr "{readableId} को ज़बरदस्ती हटाएँ"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "ज़बरदस्ती हटाना किसी अन्य व्यवस्थापक के अनुमोदन की प्रतीक्षा में है"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "पूर्वानुमान"
@@ -16536,6 +16551,9 @@ msgstr "चालान संख्या"
 msgid "Invoice posted and sent via Stripe"
 msgstr "चालान पोस्ट किया गया और Stripe के माध्यम से भेजा गया"
 
+msgid "Invoice posted to the GL"
+msgstr "चालान सामान्य खाता बही में पोस्ट किया गया"
+
 msgid "Invoice Rate"
 msgstr "चालान विनिमय दर"
 
@@ -16800,6 +16818,9 @@ msgstr "सप्ताह के अनुसार खुली और बं�
 msgid "Issues: Hold Units"
 msgstr "समस्याएं: इकाइयां होल्ड पर रखें"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "यह शुरू नहीं हो सका। फिर से प्रयास करें।"
 
@@ -16809,8 +16830,8 @@ msgstr "यह निर्धारित करता है कि पंक�
 msgid "It decides what the next step asks for."
 msgstr "यह तय करता है कि अगला चरण क्या माँगता है।"
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "यह {status} है: अनुमोदन पहले इसे अमान्य करेगा, जिससे इसकी पोस्टिंग प्रतिवर्तित होगी। यदि अमान्य करना अस्वीकार हो, तो इसकी पोस्टिंग इसके बजाय जर्नल द्वारा प्रतिवर्तित की जाएगी।"
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "यह अनुमोदित है लेकिन लागू नहीं किया जा सकता। इसे फिर से खोलें, इन पंक्तियों की जांच करें, फिर इसे फिर से सबमिट करें।"
@@ -16821,8 +16842,8 @@ msgstr "यह जल्द ही आ रहा है। इसे अपन�
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "इसका उपयोग अभी भी एक \"{table}\" रिकॉर्ड द्वारा किया जा रहा है; पहले उसे निकालें।"
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "इससे आपूर्तिकर्ता की ओर के खाते कभी प्रभावित नहीं होते। पहले आदेश के शिपमेंट और अग्रिम भुगतान अमान्य करें, और क्रय चालानों से उसकी पंक्तियाँ हटाएँ। जब तक ऐसा नहीं किया जाता, अनुरोध अस्वीकार रहेगा।"
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "इसकी स्थिति चाहे जो हो, यह {readableId} को स्थायी रूप से हटा देता है। इसे वापस नहीं लाया जा सकता।"
@@ -21351,6 +21372,12 @@ msgstr "नि:शुल्क प्रतिस्थापन"
 msgid "No-charge Replacement"
 msgstr "नि:शुल्क प्रतिस्थापन"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "कोई भी {0} के लिए योग्य नहीं है"
@@ -21608,11 +21635,8 @@ msgstr "अभी यहां कुछ नहीं है"
 msgid "Nothing in the archive"
 msgstr "आर्काइव में कुछ नहीं है"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "अभी कुछ भी नहीं हटाया गया है। अनुरोध अन्य एडमिन के अनुमोदनों के पास जाता है, और उनमें से किसी एक के अनुमोदन करने पर इसे हटाया जाएगा।"
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "अभी कुछ भी हटाया नहीं गया है। अनुरोध अन्य एडमिन के अनुमोदन के लिए जाता है, और जब उनमें से कोई एक इसे अनुमोदित करता है, तब ऑर्डर हटाया जाता है।"
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "कुछ भी देय नहीं है। जब अवधि आती है, तो चालान स्वचालित रूप से बनाए जाते हैं।"
@@ -21797,6 +21821,9 @@ msgstr "ऑफसेट अवशोषित उपरिव्यय"
 
 msgid "Offset Account"
 msgstr "ऑफसेट खाता"
+
+msgid "Offset for value in the opening balance"
+msgstr "प्रारंभिक शेष राशि में मूल्य के लिए ऑफ़सेट"
 
 msgid "ok"
 msgstr "ठीक"
@@ -23036,6 +23063,9 @@ msgstr "दस्तावेज़ों पर पार्ट नंबर"
 msgid "Part numbers on documents updated"
 msgstr "दस्तावेज़ों पर पार्ट नंबर अपडेट हुए"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "इस चालान का एक हिस्सा पहले से ओपनिंग स्टॉक में है। वह हिस्सा स्टॉक के बजाय इस खाते में पोस्ट किया जाता है।"
+
 msgid "Part Supersession"
 msgstr "भाग प्रतिस्थापन"
 
@@ -23924,6 +23954,9 @@ msgstr "रसीद पोस्ट करें"
 
 msgid "Post Shipment"
 msgstr "शिपमेंट पोस्ट करें"
+
+msgid "Post to GL"
+msgstr "सामान्य खाता बही में पोस्ट करें"
 
 msgid "Postal code"
 msgstr "पिन कोड"
@@ -31594,6 +31627,9 @@ msgstr "किसी सहेजी गई विधि (इसकी साम
 msgid "The address must be listed in your GMail account's settings"
 msgstr "पता आपके GMail खाते की सेटिंग्स में सूचीबद्ध होना चाहिए"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "एक सूची-प्रकार की विशेषता के लिए अनुमत मान; उपयोगकर्ता स्वतंत्र रूप से टाइप करने के बजाय इन में से चुनते हैं।"
 
@@ -32583,6 +32619,9 @@ msgstr "कार्यों और अनुमोदन आवश्यकत
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "पूर्वावलोकन नहीं बन सका। यह आख़िरी सफल पूर्वावलोकन दिखा रहा है।"
 
+msgid "The preview could not be loaded."
+msgstr "पूर्वावलोकन लोड नहीं हो सका।"
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Time & Materials लाइन पर एक घंटे की मूल्य: कर्मचारी के लिए लाइन की दर, अन्यथा श्रम श्रेणी के लिए, अन्यथा श्रम श्रेणी की डिफ़ॉल्ट Bill Rate, दिन में प्रभाव में।"
 
@@ -33362,6 +33401,9 @@ msgstr "इस चालान का कोई उपयोगी नियत 
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "इस चालान में {currencyCode} के लिए 1 की दर का उपयोग किया गया है, लेकिन आज की दर {currentRate} है"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "यह चालान लेखांकन कटओवर से पहले पोस्ट किया गया था, और इसकी राशि कभी सामान्य खाता बही तक नहीं पहुँची, इसलिए इस पर भुगतान लागू नहीं किए जा सकते। पोस्टिंग वही दर्ज करती है जो हर पंक्ति आज दर्ज करती: प्राप्त माल GR/IR को साफ़ करता है, स्टॉक में बचा माल अपनी स्टॉक लागत में जुड़ता है, उपयोग किया गया माल खरीद मूल्य विचलन में जाता है, और देय खाते चालान के लिए क्रेडिट किए जाते हैं। चालान स्वयं नहीं बदलता।"
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "इस चालान को Stripe ग्राहक को बिल दिया जाएगा जो पहले से इस Carbon ग्राहक से जुड़ा हुआ है। इसके विवरण को बदलने के लिए, Stripe डैशबोर्ड में संपादित करें।"
@@ -34428,6 +34470,9 @@ msgstr "एक अलग नाम आज़माएँ।"
 
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
+
+msgid "Try this first"
+msgstr ""
 
 msgid "Tuesday"
 msgstr "मंगलवार"
@@ -35770,6 +35815,9 @@ msgstr "अमान्य करें {0}"
 msgid "Void Charge"
 msgstr "शुल्क अमान्य करें"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "चालान अमान्य करें"
 
@@ -35796,6 +35844,9 @@ msgstr "अमान्य <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "अमान्य <0/> द्वारा <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "इस क्रय चालान को रद्द करने से:"
@@ -36843,6 +36894,12 @@ msgstr "आप"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "आप ड्राफ्ट संस्करण {draftVersion} संपादित कर रहे हैं। इसके बदलाव नए जॉब तक तभी पहुँचते हैं जब यह सक्रिय संस्करण हो।"
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "आप एक से अधिक कंपनी से संबंधित हैं। चुनें कि कहां काम करना है।"

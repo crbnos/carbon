@@ -23,7 +23,7 @@ export const service = defineRecord({
   async create({ app, ui, setup }: Context, input: ServiceInput = {}) {
     // Made first: it opens a page of its own.
     const postingGroupId = await setup.itemPostingGroup();
-    await app.open("/x/service/new");
+    await app.goto("/x/service/new");
     const entered = await ui.save(newService, {
       name: unique(faker.commerce.productName()),
       postingGroupId,

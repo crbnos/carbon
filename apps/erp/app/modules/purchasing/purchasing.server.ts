@@ -27,6 +27,7 @@ import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
   approveRequest,
   canApproveRequest,
+  getAdminApprovers,
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
   getLatestApprovalRequestForDocument,
@@ -110,6 +111,9 @@ import {
   getCompanySettings
 } from "~/modules/settings/settings.service";
 import {
+  FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   incoterms,
   optionalTiptapDoc,
   purchaseOrderExternalNotesNote,
@@ -127,7 +131,7 @@ import {
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { fromServerFn } from "../shared/shared.service";
+import { designatedApproverId, fromServerFn } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
   finalizePurchasingRfqAndNotifyPermission,
@@ -2479,16 +2483,17 @@ const NOT_ADMIN_FORCE_DELETE =
  * @remarks
  * An Admin override for an order the normal delete refuses (a released
  * order, or one in approval the caller did not request). The caller must be
- * an Admin, give a reason and type the order's number. Nothing is deleted
- * here: the request and its `approvalRequest` (type
- * `purchaseOrderForceDelete`) are opened, and the other Admins are notified.
- * Another Admin approves it with `decidePurchaseOrderForceDelete`, which also
+ * an Admin, give a reason and type the order's number. The request and its
+ * `approvalRequest` (type `purchaseOrderForceDelete`) are opened and the
+ * other Admins notified; when the caller is the only Admin who can approve,
+ * it is approved at once. Approving (`decidePurchaseOrderForceDelete`) also
  * reverses the order's receipts. Refused while a shipment, invoice or
  * prepayment still names the order (`purchaseOrderForceDeleteBlockerMessage`),
  * while a receipt is being posted, or when stock a receipt brought in was
  * since used (it cannot be un-received). One open request per order.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `purchaseOrderReadableId`.
  */
 export const requestPurchaseOrderForceDelete = defineServiceFn({
   input: z.object({
@@ -2497,17 +2502,32 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .string()
       .trim()
       .min(PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
   permission: { "purchasing.purchaseOrders": "Full" },
 
-  async run(ctx, { purchaseOrderId, reason, confirmation }) {
+  async run(ctx, { purchaseOrderId, reason, confirmation, approverId }) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    if (!(await isCompanyAdmin(ctx.asSystem.supabase, companyId, userId))) {
-      return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const { approverIds, isAdmin } = await getAdminApprovers(
+      ctx.asSystem.supabase,
+      companyId,
+      userId
+    );
+    if (!isAdmin) return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return ctx.error("validation", FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE);
+    }
+    if (notified.length === 0) {
+      return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
     const order = await db
@@ -2572,6 +2592,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
             documentId: request.id,
             companyId,
             requestedBy: userId,
+            approverId: approverId ?? null,
             createdBy: userId
           })
           .execute();
@@ -2604,10 +2625,23 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       event: "Requested",
       purchaseOrderId,
       requestId,
-      requestedBy: userId
+      requestedBy: userId,
+      approverIds: notified
     });
 
-    return { requestId };
+    if (notified[0] === userId) {
+      const decided = await decidePurchaseOrderForceDelete(ctx, {
+        requestId,
+        decision: "approve"
+      });
+      return decided.error ?? decided.data;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      purchaseOrderReadableId: order.purchaseOrderId
+    };
   }
 });
 
@@ -2647,7 +2681,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
   async run(ctx, { requestId, decision, notes }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-    const isAdmin = await isCompanyAdmin(
+    const { approverIds, isAdmin } = await getAdminApprovers(
       ctx.asSystem.supabase,
       companyId,
       userId
@@ -2680,27 +2714,47 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
       });
     };
     if (decision === "approve") {
+      const readPending = () =>
+        system
+          .selectFrom("purchaseOrderForceDeleteRequest")
+          .select([
+            "status",
+            "requestedBy",
+            "purchaseOrderId",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
+          ])
+          .where("id", "=", requestId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+      const pending = await readPending();
+      if (!pending) {
+        return ctx.error("notFound", "Force delete request not found");
+      }
+      const refusal = purchaseOrderForceDeleteApprovalRefusal({
+        status: "Pending",
+        requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
+        userId,
+        approverIds
+      });
+      if (refusal) return ctx.error("rule", refusal);
       const claimed = await service.claimPurchaseOrderForceDeleteRequest(
         system,
         { companyId, requestId, userId }
       );
-      const pending = await system
-        .selectFrom("purchaseOrderForceDeleteRequest")
-        .select(["status", "requestedBy", "purchaseOrderId"])
-        .where("id", "=", requestId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirst();
-      if (!pending) {
-        return ctx.error("notFound", "Force delete request not found");
-      }
       if (!claimed) {
+        const current = (await readPending()) ?? pending;
         return ctx.error(
           "rule",
           purchaseOrderForceDeleteApprovalRefusal({
-            status: pending.status,
-            requestedBy: pending.requestedBy,
+            status: current.status,
+            requestedBy: current.requestedBy,
+            approverId: current.approverId,
             userId,
-            isAdmin
+            approverIds
           }) ?? "This force delete request can no longer be approved"
         );
       }
@@ -2762,7 +2816,11 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             "requestedBy",
             "purchaseOrderId",
             "purchaseOrderReadableId",
-            "decidedBy"
+            "decidedBy",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
           ])
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
@@ -2782,8 +2840,9 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           const refusal = purchaseOrderForceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
-            isAdmin
+            approverIds
           });
           if (refusal) return ctx.error("rule", refusal);
         }
@@ -6888,7 +6947,7 @@ export const updatePurchaseOrder = defineServiceFn({
           ctx,
           await service.updatePurchaseOrder(ctx.asCaller.supabase, {
             ...input,
-            customFields: customFields as Json | undefined,
+            customFields: customFields as NonNullable<Json> | undefined,
             updatedBy: ctx.auditUserId
           })
         ),

@@ -55,6 +55,7 @@
     "!contrib/building/examples/**/*.webmanifest",
     // Agent guides: every AGENTS.md, the rules, the skills and .ai's docs.
     "!**/AGENTS.md",
+    "!BACKWARD_COMPATIBILITY.md",
     "!.claude/rules/**/*.md",
     "!apps/**/docs/*.md",
     "!packages/**/docs/*.md",

@@ -72,10 +72,10 @@ import {
   getPurchaseOrderDisplayId,
   type PurchaseOrderApproval
 } from "@carbon/documents/pdf";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import {
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
-  getCompanyAdminIds,
   getDocumentApproval,
   isApprovalRequired,
   rejectRequest
@@ -215,6 +215,7 @@ import {
   invokePosting,
   invokePostingOrThrow,
   isContactEmailRequired,
+  designatedApproverId,
   resolveAccountingPeriod,
   upsertExternalLink
 } from "../shared/shared.service";
@@ -592,13 +593,13 @@ export async function upsertSupplierBankAccount(
     | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const { supplierId, companyId } = bankAccount;
@@ -1782,7 +1783,7 @@ export async function insertSupplier(
   supplier: Omit<z.infer<typeof supplierValidator>, "id"> & {
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client.from("supplier").insert([supplier]).select("*").single();
@@ -1795,7 +1796,7 @@ export async function insertSupplierContact(
     companyId: string;
     contact: z.infer<typeof supplierContactValidator>;
     supplierLocationId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { supplierId, companyId, supplierLocationId, contact } =
@@ -1898,7 +1899,7 @@ export async function insertSupplierLocation(
       postalCode?: string;
       countryCode?: string;
     };
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const insertAddress = await client
@@ -3267,7 +3268,7 @@ export async function updateSupplierContact(
     companyId: string;
     contact: z.infer<typeof supplierContactValidator>;
     supplierLocationId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   if (!supplierContact.contact.email?.trim()) {
@@ -3357,7 +3358,7 @@ export async function updateSupplierLocation(
       countryCode?: string;
       postalCode?: string;
     };
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   if (supplierLocation.customFields) {
@@ -3385,7 +3386,7 @@ export async function updateSupplierPayment(
   client: SupabaseClient<Database>,
   supplierPayment: z.infer<typeof supplierPaymentValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -3452,7 +3453,7 @@ export async function updateSupplierShipping(
   client: SupabaseClient<Database>,
   supplierShipping: z.infer<typeof supplierShippingValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -3540,7 +3541,7 @@ export async function insertPurchaseOrder(
     supplierReference?: string;
     notes?: Json;
     externalNotes?: Json;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; purchaseOrderId: string; exchangeRate: number } | null;
@@ -3725,7 +3726,7 @@ export async function updatePurchaseOrder(
     supplierReference?: string;
     purchaseOrderType?: (typeof purchaseOrderTypeType)[number];
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -3783,12 +3784,12 @@ export async function upsertPurchaseOrderDelivery(
     | (z.infer<typeof purchaseOrderDeliveryValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof purchaseOrderDeliveryValidator> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in purchaseOrderDelivery) {
@@ -3943,7 +3944,7 @@ export async function upsertPurchaseOrderLine(
     | (Omit<z.infer<typeof purchaseOrderLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
         /** Projects Phase 3: a line bought for a planning group (no project). */
         planningGroupId?: string;
       })
@@ -3951,7 +3952,7 @@ export async function upsertPurchaseOrderLine(
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const normalized = normalizePurchaseOrderLineReferences(purchaseOrderLine);
@@ -4979,12 +4980,12 @@ export async function upsertPurchaseOrderPayment(
   purchaseOrderPayment:
     | (z.infer<typeof purchaseOrderPaymentValidator> & {
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof purchaseOrderPaymentValidator> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in purchaseOrderPayment) {
@@ -5008,12 +5009,12 @@ export async function upsertSupplier(
     | (Omit<z.infer<typeof supplierValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplier) {
@@ -5040,12 +5041,12 @@ export async function upsertSupplierProcess(
     | (Omit<z.infer<typeof supplierProcessValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierProcessValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplierProcess) {
@@ -5078,7 +5079,7 @@ export async function insertSupplierQuote(
     supplierContactId?: string;
     supplierLocationId?: string;
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     quotedDate?: string;
     supplierReference?: string;
     supplierQuoteType?: (typeof purchaseOrderTypeType)[number];
@@ -5190,7 +5191,7 @@ export async function updateSupplierQuote(
     supplierContactId?: string | null;
     supplierLocationId?: string | null;
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -5244,12 +5245,12 @@ export async function upsertSupplierQuoteLine(
     | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in supplierQuoteLine) {
@@ -5307,12 +5308,12 @@ export async function upsertSupplierType(
     | (Omit<z.infer<typeof supplierTypeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierTypeValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplierType) {
@@ -5459,7 +5460,7 @@ export async function insertPurchasingRFQ(
     employeeId?: string;
     status?: (typeof purchasingRfqStatusType)[number];
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; rfqId: string } | null;
@@ -5524,7 +5525,7 @@ export async function updatePurchasingRFQ(
     employeeId?: string | null;
     status?: (typeof purchasingRfqStatusType)[number];
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -5560,7 +5561,7 @@ export async function upsertPurchasingRFQ(
     companyId: string;
     createdBy?: string;
     updatedBy?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   if (purchasingRfq.id) {
@@ -5592,7 +5593,7 @@ export async function upsertPurchasingRFQLine(
         order: number;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
@@ -5606,7 +5607,7 @@ export async function upsertPurchasingRFQLine(
         order: number;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   if ("id" in purchasingRfqLine) {
@@ -6417,7 +6418,7 @@ export async function insertPurchaseReturnOrder(
     currencyCode?: string;
     expirationDate?: string;
     assignee?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; purchaseReturnOrderId: string } | null;
@@ -6513,7 +6514,7 @@ export async function upsertPurchaseReturnOrderLine(
       > & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof purchaseReturnOrderLineValidator>,
@@ -6521,7 +6522,7 @@ export async function upsertPurchaseReturnOrderLine(
       > & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in line) {
@@ -7872,7 +7873,7 @@ export async function insertLease(
     leaseId: string;
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -8430,7 +8431,7 @@ export async function updateDraftLease(
     companyId: string;
     userId: string;
     terms: Omit<z.infer<typeof leaseValidator>, "id" | "leaseId">;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{ paymentsCut: boolean }> {
   const { leaseId, companyId, userId } = args;
@@ -10218,6 +10219,7 @@ export type PurchaseOrderForceDeleteRequest = {
   claimExpired: boolean;
   reason: string;
   requestedBy: string;
+  approverId: string | null;
   requestedAt: string;
   purchaseOrderStatus: string;
 };
@@ -10247,7 +10249,6 @@ export async function claimPurchaseOrderForceDeleteRequest(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("requestedBy", "<>", userId)
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -10318,6 +10319,10 @@ export async function getPendingPurchaseOrderForceDeleteRequest(
       "requestedBy",
       "requestedAt",
       "purchaseOrderStatus",
+      designatedApproverId(
+        "purchaseOrderForceDelete",
+        "purchaseOrderForceDeleteRequest.id"
+      ),
       sql<boolean>`coalesce("decidedAt" < now() - interval '10 minutes', false)`.as(
         "claimExpired"
       )
@@ -10343,19 +10348,21 @@ export async function notifyForceDelete(
     event,
     purchaseOrderId,
     requestId,
-    requestedBy
+    requestedBy,
+    approverIds
   }: {
     event: "Requested" | "Approved" | "Rejected";
     purchaseOrderId: string;
     requestId: string;
     requestedBy: string;
+    approverIds?: string[];
   }
 ) {
   const companyId = ctx.company.id;
   try {
     const userIds =
       event === "Requested"
-        ? (await getCompanyAdminIds(ctx.asSystem.supabase, companyId)).filter(
+        ? adminApprovalApproverIds(approverIds ?? [], requestedBy).filter(
             (id) => id !== requestedBy
           )
         : requestedBy === ctx.auditUserId

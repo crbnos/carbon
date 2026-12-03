@@ -11,6 +11,7 @@ import {
 } from "@carbon/database/client";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
+import { isInternalEmail } from "@carbon/utils/const";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { getPurchaseOrderStatus } from "@carbon/utils/status";
 import { sanitize } from "@carbon/utils/supabase";
@@ -18,6 +19,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "../entitlements.server";
 import { companyHasFeature } from "../plan.server";
 import {
+  adminApprovalApproverIds,
   adminApprovedDocumentTypes,
   type approvalDocumentType
 } from "./models";
@@ -84,13 +86,49 @@ export async function isCompanyAdmin(
 }
 
 /** Every approver of `adminApprovedDocumentTypes` in the company (`readCompanyAdminIds`). */
-export async function getCompanyAdminIds(
+export async function getAdminApprovers(
   client: SupabaseClient<Database>,
-  companyId: string
-): Promise<string[]> {
-  const { ids, error } = await readCompanyAdminIds(client, companyId);
-  if (error) throw error;
-  return ids;
+  companyId: string,
+  userId?: string
+): Promise<{
+  approverIds: string[];
+  names: Map<string, string>;
+  isAdmin: boolean;
+}> {
+  const admins = await readCompanyAdminIds(client, companyId);
+  if (admins.error) throw admins.error;
+  const isAdmin = !!userId && admins.ids.includes(userId);
+  const names = new Map<string, string>();
+  if (admins.ids.length === 0) return { approverIds: [], names, isAdmin };
+  const users = await client
+    .from("user")
+    .select("id, email, fullName")
+    .in("id", admins.ids);
+  if (users.error) throw users.error;
+  for (const u of users.data) {
+    if (!isInternalEmail(u.email)) names.set(u.id, u.fullName ?? u.email);
+  }
+  return { approverIds: [...names.keys()], names, isAdmin };
+}
+
+async function canApproveAdminRequest(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  requestedBy: string | undefined,
+  approverId: string | null | undefined,
+  userId: string
+): Promise<boolean> {
+  if (!requestedBy) return false;
+  try {
+    const { approverIds } = await getAdminApprovers(client, companyId);
+    return adminApprovalApproverIds(
+      approverIds,
+      requestedBy,
+      approverId
+    ).includes(userId);
+  } catch {
+    return false;
+  }
 }
 
 export async function approveRequest(
@@ -326,7 +364,13 @@ export async function canApproveRequest(
   userId: string
 ): Promise<boolean> {
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
-    return isCompanyAdmin(client, approvalRequest.companyId, userId);
+    return canApproveAdminRequest(
+      client,
+      approvalRequest.companyId,
+      approvalRequest.requestedBy,
+      approvalRequest.approverId,
+      userId
+    );
   }
   const rules = await getApprovalRulesForApprover(
     client,
@@ -387,7 +431,13 @@ export async function canApproveRequestInWindow(
   userId: string
 ): Promise<boolean> {
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
-    return isCompanyAdmin(client, approvalRequest.companyId, userId);
+    return canApproveAdminRequest(
+      client,
+      approvalRequest.companyId,
+      approvalRequest.requestedBy,
+      approvalRequest.approverId,
+      userId
+    );
   }
   const rule = await getApprovalRuleByAmount(
     client,
@@ -485,7 +535,9 @@ export async function canViewApprovalRequest(
     {
       amount: approvalRequest.amount,
       documentType: approvalRequest.documentType,
-      companyId: approvalRequest.companyId
+      companyId: approvalRequest.companyId,
+      requestedBy: approvalRequest.requestedBy,
+      approverId: approvalRequest.approverId
     },
     userId
   );
@@ -789,7 +841,9 @@ export async function getApprovalsForUser(
       {
         amount: approval.amount,
         documentType: approval.documentType,
-        companyId: approval.companyId
+        companyId: approval.companyId,
+        requestedBy: approval.requestedBy,
+        approverId: approval.approverId
       },
       userId
     );
@@ -964,17 +1018,12 @@ export async function getPendingApprovalsForApprover(
     feature: "APPROVAL_RULES"
   });
   const canApprovePromises = pendingWithReadableFields.map(async (approval) => {
-    // An Admin-approved request needs an Admin other than the one who asked.
-    if (
-      adminApprovedDocumentTypes.includes(approval.documentType) &&
-      approval.requestedBy === userId
-    ) {
-      return null;
-    }
     const approvalCheck = {
       amount: approval.amount,
       documentType: approval.documentType,
-      companyId: approval.companyId
+      companyId: approval.companyId,
+      requestedBy: approval.requestedBy,
+      approverId: approval.approverId
     };
     const canApprove = approvalRulesEnabled
       ? await canApproveRequestInWindow(client, approvalCheck, userId)

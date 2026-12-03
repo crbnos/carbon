@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr ""
+
 msgid "{names} differs"
 msgstr "{names} отличаются"
 
@@ -4406,6 +4409,12 @@ msgstr "Любая группа товаров"
 msgid "Any item type"
 msgstr "Любой тип номенклатуры"
 
+msgid "Any of these Admins"
+msgstr ""
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Любая обещанная дата сохраняется без предупреждения."
 
@@ -4640,8 +4649,8 @@ msgstr "Одобрено"
 msgid "Approved On"
 msgstr "Утверждено"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Утверждение также сторнирует его поступления {receipts}: поступивший по ним запас будет списан, а их проводки сторнированы. Операция отклоняется, если этот запас был использован после поступления."
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Утверждение немедленно удалит {readableId}. Это нельзя отменить."
@@ -7406,6 +7415,9 @@ msgstr "Выберите поставщика"
 
 msgid "Choose suppliers"
 msgstr "Выберите поставщиков"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Выберите встречный счет для входящего остатка, чтобы увидеть проводки."
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Выберите первый день текущего периода или одного из 3 периодов перед ним."
@@ -14517,8 +14529,11 @@ msgstr "Принудительно удалить {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Принудительно удалить {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Принудительное удаление ожидает утверждения другим администратором"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "Прогноз"
@@ -16536,6 +16551,9 @@ msgstr "Номер счета-фактуры"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Счет-фактура проведена и отправлена через Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Счет-фактура проведен в главную книгу"
+
 msgid "Invoice Rate"
 msgstr "Валютный курс счета-фактуры"
 
@@ -16800,6 +16818,9 @@ msgstr "Открытые и закрытые проблемы по неделя�
 msgid "Issues: Hold Units"
 msgstr "Проблемы: приостановка единиц"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Не удалось начать. Попробуйте еще раз."
 
@@ -16809,8 +16830,8 @@ msgstr "Это определяет, как устанавливается це�
 msgid "It decides what the next step asks for."
 msgstr "Это определяет, что просит следующий шаг."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Документ в статусе {status}: утверждение сначала аннулирует его, сторнируя проводки. Если аннулирование отклонено, проводки сторнируются операцией."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Оно утверждено, но не может быть применено. Откройте его заново, проверьте эти строки, затем отправьте снова."
@@ -16821,8 +16842,8 @@ msgstr "Скоро она станет доступна. Свяжитесь с C
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Оно все еще используется записью «{table}»; сначала уберите эту запись."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Он никогда не затрагивает сторону поставщика в учёте. Сначала аннулируйте отгрузки и предоплаты заказа и уберите его строки из счетов-фактур полученных. Запрос отклоняется, пока вы этого не сделаете."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Удаляет {readableId} навсегда, независимо от статуса. Это нельзя отменить."
@@ -21351,6 +21372,12 @@ msgstr "Бесплатная замена"
 msgid "No-charge Replacement"
 msgstr "Бесплатная замена"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Никто не имеет навыка {0}"
@@ -21608,11 +21635,8 @@ msgstr "Ничего здесь пока"
 msgid "Nothing in the archive"
 msgstr "Ничего в архиве"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Пока ничего не удалено. Запрос отправляется на утверждение другим администраторам, и он будет удалён, когда один из них его утвердит."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Пока ничего не удалено. Запрос отправляется на утверждение другим администраторам, и заказ будет удалён, когда один из них его утвердит."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ничего не требуется. Счета-фактуры создаются автоматически при наступлении периода."
@@ -21797,6 +21821,9 @@ msgstr "Смещение поглощенных накладных расход�
 
 msgid "Offset Account"
 msgstr "Счет компенсации"
+
+msgid "Offset for value in the opening balance"
+msgstr "Встречный счет для стоимости во входящем остатке"
 
 msgid "ok"
 msgstr "хорошо"
@@ -23036,6 +23063,9 @@ msgstr "Номера деталей в документах"
 msgid "Part numbers on documents updated"
 msgstr "Номера деталей в документах обновлены"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Часть этого счета-фактуры уже учтена в начальных остатках. Эта часть проведена по этому счету вместо запасов."
+
 msgid "Part Supersession"
 msgstr "Замещение деталей"
 
@@ -23924,6 +23954,9 @@ msgstr "Отправить квитанцию"
 
 msgid "Post Shipment"
 msgstr "Провести отгрузку"
+
+msgid "Post to GL"
+msgstr "Провести в главную книгу"
 
 msgid "Postal code"
 msgstr "Почтовый индекс"
@@ -31594,6 +31627,9 @@ msgstr "Действие копирования сохраненного мет�
 msgid "The address must be listed in your GMail account's settings"
 msgstr "Адрес должен быть указан в настройках вашего аккаунта GMail"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Разрешенные значения для атрибута типа списка; пользователи выбирают из них вместо свободного ввода текста."
 
@@ -32583,6 +32619,9 @@ msgstr "Предварительно установленный пакет за�
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "Не удалось отрисовать предпросмотр. Показан последний удачный."
 
+msgid "The preview could not be loaded."
+msgstr "Не удалось загрузить предварительный просмотр."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Цена часа на строке Time & Materials: ставка строки для сотрудника, иначе для категории труда, иначе стандартная ставка выставления счета категории труда, действующая на день."
 
@@ -33362,6 +33401,9 @@ msgstr "Эта Счет-фактура не имеет пригодной дат
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "В этом счете-фактуре для {currencyCode} используется курс 1, но курс на сегодня — {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Этот счет-фактура был проведен до перехода на новый учет, и его сумма не попала в главную книгу, поэтому к нему нельзя применить платежи. Проведение отражает то, что каждая строка отразила бы сегодня: полученные товары закрывают GR/IR, товары, которые еще на складе, увеличивают стоимость запасов, использованные товары относятся на отклонение закупочной цены, а кредиторская задолженность кредитуется на сумму счета-фактуры. Сам счет-фактура не меняется."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Этот счет-фактура будет выставлен покупателю Stripe, уже связанному с этим покупателем Carbon. Чтобы изменить его данные, отредактируйте его в панели Stripe."
@@ -34428,6 +34470,9 @@ msgstr "Попробуйте другое имя."
 
 msgid "Try again"
 msgstr "Повторить попытку"
+
+msgid "Try this first"
+msgstr ""
 
 msgid "Tuesday"
 msgstr "Вторник"
@@ -35770,6 +35815,9 @@ msgstr "Аннулировать {0}"
 msgid "Void Charge"
 msgstr "Аннулировать списание"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "Аннулировать счет-фактуру"
 
@@ -35796,6 +35844,9 @@ msgstr "Аннулировано <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Аннулировано <0/> пользователем <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Аннулирование этой счет-фактуры полученной приведет к:"
@@ -36843,6 +36894,12 @@ msgstr "Вы"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Вы редактируете черновую версию {draftVersion}. Её изменения попадут в новые производственные заказы, когда она станет активной версией."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Вы принадлежите более чем одной организации. Выберите, где работать."

@@ -5,7 +5,7 @@
 import { unique } from "@carbon/testing/helpers";
 import { test } from "../test.ts";
 
-test.describe("inventory.receipt", { session: "user" }, () => {
+test.describe("inventory.receipt", () => {
   test("a receipt of serial parts posts once every unit has its number", async ({
     carbon
   }) => {

@@ -8,7 +8,7 @@ Server-only Inngest functions: the event queue drain, integration syncs, notific
 # Unit tests beside the code
 cd packages/jobs && pnpm exec vitest list
 # Integration tests of this package's functions: run on every pull request
-cd e2e && pnpm exec vitest list database/integrations database/workflows
+cd tests && pnpm exec vitest list integration/integrations integration/workflows
 ```
 
 - More database tests import this package: `tests/integration/platform/` (backup scope, purge, scheduled companies), `tests/integration/invoicing/automate-invoice.test.ts` and `tests/integration/accounting/lease-reminders.test.ts`.

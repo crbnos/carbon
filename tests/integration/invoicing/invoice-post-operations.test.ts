@@ -21,6 +21,7 @@ import {
   payReimbursement,
   postPurchaseInvoice,
   postSalesInvoice,
+  updatePurchaseInvoice,
   voidPurchaseInvoice,
   voidSalesInvoice
 } from "~/modules/invoicing/invoicing.server";
@@ -355,6 +356,97 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
   expect(
     applied.map((row) => [row.targetReimbursementId, Number(row.sourceAmount)])
   ).toEqual([[reimbursement.reimbursementId, 620]]);
+});
+
+/** A second supplier for the company. */
+async function otherSupplier(company: Company) {
+  const id = `${company.prefix}-other-supplier`;
+  await seed(company, (trx) =>
+    trx
+      .insertInto("supplier")
+      .values({
+        id,
+        readableId: `${company.prefix}-S2`,
+        name: `${company.prefix} other supplier`,
+        companyId: company.companyId
+      } as never)
+      .execute()
+  );
+  return id;
+}
+
+async function purchaseInvoiceRow(company: Company, invoiceId: string) {
+  return company.db
+    .selectFrom("purchaseInvoice")
+    .select(["supplierId", "supplierReference"])
+    .where("id", "=", invoiceId)
+    .executeTakeFirstOrThrow();
+}
+
+// The posting booked the supplier's payable, and an accounting provider finds
+// its copy of the bill by number and supplier: a new supplier on a posted
+// bill makes a retried push create a second bill.
+test("a posted purchase invoice refuses a new supplier and keeps its own", async ({
+  company
+}) => {
+  const other = await otherSupplier(company);
+  const invoiceId = await purchaseInvoice(
+    company,
+    "1",
+    company.account("supplies"),
+    "Open"
+  );
+
+  const result = await updatePurchaseInvoice(contextOf(company), {
+    id: invoiceId,
+    supplierId: other
+  });
+
+  expect(result.error?.category).toBe("rule");
+  expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
+    supplierId: company.supplierId,
+    supplierReference: null
+  });
+});
+
+test("a posted purchase invoice still takes its other fields with the same supplier", async ({
+  company
+}) => {
+  const invoiceId = await purchaseInvoice(
+    company,
+    "1",
+    company.account("supplies"),
+    "Open"
+  );
+
+  const result = await updatePurchaseInvoice(contextOf(company), {
+    id: invoiceId,
+    supplierId: company.supplierId,
+    supplierReference: "REF-2"
+  });
+
+  expect(result.error).toBeNull();
+  expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
+    supplierId: company.supplierId,
+    supplierReference: "REF-2"
+  });
+});
+
+test("a draft purchase invoice changes supplier", async ({ company }) => {
+  const other = await otherSupplier(company);
+  const invoiceId = await purchaseInvoice(
+    company,
+    "1",
+    company.account("supplies")
+  );
+
+  const result = await updatePurchaseInvoice(contextOf(company), {
+    id: invoiceId,
+    supplierId: other
+  });
+
+  expect(result.error).toBeNull();
+  expect((await purchaseInvoiceRow(company, invoiceId)).supplierId).toBe(other);
 });
 
 test("the sales void operation refuses a settled invoice before the posting runs", async ({

@@ -94,4 +94,42 @@ describe("integrationReport", () => {
     );
     expect(report).toContain("   × is overdue by the company's day 413ms");
   });
+
+  it("fails a file that failed before its tests ran, with the first line of why", () => {
+    const broken = `${root}/integration/sales/order.test.ts`;
+    const { run } = integrationReport(
+      {
+        startTime: 0,
+        testResults: [
+          {
+            name: broken,
+            endTime: 10,
+            status: "failed",
+            message:
+              "SyntaxError: The requested module './x' does not provide an export named 'y'\n    at load",
+            assertionResults: []
+          }
+        ]
+      },
+      [],
+      root
+    );
+    expect(run.results).toEqual([
+      {
+        status: "failed",
+        file: "integration/sales/order.test.ts",
+        titlePath: ["the file did not run"],
+        attempts: [
+          {
+            durationMs: 0,
+            error: {
+              message:
+                "SyntaxError: The requested module './x' does not provide an export named 'y'"
+            }
+          }
+        ]
+      }
+    ]);
+    expect(renderResultsTable({ run })).toContain("🔴 Browser tests: 1 failed");
+  });
 });

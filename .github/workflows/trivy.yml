@@ -1,0 +1,369 @@
+name: Trivy
+
+# Two scans.
+#
+# The checkout: known vulnerabilities in the lockfiles (pnpm-lock.yaml,
+# Cargo.lock), secrets committed by mistake, and Dockerfile and compose
+# misconfigurations. On every pull request, since any file can hold a secret,
+# and every night on main, since a new advisory needs no commit to apply.
+#   gh workflow run trivy.yml --ref <branch>
+#
+# The published images: the system packages of each base image and everything
+# installed in it. After each Build images run on main, by the digests that run
+# recorded. It is a run of its own, so a finding never fails the build its
+# release is made from. Its report is on the run's page only: in Code scanning
+# its configurations, present on main and never on a pull request, kept the
+# pull request check from telling which alerts the change adds.
+#
+# Two things fail a run: a CRITICAL vulnerability that has a fixed version, and
+# a HIGH or CRITICAL secret. Lower findings are reported, not blocking.
+#
+# On a pull request, one comment says what the change adds and folds what
+# main has already (packages/dev/src/trivy-report.ts); every run's page has
+# the same report. Trivy opens no pull request: fix a package by hand, or with
+# `overrides` in pnpm-workspace.yaml for one that is not a direct dependency.
+#
+# Accept a finding in .trivyignore at the repository root, with its id and the
+# reason on the line above it. A pull request is checked against main's copy
+# of that file, so an entry takes effect once it is merged.
+#
+# The secrets scan reads the files as they are, not the commits: a secret
+# added and then removed in one pull request is not seen. GitHub secret
+# scanning with push protection (Settings > Code security) covers history.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * *"
+  # Build images runs for a push to any branch and skips its jobs off a release
+  # branch; main is the one whose images are scanned.
+  workflow_run:
+    workflows: ["Build images"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # By event too: the image scan runs with main as its ref, and must not cancel
+  # a scan of main's checkout.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Trivy
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To upload the findings to Code scanning.
+      security-events: write
+      # To comment on the pull request.
+      pull-requests: write
+    env:
+      # Build and test tooling runs in CI too; Trivy leaves it out by default.
+      TRIVY_INCLUDE_DEV_DEPS: "true"
+    steps:
+      # Depth 2: HEAD is the pull request merged into its base, and HEAD^1 is
+      # that base.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # Trivy reads trivy.yaml and .trivyignore from the folder it scans, so a
+      # pull request could add either to hide its own finding.
+      - name: Use main's Trivy files
+        if: github.event_name == 'pull_request'
+        run: |
+          rm -f trivy.yaml trivy.yml .trivyignore .trivyignore.yaml
+          for file in trivy.yaml .trivyignore .trivyignore.yaml; do
+            if git cat-file -e "HEAD^1:$file" 2>/dev/null; then
+              git show "HEAD^1:$file" > "$file"
+            fi
+          done
+
+      # Pinned to a commit, not a tag: in March 2026 the tags of this action
+      # were moved to a malicious commit (GHSA-69fq-xp46-6x23). To update, take
+      # the commit of a release from the action's Releases page, and read what
+      # changed between the two.
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
+          format: sarif
+          output: trivy.sarif
+          # Older than 0.72, Trivy skips the newer misconfiguration checks.
+          version: v0.76.2
+          # Trivy reads Dockerfile.dockerignore as a Dockerfile, and fails to.
+          skip-files: "**/*.dockerignore"
+
+      # A pull request from a fork has a read-only token, so it cannot upload.
+      - name: Upload to Code scanning
+        if: ${{ !cancelled() && hashFiles('trivy.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+
+      # The two gates read the database the first step downloaded.
+      - name: Critical vulnerabilities with a fix
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+
+      - name: Secrets
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-setup-trivy: true
+
+      # Proves, on every run, that a gate called through the action can fail:
+      # a setting carried over from an earlier call (an output file, a format)
+      # would otherwise pass in silence. The key is put together here so that
+      # this file holds nothing a secrets scan matches.
+      - name: Plant a fake key outside the checkout
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-selftest"
+          printf 'AWS_ACCESS_KEY_ID=%s%s\n' AKIA IOSFODNN7EXAMPL2 > "$RUNNER_TEMP/trivy-selftest/deploy.env"
+      - name: The secrets gate on the fake key
+        id: selftest
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: ${{ runner.temp }}/trivy-selftest
+          scanners: secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-setup-trivy: true
+      - name: The gate failed on the fake key
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.selftest.outcome }}
+        run: |
+          if [ "$OUTCOME" != failure ]; then
+            echo "::error::The secrets gate passed a planted key ($OUTCOME): a gate through trivy-action does not fail when it should."
+            exit 1
+          fi
+
+      # The comment reads two JSON scans, of this commit and of the base, with
+      # the database and checks the first step downloaded. Its script needs
+      # Node only, no install.
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Report
+        if: ${{ !cancelled() }}
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          ignore=()
+          [ -f .trivyignore ] && ignore=(--ignorefile "$PWD/.trivyignore")
+          scan() {
+            trivy fs --quiet --cache-dir "$GITHUB_WORKSPACE/.cache/trivy" \
+              --skip-db-update --skip-check-update --skip-dirs .cache \
+              --skip-files '**/*.dockerignore' "${ignore[@]}" \
+              --scanners vuln,secret,misconfig --severity HIGH,CRITICAL \
+              --format json --output "$1" "$2"
+          }
+          scan "$RUNNER_TEMP/head.json" .
+          base=()
+          if [ "$EVENT" = pull_request ]; then
+            git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+            scan "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/base"
+            base=("$RUNNER_TEMP/base.json")
+          fi
+          node packages/dev/src/trivy-report.ts "$RUNNER_TEMP/head.json" "${base[@]}" > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # One comment per pull request, edited on each run. A fork's token
+      # cannot comment: its report is on the run's page.
+      - name: Comment on the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          [ -f "$RUNNER_TEMP/report.md" ] || exit 0
+          body="<!-- trivy -->"$'\n'"$(cat "$RUNNER_TEMP/report.md")"$'\n\n'"<sub>[The run](${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID})</sub>"
+          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- trivy -->")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+
+  # The images the build published, from its carbon-images artifact:
+  # {"carbon/erp": "sha256:…", …}.
+  published:
+    name: Published images
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    permissions:
+      # To read another run's artifacts.
+      actions: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      # A build whose jobs were skipped or failed early published no list, and
+      # there is nothing to scan. A list that exists must be read: from here
+      # on, anything missing fails the run.
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --paginate --jq '.artifacts[].name')
+          if grep -qx carbon-images <<< "$names"; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "The build published no carbon-images artifact: no image to scan."
+          fi
+      - if: steps.find.outputs.present == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: carbon-images
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      # Names and digests are checked before they become an image reference.
+      - id: list
+        env:
+          REGISTRY: ${{ vars.IMAGE_REGISTRY }}
+          PRESENT: ${{ steps.find.outputs.present }}
+        run: |
+          if [ "$PRESENT" != true ]; then
+            echo "images=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$REGISTRY" ]; then
+            echo "::error::vars.IMAGE_REGISTRY is not set, so the published images cannot be named."
+            exit 1
+          fi
+          images=$(jq -c --arg registry "$REGISTRY" '
+            to_entries
+            | map(select((.key | test("^[a-z0-9][a-z0-9/._-]*$")) and (.value | test("^sha256:[a-f0-9]{64}$"))))
+            | map({name: .key, ref: "\($registry)/\(.key)@\(.value)"})' images.json)
+          if [ "$images" = "[]" ]; then
+            echo "::error::carbon-images holds no entry of the form \"name\": \"sha256:…\"."
+            exit 1
+          fi
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  # Pulled without a login: Carbon's registry is public. A private registry
+  # needs a read-only login step here, never the credentials that push.
+  images:
+    name: Image
+    needs: published
+    if: needs.published.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.published.outputs.images) }}
+    steps:
+      # The commit the image was built from: main's .trivyignore as it was
+      # then, and the report's script.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      # The same Trivy the checkout scan gets from trivy-action, by commit.
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+          cache: true
+      # The vulnerability database, downloaded once a day.
+      - id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ steps.day.outputs.day }}
+          restore-keys: |
+            trivy-db-
+
+      # One pull for each image: the report and the gate below both read this
+      # scan. An anonymous pull from a public registry is sometimes refused
+      # ("toomanyrequests"), so it is tried again before it counts as a
+      # failure.
+      - name: Scan ${{ matrix.image.name }}
+        env:
+          IMAGE: ${{ matrix.image.ref }}
+        run: |
+          for wait in 0 30 60 120; do
+            sleep "$wait"
+            if trivy image --scanners vuln --severity HIGH,CRITICAL --format json --output trivy.json "$IMAGE"; then
+              exit 0
+            fi
+            rm -f trivy.json
+          done
+          echo "::error::Trivy could not scan $IMAGE after four tries."
+          exit 1
+
+      # The report's script and Node version come from this workflow's commit:
+      # the image's commit can be older than the script.
+      - uses: actions/checkout@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          persist-credentials: false
+          path: .report
+          sparse-checkout: |
+            packages/dev/src/trivy-report.ts
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          node-version-file: .report/.nvmrc
+          package-manager-cache: false
+      - name: Report
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        env:
+          IMAGE: ${{ matrix.image.name }}
+        run: |
+          { echo "## $IMAGE"; node .report/packages/dev/src/trivy-report.ts trivy.json; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Critical vulnerabilities with a fix
+        run: |
+          found=$(jq -r '
+            [.Results[]? | .Target as $target | .Vulnerabilities[]?
+              | select(.Severity == "CRITICAL" and ((.FixedVersion // "") != ""))
+              | "\(.VulnerabilityID)  \(.PkgName) \(.InstalledVersion), fixed in \(.FixedVersion)  (\($target))"]
+            | unique | .[]' trivy.json)
+          if [ -n "$found" ]; then
+            echo "$found"
+            echo "::error::This image has a CRITICAL vulnerability with a fixed version. Update what ships it, or accept it in .trivyignore with the reason."
+            exit 1
+          fi

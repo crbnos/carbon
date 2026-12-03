@@ -9,8 +9,8 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 | `records/made-up.ts` | What records fill forms with: an address, a person, a later date |
 | `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
 | `onboarding.setup.e2e.ts` | Signs in once, onboards a new company with no demo data, and saves the session the tests use in both apps |
-| `e2e.config.ts` | What a run starts and where: free ports, and the run's own stack, which `crbn test` hands it |
-| `serve.ts` | Starts `apps/erp/build` and `apps/mes/build` |
+| `playwright.config.ts` | What a run starts and where: free ports, and the run's own stack, which `crbn test` hands it |
+| `serve.ts` | Starts the built ERP and MES (the `build` folder each app's build writes) |
 | `.e2e/` | What a run leaves, with the saved session and the two apps' log, `app.log` (ignored) |
 
 `crbn test --e2e` (the `e2e` script) brings its own stack, builds both apps (no time when nothing changed), and runs the tests in Playwright's runner image, so nothing installs a browser. No `crbn up` is needed:
@@ -19,18 +19,18 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 pnpm --filter @carbon/tests e2e                    # every test
 pnpm --filter @carbon/tests e2e purchasing         # one folder
 pnpm --filter @carbon/tests e2e:watch purchasing   # in a browser you can watch, one test at a time
-pnpm --filter @carbon/tests e2e:watch purchasing --step   # and one step at a time, when you press a key
+pnpm --filter @carbon/tests e2e:watch purchasing --debug  # and one step at a time, in Playwright's inspector
 ```
+
+The runner is Playwright's own (`@playwright/test`): what follows `--` goes to `playwright test`, except `--changed-since <ref>`, which runs only the tests whose modules the change since `ref` reaches (`reachedTests` in `@carbon/testing/areas`).
 
 On macOS the runner reaches the apps over the host's network: turn on host networking in Docker Desktop (Settings, Resources, Network), or use OrbStack. Two runs in one checkout share `apps/*/build` and `.e2e/`: run one at a time.
 
 CI does not run these tests unless asked: run them here before you open a pull request.
 
-To run them in CI for a pull request, comment `/e2e` (an owner, member or collaborator of the repository): the tests the change reaches, `/e2e all` for every test, or `/e2e sales purchasing` for some folders. `/e2e failed` runs the failed machines of the commit's last run again, and `/e2e cancel` stops it. The comment starts a run of the pull request's own `browser-tests.yml` (`e2e-command.yml` dispatches it on the branch), so a pull request that changes the suite is tested by its change; a fork's is tested by main's. A test machine installs only what the tests load, `@carbon/dev` and this folder's own package (`package.json` here): add a package a test imports at run time to it. The test jobs never build the apps. They test images of the commit, `carbon/erp` and `carbon/mes`, built as a deployment's are: main's commits have them from Build images, and for a pull request one job builds them once (or takes main's, when the apps' files are the same). Each command is answered at once with a comment of its own, which the run edits: queued, running, then the run's summary, laid out as Vitest's: the counts of files and tests, and each failure with why and where. The run's own page has that and every file with its tests, which is all a run with no pull request has. There is also an "E2E: browser" status on the commit and the traces in the run's artifacts (`.github/workflows/browser-tests.yml`).
+To run them in CI for a pull request, comment `/e2e` (an owner, member or collaborator of the repository): the tests the change reaches, `/e2e all` for every test, or `/e2e sales purchasing` for some folders. `/e2e failed` runs the failed machines of the commit's last run again, and `/e2e cancel` stops it. The comment starts a run of the pull request's own `browser-tests.yml` (`e2e-command.yml` dispatches it on the branch), so a pull request that changes the suite is tested by its change; a fork's is tested by main's. A test machine installs only what it loads: `@carbon/dev`, this folder's own package (`package.json` here), and what the built apps load at run time: add a package a test imports at run time to `package.json` here. The test jobs never build the apps. One job builds them once per run, as `crbn test --e2e` does here, and the test machines take that build from the Actions cache and start it with `crbn test --e2e --built`. The cache is keyed by the files the build reads, and a push to main fills it, so a change that leaves the apps' files as main's has them builds nothing. Each command is answered at once with a comment of its own, which the run edits: queued, running, then the run's summary, laid out as Vitest's: the counts of files and tests, and each failure with why and where. The run's own page has that and every file with its tests, which is all a run with no pull request has. There is also an "E2E: browser" status on the commit and the traces in the run's artifacts (`.github/workflows/browser-tests.yml`).
 
-`serve.ts` starts those images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them (`crbn test --e2e --erp-image … --mes-image …`).
-
-`crbn test` turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).
+`serve.ts` starts images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them (`crbn test --e2e --erp-image … --mes-image …`). Run workflow with `images` on a commit of main runs the suite against the images Build images published for it.
 
 The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut). In a production build that needs `CARBON_TEST_SIGN_IN=1`, which the run sets, and works only where the apps and the database API are all on this machine.
 
@@ -41,7 +41,7 @@ To test another instance, where nothing is built or started and whose login take
 ```ts
 import { test } from "../test.ts";
 
-test("a new part keeps its name", { session: "user" }, async ({ carbon }) => {
+test("a new part keeps its name", async ({ carbon }) => {
   const part = await carbon.part.create({ name: "Bracket" });
   await part.assert.matches({ name: "Bracket" });
 });

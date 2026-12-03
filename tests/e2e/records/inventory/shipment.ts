@@ -14,15 +14,15 @@ export const shipment = defineRecord({
     const { app, ui } = context;
     return {
       async post() {
-        await app.open(`/x/shipment/${shipment.id}/details`);
+        await app.goto(`/x/shipment/${shipment.id}/details`);
         await ui.action("shipment.post").tap();
         await ui.dialog("shipment.post").submit();
       },
 
       /** Makes a draft invoice of what was shipped. */
       async invoice() {
-        await app.open(`/x/shipment/${shipment.id}/details`);
-        await ui.action("shipment.invoice").tap({ waitForSubmission: true });
+        await app.goto(`/x/shipment/${shipment.id}/details`);
+        await ui.action("shipment.invoice").tap({ waitForPage: true });
         const id = await ui.recordId("sales-invoice");
         return bindRecord(salesInvoice, { id }, context);
       },
@@ -33,7 +33,7 @@ export const shipment = defineRecord({
         hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
           expectJournal(context, `/x/shipment/${shipment.id}`, accounts),
         async hasStatus(status: string) {
-          await app.open(`/x/shipment/${shipment.id}`);
+          await app.goto(`/x/shipment/${shipment.id}`);
           await ui.status().sees(status);
         }
       }

@@ -27,7 +27,7 @@ export const lease = defineRecord({
 
   /** The setup's first step; the lease is a draft until it is activated. */
   async create({ app, ui }, { supplier }: { supplier: Supplier }) {
-    await app.open("/x/lease/new");
+    await app.goto("/x/lease/new");
     const entered = await ui.save(details, {
       supplierId: supplier.name,
       supplierLocationId: supplier.location,
@@ -45,7 +45,7 @@ export const lease = defineRecord({
     const setup = `/x/lease/${lease.id}/setup`;
     return {
       async addAsset(input: { paymentAmount: number }) {
-        await app.open(`${setup}/assets`);
+        await app.goto(`${setup}/assets`);
         await ui.press("Add Asset");
         await ui.save(newAsset, {
           description: unique(faker.commerce.productName()),
@@ -56,7 +56,7 @@ export const lease = defineRecord({
 
       /** Goes through the rest of the setup, and starts the lease. */
       async activate() {
-        await app.open(`${setup}/assets`);
+        await app.goto(`${setup}/assets`);
         await ui.press("Next");
         await ui.press("Next");
         await ui.press("Next");
@@ -67,7 +67,7 @@ export const lease = defineRecord({
 
       /** Drafts a purchase invoice of each payment that is due. */
       async invoice() {
-        await app.open(`/x/lease/${lease.id}/details`);
+        await app.goto(`/x/lease/${lease.id}/details`);
         await ui.press("Invoice Now");
         await ui.press("Invoice", { saves: true });
       },
@@ -75,16 +75,16 @@ export const lease = defineRecord({
       assert: {
         /** The setup's first step shows what was `entered`. */
         async matchesEntered() {
-          await app.open(`${setup}/details`);
+          await app.goto(`${setup}/details`);
           await ui.form("lease").shows(lease.entered);
         },
         async hasStatus(status: string) {
-          await app.open(`/x/lease/${lease.id}/details`);
+          await app.goto(`/x/lease/${lease.id}/details`);
           await ui.status().sees(status);
         },
         /** Its first payment, of `amount`, is on a draft invoice. */
         async isInvoiced(amount: number) {
-          await app.open(`/x/lease/${lease.id}/details`);
+          await app.goto(`/x/lease/${lease.id}/details`);
           const due = formatDate(lease.entered.commencementDate ?? "");
           await ui.in("row", { holding: due }).sees(usd(amount), "Draft");
         }

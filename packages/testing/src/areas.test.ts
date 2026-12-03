@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { areasFilter, changeAreas, testAreas } from "./areas";
+import { changeAreas, reachedTests, testAreas } from "./areas";
 
 const layout = {
   suite: "tests/e2e",
@@ -17,7 +17,18 @@ const files: Record<string, string> = {
     import { receipt } from "./records/inventory/receipt.ts";
     import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
     import { supplier } from "./records/purchasing/supplier.ts";
-    import { inspection } from "./records/quality/inspection.ts";`,
+    import { inspection } from "./records/quality/inspection.ts";
+    import { workCenter } from "./records/resources/work-center.ts";
+    import { itemPostingGroup } from "./records/items/item-posting-group.ts";
+    import { part } from "./records/items/part.ts";`,
+  "tests/e2e/records/resources/work-center.ts": `
+    import type { w } from "~/modules/resources/resources.models";`,
+  "tests/e2e/records/items/item-posting-group.ts": "",
+  "tests/e2e/records/items/part.ts": `
+    const postingGroupId = await setup.itemPostingGroup();`,
+  "tests/e2e/production/job.e2e.ts": `
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const workCenter = await carbon.setup.workCenter();`,
   "tests/e2e/records/purchasing/purchase-order.ts": `
     import type { x } from "~/modules/purchasing/purchasing.models";
     import { receipt } from "../inventory/receipt.ts";
@@ -51,6 +62,14 @@ describe("testAreas", () => {
   it("takes its folder and every module its records reach", () => {
     expect(testAreas(layout, "tests/e2e/sales/order.e2e.ts", read)).toEqual(
       new Set(["sales", "purchasing", "inventory", "accounting"])
+    );
+  });
+});
+
+describe("testAreas through setup", () => {
+  it("reaches the records a test or a record makes through setup", () => {
+    expect(testAreas(layout, "tests/e2e/production/job.e2e.ts", read)).toEqual(
+      new Set(["production", "items", "resources"])
     );
   });
 });
@@ -95,39 +114,23 @@ describe("changeAreas", () => {
   });
 });
 
-describe("areasFilter", () => {
+describe("reachedTests", () => {
   const tests = [
-    { id: "setup", file: "sign-in.setup.e2e.ts", titlePath: [], tags: [] },
-    { id: "order", file: "sales/order.e2e.ts", titlePath: [], tags: [] },
-    {
-      id: "inspection",
-      file: "quality/inspection.e2e.ts",
-      titlePath: [],
-      tags: []
-    }
+    "tests/e2e/sales/order.e2e.ts",
+    "tests/e2e/quality/inspection.e2e.ts"
   ];
-  const run = (changed: string[]) =>
-    // The filter reads files by their absolute paths.
-    areasFilter(layout, (path) => read(path.replace("/repo/", ""))).filter(
-      tests,
-      {
-        projectRoot: "/repo/tests/e2e",
-        changes: { base: "abc", root: "/repo", files: changed },
-        signal: new AbortController().signal,
-        log: () => {},
-        redact: (text) => text
-      }
-    );
+  const run = (changed: string[]) => reachedTests(layout, changed, tests, read);
 
   it("leaves out a test the change does not reach", () => {
-    const result = run(["apps/erp/app/modules/inventory/receipt.ts"]);
-    expect(Object.keys(result.exclude)).toEqual(["inspection"]);
-    expect(result.relevance).toEqual({ order: 1 });
+    expect(run(["apps/erp/app/modules/inventory/receipt.ts"])).toEqual({
+      files: ["tests/e2e/sales/order.e2e.ts"],
+      note: "modules changed: inventory"
+    });
   });
 
   it("runs every test for a change in no one module", () => {
-    const result = run(["packages/react/src/Button.tsx"]);
-    expect(result.exclude).toEqual({});
-    expect(result.note).toContain("packages/react/src/Button.tsx");
+    expect(run(["packages/react/src/Button.tsx"])).toEqual({
+      note: "packages/react/src/Button.tsx is in no one module, so every test runs"
+    });
   });
 });

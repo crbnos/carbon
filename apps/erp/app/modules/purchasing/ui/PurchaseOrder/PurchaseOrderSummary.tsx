@@ -29,12 +29,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { LuChevronRight, LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import {
-  DateTime,
-  MethodIcon,
-  RevisionSuffix,
-  SupplierAvatar
-} from "~/components";
+import { DateTime, MethodIcon, RevisionSuffix } from "~/components";
 import { useAccounts } from "~/components/Form/Account";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { useShowRecordPanel } from "~/components/Layout/Panels";
@@ -633,9 +628,6 @@ const PurchaseOrderSummary = ({
             </CardDescription>
           </div>
           <div className="flex flex-col gap-1 items-end max-md:w-full max-md:min-w-0 max-md:items-start max-md:[&>*]:max-w-full max-md:[&_span]:truncate">
-            <SupplierAvatar
-              supplierId={routeData?.purchaseOrder.supplierId ?? null}
-            />
             {routeData?.purchaseOrder?.orderDate && (
               <span className="text-xs text-muted-foreground tracking-tight">
                 Ordered{" "}

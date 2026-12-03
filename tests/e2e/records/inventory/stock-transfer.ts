@@ -13,12 +13,12 @@ export const stockTransfer = defineRecord({
     return {
       /** Moves its only line. */
       async pick() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Pick", { saves: true });
       },
       assert: {
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }

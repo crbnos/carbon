@@ -33,6 +33,7 @@ import { providerRoleBackfilled } from "./conformance/drift/provider-role-backfi
 import { scheduledSqlConstants } from "./conformance/drift/scheduled-sql-constants";
 import { featureDocLinked } from "./conformance/guides/feature-doc-linked";
 import { fileLoadBudget } from "./conformance/guides/file-load-budget";
+import { guideCommandExists } from "./conformance/guides/guide-command-exists";
 import { guidePathExists } from "./conformance/guides/guide-path-exists";
 import { guideSizeBudget } from "./conformance/guides/guide-size-budget";
 import { guideSymbolExists } from "./conformance/guides/guide-symbol-exists";
@@ -119,6 +120,7 @@ export const CHECKS: Check[] = [
   guidePathExists,
   ruleGlobMatches,
   noClaudeMd,
+  guideCommandExists,
   guideSizeBudget,
   guideSymbolExists,
   fileLoadBudget,

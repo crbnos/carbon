@@ -6,7 +6,7 @@ Customer-built automation: the workflow list, the full-screen builder canvas, ve
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/workflows
+cd tests && pnpm exec vitest list integration/workflows
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/workflows
 ```

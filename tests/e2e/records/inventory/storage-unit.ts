@@ -20,7 +20,7 @@ export const storageUnit = defineRecord({
 
   /** A storage unit at the user's location, which the form proposes. */
   async create({ app, ui }: RecordContext, input: StorageUnitInput = {}) {
-    await app.open("/x/inventory/storage-units/new");
+    await app.goto("/x/inventory/storage-units/new");
     const entered = await ui.save(newStorageUnit, {
       name: unique("Bin"),
       ...input
