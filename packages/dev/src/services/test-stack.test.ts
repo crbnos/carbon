@@ -151,7 +151,8 @@ describe("appEnv", () => {
       RESEND_API_KEY: "",
       INNGEST_DEV: "1",
       INNGEST_BASE_URL: "http://127.0.0.1:5004",
-      INNGEST_SERVE_HOST: "http://127.0.0.1:6001"
+      // Inngest runs in a container: 127.0.0.1 there is its own.
+      INNGEST_SERVE_HOST: "http://host.docker.internal:6001"
     });
     for (const name of ["ERP_URL", "MES_URL", "SUPABASE_URL"]) {
       expect(new URL(env[name] ?? "").hostname).toBe("127.0.0.1");

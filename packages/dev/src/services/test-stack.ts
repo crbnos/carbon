@@ -156,7 +156,9 @@ export function appEnv(
     ...(stack.inngestPort
       ? { INNGEST_BASE_URL: localhost(stack.inngestPort) }
       : {}),
-    INNGEST_SERVE_HOST: erpUrl
+    // Where Inngest calls the ERP's functions, as its container reaches the
+    // host: the ERP registers this address, and 127.0.0.1 there is Inngest's own.
+    INNGEST_SERVE_HOST: `http://host.docker.internal:${ports.erp}`
   };
 }
 
