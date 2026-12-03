@@ -29,10 +29,12 @@ test.describe("users.account-settings", () => {
     ui
   }) => {
     const app = createApp(page, baseURL ?? "");
-    await app.goto("/x?account=profile");
+    // Home opens on the last page visited, which must not swallow the link.
+    await app.goto("/x/sales/customers");
+    await page.goto("/x?account=profile");
     await expect(pane(page, "Profile")).toBeVisible();
     // The link only opens the modal: the address keeps nothing of it.
-    expect(new URL(page.url()).search).toBe("");
+    await expect.poll(() => new URL(page.url()).search).toBe("");
 
     const about = faker.lorem.sentence({ min: 3, max: 6 });
     await ui.type("About", about);
