@@ -21,3 +21,20 @@ export async function requireSupplierApproval({ app, ui }: RecordContext) {
   await rule.press("All Employees");
   await ui.save(newRule, { defaultApproverId: any, enabled: true });
 }
+
+/** Makes a purchase order above `amount` wait for an approval, which any
+ *  employee gives. */
+export async function requirePurchaseOrderApproval(
+  { app, ui }: RecordContext,
+  amount: number
+) {
+  await app.goto("/x/settings/approval-rules/new?type=purchaseOrder");
+  const rule = ui.form("approvalRule");
+  await rule.press("Who Can Approve");
+  await rule.press("All Employees");
+  await ui.save(newRule, {
+    lowerBoundAmount: amount,
+    defaultApproverId: any,
+    enabled: true
+  });
+}
