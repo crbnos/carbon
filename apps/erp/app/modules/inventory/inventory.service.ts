@@ -118,6 +118,7 @@ import {
   levelReplenishmentQuantity,
   type StockTransferLineDraft
 } from "@carbon/database/stock-transfer";
+import { getStrictBackflushSettings } from "@carbon/database/strict-backflush";
 import { consumableInWholeAssemblies } from "@carbon/database/supersession-pick";
 import {
   claimTravelerPrint,
@@ -172,9 +173,7 @@ import { upsertDocument } from "~/modules/documents/documents.service";
 import {
   buildProjectCipRow,
   reverseProjectCipRows,
-  writeProjectCipRows
-} from "~/modules/projects/project-cip";
-import {
+  writeProjectCipRows,
   buildProjectLedgerRow,
   insertProjectLedgerRows,
   issueReturnUnitCost,
@@ -182,8 +181,14 @@ import {
   loadJobConsumptionRows,
   loadJobProjectCharge,
   reverseProjectLedgerRows,
-  splitReceiptChargedDrafts
-} from "~/modules/projects/project-posting";
+  splitReceiptChargedDrafts,
+  resolveProjectPostingAccount,
+  projectPostingKey,
+  ProjectChargeError,
+  loadProjectPostingContexts,
+  isUnallowableCharge,
+  assertChargeable
+} from "~/modules/projects/projects.service";
 import {
   PURCHASE_ORDER_RELEASED_STATUSES,
   purchaseOrderStatusAfterReversal,
@@ -200,7 +205,9 @@ import {
   rentalShipmentVoidBlocker,
   returnRentalUnit,
   unitLabel,
-  unitReturnValidator
+  unitReturnValidator,
+  splitBillingRowForDelivery,
+  restoreBillingRowAfterVoid
 } from "~/modules/sales/sales.service";
 import * as settingsService from "~/modules/settings/settings.service";
 import {
@@ -256,17 +263,14 @@ import {
   type UnitCostChild,
   updatePickMethodDefaultStorageUnitIfNeeded,
   updatePickMethodDefaultStorageUnits,
-  valueMovement
-} from "~/modules/shared/shared.service";
-import {
+  valueMovement,
   assertBinCovers,
   binCoverProblem,
-  getStrictBackflushSettings,
   isStrictBackflush,
   lockStrictBins,
   resolvePullFromStorageUnits,
   strictBackflushRefusal
-} from "~/modules/shared/strict-backflush";
+} from "~/modules/shared/shared.service";
 import type { StorageItem } from "~/types";
 import type { Filter, GenericQueryFilters, Paging } from "~/utils/query";
 import {
@@ -280,17 +284,9 @@ import { getItemStorageUnitQuantities } from "../items/items.utils";
 import { rescheduleJob } from "../production/production.service";
 import {
   coverageLineDescription,
-  serviceCoverageAccount
-} from "../service/service-job-plan";
-import { lockServiceJob } from "../service/service.service";
-import {
-  hardenPegsForSupply,
-  linkPegsToItemLedger,
-  softenPegsForReturn,
-  softenPegsOfItemLedger,
-  stripeCostLedgerRows,
-  stripeItemLedgerRows
-} from "./grouped-receipt";
+  serviceCoverageAccount,
+  lockServiceJob
+} from "../service/service.service";
 import type {
   batchPropertyOrderValidator,
   batchPropertyValidator,
@@ -337,34 +333,6 @@ import {
   writeOffRestoreQuantity
 } from "./inventory.utils";
 import { renderPackingSlip } from "./packing-slip.pdf";
-import { loadReceiptProjectRoutes } from "./receipt-project-routes";
-import {
-  createServiceJobsForReturn,
-  isServiceReturnType,
-  type ServiceReturnUnit,
-  voidServiceJobsForReturn
-} from "./receipt-service-return";
-import { upsertShippedCustomerAssets } from "./shipment-customer-assets";
-import {
-  postContractShipment,
-  voidContractShipment
-} from "./shipment-customer-contract";
-import {
-  addReturnLineQuantityShipped,
-  loadServiceReturnLineIds,
-  loadWarrantyReturnLineIds,
-  type ServiceUnit,
-  shipServiceUnits,
-  unshipServiceUnits
-} from "./shipment-service-return";
-import {
-  effectiveSuccessorId,
-  type PickSupersession,
-  pickSupersessionItemId,
-  resolvePickRule,
-  resolvePickTarget,
-  splitConsumeFirstPick
-} from "./supersession-pick";
 import type {
   Activity,
   ActivityInput,
@@ -376,6 +344,7 @@ import type {
   TrackedEntity
 } from "./types";
 
+import { textToRichTextDoc } from "@carbon/utils/tiptap";
 import {
   type ActivityStepRecord,
   batchOutputSerialsByIndex,
@@ -1777,9 +1746,11 @@ export async function getStorageUnitsListForLocation(
   );
 }
 
-// Tree shape from storageUnits_recursive view: each row has its 1-based depth
-// and the full ancestorPath (root → node ids). Sort by ancestorPath so the
-// caller can render a flat list that visually nests by depth.
+/**
+ * Tree shape from storageUnits_recursive view: each row has its 1-based depth
+ * and the full ancestorPath (root → node ids). Sort by ancestorPath so the
+ * caller can render a flat list that visually nests by depth.
+ */
 export async function getStorageUnitsTreeForLocation(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1852,8 +1823,10 @@ export async function getEffectiveWorkCenterId(
   });
 }
 
-// Roots only (depth = 1). Honors search/filter/pagination so the table can
-// paginate top-level storage units while children load lazily on demand.
+/**
+ * Roots only (depth = 1). Honors search/filter/pagination so the table can
+ * paginate top-level storage units while children load lazily on demand.
+ */
 export const STORAGE_UNIT_ROOTS_PAGING: Paging = {
   defaultSorts: [{ column: "name", ascending: true }]
 };
@@ -1880,8 +1853,10 @@ export async function getStorageUnitRoots(
   return query;
 }
 
-// Immediate children of a single parent (one level deep). Used by the lazy
-// expand handler in the StorageUnits table.
+/**
+ * Immediate children of a single parent (one level deep). Used by the lazy
+ * expand handler in the StorageUnits table.
+ */
 export async function getStorageUnitChildren(
   client: SupabaseClient<Database>,
   parentId: string
@@ -1893,12 +1868,14 @@ export async function getStorageUnitChildren(
     .order("name");
 }
 
-// Descendants of the given root ids, from just below the roots (depth > 1) down
-// to `maxDepth` inclusive. A node is a descendant of a root when that root
-// appears in its ancestorPath, so a single `overlaps` query returns the
-// subtrees in one round trip. Used to render the tree expanded by default;
-// the depth cap keeps very deep trees from loading their entire subtree
-// eagerly — anything below `maxDepth` still lazy-loads on demand.
+/**
+ * Descendants of the given root ids, from just below the roots (depth > 1) down
+ * to `maxDepth` inclusive. A node is a descendant of a root when that root
+ * appears in its ancestorPath, so a single `overlaps` query returns the
+ * subtrees in one round trip. Used to render the tree expanded by default;
+ * the depth cap keeps very deep trees from loading their entire subtree
+ * eagerly — anything below `maxDepth` still lazy-loads on demand.
+ */
 export async function getStorageUnitSubtrees(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1934,8 +1911,10 @@ export async function getStorageUnitSubtrees(
   };
 }
 
-// Set of storageUnit ids that have at least one child in the given location.
-// Drives whether the table renders an expand chevron on a row.
+/**
+ * Set of storageUnit ids that have at least one child in the given location.
+ * Drives whether the table renders an expand chevron on a row.
+ */
 export async function getStorageUnitParentIdsWithChildren(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1957,10 +1936,12 @@ export async function getStorageUnitParentIdsWithChildren(
   return { data: Array.from(ids), error: null };
 }
 
-// Search-mode payload: every storage unit whose name matches `search` PLUS
-// every ancestor of each match, so the tree path renders intact. Returns the
-// flat ordered row set + the parentIds that should be pre-expanded so that
-// matches are visible to the user.
+/**
+ * Search-mode payload: every storage unit whose name matches `search` PLUS
+ * every ancestor of each match, so the tree path renders intact. Returns the
+ * flat ordered row set + the parentIds that should be pre-expanded so that
+ * matches are visible to the user.
+ */
 export async function searchStorageUnitsWithAncestors(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -2305,10 +2286,12 @@ export async function getShippingTermsList(
     .order("name", { ascending: true });
 }
 
-// Merge >=2 same-item Available lots into ONE new entity (fresh id, summed
-// quantity, earliest expiry) with genealogy back to every parent. The `issue`
-// posting (`issueMaterial`) owns the writes; see `buildBatchMergeRecords`
-// (@carbon/utils).
+/**
+ * Merge >=2 same-item Available lots into ONE new entity (fresh id, summed
+ * quantity, earliest expiry) with genealogy back to every parent. The `issue`
+ * posting (`issueMaterial`) owns the writes; see `buildBatchMergeRecords`
+ * (@carbon/utils).
+ */
 export async function mergeTrackedEntities(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -2764,12 +2747,14 @@ export async function insertManualInventoryAdjustment(
   return { data: result.data?.itemLedger ?? null, error: null };
 }
 
-// Authoritative effective quantity for a movement's correction group: resolve
-// the ultimate root by walking correctionOfItemLedgerId, then sum the root and
-// every correction in the group (BFS — historical count corrections chained
-// fix→fix). Mirrors the walk inside the correct-stock-movement server function;
-// the modal pre-fills from this so the user never submits a value derived from
-// an incomplete page of movements.
+/**
+ * Authoritative effective quantity for a movement's correction group: resolve
+ * the ultimate root by walking correctionOfItemLedgerId, then sum the root and
+ * every correction in the group (BFS — historical count corrections chained
+ * fix→fix). Mirrors the walk inside the correct-stock-movement server function;
+ * the modal pre-fills from this so the user never submits a value derived from
+ * an incomplete page of movements.
+ */
 export async function getStockMovementEffectiveQuantity(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -2859,8 +2844,10 @@ export async function getInventoryCount(
     .single();
 }
 
-// Item, then storage unit, then serial or batch number: the lines of one
-// item in one bin sit together, which the count sheet groups under a header.
+/**
+ * Item, then storage unit, then serial or batch number: the lines of one
+ * item in one bin sit together, which the count sheet groups under a header.
+ */
 export const INVENTORY_COUNT_LINES_PAGING: Paging = {
   defaultSorts: [
     { column: "itemReadableIdWithRevision", ascending: true },
@@ -2908,9 +2895,11 @@ export const INVENTORY_COUNT_GROUPS_PAGING: Paging = {
   ]
 };
 
-// One row per (item, storage unit) of a count: the rows of the count sheet.
-// `unitNumbers` holds every serial and batch number of the group, so a search
-// for a unit's number finds the group that holds it.
+/**
+ * One row per (item, storage unit) of a count: the rows of the count sheet.
+ * `unitNumbers` holds every serial and batch number of the group, so a search
+ * for a unit's number finds the group that holds it.
+ */
 export async function getInventoryCountGroups(
   client: SupabaseClient<Database>,
   inventoryCountId: string,
@@ -2936,10 +2925,12 @@ export async function getInventoryCountGroups(
   return query;
 }
 
-// For each tracked line, the bin a unit moved to or from: a unit the system
-// expects in one bin and found in another has a snapshot line and a line
-// added while counting. Only that pair is a move. A batch the system expects
-// in 2 bins is not, and its lines are absent.
+/**
+ * For each tracked line, the bin a unit moved to or from: a unit the system
+ * expects in one bin and found in another has a snapshot line and a line
+ * added while counting. Only that pair is a move. A batch the system expects
+ * in 2 bins is not, and its lines are absent.
+ */
 export async function getInventoryCountOtherBins(
   client: SupabaseClient<Database>,
   args: {
@@ -2996,8 +2987,10 @@ export async function getInventoryCountOtherBins(
   return result;
 }
 
-// The groups (item and storage unit) of the lines on a page, for their
-// headers on the count sheet.
+/**
+ * The groups (item and storage unit) of the lines on a page, for their
+ * headers on the count sheet.
+ */
 export async function getInventoryCountGroupSummaries(
   client: SupabaseClient<Database>,
   args: { inventoryCountId: string; companyId: string; groupIds: string[] }
@@ -3014,8 +3007,10 @@ export async function getInventoryCountGroupSummaries(
   return groups.data ?? [];
 }
 
-// Aggregate counts for the confirm dialog. Computed server-side so the warnings
-// stay accurate regardless of which page of lines is currently loaded.
+/**
+ * Aggregate counts for the confirm dialog. Computed server-side so the warnings
+ * stay accurate regardless of which page of lines is currently loaded.
+ */
 export async function getInventoryCountLineSummary(
   client: SupabaseClient<Database>,
   inventoryCountId: string,
@@ -3039,10 +3034,12 @@ export async function getInventoryCountLineSummary(
   };
 }
 
-// Every item-ledger adjustment a count posted (including stock-movement
-// corrections, which copy the count's documentType/documentId), found via the
-// movement's `documentType`/`documentId` back-reference. Used to show a posted
-// count what it actually did to inventory. Chronological.
+/**
+ * Every item-ledger adjustment a count posted (including stock-movement
+ * corrections, which copy the count's documentType/documentId), found via the
+ * movement's `documentType`/`documentId` back-reference. Used to show a posted
+ * count what it actually did to inventory. Chronological.
+ */
 export async function getInventoryCountMovements(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -3096,12 +3093,14 @@ export async function deleteInventoryCount(
   );
 }
 
-// Snapshot the current on-hand into count lines: one line per
-// (item, storage unit, tracked entity) bucket that has any ledger history in
-// scope — positive, negative, or net-zero — so the counter can verify expected-
-// empty bins and correct discrepancies. On-hand is summed from `itemLedger`
-// (status-aware: excludes Rejected, matching `get_inventory_quantities`).
-// Idempotent: safe to re-run to re-snapshot while the count is Draft.
+/**
+ * Snapshot the current on-hand into count lines: one line per
+ * (item, storage unit, tracked entity) bucket that has any ledger history in
+ * scope — positive, negative, or net-zero — so the counter can verify expected-
+ * empty bins and correct discrepancies. On-hand is summed from `itemLedger`
+ * (status-aware: excludes Rejected, matching `get_inventory_quantities`).
+ * Idempotent: safe to re-run to re-snapshot while the count is Draft.
+ */
 export async function generateInventoryCountLines(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -3244,15 +3243,11 @@ export async function generateInventoryCountLines(
   });
 }
 
-// Persist a single line's counted quantity. Uses Kysely so the Draft-only guard
-// is part of the same statement: the EXISTS subquery checks the parent count is
-// still Draft *atomically* with the write, closing the TOCTOU window a separate
-// read-then-update would leave open (a concurrent Confirm can't slip in between).
-// Returns the updated row id, or undefined when the line doesn't exist or the
-// count is no longer Draft. Kysely bypasses RLS — authorize at the route first.
-// What a scanned or typed code names on a count. A serial or batch number
-// names its tracked entities (a batch split keeps the number on every part),
-// an item readable id names an item, and anything else is a new number.
+/**
+ * What a scanned or typed code names on a count. A serial or batch number
+ * names its tracked entities (a batch split keeps the number on every part),
+ * an item readable id names an item, and anything else is a new number.
+ */
 export type InventoryCountCode =
   | {
       kind: "entity";
@@ -3341,11 +3336,13 @@ export type InventoryCountUnitOutcome =
   | { outcome: "notInventory"; itemId: string }
   | { outcome: "wrongStorageUnit" };
 
-// Records one scanned or typed unit on a Draft count, in one storage unit.
-// A unit already on the count in this bin is counted; a unit on the count in
-// another bin, or on no line, gets a new line marked `foundDuringCount`. Its
-// state is Unexpected, and the post decides whether it moved or is new.
-// Returns null when the count is not Draft.
+/**
+ * Records one scanned or typed unit on a Draft count, in one storage unit.
+ * A unit already on the count in this bin is counted; a unit on the count in
+ * another bin, or on no line, gets a new line marked `foundDuringCount`. Its
+ * state is Unexpected, and the post decides whether it moved or is new.
+ * Returns null when the count is not Draft.
+ */
 export async function recordInventoryCountUnit(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -3649,10 +3646,12 @@ export async function recordInventoryCountUnit(
   });
 }
 
-// Units with no serial number cannot be told apart, so a group counts them
-// as one quantity. The oldest units count first: `quantity` of them are Found,
-// the rest Missing. More than expected is refused: each extra unit needs a
-// serial number. Returns null when the count is not Draft.
+/**
+ * Units with no serial number cannot be told apart, so a group counts them
+ * as one quantity. The oldest units count first: `quantity` of them are Found,
+ * the rest Missing. More than expected is refused: each extra unit needs a
+ * serial number. Returns null when the count is not Draft.
+ */
 export async function setInventoryCountUnnumberedQuantity(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -3730,9 +3729,11 @@ export type AssignSerialRefusal =
   | "notFoundUnnumbered"
   | "numberTaken";
 
-// Gives a Found unit that has no serial number one. The post writes it to the
-// unit. Refuses a number another unit of the item holds, on the shelf or on
-// this count.
+/**
+ * Gives a Found unit that has no serial number one. The post writes it to the
+ * unit. Refuses a number another unit of the item holds, on the shelf or on
+ * this count.
+ */
 export async function assignInventoryCountSerial(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -3859,12 +3860,14 @@ export type CountImportPlan =
       deletes: string[];
     };
 
-// Plans a count results file against the count, with no database access. A
-// file is a full count of each (item, storage unit) group it counts a row of:
-// units of the group it does not list become Missing, and units added while
-// counting that it does not list are removed. A row with no quantity is not
-// counted yet and leaves its unit as it is. Every error is collected; a file
-// with any error plans no write.
+/**
+ * Plans a count results file against the count, with no database access. A
+ * file is a full count of each (item, storage unit) group it counts a row of:
+ * units of the group it does not list become Missing, and units added while
+ * counting that it does not list are removed. A row with no quantity is not
+ * counted yet and leaves its unit as it is. Every error is collected; a file
+ * with any error plans no write.
+ */
 export function planInventoryCountImport(input: {
   rows: InventoryCountCsvRow[];
   items: CountImportItem[];
@@ -4152,10 +4155,12 @@ export function planInventoryCountImport(input: {
   };
 }
 
-// Imports a count results file onto a Draft count, all or nothing. Reads the
-// count, the items, the storage units and the units the file names, plans the
-// file with `planInventoryCountImport`, and writes it in 3 statements. Returns
-// null when the count is not Draft.
+/**
+ * Imports a count results file onto a Draft count, all or nothing. Reads the
+ * count, the items, the storage units and the units the file names, plans the
+ * file with `planInventoryCountImport`, and writes it in 3 statements. Returns
+ * null when the count is not Draft.
+ */
 export async function importInventoryCountRows(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -4351,9 +4356,11 @@ export async function importInventoryCountRows(
   });
 }
 
-// Removes a line the counter added (an Unexpected unit) from a Draft count.
-// Snapshot lines stay: count them 0 instead. Returns null when nothing was
-// removed.
+/**
+ * Removes a line the counter added (an Unexpected unit) from a Draft count.
+ * Snapshot lines stay: count them 0 instead. Returns null when nothing was
+ * removed.
+ */
 export async function removeInventoryCountUnit(
   db: Kysely<KyselyDatabase>,
   args: { lineId: string; companyId: string }
@@ -4381,6 +4388,14 @@ export async function removeInventoryCountUnit(
     .executeTakeFirst();
 }
 
+/**
+ * Persist a single line's counted quantity. Uses Kysely so the Draft-only guard
+ * is part of the same statement: the EXISTS subquery checks the parent count is
+ * still Draft *atomically* with the write, closing the TOCTOU window a separate
+ * read-then-update would leave open (a concurrent Confirm can't slip in between).
+ * Returns the updated row id, or undefined when the line doesn't exist or the
+ * count is no longer Draft. Kysely bypasses RLS — authorize at the route first.
+ */
 export async function updateInventoryCountLine(
   db: Kysely<KyselyDatabase>,
   args: z.infer<typeof inventoryCountLineValidator> & {
@@ -5705,10 +5720,12 @@ export type UnresolvedPickingListLine = {
   outstanding: number;
 };
 
-// Lines still owing material when Finish is pressed. "Unresolved" = a line the
-// operator neither fully picked, cancelled, nor explicitly marked Short — i.e.
-// silently left behind. `hasShort` reports whether any acknowledged shortfall
-// exists, which forces the final header status to Partial rather than Completed.
+/**
+ * Lines still owing material when Finish is pressed. "Unresolved" = a line the
+ * operator neither fully picked, cancelled, nor explicitly marked Short — i.e.
+ * silently left behind. `hasShort` reports whether any acknowledged shortfall
+ * exists, which forces the final header status to Partial rather than Completed.
+ */
 export async function getUnresolvedPickingListLines(
   client: SupabaseClient<Database>,
   pickingListId: string,
@@ -11239,15 +11256,17 @@ async function loadAccounting(
     dimensions
   };
 }
-// Pure decision for how a counted tracked entity's quantity and status settle.
-// A count books its ledger delta from the SNAPSHOT taken when the count was
-// generated; the entity's live quantity may have moved since. Applying the same
-// delta to the live quantity keeps entity and ledger in step. Below zero, the
-// entity's own quantity is below what the ledger holds (it drifted), so it
-// takes `ledgerTotal`, the ledger's total after this count. A Consumed unit
-// always takes `ledgerTotal`: counted on the shelf it comes back Available,
-// counted 0 it stays Consumed. Only a negative ledger total means stock moved
-// since the count: null, recount the line.
+/**
+ * Pure decision for how a counted tracked entity's quantity and status settle.
+ * A count books its ledger delta from the SNAPSHOT taken when the count was
+ * generated; the entity's live quantity may have moved since. Applying the same
+ * delta to the live quantity keeps entity and ledger in step. Below zero, the
+ * entity's own quantity is below what the ledger holds (it drifted), so it
+ * takes `ledgerTotal`, the ledger's total after this count. A Consumed unit
+ * always takes `ledgerTotal`: counted on the shelf it comes back Available,
+ * counted 0 it stays Consumed. Only a negative ledger total means stock moved
+ * since the count: null, recount the line.
+ */
 export function resolveCountedEntity<S extends string>(input: {
   currentQuantity: number;
   delta: number;
@@ -11372,17 +11391,19 @@ class SerialQuantityError extends InvalidLinesError {
   }
 }
 
-// Inventory Count posting uses snapshot-delta reconciliation: for each counted
-// line we post a single Positive/Negative adjustment for the variance the counter
-// reviewed — `counted - systemQuantity` (the FROZEN snapshot on the line), NOT
-// `counted - live on-hand`. This preserves any stock movements that posted between
-// the snapshot and the post (a receipt/shipment isn't clobbered; the correction is
-// applied on top of it). Each variance books through the shared posting core:
-// item ledger + cost layers + a GL journal (Provisional before the accounting
-// cutover, Posted after it) against the inventory adjustment variance account.
-// A count posts exactly once (Posted is terminal). Fixing a posted movement
-// happens per-movement via the correct-stock-movement server function, which
-// links the fix through itemLedger.correctionOfItemLedgerId.
+/**
+ * Inventory Count posting uses snapshot-delta reconciliation: for each counted
+ * line we post a single Positive/Negative adjustment for the variance the counter
+ * reviewed — `counted - systemQuantity` (the FROZEN snapshot on the line), NOT
+ * `counted - live on-hand`. This preserves any stock movements that posted between
+ * the snapshot and the post (a receipt/shipment isn't clobbered; the correction is
+ * applied on top of it). Each variance books through the shared posting core:
+ * item ledger + cost layers + a GL journal (Provisional before the accounting
+ * cutover, Posted after it) against the inventory adjustment variance account.
+ * A count posts exactly once (Posted is terminal). Fixing a posted movement
+ * happens per-movement via the correct-stock-movement server function, which
+ * links the fix through itemLedger.correctionOfItemLedgerId.
+ */
 export const postInventoryCountInput = z.object({
   inventoryCountId: z.string()
 });
@@ -13519,17 +13540,19 @@ export async function postStockTransfer(
     splitEntityId
   };
 }
-// Corrects a posted stock movement by inserting ONE opposite (delta) movement
-// linked to the original via itemLedger.correctionOfItemLedgerId. The caller
-// supplies the SIGNED quantity the movement should have been; the delta is
-// derived against the movement's current effective quantity (original + all
-// prior corrections in its group), so repeated corrections converge.
-//
-// The correction carries the ORIGINAL movement's postingDate and posts its GL
-// journal into the accounting period containing that date (fails when that
-// period is Locked/Closed). entryNumber is a SERIAL and cannot be
-// retro-inserted — "next to the original" is delivered by the postingDate and
-// by the stock-movements UI, which nests corrections under their original.
+/**
+ * Corrects a posted stock movement by inserting ONE opposite (delta) movement
+ * linked to the original via itemLedger.correctionOfItemLedgerId. The caller
+ * supplies the SIGNED quantity the movement should have been; the delta is
+ * derived against the movement's current effective quantity (original + all
+ * prior corrections in its group), so repeated corrections converge.
+ *
+ * The correction carries the ORIGINAL movement's postingDate and posts its GL
+ * journal into the accounting period containing that date (fails when that
+ * period is Locked/Closed). entryNumber is a SERIAL and cannot be
+ * retro-inserted — "next to the original" is delivered by the postingDate and
+ * by the stock-movements UI, which nests corrections under their original.
+ */
 export const correctStockMovementInput = z.object({
   itemLedgerId: z.string(),
   // SIGNED corrected quantity, matching the ledger's sign convention
@@ -13905,7 +13928,7 @@ export const kanbanReplenishInput = z.discriminatedUnion("mode", [
   })
 ]);
 
-// The first three are the scan route's own error strings, kept exact.
+/** The first three are the scan route's own error strings, kept exact. */
 export const KANBAN_REPLENISH_REASONS = {
   missingStorageUnit: "Kanban is missing a from or to storage unit",
   foreignStorageUnit: "Storage unit does not belong to the kanban location",
@@ -14852,12 +14875,14 @@ export type ReceiptVoidCostLedgerPlan = {
   restoringLayers: RestoringLayer[];
 };
 
-// A positive row is a layer the receipt created: the void closes it, unless
-// part of it was already issued or shipped — that stock has moved on, so the
-// void is refused (as the sales return void is) and the remainder is an
-// inventory adjustment. A negative row is what a negative line relieved from
-// older layers: the void puts that stock back as a new layer at the cost that
-// was relieved, the cost the reversing journal credits back to inventory.
+/**
+ * A positive row is a layer the receipt created: the void closes it, unless
+ * part of it was already issued or shipped — that stock has moved on, so the
+ * void is refused (as the sales return void is) and the remainder is an
+ * inventory adjustment. A negative row is what a negative line relieved from
+ * older layers: the void puts that stock back as a new layer at the cost that
+ * was relieved, the cost the reversing journal credits back to inventory.
+ */
 export function planReceiptVoidCostLedger(
   rows: ReceiptCostLedgerRow[]
 ): ReceiptVoidCostLedgerPlan {
@@ -28722,23 +28747,25 @@ export function resolveMaintenanceReturnCost(
 
   return { quantity, unitCost: issuedCost / issuedQuantity };
 }
-// Reopen + capacity top-up after scrapping units of a make method, so the
-// replacement units can run the FULL routing (spec
-// .ai/specs/2026-08-06-scrap-unscrap-flow.md §1.6).
-//
-// - Done operations reopen to Ready (never Canceled); the quantity-sync
-//   interceptor re-flips them once good quantity reaches targetQuantity —
-//   which scrap no longer counts toward (20260807090629).
-// - targetQuantity is NEVER written: it is the good quantity to produce.
-// - operationQuantity (capacity incl. planned scrap allowance) is topped up
-//   only when cumulative actual scrap exceeds the allowance:
-//   needed = targetQuantity + totalScrapped; bump = max(0, needed − current).
-// - job.scrapQuantity mirrors the same monotonic rule for the ROOT make
-//   method so the generated job.productionQuantity stays coherent.
-// - jobMaterial estimates grow by their per-parent quantity × the bump so
-//   backflush caps (estimatedQuantity − quantityIssued) cover the
-//   replacement units. Make-to-Order children are excluded (their capacity
-//   is their own make method's).
+/**
+ * Reopen + capacity top-up after scrapping units of a make method, so the
+ * replacement units can run the FULL routing (spec
+ * .ai/specs/2026-08-06-scrap-unscrap-flow.md §1.6).
+ *
+ * - Done operations reopen to Ready (never Canceled); the quantity-sync
+ *   interceptor re-flips them once good quantity reaches targetQuantity —
+ *   which scrap no longer counts toward (20260807090629).
+ * - targetQuantity is NEVER written: it is the good quantity to produce.
+ * - operationQuantity (capacity incl. planned scrap allowance) is topped up
+ *   only when cumulative actual scrap exceeds the allowance:
+ *   needed = targetQuantity + totalScrapped; bump = max(0, needed − current).
+ * - job.scrapQuantity mirrors the same monotonic rule for the ROOT make
+ *   method so the generated job.productionQuantity stays coherent.
+ * - jobMaterial estimates grow by their per-parent quantity × the bump so
+ *   backflush caps (estimatedQuantity − quantityIssued) cover the
+ *   replacement units. Make-to-Order children are excluded (their capacity
+ *   is their own make method's).
+ */
 export async function applyScrapReplacement(
   trx: Transaction<KyselyDatabase>,
   args: {
@@ -31523,8 +31550,10 @@ async function consumeTrackedEntitiesIntoOperation(
   return { splitEntities, warning: expiredWarning };
 }
 
-// Older serial completions have Complete/Produce genealogy without an
-// Operation marker. A serial must account for exactly one output unit.
+/**
+ * Older serial completions have Complete/Produce genealogy without an
+ * Operation marker. A serial must account for exactly one output unit.
+ */
 export function getOperationSerialOutputs(
   trx: Transaction<KyselyDatabase>,
   companyId: string,
@@ -31569,11 +31598,13 @@ async function isSerialCompleteAtOperation(
   return outputs.length > 0;
 }
 
-// These postings accept both lots and serials. Decide from each unit's own
-// method (or the item's tracking when the method is missing). Taking the
-// unit lock before reading its holds orders a posting against Quality close.
-// `nameHeldUnit` names the serial in the refusal, for a part being consumed,
-// so it is not read as the unit on screen.
+/**
+ * These postings accept both lots and serials. Decide from each unit's own
+ * method (or the item's tracking when the method is missing). Taking the
+ * unit lock before reading its holds orders a posting against Quality close.
+ * `nameHeldUnit` names the serial in the refusal, for a part being consumed,
+ * so it is not read as the unit on screen.
+ */
 export async function lockProductionOutputsForPosting(
   trx: Transaction<KyselyDatabase>,
   companyId: string,
@@ -31633,8 +31664,10 @@ export async function lockProductionOutputsForPosting(
   return entities;
 }
 
-// Production, rework and receipts can all write the job. Take its lock
-// before any operation or output unit.
+/**
+ * Production, rework and receipts can all write the job. Take its lock
+ * before any operation or output unit.
+ */
 export function lockProductionJob(
   trx: Transaction<KyselyDatabase>,
   jobId: string,
@@ -37645,5 +37678,1642 @@ export function kanbanKeyGate(card: {
       return { "purchasing.purchaseOrders": "Create" };
     default:
       return null;
+  }
+}
+
+// Grouped receipt
+
+// Projects Phase 3: distribution at the physical event. A PO line made for a
+// planning group (`purchaseOrderLine.planningGroupId`) has no project. Its
+// receipt splits into member stripes by the line's current pegs:
+// `harden_pegs_for_supply` turns the pegs it covers Hard and returns one row
+// per stripe; the receipt writes its item ledger rows and cost layers per
+// returned row. The remainder follows the group's excess rule (the last row).
+
+type Db = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
+
+/** One row of `harden_pegs_for_supply`: a member stripe of the supply, or the
+ *  excess (`pegId` null; `projectId` the exception project or null for
+ *  common stock). */
+export interface PegStripe {
+  projectId: string | null;
+  quantity: number;
+  pegId: string | null;
+}
+
+/** Calls the one peg split rule for `quantity` units of a supply. */
+export async function hardenPegsForSupply(
+  trx: Db,
+  args: {
+    companyId: string;
+    userId: string;
+    supplyType: Database["public"]["Enums"]["projectPegSupplyType"];
+    supplyId: string;
+    quantity: number;
+  }
+): Promise<PegStripe[]> {
+  const { rows } = await sql<{
+    projectId: string | null;
+    quantity: string | number;
+    pegId: string | null;
+  }>`SELECT "projectId", "quantity", "pegId" FROM harden_pegs_for_supply(
+      ${args.companyId}, ${args.userId},
+      ${args.supplyType}::"projectPegSupplyType", ${args.supplyId},
+      ${args.quantity}::numeric
+    )`.execute(trx);
+  return rows.map((row) => ({
+    projectId: row.projectId,
+    quantity: Number(row.quantity),
+    pegId: row.pegId
+  }));
+}
+
+/**
+ * The reverse of `hardenPegsForSupply`, for a negative receipt on a grouped
+ * PO line. `soften_pegs_for_return` takes the units back from the excess
+ * first (what the line received beyond its Hard pegs), then from the Hard
+ * pegs latest first, and turns the pegs it takes Soft again. One row per
+ * stripe, with positive quantities.
+ */
+export async function softenPegsForReturn(
+  trx: Db,
+  args: {
+    companyId: string;
+    userId: string;
+    supplyType: Database["public"]["Enums"]["projectPegSupplyType"];
+    supplyId: string;
+    quantity: number;
+    /** What the supply received before this return, in inventory units. */
+    receivedQuantity: number;
+  }
+): Promise<PegStripe[]> {
+  const { rows } = await sql<{
+    projectId: string | null;
+    quantity: string | number;
+    pegId: string | null;
+  }>`SELECT "projectId", "quantity", "pegId" FROM soften_pegs_for_return(
+      ${args.companyId}, ${args.userId},
+      ${args.supplyType}::"projectPegSupplyType", ${args.supplyId},
+      ${args.quantity}::numeric, ${args.receivedQuantity}::numeric
+    )`.execute(trx);
+  return rows.map((row) => ({
+    projectId: row.projectId,
+    quantity: Number(row.quantity),
+    pegId: row.pegId
+  }));
+}
+
+export interface StripePiece {
+  /** The index of the row the piece comes from. */
+  rowIndex: number;
+  quantity: number;
+  stripe: PegStripe;
+}
+
+/**
+ * Walks `quantities` (the rows of one receipt line, in order) and `stripes`
+ * together and cuts each row where a stripe ends. A row that spans 2 stripes
+ * gives 2 pieces. What the stripes do not cover goes to the last stripe; the
+ * caller passes stripes that add up to the rows, so that is float noise only.
+ */
+function allocateToStripes(
+  quantities: readonly number[],
+  stripes: readonly PegStripe[]
+): StripePiece[] {
+  const pieces: StripePiece[] = [];
+  if (stripes.length === 0) return pieces;
+  let stripeIndex = 0;
+  let stripeLeft = stripes[0]!.quantity;
+  quantities.forEach((rowQuantity, rowIndex) => {
+    let rowLeft = rowQuantity;
+    while (rowLeft > EPSILON) {
+      const isLastStripe = stripeIndex === stripes.length - 1;
+      if (stripeLeft <= EPSILON && !isLastStripe) {
+        stripeIndex += 1;
+        stripeLeft = stripes[stripeIndex]!.quantity;
+        continue;
+      }
+      const take = isLastStripe ? rowLeft : Math.min(rowLeft, stripeLeft);
+      pieces.push({
+        rowIndex,
+        quantity: round(take),
+        stripe: stripes[stripeIndex]!
+      });
+      rowLeft -= take;
+      stripeLeft -= take;
+    }
+  });
+  return pieces;
+}
+
+type StripeItemLedgerInsert = {
+  quantity: number;
+  projectId?: string | null;
+};
+
+/** The item ledger rows of one grouped receipt line, one per stripe piece.
+ *  A lot that spans 2 stripes gives 2 rows with the same `trackedEntityId`.
+ *  `pegIds` is parallel to `rows`. */
+export function stripeItemLedgerRows<T extends StripeItemLedgerInsert>(
+  rows: readonly T[],
+  stripes: readonly PegStripe[]
+): { rows: (T & { projectId: string | null })[]; pegIds: (string | null)[] } {
+  const pieces = allocateToStripes(
+    rows.map((row) => Number(row.quantity)),
+    stripes
+  );
+  return {
+    rows: pieces.map((piece) => ({
+      ...rows[piece.rowIndex]!,
+      quantity: piece.quantity,
+      projectId: piece.stripe.projectId
+    })),
+    pegIds: pieces.map((piece) => piece.stripe.pegId)
+  };
+}
+
+type CostLedgerInsert = {
+  quantity?: number | null;
+  cost?: number | null;
+  nominalCost?: number | null;
+  remainingQuantity?: number | null;
+  projectId?: string | null;
+};
+
+/** The cost layers of one grouped receipt line, one per stripe piece, at the
+ *  receipt's unit cost. The last piece of a layer takes the rounding rest, so
+ *  the pieces add up to the layer exactly. */
+export function stripeCostLedgerRows<T extends CostLedgerInsert>(
+  rows: readonly T[],
+  stripes: readonly PegStripe[]
+): (T & { projectId: string | null })[] {
+  const pieces = allocateToStripes(
+    rows.map((row) => Number(row.quantity ?? 0)),
+    stripes
+  );
+  // What the earlier pieces of each layer already took.
+  const taken = new Map<
+    number,
+    { cost: number; nominalCost: number; remainingQuantity: number }
+  >();
+  return pieces.map((piece, index) => {
+    const row = rows[piece.rowIndex]!;
+    const rowQuantity = Number(row.quantity ?? 0);
+    const isLastOfRow = pieces[index + 1]?.rowIndex !== piece.rowIndex;
+    const before = taken.get(piece.rowIndex) ?? {
+      cost: 0,
+      nominalCost: 0,
+      remainingQuantity: 0
+    };
+    const share = rowQuantity === 0 ? 0 : piece.quantity / rowQuantity;
+    const part = (value: number | null | undefined, sum: number) =>
+      isLastOfRow
+        ? round(Number(value ?? 0) - sum)
+        : round(Number(value ?? 0) * share);
+    const cost = part(row.cost, before.cost);
+    const nominalCost = part(row.nominalCost, before.nominalCost);
+    const remainingQuantity = part(
+      row.remainingQuantity,
+      before.remainingQuantity
+    );
+    taken.set(piece.rowIndex, {
+      cost: before.cost + cost,
+      nominalCost: before.nominalCost + nominalCost,
+      remainingQuantity: before.remainingQuantity + remainingQuantity
+    });
+    return {
+      ...row,
+      quantity: piece.quantity,
+      cost,
+      nominalCost: row.nominalCost == null ? row.nominalCost : nominalCost,
+      remainingQuantity,
+      projectId: piece.stripe.projectId
+    };
+  });
+}
+
+/** Points each Hard peg at the first item ledger row written for it. The one
+ *  in-place peg update the plan allows. */
+export async function linkPegsToItemLedger(
+  trx: Db,
+  companyId: string,
+  links: readonly { pegId: string; itemLedgerId: string }[]
+): Promise<void> {
+  if (links.length === 0) return;
+  const values = sql.join(
+    links.map((link) => sql`(${link.pegId}, ${link.itemLedgerId})`)
+  );
+  await sql`UPDATE "projectPeg" AS pp
+    SET "itemLedgerId" = v."itemLedgerId"
+    FROM (VALUES ${values}) AS v("pegId", "itemLedgerId")
+    WHERE pp."id" = v."pegId" AND pp."companyId" = ${companyId}`.execute(trx);
+}
+
+/**
+ * The void of a grouped receipt: supersede the Hard pegs of the receipt's item
+ * ledger rows and insert a Soft copy of each, so the next MRP run can re-peg
+ * the open supply. One statement.
+ */
+export async function softenPegsOfItemLedger(
+  trx: Db,
+  args: { companyId: string; userId: string; itemLedgerIds: readonly string[] }
+): Promise<number> {
+  if (args.itemLedgerIds.length === 0) return 0;
+  const { rows } = await sql<{ id: string }>`
+    WITH hard AS (
+      UPDATE "projectPeg"
+      SET "supersededAt" = now()
+      WHERE "companyId" = ${args.companyId}
+        AND "supersededAt" IS NULL
+        AND "state" = 'Hard'
+        AND "itemLedgerId" IN (${sql.join(args.itemLedgerIds)})
+      RETURNING *
+    )
+    INSERT INTO "projectPeg" (
+      "companyId", "planningGroupId", "itemId", "locationId", "supplyType",
+      "supplyId", "projectId", "projectElementId", "demandSourceType",
+      "demandSourceId", "parentPegId", "quantity", "needDate", "state",
+      "createdByRunId", "createdBy"
+    )
+    SELECT "companyId", "planningGroupId", "itemId", "locationId", "supplyType",
+      "supplyId", "projectId", "projectElementId", "demandSourceType",
+      "demandSourceId", "parentPegId", "quantity", "needDate", 'Soft',
+      "createdByRunId", ${args.userId}
+    FROM hard
+    RETURNING "id"`.execute(trx);
+  return rows.length;
+}
+
+// Receipt project routes
+
+// Which purchase order lines of a receipt charge a project, and the account
+// their receipt debits instead of inventory, indirect cost or WIP.
+// Spec: .ai/specs/2026-10-03-projects.md (Charging: the five entry points).
+
+export type ReceiptProjectRoute = {
+  projectId: string;
+  projectElementId: string | null;
+  /** The project account the receipt debits. */
+  accountId: string;
+  /** The consume-to-project job of an outside processing line. */
+  jobId: string | null;
+  /** The asset a Capitalize line builds, else null. */
+  fixedAssetId: string | null;
+  postCapitalization: boolean;
+  /** `isUnallowableCharge` for `accountId`. */
+  unallowable: boolean;
+};
+
+type RoutablePurchaseOrderLine = {
+  id: string;
+  jobId: string | null;
+  projectId: string | null;
+  projectElementId: string | null;
+};
+
+/**
+ * The project route of each purchase order line, keyed by line id. A line
+ * has a route when:
+ * - the order is outside processing and the line's job consumes to a project
+ *   (the job's project account in place of WIP);
+ * - the order is outside processing and the line's job is a capital job
+ *   (`loadJobProjectCharge`'s `keepsWip`): the receipt keeps WIP, which the
+ *   job's completion sweeps onto its asset, and the route only writes the
+ *   project's ledger row, with no CIP row of its own; or
+ * - the order is not outside processing and the line carries a project whose
+ *   treatment on `postingDate` is not Statistical.
+ * A Statistical project keeps today's posting, so it has no route. Every
+ * routed line must take postings (`assertChargeable("commitment")`).
+ * Three queries at most (the jobs, the posting contexts, and the WIP account
+ * for a capital job), never one per line.
+ */
+export async function loadReceiptProjectRoutes(
+  db: Kysely<DB>,
+  companyId: string,
+  args: {
+    purchaseOrderLines: RoutablePurchaseOrderLine[];
+    isOutsideProcessing: boolean;
+    postingDate: string;
+  }
+): Promise<Map<string, ReceiptProjectRoute>> {
+  const routes = new Map<string, ReceiptProjectRoute>();
+  const charges = new Map<
+    string,
+    {
+      projectId: string;
+      projectElementId: string | null;
+      jobId: string | null;
+      capitalJob: boolean;
+    }
+  >();
+
+  if (args.isOutsideProcessing) {
+    const jobIds = [
+      ...new Set(
+        args.purchaseOrderLines
+          .map((line) => line.jobId)
+          .filter((id): id is string => Boolean(id))
+      )
+    ];
+    if (jobIds.length === 0) return routes;
+    const jobs = await db
+      .selectFrom("job")
+      .select(["id", "projectId", "projectElementId", "consumeToProject"])
+      .where("id", "in", jobIds)
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("consumeToProject", "=", true),
+          eb("fixedAssetId", "is not", null)
+        ])
+      )
+      .execute();
+    const jobById = new Map(jobs.map((job) => [job.id, job]));
+    for (const line of args.purchaseOrderLines) {
+      const job = line.jobId ? jobById.get(line.jobId) : undefined;
+      if (!job?.projectId) continue;
+      charges.set(line.id, {
+        projectId: job.projectId,
+        projectElementId: job.projectElementId,
+        jobId: job.id,
+        capitalJob: !job.consumeToProject
+      });
+    }
+  } else {
+    for (const line of args.purchaseOrderLines) {
+      if (!line.projectId) continue;
+      charges.set(line.id, {
+        projectId: line.projectId,
+        projectElementId: line.projectElementId,
+        jobId: null,
+        capitalJob: false
+      });
+    }
+  }
+
+  if (charges.size === 0) return routes;
+
+  const contexts = await loadProjectPostingContexts(db, companyId, [
+    ...charges.values()
+  ]);
+  const hasCapitalJob = [...charges.values()].some((c) => c.capitalJob);
+  const wipAccount = hasCapitalJob
+    ? (
+        await db
+          .selectFrom("accountDefault")
+          .select("workInProgressAccount")
+          .where("companyId", "=", companyId)
+          .executeTakeFirst()
+      )?.workInProgressAccount
+    : null;
+
+  for (const [lineId, { capitalJob, ...charge }] of charges) {
+    const context = contexts.get(
+      projectPostingKey(charge.projectId, charge.projectElementId)
+    );
+    if (!context) {
+      throw new ProjectChargeError(
+        "The project or element of a purchase order line does not exist"
+      );
+    }
+    const { treatment, accountId, fixedAssetId, postCapitalization } =
+      resolveProjectPostingAccount(context, args.postingDate);
+    if (capitalJob) {
+      // Not a capital job unless it builds a Capitalize project's asset;
+      // its receipt then debits WIP with no project row, as before.
+      if (treatment !== "Capitalize") continue;
+      if (!wipAccount) {
+        throw new Error(
+          "workInProgressAccount not configured in account defaults"
+        );
+      }
+      assertChargeable(context, "commitment");
+      routes.set(lineId, {
+        ...charge,
+        accountId: wipAccount,
+        fixedAssetId: null,
+        postCapitalization: false,
+        // The cost ends on the asset the job builds, so its account decides.
+        unallowable: isUnallowableCharge(context, accountId)
+      });
+      continue;
+    }
+    if (treatment === "Statistical" || !accountId) {
+      // A consume-to-project job cannot charge a Statistical project.
+      if (charge.jobId) {
+        throw new ProjectChargeError(
+          "A job cannot consume to a project with no project accounting"
+        );
+      }
+      continue;
+    }
+    assertChargeable(context, "commitment");
+    routes.set(lineId, {
+      ...charge,
+      accountId,
+      fixedAssetId,
+      postCapitalization,
+      unallowable: isUnallowableCharge(context, accountId)
+    });
+  }
+
+  return routes;
+}
+
+// Shipment customer assets
+
+// A shipped serial is a customer asset: whose it is, where it is, and its
+// warranty. Spec: .ai/specs/2026-10-22-service-jobs-and-returns.md (decision 15).
+
+/**
+ * Creates one customer asset per shipped serial, in one statement. The
+ * warranty ends `shippedDate` + the item's `laborWarrantyMonths` and
+ * `partsWarrantyMonths` (null without months). A serial that is already an
+ * asset is a new sale: it moves to the new customer and site, and its ship
+ * date, shipment and warranty dates start again.
+ */
+export async function upsertShippedCustomerAssets(
+  trx: Transaction<DB>,
+  args: {
+    companyId: string;
+    userId: string;
+    shipmentId: string;
+    trackedEntityIds: string[];
+    customerId: string;
+    customerLocationId: string | null;
+    /** YYYY-MM-DD, the company's today. */
+    shippedDate: string;
+  }
+): Promise<void> {
+  const ids = [...new Set(args.trackedEntityIds)];
+  if (ids.length === 0) return;
+
+  // Postgres adds months as a calendar does: Jan 31 + 1 month is Feb 28.
+  await sql`
+    INSERT INTO "customerAsset" (
+      "trackedEntityId", "itemId", "customerId", "customerLocationId",
+      "status", "shippedDate", "laborWarrantyEndDate", "partsWarrantyEndDate",
+      "shipmentId", "source", "companyId", "createdBy"
+    )
+    SELECT te."id", te."itemId", ${args.customerId}, ${args.customerLocationId},
+      'In Service', ${args.shippedDate}::date,
+      CASE WHEN price."laborWarrantyMonths" IS NULL THEN NULL
+        ELSE (${args.shippedDate}::date + make_interval(months => price."laborWarrantyMonths"))::date END,
+      CASE WHEN price."partsWarrantyMonths" IS NULL THEN NULL
+        ELSE (${args.shippedDate}::date + make_interval(months => price."partsWarrantyMonths"))::date END,
+      ${args.shipmentId}, 'Shipment', te."companyId", ${args.userId}
+    FROM "trackedEntity" te
+    LEFT JOIN LATERAL (
+      SELECT p."laborWarrantyMonths", p."partsWarrantyMonths"
+      FROM "itemUnitSalePrice" p
+      WHERE p."itemId" = te."itemId" AND p."companyId" = te."companyId"
+      ORDER BY p."createdAt"
+      LIMIT 1
+    ) price ON TRUE
+    WHERE te."id" IN (${sql.join(ids)})
+      AND te."companyId" = ${args.companyId}
+      AND te."itemId" IS NOT NULL
+    ON CONFLICT ("trackedEntityId", "companyId") DO UPDATE SET
+      "customerId" = EXCLUDED."customerId",
+      "customerLocationId" = EXCLUDED."customerLocationId",
+      "status" = 'In Service',
+      "shippedDate" = EXCLUDED."shippedDate",
+      "laborWarrantyEndDate" = EXCLUDED."laborWarrantyEndDate",
+      "partsWarrantyEndDate" = EXCLUDED."partsWarrantyEndDate",
+      "shipmentId" = EXCLUDED."shipmentId",
+      "updatedBy" = ${args.userId},
+      "updatedAt" = NOW()
+  `.execute(trx);
+}
+
+// Shipment customer contract
+
+// A contract delivery hands over the parts of an Active project contract's
+// part CLINs (spec section 10.4). The job that built each part consumed it to
+// the project, so nothing moves in stock and no journal is posted: the
+// delivery records custody, the typed serial and the date. A Fixed Price
+// line's delivered units move their share of its next billing event to the
+// delivery date (D34); void puts it back.
+
+export async function postContractShipment(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    shipmentId: string;
+    companyId: string;
+    userId: string;
+    today: string;
+    postingDate?: string;
+  }
+): Promise<void> {
+  const { shipmentId, companyId, userId, today } = args;
+  const scope = { companyId, userId };
+
+  await db.transaction().execute(async (trx) => {
+    const deliveredOn = args.postingDate ?? today;
+    const future = futureDeliveryError(deliveredOn, today);
+    if (future) throw new InvalidInputError(future);
+
+    const shipment = await trx
+      .selectFrom("shipment")
+      .select(["id", "shipmentId", "sourceDocumentId", "status"])
+      .where("id", "=", shipmentId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!shipment) throw new NotFoundError("Shipment not found");
+    if (!shipment.sourceDocumentId) {
+      throw new NotFoundError("Contract not found");
+    }
+
+    const contract = await trx
+      .selectFrom("customerContract")
+      .select(["id", "customerContractId", "status"])
+      .where("id", "=", shipment.sourceDocumentId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!contract) throw new NotFoundError("Contract not found");
+    if (contract.status !== "Active") {
+      throw new InvalidInputError(
+        `Contract ${contract.customerContractId} is ${contract.status}; parts are delivered on an Active contract`
+      );
+    }
+
+    const deliveryLines = (
+      await trx
+        .selectFrom("shipmentLine")
+        .select(["id", "lineId", "shippedQuantity"])
+        .where("shipmentId", "=", shipmentId)
+        .where("companyId", "=", companyId)
+        .orderBy("createdAt")
+        .orderBy("id")
+        .execute()
+    ).filter((line) => line.lineId && Number(line.shippedQuantity) > 0);
+    if (deliveryLines.length === 0) {
+      throw new InvalidInputError("Enter a quantity to deliver");
+    }
+    const lineIds = [...new Set(deliveryLines.map((line) => line.lineId!))];
+
+    const [contractLines, jobs, delivered] = await Promise.all([
+      trx
+        .selectFrom("customerContractLine as l")
+        .leftJoin("item as i", (join) =>
+          join
+            .onRef("i.id", "=", "l.itemId")
+            .onRef("i.companyId", "=", "l.companyId")
+        )
+        .select([
+          "l.id",
+          "l.customerContractId",
+          "l.lineItemNumber",
+          "l.description",
+          "l.quantity",
+          "l.rate",
+          "l.billingMethod",
+          "i.readableIdWithRevision"
+        ])
+        .where("l.id", "in", lineIds)
+        .where("l.companyId", "=", companyId)
+        .execute(),
+      trx
+        .selectFrom("job")
+        .select(["customerContractLineId", "quantityComplete"])
+        .where("customerContractLineId", "in", lineIds)
+        .where("companyId", "=", companyId)
+        .where("status", "<>", "Cancelled")
+        .execute(),
+      trx
+        .selectFrom("shipmentLine as sl")
+        .innerJoin("shipment as s", (join) =>
+          join
+            .onRef("s.id", "=", "sl.shipmentId")
+            .onRef("s.companyId", "=", "sl.companyId")
+        )
+        .select(["sl.lineId", "sl.shippedQuantity"])
+        .where("s.sourceDocument", "=", "Customer Contract")
+        .where("s.status", "=", "Posted")
+        .where("sl.lineId", "in", lineIds)
+        .where("sl.companyId", "=", companyId)
+        .execute()
+    ]);
+    const lineById = new Map(contractLines.map((line) => [line.id, line]));
+    const sum = (rows: { key: string | null; value: number }[]) => {
+      const totals = new Map<string, number>();
+      for (const row of rows) {
+        if (!row.key) continue;
+        totals.set(row.key, (totals.get(row.key) ?? 0) + row.value);
+      }
+      return totals;
+    };
+    const completed = sum(
+      jobs.map((job) => ({
+        key: job.customerContractLineId,
+        value: Number(job.quantityComplete)
+      }))
+    );
+    const deliveredBefore = sum(
+      delivered.map((row) => ({
+        key: row.lineId,
+        value: Number(row.shippedQuantity)
+      }))
+    );
+    const deliveringNow = sum(
+      deliveryLines.map((line) => ({
+        key: line.lineId,
+        value: Number(line.shippedQuantity)
+      }))
+    );
+
+    for (const [lineId, quantity] of deliveringNow) {
+      const line = lineById.get(lineId);
+      if (!line || line.customerContractId !== contract.id) {
+        throw new NotFoundError("Contract line not found");
+      }
+      const label =
+        line.lineItemNumber ??
+        line.description ??
+        line.readableIdWithRevision ??
+        "The line";
+      const done = deliveredBefore.get(lineId) ?? 0;
+      const open = Math.min(
+        (completed.get(lineId) ?? 0) - done,
+        Number(line.quantity) - done
+      );
+      if (quantity > open + 1e-9) {
+        throw new InvalidInputError(
+          `${label}: ${quantity} to deliver, but only ${Math.max(open, 0)} built and not delivered`
+        );
+      }
+    }
+
+    for (const deliveryLine of deliveryLines) {
+      const line = lineById.get(deliveryLine.lineId!)!;
+      if (line.billingMethod !== "Fixed") continue;
+      const moved = await splitBillingRowForDelivery(trx, {
+        scope,
+        contractId: contract.id,
+        customerContractLineId: line.id,
+        amount: Number(deliveryLine.shippedQuantity) * Number(line.rate),
+        deliveredOn
+      });
+      if (!moved) continue;
+      await trx
+        .updateTable("shipmentLine")
+        .set({
+          customerContractInvoiceLineId: moved.rowId,
+          previousInvoiceDate: moved.previousInvoiceDate,
+          updatedBy: userId
+        })
+        .where("id", "=", deliveryLine.id)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+
+    await trx
+      .updateTable("shipment")
+      .set({
+        status: "Posted",
+        postingDate: deliveredOn,
+        postedBy: userId
+      })
+      .where("id", "=", shipmentId)
+      .where("companyId", "=", companyId)
+      .execute();
+  });
+}
+
+/** Voids a Posted contract delivery: each Fixed Price line's billing returns
+ *  to where it was. Refused once a moved billing event is invoiced. */
+export async function voidContractShipment(
+  db: Kysely<KyselyDatabase>,
+  args: { shipmentId: string; companyId: string; userId: string }
+): Promise<void> {
+  const { shipmentId, companyId, userId } = args;
+  const scope = { companyId, userId };
+
+  await db.transaction().execute(async (trx) => {
+    const shipment = await trx
+      .selectFrom("shipment")
+      .select(["id", "sourceDocumentId", "status"])
+      .where("id", "=", shipmentId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!shipment) throw new NotFoundError("Shipment not found");
+    if (!shipment.sourceDocumentId) {
+      throw new NotFoundError("Contract not found");
+    }
+    const contract = await trx
+      .selectFrom("customerContract")
+      .select(["id"])
+      .where("id", "=", shipment.sourceDocumentId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!contract) throw new NotFoundError("Contract not found");
+
+    const moved = await trx
+      .selectFrom("shipmentLine")
+      .select(["id", "customerContractInvoiceLineId", "previousInvoiceDate"])
+      .where("shipmentId", "=", shipmentId)
+      .where("companyId", "=", companyId)
+      .where("customerContractInvoiceLineId", "is not", null)
+      .execute();
+    for (const line of moved) {
+      await restoreBillingRowAfterVoid(trx, {
+        scope,
+        contractId: contract.id,
+        row: {
+          rowId: line.customerContractInvoiceLineId!,
+          previousInvoiceDate: line.previousInvoiceDate
+        }
+      });
+    }
+    if (moved.length > 0) {
+      await trx
+        .updateTable("shipmentLine")
+        .set({
+          customerContractInvoiceLineId: null,
+          previousInvoiceDate: null,
+          updatedBy: userId
+        })
+        .where(
+          "id",
+          "in",
+          moved.map((line) => line.id)
+        )
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+
+    await trx
+      .updateTable("shipment")
+      .set({
+        status: "Voided",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", shipmentId)
+      .where("companyId", "=", companyId)
+      .execute();
+  });
+}
+
+// Shipment service return
+
+// Shipping a serviced unit back on its RMA, and the warranty replacement. A
+// Return for Service or Return for Warranty line ships the customer's own
+// unit: it never entered stock, so the line writes no stock ledger, no cost
+// layer and no journal. Its serial, Available while it was at the depot, is
+// Consumed again. Its asset goes back In Service at the RMA's site. A sales order line that replaces a Return for
+// Warranty line is shipped to warranty expense, not cost of goods sold.
+// Spec: .ai/specs/2026-10-22-service-jobs-and-returns.md (The RMA, Postings).
+
+/** A unit shipped back on a Service or Warranty line. */
+export type ServiceUnit = {
+  salesReturnOrderLineId: string;
+  /** The unit's serial, else null. */
+  trackedEntityId: string | null;
+  quantity: number;
+};
+
+/** The job statuses a serviced unit can ship back from. A Cancelled job's
+ *  unit goes back unrepaired. */
+export const SHIP_BACK_JOB_STATUSES = [
+  "Completed",
+  "Invoiced",
+  "Cancelled"
+] as const;
+
+/**
+ * The job of each RMA line among `salesReturnOrderLineIds`: the newest one
+ * not Cancelled, else the newest Cancelled one (as `liveServiceJob`), with its
+ * customer asset.
+ */
+export async function loadReturnLineJobs(
+  db: Kysely<DB> | Transaction<DB>,
+  companyId: string,
+  salesReturnOrderLineIds: string[]
+) {
+  const byLine = new Map<
+    string,
+    {
+      status: string;
+      assetId: string | null;
+      assetStatus: string | null;
+    }
+  >();
+  if (salesReturnOrderLineIds.length === 0) return byLine;
+  const jobs = await db
+    .selectFrom("serviceJob as sj")
+    .leftJoin("customerAsset as ca", (join) =>
+      join
+        .onRef("ca.id", "=", "sj.customerAssetId")
+        .on("ca.companyId", "=", companyId)
+    )
+    .select([
+      "sj.salesReturnOrderLineId",
+      "sj.status",
+      "ca.id as assetId",
+      "ca.status as assetStatus"
+    ])
+    .where("sj.salesReturnOrderLineId", "in", salesReturnOrderLineIds)
+    .where("sj.companyId", "=", companyId)
+    .orderBy(sql`"sj"."status" = 'Cancelled'`)
+    .orderBy("sj.createdAt", "desc")
+    .execute();
+  for (const job of jobs) {
+    if (!job.salesReturnOrderLineId || byLine.has(job.salesReturnOrderLineId))
+      continue;
+    byLine.set(job.salesReturnOrderLineId, {
+      status: job.status,
+      assetId: job.assetId,
+      assetStatus: job.assetStatus
+    });
+  }
+  return byLine;
+}
+
+/** The RMA lines among `salesReturnOrderLineIds` that are Return for Service
+ *  or Return for Warranty. */
+export async function loadServiceReturnLineIds(
+  db: Kysely<DB> | Transaction<DB>,
+  companyId: string,
+  salesReturnOrderLineIds: string[]
+): Promise<Set<string>> {
+  if (salesReturnOrderLineIds.length === 0) return new Set();
+  const lines = await db
+    .selectFrom("salesReturnOrderLine")
+    .select("id")
+    .where("id", "in", salesReturnOrderLineIds)
+    .where("returnType", "in", ["Return for Service", "Return for Warranty"])
+    .where("companyId", "=", companyId)
+    .execute();
+  return new Set(lines.map((line) => line.id));
+}
+
+/** The RMA lines among `salesReturnOrderLineIds` that are Return for
+ *  Warranty: a sales order line that names one is a warranty replacement. */
+export async function loadWarrantyReturnLineIds(
+  db: Kysely<DB> | Transaction<DB>,
+  companyId: string,
+  salesReturnOrderLineIds: string[]
+): Promise<Set<string>> {
+  if (salesReturnOrderLineIds.length === 0) return new Set();
+  const lines = await db
+    .selectFrom("salesReturnOrderLine")
+    .select("id")
+    .where("id", "in", salesReturnOrderLineIds)
+    .where("returnType", "=", "Return for Warranty")
+    .where("companyId", "=", companyId)
+    .execute();
+  return new Set(lines.map((line) => line.id));
+}
+
+/**
+ * Ships serviced units back, in the posting transaction:
+ * 1. Refuses a unit whose line's job (the live one, else the latest
+ *    Cancelled one) is not Completed, Invoiced or Cancelled, or whose asset
+ *    is no longer At Depot.
+ * 2. Sets the serials Consumed and writes one `Return Shipment` activity
+ *    with `At Depot: false`, the serials as its inputs.
+ * 3. Sets the jobs' assets In Service at the RMA's site (else their own),
+ *    shipped today on this shipment.
+ */
+export async function shipServiceUnits(
+  trx: Transaction<DB>,
+  args: {
+    companyId: string;
+    userId: string;
+    today: string;
+    shipmentId: string;
+    shipmentReadableId: string;
+    salesReturnOrderId: string;
+    customerLocationId: string | null;
+    units: ServiceUnit[];
+  }
+): Promise<void> {
+  const { companyId, userId, units } = args;
+  if (units.length === 0) return;
+
+  const jobs = await loadReturnLineJobs(
+    trx,
+    companyId,
+    units.map((unit) => unit.salesReturnOrderLineId)
+  );
+
+  const assetIds: string[] = [];
+  for (const unit of units) {
+    const job = jobs.get(unit.salesReturnOrderLineId);
+    if (
+      !job ||
+      !(SHIP_BACK_JOB_STATUSES as readonly string[]).includes(job.status)
+    ) {
+      throw new InvalidInputError(
+        "Complete the unit's service job before you ship it back"
+      );
+    }
+    if (job.assetId) {
+      if (job.assetStatus !== "At Depot") {
+        throw new InvalidInputError(
+          "A unit on this shipment is not at the depot"
+        );
+      }
+      assetIds.push(job.assetId);
+    }
+  }
+
+  const serials = units.filter((unit) => unit.trackedEntityId);
+  if (serials.length > 0) {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ status: "Consumed" })
+      .where(
+        "id",
+        "in",
+        serials.map((unit) => unit.trackedEntityId!)
+      )
+      .where("companyId", "=", companyId)
+      .execute();
+    const activity = await trx
+      .insertInto("trackedActivity")
+      .values({
+        type: "Return Shipment",
+        sourceDocument: "Shipment",
+        sourceDocumentId: args.shipmentId,
+        sourceDocumentReadableId: args.shipmentReadableId,
+        attributes: {
+          "Sales Return Order": args.salesReturnOrderId,
+          Shipment: args.shipmentId,
+          Employee: userId,
+          "At Depot": false
+        },
+        companyId,
+        createdBy: userId,
+        createdAt: args.today
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("trackedActivityInput")
+      .values(
+        serials.map((unit) => ({
+          trackedActivityId: activity.id,
+          trackedEntityId: unit.trackedEntityId!,
+          quantity: unit.quantity,
+          companyId,
+          createdBy: userId,
+          createdAt: args.today
+        }))
+      )
+      .execute();
+  }
+
+  if (assetIds.length > 0) {
+    // The At Depot check above, again in the UPDATE: an asset moved since the
+    // read is refused, not overwritten.
+    const shipped = await trx
+      .updateTable("customerAsset")
+      .set({
+        status: "In Service",
+        shippedDate: args.today,
+        shipmentId: args.shipmentId,
+        customerLocationId: (eb) =>
+          eb.fn.coalesce(
+            eb.val(args.customerLocationId),
+            eb.ref("customerAsset.customerLocationId")
+          ),
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "in", assetIds)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "At Depot")
+      .executeTakeFirst();
+    if (Number(shipped.numUpdatedRows) !== new Set(assetIds).size) {
+      throw new InvalidInputError(
+        "A unit on this shipment is not at the depot"
+      );
+    }
+  }
+}
+
+/**
+ * The void of a ship-back, in the void transaction: the jobs' assets go back
+ * At Depot. There is no ledger to reverse. The caller sets the serials back
+ * to Available.
+ */
+export async function unshipServiceUnits(
+  trx: Transaction<DB>,
+  args: { companyId: string; userId: string; salesReturnOrderLineIds: string[] }
+): Promise<void> {
+  if (args.salesReturnOrderLineIds.length === 0) return;
+  await trx
+    .updateTable("customerAsset")
+    .set({
+      status: "At Depot",
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "in", (eb) =>
+      eb
+        .selectFrom("serviceJob")
+        .select("customerAssetId")
+        .where("salesReturnOrderLineId", "in", args.salesReturnOrderLineIds)
+        .where("status", "!=", "Cancelled")
+        .where("customerAssetId", "is not", null)
+        .where("companyId", "=", args.companyId)
+        .$narrowType<{ customerAssetId: string }>()
+    )
+    .where("companyId", "=", args.companyId)
+    .execute();
+}
+
+/**
+ * Adds each RMA line's shipped quantity to `quantityShipped` (a void passes
+ * negative quantities; the column never goes below 0). One statement.
+ */
+export async function addReturnLineQuantityShipped(
+  trx: Transaction<DB>,
+  args: {
+    companyId: string;
+    userId: string;
+    shippedByLine: ReadonlyMap<string, number>;
+  }
+): Promise<void> {
+  const rows = [...args.shippedByLine].filter(([, quantity]) => quantity !== 0);
+  if (rows.length === 0) return;
+  const values = sql.join(
+    rows.map(([id, quantity]) => sql`(${id}, ${quantity}::numeric)`)
+  );
+  await sql`
+    UPDATE "salesReturnOrderLine" AS line
+    SET "quantityShipped" = GREATEST(0, line."quantityShipped" + v.quantity),
+      "updatedBy" = ${args.userId},
+      "updatedAt" = NOW()
+    FROM (VALUES ${values}) AS v(id, quantity)
+    WHERE line."id" = v.id AND line."companyId" = ${args.companyId}
+  `.execute(trx);
+}
+
+// Supersession pick
+
+// Picking-side supersession resolution: given a job material's item and its
+// supersession config, decide which item a pick should actually target.
+//
+// This is intentionally SEPARATE from the MRP / job-creation redirect map
+// `get_picking_schedule` mirrors this exactly.
+//
+// Dates are ISO "YYYY-MM-DD" strings; lexicographic comparison is exact for that
+// format (same convention as the shared redirect map).
+
+export type PickSupersession = {
+  supersessionMode: Database["public"]["Enums"]["supersessionMode"];
+  successorItemId: string | null;
+  successorEffectivityDate: string | null;
+  conversionFactor: number | string | null;
+};
+
+export type PickTarget =
+  | { kind: "pick"; itemId: string; factor: number }
+  | { kind: "skip" };
+
+/**
+ * The successor item id when it is effective as of `asOfDate`, else null.
+ * A null effectivity date means "effective immediately".
+ */
+export function effectiveSuccessorId(
+  ss: PickSupersession,
+  asOfDate: string
+): string | null {
+  if (!ss.successorItemId) return null;
+  if (ss.successorEffectivityDate && ss.successorEffectivityDate > asOfDate) {
+    return null;
+  }
+  return ss.successorItemId;
+}
+
+function toFactor(value: number | string | null | undefined): number {
+  const n = Number(value ?? 1);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
+export function pickSupersessionItemId(material: {
+  itemId: string;
+  substitutedFromItemId?: string | null;
+}): string {
+  return material.substitutedFromItemId ?? material.itemId;
+}
+
+export function resolvePickRule<R extends PickSupersession>(
+  material: { itemId: string; substitutedFromItemId?: string | null },
+  ruleByItem: Map<string, R>
+): { rule: R | undefined; swappedFromItemId: string | null } {
+  const ownRule = ruleByItem.get(material.itemId);
+  const from = material.substitutedFromItemId ?? null;
+  if (from && ownRule?.successorItemId === from) {
+    return { rule: ownRule, swappedFromItemId: null };
+  }
+  const swappedRule = from ? ruleByItem.get(from) : undefined;
+  if (swappedRule) return { rule: swappedRule, swappedFromItemId: from };
+  return { rule: ownRule, swappedFromItemId: null };
+}
+
+/**
+ * Resolve the item a pick should target for a job material.
+ *
+ * - No supersession → pick the material's own item.
+ * - `No Stock` → skip (obsolete, no successor).
+ * - `Stock Only` → pick the effective successor (never the spares-only
+ *   predecessor); skip when there is no effective successor.
+ * - `Prefer New` → pick the effective successor; fall back to the predecessor
+ * - `Consume First` → pick the predecessor; redirect to the successor ONLY when
+ *   the predecessor has no warehouse stock and an effective successor with stock
+ *
+ */
+export function resolvePickTarget(args: {
+  itemId: string;
+  substitutedFromItemId?: string | null;
+  substitutionFactor?: number | string | null;
+  supersession: PickSupersession | undefined;
+  /** predecessor has a resolvable warehouse source (non-lineside on-hand). */
+  predecessorInStock: boolean;
+  /** successor has a resolvable warehouse source (non-lineside on-hand). */
+  successorInStock: boolean;
+  asOfDate: string;
+}): PickTarget {
+  const { itemId, substitutedFromItemId, supersession: ss } = args;
+  if (!ss) return { kind: "pick", itemId, factor: 1 };
+
+  if (substitutedFromItemId) {
+    const predecessor = {
+      kind: "pick" as const,
+      itemId: substitutedFromItemId,
+      factor: 1 / toFactor(args.substitutionFactor)
+    };
+    const successor = { kind: "pick" as const, itemId, factor: 1 };
+    switch (ss.supersessionMode) {
+      case "Consume First":
+        return args.predecessorInStock ? predecessor : successor;
+      case "Prefer New":
+        return !args.successorInStock && args.predecessorInStock
+          ? predecessor
+          : successor;
+      default:
+        return successor;
+    }
+  }
+
+  const successor = effectiveSuccessorId(ss, args.asOfDate);
+  const factor = toFactor(ss.conversionFactor);
+
+  switch (ss.supersessionMode) {
+    case "No Stock":
+      return { kind: "skip" };
+    case "Stock Only":
+      return successor
+        ? { kind: "pick", itemId: successor, factor }
+        : { kind: "skip" };
+    case "Prefer New":
+      if (successor && (args.successorInStock || !args.predecessorInStock)) {
+        return { kind: "pick", itemId: successor, factor };
+      }
+      return { kind: "pick", itemId, factor: 1 };
+    case "Consume First":
+      if (successor && !args.predecessorInStock && args.successorInStock) {
+        return { kind: "pick", itemId: successor, factor };
+      }
+      return { kind: "pick", itemId, factor: 1 };
+    default:
+      return { kind: "pick", itemId, factor: 1 };
+  }
+}
+
+export type ConsumeFirstPick = {
+  item: "predecessor" | "successor";
+  quantity: number;
+};
+
+export function splitConsumeFirstPick(args: {
+  needOld: number;
+  perAssemblyOld: number;
+  newPerOld: number;
+  stagedOld: number;
+  stagedNew: number;
+  warehouseOld: number;
+  successorInStock: boolean;
+}): {
+  picks: ConsumeFirstPick[];
+  warehouseOldUsed: number;
+  stagedOldUsed: number;
+  stagedNewUsed: number;
+} {
+  const {
+    needOld,
+    perAssemblyOld,
+    stagedOld,
+    stagedNew,
+    warehouseOld,
+    successorInStock
+  } = args;
+  const newPerOld = args.newPerOld > 0 ? args.newPerOld : 1;
+  const perAssemblyNew = perAssemblyOld * newPerOld;
+  const stagedOldUsed = Math.min(
+    needOld,
+    consumableInWholeAssemblies(stagedOld, perAssemblyOld)
+  );
+  const stagedNewUsed = Math.min(
+    (needOld - stagedOldUsed) * newPerOld,
+    consumableInWholeAssemblies(stagedNew, perAssemblyNew)
+  );
+  const remaining = Math.max(
+    0,
+    needOld - stagedOldUsed - stagedNewUsed / newPerOld
+  );
+  if (remaining <= 0) {
+    return { picks: [], warehouseOldUsed: 0, stagedOldUsed, stagedNewUsed };
+  }
+
+  const usable = Math.min(
+    remaining,
+    consumableInWholeAssemblies(warehouseOld, perAssemblyOld)
+  );
+  const picks: ConsumeFirstPick[] = [];
+  if (usable > 0) picks.push({ item: "predecessor", quantity: usable });
+  const rest = remaining - usable;
+  if (rest > 0) {
+    picks.push(
+      usable > 0 || successorInStock
+        ? { item: "successor", quantity: rest * newPerOld }
+        : { item: "predecessor", quantity: rest }
+    );
+  }
+  return { picks, warehouseOldUsed: usable, stagedOldUsed, stagedNewUsed };
+}
+
+// Receipt service returns
+
+// The receipt of a Return for Service or Return for Warranty line on an RMA.
+// The unit stays the customer's: no stock ledger, no cost layer, no journal.
+// Its serial goes from Consumed to Available while it is at the depot, and is
+// Consumed again when it ships back. Each received line gets one Open service
+// job at the receiving location (the depot), and its customer asset goes At
+// Depot.
+// Spec: .ai/specs/2026-10-22-service-jobs-and-returns.md (The RMA, item 4).
+
+type ReturnLineType = Database["public"]["Enums"]["returnType"];
+
+/** A line of one of these types is serviced, not restocked. */
+export function isServiceReturnType(returnType: ReturnLineType): boolean {
+  return (
+    returnType === "Return for Service" || returnType === "Return for Warranty"
+  );
+}
+
+/** A received Service or Warranty line, as the receipt posts it. */
+export type ServiceReturnUnit = {
+  salesReturnOrderLineId: string;
+  returnType: ReturnLineType;
+  itemId: string;
+  /** The serial received on the line, else null. */
+  trackedEntityId: string | null;
+  /** The asset the RMA line names, else null. */
+  customerAssetId: string | null;
+  problem: string | null;
+  /** The receiving location: the depot that does the work. */
+  locationId: string;
+};
+
+/**
+ * Creates the service jobs of an RMA receipt, in the posting transaction:
+ * 1. Sets every received serial Available, and skips a line that already has
+ *    a live (not Cancelled) job.
+ * 2. Finds or creates the customer asset of each received serial, and sets
+ *    every unit's asset At Depot.
+ * 3. Inserts one Open Depot job per line: Billable for Return for Service,
+ *    Warranty for Return for Warranty, with the RMA's customer, site and
+ *    contact, the line's item, serial, asset and problem, and the company's
+ *    default bill rate.
+ * 4. Writes a `Return Receipt` activity per serial with `At Depot` and the
+ *    job's id, and the serial as its output.
+ */
+export async function createServiceJobsForReturn(
+  trx: Transaction<DB>,
+  args: {
+    companyId: string;
+    userId: string;
+    today: string;
+    receiptId: string;
+    receiptReadableId: string;
+    salesReturnOrder: Pick<
+      Database["public"]["Tables"]["salesReturnOrder"]["Row"],
+      "id" | "customerId" | "customerLocationId" | "customerContactId"
+    >;
+    units: ServiceReturnUnit[];
+  }
+): Promise<void> {
+  const { companyId, userId, salesReturnOrder } = args;
+  if (args.units.length === 0) return;
+
+  // The unit is back in our hands: Available until it ships back. It has no
+  // stock ledger, so it never counts as on-hand stock.
+  const receivedSerialIds = args.units.flatMap((unit) =>
+    unit.trackedEntityId ? [unit.trackedEntityId] : []
+  );
+  if (receivedSerialIds.length > 0) {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ status: "Available" })
+      .where("id", "in", receivedSerialIds)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  const live = await trx
+    .selectFrom("serviceJob")
+    .select("salesReturnOrderLineId")
+    .where(
+      "salesReturnOrderLineId",
+      "in",
+      args.units.map((unit) => unit.salesReturnOrderLineId)
+    )
+    .where("status", "!=", "Cancelled")
+    .where("companyId", "=", companyId)
+    .execute();
+  const hasJob = new Set(live.map((job) => job.salesReturnOrderLineId));
+  const units = args.units.filter(
+    (unit) => !hasJob.has(unit.salesReturnOrderLineId)
+  );
+  if (units.length === 0) return;
+
+  const assetBySerial = await ensureCustomerAssets(trx, {
+    companyId,
+    userId,
+    trackedEntityIds: units.flatMap((unit) =>
+      unit.trackedEntityId ? [unit.trackedEntityId] : []
+    ),
+    customerId: salesReturnOrder.customerId,
+    customerLocationId: salesReturnOrder.customerLocationId
+  });
+  const assetOf = (unit: ServiceReturnUnit) =>
+    (unit.trackedEntityId ? assetBySerial.get(unit.trackedEntityId) : null) ??
+    unit.customerAssetId;
+
+  const assetIds = [...new Set(units.flatMap((unit) => assetOf(unit) ?? []))];
+  if (assetIds.length > 0) {
+    await trx
+      .updateTable("customerAsset")
+      .set({
+        status: "At Depot",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "in", assetIds)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  // A line that names an asset but received no serial is the asset's unit.
+  const serialOfAsset = new Map<string, string>();
+  const unitAssetIds = units.flatMap((unit) =>
+    !unit.trackedEntityId && unit.customerAssetId ? [unit.customerAssetId] : []
+  );
+  if (unitAssetIds.length > 0) {
+    const assets = await trx
+      .selectFrom("customerAsset")
+      .select(["id", "trackedEntityId"])
+      .where("id", "in", unitAssetIds)
+      .where("companyId", "=", companyId)
+      .execute();
+    for (const asset of assets) {
+      serialOfAsset.set(asset.id, asset.trackedEntityId);
+    }
+  }
+
+  const numbers = await sequence.getNextSequences(
+    trx,
+    "serviceJob",
+    companyId,
+    units.length
+  );
+  // Each job bills at the company's default rate (Settings → Service).
+  const settings = await trx
+    .selectFrom("companySettings")
+    .select("serviceLaborBillRate")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  const jobs = await trx
+    .insertInto("serviceJob")
+    .values(
+      units.map((unit, index) => {
+        const customerAssetId = assetOf(unit);
+        return {
+          serviceJobId: numbers[index]!,
+          status: "Open" as const,
+          coverage:
+            unit.returnType === "Return for Warranty"
+              ? ("Warranty" as const)
+              : ("Billable" as const),
+          workSite: "Depot" as const,
+          customerId: salesReturnOrder.customerId,
+          customerLocationId: salesReturnOrder.customerLocationId,
+          customerContactId: salesReturnOrder.customerContactId,
+          customerAssetId,
+          itemId: unit.itemId,
+          trackedEntityId:
+            unit.trackedEntityId ??
+            (customerAssetId ? serialOfAsset.get(customerAssetId) : null) ??
+            null,
+          locationId: unit.locationId,
+          salesReturnOrderLineId: unit.salesReturnOrderLineId,
+          laborBillRate: settings?.serviceLaborBillRate ?? null,
+          // The RMA line's short text, as the rich text the job holds.
+          problem: toJson(textToRichTextDoc(unit.problem)),
+          companyId,
+          createdBy: userId
+        };
+      })
+    )
+    .returning(["id", "salesReturnOrderLineId", "trackedEntityId"])
+    .execute();
+
+  const serialJobs = jobs.filter((job) => job.trackedEntityId);
+  if (serialJobs.length === 0) return;
+  const activities = await trx
+    .insertInto("trackedActivity")
+    .values(
+      serialJobs.map((job) => ({
+        type: "Return Receipt",
+        sourceDocument: "Receipt",
+        sourceDocumentId: args.receiptId,
+        sourceDocumentReadableId: args.receiptReadableId,
+        attributes: {
+          "Sales Return Order": salesReturnOrder.id,
+          Receipt: args.receiptId,
+          Employee: userId,
+          "At Depot": true,
+          "Service Job": job.id
+        },
+        companyId,
+        createdBy: userId,
+        createdAt: args.today
+      }))
+    )
+    .returning(["id", "attributes"])
+    .execute();
+  const serialOfJob = new Map(
+    serialJobs.map((job) => [job.id, job.trackedEntityId as string])
+  );
+  await trx
+    .insertInto("trackedActivityOutput")
+    .values(
+      activities.map((activity) => ({
+        trackedActivityId: activity.id,
+        trackedEntityId: serialOfJob.get(
+          (activity.attributes as Record<string, string>)["Service Job"]!
+        )!,
+        quantity: 1,
+        companyId,
+        createdBy: userId,
+        createdAt: args.today
+      }))
+    )
+    .execute();
+}
+
+/**
+ * Finds or creates one customer asset per serial (source Manual) for the
+ * RMA's customer and site. Returns the asset id per serial.
+ */
+async function ensureCustomerAssets(
+  trx: Transaction<DB>,
+  args: {
+    companyId: string;
+    userId: string;
+    trackedEntityIds: string[];
+    customerId: string;
+    customerLocationId: string | null;
+  }
+): Promise<Map<string, string>> {
+  const { companyId } = args;
+  const assetBySerial = new Map<string, string>();
+  if (args.trackedEntityIds.length === 0) return assetBySerial;
+
+  const existing = await trx
+    .selectFrom("customerAsset")
+    .select(["id", "trackedEntityId"])
+    .where("trackedEntityId", "in", args.trackedEntityIds)
+    .where("companyId", "=", companyId)
+    .execute();
+  for (const asset of existing) {
+    assetBySerial.set(asset.trackedEntityId, asset.id);
+  }
+
+  const missing = args.trackedEntityIds.filter((id) => !assetBySerial.has(id));
+  if (missing.length === 0) return assetBySerial;
+
+  const entities = await trx
+    .selectFrom("trackedEntity")
+    .select(["id", "itemId"])
+    .where("id", "in", missing)
+    .where("companyId", "=", companyId)
+    .execute();
+  const itemBySerial = new Map(entities.map((e) => [e.id, e.itemId]));
+  if (missing.some((id) => !itemBySerial.get(id))) {
+    throw new InvalidInputError(
+      "The serial has no item, so it cannot be a customer asset"
+    );
+  }
+
+  const inserted = await trx
+    .insertInto("customerAsset")
+    .values(
+      missing.map((trackedEntityId) => ({
+        trackedEntityId,
+        itemId: itemBySerial.get(trackedEntityId)!,
+        customerId: args.customerId,
+        customerLocationId: args.customerLocationId,
+        source: "Manual",
+        companyId,
+        createdBy: args.userId
+      }))
+    )
+    .returning(["id", "trackedEntityId"])
+    .execute();
+  for (const asset of inserted) {
+    assetBySerial.set(asset.trackedEntityId, asset.id);
+  }
+  return assetBySerial;
+}
+
+/**
+ * The void of an RMA receipt, in the void transaction: cancels the live jobs
+ * of the received lines and sets their assets back In Service. Refuses when a
+ * job has work on it: a status past Open, a time entry, or an issued part.
+ */
+export async function voidServiceJobsForReturn(
+  trx: Transaction<DB>,
+  args: {
+    companyId: string;
+    userId: string;
+    salesReturnOrderLineIds: string[];
+  }
+): Promise<void> {
+  const { companyId, userId } = args;
+  if (args.salesReturnOrderLineIds.length === 0) return;
+
+  const jobs = await trx
+    .selectFrom("serviceJob")
+    .select(["id", "serviceJobId", "status", "customerAssetId"])
+    .where("salesReturnOrderLineId", "in", args.salesReturnOrderLineIds)
+    .where("status", "!=", "Cancelled")
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .execute();
+  if (jobs.length === 0) return;
+  const jobIds = jobs.map((job) => job.id);
+
+  const [time, parts] = await Promise.all([
+    trx
+      .selectFrom("serviceJobTime")
+      .select("serviceJobId")
+      .where("serviceJobId", "in", jobIds)
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("serviceJobItem")
+      .select("serviceJobId")
+      .where("serviceJobId", "in", jobIds)
+      .where("lineType", "=", "Part")
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
+  const worked = new Set([
+    ...time.map((row) => row.serviceJobId),
+    ...parts.map((row) => row.serviceJobId)
+  ]);
+  const busy = jobs.find((job) => job.status !== "Open" || worked.has(job.id));
+  if (busy) {
+    throw new InvalidInputError(
+      `Service job ${busy.serviceJobId} has work on it. Cancel the job first.`
+    );
+  }
+
+  const now = datetime.timestamp();
+  await trx
+    .updateTable("serviceJob")
+    .set({ status: "Cancelled", updatedBy: userId, updatedAt: now })
+    .where("id", "in", jobIds)
+    .where("companyId", "=", companyId)
+    .execute();
+  const assetIds = jobs.flatMap((job) => job.customerAssetId ?? []);
+  if (assetIds.length > 0) {
+    await trx
+      .updateTable("customerAsset")
+      .set({ status: "In Service", updatedBy: userId, updatedAt: now })
+      .where("id", "in", assetIds)
+      .where("status", "=", "At Depot")
+      .where("companyId", "=", companyId)
+      .execute();
   }
 }

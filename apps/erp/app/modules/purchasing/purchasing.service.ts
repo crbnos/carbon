@@ -91,6 +91,7 @@ import {
 } from "@carbon/files";
 import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { async } from "@carbon/utils/async";
@@ -163,7 +164,6 @@ import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getUnreleasedChangeOrderIssue } from "~/modules/items/items.service";
 import { getEmployeeJob } from "~/modules/people/people.service";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import {
   getCompany,
   getCompanySettings
@@ -195,7 +195,7 @@ import type { PurchaseInvoice } from "../invoicing/types";
 import {
   claimPlanningActions,
   releasePlanningActionClaims
-} from "../production/planning-action-claims";
+} from "../production/production.service";
 import { planningSegmentFilter } from "../production/ui/Planning/planning-action-scope";
 import { isItemTaxable } from "../sales/sales.service";
 import * as sharedPostings from "../shared/shared.service";
@@ -217,9 +217,9 @@ import {
   isContactEmailRequired,
   designatedApproverId,
   resolveAccountingPeriod,
-  upsertExternalLink
+  upsertExternalLink,
+  updateSortOrder
 } from "../shared/shared.service";
-import { updateSortOrder } from "../shared/sort-order";
 import type {
   leasePaymentValidator,
   leaseValidator,
@@ -398,9 +398,11 @@ export async function deletePurchaseOrderLine(
   );
 }
 
-// Creates a new Draft PO header + delivery + payment via insertPurchaseOrder
-// and copies the source PO's lines into it. Receipt/invoice progress is
-// reset; only the order/line definition is duplicated.
+/**
+ * Creates a new Draft PO header + delivery + payment via insertPurchaseOrder
+ * and copies the source PO's lines into it. Receipt/invoice progress is
+ * reset; only the order/line definition is duplicated.
+ */
 export async function duplicatePurchaseOrder(
   client: SupabaseClient<Database>,
   {
@@ -941,11 +943,13 @@ export async function getPurchasingDocumentsAssignedToMe(
   return merged;
 }
 
-// What the row's Order / Make button offers (the grid RPC's orderQuantity,
-// from MRP's open new-supply actions), then the part number so a page is
-// stable when many rows have nothing to order. An item has one row per
-// netting segment ('' is common, then each project with project stock), so
-// the segment breaks the tie between its rows before the id does.
+/**
+ * What the row's Order / Make button offers (the grid RPC's orderQuantity,
+ * from MRP's open new-supply actions), then the part number so a page is
+ * stable when many rows have nothing to order. An item has one row per
+ * netting segment ('' is common, then each project with project stock), so
+ * the segment breaks the tie between its rows before the id does.
+ */
 export const PURCHASING_PLANNING_PAGING: Paging = {
   defaultSorts: [
     { column: "orderQuantity", ascending: false },
@@ -1455,7 +1459,9 @@ export async function getDefaultPurchaseOrderSupplierParties(
   );
 }
 
-// The PO PDF's supplier address and contact, else the supplier's defaults; display only.
+/**
+ * The PO PDF's supplier address and contact, else the supplier's defaults; display only.
+ */
 export async function withSupplierPartyFallback<
   T extends Parameters<typeof withDefaultSupplierPrintFields>[0]
 >(
@@ -1525,13 +1531,15 @@ export async function withSupplierPartyFallback<
   });
 }
 
-// Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
-// contact + address, one query per role. Queries supplierPayment/supplierShipping as
-// the FROM table (forward FK to supplierContact/supplierLocation) rather than
-// embedding them into `suppliers` — their FK back to supplier is composite
-// (supplierId, companyId), which supabase-js's type generator marks `isOneToOne:
-// false` even though supplierId alone is the real PK, so a reverse embed would type
-// (and risk behaving) as an array instead of a single object.
+/**
+ * Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
+ * contact + address, one query per role. Queries supplierPayment/supplierShipping as
+ * the FROM table (forward FK to supplierContact/supplierLocation) rather than
+ * embedding them into `suppliers` — their FK back to supplier is composite
+ * (supplierId, companyId), which supabase-js's type generator marks `isOneToOne:
+ * false` even though supplierId alone is the real PK, so a reverse embed would type
+ * (and risk behaving) as an array instead of a single object.
+ */
 export async function getSupplierReportContacts(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -5921,7 +5929,7 @@ export async function getLinkedPurchasingRfqs(
     .eq("supplierQuoteId", supplierQuoteId);
 }
 
-// Get sibling quotes (quotes sharing any RFQ with current quote)
+/** Sibling quotes: the quotes that share any RFQ with the current quote. */
 export async function getSiblingQuotesForQuote(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
@@ -6017,7 +6025,6 @@ export async function getSupplierQuotesForComparison(
   };
 }
 
-// Get RFQ suppliers with their supplier info
 export async function getPurchasingRFQSuppliersWithLinks(
   client: SupabaseClient<Database>,
   purchasingRfqId: string
@@ -11746,11 +11753,13 @@ export type LeaseLineRow = {
 const num = (value: unknown): number | null =>
   value === null || value === undefined ? null : Number(value);
 
-// Re-read under the caller's company and lock: the id comes from the payload,
-// and the permission check proves nothing about it. The lock serializes two
-// actions on one lease (a double-clicked Activate, a Modify racing a
-// Terminate of one asset). DATE columns are selected as text — the lease
-// math works on `YYYY-MM-DD` strings.
+/**
+ * Re-read under the caller's company and lock: the id comes from the payload,
+ * and the permission check proves nothing about it. The lock serializes two
+ * actions on one lease (a double-clicked Activate, a Modify racing a
+ * Terminate of one asset). DATE columns are selected as text — the lease
+ * math works on `YYYY-MM-DD` strings.
+ */
 export async function lockLease(
   trx: Trx,
   companyId: string,

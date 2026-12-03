@@ -4,14 +4,18 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
-import { getCompanyExportRun } from "~/modules/settings/backups.service";
-import { canManageBackups } from "~/modules/settings/settings.service";
+import {
+  getCompanyExportRun,
+  canManageBackups
+} from "~/modules/settings/settings.service";
 
-// Polled by the export progress modal (and the in-progress list row) for live
-// phase/done/total. One marker per company: the export job writes it while
-// running, clears it on success and flips it to "failed" on error — so a null
-// `status` means the run hasn't written its first heartbeat yet OR has finished;
-// the modal uses the backup list appearing to confirm completion.
+/**
+ * Polled by the export progress modal (and the in-progress list row) for live
+ * phase/done/total. One marker per company: the export job writes it while
+ * running, clears it on success and flips it to "failed" on error — so a null
+ * `status` means the run hasn't written its first heartbeat yet OR has finished;
+ * the modal uses the backup list appearing to confirm completion.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, email } = await authorize(request, {
     "settings.backups": "Edit"

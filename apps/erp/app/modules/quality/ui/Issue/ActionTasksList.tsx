@@ -13,9 +13,11 @@ import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
 import { TaskItem } from "./IssueTask";
 
-// Issue actions — a thin wrapper over the shared ActionTaskList. Each row is an
-// issue TaskItem (Linear/Jira, processes, supplier, notes); adding picks from the
-// issue's required actions and writes back via bulkUpdateIssue.
+/**
+ * Issue actions — a thin wrapper over the shared ActionTaskList. Each row is an
+ * issue TaskItem (Linear/Jira, processes, supplier, notes); adding picks from the
+ * issue's required actions and writes back via bulkUpdateIssue.
+ */
 export function ActionTasksList({
   tasks,
   suppliers,

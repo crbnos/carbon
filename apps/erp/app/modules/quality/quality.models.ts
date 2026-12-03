@@ -5,14 +5,14 @@
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { procedureStepType } from "../shared/shared.models";
-import { requiredActionIdList } from "./quality.utils";
 import {
+  requiredActionIdList,
   inspectionLevels,
   inspectionSeverities,
   samplingPlanTypes,
   samplingStandards,
   standardAqlValues
-} from "./samplingStandards";
+} from "./quality.utils";
 
 export {
   inspectionLevels,
@@ -418,7 +418,9 @@ export const requiredActionValidator = z.object({
   active: zfd.checkbox()
 });
 
-// Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const QualityKPIs = [
   {
     key: "weeklyTracking",
@@ -534,7 +536,7 @@ export const inspectionSourceDocuments = [
   "Manual"
 ] as const;
 
-// A manual inspection of specific tracked entities of one item.
+/** A manual inspection of specific tracked entities of one item. */
 export const manualInspectionValidator = z.object({
   itemId: z.string().min(1, { message: "Item is required" }),
   trackedEntityIds: z
@@ -573,7 +575,9 @@ export const inspectionMeasurementValidator = z.object({
   notes: zfd.text(z.string().optional())
 });
 
-// Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+/**
+ * Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+ */
 export const inspectionGaugeValidator = z.object({
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   inspectionFeatureId: z.string().min(1, { message: "Feature is required" }),
@@ -695,10 +699,12 @@ export const balloonUpdateItemsValidator = z.array(
 
 export const balloonDeleteIdsValidator = z.array(z.string().min(1));
 
-// The document-level default sampling rule (fallback for features without
-// their own rule; the lot-level plan base). Sent by the editor as JSON. Only
-// the values of the plan type are kept (`samplingRuleForPlanType`), so the
-// rest may be left out.
+/**
+ * The document-level default sampling rule (fallback for features without
+ * their own rule; the lot-level plan base). Sent by the editor as JSON. Only
+ * the values of the plan type are kept (`samplingRuleForPlanType`), so the
+ * rest may be left out.
+ */
 export const inspectionDocumentSamplingValidator = z.object({
   samplingPlanType: z.enum(samplingPlanTypes).nullable(),
   samplingSampleSize: z.number().int().positive().nullable().optional(),
@@ -708,8 +714,10 @@ export const inspectionDocumentSamplingValidator = z.object({
   samplingSeverity: z.enum(inspectionSeverities).nullable().optional()
 });
 
-// The plan's parameters, the whole list in display order. Sent by the editor
-// as JSON with the ids it minted (`idp_…`).
+/**
+ * The plan's parameters, the whole list in display order. Sent by the editor
+ * as JSON with the ids it minted (`idp_…`).
+ */
 export const inspectionDocumentParametersValidator = z.array(
   z.object({
     id: z.string().min(1),

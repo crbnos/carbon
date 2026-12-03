@@ -19,12 +19,12 @@ import { getLogger } from "@carbon/logger";
 import { isUniqueViolation } from "@carbon/utils/errors";
 import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import type { IntegrationErrorCode } from "~/modules/settings/integration-errors";
-import { integrationErrorSearch } from "~/modules/settings/integration-errors";
+import type { IntegrationErrorCode } from "~/modules/settings/settings.utils";
+import { integrationErrorSearch } from "~/modules/settings/settings.utils";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 
-// nodejs runtime: the code exchange uses the OAuth app's client secret.
+/** nodejs runtime: the code exchange uses the OAuth app's client secret. */
 export const config = {
   runtime: "nodejs"
 };

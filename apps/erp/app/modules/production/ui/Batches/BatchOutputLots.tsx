@@ -25,8 +25,10 @@ function trackedMembers(selected: BatchCandidate[]) {
   return selected.filter((c) => c.requiresBatchTracking && c.trackedEntityId);
 }
 
-// Merging needs every selected operation to produce ONE batch-tracked item —
-// the server fn enforces the same rule, this just hides an option it would refuse.
+/**
+ * Merging needs every selected operation to produce ONE batch-tracked item —
+ * the server fn enforces the same rule, this just hides an option it would refuse.
+ */
 export function canCombineOutput(selected: BatchCandidate[]) {
   const tracked = trackedMembers(selected);
   if (tracked.length < 2 || tracked.length !== selected.length) return false;
@@ -40,7 +42,7 @@ export function lotNumberFor(
   return (state.lotNumbers[candidate.id] ?? candidate.lotNumber ?? "").trim();
 }
 
-// What the create request carries: the planner's choice, resolved.
+/** What the create request carries: the planner's choice, resolved. */
 export function outputLotsPayload(
   selected: BatchCandidate[],
   state: OutputLotsState
@@ -58,7 +60,9 @@ export function outputLotsPayload(
   };
 }
 
-// Null when the planned lots are complete; otherwise why Create is disabled.
+/**
+ * Null when the planned lots are complete; otherwise why Create is disabled.
+ */
 export function outputLotsProblem(
   selected: BatchCandidate[],
   state: OutputLotsState

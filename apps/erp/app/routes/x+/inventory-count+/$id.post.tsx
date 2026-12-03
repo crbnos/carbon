@@ -35,7 +35,7 @@ function partList(rows: Array<{ part: string; unit: string | null }>) {
   return more > 0 ? `${shown} and ${more} more` : shown;
 }
 
-// Post (Pending -> Posted): the variances become inventory adjustments.
+/** Post (Pending -> Posted): the variances become inventory adjustments. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;

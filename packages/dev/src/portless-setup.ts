@@ -240,9 +240,11 @@ async function portlessInstalledByPnpm(): Promise<boolean> {
   return !!pnpmBin && !!portlessBin && dirname(portlessBin) === pnpmBin;
 }
 
-// portless needs sudo to bind :443 and write /etc/hosts. `.dev` is a public
-// HSTS-preloaded TLD so we rely on /etc/hosts (no /etc/resolver/<tld> for
-// public TLDs).
+/**
+ * portless needs sudo to bind :443 and write /etc/hosts. `.dev` is a public
+ * HSTS-preloaded TLD so we rely on /etc/hosts (no /etc/resolver/<tld> for
+ * public TLDs).
+ */
 export async function ensureProxyPrivileges() {
   const issue = proxyIssue();
   if (!issue) return;
@@ -314,7 +316,9 @@ export async function ensureProxyPrivileges() {
   log.success("portless proxy on :443");
 }
 
-// Push registered routes into /etc/hosts. Needs elevated privileges; idempotent.
+/**
+ * Push registered routes into /etc/hosts. Needs elevated privileges; idempotent.
+ */
 export async function syncHostsFile() {
   const isWindows = process.platform === "win32";
   const cmd = isWindows ? "portless" : "sudo";

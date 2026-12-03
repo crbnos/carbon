@@ -2,13 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Formats the assembler's /v1/optimize can ingest: exact B-rep sources OCCT
-// tessellates (step/iges/brep + the compacted BinXCAF `xbf` retained-raw form)
-// and mesh sources it parses directly (glb/gltf/stl/obj/ply/off/bim/3mf/amf).
-// Widen this in lockstep with the assembler's format registry — each addition
-// makes that format optimise on upload (GLB-always doctrine); the remaining mesh
-// formats (fbx/dae/3ds/3dm) render via the viewer's WASM raw tier only. Returns
-// the service `format` string, or null if not optimisable.
+/**
+ * Formats the assembler's /v1/optimize can ingest: exact B-rep sources OCCT
+ * tessellates (step/iges/brep + the compacted BinXCAF `xbf` retained-raw form)
+ * and mesh sources it parses directly (glb/gltf/stl/obj/ply/off/bim/3mf/amf).
+ * Widen this in lockstep with the assembler's format registry — each addition
+ * makes that format optimise on upload (GLB-always doctrine); the remaining mesh
+ * formats (fbx/dae/3ds/3dm) render via the viewer's WASM raw tier only. Returns
+ * the service `format` string, or null if not optimisable.
+ */
 export function optimizableModelFormat(
   ext: string
 ):
@@ -61,9 +63,11 @@ export function optimizableModelFormat(
   }
 }
 
-// Resolve the assembler source format from a stored modelPath, transparently
-// stripping a `.zst` compaction suffix — the retained raw may have been compacted
-// to `raw.xbf.zst` / `raw.gltf.zst`, which the assembler decompresses on read.
+/**
+ * Resolve the assembler source format from a stored modelPath, transparently
+ * stripping a `.zst` compaction suffix — the retained raw may have been compacted
+ * to `raw.xbf.zst` / `raw.gltf.zst`, which the assembler decompresses on read.
+ */
 export function modelPathOptimizeFormat(modelPath: string) {
   const lower = modelPath.toLowerCase();
   const base = lower.endsWith(".zst") ? lower.slice(0, -4) : lower;
@@ -71,11 +75,13 @@ export function modelPathOptimizeFormat(modelPath: string) {
   return optimizableModelFormat(ext);
 }
 
-// Whether the retained raw is worth offering as a download. STEP raws are
-// compacted to OCCT BinXCAF (`{id}.xbf.zst`) — an OCCT-internal container no
-// CAD tool opens, so downloading it would hand the user garbage bytes under the
-// original `.step` filename. Mesh raws stay zstd'd in their original format and
-// decompress back to the openable source file.
+/**
+ * Whether the retained raw is worth offering as a download. STEP raws are
+ * compacted to OCCT BinXCAF (`{id}.xbf.zst`) — an OCCT-internal container no
+ * CAD tool opens, so downloading it would hand the user garbage bytes under the
+ * original `.step` filename. Mesh raws stay zstd'd in their original format and
+ * decompress back to the openable source file.
+ */
 export function isModelRawDownloadable(modelPath: string | null | undefined) {
   if (!modelPath) return false;
   const lower = modelPath.toLowerCase();
@@ -83,11 +89,12 @@ export function isModelRawDownloadable(modelPath: string | null | undefined) {
   return !base.endsWith(".xbf");
 }
 
-// Every format here is renderable in the browser (viewer raw tier: three-stdlib
-// loaders + occt/rhino3dm WASM). ifc and fcstd were dropped 2026-07-18: nothing
-// in the stack can preview them (each needs its own heavy WASM dep) and both
-// export STEP natively — accepting them just produced a dead upload. glb added
-// (was oddly absent while gltf/stl were accepted and the optimiser supports it).
+/**
+ * Every format here is renderable in the browser (viewer raw tier: three-stdlib
+ * loaders + occt/rhino3dm WASM). ifc and fcstd are not accepted: nothing in the
+ * stack can preview them (each needs its own heavy WASM dep) and both export
+ * STEP natively, so accepting them just produced a dead upload.
+ */
 export const supportedModelTypes = [
   "3dm",
   "3ds",

@@ -87,8 +87,10 @@ export const customersList = searchList({
   service: getCustomers
 });
 
-// Service contracts and project contracts share one query; each billing
-// basis is its own list.
+/**
+ * Service contracts and project contracts share one query; each billing
+ * basis is its own list.
+ */
 export const contractsList = searchList({
   key: "contracts",
   gate: { "sales.serviceContracts": "View" },
@@ -115,8 +117,10 @@ export const rentalAgreementsList = searchList({
   }
 });
 
-// With a customer, a customer type or `scope=all` (every customer) in the URL,
-// the list resolves that scope's prices; without one, it shows the base catalog.
+/**
+ * With a customer, a customer type or `scope=all` (every customer) in the URL,
+ * the list resolves that scope's prices; without one, it shows the base catalog.
+ */
 export const priceListList = {
   key: "price-list",
   gate: { "sales.priceLists": "View" },

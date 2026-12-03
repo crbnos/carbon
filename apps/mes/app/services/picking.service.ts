@@ -170,10 +170,12 @@ export type UnresolvedPickingListLine = {
   outstanding: number;
 };
 
-// Lines still owing material when Finish is pressed. "Unresolved" = a line the
-// operator neither fully picked, cancelled, nor explicitly marked Short — i.e.
-// silently left behind. `hasShort` reports whether any acknowledged shortfall
-// exists, which forces the final header status to Partial rather than Completed.
+/**
+ * Lines still owing material when Finish is pressed. "Unresolved" = a line the
+ * operator neither fully picked, cancelled, nor explicitly marked Short — i.e.
+ * silently left behind. `hasShort` reports whether any acknowledged shortfall
+ * exists, which forces the final header status to Partial rather than Completed.
+ */
 export async function getUnresolvedPickingListLines(
   client: SupabaseClient<Database>,
   pickingListId: string,

@@ -49,10 +49,12 @@ import type {
 import { START_STOP_SHORTCUT } from "#/shortcuts";
 import { path } from "#/utils/path";
 
-// The operation's action panel. One mounted instance, laid out by CSS: a
-// full-height dock column from lg (collapsible to an icon rail), a pinned
-// bottom action bar below it — never rendered twice, since it owns the
-// start/stop form and the modal triggers.
+/**
+ * The operation's action panel. One mounted instance, laid out by CSS: a
+ * full-height dock column from lg (collapsible to an icon rail), a pinned
+ * bottom action bar below it — never rendered twice, since it owns the
+ * start/stop form and the modal triggers.
+ */
 export function Controls({
   children,
   className,

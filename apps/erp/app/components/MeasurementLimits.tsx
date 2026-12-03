@@ -4,8 +4,10 @@
 
 import { useLingui } from "@lingui/react/macro";
 
-// The limits a Measurement step's value must fall within. Both limits are
-// inclusive: a value equal to either one passes.
+/**
+ * The limits a Measurement step's value must fall within. Both limits are
+ * inclusive: a value equal to either one passes.
+ */
 export function MeasurementLimits({
   minValue,
   maxValue,

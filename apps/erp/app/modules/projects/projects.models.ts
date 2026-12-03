@@ -40,13 +40,13 @@ import { getDayOfWeek, parseDate, startOfWeek } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { withContractRead } from "~/modules/sales/sales.models";
-import { type DiffEntry, diffFields, diffRows } from "../shared/diff";
 import {
   methodType,
   months,
   optionalTiptapDoc,
   toTiptapDoc
 } from "../shared/shared.models";
+import { type DiffEntry, diffFields, diffRows } from "../shared/shared.utils";
 
 type Enums = Database["public"]["Enums"];
 

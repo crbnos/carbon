@@ -78,9 +78,11 @@ import { copyToClipboard } from "~/utils/string";
 // cookie so the loader can read it server-side and SSR renders the final state.
 const AGENT_WIDGET_COOKIE = "onboardAgentDismissed";
 
-// The home page is always accessible. When a hub is active (enrolled and not yet
-// finished) it surfaces as a primary-nav item (`getImplementationNavItem`) and a
-// summary card below — it never replaces the home page for anyone.
+/**
+ * The home page is always accessible. When a hub is active (enrolled and not yet
+ * finished) it surfaces as a primary-nav item (`getImplementationNavItem`) and a
+ * summary card below — it never replaces the home page for anyone.
+ */
 export const meta: MetaFunction = () => [{ title: "Home | Carbon" }];
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -150,9 +152,11 @@ function ImplementationSummary({ data }: { data: ImplementationHubData }) {
   );
 }
 
-// Phones show the greeting, Search, the recent documents and the modules as
-// full-width cards; creating lives in the dock, and the setup cards wait for
-// a wider screen.
+/**
+ * Phones show the greeting, Search, the recent documents and the modules as
+ * full-width cards; creating lives in the dock, and the setup cards wait for
+ * a wider screen.
+ */
 export default function AppIndexRoute() {
   const { greeting, agentDismissed } = useLoaderData<typeof loader>();
   const modules = useModuleLinks();

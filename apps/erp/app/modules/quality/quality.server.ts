@@ -49,9 +49,9 @@ import {
 import {
   isActiveCompanyEmployee,
   refuseKeyWithout,
-  refuseUnlessOwned
+  refuseUnlessOwned,
+  updateSortOrder
 } from "~/modules/shared/shared.service";
-import { updateSortOrder } from "~/modules/shared/sort-order";
 import { ERP_URL, path } from "~/utils/path";
 import {
   disposition,

@@ -522,7 +522,7 @@ export function getTaskStatusEmoji(status: string): string {
   return "📝";
 }
 
-// Backward compatibility exports for NCR-specific functions
+/** Backward compatibility exports for NCR-specific functions */
 export function formatNonConformanceCreated(
   data: NonConformanceData,
   baseUrl: string

@@ -24,8 +24,10 @@ export interface ReqModule {
   areas: ReqArea[];
 }
 
-// The requirements backbone: 27 rows across the seven Carbon modules
-// (order per RESTRUCTURE_SPEC). Excluded modules drop their whole section.
+/**
+ * The requirements backbone: 27 rows across the seven Carbon modules
+ * (order per RESTRUCTURE_SPEC). Excluded modules drop their whole section.
+ */
 export const REQUIREMENTS: ReqModule[] = [
   {
     mod: "sal",

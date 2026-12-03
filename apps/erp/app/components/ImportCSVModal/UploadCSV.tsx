@@ -29,7 +29,7 @@ import { useUser } from "~/hooks/useUser";
 import {
   fieldMappings,
   type importSchemas
-} from "~/modules/shared/imports.models";
+} from "~/modules/shared/shared.models";
 import { useCsvContext } from "./useCsvContext";
 
 export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {

@@ -79,8 +79,10 @@ export {
 } from "./quality-sampling.ts";
 export { valuateMeasurement };
 
-// Plain input shapes (structurally assignable from the apps' zod-inferred
-// validator types — zod stays app-side, the engine takes data).
+/**
+ * Plain input shapes (structurally assignable from the apps' zod-inferred
+ * validator types — zod stays app-side, the engine takes data).
+ */
 export type InspectionSampleInput = {
   inspectionId: string;
   // Optional: update an existing sample in place (the grid's "Overall result"
@@ -474,11 +476,13 @@ export async function upsertInspectionSample(
 // 3. Measurements (document-driven lots)
 // -------------------------------------------------------------
 
-// Records one cell of the features x samples grid. Valuates the reading,
-// upserts the measurement, derives the sample's status from its required
-// measurements (strict: no override), applies serial-entity side effects on
-// status transitions (Receipt source only), and recomputes the non-terminal
-// lot status.
+/**
+ * Records one cell of the features x samples grid. Valuates the reading,
+ * upserts the measurement, derives the sample's status from its required
+ * measurements (strict: no override), applies serial-entity side effects on
+ * status transitions (Receipt source only), and recomputes the non-terminal
+ * lot status.
+ */
 export async function upsertInspectionMeasurement(
   db: Kysely<KyselyDatabase>,
   args: InspectionMeasurementInput

@@ -7,11 +7,13 @@ import { LuCheck, LuCircle, LuCircleDot } from "react-icons/lu";
 import { changeNoticeStageFlow } from "../../items.models";
 import type { ChangeNoticeStatus } from "../../types";
 
-// The change-order stage flow, mirroring the sales OpportunityState bar: one
-// static label per stage with a progress icon that turns emerald on the active
-// (and completed) stages — the "green dot" on the current step. Display-only
-// (stage changes go through the header's advance/release action), so each stage
-// is a plain <p>, not a button — no hover/click affordance, just the progress bar.
+/**
+ * The change-order stage flow, mirroring the sales OpportunityState bar: one
+ * static label per stage with a progress icon that turns emerald on the active
+ * (and completed) stages — the "green dot" on the current step. Display-only
+ * (stage changes go through the header's advance/release action), so each stage
+ * is a plain <p>, not a button — no hover/click affordance, just the progress bar.
+ */
 export default function ChangeNoticeStatusFlow({
   status
 }: {

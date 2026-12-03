@@ -48,8 +48,8 @@ import type {
   CreatableForm,
   CreatableLookup,
   importSchemas
-} from "~/modules/shared/imports.models";
-import { fieldMappings } from "~/modules/shared/imports.models";
+} from "~/modules/shared/shared.models";
+import { fieldMappings } from "~/modules/shared/shared.models";
 import type { action } from "~/routes/api+/ai+/csv+/$table.columns";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";

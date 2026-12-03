@@ -38,10 +38,12 @@ export type PurchaseInvoiceLineType = (typeof purchaseInvoiceLineType)[number];
 
 export type PurchaseInvoiceStatus = (typeof purchaseInvoiceStatusType)[number];
 
-// The `X`/`XListItem` pairs below are deliberately separate: `X` is the full
-// view row that detail screens read, `XListItem` is exactly what the list
-// query selects. Defining `X` from the list getter is what broke ~250 call
-// sites when the list selects were narrowed.
+/**
+ * The `X`/`XListItem` pairs below are deliberately separate: `X` is the full
+ * view row that detail screens read, `XListItem` is exactly what the list
+ * query selects. Defining `X` from the list getter is what broke ~250 call
+ * sites when the list selects were narrowed.
+ */
 export type SalesInvoice = Database["public"]["Views"]["salesInvoices"]["Row"];
 
 export type SalesInvoiceListItem = NonNullable<

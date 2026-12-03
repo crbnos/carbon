@@ -110,6 +110,7 @@ import {
 } from "@carbon/files";
 import { parseCsv } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
@@ -122,14 +123,19 @@ import type {
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
 import {
   parseLineItemNumber,
-  sumFunding
+  sumFunding,
+  allocateToAcrns
 } from "@carbon/utils/contract-funding";
 import { contractInvoiceHold } from "@carbon/utils/contract-invoice-plan";
 import { lineRevenueDates } from "@carbon/utils/contract-revenue";
 import { formatDate } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { isForeignKeyViolation } from "@carbon/utils/errors";
-import { DEFAULT_CURRENCY_DECIMALS, formatPercent } from "@carbon/utils/format";
+import {
+  DEFAULT_CURRENCY_DECIMALS,
+  formatPercent,
+  moneyFormatOptions
+} from "@carbon/utils/format";
 import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
 import {
   buildLessorSchedule,
@@ -195,8 +201,7 @@ import {
 import { getItemTaxable, upsertPart } from "~/modules/items/items.service";
 import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
-import { generateTimeAndMaterialsItems } from "~/modules/projects/project-posting";
-import { isEmailableContact } from "~/modules/settings/party-contact";
+import { generateTimeAndMaterialsItems } from "~/modules/projects/projects.service";
 import {
   getCompany,
   getCompanySettings
@@ -213,7 +218,12 @@ import {
   lockOrderLines,
   refuseUnlessOwned,
   resolveInventoryAccount,
-  sendSalesOrderEmail
+  sendSalesOrderEmail,
+  getModelByItemId,
+  invokePosting,
+  invokePostingOrThrow,
+  upsertExternalLink,
+  updateSortOrder
 } from "~/modules/shared/shared.service";
 import { getUser } from "~/modules/users/users.service";
 import {
@@ -254,22 +264,9 @@ import type {
 import { normalizeOperationSourceIds } from "../shared/shared.models";
 import * as sharedPostings from "../shared/shared.service";
 import {
-  getModelByItemId,
-  invokePosting,
-  invokePostingOrThrow,
-  upsertExternalLink
-} from "../shared/shared.service";
-import {
   lookupBuyPriceFromMap,
   resolveBuyUnitCost
 } from "../shared/shared.utils";
-import { updateSortOrder } from "../shared/sort-order";
-import {
-  acrnPositions,
-  type ClinAllocation,
-  type ClinSection,
-  planClinSections
-} from "./contract-clin";
 import type {
   contractLaborRateValidator,
   contractLineFundingValidator,
@@ -1412,8 +1409,10 @@ export async function getExternalSalesOrderLines(
   return query;
 }
 
-// `companyId` scopes the read to the signed-in company. Only the public share
-// routes, which know nothing but the link's id, leave it out.
+/**
+ * `companyId` scopes the read to the signed-in company. Only the public share
+ * routes, which know nothing but the link's id, leave it out.
+ */
 export async function getCustomerPortal(
   client: SupabaseClient<Database>,
   id: string,
@@ -1666,7 +1665,7 @@ export async function getPricingRule(
   return client.from("pricingRule").select("*").eq("id", id).single();
 }
 
-// No default order: without a sort the list follows the id.
+/** No default order: without a sort the list follows the id. */
 export const PRICING_RULES_PAGING: Paging = { defaultSorts: [] };
 
 export async function getPricingRules(
@@ -2921,10 +2920,12 @@ async function resolvePostingGroupFilter(
   return { itemIds, filters: remaining, error };
 }
 
-// The price list (`resolvePriceList`, `getBaseCatalog`) has no default order:
-// without a sort it follows the item id. Its rows are computed per item, so
-// a row's tie-breaker is `itemId`; the item query itself breaks ties on the
-// item's own `id`, the same value.
+/**
+ * The price list (`resolvePriceList`, `getBaseCatalog`) has no default order:
+ * without a sort it follows the item id. Its rows are computed per item, so
+ * a row's tie-breaker is `itemId`; the item query itself breaks ties on the
+ * item's own `id`, the same value.
+ */
 export const PRICE_LIST_PAGING: Paging = {
   defaultSorts: [],
   idColumn: "itemId"
@@ -18287,11 +18288,13 @@ export type AgreementRow = {
   purchaseOptionReasonablyCertain: boolean;
 };
 
-// Re-read under the caller's company and lock: the id comes from the payload,
-// and the permission check proves nothing about it. The lock serializes two
-// actions on one agreement (a double-clicked Activate, a return racing a
-// cancel). DATE columns decode to JS Dates through the driver, so they are
-// selected as text — the billing math works on `YYYY-MM-DD` strings.
+/**
+ * Re-read under the caller's company and lock: the id comes from the payload,
+ * and the permission check proves nothing about it. The lock serializes two
+ * actions on one agreement (a double-clicked Activate, a return racing a
+ * cancel). DATE columns decode to JS Dates through the driver, so they are
+ * selected as text — the billing math works on `YYYY-MM-DD` strings.
+ */
 export async function lockAgreement(
   trx: Trx,
   companyId: string,
@@ -18352,10 +18355,12 @@ export function billingPeriodRow(
   };
 }
 
-// What the 'Lease' journals need, resolved once per request inside the
-// transaction. The status read holds FOR SHARE on the company's settings
-// until commit; the period resolver reuses the caller's transaction and locks
-// the period row, so a close cannot slip in between.
+/**
+ * What the 'Lease' journals need, resolved once per request inside the
+ * transaction. The status read holds FOR SHARE on the company's settings
+ * until commit; the period resolver reuses the caller's transaction and locks
+ * the period row, so a close cannot slip in between.
+ */
 export type LeaseAccounting = {
   // Provisional before the company's accounting cutover, Posted after it.
   postingStatus: AutomaticJournalStatus;
@@ -18476,11 +18481,13 @@ export async function loadLeaseAccounting(
   };
 }
 
-// One 'Lease' journal from already-balanced lines, Provisional before the
-// accounting cutover and Posted after it. Every line carries
-// the agreement as its document and the agreement line as the line
-// reference, tagged with the Customer / Item / Location dimensions the
-// company group has active.
+/**
+ * One 'Lease' journal from already-balanced lines, Provisional before the
+ * accounting cutover and Posted after it. Every line carries
+ * the agreement as its document and the agreement line as the line
+ * reference, tagged with the Customer / Item / Location dimensions the
+ * company group has active.
+ */
 export async function postLeaseJournal(
   trx: Trx,
   args: {
@@ -18543,8 +18550,10 @@ export async function postLeaseJournal(
   return journalId;
 }
 
-// The traceability graph records the lease as the consumer of the unit at
-// commencement, and as its producer when it comes back to stock.
+/**
+ * The traceability graph records the lease as the consumer of the unit at
+ * commencement, and as its producer when it comes back to stock.
+ */
 export async function insertUnitActivity(
   trx: Trx,
   args: {
@@ -26184,4 +26193,407 @@ export async function plannedContractSchedule(
     }))
   }));
   return { data, error: null };
+}
+
+// Contract CLINs
+
+// Invoice by CLIN (DFARS 252.204-7006): a project billing invoice shows a
+// separate amount per contract line item number, and allocates each CLIN's
+// amount to its ACRNs, oldest funds first (PGI 204.7108). Pure, so the
+// invoice and its test agree.
+// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 27).
+// Used by `createProjectBillingInvoices` (sales.service.ts).
+
+/** One ACRN of a contract line: what it funds and what it has billed. */
+export type AcrnPosition = {
+  acrn: string;
+  firstFundedDate: string;
+  funded: number;
+  billed: number;
+};
+
+export type ClinContractLine = {
+  id: string;
+  lineItemNumber: string | null;
+  /** The line's description, else its item's name. */
+  description: string;
+};
+
+export type ClinSection<L> =
+  | { type: "comment"; description: string }
+  | { type: "line"; line: L };
+
+export type ClinAllocation = {
+  customerContractLineId: string;
+  acrn: string;
+  amount: number;
+};
+
+/**
+ * Orders a project billing invoice by CLIN.
+ *
+ * 1. The planned lines are grouped by contract line.
+ * 2. The groups are ordered by `lineItemNumber`. Groups with no number come
+ *    last, in their current order.
+ * 3. A numbered group gets a comment line before it:
+ *    "CLIN 0001AA — <description>: <amount>", with the ACRN split.
+ * 4. A numbered group's amount is allocated to its ACRNs with
+ *    `allocateToAcrns`.
+ *
+ * With no number on any line, the lines come back unchanged and nothing is
+ * allocated.
+ */
+export function planClinSections<
+  L extends {
+    customerContractLineId: string;
+    quantity: number;
+    unitPrice: number;
+  }
+>(
+  lines: L[],
+  contractLines: ClinContractLine[],
+  acrnsByLine: Map<string, AcrnPosition[]>,
+  options: { decimalPlaces: number }
+): { sections: ClinSection<L>[]; allocations: ClinAllocation[] } {
+  const lineById = new Map(contractLines.map((line) => [line.id, line]));
+  const format = new Intl.NumberFormat(
+    "en-US",
+    moneyFormatOptions(options.decimalPlaces)
+  );
+
+  const groups: { contractLineId: string; lines: L[] }[] = [];
+  const groupByLine = new Map<string, { contractLineId: string; lines: L[] }>();
+  for (const line of lines) {
+    let group = groupByLine.get(line.customerContractLineId);
+    if (!group) {
+      group = { contractLineId: line.customerContractLineId, lines: [] };
+      groupByLine.set(line.customerContractLineId, group);
+      groups.push(group);
+    }
+    group.lines.push(line);
+  }
+
+  const numberOf = (group: { contractLineId: string }) =>
+    lineById.get(group.contractLineId)?.lineItemNumber ?? null;
+  const numbered = groups
+    .filter((group) => numberOf(group) !== null)
+    .sort((a, b) => numberOf(a)!.localeCompare(numberOf(b)!));
+  const unnumbered = groups.filter((group) => numberOf(group) === null);
+
+  const sections: ClinSection<L>[] = [];
+  const allocations: ClinAllocation[] = [];
+  for (const group of numbered) {
+    const contractLine = lineById.get(group.contractLineId)!;
+    // The group's net, as `insertDraftContractInvoice` totals its lines.
+    const amount = round(
+      group.lines.reduce(
+        (sum, line) => sum + round(line.quantity * line.unitPrice),
+        0
+      )
+    );
+    const { allocations: split, unallocated } = allocateToAcrns(
+      amount,
+      acrnsByLine.get(group.contractLineId) ?? []
+    );
+    const parts = split.map(
+      (allocation) =>
+        `ACRN ${allocation.acrn} ${format.format(allocation.amount)}`
+    );
+    if (split.length > 0 && unallocated !== 0) {
+      parts.push(`Unallocated ${format.format(unallocated)}`);
+    }
+    const acrnText = parts.length > 0 ? ` (${parts.join("; ")})` : "";
+    sections.push({
+      type: "comment",
+      description: `CLIN ${contractLine.lineItemNumber} — ${contractLine.description}: ${format.format(amount)}${acrnText}`
+    });
+    for (const line of group.lines) sections.push({ type: "line", line });
+    for (const allocation of split) {
+      allocations.push({
+        customerContractLineId: group.contractLineId,
+        acrn: allocation.acrn,
+        amount: allocation.amount
+      });
+    }
+  }
+  for (const group of unnumbered) {
+    for (const line of group.lines) sections.push({ type: "line", line });
+  }
+
+  return { sections, allocations };
+}
+
+/**
+ * Each line's ACRN positions: the funding of each ACRN (cost + fee, first
+ * funded date) less what invoices that are not Voided allocated to it.
+ */
+export function acrnPositions(
+  funding: {
+    customerContractLineId: string;
+    acrn: string;
+    fundedDate: string;
+    fundedCost: number;
+    fundedFee: number;
+  }[],
+  billed: { customerContractLineId: string; acrn: string; amount: number }[]
+): Map<string, AcrnPosition[]> {
+  const byLine = new Map<string, Map<string, AcrnPosition>>();
+  for (const row of funding) {
+    let acrns = byLine.get(row.customerContractLineId);
+    if (!acrns) {
+      acrns = new Map();
+      byLine.set(row.customerContractLineId, acrns);
+    }
+    const position = acrns.get(row.acrn);
+    const funded = Number(row.fundedCost) + Number(row.fundedFee);
+    if (!position) {
+      acrns.set(row.acrn, {
+        acrn: row.acrn,
+        firstFundedDate: row.fundedDate,
+        funded,
+        billed: 0
+      });
+    } else {
+      position.funded += funded;
+      if (row.fundedDate < position.firstFundedDate) {
+        position.firstFundedDate = row.fundedDate;
+      }
+    }
+  }
+  for (const row of billed) {
+    const position = byLine.get(row.customerContractLineId)?.get(row.acrn);
+    if (position) position.billed += Number(row.amount);
+  }
+  return new Map(
+    [...byLine].map(([lineId, acrns]) => [lineId, [...acrns.values()]])
+  );
+}
+
+// Contract delivery billing
+
+// A Fixed Price part CLIN bills when its part is delivered (spec section 10.4,
+// D34). The line's schedule holds its price as Planned billing events, and an
+// Active contract's events cannot be edited, so posting a delivery moves the
+// delivered units' share of the next Planned event to the delivery date. Void
+// puts it back. The line's billed total never changes, so the revenue plan
+// still conserves.
+
+/** The row a delivery moved, and the date it moved the whole row from (null
+ *  when it split the row). */
+export type DeliveryBillingRow = {
+  rowId: string;
+  previousInvoiceDate: string | null;
+};
+
+/**
+ * Moves `amount` of the line's next Planned billing event onto a Planned
+ * event on `deliveredOn`. The whole row moves when it holds no more than
+ * `amount`; otherwise it is split, its units in proportion. Returns null when
+ * the line has no Planned event left (it is already invoiced).
+ */
+export async function splitBillingRowForDelivery(
+  trx: KyselyTx,
+  args: {
+    scope: Scope;
+    contractId: string;
+    customerContractLineId: string;
+    amount: number;
+    deliveredOn: string;
+  }
+): Promise<DeliveryBillingRow | null> {
+  const { scope, contractId, customerContractLineId, deliveredOn } = args;
+  if (args.amount <= 0) return null;
+
+  const next = await trx
+    .selectFrom("customerContractInvoiceLine as r")
+    .innerJoin("customerContractInvoice as i", (join) =>
+      join
+        .onRef("i.id", "=", "r.customerContractInvoiceId")
+        .onRef("i.companyId", "=", "r.companyId")
+    )
+    .select([
+      "r.id",
+      "r.customerContractLineId",
+      DATE_TEXT("r.periodStart").as("periodStart"),
+      DATE_TEXT("r.periodEnd").as("periodEnd"),
+      "r.units",
+      "r.unitPrice",
+      "r.amount",
+      DATE_TEXT("i.invoiceDate").as("invoiceDate")
+    ])
+    .where("r.customerContractId", "=", contractId)
+    .where("r.customerContractLineId", "=", customerContractLineId)
+    .where("r.companyId", "=", scope.companyId)
+    .where("r.isAdjustment", "=", false)
+    .where("r.amount", ">", 0)
+    .where("i.status", "=", "Planned")
+    .orderBy("i.invoiceDate")
+    .orderBy("r.id")
+    .forUpdate()
+    .executeTakeFirst();
+  if (!next) return null;
+
+  const rowAmount = Number(next.amount);
+  const ids = await resolveInvoiceIds(
+    trx,
+    scope,
+    contractId,
+    [{ invoiceDate: deliveredOn, status: "Planned" }],
+    { isEdited: true }
+  );
+  const deliveryInvoiceId = ids.get(invoiceKey(deliveredOn, "Planned"))!;
+
+  if (args.amount >= rowAmount || equals(args.amount, rowAmount)) {
+    await trx
+      .updateTable("customerContractInvoiceLine")
+      .set({
+        customerContractInvoiceId: deliveryInvoiceId,
+        updatedBy: scope.userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", next.id)
+      .where("companyId", "=", scope.companyId)
+      .execute();
+    await deleteEmptyPlannedInvoices(trx, scope, contractId);
+    return { rowId: next.id, previousInvoiceDate: next.invoiceDate };
+  }
+
+  const share = args.amount / rowAmount;
+  const units = Number(next.units);
+  await trx
+    .updateTable("customerContractInvoiceLine")
+    .set({
+      units: round(units * (1 - share)),
+      amount: round(rowAmount - args.amount),
+      updatedBy: scope.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", next.id)
+    .where("companyId", "=", scope.companyId)
+    .execute();
+  const values = scheduleRowValues(
+    scope,
+    contractId,
+    {
+      lineId: customerContractLineId,
+      periodStart: next.periodStart,
+      periodEnd: next.periodEnd,
+      units: units * share,
+      unitPrice: Number(next.unitPrice),
+      amount: args.amount,
+      isAdjustment: false
+    },
+    { invoiceId: deliveryInvoiceId, memoId: null }
+  );
+  const inserted = await trx
+    .insertInto("customerContractInvoiceLine")
+    .values(values)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return { rowId: inserted.id, previousInvoiceDate: null };
+}
+
+/**
+ * Puts back what `splitBillingRowForDelivery` moved: a whole row returns to a
+ * Planned event on its old date; a split row merges back into the line's next
+ * Planned row of the same period, or stays where it is when that row is gone.
+ * Refused once the delivered row is invoiced.
+ */
+export async function restoreBillingRowAfterVoid(
+  trx: KyselyTx,
+  args: {
+    scope: Scope;
+    contractId: string;
+    row: DeliveryBillingRow;
+  }
+): Promise<void> {
+  const { scope, contractId, row } = args;
+  const delivered = await trx
+    .selectFrom("customerContractInvoiceLine as r")
+    .innerJoin("customerContractInvoice as i", (join) =>
+      join
+        .onRef("i.id", "=", "r.customerContractInvoiceId")
+        .onRef("i.companyId", "=", "r.companyId")
+    )
+    .select([
+      "r.id",
+      "r.customerContractLineId",
+      DATE_TEXT("r.periodStart").as("periodStart"),
+      "r.units",
+      "r.amount",
+      "i.status"
+    ])
+    .where("r.id", "=", row.rowId)
+    .where("r.customerContractId", "=", contractId)
+    .where("r.companyId", "=", scope.companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  // The row is gone (deleted with its line): nothing to put back.
+  if (!delivered) return;
+  if (delivered.status !== "Planned") {
+    throw new InvalidInputError("The delivery is invoiced. Credit it first.");
+  }
+
+  if (row.previousInvoiceDate) {
+    const ids = await resolveInvoiceIds(
+      trx,
+      scope,
+      contractId,
+      [{ invoiceDate: row.previousInvoiceDate, status: "Planned" }],
+      { isEdited: true }
+    );
+    await trx
+      .updateTable("customerContractInvoiceLine")
+      .set({
+        customerContractInvoiceId: ids.get(
+          invoiceKey(row.previousInvoiceDate, "Planned")
+        )!,
+        updatedBy: scope.userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", delivered.id)
+      .where("companyId", "=", scope.companyId)
+      .execute();
+    await deleteEmptyPlannedInvoices(trx, scope, contractId);
+    return;
+  }
+
+  const sibling = await trx
+    .selectFrom("customerContractInvoiceLine as r")
+    .innerJoin("customerContractInvoice as i", (join) =>
+      join
+        .onRef("i.id", "=", "r.customerContractInvoiceId")
+        .onRef("i.companyId", "=", "r.companyId")
+    )
+    .select(["r.id", "r.units", "r.amount"])
+    .where("r.customerContractId", "=", contractId)
+    .where("r.customerContractLineId", "=", delivered.customerContractLineId)
+    .where("r.companyId", "=", scope.companyId)
+    .where("r.id", "<>", delivered.id)
+    .where("r.isAdjustment", "=", false)
+    .where("r.periodStart", "=", delivered.periodStart)
+    .where("i.status", "=", "Planned")
+    .orderBy("i.invoiceDate")
+    .orderBy("r.id")
+    .forUpdate()
+    .executeTakeFirst();
+  if (!sibling) return;
+
+  await trx
+    .updateTable("customerContractInvoiceLine")
+    .set({
+      units: round(Number(sibling.units) + Number(delivered.units)),
+      amount: round(Number(sibling.amount) + Number(delivered.amount)),
+      updatedBy: scope.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", sibling.id)
+    .where("companyId", "=", scope.companyId)
+    .execute();
+  await trx
+    .deleteFrom("customerContractInvoiceLine")
+    .where("id", "=", delivered.id)
+    .where("companyId", "=", scope.companyId)
+    .execute();
+  await deleteEmptyPlannedInvoices(trx, scope, contractId);
 }

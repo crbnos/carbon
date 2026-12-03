@@ -28,7 +28,6 @@ export const filterEmpty = <
   return out;
 };
 
-// Chunk
 export function chunkArray<T>(array: T[], chunkSize: number): T[][] {
   const chunks: T[][] = [];
   const len = array.length;

@@ -72,8 +72,10 @@ export function missingRequiredPhotos(
     .map((item) => item.label);
 }
 
-// A function declaration, so Lingui folds `plural()` into the `t` message
-// (see .claude/rules/i18n-lingui-system.md → Plurals).
+/**
+ * A function declaration, so Lingui folds `plural()` into the `t` message
+ * (see .claude/rules/i18n-lingui-system.md → Plurals).
+ */
 export function usePhotoCountLabel() {
   const { t } = useLingui();
   return (count: number) =>

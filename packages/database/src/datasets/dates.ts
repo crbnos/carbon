@@ -79,8 +79,10 @@ export function previousMonthEnd(anchor: CalendarDate): string {
   return endOfMonth(anchor.subtract({ months: 1 })).toString();
 }
 
-// Seeded accounting periods: trailing months ending with the anchor's. Close is
-// sequential, so the oldest are Closed, the next Locked, the rest Open.
+/**
+ * Seeded accounting periods: trailing months ending with the anchor's. Close is
+ * sequential, so the oldest are Closed, the next Locked, the rest Open.
+ */
 export const SEEDED_PERIOD_MONTHS = 12;
 export const CLOSED_PERIOD_MONTHS_BACK = [11, 10] as const;
 export const LOCKED_PERIOD_MONTHS_BACK = 9;

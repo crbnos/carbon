@@ -5,14 +5,16 @@
 import { useAction } from "@carbon/query";
 import { toast } from "@carbon/react";
 import { useRef } from "react";
-import type { CreatableLookup } from "~/modules/shared/imports.models";
+import type { CreatableLookup } from "~/modules/shared/shared.models";
 import type { action } from "~/routes/api+/csv+/create-lookup";
 import { path } from "~/utils/path";
 
-// Submits create-lookup batches and reports each created/existing id back via
-// `onLinked`. `csvValues[i]` pairs with `names[i]` — they differ for the inline
-// combobox create, where the user can type a corrected name for a CSV cell
-// (e.g. CSV "Raw Matl" -> create "Raw Material").
+/**
+ * Submits create-lookup batches and reports each created/existing id back via
+ * `onLinked`. `csvValues[i]` pairs with `names[i]` — they differ for the inline
+ * combobox create, where the user can type a corrected name for a CSV cell
+ * (e.g. CSV "Raw Matl" -> create "Raw Material").
+ */
 export function useCreateLookup({
   lookup,
   onLinked

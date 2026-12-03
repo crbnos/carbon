@@ -195,14 +195,12 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
 import {
+  chargeNumberError,
+  checkProjectBudget,
+  insertTimesheetDraft,
   buildProjectLedgerRow,
   insertProjectLedgerRows,
   loadJobProjectCharge
-} from "~/modules/projects/project-posting";
-import {
-  chargeNumberError,
-  checkProjectBudget,
-  insertTimesheetDraft
 } from "~/modules/projects/projects.service";
 import { copyDocumentEdit } from "~/modules/settings/settings.service";
 import {
@@ -215,7 +213,9 @@ import {
   getOrCreatePeriods,
   getStorageUnitId,
   refuseUnlessOwned,
-  TIME_ENTRY_BEFORE_CUTOVER_ERROR
+  TIME_ENTRY_BEFORE_CUTOVER_ERROR,
+  invokePosting,
+  updateSortOrder
 } from "~/modules/shared/shared.service";
 import type { StorageItem } from "~/types";
 import { type Cursor, encodeCursor } from "~/utils/cursor";
@@ -239,20 +239,7 @@ import {
   type operationStepValidator,
   type operationToolValidator
 } from "../shared/shared.models";
-import { invokePosting } from "../shared/shared.service";
-import { updateSortOrder } from "../shared/sort-order";
 import type { MethodType } from "../shared/types";
-import {
-  correctionDependencyEdges,
-  correctionInitialStatuses,
-  correctionOperationGroups,
-  type MatchableStep,
-  matchStepsByName
-} from "./correction-groups";
-import {
-  claimPlanningActions,
-  releasePlanningActionClaims
-} from "./planning-action-claims";
 import {
   isBatchDissolvable,
   ACTIVE_JOB_STATUSES,
@@ -287,7 +274,9 @@ import {
   type productionQuantityValidator,
   SCHEDULED_JOB_STATUSES,
   type scrapReasonValidator,
-  WEEKDAYS_MONDAY_FIRST
+  WEEKDAYS_MONDAY_FIRST,
+  type timeTypes,
+  timeAnalysisRunLimit
 } from "./production.models";
 import {
   isInDrawScope,
@@ -1383,10 +1372,12 @@ export type JobProjectCharge = NonNullable<
 // browser (imported by client components via the module barrel), so it must not
 // pull in `pg`/`kysely`. Enforced by the no-db-client-in-service conformance check.
 
-// Read-only "best case" what-if: runs the job first in its location's schedule
-// IN-PROCESS (persists nothing) and returns the projected completion +
-// bottleneck cause. Returns null when the job isn't in the schedulable set
-// (e.g. not Ready/In Progress/Paused).
+/**
+ * Read-only "best case" what-if: runs the job first in its location's schedule
+ * IN-PROCESS (persists nothing) and returns the projected completion +
+ * bottleneck cause. Returns null when the job isn't in the schedulable set
+ * (e.g. not Ready/In Progress/Paused).
+ */
 export async function getJobExpediteForecast(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -1444,8 +1435,10 @@ export async function getJobByOperationId(
     .single();
 }
 
-// The file an operator recorded on a File step of the operation: the only
-// files the customer portal links to, and so the only ones it serves.
+/**
+ * The file an operator recorded on a File step of the operation: the only
+ * files the customer portal links to, and so the only ones it serves.
+ */
 export async function getJobOperationFileRecord(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1844,7 +1837,7 @@ export async function getJobMaterialsWithQuantityOnHand(
   return query;
 }
 
-// Distinct item ids on a job — scopes the Materials-page Item filter.
+/** Distinct item ids on a job — scopes the Materials-page Item filter. */
 export async function getJobMaterialItemIds(
   client: SupabaseClient<Database>,
   jobId: string,
@@ -1871,15 +1864,17 @@ function methodAllocationRank(methodType: MethodType | null): number {
   return methodType === "Pull from Inventory" ? 0 : 1;
 }
 
-// Per-LINE shortfall for one job. Two-level allocation of each item's available
-// pool (on hand + incoming):
-//   1. Across all active jobs by priority (job.priority ascending) — higher
-//      priority jobs take their full need first.
-//   2. Within THIS job, split its share across its own BoM lines for the item
-//      (Pull-from-Inventory first), so an item on multiple lines can read
-//      "in stock" on one line and "needs order" on another.
-// Stock is shared with no per-job reservation, so order matters. Result is keyed
-// by jobMaterial id (the line), not item id.
+/**
+ * Per-LINE shortfall for one job. Two-level allocation of each item's available
+ * pool (on hand + incoming):
+ *   1. Across all active jobs by priority (job.priority ascending) — higher
+ *      priority jobs take their full need first.
+ *   2. Within THIS job, split its share across its own BoM lines for the item
+ *      (Pull-from-Inventory first), so an item on multiple lines can read
+ *      "in stock" on one line and "needs order" on another.
+ * Stock is shared with no per-job reservation, so order matters. Result is keyed
+ * by jobMaterial id (the line), not item id.
+ */
 export async function getJobMaterialShortfallByItem(
   client: SupabaseClient<Database>,
   jobId: string,
@@ -2247,8 +2242,10 @@ function getJobOrderStatusByMaterial(
   return byMaterialId;
 }
 
-// One status per material id for a job — the single source the table and tree
-// both consume. Empty for jobs that show no indicators.
+/**
+ * One status per material id for a job — the single source the table and tree
+ * both consume. Empty for jobs that show no indicators.
+ */
 export async function getJobOrderStatusMap(
   client: SupabaseClient<Database>,
   jobId: string,
@@ -2863,8 +2860,10 @@ export async function getProductionEvent(
     .single();
 }
 
-// The start time was a fixed order ahead of every sort. The cursor must follow
-// each column the list orders by, so it is the first default sort instead.
+/**
+ * The start time was a fixed order ahead of every sort. The cursor must follow
+ * each column the list orders by, so it is the first default sort instead.
+ */
 export const PRODUCTION_EVENTS_PAGING: Paging = {
   defaultSorts: [
     { column: "startTime", ascending: true },
@@ -2910,11 +2909,13 @@ export async function getProductionEventsByOperations(
     .order("startTime", { ascending: true });
 }
 
-// What the row's Order / Make button offers (the grid RPC's orderQuantity,
-// from MRP's open new-supply actions), then the part number so a page is
-// stable when many rows have nothing to order. An item has one row per
-// netting segment ('' is common, then each project with project stock), so
-// the segment breaks the tie between its rows before the id does.
+/**
+ * What the row's Order / Make button offers (the grid RPC's orderQuantity,
+ * from MRP's open new-supply actions), then the part number so a page is
+ * stable when many rows have nothing to order. An item has one row per
+ * netting segment ('' is common, then each project with project stock), so
+ * the segment breaks the tie between its rows before the id does.
+ */
 export const PRODUCTION_PLANNING_PAGING: Paging = {
   defaultSorts: [
     { column: "orderQuantity", ascending: false },
@@ -3962,9 +3963,11 @@ async function getMaterialsWithoutStorageUnit(
   return { data: byJob, error: null };
 }
 
-// What stands between these jobs and release, read in one query per table for
-// any number of jobs. The job Release dialog and batch release both read it, so
-// a job released through a batch is held to the job page's rules.
+/**
+ * What stands between these jobs and release, read in one query per table for
+ * any number of jobs. The job Release dialog and batch release both read it, so
+ * a job released through a batch is held to the job page's rules.
+ */
 export async function getJobReleaseReadiness(
   client: SupabaseClient<Database>,
   jobIds: string[],
@@ -5456,12 +5459,14 @@ export async function upsertJobOperationStep(
     .single();
 }
 
-// Job-tier twin of duplicateMethodOperationStep (items.service.ts). Deep-copies a job
-// step's DEFINITION — the step row, its slides (incl. size/annotations), and its
-// step-scoped tool + part/material links — but NOT its jobOperationStepRecord rows: those
-// are captured operator results, not part of the template, and must start empty on a copy.
-// NCR linkage (nonConformance*Id) is intentionally dropped so a clone isn't a second step
-// claiming the same containment action.
+/**
+ * Job-tier twin of duplicateMethodOperationStep (items.service.ts). Deep-copies a job
+ * step's DEFINITION — the step row, its slides (incl. size/annotations), and its
+ * step-scoped tool + part/material links — but NOT its jobOperationStepRecord rows: those
+ * are captured operator results, not part of the template, and must start empty on a copy.
+ * NCR linkage (nonConformance*Id) is intentionally dropped so a clone isn't a second step
+ * claiming the same containment action.
+ */
 export async function duplicateJobOperationStep(
   client: SupabaseClient<Database>,
   args: { id: string; companyId: string; createdBy: string }
@@ -5589,9 +5594,11 @@ export async function duplicateJobOperationStep(
   return { data: { id: newStepId }, error: null };
 }
 
-// Job-tier twin of upsertMethodOperationStepSlide (items.service.ts). Same generic
-// validator; `stepId` here is a jobOperationStep id. On update we sanitize() so an
-// omitted optional field (caption-only save) never wipes size/annotations.
+/**
+ * Job-tier twin of upsertMethodOperationStepSlide (items.service.ts). Same generic
+ * validator; `stepId` here is a jobOperationStep id. On update we sanitize() so an
+ * omitted optional field (caption-only save) never wipes size/annotations.
+ */
 export async function upsertJobOperationStepSlide(
   client: SupabaseClient<Database>,
   slide:
@@ -5738,9 +5745,10 @@ export async function upsertJobOperationTool(
     .single();
 }
 
-// Replace a job tool's step links (part/tool ↔ step is many-to-many). No ids = the tool
-// applies to the whole operation (shown on every step in the MES). Delete-then-insert.
-// Replace a job material's step links (part ↔ step, many-to-many). See above.
+/**
+ * Replaces a job material's step links (part ↔ step is many-to-many) by
+ * delete-then-insert.
+ */
 export async function replaceJobMaterialSteps(
   client: SupabaseClient<Database>,
   jobMaterialId: string,
@@ -5780,10 +5788,12 @@ export async function replaceJobMaterialSteps(
   );
 }
 
-// Toggle a single part↔step link from the STEP side (the step editor's Parts picker).
-// `linked` true = link the material to the step, false = unlink. Idempotent on link.
-// `quantity` is the per-step share of the BOM line (NULL = the full line quantity);
-// re-linking an existing link updates the quantity, so the same call edits a split.
+/**
+ * Toggle a single part↔step link from the STEP side (the step editor's Parts picker).
+ * `linked` true = link the material to the step, false = unlink. Idempotent on link.
+ * `quantity` is the per-step share of the BOM line (NULL = the full line quantity);
+ * re-linking an existing link updates the quantity, so the same call edits a split.
+ */
 export async function setJobMaterialStepLink(
   client: SupabaseClient<Database>,
   args: {
@@ -5816,12 +5826,14 @@ export async function setJobMaterialStepLink(
     .eq("jobOperationStepId", args.jobOperationStepId);
 }
 
-// Toggle a single tool↔step link from the STEP side (the step editor's Tools picker).
-// Takes the tool ITEM id: the picker offers the whole tool library, and choosing a
-// tool implicitly ensures the operation-level tool row exists (quantity 1 — the same
-// row the operation's Tools tab would create) before linking it to the step. Unlink
-// removes only the step link; the operation tool row stays (the Tools tab owns it).
-// Twin of setJobMaterialStepLink.
+/**
+ * Toggle a single tool↔step link from the STEP side (the step editor's Tools picker).
+ * Takes the tool ITEM id: the picker offers the whole tool library, and choosing a
+ * tool implicitly ensures the operation-level tool row exists (quantity 1 — the same
+ * row the operation's Tools tab would create) before linking it to the step. Unlink
+ * removes only the step link; the operation tool row stays (the Tools tab owns it).
+ * Twin of setJobMaterialStepLink.
+ */
 export async function setJobOperationToolStepLink(
   client: SupabaseClient<Database>,
   args: {
@@ -7970,12 +7982,14 @@ export async function notifyScheduleInputsChanged(
 // batches on the schedule board, mutates them via the batch-operations server fn,
 // and lists past/active batches at /x/production/batches.
 
-// Count of operations that COULD be batched but aren't yet — unbatched ops on a
-// batchable process, still open (Todo/Ready/Waiting), on a live (non-terminal)
-// job. Mirrors the unbatched-candidate branch of get_batchable_operations (the
-// batch builder's candidate query) so the dashboard number matches what the
-// builder surfaces. Head count only — no rows. !inner turns the nested filters
-// on process/job into real join predicates that constrain the count.
+/**
+ * Count of operations that COULD be batched but aren't yet — unbatched ops on a
+ * batchable process, still open (Todo/Ready/Waiting), on a live (non-terminal)
+ * job. Mirrors the unbatched-candidate branch of get_batchable_operations (the
+ * batch builder's candidate query) so the dashboard number matches what the
+ * builder surfaces. Head count only — no rows. !inner turns the nested filters
+ * on process/job into real join predicates that constrain the count.
+ */
 export async function getUnbatchedBatchableOperationCount(
   client: SupabaseClient<Database>,
   companyId: string
@@ -8068,8 +8082,10 @@ export const UNATTRIBUTED_MACHINE_TIMES_PAGING: Paging = {
   ]
 };
 
-// Machine run time the OEE sync could not attribute to a loaded operation,
-// newest start first, then `id`: the review queue walks the same order.
+/**
+ * Machine run time the OEE sync could not attribute to a loaded operation,
+ * newest start first, then `id`: the review queue walks the same order.
+ */
 export async function getUnattributedMachineTimes(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -8121,12 +8137,14 @@ export async function getUnattributedMachineTime(
     .maybeSingle();
 }
 
-// Where a row sits in the queue, in the list's order (newest start first,
-// then `id`) and under the list's search and filters: its position, the
-// total, and its neighbours above and below. The queue holds stopped rows
-// only, whatever the State filter says: a running row cannot be answered. So a
-// running row has no position, but its neighbours are still the stopped rows
-// around it.
+/**
+ * Where a row sits in the queue, in the list's order (newest start first,
+ * then `id`) and under the list's search and filters: its position, the
+ * total, and its neighbours above and below. The queue holds stopped rows
+ * only, whatever the State filter says: a running row cannot be answered. So a
+ * running row has no position, but its neighbours are still the stopped rows
+ * around it.
+ */
 export async function getUnattributedMachineTimeNeighbors(
   client: SupabaseClient<Database>,
   args: {
@@ -8177,8 +8195,10 @@ export async function getUnattributedMachineTimeNeighbors(
   };
 }
 
-// The operation a supervisor assigns machine time to, with its job. The id
-// comes from the form, so the read is scoped to the company.
+/**
+ * The operation a supervisor assigns machine time to, with its job. The id
+ * comes from the form, so the read is scoped to the company.
+ */
 export async function getMachineTimeAssignTarget(
   client: SupabaseClient<Database>,
   args: { jobOperationId: string; companyId: string }
@@ -8191,9 +8211,11 @@ export async function getMachineTimeAssignTarget(
     .maybeSingle();
 }
 
-// Every production event on the work center that overlaps the window (the
-// days of the unattributed time), with its operation and job: what ran there,
-// for the suggestion cards.
+/**
+ * Every production event on the work center that overlaps the window (the
+ * days of the unattributed time), with its operation and job: what ran there,
+ * for the suggestion cards.
+ */
 export async function getWorkCenterDayEvents(
   client: SupabaseClient<Database>,
   args: {
@@ -8216,10 +8238,12 @@ export async function getWorkCenterDayEvents(
     .limit(1000);
 }
 
-// The operations a supervisor can search to assign machine time to: open
-// operations on open jobs at the work center's location (or on the work
-// center itself when it has no location), this work center's first, In
-// Progress next, then the most recent production event there.
+/**
+ * The operations a supervisor can search to assign machine time to: open
+ * operations on open jobs at the work center's location (or on the work
+ * center itself when it has no location), this work center's first, In
+ * Progress next, then the most recent production event there.
+ */
 export async function getMachineTimeOperationCandidates(
   client: SupabaseClient<Database>,
   args: { workCenterId: string; locationId: string | null; companyId: string }
@@ -8322,12 +8346,14 @@ function deriveSharedWorkCenterName(
   return distinct.size === 1 ? ([...distinct][0] as string) : null;
 }
 
-// Member count + summed quantity per batch, for the batches list. One query for
-// the page's batch ids, tallied in TS (the storage-rules count pattern — no
-// PostgREST aggregate embeds in this repo). Also derives the members' shared
-// work-center name: a batch created from the board carries no header work
-// center until it is dragged, but when every member sits on one work center
-// that IS the batch's work center — the board itself falls back the same way.
+/**
+ * Member count + summed quantity per batch, for the batches list. One query for
+ * the page's batch ids, tallied in TS (the storage-rules count pattern — no
+ * PostgREST aggregate embeds in this repo). Also derives the members' shared
+ * work-center name: a batch created from the board carries no header work
+ * center until it is dragged, but when every member sits on one work center
+ * that IS the batch's work center — the board itself falls back the same way.
+ */
 export async function getJobOperationBatchMemberStats(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -8382,9 +8408,11 @@ export async function getJobOperationBatchMemberStats(
   return { data: stats, error: null };
 }
 
-// One flattened member row per batch member, for the batches list's expandable
-// sub-rows (mirrors the ECO change-notices table). Fields match what the sub-row
-// and the detail drawer's member table show: job link, item, and quantity.
+/**
+ * One flattened member row per batch member, for the batches list's expandable
+ * sub-rows (mirrors the ECO change-notices table). Fields match what the sub-row
+ * and the detail drawer's member table show: job link, item, and quantity.
+ */
 export type JobOperationBatchListMember = {
   id: string;
   jobId: string | null;
@@ -8397,10 +8425,12 @@ export type JobOperationBatchListMember = {
   quantityScrapped: number;
 };
 
-// Members for every batch on the page in ONE query, grouped by batch id in TS
-// (same no-N+1 pattern as getJobOperationBatchMemberStats — collect ids, one
-// .in(), tally). getJobOperationBatchWithMembers is single-batch and would be
-// N+1 across the list, so the list uses this leaner grouped read instead.
+/**
+ * Members for every batch on the page in ONE query, grouped by batch id in TS
+ * (same no-N+1 pattern as getJobOperationBatchMemberStats — collect ids, one
+ * .in(), tally). getJobOperationBatchWithMembers is single-batch and would be
+ * N+1 across the list, so the list uses this leaner grouped read instead.
+ */
 export async function getJobOperationBatchMembers(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -8450,10 +8480,12 @@ export async function getJobOperationBatchMembers(
   return { data: members, error: null };
 }
 
-// The MERGEABLE output lots a completed batch's members produced: each member's
-// WIP tracked entity (tagged with its jobMakeMethod), narrowed to lots still
-// Available with stock. Drives the drawer's "Merge output lots" action — >=2 of
-// one item are mergeable, and a merged batch returns none (parents Consumed).
+/**
+ * The MERGEABLE output lots a completed batch's members produced: each member's
+ * WIP tracked entity (tagged with its jobMakeMethod), narrowed to lots still
+ * Available with stock. Drives the drawer's "Merge output lots" action — >=2 of
+ * one item are mergeable, and a merged batch returns none (parents Consumed).
+ */
 export async function getBatchOutputLots(
   client: SupabaseClient<Database>,
   batchId: string,
@@ -8525,8 +8557,10 @@ export async function getJobOperationBatchWithMembers(
   };
 }
 
-// The batch's production events: the live aggregate run while Active, and the
-// per-member slices after completion (slices keep the jobOperationBatchId tag).
+/**
+ * The batch's production events: the live aggregate run while Active, and the
+ * per-member slices after completion (slices keep the jobOperationBatchId tag).
+ */
 export async function getJobOperationBatchEvents(
   client: SupabaseClient<Database>,
   batchId: string,
@@ -8689,8 +8723,10 @@ export async function getAssemblyInstruction(
     .single();
 }
 
-// Newest first. Not `updatedAt`: it is null until the first edit, and the
-// cursor follows Postgres' order, which puts those nulls first.
+/**
+ * Newest first. Not `updatedAt`: it is null until the first edit, and the
+ * cursor follows Postgres' order, which puts those nulls first.
+ */
 export const ASSEMBLY_INSTRUCTIONS_PAGING: Paging = {
   defaultSorts: [{ column: "createdAt", ascending: false }]
 };
@@ -9677,8 +9713,10 @@ export async function updateAssemblyStepComponents(
     .single();
 }
 
-// Replaces a step's hidden list. The step's own components are stripped (and the
-// list deduped) by the assembly_step_strip_own_hidden_components trigger.
+/**
+ * Replaces a step's hidden list. The step's own components are stripped (and the
+ * list deduped) by the assembly_step_strip_own_hidden_components trigger.
+ */
 export async function updateAssemblyStepHiddenComponents(
   client: SupabaseClient<Database>,
   data: {
@@ -12193,9 +12231,11 @@ export async function generateAssemblyStepsFromPlan(
   return { ok: true, created: rows.length, unmappedComponentCount };
 }
 
-// Purchase order lines for a job's materials, scoped by item + location (not
-// jobId, since planning-generated POs aren't linked to the job). Flattened to
-// the procurement-status shape used by the BoM tree and the Materials table.
+/**
+ * Purchase order lines for a job's materials, scoped by item + location (not
+ * jobId, since planning-generated POs aren't linked to the job). Flattened to
+ * the procurement-status shape used by the BoM tree and the Materials table.
+ */
 export async function getJobMaterialPurchaseOrderLines(
   client: SupabaseClient<Database>,
   materials: Array<{ jobMaterialItemId: string | null }>,
@@ -12231,9 +12271,11 @@ export async function getJobMaterialPurchaseOrderLines(
   }));
 }
 
-// Active jobs that produce these material items — the supply-side counterpart to
-// getJobMaterialPurchaseOrderLines. A manufactured material is "covered" when an
-// active job (its own itemId) is planned/in-flight at the same location.
+/**
+ * Active jobs that produce these material items — the supply-side counterpart to
+ * getJobMaterialPurchaseOrderLines. A manufactured material is "covered" when an
+ * active job (its own itemId) is planned/in-flight at the same location.
+ */
 export async function getJobMaterialSupplyJobLines(
   client: SupabaseClient<Database>,
   materials: Array<{ jobMaterialItemId: string | null }>,
@@ -32102,5 +32144,459 @@ export async function writeDemandProjections(
     };
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
+  }
+}
+
+// Correction groups
+
+type Edge = { operationId: string; dependsOnId: string };
+
+/**
+ * Groups a correction's operations as the routing runs them: an operation
+ * that is "After Previous" (or first) starts a group; "With Previous" joins
+ * the group before it.
+ */
+export function correctionOperationGroups(
+  operations: { id: string; operationOrder: string }[]
+): string[][] {
+  const groups: string[][] = [];
+  operations.forEach((operation, i) => {
+    if (i > 0 && operation.operationOrder === "With Previous") {
+      groups[groups.length - 1]!.push(operation.id);
+    } else {
+      groups.push([operation.id]);
+    }
+  });
+  return groups;
+}
+
+/**
+ * The status each new correction operation starts with: every operation of
+ * the first group is Ready, since nothing it depends on is inserted; the rest
+ * wait for the group before them.
+ */
+export function correctionInitialStatuses(
+  operations: { operationOrder: string }[]
+): ("Ready" | "Waiting")[] {
+  const groups = correctionOperationGroups(
+    operations.map((operation, i) => ({
+      id: String(i),
+      operationOrder: operation.operationOrder
+    }))
+  );
+  const firstGroup = new Set(groups[0] ?? []);
+  return operations.map((_, i) =>
+    firstGroup.has(String(i)) ? "Ready" : "Waiting"
+  );
+}
+
+/**
+ * The dependencies a correction adds: each group waits for the whole group
+ * before it; the re-inspection copy (when there is one) waits for the last
+ * group; and every operation that waited for the triggering operation also
+ * waits for where the correction converges (the copy, else the last group).
+ */
+export function correctionDependencyEdges(args: {
+  groups: string[][];
+  reinspectOperationId: string | null;
+  downstreamOperationIds: string[];
+}): Edge[] {
+  const { groups, reinspectOperationId } = args;
+  const edges: Edge[] = [];
+  for (let g = 1; g < groups.length; g++) {
+    for (const operationId of groups[g]!) {
+      for (const dependsOnId of groups[g - 1]!) {
+        edges.push({ operationId, dependsOnId });
+      }
+    }
+  }
+  const lastGroup = groups[groups.length - 1] ?? [];
+  if (reinspectOperationId) {
+    for (const dependsOnId of lastGroup) {
+      edges.push({ operationId: reinspectOperationId, dependsOnId });
+    }
+  }
+  const convergence = reinspectOperationId ? [reinspectOperationId] : lastGroup;
+  for (const operationId of args.downstreamOperationIds) {
+    for (const dependsOnId of convergence) {
+      edges.push({ operationId, dependsOnId });
+    }
+  }
+  return edges;
+}
+
+export type MatchableStep = {
+  id: string;
+  operationOrder: number;
+  name: string;
+  type: string;
+  sortOrder: number;
+};
+
+/**
+ * Pairs steps of two routings that have no link to each other (a quote's
+ * copy of a make method, or a routing copied over another item's): a step
+ * matches the step with the same operation order, name and type. Steps that
+ * share all three pair up in sort order; a step with no partner is left out.
+ * Returns source step id -> target step id.
+ */
+export function matchStepsByName(
+  source: MatchableStep[],
+  target: MatchableStep[]
+): Record<string, string> {
+  const keyOf = (step: MatchableStep) =>
+    [Number(step.operationOrder), step.name.trim(), step.type].join("\u001f");
+  const bySortOrder = (a: MatchableStep, b: MatchableStep) =>
+    a.sortOrder - b.sortOrder || a.id.localeCompare(b.id);
+  const targetsByKey = new Map<string, MatchableStep[]>();
+  for (const step of [...target].sort(bySortOrder)) {
+    const list = targetsByKey.get(keyOf(step)) ?? [];
+    list.push(step);
+    targetsByKey.set(keyOf(step), list);
+  }
+  const map: Record<string, string> = {};
+  for (const step of [...source].sort(bySortOrder)) {
+    const next = targetsByKey.get(keyOf(step))?.shift();
+    if (next) map[step.id] = next.id;
+  }
+  return map;
+}
+
+// Operation time analysis
+
+type TimeType = (typeof timeTypes)[number];
+
+export type TimeOutlier = {
+  jobId: string;
+  jobReadableId: string;
+  seconds: number;
+  endedAt: string;
+};
+
+/** A box of the plot: seconds per run for Setup, seconds per unit otherwise. */
+export type TimeDistribution = {
+  key: string;
+  label: string;
+  count: number;
+  excluded: number;
+  min: number;
+  q1: number;
+  median: number;
+  q3: number;
+  max: number;
+  mean: number;
+  /** The latest method version among the group's runs. */
+  version: number;
+  outliers: TimeOutlier[];
+};
+
+/**
+ * An item's operations, and the selected operation by method version and by
+ * operator. The last two are empty without a selected operation.
+ */
+export type TimeDistributions = Record<
+  "operations" | "versions" | "operators",
+  TimeDistribution[]
+>;
+
+/** One finished run of an operation, for plotting runs individually. */
+export type TimeRun = TimeOutlier & { version: number; outlier: boolean };
+
+type RunFilter = {
+  companyId: string;
+  itemId: string;
+  type: TimeType;
+  /** Runs that finished between these two instants. */
+  from: string;
+  to: string;
+  includeOutliers?: boolean;
+};
+
+// Fences need enough runs for the quartiles to mean something.
+const MIN_RUNS_FOR_FENCES = 5;
+
+/** An operation has no stable id across jobs, so it is its process and description. */
+export function operationKey(processId: string, description: string | null) {
+  return `${processId}:${description ?? ""}`;
+}
+
+function parseOperationKey(key: string) {
+  const split = key.indexOf(":");
+  return split < 0
+    ? { processId: key, description: "" }
+    : { processId: key.slice(0, split), description: key.slice(split + 1) };
+}
+
+// The driver hands a timestamptz back as a Date; every instant leaves as ISO text.
+const isoEndedAt = sql`to_char("endedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/**
+ * The `scored` CTE: one row per finished run, flagged `outlier` when it falls
+ * outside the 1.5 × IQR fences of its operation. A run is one job operation:
+ * its clocked time of the given type, per unit completed unless it is setup.
+ * `soloEmployeeId` is the one operator every event of the run names, if any.
+ * An operation whose middle half of runs is a single value has no fences:
+ * with no spread, every other run would be an outlier.
+ */
+function scoredRuns(args: RunFilter, operation?: string) {
+  const perUnit = args.type !== "Setup";
+  const only = operation ? parseOperationKey(operation) : null;
+  return sql`
+    WITH run AS (
+      SELECT
+        jo."jobId",
+        j."jobId" AS "jobReadableId",
+        jo."processId",
+        coalesce(jo.description, '') AS description,
+        jo."order",
+        jmm.version::float8 AS version,
+        max(pe."endTime") AS "endedAt",
+        CASE
+          WHEN count(DISTINCT pe."employeeId") = 1 AND count(pe."employeeId") = count(*)
+          THEN min(pe."employeeId")
+        END AS "soloEmployeeId",
+        (sum(pe.duration) / ${perUnit ? sql`jo."quantityComplete"` : sql`1`})::float8 AS seconds
+      FROM "jobMakeMethod" jmm
+      JOIN "jobOperation" jo ON jo."jobMakeMethodId" = jmm.id
+      JOIN "job" j ON j.id = jo."jobId"
+      JOIN "productionEvent" pe ON pe."jobOperationId" = jo.id
+      WHERE jmm."itemId" = ${args.itemId}
+        AND jmm."companyId" = ${args.companyId}
+        AND jo.status = 'Done'
+        AND jo."reworkId" IS NULL
+        AND pe.type = ${args.type}
+        AND pe."endTime" IS NOT NULL
+        ${perUnit ? sql`AND jo."quantityComplete" > 0` : sql``}
+        ${
+          only
+            ? sql`AND jo."processId" = ${only.processId}
+                  AND coalesce(jo.description, '') = ${only.description}`
+            : sql``
+        }
+      GROUP BY jo.id, j."jobId", jmm.version
+      HAVING max(pe."endTime") BETWEEN ${args.from}::timestamptz AND ${args.to}::timestamptz
+    ),
+    fence AS (
+      SELECT
+        "processId",
+        description,
+        percentile_cont(0.25) WITHIN GROUP (ORDER BY seconds) AS q1,
+        percentile_cont(0.75) WITHIN GROUP (ORDER BY seconds) AS q3
+      FROM run
+      GROUP BY "processId", description
+      HAVING count(*) >= ${MIN_RUNS_FOR_FENCES}
+    ),
+    scored AS (
+      SELECT
+        run.*,
+        run."processId" || ':' || run.description AS operation,
+        coalesce(
+          f.q3 > f.q1
+            AND run.seconds NOT BETWEEN f.q1 - 1.5 * (f.q3 - f.q1) AND f.q3 + 1.5 * (f.q3 - f.q1),
+          false
+        ) AS outlier
+      FROM run
+      LEFT JOIN fence f USING ("processId", description)
+    )
+  `;
+}
+
+/**
+ * How long finished runs of an item's operations took, as one distribution per
+ * operation and, for the selected `operation`, per method version and per
+ * operator, all from one scan. Outliers are listed on their operation and left
+ * out of the statistics unless `includeOutliers`. The operator distributions
+ * hold only runs one operator worked alone, since a shared run's time cannot
+ * be split between them.
+ */
+export async function getOperationTimeDistributions(
+  db: Kysely<KyselyDatabase>,
+  args: RunFilter & { operation?: string }
+): Promise<TimeDistributions> {
+  const keep = args.includeOutliers ? sql`true` : sql`NOT outlier`;
+  const selected = args.operation ?? null;
+
+  const { rows } = await sql<
+    TimeDistribution & { groupBy: keyof TimeDistributions }
+  >`
+    ${scoredRuns(args)},
+    member AS (
+      SELECT s.seconds, s.outlier, s.version, s."jobId", s."jobReadableId", s."endedAt", g.*
+      FROM scored s
+      JOIN "process" p ON p.id = s."processId"
+      LEFT JOIN "user" u ON u.id = s."soloEmployeeId"
+      CROSS JOIN LATERAL (VALUES
+        ('operations', s.operation, coalesce(nullif(s.description, ''), p.name), s."order"::float8, true),
+        ('versions', s.version::text, 'V' || s.version, s.version, s.operation = ${selected}),
+        (
+          'operators',
+          s."soloEmployeeId",
+          coalesce(u."fullName", s."soloEmployeeId"),
+          0,
+          s.operation = ${selected} AND s."soloEmployeeId" IS NOT NULL
+        )
+      ) AS g("groupBy", key, label, position, member)
+      WHERE g.member
+    )
+    SELECT
+      "groupBy",
+      key,
+      label,
+      (count(*) FILTER (WHERE ${keep}))::int AS count,
+      (count(*) FILTER (WHERE outlier AND NOT (${keep})))::int AS excluded,
+      min(seconds) FILTER (WHERE ${keep}) AS min,
+      percentile_cont(0.25) WITHIN GROUP (ORDER BY seconds) FILTER (WHERE ${keep}) AS q1,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds) FILTER (WHERE ${keep}) AS median,
+      percentile_cont(0.75) WITHIN GROUP (ORDER BY seconds) FILTER (WHERE ${keep}) AS q3,
+      max(seconds) FILTER (WHERE ${keep}) AS max,
+      avg(seconds) FILTER (WHERE ${keep}) AS mean,
+      max(version) AS version,
+      coalesce(
+        json_agg(
+          json_build_object(
+            'jobId', "jobId",
+            'jobReadableId', "jobReadableId",
+            'seconds', seconds,
+            'endedAt', ${isoEndedAt}
+          )
+          ORDER BY seconds DESC
+        ) FILTER (WHERE outlier AND "groupBy" = 'operations'),
+        '[]'
+      ) AS outliers
+    FROM member
+    GROUP BY "groupBy", key, label
+    HAVING count(*) FILTER (WHERE ${keep}) > 0
+    ORDER BY "groupBy", min(position), label
+  `.execute(db);
+
+  const groups: TimeDistributions = {
+    operations: [],
+    versions: [],
+    operators: []
+  };
+  for (const { groupBy, ...row } of rows) groups[groupBy].push(row);
+  return groups;
+}
+
+/**
+ * The latest `timeAnalysisRunLimit` runs of one operation, oldest first, without the
+ * outliers unless asked for.
+ */
+export async function getOperationRuns(
+  db: Kysely<KyselyDatabase>,
+  args: RunFilter & { operation: string }
+): Promise<TimeRun[]> {
+  const { rows } = await sql<TimeRun>`
+    ${scoredRuns(args, args.operation)},
+    latest AS (
+      SELECT "jobId", "jobReadableId", seconds, "endedAt", version, outlier
+      FROM scored
+      ${args.includeOutliers ? sql`` : sql`WHERE NOT outlier`}
+      ORDER BY "endedAt" DESC
+      LIMIT ${timeAnalysisRunLimit}
+    )
+    SELECT "jobId", "jobReadableId", seconds, ${isoEndedAt} AS "endedAt", version, outlier
+    FROM latest
+    ORDER BY latest."endedAt"
+  `.execute(db);
+  return rows;
+}
+
+// Planning action claims
+
+// The claim half of a set-based Apply, shared by the purchasing and the
+// production apply (purchasing.service.ts / production.service.ts). Both run
+// inside the caller's transaction, so a claim, its write and its release
+// commit together or not at all.
+
+type Handle = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
+
+/**
+ * Flip every Open action of the batch to Actioned and return the ids that
+ * flipped. One that does not flip was applied by someone else since the page
+ * loaded, and the caller leaves its target alone — a stale page never
+ * overwrites a later manual edit. The conditional update is the lock.
+ */
+export type ClaimedPlanningAction = {
+  suggestedDate: string | null;
+  suggestedQuantity: number | null;
+};
+
+/**
+ * The claim RETURNS the suggestion as it is at the moment of the claim. The
+ * caller read the actions a request earlier, and an MRP run in between may
+ * have moved an Open action's quantity or date in place; applying the values
+ * from the page would write the stale suggestion. Apply what was claimed.
+ */
+export async function claimPlanningActions(
+  trx: Handle,
+  args: { ids: string[]; companyId: string; userId: string; now: string }
+): Promise<Map<string, ClaimedPlanningAction>> {
+  if (args.ids.length === 0) return new Map();
+  const rows = await trx
+    .updateTable("planningAction")
+    .set({ status: "Actioned", updatedBy: args.userId, updatedAt: args.now })
+    .where("id", "in", args.ids)
+    .where("companyId", "=", args.companyId)
+    .where("status", "=", "Open")
+    .returning(["id", "suggestedDate", "suggestedQuantity"])
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        suggestedDate: row.suggestedDate ?? null,
+        suggestedQuantity:
+          row.suggestedQuantity === null || row.suggestedQuantity === undefined
+            ? null
+            : Number(row.suggestedQuantity)
+      }
+    ])
+  );
+}
+
+/**
+ * Give claimed actions back: to Open, so the planner can try again — or
+ * deleted, when an MRP run has meanwhile written a fresh Open row for the same
+ * need (the reopen would hit the natural-key unique index; that fresh row
+ * replaces this one). The same two steps `releasePlanningActionClaim` takes
+ * outside a transaction.
+ */
+export async function releasePlanningActionClaims(
+  trx: Handle,
+  args: { ids: string[]; companyId: string; userId: string; now: string }
+): Promise<void> {
+  if (args.ids.length === 0) return;
+  const reopened = await sql<{ id: string }>`
+    UPDATE "planningAction" AS a
+    SET "status" = 'Open', "updatedBy" = ${args.userId}, "updatedAt" = ${args.now}
+    WHERE a."id" IN (${sql.join(args.ids.map((id) => sql`${id}`))})
+      AND a."companyId" = ${args.companyId}
+      AND a."status" = 'Actioned'
+      AND NOT EXISTS (
+        SELECT 1 FROM "planningAction" o
+        WHERE o."companyId" = a."companyId"
+          AND o."itemId" = a."itemId"
+          AND o."locationId" = a."locationId"
+          AND o."planningSegmentId" = a."planningSegmentId"
+          AND o."type" = a."type"
+          AND COALESCE(o."purchaseOrderLineId", o."jobId", o."plannedOrderId", o."periodId")
+            = COALESCE(a."purchaseOrderLineId", a."jobId", a."plannedOrderId", a."periodId")
+          AND COALESCE(o."fromProjectId", '') = COALESCE(a."fromProjectId", '')
+          AND COALESCE(o."toProjectId", '') = COALESCE(a."toProjectId", '')
+          AND o."status" <> 'Actioned'
+          AND o."id" <> a."id"
+      )
+    RETURNING a."id"
+  `.execute(trx);
+  const reopenedIds = new Set(reopened.rows.map((row) => row.id));
+  const toDelete = args.ids.filter((id) => !reopenedIds.has(id));
+  if (toDelete.length > 0) {
+    await trx
+      .deleteFrom("planningAction")
+      .where("id", "in", toDelete)
+      .where("companyId", "=", args.companyId)
+      .where("status", "=", "Actioned")
+      .execute();
   }
 }

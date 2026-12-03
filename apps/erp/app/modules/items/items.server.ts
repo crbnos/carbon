@@ -85,8 +85,8 @@ import {
   toolFields
 } from "./items.models";
 import * as service from "./items.service";
+import { newMaterialIdentity } from "./items.service";
 import * as utils from "./items.utils";
-import { newMaterialIdentity } from "./material-properties";
 
 const logger = getLogger("erp", "change-orders");
 

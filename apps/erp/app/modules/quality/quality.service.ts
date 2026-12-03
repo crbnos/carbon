@@ -2826,9 +2826,11 @@ export async function getInspection(
   );
 }
 
-// All inspection lots created for a receipt (one per inspected receipt line),
-// keyed by the source-generic columns. Powers the receipt header's link/dropdown
-// to its inspections.
+/**
+ * All inspection lots created for a receipt (one per inspected receipt line),
+ * keyed by the source-generic columns. Powers the receipt header's link/dropdown
+ * to its inspections.
+ */
 export async function getReceiptInspections(
   client: SupabaseClient<Database>,
   receiptId: string,
@@ -2845,8 +2847,10 @@ export async function getReceiptInspections(
     .order("createdAt", { ascending: true });
 }
 
-// Receipt-sourced lots only: the received tracked entities are linked to the
-// receipt line through their attributes.
+/**
+ * Receipt-sourced lots only: the received tracked entities are linked to the
+ * receipt line through their attributes.
+ */
 export async function getInspectionTrackedEntities(
   client: SupabaseClient<Database>,
   receiptLineId: string,
@@ -2859,12 +2863,14 @@ export async function getInspectionTrackedEntities(
     .eq("companyId", companyId);
 }
 
-// The tracked entities of an item a manual inspection may take: Available or
-// On Hold (a manual inspection holds what it inspects, and releases or rejects
-// it at the verdict).
-// Every unit, not the first 1,000: the New Inspection drawer searches them in
-// the browser, so a cut list would hide units with no sign of it. Paged in
-// `readableId, id` order so the pages neither overlap nor skip a row.
+/**
+ * The tracked entities of an item a manual inspection may take: Available or
+ * On Hold (a manual inspection holds what it inspects, and releases or rejects
+ * it at the verdict).
+ * Every unit, not the first 1,000: the New Inspection drawer searches them in
+ * the browser, so a cut list would hide units with no sign of it. Paged in
+ * `readableId, id` order so the pages neither overlap nor skip a row.
+ */
 export async function getInspectableTrackedEntities(
   client: SupabaseClient<Database>,
   itemId: string,
@@ -2885,8 +2891,10 @@ export async function getInspectableTrackedEntities(
   );
 }
 
-// The tracked entities a manual inspection covers (Receipt lots find theirs
-// through the receipt line: getInspectionTrackedEntities).
+/**
+ * The tracked entities a manual inspection covers (Receipt lots find theirs
+ * through the receipt line: getInspectionTrackedEntities).
+ */
 export async function getManualInspectionTrackedEntities(
   client: SupabaseClient<Database>,
   inspectionId: string,
@@ -2929,10 +2937,12 @@ export async function getInspectionSamplingPlans(
     .eq("companyId", companyId);
 }
 
-// The gauges an inspection lot's view needs: every Active gauge (the
-// selectable options — Inactive gauges are retired and never offered, the
-// engine refuses them too) plus any gauge already recorded on this lot, even
-// if it has since been retired, so the record keeps showing its readable id.
+/**
+ * The gauges an inspection lot's view needs: every Active gauge (the
+ * selectable options — Inactive gauges are retired and never offered, the
+ * engine refuses them too) plus any gauge already recorded on this lot, even
+ * if it has since been retired, so the record keeps showing its readable id.
+ */
 export async function getInspectionGauges(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -7621,15 +7631,17 @@ export async function scarTask(
   }
   return taskId;
 }
-// The GL/cost posting path for inspection-reject and NCR-disposition inventory
-// write-offs. The caller (inspection reject route / closeIssue) owns the
-// physical/status side — tracked-entity flips, nonConformance.status — and hands
-// this function a batch of explicit SIGNED movements. In ONE transaction each
-// movement books through the shared core: item ledger + cost layers + a
-// balanced journal (Provisional before the accounting cutover, Posted after it)
-// against the company's scrapAccount (offset), one shared journal per call. Scrap / Return post a
-// Negative Adjmt. (Dr Scrap / Cr Inventory + relieve layers); a kept lot's
-// restore posts a Positive Adjmt. (Dr Inventory / Cr Scrap + create a layer).
+/**
+ * The GL/cost posting path for inspection-reject and NCR-disposition inventory
+ * write-offs. The caller (inspection reject route / closeIssue) owns the
+ * physical/status side — tracked-entity flips, nonConformance.status — and hands
+ * this function a batch of explicit SIGNED movements. In ONE transaction each
+ * movement books through the shared core: item ledger + cost layers + a
+ * balanced journal (Provisional before the accounting cutover, Posted after it)
+ * against the company's scrapAccount (offset), one shared journal per call. Scrap / Return post a
+ * Negative Adjmt. (Dr Scrap / Cr Inventory + relieve layers); a kept lot's
+ * restore posts a Positive Adjmt. (Dr Inventory / Cr Scrap + create a layer).
+ */
 export const postNonConformanceInput = z.object({
   // Drives both the itemLedger/costLedger documentType and the journal
   // sourceType — 'Non-Conformance' for a disposition close, 'Inbound Inspection'

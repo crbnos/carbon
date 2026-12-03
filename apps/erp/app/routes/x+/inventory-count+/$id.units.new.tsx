@@ -7,7 +7,7 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { inventoryCountUnitValidator } from "~/modules/inventory/inventory.models";
 
-// A unit the counter adds by hand, with its item named.
+/** A unit the counter adds by hand, with its item named. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(inventoryCountUnitValidator).request(args, {
     params: ["id"]

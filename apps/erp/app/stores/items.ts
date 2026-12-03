@@ -29,10 +29,12 @@ function revisionRank(revision?: string | null): string {
   return revision == null || revision === "" ? "0" : revision;
 }
 
-// Collapse a list of item revisions to one row per readableId, keeping the
-// latest revision — deterministically, without depending on array order. Used
-// by pickers that should offer a single current revision per part (e.g. change
-// orders). Falls back to `id` as the key when `readableId` is absent.
+/**
+ * Collapse a list of item revisions to one row per readableId, keeping the
+ * latest revision — deterministically, without depending on array order. Used
+ * by pickers that should offer a single current revision per part (e.g. change
+ * orders). Falls back to `id` as the key when `readableId` is absent.
+ */
 export function latestRevisionByReadableId<
   T extends { id: string; readableId?: string; revision?: string | null }
 >(items: T[]): T[] {

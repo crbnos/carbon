@@ -14,8 +14,10 @@ export { RouteErrorBoundary as ErrorBoundary } from "@carbon/react/ErrorBoundary
 
 export const meta = moduleMeta("Assembly");
 
-// The only check on this layout's own URL, which has no index route; the
-// children gate themselves.
+/**
+ * The only check on this layout's own URL, which has no index route; the
+ * children gate themselves.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   await authorize(request, { "production.assemblies": "View" });
 

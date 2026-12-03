@@ -41,13 +41,17 @@ export const modulesType = [
 
 export const kanbanOutputTypes = ["label", "qrcode", "url"] as const;
 
-// Mirrors the `kanbanLabelSize` DB enum. `letter` is a sheet of six; the
-// others are thermal label ids in @carbon/utils `labelSizes`.
+/**
+ * Mirrors the `kanbanLabelSize` DB enum. `letter` is a sheet of six; the
+ * others are thermal label ids in @carbon/utils `labelSizes`.
+ */
 export const kanbanLabelSizes = ["letter", "label4x2", "label3x2"] as const;
 
-// Every `invoiceAutomation` value but Manual: the company default and a
-// contract's own mode. Only a rental agreement takes Manual (a CHECK on
-// `companySettings` and `customerContract`), so nothing inherits it.
+/**
+ * Every `invoiceAutomation` value but Manual: the company default and a
+ * contract's own mode. Only a rental agreement takes Manual (a CHECK on
+ * `companySettings` and `customerContract`), so nothing inherits it.
+ */
 export const inheritableInvoiceAutomations = [
   "Draft Only",
   "Post",
@@ -206,8 +210,10 @@ const company = {
 
 export const companyValidator = z.object(company);
 
-// Why a base currency change is refused: the reason codes of SQL
-// `base_currency_change_blockers`, in its order.
+/**
+ * Why a base currency change is refused: the reason codes of SQL
+ * `base_currency_change_blockers`, in its order.
+ */
 export const baseCurrencyChangeBlockers = [
   "ledger-has-amounts",
   "has-documents",
@@ -220,23 +226,29 @@ export const baseCurrencyChangeBlockers = [
 export type BaseCurrencyChangeBlocker =
   (typeof baseCurrencyChangeBlockers)[number];
 
-// A base currency change moves the customers, suppliers, supplier parts and
-// bank accounts set to the old base onto the new one, unless this is on.
+/**
+ * A base currency change moves the customers, suppliers, supplier parts and
+ * bank accounts set to the old base onto the new one, unless this is on.
+ */
 export const companyDetailsValidator = companyValidator.extend({
   // Omitted when the form could not read the current base: the save keeps it.
   baseCurrencyCode: zfd.text(z.string().optional()),
   keepRecordCurrencies: zfd.checkbox()
 });
 
-// The onboarding company step collects only the address; the industry choice
-// comes from the dedicated industry step that follows.
+/**
+ * The onboarding company step collects only the address; the industry choice
+ * comes from the dedicated industry step that follows.
+ */
 export const addressValidator = z.object({
   ...companyAddress,
   next: z.string().min(1, { message: "Next is required" })
 });
 
-// Onboarding-only: the industry fields live on the company row but are not part
-// of the general company validator (kept off the settings forms).
+/**
+ * Onboarding-only: the industry fields live on the company row but are not part
+ * of the general company validator (kept off the settings forms).
+ */
 export const onboardingCompanyValidator = z.object({
   ...company,
   industryId: zfd.text(z.string().optional()),
@@ -326,11 +338,13 @@ export const serviceSettingsValidator = z.object({
 
 export const mrpScheduleTypes = ["Every 3 Hours", "Daily"] as const;
 
-// "Every 3 Hours" is the default cadence and ignores the time; "Daily" runs
-// once a day at `mrpRunTime` on the company's own clock. The form offers whole
-// hours, but the column (and the MCP tool) take any time — the cron checks
-// every 15 minutes — so the field is the stored "HH:MM[:SS]" string, and a
-// time like 14:30 saves back unchanged instead of being cut to 14:00.
+/**
+ * "Every 3 Hours" is the default cadence and ignores the time; "Daily" runs
+ * once a day at `mrpRunTime` on the company's own clock. The form offers whole
+ * hours, but the column (and the MCP tool) take any time — the cron checks
+ * every 15 minutes — so the field is the stored "HH:MM[:SS]" string, and a
+ * time like 14:30 saves back unchanged instead of being cut to 14:00.
+ */
 export const mrpScheduleValidator = z
   .object({
     mrpSchedule: z.enum(mrpScheduleTypes),
@@ -373,8 +387,10 @@ export const expiredEntityPolicies = [
   "BlockWithOverride"
 ] as const;
 
-// Government Contracting 5a: the switch on Settings → Projects turns DCAA
-// on, and Settings → Time holds its rules.
+/**
+ * Government Contracting 5a: the switch on Settings → Projects turns DCAA
+ * on, and Settings → Time holds its rules.
+ */
 export const timekeepingControlsModes = [
   "Standard",
   "DCAA"
@@ -420,17 +436,19 @@ export const timekeepingSettingsValidator =
     )
   });
 
-// Planning settings (MRP suggestions). Whole days / whole weekly buckets.
+/** Planning settings (MRP suggestions). Whole days / whole weekly buckets. */
 export const rescheduleToleranceValidator = z.object({
   days: zfd.numeric(z.number().int().min(0).max(365))
 });
 
-// Empty clears the default: items without their own horizon then have no fence.
+/**
+ * Empty clears the default: items without their own horizon then have no fence.
+ */
 export const deliveryDateCheckSettingsValidator = z.object({
   deliveryDateControl: z.enum(deliveryDateControlTypes)
 });
 
-// Which part numbers new document lines print, by default for the company.
+/** Which part numbers new document lines print, by default for the company. */
 export const supplierPartNumberDisplaySettingsValidator = z.object({
   supplierPartNumberDisplay: z.enum(PART_NUMBER_DISPLAYS)
 });
@@ -448,9 +466,11 @@ export const forecastConsumptionValidator = z.object({
   forwardPeriods: zfd.numeric(z.number().int().min(0).max(52))
 });
 
-// Every shelf-life knob lives inside the companySettings.inventoryShelfLife
-// JSONB blob. The validator below reads/writes that single object so the
-// settings form can submit one cohesive structure.
+/**
+ * Every shelf-life knob lives inside the companySettings.inventoryShelfLife
+ * JSONB blob. The validator below reads/writes that single object so the
+ * settings form can submit one cohesive structure.
+ */
 export const shelfLifeSettingsValidator = z.object({
   // Empty input -> undefined -> persisted as null in JSONB, which disables
   // expiry badges company-wide. Any value 0..365 drives the amber
@@ -477,10 +497,12 @@ export const shelfLifeSettingsValidator = z.object({
   expiredEntityPolicy: z.enum(expiredEntityPolicies).default("Block")
 });
 
-// What happens when an operator presses Finish on a picking list that still has
-// unpicked material. 'warn' surfaces the shortfall but lets them acknowledge &
-// continue (the list is flagged Partial); 'error' blocks completion until every
-// line is picked or marked Short. Mirrors the storage-rule severity shape.
+/**
+ * What happens when an operator presses Finish on a picking list that still has
+ * unpicked material. 'warn' surfaces the shortfall but lets them acknowledge &
+ * continue (the list is flagged Partial); 'error' blocks completion until every
+ * line is picked or marked Short. Mirrors the storage-rule severity shape.
+ */
 export const incompletePickingListPolicies = ["warn", "error"] as const;
 export type IncompletePickingListPolicy =
   (typeof incompletePickingListPolicies)[number];
@@ -491,10 +513,12 @@ export const incompletePickingListPolicyValidator = z.object({
     .default("warn")
 });
 
-// When un-consumed picked material flushes back from the work-center lineside
-// bin to the warehouse. 'job' (default) returns the remainder when the whole
-// job completes; 'operation' returns each operation's remainder as soon as that
-// operation is Done (holding back what completion-time backflush still needs).
+/**
+ * When un-consumed picked material flushes back from the work-center lineside
+ * bin to the warehouse. 'job' (default) returns the remainder when the whole
+ * job completes; 'operation' returns each operation's remainder as soon as that
+ * operation is Done (holding back what completion-time backflush still needs).
+ */
 export const returnPickedMaterialTimings = ["job", "operation"] as const;
 export type ReturnPickedMaterialTiming =
   (typeof returnPickedMaterialTimings)[number];

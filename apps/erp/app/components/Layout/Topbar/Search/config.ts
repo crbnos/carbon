@@ -22,9 +22,11 @@ import {
 } from "react-icons/ri";
 import type { EntityType } from "~/components/Layout/Topbar/Search/types";
 
-// Entity type styling configuration (keys must match EntityType)
-// Order here drives the filter-chip order in the search modal.
-// Ranked most-likely-to-be-searched first; issues and gauges last.
+/**
+ * Entity type styling configuration (keys must match EntityType)
+ * Order here drives the filter-chip order in the search modal.
+ * Ranked most-likely-to-be-searched first; issues and gauges last.
+ */
 export const entityTypeConfig: Record<
   EntityType,
   { bgColor: string; textColor: string; icon: IconType }

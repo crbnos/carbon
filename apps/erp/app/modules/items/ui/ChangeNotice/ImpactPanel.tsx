@@ -18,9 +18,11 @@ import { UsedInItem, type UsedInNode } from "../Item/UsedIn";
 
 type UsedInChild = UsedInNode["children"][number];
 
-// Where an affected item is referenced across the system (jobs, POs, sales,
-// receipts, methods, NCRs, …) — the same shape the part detail page's "Used In"
-// tree consumes. One entry per affected item on the change notice.
+/**
+ * Where an affected item is referenced across the system (jobs, POs, sales,
+ * receipts, methods, NCRs, …) — the same shape the part detail page's "Used In"
+ * tree consumes. One entry per affected item on the change notice.
+ */
 export type ChangeNoticeImpactItem = {
   itemId: string;
   readableIdWithRevision: string;
@@ -174,10 +176,12 @@ function ImpactItem({ item }: { item: ChangeNoticeImpactItem }) {
   );
 }
 
-// Change-order impact = where every affected item is used across the system.
-// Read-only, informational — nothing here gates the release. Replaces the old
-// jobs/sales/purchasing table with the richer part-page "Used In" tree so a
-// single view answers "what does releasing this touch?".
+/**
+ * Change-order impact = where every affected item is used across the system.
+ * Read-only, informational — nothing here gates the release. Replaces the old
+ * jobs/sales/purchasing table with the richer part-page "Used In" tree so a
+ * single view answers "what does releasing this touch?".
+ */
 export default function ImpactPanel({
   items,
   embedded = false

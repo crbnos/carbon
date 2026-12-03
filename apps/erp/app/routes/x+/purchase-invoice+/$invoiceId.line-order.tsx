@@ -8,7 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { updatePurchaseInvoiceLineOrder } from "~/modules/invoicing/invoicing.service";
-import { parseSortOrderUpdates } from "~/modules/shared/sort-order";
+import { parseSortOrderUpdates } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {

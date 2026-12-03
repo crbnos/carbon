@@ -58,7 +58,9 @@ import {
   taxExemptionReasons
 } from "../shared/shared.models";
 
-// Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const KPIs = [
   {
     key: "supplierQuoteCount",
@@ -920,7 +922,6 @@ export const purchasingRfqFinalizeValidator = z.object({
   partFiles: z.array(z.string()).optional()
 });
 
-// RFQ Status Helpers
 export const PURCHASING_RFQ_EDITABLE_STATUSES = ["Draft"] as const;
 export const PURCHASING_RFQ_LOCKED_STATUSES = ["Requested", "Closed"] as const;
 
@@ -938,9 +939,11 @@ export function isRfqLocked(status: string | null | undefined): boolean {
 
 // Purchase Order Locked Status Validation
 
-// Purchase orders a supplier prepayment can be taken against: anything not
-// terminal (Completed, Rejected, Closed). The purchasing mirror of
-// OPEN_SALES_ORDER_STATUSES.
+/**
+ * Purchase orders a supplier prepayment can be taken against: anything not
+ * terminal (Completed, Rejected, Closed). The purchasing mirror of
+ * OPEN_SALES_ORDER_STATUSES.
+ */
 export const OPEN_PURCHASE_ORDER_STATUSES = [
   "Draft",
   "Planned",
@@ -2334,8 +2337,10 @@ export function lockedReturnLineField(
   return changed ? changed[0] : null;
 }
 
-// Credit dialog: repeatable per-line quantity rows (same encoding as
-// selectedLines — a JSON-encoded field)
+/**
+ * Credit dialog: repeatable per-line quantity rows (same encoding as
+ * selectedLines — a JSON-encoded field)
+ */
 export const purchaseReturnOrderCreditValidator = z.object({
   lines: z
     .string()

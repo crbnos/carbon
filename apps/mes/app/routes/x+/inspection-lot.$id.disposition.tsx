@@ -33,11 +33,13 @@ import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 
-// One decision surface: the quality verdict carries its physical outcome.
-// Accept completes the remaining lot; Reject/Partial split the failed set
-// between Scrap (reason) and Rework (upstream target via trigger-rework's
-// routing clone — the cloned Inspection op re-inspects for free) — or record
-// only. The disposition is one-shot (requireOpen): postings can never re-run.
+/**
+ * One decision surface: the quality verdict carries its physical outcome.
+ * Accept completes the remaining lot; Reject/Partial split the failed set
+ * between Scrap (reason) and Rework (upstream target via trigger-rework's
+ * routing clone — the cloned Inspection op re-inspects for free) — or record
+ * only. The disposition is one-shot (requireOpen): postings can never re-run.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

@@ -13,8 +13,10 @@ import type {
   StandaloneSupplierQuoteSpec
 } from "../../types.ts";
 
-// Every RFQ line and every supplier quote prices the same quantity breaks, so
-// the Compare Quotes drawer can total all three quotes at any tier it offers.
+/**
+ * Every RFQ line and every supplier quote prices the same quantity breaks, so
+ * the Compare Quotes drawer can total all three quotes at any tier it offers.
+ */
 export const RFQ_QUANTITY_BREAKS = [10, 25, 50];
 
 export const RFQ_LINES: RfqLineSpec[] = [
@@ -28,8 +30,10 @@ export const RFQ_LINES: RfqLineSpec[] = [
   }
 ];
 
-// Cheapest (Northgate) vs fastest (Kestrel) vs slowest and dearest (Kappa) —
-// the comparison has a winner without being a one-horse race.
+/**
+ * Cheapest (Northgate) vs fastest (Kestrel) vs slowest and dearest (Kappa) —
+ * the comparison has a winner without being a one-horse race.
+ */
 export const RFQ_QUOTES: RfqQuoteSpec[] = [
   {
     key: "northgate",
@@ -115,7 +119,7 @@ export const RFQ_QUOTES: RfqQuoteSpec[] = [
 export const RFQ_WINNING_QUOTE = "northgate";
 export const RFQ_ORDER_QUANTITY = 25;
 
-// 2 lines, finalized (Requested), fanned out to 3 suppliers.
+/** 2 lines, finalized (Requested), fanned out to 3 suppliers. */
 export const RFQ_HEADER: RfqHeaderSpec = {
   ref: "prfq:controls",
   assignee: "self",
@@ -590,8 +594,10 @@ export const STANDALONE_SUPPLIER_QUOTES: StandaloneSupplierQuoteSpec[] = [
   }
 ];
 
-// The completed return is dated after the posted cycle count so the count's
-// snapshot stays the opening balance.
+/**
+ * The completed return is dated after the posted cycle count so the count's
+ * snapshot stays the opening balance.
+ */
 export const PURCHASE_RETURNS: PurchaseReturnSpec[] = [
   {
     key: "pcb-warpage",

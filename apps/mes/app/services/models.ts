@@ -77,9 +77,11 @@ export const pickQuantityValidator = z.object({
   markShort: zfd.text(z.string().optional())
 });
 
-// A picking list locks once Completed, Partial, or Cancelled — all terminal
-// outcomes. Reopening is ERP-only (requires the inventory `delete` permission),
-// so MES must never unlock one.
+/**
+ * A picking list locks once Completed, Partial, or Cancelled — all terminal
+ * outcomes. Reopening is ERP-only (requires the inventory `delete` permission),
+ * so MES must never unlock one.
+ */
 export function isPickingListLocked(
   status: string | null | undefined
 ): boolean {
@@ -156,15 +158,19 @@ export const stepRecordValidator = z.object({
   filesSent: zfd.checkbox({ trueValue: "true" })
 });
 
-// The record window starts a Measurement step empty, so recording one needs a
-// number: an empty field must not record a blank measurement.
+/**
+ * The record window starts a Measurement step empty, so recording one needs a
+ * number: an empty field must not record a blank measurement.
+ */
 export const measurementStepRecordValidator = stepRecordValidator.extend({
   numericValue: zfd.numeric(z.number({ error: "Enter the measurement" }))
 });
 
-// One step recorded for several batch members at once (the batch view's
-// Record). Rows are the members the operator filled in; unchanged ones are
-// never sent, so a re-open can't re-trigger a step's backflush.
+/**
+ * One step recorded for several batch members at once (the batch view's
+ * Record). Rows are the members the operator filled in; unchanged ones are
+ * never sent, so a re-open can't re-trigger a step's backflush.
+ */
 export const batchStepRecordsValidator = z.object({
   records: z
     .array(
@@ -283,7 +289,9 @@ export const baseQuantityValidator = finishValidator.extend({
 
 export const nonScrapQuantityValidator = baseQuantityValidator;
 
-// The completed quantity the page showed; the route skips a stale completion.
+/**
+ * The completed quantity the page showed; the route skips a stale completion.
+ */
 export const completeQuantityValidator = nonScrapQuantityValidator.extend({
   expectedQuantityComplete: zfd.numeric(z.number().min(0).optional())
 });
@@ -293,9 +301,11 @@ export const scrapQuantityValidator = baseQuantityValidator.extend({
   notes: zfd.text(z.string().optional())
 });
 
-// Scrapping an already-made/staged BOM entity from the Materials section.
-// makeReplacement (Make-to-Order materials only) reopens the subassembly's
-// routing and spawns a replacement unit.
+/**
+ * Scrapping an already-made/staged BOM entity from the Materials section.
+ * makeReplacement (Make-to-Order materials only) reopens the subassembly's
+ * routing and spawns a replacement unit.
+ */
 export const scrapTrackedEntityValidator = z.object({
   scrapReasonId: zfd.text(z.string()),
   makeReplacement: zfd
@@ -304,11 +314,13 @@ export const scrapTrackedEntityValidator = z.object({
   notes: zfd.text(z.string().optional())
 });
 
-// Complete a job operation batch: per-member produced quantity (pre-filled with
-// the operation quantity) + optional per-member scrap. Quantities are decimal —
-// productionQuantity.quantity is NUMERIC (widened for weight/length UoMs) — and
-// are rounded to internal precision at parse. See
-// .ai/specs/2026-08-21-job-operation-batching.md.
+/**
+ * Complete a job operation batch: per-member produced quantity (pre-filled with
+ * the operation quantity) + optional per-member scrap. Quantities are decimal —
+ * productionQuantity.quantity is NUMERIC (widened for weight/length UoMs) — and
+ * are rounded to internal precision at parse. See
+ * .ai/specs/2026-08-21-job-operation-batching.md.
+ */
 export const completeJobOperationBatchValidator = z.object({
   batchId: z.string().min(1, { message: "Batch is required" }),
   members: z
@@ -512,8 +524,10 @@ export const maintenanceDispatchIssueTrackedEntityValidator = z.object({
   )
 });
 
-// Inspection execution (mirrors the ERP quality module's validators — the
-// shared engine in @carbon/database/quality consumes these shapes).
+/**
+ * Inspection execution (mirrors the ERP quality module's validators — the
+ * shared engine in @carbon/database/quality consumes these shapes).
+ */
 export const inspectionSampleValidator = z.object({
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   // Optional: update an existing sample in place (the grid's "Overall result"
@@ -533,8 +547,10 @@ export const inspectionSampleValidator = z.object({
   notes: zfd.text(z.string().optional())
 });
 
-// A receipt or manual lot's verdict: no production outcome rides on it, so it
-// is only Accept or Reject, with the reason a Reject needs when nothing failed.
+/**
+ * A receipt or manual lot's verdict: no production outcome rides on it, so it
+ * is only Accept or Reject, with the reason a Reject needs when nothing failed.
+ */
 export const inspectionVerdictValidator = z.object({
   decision: z.enum(["Accept", "Reject"], {
     error: "Decision is required"
@@ -544,13 +560,15 @@ export const inspectionVerdictValidator = z.object({
   createNcr: zfd.checkbox()
 });
 
-// One decision surface for closing an inspection lot: the verdict carries its
-// physical outcome. Accept completes the remaining lot; Reject/Partial split
-// the failed set between Scrap (reason) and Rework (upstream target op) — or
-// record only. Serial lots allocate per entity (two disjoint JSON id arrays);
-// non-serial lots allocate by quantity. The route recomputes every bucket from
-// the DB and clamps to the operation's remaining quantity — these fields are
-// operator intent, not trusted arithmetic.
+/**
+ * One decision surface for closing an inspection lot: the verdict carries its
+ * physical outcome. Accept completes the remaining lot; Reject/Partial split
+ * the failed set between Scrap (reason) and Rework (upstream target op) — or
+ * record only. Serial lots allocate per entity (two disjoint JSON id arrays);
+ * non-serial lots allocate by quantity. The route recomputes every bucket from
+ * the DB and clamps to the operation's remaining quantity — these fields are
+ * operator intent, not trusted arithmetic.
+ */
 export const inspectionDispositionValidator = z
   .object({
     decision: z.enum(["Accept", "Reject", "Partial"], {
@@ -612,9 +630,11 @@ export const inspectionDispositionValidator = z
     }
   });
 
-// Progressive completion of passed units while the lot stays open — posts a
-// Production row per passed serial sample (or one linked bulk row for
-// non-serial counts) with sample-level provenance links.
+/**
+ * Progressive completion of passed units while the lot stays open — posts a
+ * Production row per passed serial sample (or one linked bulk row for
+ * non-serial counts) with sample-level provenance links.
+ */
 export const inspectionCompletePassedValidator = z.object({
   operationId: z.string().min(1, { message: "Operation is required" }),
   setupProductionEventId: zfd.text(z.string().optional()),
@@ -636,7 +656,9 @@ export const inspectionMeasurementValidator = z.object({
   notes: zfd.text(z.string().optional())
 });
 
-// Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+/**
+ * Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+ */
 export const inspectionGaugeValidator = z.object({
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   inspectionFeatureId: z.string().min(1, { message: "Feature is required" }),

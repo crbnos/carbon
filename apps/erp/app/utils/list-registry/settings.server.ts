@@ -77,7 +77,6 @@ export const webhooksList = searchList({
   service: getWebhooks
 });
 
-// The settings lists. Each entry follows `sales.server.ts`.
 export const customFieldTablesList = searchList({
   key: "custom-field-tables",
   gate: { "settings.customFields": "View" },
@@ -85,6 +84,7 @@ export const customFieldTablesList = searchList({
   service: getCustomFieldsTables
 });
 
+/** The settings lists. Each entry follows `sales.server.ts`. */
 export const settingsLists: Record<string, ListDefinition> = {
   [apiKeysList.key]: apiKeysList,
   [customFieldTablesList.key]: customFieldTablesList,

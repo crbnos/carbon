@@ -7,8 +7,10 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { inventoryCountScanValidator } from "~/modules/inventory/inventory.models";
 
-// A code scanned or typed in the count's scan bar. The result's `outcome`
-// tells the bar what happened, or what it must ask the counter for.
+/**
+ * A code scanned or typed in the count's scan bar. The result's `outcome`
+ * tells the bar what happened, or what it must ask the counter for.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(inventoryCountScanValidator).request(args, {
     params: ["id"]

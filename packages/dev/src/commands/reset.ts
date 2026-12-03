@@ -14,8 +14,10 @@ import { teardown } from "../teardown.js";
 import { readDevJwt } from "../worktree.js";
 import { up } from "./up.js";
 
-// Wipe this worktree's data, then boot it again. Orphaned stacks of deleted
-// worktrees are `crbn prune`'s.
+/**
+ * Wipe this worktree's data, then boot it again. Orphaned stacks of deleted
+ * worktrees are `crbn prune`'s.
+ */
 export async function reset() {
   intro("Carbon · dev reset");
   const stack = await currentStack();

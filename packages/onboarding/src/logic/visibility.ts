@@ -4,9 +4,11 @@
 
 import type { HubExclusions, Mod, PageDef, Tier } from "../types";
 
-// Server-side visibility filter (mirrors the prototype's client exclusion engine,
-// moved to the backend so "exclude Accounting" is real and shared). A node is
-// hidden only when EVERY one of its module tags is excluded.
+/**
+ * Server-side visibility filter (mirrors the prototype's client exclusion engine,
+ * moved to the backend so "exclude Accounting" is real and shared). A node is
+ * hidden only when EVERY one of its module tags is excluded.
+ */
 export function isModuleExcluded(
   tags: Mod[] | undefined,
   excludedModules: Mod[]
@@ -15,9 +17,11 @@ export function isModuleExcluded(
   return tags.every((t) => excludedModules.includes(t));
 }
 
-// Drop every node whose module tags are all excluded. Centralizes the
-// `items.filter(i => !isModuleExcluded(i.moduleTags, ...))` that the Setup,
-// Data, Requirements, and Scope views each re-implemented inline.
+/**
+ * Drop every node whose module tags are all excluded. Centralizes the
+ * `items.filter(i => !isModuleExcluded(i.moduleTags, ...))` that the Setup,
+ * Data, Requirements, and Scope views each re-implemented inline.
+ */
 export function filterByModule<T extends { moduleTags?: Mod[] }>(
   items: T[],
   excludedModules: Mod[]

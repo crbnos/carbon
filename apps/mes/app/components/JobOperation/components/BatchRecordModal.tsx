@@ -67,9 +67,11 @@ const initialValue = (kind: Kind, member: Member) => {
 const cellClass =
   "block h-full min-h-12 w-full bg-transparent px-3 text-base outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
 
-// Records one work-instruction step for every job in the batch from a single
-// grid — the batch view's counterpart of the per-job RecordModal. Only rows
-// that are new or changed are sent (a re-record re-runs the step's backflush).
+/**
+ * Records one work-instruction step for every job in the batch from a single
+ * grid — the batch view's counterpart of the per-job RecordModal. Only rows
+ * that are new or changed are sent (a re-record re-runs the step's backflush).
+ */
 export function BatchRecordModal({
   batchId,
   step,

@@ -37,11 +37,13 @@ export function engineErrResult(err: unknown, fallback: string): Err {
 
 export type InspectionSource = "Receipt" | "Job Operation" | "Manual";
 
-// Terminal lot statuses. Passed/Failed/Partial are all hard-terminal: once
-// dispositioned, samples and measurements are immutable (Partial is the mixed
-// close — some units passed, some failed, each already routed to its outcome).
-// Cancelled is a manual lot taken off the queue with no verdict, or the lot
-// of a voided receipt.
+/**
+ * Terminal lot statuses. Passed/Failed/Partial are all hard-terminal: once
+ * dispositioned, samples and measurements are immutable (Partial is the mixed
+ * close — some units passed, some failed, each already routed to its outcome).
+ * Cancelled is a manual lot taken off the queue with no verdict, or the lot
+ * of a voided receipt.
+ */
 export const INSPECTION_CLOSED_STATUSES = [
   "Passed",
   "Failed",
@@ -53,10 +55,12 @@ export function isInspectionClosed(status: string): boolean {
   return (INSPECTION_CLOSED_STATUSES as readonly string[]).includes(status);
 }
 
-// A receipt lot is closed once its receipt is voided: the stock it inspects was
-// never received. Accepting it made the voided serials and batches Available
-// again, and rejecting an untracked lot wrote the reversed stock off a second
-// time. FOR SHARE waits for a void that is running, which locks the receipt.
+/**
+ * A receipt lot is closed once its receipt is voided: the stock it inspects was
+ * never received. Accepting it made the voided serials and batches Available
+ * again, and rejecting an untracked lot wrote the reversed stock off a second
+ * time. FOR SHARE waits for a void that is running, which locks the receipt.
+ */
 export async function assertReceiptNotVoided(
   trx: Transaction<KyselyDatabase>,
   companyId: string,

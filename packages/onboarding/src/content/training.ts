@@ -26,7 +26,9 @@ export interface TrainingTrack {
   courses: TrainingCourse[];
 }
 
-// Train-the-trainer plan by module. Module-tagged tracks drop out when excluded.
+/**
+ * Train-the-trainer plan by module. Module-tagged tracks drop out when excluded.
+ */
 export const TRAINING_TRACKS: TrainingTrack[] = [
   {
     title: msg`Foundation (everyone)`,

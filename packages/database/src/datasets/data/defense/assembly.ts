@@ -4,17 +4,19 @@
 
 import type { AssemblySpec } from "../../types.ts";
 
-// Animated 3D work instructions over the bundled ISR-4 model (an original,
-// generated model — see assets/ATTRIBUTION.md). Node ids are graph.json keys from
-// that exact file, written by plans/quad-model/gen_assembly.py; regenerate them
-// whenever the model is re-baked.
-//
-// The build is four sub-assemblies made on their own benches (propulsion pods,
-// avionics bay, EO/IR gimbal, landing gear), one parent sub-assembly that uses
-// the pods (the arm set), and the main integration that brings everything into
-// the finished ISR4-AV. Members sit directly before their header; `usedIn`
-// names the step that fits the finished unit. No motion is baked: the player
-// synthesizes each insert path.
+/**
+ * Animated 3D work instructions over the bundled ISR-4 model (an original,
+ * generated model — see assets/ATTRIBUTION.md). Node ids are graph.json keys from
+ * that exact file, written by plans/quad-model/gen_assembly.py; regenerate them
+ * whenever the model is re-baked.
+ *
+ * The build is four sub-assemblies made on their own benches (propulsion pods,
+ * avionics bay, EO/IR gimbal, landing gear), one parent sub-assembly that uses
+ * the pods (the arm set), and the main integration that brings everything into
+ * the finished ISR4-AV. Members sit directly before their header; `usedIn`
+ * names the step that fits the finished unit. No motion is baked: the player
+ * synthesizes each insert path.
+ */
 export const defenseAssembly: AssemblySpec = {
   model: "isr4-quad",
   name: "ISR-4 Air Vehicle — Integration Sequence",

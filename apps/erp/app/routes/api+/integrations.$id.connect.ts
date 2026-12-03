@@ -12,12 +12,12 @@ import {
   buildIntegrationOAuthUrl,
   type IntegrationRole,
   planIntegrationConnect,
-  takesRoleSlot
-} from "~/modules/settings/integration-oauth";
-import { isIntegrationInstallWithheld } from "~/modules/settings/settings.service";
+  takesRoleSlot,
+  isIntegrationInstallWithheld
+} from "~/modules/settings/settings.service";
 import { path } from "~/utils/path";
 
-// nodejs runtime: issuing the signed state cookie.
+/** nodejs runtime: issuing the signed state cookie. */
 export const config = {
   runtime: "nodejs"
 };

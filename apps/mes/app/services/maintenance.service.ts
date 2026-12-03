@@ -63,10 +63,12 @@ export async function getMaintenanceDispatch(
     .single();
 }
 
-// The employee's open event on ONE dispatch. Scoped to the dispatch (an open
-// event elsewhere must not hide this one) and tolerant of duplicates: a bare
-// `.maybeSingle()` errored on a second open row, the page read "not working",
-// and every Play click stacked another open event.
+/**
+ * The employee's open event on ONE dispatch. Scoped to the dispatch (an open
+ * event elsewhere must not hide this one) and tolerant of duplicates: a bare
+ * `.maybeSingle()` errored on a second open row, the page read "not working",
+ * and every Play click stacked another open event.
+ */
 export async function getActiveMaintenanceEventByEmployee(
   client: SupabaseClient<Database>,
   args: { dispatchId: string; employeeId: string; companyId: string }
@@ -133,8 +135,10 @@ export async function startMaintenanceEvent(
     .single();
 }
 
-// Ends every open event the employee has on the dispatch, not just one id, so
-// a pause also closes any duplicate an earlier double-start left open.
+/**
+ * Ends every open event the employee has on the dispatch, not just one id, so
+ * a pause also closes any duplicate an earlier double-start left open.
+ */
 export async function endMaintenanceEvent(
   client: SupabaseClient<Database>,
   args: {
@@ -158,9 +162,11 @@ export async function endMaintenanceEvent(
     .select("id");
 }
 
-// Reconcile the dispatches' labor postings with their time entries (the
-// post-maintenance-event posting — idempotent, so call it after any
-// entry ends or the dispatch completes).
+/**
+ * Reconcile the dispatches' labor postings with their time entries (the
+ * post-maintenance-event posting — idempotent, so call it after any
+ * entry ends or the dispatch completes).
+ */
 export async function postMaintenanceLabor(
   client: SupabaseClient<Database>,
   args: { maintenanceDispatchIds: string[]; companyId: string; userId: string }

@@ -16,17 +16,19 @@ import { LuCalendarDays, LuTimer } from "react-icons/lu";
 import { DateTime } from "~/components";
 import { getDeadlineIcon } from "~/modules/production/ui/Jobs/Deadline";
 
-// The presentational duration + due-date rows shared by the operation card
-// (ItemCard) and the batch card (BatchItemCard). Both render byte-identical
-// markup, differing only in the values fed in (single operation vs rolled-up
-// across the batch's members), so the row layout lives here once. Each row's
-// visibility is decided by the caller (its own display-setting + validity
-// guard) and passed in, so behavior is preserved exactly.
-//
-// Deliberately NOT shared: the status row (ItemCard uses the interactive
-// per-operation JobOperationStatus, BatchItemCard a read-only rolled-up
-// OperationStatusIcon) and the customer row (BatchItemCard collapses N distinct
-// customers to a count). Those genuinely differ and stay on each card.
+/**
+ * The presentational duration + due-date rows shared by the operation card
+ * (ItemCard) and the batch card (BatchItemCard). Both render byte-identical
+ * markup, differing only in the values fed in (single operation vs rolled-up
+ * across the batch's members), so the row layout lives here once. Each row's
+ * visibility is decided by the caller (its own display-setting + validity
+ * guard) and passed in, so behavior is preserved exactly.
+ *
+ * Deliberately NOT shared: the status row (ItemCard uses the interactive
+ * per-operation JobOperationStatus, BatchItemCard a read-only rolled-up
+ * OperationStatusIcon) and the customer row (BatchItemCard collapses N distinct
+ * customers to a count). Those genuinely differ and stay on each card.
+ */
 export function CardSummaryRows({
   showDuration,
   duration,
@@ -89,9 +91,11 @@ export function CardSummaryRows({
   );
 }
 
-// The material-signature chips row — identical markup on both cards, fed the
-// operation's own chips on ItemCard and the union across members on
-// BatchItemCard. Caller keeps its own display-setting + non-empty guard.
+/**
+ * The material-signature chips row — identical markup on both cards, fed the
+ * operation's own chips on ItemCard and the union across members on
+ * BatchItemCard. Caller keeps its own display-setting + non-empty guard.
+ */
 export function CardMaterialChips({ chips }: { chips: string[] }) {
   return (
     <div className="flex flex-wrap gap-1">

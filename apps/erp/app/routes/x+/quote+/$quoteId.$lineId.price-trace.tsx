@@ -19,9 +19,11 @@ import { getDatabaseClient } from "~/services/database.server";
 
 const logger = getLogger("erp", "quoteid-lineid-price-trace");
 
-// Today's calculation is expensive (a cost rollup and a price resolution per
-// quantity); the pricing grid loads it when it needs it rather than after
-// every action on the page.
+/**
+ * Today's calculation is expensive (a cost rollup and a price resolution per
+ * quantity); the pricing grid loads it when it needs it rather than after
+ * every action on the page.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = () => false;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -55,7 +57,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return data({ traces: traces.data, error: null });
 }
 
-// Reprice: store what today's rules give, with the trace that explains it.
+/** Reprice: store what today's rules give, with the trace that explains it. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {
