@@ -90,7 +90,7 @@ export const purchaseOrder = defineRecord({
         await app.goto(page);
         await ui
           .action("purchaseOrder.invoice")
-          .tap({ waitForSubmission: true });
+          .tap({ waitForPage: true });
         const id = await ui.recordId("purchase-invoice");
         return bindRecord(purchaseInvoice, { id }, context);
       },

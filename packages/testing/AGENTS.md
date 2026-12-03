@@ -16,6 +16,8 @@ cd packages/testing && pnpm exec vitest list
 
 - `ui` waits for the page to be idle before each step (`createUi`).
 - A press that saves fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
+- A save is seen on the control pressed, its form, or a submission the router starts; opening a page is not one. A button that makes its record by opening a page (a purchase order's Invoice) is tapped with `waitForPage` (`watchSave`, `Action.tap`).
+- A wait whose read runs in the page looks again while a full page load replaces it (`poll` in `src/ui.ts`); Playwright's `expect.poll` gives up on a read that throws.
 - A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
 - A browser dialog (confirm, alert) the app opens fails the test (`page` in `src/helpers.ts`).
 - `app.goto` moves through the app's own router, closing the last page's toasts first; it loads the page in full when the page is not the app yet, the path is another app's (a path is the ERP's), the router did not get there, or it stayed on the same route (`createApp`, `openInApp` in `src/ui.ts`).

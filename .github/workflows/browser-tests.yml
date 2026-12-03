@@ -455,10 +455,12 @@ jobs:
       - name: Make the table
         env:
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
+        # --machines: the test job's four shards, so one that sent no report
+        # is named, not left out.
         run: |
           mkdir report
-          node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
-          node packages/testing/src/merge-results.ts --summary shards/*/report.json > report/comment.md
+          node packages/testing/src/merge-results.ts --machines 4 shards/*/report.json > report/results.md
+          node packages/testing/src/merge-results.ts --summary --machines 4 shards/*/report.json > report/comment.md
       - uses: actions/upload-artifact@v7
         with:
           name: browser-tests

@@ -95,8 +95,11 @@ export interface Action {
    * Checks the action has an accessible name, then taps it. With
    * `waitForSubmission`, also waits for the save the tap starts to finish,
    * the reload after it included. The save shows as `aria-busy` on the
-   * action or on its form. With `waitForPage`, for a link that leaves the
-   * app (the ERP's link to the MES), waits until the other page is up.
+   * action or on its form. With `waitForPage`, for a control that opens
+   * another page, waits until that page is up: a link that leaves the app
+   * (the ERP's link to the MES), or a button whose page's loader makes the
+   * record and redirects to it (a purchase order's Invoice), which posts
+   * nothing and can end before the button is drawn busy.
    */
   tap(options?: {
     waitForSubmission?: boolean;
@@ -119,11 +122,19 @@ function watchSave(): boolean {
   // Capture: this runs before the app's own click handler marks anything busy.
   const onClick = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) return;
-    const control = event.target.closest("[data-testid]") ?? event.target;
+    // The control itself, which a press finds by its name and which has no
+    // test id, and the part with the test id around it, if any.
+    const control =
+      event.target.closest(
+        'button, a, [role="button"], [role="menuitem"], [role="tab"], [role="radio"], [role="checkbox"], [data-testid]'
+      ) ?? event.target;
+    const named = control.closest("[data-testid]");
     const form =
       (control instanceof HTMLButtonElement && control.form) ||
       control.closest("form");
-    watch.watched = form ? [control, form] : [control];
+    watch.watched = [
+      ...new Set([control, named, form].filter((el) => el !== null))
+    ];
     // Sees a busy state that clears before the next poll.
     const observer = new MutationObserver(() => {
       if (watch.watched.some((el) => el.getAttribute("aria-busy") === "true")) {
@@ -138,21 +149,19 @@ function watchSave(): boolean {
       });
     }
     // A dialog that closes in the same click (job release) can be gone before
-    // its button renders busy. So can a button that saves by opening a page
-    // whose loader creates the record (a purchase order's Invoice): the router
-    // renders a navigation in a transition, and a fast loader ends it before
-    // the busy state is drawn. What the router starts after the click shows the
-    // save started: a submission, or a navigation of either kind.
+    // its button renders busy. A submission the router starts after the click
+    // shows the save started too. Opening a page is not a save: a button that
+    // makes its record by opening one is tapped with `waitForPage`.
     const router = Reflect.get(window, "__reactRouterDataRouter");
     const unsubscribe = router?.subscribe(
       (state: {
         navigation: { state: string };
         fetchers: Map<string, { state: string }>;
       }) => {
-        const started =
-          state.navigation.state !== "idle" ||
+        const submitting =
+          state.navigation.state === "submitting" ||
           [...state.fetchers.values()].some((f) => f.state === "submitting");
-        if (!started) return;
+        if (!submitting) return;
         watch.started = true;
         unsubscribe?.();
       }
@@ -275,11 +284,28 @@ const ANSWER_TIMEOUT = 30_000;
 /**
  * Waits as `expect.poll` does, looking again within 100 ms: most waits end in
  * a moment, and Playwright's own steps grow to a second between looks.
+ *
+ * A read that runs in the page while a full page load replaces it (the ERP's
+ * link to the MES, a save that reloads) reads nothing, and the poll looks
+ * again: Playwright's `expect.poll` gives up on a read that throws.
  */
 const poll = <T>(
   read: () => T | Promise<T>,
   options: { message: string; timeout?: number }
-) => expect.poll(read, { intervals: [25, 50, 100], ...options });
+) =>
+  expect.poll(
+    async () => {
+      try {
+        return await read();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (/Execution context was destroyed|Cannot find context/.test(message))
+          return undefined;
+        throw error;
+      }
+    },
+    { intervals: [25, 50, 100], ...options }
+  );
 
 /** `scope` narrows every lookup to a dialog or form. */
 export function createUi(page: Page, scope: Page | Locator = page): Scope {
@@ -590,8 +616,10 @@ async function readField(page: Page, group: Locator, like: FieldValue) {
   const [role] = await rolesIn(group);
   if (!role) {
     // Text beside its label, not a control: a date is as the app writes it.
+    // The value as a whole, after the label: 1 is not the 1 of "10".
     const text = await textOf(group);
-    return text.includes(written(String(like))) ? like : text;
+    const shown = new RegExp(`(^| )${escaped(written(String(like)))}( |$)`);
+    return shown.test(text) ? like : text;
   }
   const control = group.getByRole(role);
   if (role === "switch") return control.isChecked();
@@ -811,17 +839,40 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Matches `text` and nothing more. */
 const exactly = (text: string) => new RegExp(`^${escaped(text)}$`);
 
-/** Matches a control's name, with the keys it lists after it: "Save MOD+ENTER". */
-const withShortcut = (text: string) =>
-  new RegExp(`^${escaped(text)}( [A-Z⌘⌃⇧⌥]+(\\+\\S+)*)?$`);
+/** A shortcut as a control's name ends with it (`ShortcutKey` in
+ *  @carbon/react): keys joined by "+", or one key alone. */
+const SHORTCUT = `(?:[A-Za-z0-9⌘⌃⇧⌥]+(?:\\+\\S+)+|[A-Za-z0-9]|${[
+  "ENTER",
+  "ESC",
+  "ESCAPE",
+  "SPACE",
+  "BACKSPACE",
+  "DELETE",
+  "TAB",
+  "HOME",
+  "END",
+  "PAGEUP",
+  "PAGEDOWN",
+  "ARROWUP",
+  "ARROWDOWN",
+  "ARROWLEFT",
+  "ARROWRIGHT"
+]
+  .flatMap((key) => [key, key.toLowerCase()])
+  .join("|")}|[Ff]\\d{1,2})`;
 
-/** Matches a name that is `text`, or `text` followed by a space or colon and more. */
+/** Matches a control's name, with the keys it lists after it: "Save MOD+ENTER".
+ *  Not a longer name: "New" is not "New RFQ". */
+const withShortcut = (text: string) =>
+  new RegExp(`^${escaped(text)}( ${SHORTCUT})?$`);
+
 /** Matches a field's name: its label, with the "Optional" a field that may be
  *  left empty shows after it. */
 function labelled(label: string) {
   return new RegExp(`^${escaped(label)}( Optional)?$`);
 }
 
+/** Matches a name that is `text`, or `text` followed by a space or colon and more. */
 function startsWith(text: string) {
   return new RegExp(`^${escaped(text)}(${/\w$/.test(text) ? "[\\s:]|$" : ""})`);
 }
