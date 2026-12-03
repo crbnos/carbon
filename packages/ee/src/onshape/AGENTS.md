@@ -10,7 +10,7 @@ cd packages/ee && pnpm exec vitest list src/onshape
 # The export, fetch and attach jobs
 cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/onshape
 # Connections and released files, against a real database
-cd e2e && pnpm exec vitest list database/integrations/onshape
+cd tests && pnpm exec vitest list integration/integrations/onshape
 ```
 
 - The method write refusals the push shares with the BOM editor: `apps/erp/app/modules/items/items.service.test.ts` (`methodWriteRefusal`).

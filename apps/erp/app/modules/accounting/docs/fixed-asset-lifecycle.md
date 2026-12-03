@@ -10,8 +10,8 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.utils.tes
   app/modules/accounting/accounting.post-asset-transfer.test.ts app/modules/shared/shared.asset-transfer.test.ts \
   app/modules/projects/project-cip.test.ts app/modules/sales/sales.rental-lessor.test.ts
 # Capitalization and cost adjustment, CIP across the cutover, the lessee purchase option
-cd e2e && pnpm exec vitest list database/accounting/asset-capitalization.test.ts \
-  database/accounting/activate-accounting/fixed-asset-cip.test.ts database/accounting/post-lease
+cd tests && pnpm exec vitest list integration/accounting/asset-capitalization.test.ts \
+  integration/accounting/activate-accounting/fixed-asset-cip.test.ts integration/accounting/post-lease
 # Depreciation and disposal journals
 cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 ```

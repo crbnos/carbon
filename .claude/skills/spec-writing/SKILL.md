@@ -37,7 +37,7 @@ Run all of these before designing anything:
 
 ```bash
 ls .ai/specs/ .ai/specs/implemented/ .ai/specs/archived/ | grep -i {keyword}   # prior art — never duplicate a spec; archived = superseded, cite the replacement
-cd e2e && pnpm exec vitest list database/{module}           # the module's rules, as test titles
+cd tests && pnpm exec vitest list integration/{module}           # the module's rules, as test titles
 cat .ai/docs/module-conventions.md                          # module layout rules
 cat apps/erp/app/modules/{module}/AGENTS.md                 # for every module touched
 ```

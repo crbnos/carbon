@@ -6,7 +6,7 @@ Stock by location and storage unit: receipts, shipments, stock and warehouse tra
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/inventory
+cd tests && pnpm exec vitest list integration/inventory
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/inventory
 ```

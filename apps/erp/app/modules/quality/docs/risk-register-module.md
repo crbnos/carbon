@@ -6,7 +6,7 @@ Risks and opportunities, each tied to a record (an item, job, customer, supplier
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/quality/quality-operations.test.ts -t 'a risk'
+cd tests && pnpm exec vitest list integration/quality/quality-operations.test.ts -t 'a risk'
 ```
 
 - The UI under `apps/erp/app/modules/quality/ui/RiskRegister/` has no tests.

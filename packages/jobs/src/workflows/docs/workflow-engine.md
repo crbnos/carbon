@@ -10,7 +10,7 @@ cd packages/jobs && pnpm exec vitest list src/workflows/engine
 # The pure half: resolve, compare, conditions, templates, executors
 cd packages/ee && pnpm exec vitest list src/workflows/runtime
 # Against a database: run claim, step claim, acting as the owner. Every pull request
-cd e2e && pnpm exec vitest list database/workflows/run
+cd tests && pnpm exec vitest list integration/workflows/run
 ```
 
 ## Rules no test proves yet

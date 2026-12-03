@@ -6,7 +6,7 @@ Employees' jobs, departments, shifts, holidays, timecards (clock in and out), co
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/people
+cd tests && pnpm exec vitest list integration/people
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/people
 ```
