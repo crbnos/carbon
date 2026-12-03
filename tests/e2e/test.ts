@@ -10,6 +10,7 @@ import {
 } from "@carbon/testing/helpers";
 import type { Context, Setup } from "./context.ts";
 import { fixedAsset } from "./records/accounting/fixed-asset.ts";
+import { periodClose } from "./records/accounting/period-close.ts";
 import {
   depreciationRun,
   revenueRun
@@ -64,6 +65,7 @@ function bindRecords(context: Context) {
     operation: bindCreate(operation, context),
     operationBatch: bindCreate(operationBatch, context),
     part: bindCreate(part, context),
+    periodClose: bindCreate(periodClose, context),
     pickingList: bindCreate(pickingList, context),
     process: bindCreate(process, context),
     purchaseInvoice: bindCreate(purchaseInvoice, context),

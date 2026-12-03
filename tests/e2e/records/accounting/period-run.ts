@@ -32,6 +32,13 @@ const runActions = (page: string, { app, ui }: RecordContext) => ({
     async hasStatus(status: string) {
       await app.goto(page);
       await ui.status().sees(status);
+    },
+    /** Its Post is refused, saying `reason`, and it stays a draft. */
+    async cannotPost(reason: RegExp) {
+      await app.goto(page);
+      await ui.press("Post", { saves: true });
+      await ui.sees(reason);
+      await ui.status().sees("Draft");
     }
   }
 });
