@@ -27774,6 +27774,9 @@ msgstr "Anwendungen speichern"
 msgid "Save as Draft"
 msgstr "Als Entwurf speichern"
 
+msgid "Save before copying"
+msgstr "Vor dem Kopieren speichern"
+
 msgid "Save changes"
 msgstr "Änderungen speichern"
 
@@ -33345,6 +33348,9 @@ msgstr "Dieser Link zum Herunterladen ist abgelaufen. Fordern Sie einen neuen an
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "Dieser Herunterlade-Link ist ungültig oder wurde manipuliert."
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "Dieser Eintrag hat nicht gespeicherte Änderungen. Eine Kopie wird aus dem gespeicherten Eintrag erstellt. Speichern Sie daher zuerst den Entwurf und kopieren Sie ihn dann."
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Dieser Wert muss bleiben. Fügen Sie ihn mit „Wert einfügen“ wieder ein."

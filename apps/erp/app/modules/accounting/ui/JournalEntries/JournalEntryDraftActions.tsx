@@ -6,20 +6,18 @@ import { Button } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuCheckCheck, LuSave } from "react-icons/lu";
 import { useNavigation } from "react-router";
-import { usePermissions } from "~/hooks";
 import { journalEntryFormId, useJournalEntryCanPost } from "./JournalEntryForm";
 
-/** Save Draft and Post: both submit the lines form below by its id. */
+/** Save Draft and Post: both submit the lines form below by its id. The
+ *  header renders these only for a Draft and a user with Edit. */
 const JournalEntryDraftActions = ({
   journalEntryId
 }: {
   journalEntryId: string;
 }) => {
-  const permissions = usePermissions();
   const navigation = useNavigation();
   // The lines are edited in the form; it reports whether they balance.
   const canPost = useJournalEntryCanPost(journalEntryId);
-  if (!permissions.has({ "accounting.journalEntries": "Edit" })) return null;
 
   const submitting = (intent: string) =>
     navigation.state !== "idle" &&

@@ -27774,6 +27774,9 @@ msgstr "आवेदन सहेजें"
 msgid "Save as Draft"
 msgstr "ड्राफ्ट के रूप में सहेजें"
 
+msgid "Save before copying"
+msgstr "कॉपी करने से पहले सहेजें"
+
 msgid "Save changes"
 msgstr "परिवर्तन सहेजें"
 
@@ -33345,6 +33348,9 @@ msgstr "यह डाउनलोड लिंक समाप्त हो ग�
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "यह डाउनलोड लिंक अमान्य है या इसके साथ छेड़छाड़ की गई है।"
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "इस प्रविष्टि में बिना सहेजे गए बदलाव हैं। कॉपी सहेजी गई प्रविष्टि से बनती है, इसलिए पहले ड्राफ़्ट सहेजें, फिर उसे कॉपी करें।"
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "यह आंकड़ा रहना चाहिए। इसे मान डालें से वापस जोड़ें।"

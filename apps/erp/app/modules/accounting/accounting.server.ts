@@ -1371,13 +1371,19 @@ export const createJournalEntry = defineServiceFn({
  * `saveJournalEntry`.
  *
  * @param id - The journal to copy (its `id`, not its journal entry number).
+ * @param updatedAt - The original's `updatedAt` as the caller read it (null
+ *   when never saved). Given, the copy is refused with a conflict if the
+ *   original was saved since, so it holds exactly what the caller saw.
  * @returns The new Draft's `id` and journal entry number.
  * @mcp
  */
 export const copyJournalEntry = defineServiceFn({
-  input: z.object({ id: z.string() }),
+  input: z.object({
+    id: z.string(),
+    updatedAt: z.iso.datetime({ offset: true }).nullable().optional()
+  }),
   permission: { "accounting.journalEntries": "Edit" },
-  async run(ctx, { id }) {
+  async run(ctx, { id, updatedAt }) {
     const db = ctx.asSystem.pg;
     const postingDate = datetime
       .today(await getCompanyTimeZone(db, ctx.company.id))
@@ -1386,9 +1392,18 @@ export const copyJournalEntry = defineServiceFn({
       id,
       companyId: ctx.company.id,
       userId: ctx.auditUserId,
-      postingDate
+      postingDate,
+      updatedAt
     });
-    if (!copy) return ctx.error("notFound", "Journal entry not found");
+    if (copy === "notFound") {
+      return ctx.error("notFound", "Journal entry not found");
+    }
+    if (copy === "changed") {
+      return ctx.error(
+        "conflict",
+        "This entry was saved since you opened it. Reload it and copy again."
+      );
+    }
     return copy;
   }
 });

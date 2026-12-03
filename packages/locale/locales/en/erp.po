@@ -27774,6 +27774,9 @@ msgstr "Save applications"
 msgid "Save as Draft"
 msgstr "Save as Draft"
 
+msgid "Save before copying"
+msgstr "Save before copying"
+
 msgid "Save changes"
 msgstr "Save changes"
 
@@ -33345,6 +33348,9 @@ msgstr "This download link has expired. Ask for a new one."
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "This download link is invalid or has been tampered with."
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "This figure must stay. Add it back with Insert value."

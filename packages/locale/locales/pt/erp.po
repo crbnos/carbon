@@ -27774,6 +27774,9 @@ msgstr "Salvar aplicações"
 msgid "Save as Draft"
 msgstr "Salvar como Rascunho"
 
+msgid "Save before copying"
+msgstr "Salvar antes de copiar"
+
 msgid "Save changes"
 msgstr "Salvar alterações"
 
@@ -33345,6 +33348,9 @@ msgstr "Este link para baixar está vencido. Solicite um novo."
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "Este link de download é inválido ou foi adulterado."
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "Este lançamento tem alterações não salvas. A cópia é feita a partir do lançamento salvo, então salve o rascunho primeiro e depois copie-o."
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Este valor deve permanecer. Adicione-o novamente com Inserir valor."

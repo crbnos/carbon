@@ -30,15 +30,51 @@ import type {
 /** The header's Post button submits this form, lines and all. */
 export const journalEntryFormId = "journal-entry-form";
 
-// Whether the entry being edited can be posted — balanced, with at least one
-// debit. The lines live in the form; the header's Post button reads this.
-const usePostableStore = create<{
-  postable: { journalEntryId: string; canPost: boolean } | null;
-}>()(() => ({ postable: null }));
+type SavedFields = { description: string; postingDate: string; lines: string };
+
+// The entry being edited, for the header: whether it can be posted (balanced,
+// with at least one debit) and the fields as last saved, to tell unsaved edits.
+const useDraftStore = create<{
+  draft: {
+    journalEntryId: string;
+    canPost: boolean;
+    saved: SavedFields;
+  } | null;
+}>()(() => ({ draft: null }));
 
 export function useJournalEntryCanPost(journalEntryId: string) {
-  const postable = usePostableStore((state) => state.postable);
-  return postable?.journalEntryId === journalEntryId && postable.canPost;
+  const draft = useDraftStore((state) => state.draft);
+  return draft?.journalEntryId === journalEntryId && draft.canPost;
+}
+
+/** Whether the form holds edits the entry has not saved. Read on demand. */
+export function hasUnsavedJournalEntryChanges(journalEntryId: string) {
+  const { draft } = useDraftStore.getState();
+  const form = document.getElementById(journalEntryFormId);
+  if (draft?.journalEntryId !== journalEntryId) return false;
+  if (!(form instanceof HTMLFormElement)) return false;
+  const current = new FormData(form);
+  return (Object.keys(draft.saved) as (keyof SavedFields)[]).some(
+    (field) => (current.get(field) ?? "") !== draft.saved[field]
+  );
+}
+
+function serializeLines(lines: ClientJournalLine[]) {
+  return JSON.stringify(
+    lines.map((l) => ({
+      // A stored line's id, so the save edits it in place; a new line's
+      // client id matches nothing and is inserted.
+      id: l.id,
+      accountId: l.accountId,
+      description: l.description,
+      debit: l.debit ?? 0,
+      credit: l.credit ?? 0,
+      dimensions: (l.dimensions ?? []).map((d) => ({
+        dimensionId: d.dimensionId,
+        valueId: d.valueId
+      }))
+    }))
+  );
 }
 
 type JournalEntryFormProps = {
@@ -124,9 +160,16 @@ const JournalEntryForm = ({
   );
   const canPost = balanced && totalDebits !== 0;
 
+  // The form re-mounts after every save, so its first values are the saved ones.
+  const [saved] = useState<SavedFields>(() => ({
+    description: initialValues.description,
+    postingDate: initialValues.postingDate,
+    lines: serializeLines(lines)
+  }));
+
   useEffect(() => {
-    usePostableStore.setState({ postable: { journalEntryId, canPost } });
-  }, [journalEntryId, canPost]);
+    useDraftStore.setState({ draft: { journalEntryId, canPost, saved } });
+  }, [journalEntryId, canPost, saved]);
 
   const handleLineChange = useCallback(
     (index: number, updatedLine: ClientJournalLine) => {
@@ -150,21 +193,7 @@ const JournalEntryForm = ({
     setLines((prev) => [...prev, createEmptyLine()]);
   }, []);
 
-  const linesJson = JSON.stringify(
-    lines.map((l) => ({
-      // A stored line's id, so the save edits it in place; a new line's
-      // client id matches nothing and is inserted.
-      id: l.id,
-      accountId: l.accountId,
-      description: l.description,
-      debit: l.debit ?? 0,
-      credit: l.credit ?? 0,
-      dimensions: (l.dimensions ?? []).map((d) => ({
-        dimensionId: d.dimensionId,
-        valueId: d.valueId
-      }))
-    }))
-  );
+  const linesJson = serializeLines(lines);
 
   return (
     <ValidatedForm

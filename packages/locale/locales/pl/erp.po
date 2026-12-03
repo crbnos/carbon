@@ -27774,6 +27774,9 @@ msgstr "Zapisz aplikacje"
 msgid "Save as Draft"
 msgstr "Zapisz jako wersję roboczą"
 
+msgid "Save before copying"
+msgstr "Zapisz przed skopiowaniem"
+
 msgid "Save changes"
 msgstr "Zapisz zmiany"
 
@@ -33345,6 +33348,9 @@ msgstr "Ten link do pobrania wygasł. Poproś o nowy."
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "Ten link pobierania jest nieprawidłowy lub został zmieniony."
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "Ten zapis ma niezapisane zmiany. Kopia jest tworzona z zapisanego zapisu, więc najpierw zapisz wersję roboczą, a potem ją skopiuj."
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Ta wartość musi pozostać. Dodaj ją ponownie za pomocą Wstaw wartość."

@@ -27774,6 +27774,9 @@ msgstr "Guardar aplicaciones"
 msgid "Save as Draft"
 msgstr "Guardar como Borrador"
 
+msgid "Save before copying"
+msgstr "Guardar antes de copiar"
+
 msgid "Save changes"
 msgstr "Guardar cambios"
 
@@ -33345,6 +33348,9 @@ msgstr "Este enlace de descarga ha vencido. Solicite uno nuevo."
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "Este enlace de descarga es inválido o ha sido alterado."
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "Esta entrada tiene cambios sin guardar. La copia se hace a partir de la entrada guardada, así que guarde primero el borrador y luego cópielo."
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Esta cifra debe permanecer. Vuelve a añadirla con Insertar valor."

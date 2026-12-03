@@ -3,19 +3,30 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  Button,
   DropdownMenuIcon,
   DropdownMenuItem,
   MENU_ITEM_SHORTCUTS,
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   useDisclosure
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCopy, LuRotateCcw, LuTrash } from "react-icons/lu";
-import { useFetcher } from "react-router";
+import { useFetcher, useSubmit } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 import { RUN_JOURNAL_SOURCES } from "~/modules/accounting/accounting.models";
 import type { JournalEntry } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
+import {
+  hasUnsavedJournalEntryChanges,
+  journalEntryFormId
+} from "./JournalEntryForm";
 import JournalEntryReverseForm from "./JournalEntryReverseForm";
 
 /**
@@ -30,7 +41,9 @@ export function useJournalEntryMenu(
   const permissions = usePermissions();
   const reverseModal = useDisclosure();
   const deleteModal = useDisclosure();
+  const saveFirstModal = useDisclosure();
   const copyFetcher = useFetcher();
+  const submit = useSubmit();
 
   const canEdit = permissions.has({ "accounting.journalEntries": "Edit" });
   const isDraft = journalEntry.status === "Draft";
@@ -49,12 +62,22 @@ export function useJournalEntryMenu(
         {canEdit && (
           <DropdownMenuItem
             disabled={copyFetcher.state !== "idle"}
-            onClick={() =>
-              copyFetcher.submit(null, {
-                method: "post",
-                action: path.to.copyJournalEntry(journalEntryId)
-              })
-            }
+            onClick={() => {
+              // The copy is made from the saved entry: edits on screen are
+              // saved first, so the copy holds what the person sees.
+              if (isDraft && hasUnsavedJournalEntryChanges(journalEntryId)) {
+                saveFirstModal.onOpen();
+                return;
+              }
+              // The version on screen: a copy of an entry saved since is refused.
+              copyFetcher.submit(
+                { updatedAt: journalEntry.updatedAt ?? "" },
+                {
+                  method: "post",
+                  action: path.to.copyJournalEntry(journalEntryId)
+                }
+              );
+            }}
           >
             <DropdownMenuIcon icon={<LuCopy />} />
             <Trans>Copy Entry</Trans>
@@ -80,8 +103,47 @@ export function useJournalEntryMenu(
       </>
     ) : undefined;
 
+  const saveDraft = () => {
+    const form = document.getElementById(journalEntryFormId);
+    if (form instanceof HTMLFormElement) {
+      const formData = new FormData(form);
+      formData.set("intent", "save");
+      submit(formData, {
+        method: "post",
+        action: path.to.journalEntryDetails(journalEntryId)
+      });
+    }
+    saveFirstModal.onClose();
+  };
+
   const dialogs = (
     <>
+      <Modal
+        open={saveFirstModal.isOpen}
+        onOpenChange={(open) => !open && saveFirstModal.onClose()}
+      >
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>
+              <Trans>Save before copying</Trans>
+            </ModalTitle>
+            <ModalDescription>
+              <Trans>
+                This entry has unsaved changes. A copy is made from the saved
+                entry, so save the draft first, then copy it.
+              </Trans>
+            </ModalDescription>
+          </ModalHeader>
+          <ModalFooter>
+            <Button variant="secondary" onClick={saveFirstModal.onClose}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button onClick={saveDraft}>
+              <Trans>Save Draft</Trans>
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
       {reverseModal.isOpen && (
         <JournalEntryReverseForm
           action={path.to.reverseJournalEntry(journalEntryId)}

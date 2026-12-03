@@ -4,7 +4,7 @@
 
 import { useParams } from "react-router";
 import { DocumentPageHeader } from "~/components/DocumentPage";
-import { useRouteData } from "~/hooks";
+import { usePermissions, useRouteData } from "~/hooks";
 import type { JournalEntry } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
 import JournalEntryCreatedMeta from "./JournalEntryCreatedMeta";
@@ -24,8 +24,13 @@ const JournalEntryHeader = () => {
   if (!journalEntry)
     throw new Error("Could not find journal entry in routeData");
 
+  const permissions = usePermissions();
   const menu = useJournalEntryMenu(journalEntryId, journalEntry);
+  // Checked here, not in the actions: any element puts up the phone action
+  // bar, which replaces the dock.
   const isDraft = journalEntry.status === "Draft";
+  const showDraftActions =
+    isDraft && permissions.has({ "accounting.journalEntries": "Edit" });
 
   return (
     <>
@@ -40,9 +45,9 @@ const JournalEntryHeader = () => {
         ]}
         menuItems={menu.items}
         actions={
-          isDraft && (
+          showDraftActions ? (
             <JournalEntryDraftActions journalEntryId={journalEntryId} />
-          )
+          ) : undefined
         }
       />
       {menu.dialogs}

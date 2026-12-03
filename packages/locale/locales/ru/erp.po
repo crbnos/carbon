@@ -27774,6 +27774,9 @@ msgstr "Сохранить применения"
 msgid "Save as Draft"
 msgstr "Сохранить как черновик"
 
+msgid "Save before copying"
+msgstr "Сохраните перед копированием"
+
 msgid "Save changes"
 msgstr "Сохранить изменения"
 
@@ -33345,6 +33348,9 @@ msgstr "Истек срок действия ссылки для скачива�
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "Эта ссылка для скачивания недействительна или была повреждена."
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "В этой проводке есть несохранённые изменения. Копия создаётся из сохранённой проводки, поэтому сначала сохраните черновик, а затем скопируйте его."
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Это значение должно остаться. Добавьте его снова через «Вставить значение»."

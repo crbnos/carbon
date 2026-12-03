@@ -15,6 +15,8 @@ Route: /x/journal-entry/{journalId}/details
 - Open the journal page, click the header's "More options" button (⋯), pick menuitem "Copy Entry".
 - Verify: the URL changes to a new journal's details page; it is Draft, dated company today, with the
   original's description, lines, amounts and dimension chips. The original is still Posted.
+- On a Draft, edit the description without saving, then Copy Entry: a "Save before copying" dialog
+  opens. "Save Draft" saves; Copy Entry then copies the saved entry, edits included.
 
 ### 2. Reverse dialog and date guard
 - On a Posted journal, ⋯ → "Reverse Entry". A dialog "Reverse {JE}" opens with a "Reversal Date" field
