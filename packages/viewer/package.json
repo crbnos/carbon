@@ -43,7 +43,6 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules",
-    "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

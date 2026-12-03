@@ -15,7 +15,6 @@
     "guide-report": "oxnode src/scripts/guide-report.ts",
     "invariants": "oxnode src/scripts/run-invariants.ts",
     "license-headers": "oxnode src/scripts/license-headers.ts",
-    "lint": "oxlint --fix",
     "migration-order": "oxnode src/scripts/migration-order.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

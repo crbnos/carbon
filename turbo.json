@@ -63,17 +63,6 @@
       ],
       "outputs": []
     },
-    "lint": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/AGENTS.md",
-        "!**/README.md",
-        "!**/docs/*.md",
-        "$TURBO_ROOT$/oxlint.config.ts",
-        "$TURBO_ROOT$/ci/checks/oxlint-plugins/carbon.mjs"
-      ],
-      "outputs": []
-    },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,

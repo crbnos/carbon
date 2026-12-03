@@ -12,7 +12,6 @@
   "scripts": {
     "smoke": "bash scripts/smoke.sh",
     "clean": "rimraf node_modules .turbo",
-    "lint": "oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
