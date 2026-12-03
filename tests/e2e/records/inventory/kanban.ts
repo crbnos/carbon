@@ -5,6 +5,7 @@
 import {
   bindRecord,
   defineRecord,
+  expect,
   form,
   type TestFormInput
 } from "@carbon/testing/helpers";
@@ -60,7 +61,22 @@ export const kanban = defineRecord({
         const id = await ui.recordId("stock-transfer");
         return bindRecord(stockTransfer, { id }, context);
       },
-      assert: {}
+      assert: {
+        /**
+         * What its To storage unit will hold once the open transfers into it
+         * arrive, as the list shows it. A change of stock is checked against
+         * the level by a background job, so the list is read again until it
+         * shows `quantity`.
+         */
+        async hasProjected(quantity: number) {
+          await expect(async () => {
+            await app.goto(
+              `/x/inventory/kanbans?search=${kanban.part.readableId}`
+            );
+            await ui.sees(new RegExp(`Projected ${quantity}$`));
+          }).toPass({ timeout: 30_000 });
+        }
+      }
     };
   }
 });
