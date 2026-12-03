@@ -11,7 +11,19 @@ export const inspection = defineRecord({
 
   actions: (inspection: { id: string }, context) => {
     const { app, ui } = context;
+    const page = `/x/inspection/${inspection.id}`;
     return {
+      /** Types each reading into the grid, one row per characteristic:
+       *  `readings[c][s]` is characteristic c + 1 on sample s + 1. */
+      async measure(readings: number[][]) {
+        await app.goto(page);
+        await ui.press("By characteristic");
+        for (const [c, row] of readings.entries()) {
+          for (const [s, value] of row.entries()) {
+            await ui.enter(String(c + 1), String(s + 1), value);
+          }
+        }
+      },
       /** Rejects the whole lot, which opens an issue to decide what becomes of it. */
       async reject() {
         await app.goto(`/x/inspection/${inspection.id}`);
@@ -22,6 +34,22 @@ export const inspection = defineRecord({
         return bindRecord(issue, { id }, context);
       },
       assert: {
+        /** Opened again, its grid shows each reading: those in tolerance as
+         *  typed, one out of it flagged as above or below its limits. */
+        async hasReadings(readings: { within: number[]; above: number[] }) {
+          await app.goto(page);
+          await ui.press("By characteristic");
+          await ui.sees(
+            ...readings.within.map(String),
+            // Its arrow is drawn between the value and the words.
+            ...readings.above.map(
+              (value) =>
+                new RegExp(
+                  `^${String(value).replace(".", "\\.")}.*Above the upper limit$`
+                )
+            )
+          );
+        },
         async hasStatus(status: string) {
           await app.goto(`/x/inspection/${inspection.id}`);
           await ui.status().sees(status);

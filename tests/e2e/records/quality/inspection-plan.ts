@@ -28,8 +28,33 @@ export const inspectionPlan = defineRecord({
       partId: input.part.readableId,
       name: unique(faker.commerce.productAdjective())
     });
-    return { name: entered.name ?? "" };
+    return {
+      id: await ui.recordId("inspection-document"),
+      name: entered.name ?? ""
+    };
   },
 
-  actions: () => ({ assert: {} })
+  actions: (plan, { app, ui }) => {
+    let characteristics = 0;
+    return {
+      /** Adds a measured characteristic, `nominal` give or take `tolerance`.
+       *  The plan numbers them 1, 2, … */
+      async addCharacteristic({
+        nominal,
+        tolerance
+      }: {
+        nominal: number;
+        tolerance: number;
+      }) {
+        await app.goto(`/x/inspection-document/${plan.id}`);
+        await ui.press("Add Characteristic");
+        const label = String(++characteristics);
+        await ui.enter(label, "Nom", nominal);
+        await ui.enter(label, "Tol+", tolerance);
+        await ui.enter(label, "Tol-", tolerance);
+        await ui.sees("Saved");
+      },
+      assert: {}
+    };
+  }
 });
