@@ -5,7 +5,7 @@ Jobs (work orders) and their methods, operations and materials; operation batche
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/production
 cd e2e && pnpm exec vitest list database/planning database/mes
 # Unit tests beside the code

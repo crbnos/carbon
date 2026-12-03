@@ -234,6 +234,12 @@ const main = defineCommand({
           default: false,
           description: "The end-to-end browser tests (tests/e2e)"
         },
+        snapshot: {
+          type: "boolean",
+          default: false,
+          description:
+            "No tests: build the database snapshot image if this checkout has none, and start a stack from it"
+        },
         "all-triggers": {
           type: "boolean",
           default: false,
@@ -266,6 +272,7 @@ const main = defineCommand({
           unit: args.unit === true,
           integration: args.integration === true,
           e2e: args.e2e === true,
+          snapshot: args.snapshot === true,
           allTriggers: args["all-triggers"] === true,
           generate: args.generate === true,
           headed: args.headed === true,

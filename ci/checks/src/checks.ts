@@ -70,6 +70,7 @@ import { noRawForwardedHeaders } from "./conformance/server/no-raw-forwarded-hea
 import { noRawRedirect } from "./conformance/server/no-raw-redirect";
 import { noZeroConcurrency } from "./conformance/server/no-zero-concurrency";
 import { databaseTestsHome } from "./conformance/tests/database-tests-home";
+import { e2eImportListed } from "./conformance/tests/e2e-import-listed";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
 import { testMocksOwnModule } from "./conformance/tests/test-mocks-own-module";
 import { testReadsSource } from "./conformance/tests/test-reads-source";
@@ -167,5 +168,6 @@ export const CHECKS: Check[] = [
   noInlineSensorOptions,
   listSelectCoversColumns,
   noLiteralTestId,
-  unusedTestId
+  unusedTestId,
+  e2eImportListed
 ];

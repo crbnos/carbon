@@ -7,7 +7,7 @@ How project cost posts, moves and is relieved: cost treatment, the project ledge
 List them before you change anything:
 
 ```bash
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/projects
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/projects

@@ -10,7 +10,8 @@ import {
   createWriteStream,
   mkdirSync,
   readdirSync,
-  readFileSync
+  readFileSync,
+  writeFileSync
 } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -33,6 +34,9 @@ export type TestOptions = {
   unit: boolean;
   integration: boolean;
   e2e: boolean;
+  /** Run no suite: build the snapshot image if it is missing, and start a
+   *  stack from it. CI saves the image for the runs after it. */
+  snapshot?: boolean;
   /** Keep the broadcast and search-index triggers on (the nightly run). */
   allTriggers: boolean;
   /** Write the database types and swagger from the test stack first. */
@@ -74,7 +78,7 @@ export async function test(options: TestOptions): Promise<void> {
   const chosen = [options.unit, options.integration, options.e2e].filter(
     Boolean
   ).length;
-  const all = chosen === 0;
+  const all = chosen === 0 && !options.snapshot;
   const suites = {
     unit: all || options.unit,
     integration: all || options.integration,
@@ -118,7 +122,17 @@ export async function test(options: TestOptions): Promise<void> {
     if (suites.unit) {
       await suite("unit", () => runInherit("pnpm", ["run", "test"], root));
     }
-    if (suites.integration || suites.e2e) await ensureDockerRunning();
+    if (suites.integration || suites.e2e || options.snapshot) {
+      await ensureDockerRunning();
+    }
+    if (options.snapshot) {
+      await suite("snapshot", async () => {
+        running.stacks.push(
+          await startTestStack({ root, services: "integration", log })
+        );
+        return true;
+      });
+    }
     if (suites.integration) {
       await suite("integration", () =>
         integrationSuite(root, options, running)
@@ -148,7 +162,14 @@ const PASSED_ON = [
   "TERM",
   "CI",
   "DOCKER_HOST",
-  "DOCKER_CONTEXT"
+  "DOCKER_CONTEXT",
+  // What Vitest's own GitHub reporter reads: with them a run in Actions
+  // marks each failure at its line and writes the run's summary page.
+  "GITHUB_ACTIONS",
+  "GITHUB_STEP_SUMMARY",
+  "GITHUB_REPOSITORY",
+  "GITHUB_SHA",
+  "GITHUB_WORKSPACE"
 ];
 
 /** Runs a command with this process's output; true if it exited 0. With
@@ -195,10 +216,24 @@ async function integrationSuite(
   );
   log(prepared);
 
+  // CI asks for the run's results as files, which its report is made from
+  // (`packages/testing/src/integration-results.ts`). Naming a reporter
+  // replaces Vitest's own, so those are named again.
+  const reportDir = process.env.CARBON_TEST_REPORT_DIR;
+  const reporters = reportDir
+    ? [
+        "--reporter=default",
+        ...(process.env.GITHUB_ACTIONS === "true"
+          ? ["--reporter=github-actions"]
+          : []),
+        "--reporter=json",
+        `--outputFile.json=${join(reportDir, "vitest.json")}`
+      ]
+    : [];
   passed =
     (await runInherit(
       "pnpm",
-      ["exec", "vitest", "run", ...options.args],
+      ["exec", "vitest", "run", ...reporters, ...options.args],
       join(root, "tests"),
       env
     )) && passed;
@@ -215,7 +250,14 @@ async function integrationSuite(
   // They use psql's own commands, so psql runs them: the one in the
   // Postgres container, as the migrations' owner, from the checkout's root
   // (mounted at /repo), as some read repository files.
+  const sqlResults: {
+    file: string;
+    passed: boolean;
+    ms: number;
+    output: string;
+  }[] = [];
   for (const file of files) {
+    const start = performance.now();
     const result = await execa(
       "docker",
       [
@@ -237,12 +279,25 @@ async function integrationSuite(
       ],
       { reject: false, all: true }
     );
+    // setup.sql makes what the tests read: it is no test.
+    if (file !== "setup.sql" || result.exitCode !== 0) {
+      sqlResults.push({
+        file,
+        passed: result.exitCode === 0,
+        ms: Math.round(performance.now() - start),
+        output: result.exitCode === 0 ? "" : (result.all ?? "")
+      });
+    }
     if (result.exitCode === 0) {
       log(`sql ${file}: passed`);
     } else {
       passed = false;
       clackLog.error(`sql ${file}: ${result.all ?? ""}`);
     }
+  }
+  if (reportDir) {
+    mkdirSync(reportDir, { recursive: true });
+    writeFileSync(join(reportDir, "sql.json"), JSON.stringify(sqlResults));
   }
   return passed;
 }
@@ -388,7 +443,7 @@ async function e2eSuite(
   const e2eDir = join(root, "tests/e2e");
   if (options.headed) {
     return runInherit(
-      join(root, "tests/node_modules/.bin/e2e"),
+      join(e2eDir, "node_modules/.bin/e2e"),
       ["run", "--headed", ...options.args],
       e2eDir,
       runnerEnv
@@ -428,7 +483,7 @@ async function e2eSuite(
       "-w",
       e2eDir,
       image,
-      "../node_modules/.bin/e2e",
+      "node_modules/.bin/e2e",
       "run",
       ...options.args
     ],

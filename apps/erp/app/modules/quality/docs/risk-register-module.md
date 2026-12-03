@@ -5,7 +5,7 @@ Risks and opportunities, each tied to a record (an item, job, customer, supplier
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/quality/quality-operations.test.ts -t 'a risk'
 ```
 

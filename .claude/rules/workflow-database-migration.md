@@ -41,7 +41,7 @@ Answer before you write the migration and again over the diff.
 
 ## Enforced by a check
 
-- A migration sorts after the newest on its base: `migration-order` (script, run by the Database tests workflow).
+- A migration sorts after the newest on its base: `migration-order` (script, run by the Integration tests workflow).
 - Every statement succeeds when re-run over a failed deploy's partial state: `migration-replay-safe`.
 - No policy, RLS helper, event function or event trigger in a migration: `no-authz-ddl-in-migrations`.
 - The authz manifest's migration is shipped: `packages/database/src/authz/migration.test.ts`.

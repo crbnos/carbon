@@ -9,7 +9,7 @@ The commercial code: plan and entitlement gates, the integrations registry, acco
 cd packages/ee && pnpm exec vitest list
 # One folder at a time
 cd packages/ee && pnpm exec vitest list src/accounting
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/integrations
 ```
 

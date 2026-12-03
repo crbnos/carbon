@@ -7,7 +7,7 @@ A project contract's Time & Materials, Cost Plus and Fixed Price lines bill a pr
 List them before you change anything:
 
 ```bash
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/sales/generate-contract-billable-items \
   database/sales/post-customer-contract database/invoicing/create-project-billing-invoices \
   database/projects/project-revenue database/inventory/post-shipment/customer-contract

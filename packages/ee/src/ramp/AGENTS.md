@@ -8,7 +8,7 @@ Carbon is Ramp's accounting provider. Ramp's card spend, bills, bill payments, r
 # Unit tests beside the code
 cd packages/ee && pnpm exec vitest list src/ramp src/spend
 cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/ramp
-# Database tests: run on every pull request
+# Integration tests: run on every pull request
 cd e2e && pnpm exec vitest list database/integrations/ramp database/accounting/post-charge
 cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-charge
 ```
