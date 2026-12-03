@@ -16,6 +16,10 @@ pages time out. A page that loads content late can differ once; rerun it alone.
   python3 .ai/scripts/record-switch-sweep.py            # every page below
   python3 .ai/scripts/record-switch-sweep.py part job   # only these names
 
+`DIFF` shows what only the switched page had, then what only the fresh load had.
+To see the bug this guards, make `RecordOutlet` pass `key={undefined}` and rerun.
+Add every new record page, and every tab with a form, to PAGES.
+
 Exit code 1 when any page differs or could not be read.
 """
 

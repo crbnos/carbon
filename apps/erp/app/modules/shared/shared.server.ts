@@ -1124,9 +1124,24 @@ export const getPlanningPeriods = defineServiceFn({
  */
 export const getCountries = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: "employee",
+  // The same for everyone, and read by a user being onboarded.
+  permission: "authenticated",
   async run(ctx) {
     return unwrap(ctx, await service.getCountries(ctx.asCaller.supabase));
+  }
+});
+
+/**
+ * Get every ISO currency code and its name
+ *
+ * @mcp read
+ */
+export const getCurrencyCodes = defineServiceFn({
+  input: z.record(z.string(), z.unknown()),
+  // The same for everyone, and read by a user being onboarded.
+  permission: "authenticated",
+  async run(ctx) {
+    return unwrap(ctx, await service.getCurrencyCodes(ctx.asCaller.supabase));
   }
 });
 
@@ -1303,7 +1318,8 @@ export const upsertSavedView = defineServiceFn({
     filters: z.array(z.string()).optional(),
     sorts: z.array(z.string()).optional(),
     columnPinning: z.record(z.string(), z.unknown()).optional(),
-    columnVisibility: z.record(z.string(), z.unknown()).optional(),
+    // Stored as sent (not through payload), so only booleans.
+    columnVisibility: z.record(z.string(), z.boolean()).optional(),
     columnOrder: z.array(z.string()).optional()
   }),
   permission: "employee",
@@ -1313,9 +1329,13 @@ export const upsertSavedView = defineServiceFn({
       await service.upsertSavedView(
         ctx.asCaller.supabase,
         // The view keeps its creator: an update stamps only who changed it.
-        payload(ctx, input)
-          .withUser()
-          .for(input.id ? "update" : "create") as never
+        {
+          ...payload(ctx, input)
+            .withUser()
+            .for(input.id ? "update" : "create"),
+          // Column ids, not audit fields: payload would stamp the createdBy/updatedBy columns.
+          columnVisibility: input.columnVisibility
+        } as never
       )
     );
   }

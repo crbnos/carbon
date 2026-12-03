@@ -75,7 +75,7 @@ Twelve parties across 7 documents each have 6 merge fields, 6 catalog entries, 6
 ## Docs freshness
 
 - `.claude/rules/pdf-generation-patterns.md:41` lists `AddressBlock`.
-- `.claude/rules/document-template-customizer.md` "the 9 supported types": there are 12.
+- `packages/documents/docs/document-template-customizer.md` "the 9 supported types": there are 12.
 - `packages/documents/AGENTS.md` says never print a label as a literal; it should say the same of a value.
 - `.ai/lessons.md`: a default that holds a variable changes what a saved word means.
 

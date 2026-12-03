@@ -2474,7 +2474,7 @@ export const terms = {
   },
   "cost-treatment": {
     term: msg`Cost treatment`,
-    definition: msg`Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP.`,
+    definition: msg`Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction.`,
     href: "/docs/reference/projects#cost-treatment"
   },
   "project-ledger": {
@@ -2484,7 +2484,7 @@ export const terms = {
   },
   capitalize: {
     term: msg`Capitalize`,
-    definition: msg`The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service.`,
+    definition: msg`The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service.`,
     href: "/docs/reference/projects#capital-projects",
     aliases: ["cip"]
   },
@@ -2510,7 +2510,7 @@ export const terms = {
     href: "/docs/reference/projects#change-requests"
   },
 
-  // Project stock and planning groups (projects-system.md, inventory-system.md)
+  // Project stock and planning groups (apps/erp/app/modules/projects/docs/projects-system.md, apps/erp/app/modules/inventory/docs/inventory-system.md)
   "unassigned-stock": {
     term: msg`Unassigned stock`,
     definition: msg`Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this.`,
@@ -2543,7 +2543,7 @@ export const terms = {
     aliases: ["soft-peg", "hard-peg", "manual-peg"]
   },
 
-  // Indirect rates (indirect-rates.md)
+  // Indirect rates (packages/ee/src/indirect-rates/AGENTS.md)
   "indirect-pool": {
     term: msg`Indirect pool`,
     definition: msg`A fringe, overhead, material handling, G&A or service center pool. Its mapped GL accounts give its cost, and Carbon computes its rate as that cost over its base. Available on the Business plan.`,
@@ -2570,7 +2570,7 @@ export const terms = {
     href: "/docs/reference/projects#burden-on-projects-and-contracts"
   },
 
-  // Project control (project-control.md)
+  // Project control (packages/ee/src/project-control/AGENTS.md)
   "budget-control": {
     term: msg`Budget control`,
     definition: msg`A project setting, None, Warn or Block, that checks a purchase order line, an issue or a consume-to-project job against the budget of the nearest budgeted element. A timesheet only gets a warning, never a refusal.`,
@@ -2620,7 +2620,7 @@ export const terms = {
     href: "/docs/reference/projects#stop-work-orders"
   },
 
-  // Government contracting (government-contracting.md)
+  // Government contracting (apps/erp/app/modules/projects/docs/government-contracting.md)
   "cost-objective": {
     term: msg`Cost objective`,
     definition: msg`Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project.`,
@@ -2714,7 +2714,7 @@ export const terms = {
     href: "/docs/reference/government-contracting#rd-tax"
   },
 
-  // Project billing (project-billing.md)
+  // Project billing (apps/erp/app/modules/projects/docs/project-billing.md)
   "billing-method": {
     term: msg`Billing method`,
     definition: msg`How a contract line bills: Fixed (its schedule), Time & Materials (hours × a bill rate, plus marked-up cost) or Cost Plus (cost × (1 + fee %)).`,

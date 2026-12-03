@@ -48,8 +48,8 @@ msgstr "(Pasif)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - Ayarla {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · Set {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -182,8 +182,14 @@ msgstr "{completed} / {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} geçti birim(ler) tamamlanacak."
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr "{count, plural, one {# fotoğraf} other {# fotoğraf}}"
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Hedeften # gün geride} other {Hedeften # gün geride}}"
+
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} başarısız"
@@ -722,8 +728,14 @@ msgstr "Bir seçenek seçin"
 msgid "Choose avatar"
 msgstr "Avatar seç"
 
+msgid "Choose file"
+msgstr "Dosya seç"
+
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon'un sizi nasıl ulaştığını seçin."
+
+msgid "Choose Pass or Fail"
+msgstr "Uygun veya Uygun değil seçin"
 
 msgid "Choose the operation to open for this unit"
 msgstr "Bu birim için açılacak operasyonu seçin"
@@ -1039,6 +1051,7 @@ msgstr "Düşük"
 msgid "Down for maintenance"
 msgstr "Bakım için kapalı"
 
+#. placeholder {0}: block.dispatchReadableId
 #. placeholder {0}: workCenter.blockingDispatchReadableId
 msgid "Down for maintenance · {0}"
 msgstr "Bakım için kapalı · {0}"
@@ -1077,6 +1090,9 @@ msgstr "Çizin veya bir görüntüsünü yükleyin."
 msgid "Drop an image of your signature"
 msgstr "İmzanızın bir görüntüsünü bırakın"
 
+msgid "Drop one image file"
+msgstr "Tek bir görsel dosyası bırakın"
+
 msgid "Due"
 msgstr "Vade"
 
@@ -1110,6 +1126,9 @@ msgstr "Süre"
 
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Her iş emrinin çıktısı kendi Lotu — her iş emrinin parçalarını ayrı tutun."
+
+msgid "Earlier photos"
+msgstr "Önceki fotoğraflar"
 
 msgid "Edit"
 msgstr "Düzenle"
@@ -1261,6 +1280,7 @@ msgstr "{0} yüklenemedi"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "Dosyayı yüklemede başarısız oldu: {0}"
 
@@ -2306,6 +2326,13 @@ msgstr "Stok kartı görselini aç"
 msgid "Open Jobs"
 msgstr "Açık İş emirleri"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Fotoğrafı aç: {0}"
+
+msgid "Open photo: {label}"
+msgstr "Fotoğrafı aç: {label}"
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2343,11 +2370,17 @@ msgstr "Operatör Tarafından Yapıldı"
 msgid "Optional"
 msgstr "İsteğe bağlı"
 
+msgid "optional, not taken"
+msgstr "isteğe bağlı, çekilmedi"
+
 msgid "Options"
 msgstr "Seçenekler"
 
 msgid "or"
 msgstr "veya"
+
+msgid "or drop a photo here"
+msgstr "veya bir fotoğrafı buraya bırakın"
 
 msgid "Or enter this secret manually:"
 msgstr "Ya da bu sırrı manuel olarak girin:"
@@ -2409,9 +2442,6 @@ msgstr "Geçti"
 msgid "Passed inspection"
 msgstr "Muayeneden geçti"
 
-msgid "Passed Inspection"
-msgstr "Muayenede Geçti"
-
 msgid "Passkey name"
 msgstr "Geçiş anahtarı adı"
 
@@ -2448,6 +2478,15 @@ msgstr "Yüzde"
 
 msgid "Phone"
 msgstr "Telefon"
+
+msgid "Photo"
+msgstr "Fotoğraf"
+
+msgid "Photo (optional)"
+msgstr "Fotoğraf (isteğe bağlı)"
+
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr "Fotoğraf {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "Fotoğraf başarıyla yüklendi"
@@ -2736,14 +2775,26 @@ msgstr "Kısmi Kaydı"
 msgid "Record sections"
 msgstr "Kayıt bölümleri"
 
+msgid "Record this step from each job"
+msgstr "Bu adımı her iş emrinden kaydedin"
+
 msgid "Recorded"
 msgstr "Kaydedildi"
 
 msgid "Reduced"
 msgstr "Gevşetilmiş"
 
+msgid "Reference"
+msgstr "Referans"
+
 msgid "Reference image"
 msgstr "Referans görseli"
+
+msgid "Reference image: {label}"
+msgstr "Referans görsel: {label}"
+
+msgid "Reference: {label}"
+msgstr "Referans: {label}"
 
 msgid "Registration failed"
 msgstr "Kayıt başarısız"
@@ -2813,6 +2864,9 @@ msgstr "Oturum açarken bir kimlik doğrulayıcı uygulamadan 6 haneli bir kod i
 msgid "Required"
 msgstr "Gerekli"
 
+msgid "required, not taken"
+msgstr "zorunlu, çekilmedi"
+
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Gerekli: {quantityToPick}{unitSuffix}"
 
@@ -2833,6 +2887,9 @@ msgstr "Kaydedilen sonuçlar: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "Kaydedilen sonuçlar: {done}. Atlanan değerler: {skipped}."
+
+msgid "Retake"
+msgstr "Yeniden çek"
 
 msgid "Retry Completion"
 msgstr "Tamamlanmayı Yeniden Dene"
@@ -3430,6 +3487,18 @@ msgstr "Sistem"
 msgid "Tag"
 msgstr "Etiket"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr "Şunun için fotoğraf çekin: {missingPhotoLabels}"
+
+msgid "Take photo"
+msgstr "Fotoğraf çek"
+
+msgid "taken"
+msgstr "çekildi"
+
+msgid "Taken"
+msgstr "Çekildi"
+
 msgid "Takes the work center offline"
 msgstr "İş merkezini çevrimdışı alır"
 
@@ -3501,6 +3570,9 @@ msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr "Bu fotoğrafların görünümleri bu adımdan kaldırıldı. Kayıtta kalmaya devam ederler."
 
 msgid "Theme"
 msgstr "Tema"
@@ -3835,6 +3907,9 @@ msgstr "Yüklendi: {0}"
 msgid "Uploading {0}"
 msgstr "Yükleniyor {0}"
 
+msgid "Uploading photo"
+msgstr "Fotoğraf yükleniyor"
+
 msgid "Use a different account"
 msgstr "Farklı bir hesap kullan"
 
@@ -3871,6 +3946,9 @@ msgstr "Görüntüle veya aç"
 
 msgid "View Traceability"
 msgstr "İzlenebilirliği görüntüle"
+
+msgid "Wait for the photo to upload"
+msgstr "Fotoğrafın yüklenmesini bekleyin"
 
 msgid "Waiting"
 msgstr "Bekliyor"
@@ -3952,6 +4030,9 @@ msgstr "Hesabınız henüz bir şirkete ait değildir. Devam etmek için Carbon 
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Kuruluşunuz bir kimlik doğrulama uygulaması gerektirir. Bunu Carbon'da ayarlayın, ardından buraya geri dönün."
+
+msgid "Your photo"
+msgstr "Fotoğrafınız"
 
 msgid "Your profile could not be loaded."
 msgstr "Profiliniz yüklenemedi."

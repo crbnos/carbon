@@ -7,16 +7,17 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCirclePlus } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router";
 import { Empty, ItemThumbnail } from "~/components";
+import Money from "~/components/Money";
 import {
   useDateFormatter,
   useOptimisticLocation,
   usePermissions,
-  useRouteData
+  useRouteData,
+  useBaseCurrency
 } from "~/hooks";
 import { path } from "~/utils/path";
 import { isProjectBillingMethod } from "../../sales.models";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
-import ContractMoney from "./ContractMoney";
 import type { ContractLine, ContractRouteData } from "./types";
 
 /** The contract's lines, one-time first then recurring, as one list like a
@@ -111,6 +112,7 @@ function ExplorerLine({
   currencyCode: string | null;
   isReplaced: boolean;
 }) {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const location = useOptimisticLocation();
   const { formatDate } = useDateFormatter();
@@ -170,9 +172,9 @@ function ExplorerLine({
               <span className="text-muted-foreground text-xs truncate w-full">
                 <span className="tabular-nums">{Number(line.quantity)}</span>
                 {" × "}
-                <ContractMoney
+                <Money
                   value={line.rate}
-                  currencyCode={currencyCode}
+                  currency={currencyCode ?? baseCurrency}
                   rate
                 />
                 {line.revenueType === "Recurring"

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { getTestId } from "@carbon/testing";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -78,6 +79,7 @@ const LeaseDetailsForm = ({ initialValues, action }: LeaseDetailsFormProps) => {
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "lease")}
       method="post"
       action={action}
       validator={leaseValidator}

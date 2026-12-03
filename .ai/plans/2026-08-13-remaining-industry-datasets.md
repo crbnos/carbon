@@ -571,7 +571,7 @@ pnpm exec turbo run typecheck --filter=@carbon/database 2>&1 | tail -6
 **Depends on:** Task 12
 **Files:**
 - Modify: `packages/database/src/datasets/AGENTS.md` — four datasets not one; the new `FoundationData` fields; shelves are dataset-declared; drop the "Tier 1 hard-codes satellite specifics" rough edge now that it is fixed
-- Modify: `.claude/rules/onboarding-company-templates.md` — the "Adding an industry" section, and the four baseline files
+- Modify: `packages/database/src/datasets/docs/onboarding-company-templates.md` — the "Adding an industry" section, and the four baseline files
 - Modify: `packages/database/AGENTS.md` — mention the four dataset keys
 - Move: `.ai/specs/2026-08-13-remaining-industry-datasets.md` → `.ai/specs/implemented/`
 
@@ -583,7 +583,7 @@ pnpm exec turbo run typecheck --filter=@carbon/database 2>&1 | tail -6
 
 **Verify:**
 ```bash
-grep -rn "binLevels\|Houston" packages/database/src/datasets/AGENTS.md .claude/rules/onboarding-company-templates.md
+grep -rn "binLevels\|Houston" packages/database/src/datasets/AGENTS.md packages/database/src/datasets/docs/onboarding-company-templates.md
 # Expected: no output.
 ```
 

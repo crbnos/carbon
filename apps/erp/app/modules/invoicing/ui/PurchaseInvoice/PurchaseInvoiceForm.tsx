@@ -13,6 +13,7 @@ import {
   cn,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useParams } from "react-router";
 import type { z } from "zod";
@@ -76,6 +77,7 @@ const PurchaseInvoiceForm = ({ initialValues }: PurchaseInvoiceFormProps) => {
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "purchaseInvoice")}
       key={formKey}
       method="post"
       validator={purchaseInvoiceValidator}

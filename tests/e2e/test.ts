@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { bindCreate, faker, test as base } from "@carbon/testing/helpers";
+import type { Context, Setup } from "./context.ts";
+import { fixedAsset } from "./records/accounting/fixed-asset.ts";
+import {
+  depreciationRun,
+  revenueRun
+} from "./records/accounting/period-run.ts";
+import { pickingList } from "./records/inventory/picking-list.ts";
+import { storageUnit } from "./records/inventory/storage-unit.ts";
+import { warehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
+import { memo } from "./records/invoicing/memo.ts";
+import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
+import { itemPostingGroup } from "./records/items/item-posting-group.ts";
+import { part } from "./records/items/part.ts";
+import { service } from "./records/items/service.ts";
+import { bulkJobs, job } from "./records/production/job.ts";
+import { operationBatch } from "./records/production/operation-batch.ts";
+import { operation } from "./records/production/operation.ts";
+import { lease } from "./records/purchasing/lease.ts";
+import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
+import { supplierQuote } from "./records/purchasing/supplier-quote.ts";
+import { supplierType } from "./records/purchasing/supplier-type.ts";
+import { supplier } from "./records/purchasing/supplier.ts";
+import { inspectionPlan } from "./records/quality/inspection-plan.ts";
+import { location } from "./records/resources/location.ts";
+import { process } from "./records/resources/process.ts";
+import { workCenter } from "./records/resources/work-center.ts";
+import { contract } from "./records/sales/contract.ts";
+import { customerType } from "./records/sales/customer-type.ts";
+import { customer } from "./records/sales/customer.ts";
+import { quote } from "./records/sales/quote.ts";
+import { rentalAgreement } from "./records/sales/rental-agreement.ts";
+import { salesOrder } from "./records/sales/sales-order.ts";
+
+export { expect } from "@carbon/testing/helpers";
+
+/** Every record a test can start from: `carbon.part.create(…)`. One line each. */
+function bindRecords(context: Context) {
+  return {
+    bulkJobs: bindCreate(bulkJobs, context),
+    contract: bindCreate(contract, context),
+    customer: bindCreate(customer, context),
+    customerType: bindCreate(customerType, context),
+    depreciationRun: bindCreate(depreciationRun, context),
+    fixedAsset: bindCreate(fixedAsset, context),
+    inspectionPlan: bindCreate(inspectionPlan, context),
+    itemPostingGroup: bindCreate(itemPostingGroup, context),
+    job: bindCreate(job, context),
+    lease: bindCreate(lease, context),
+    location: bindCreate(location, context),
+    memo: bindCreate(memo, context),
+    operation: bindCreate(operation, context),
+    operationBatch: bindCreate(operationBatch, context),
+    part: bindCreate(part, context),
+    pickingList: bindCreate(pickingList, context),
+    process: bindCreate(process, context),
+    purchaseInvoice: bindCreate(purchaseInvoice, context),
+    purchaseOrder: bindCreate(purchaseOrder, context),
+    quote: bindCreate(quote, context),
+    rentalAgreement: bindCreate(rentalAgreement, context),
+    revenueRun: bindCreate(revenueRun, context),
+    salesOrder: bindCreate(salesOrder, context),
+    service: bindCreate(service, context),
+    storageUnit: bindCreate(storageUnit, context),
+    supplier: bindCreate(supplier, context),
+    supplierQuote: bindCreate(supplierQuote, context),
+    supplierType: bindCreate(supplierType, context),
+    warehouseTransfer: bindCreate(warehouseTransfer, context),
+    workCenter: bindCreate(workCenter, context)
+  };
+}
+
+/** A supplier as the pickers list it: what a record that buys from one takes. */
+type Supplier = { name: string; location: string; contact: string };
+
+/** What the tests of one worker share, each made by the first test that
+ *  needs it: the setup records and the approved supplier. */
+type Shared = {
+  [Name in keyof Setup]?: ReturnType<Setup[Name]>;
+} & { approvedSupplier?: Promise<Supplier> };
+
+export type Carbon = ReturnType<typeof bindRecords> & {
+  /** What a new company lacks, made once per worker: `carbon.setup.workCenter()`. */
+  setup: Setup;
+  /**
+   * A supplier asked for approval and approved, through its pages, once per
+   * worker: approving one takes a test 15 seconds, and only the supplier's own
+   * tests are about it.
+   */
+  approvedSupplier(): Promise<Supplier>;
+};
+
+/** `@carbon/testing`'s `test`, with the records as `carbon` in every test. */
+export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
+  shared: [
+    // oxlint-disable-next-line no-empty-pattern -- e2e reads what a fixture needs from this pattern
+    async ({}, use) => {
+      await use({});
+    },
+    { scope: "worker" }
+  ],
+  carbon: async ({ app, ui, shared, fakerSeed }, use) => {
+    /** Makes `name` once per worker; a failure lets the next test try again. */
+    async function once<Name extends keyof Shared>(
+      name: Name,
+      make: () => NonNullable<Shared[Name]>
+    ): Promise<Awaited<NonNullable<Shared[Name]>>> {
+      const made = shared[name] === undefined;
+      const pending = (shared[name] ??= make());
+      try {
+        return await pending;
+      } catch (error) {
+        shared[name] = undefined;
+        throw error;
+      } finally {
+        // What the test makes up next does not depend on whether it made the
+        // record or found it made.
+        if (made) faker.seed(fakerSeed);
+      }
+    }
+
+    const setup: Setup = {
+      customerType: () =>
+        once(
+          "customerType",
+          async () => (await records.customerType.create()).name
+        ),
+      supplierType: () =>
+        once(
+          "supplierType",
+          async () => (await records.supplierType.create()).name
+        ),
+      itemPostingGroup: () =>
+        once(
+          "itemPostingGroup",
+          async () => (await records.itemPostingGroup.create()).name
+        ),
+      process: () =>
+        once("process", async () => (await records.process.create()).name),
+      workCenter: () =>
+        once("workCenter", async () => {
+          const made = await records.workCenter.create({
+            process: await setup.process()
+          });
+          return { name: made.name, process: made.process };
+        }),
+      storageUnit: () =>
+        once(
+          "storageUnit",
+          async () => (await records.storageUnit.create()).name
+        )
+    };
+    const records = bindRecords({ app, ui, setup });
+
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- an e2e fixture hands its value to use(); it is not a React hook
+    await use({
+      ...records,
+      setup,
+      approvedSupplier: () =>
+        once("approvedSupplier", async () => {
+          const supplier = await records.supplier.create();
+          await supplier.requestApproval();
+          await supplier.approve();
+          const { name, location, contact } = supplier;
+          return { name, location, contact };
+        })
+    });
+  }
+});

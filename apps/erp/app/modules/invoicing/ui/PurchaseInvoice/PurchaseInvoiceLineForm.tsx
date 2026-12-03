@@ -41,6 +41,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { taxPairFromPercent } from "@carbon/utils/tax";
@@ -79,10 +80,10 @@ import {
   useIsReverseCharge,
   useTaxCodeRateOn
 } from "~/components/Form/RecoverableTax";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
@@ -442,15 +443,6 @@ const PurchaseInvoiceLineForm = ({
   // These badges render DOCUMENT-currency values, so both formatters take the
   // document's currency and decimals. Defaulting to base currency is what
   // printed a JPY shipping cost as "$20.00".
-  const currencyFormatter = useCurrencyFormatter({
-    currency: invoiceCurrency,
-    decimalPlaces: currencyDecimals
-  });
-  const priceFormatter = useCurrencyFormatter({
-    rate: true,
-    currency: invoiceCurrency,
-    decimalPlaces: currencyDecimals
-  });
   const percentFormatter = usePercentFormatter();
 
   const onTypeChange = (t: ItemType | "Item") => {
@@ -574,6 +566,7 @@ const PurchaseInvoiceLineForm = ({
         >
           <ModalCardContent size="xxlarge">
             <ValidatedForm
+              data-testid={getTestId("form", "purchaseInvoice.line")}
               defaultValues={initialValues}
               validator={purchaseInvoiceLineValidator}
               method="post"
@@ -625,11 +618,18 @@ const PurchaseInvoiceLineForm = ({
                             {initialValues?.quantity}
                           </Badge>
                           <Badge variant="green">
-                            {priceFormatter.format(
-                              (initialValues?.supplierUnitPrice ?? 0) +
-                                (initialValues?.supplierShippingCost ?? 0)
-                            )}{" "}
-                            {initialValues?.purchaseUnitOfMeasureCode}
+                            <span>
+                              <Money
+                                value={
+                                  (initialValues?.supplierUnitPrice ?? 0) +
+                                  (initialValues?.supplierShippingCost ?? 0)
+                                }
+                                currency={invoiceCurrency}
+                                rate
+                                decimalPlaces={currencyDecimals}
+                              />{" "}
+                              {initialValues?.purchaseUnitOfMeasureCode}
+                            </span>
                           </Badge>
                           {(initialValues?.taxPercent ?? 0) > 0 ? (
                             <Badge variant="red">
@@ -880,9 +880,11 @@ const PurchaseInvoiceLineForm = ({
                           )}
                           {itemData.supplierShippingCost > 0 && (
                             <Badge variant="secondary">
-                              {currencyFormatter.format(
-                                itemData.supplierShippingCost
-                              )}
+                              <Money
+                                value={itemData.supplierShippingCost}
+                                currency={invoiceCurrency}
+                                decimalPlaces={currencyDecimals}
+                              />
                             </Badge>
                           )}
                           <IconButton
@@ -1129,9 +1131,11 @@ const PurchaseInvoiceLineForm = ({
                             )}
                             {indirectData.supplierShippingCost > 0 && (
                               <Badge variant="secondary">
-                                {currencyFormatter.format(
-                                  indirectData.supplierShippingCost
-                                )}
+                                <Money
+                                  value={indirectData.supplierShippingCost}
+                                  currency={invoiceCurrency}
+                                  decimalPlaces={currencyDecimals}
+                                />
                               </Badge>
                             )}
                             <IconButton

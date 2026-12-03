@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+//
+// Demo data applied over a company wipes its business data first. A row a
+// trigger keeps from being deleted must stop it before it writes anything.
+
+import type { KyselyDatabase } from "@carbon/database/client";
+import {
+  applyDatasetTiers,
+  DATASETS,
+  resolveCompanyTimeZone
+} from "@carbon/database/datasets";
+import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
+import { expect, test as base } from "@tests/helpers/test";
+import { type Kysely, sql } from "kysely";
+import type { PoolClient } from "pg";
+
+const USER = "system";
+const DATE = "2026-09-11";
+
+type Db = Kysely<KyselyDatabase>;
+type Company = Awaited<ReturnType<typeof seedCompanyReferenceData>>;
+
+/** A company with its reference data and no business data, and its wipe. */
+const test = base.extend("demo", async ({ transaction: { db, client } }) => {
+  const pg = client as unknown as PoolClient;
+  await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(db);
+  const seedCompany = (companyName: string) =>
+    seedCompanyReferenceData(pg, { userId: USER, companyName });
+  const company = await seedCompany("Wipe Test");
+  const other = await seedCompany("Wipe Test Other");
+  const run = async (wipeFirst: boolean, tiers: number[] | null) =>
+    applyDatasetTiers(pg, {
+      companyId: company.companyId,
+      userId: USER,
+      dataset: DATASETS.satellite,
+      timeZone: await resolveCompanyTimeZone(pg, company.companyId),
+      wipeFirst,
+      tiers
+    });
+  return {
+    db,
+    company,
+    other,
+    wipe: () => run(true, []),
+    apply: () => run(false, null)
+  };
+});
+
+async function employee(db: Db, companyId: string) {
+  const { id } = await db
+    .selectFrom("employeeType")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("systemType", "=", "Admin")
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto("employee")
+    .values({ id: USER, companyId, employeeTypeId: id, active: true })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+}
+
+type Status = "Draft" | "Posted" | "Voided";
+
+/** Posts, and then voids, the company's Draft document as its triggers allow:
+ *  a document is created Draft and only a Posted one is voided. */
+async function advance(
+  db: Db,
+  table: "reimbursement" | "charge",
+  companyId: string,
+  status: Status
+) {
+  if (status === "Draft") return;
+  await sql`UPDATE ${sql.table(table)}
+    SET "status" = 'Posted', "postingDate" = ${DATE}, "postedAt" = ${DATE},
+      "postedBy" = ${USER}
+    WHERE "companyId" = ${companyId}`.execute(db);
+  if (status === "Posted") return;
+  await sql`UPDATE ${sql.table(table)}
+    SET "status" = 'Voided', "voidedAt" = ${DATE}, "voidedBy" = ${USER}
+    WHERE "companyId" = ${companyId}`.execute(db);
+}
+
+async function insertReimbursement(db: Db, companyId: string, status: Status) {
+  await employee(db, companyId);
+  await db
+    .insertInto("reimbursement")
+    .values({
+      reimbursementId: "REIMB-1",
+      employeeId: USER,
+      reimbursementDate: DATE,
+      currencyCode: "USD",
+      amount: 10,
+      companyId,
+      createdBy: USER
+    })
+    .execute();
+  await advance(db, "reimbursement", companyId, status);
+}
+
+async function insertCharge(db: Db, company: Company, status: Status) {
+  const account = await db
+    .selectFrom("account")
+    .select("id")
+    .where("companyGroupId", "=", company.companyGroupId)
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto("charge")
+    .values({
+      chargeId: "CHG-1",
+      cardAccountId: account.id,
+      transactionDate: DATE,
+      currencyCode: "USD",
+      amount: 10,
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+  await advance(db, "charge", company.companyId, status);
+}
+
+const insertCustomer = (
+  db: Db,
+  companyId: string,
+  intercompanyCompanyId: string | null
+) =>
+  db
+    .insertInto("customer")
+    .values({ name: "Partner", companyId, intercompanyCompanyId })
+    .execute();
+
+const insertSupplier = (
+  db: Db,
+  companyId: string,
+  intercompanyCompanyId: string | null
+) =>
+  db
+    .insertInto("supplier")
+    .values({ name: "Partner", companyId, intercompanyCompanyId })
+    .execute();
+
+const count = async (
+  db: Db,
+  table:
+    | "reimbursement"
+    | "charge"
+    | "customer"
+    | "supplier"
+    | "taxLedger"
+    | "paymentRequest"
+    | "purchaseInvoice"
+    | "payment",
+  companyId: string
+) => {
+  const row = await db
+    .selectFrom(table)
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  return Number(row.count);
+};
+
+for (const status of ["Posted", "Voided"] as const) {
+  test(`refuses a company with a ${status} reimbursement`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    await insertReimbursement(db, company.companyId, status);
+    await insertCustomer(db, company.companyId, null);
+    await expect(wipe()).rejects.toThrow("posted or voided reimbursement");
+    expect(await count(db, "customer", company.companyId)).toBe(1);
+  });
+
+  test(`refuses a company with a ${status} charge`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    await insertCharge(db, company, status);
+    await expect(wipe()).rejects.toThrow("posted or voided charge");
+  });
+}
+
+for (const [name, insert] of [
+  ["customer", insertCustomer],
+  ["supplier", insertSupplier]
+] as const) {
+  test(`refuses a company with an intercompany ${name}`, async ({
+    demo: { db, company, other, wipe }
+  }) => {
+    await insert(db, company.companyId, other.companyId);
+    await expect(wipe()).rejects.toThrow("intercompany partners");
+    expect(await count(db, name, company.companyId)).toBe(1);
+  });
+}
+
+test("wipes Draft documents and partners of its own, and nothing of another company", async ({
+  demo: { db, company, other, wipe }
+}) => {
+  for (const c of [company, other]) {
+    await insertReimbursement(db, c.companyId, "Draft");
+    await insertCharge(db, c, "Draft");
+    await insertCustomer(db, c.companyId, null);
+  }
+  // what a wipe refuses for, in the other company only
+  await advance(db, "reimbursement", other.companyId, "Posted");
+  await advance(db, "charge", other.companyId, "Posted");
+  await insertSupplier(db, other.companyId, company.companyId);
+
+  await wipe();
+
+  const left = async (companyId: string) => ({
+    reimbursements: await count(db, "reimbursement", companyId),
+    charges: await count(db, "charge", companyId),
+    customers: await count(db, "customer", companyId),
+    suppliers: await count(db, "supplier", companyId)
+  });
+  expect(await left(company.companyId)).toEqual({
+    reimbursements: 0,
+    charges: 0,
+    customers: 0,
+    suppliers: 0
+  });
+  expect(await left(other.companyId)).toEqual({
+    reimbursements: 1,
+    charges: 1,
+    customers: 1,
+    suppliers: 1
+  });
+});
+
+// A Paid request's CHECK keeps its paymentId and its FK keeps the payment, so
+// the wipe deletes requests before payments.
+for (const status of ["Planned", "Paid"] as const) {
+  test(`wipes ${status} payment requests with their invoices and payments`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    const { companyId } = company;
+    const supplier = await db
+      .insertInto("supplier")
+      .values({ name: "Wipe supplier", currencyCode: "USD", companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const interaction = await db
+      .insertInto("supplierInteraction")
+      .values({ supplierId: supplier.id, companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const invoice = await db
+      .insertInto("purchaseInvoice")
+      .values({
+        invoiceId: "AP-WIPE",
+        supplierId: supplier.id,
+        supplierInteractionId: interaction.id,
+        currencyCode: "USD",
+        companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    let paymentId: string | null = null;
+    if (status === "Paid") {
+      const bank = await db
+        .selectFrom("account")
+        .select("id")
+        .where("companyGroupId", "=", company.companyGroupId)
+        .where("number", "=", "1010")
+        .executeTakeFirstOrThrow();
+      const payment = await db
+        .insertInto("payment")
+        .values({
+          paymentId: "PAY-WIPE",
+          paymentType: "Disbursement",
+          status: "Posted",
+          supplierId: supplier.id,
+          paymentDate: DATE,
+          currencyCode: "USD",
+          totalAmount: 100,
+          bankAccount: bank.id,
+          companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      paymentId = payment.id;
+    }
+    await db
+      .insertInto("paymentRequest")
+      .values({
+        purchaseInvoiceId: invoice.id,
+        requestNumber: 1,
+        status,
+        amount: status === "Paid" ? 100 : null,
+        dueDate: status === "Paid" ? DATE : null,
+        currencyCode: "USD",
+        paymentId,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+
+    await wipe();
+
+    expect({
+      requests: await count(db, "paymentRequest", companyId),
+      invoices: await count(db, "purchaseInvoice", companyId),
+      payments: await count(db, "payment", companyId)
+    }).toEqual({ requests: 0, invoices: 0, payments: 0 });
+  });
+}
+
+test("reverses the documents' posted journals and deletes their tax ledger rows", async ({
+  demo: { db, company, other, wipe, apply }
+}) => {
+  await apply();
+  const taxRow = async (companyId: string, journalId: string) =>
+    db
+      .insertInto("taxLedger")
+      .values({
+        source: "Sales",
+        documentType: "Sales Invoice",
+        documentId: "document",
+        journalId,
+        postingDate: DATE,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+  const journal = await db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceType", "=", "Sales Invoice")
+    .executeTakeFirstOrThrow();
+  await taxRow(company.companyId, journal.id);
+  await taxRow(other.companyId, journal.id);
+
+  // the GL by account, of the journals of documents
+  const balances = async () => {
+    const { rows } = await sql<{ amount: number }>`
+          SELECT l."accountId", SUM(l."amount") AS "amount"
+          FROM "journalLine" l
+          JOIN "journal" j ON j."id" = l."journalId"
+          WHERE j."companyId" = ${company.companyId}
+            AND j."sourceType" IN ('Sales Invoice', 'Purchase Invoice',
+              'Payment', 'Purchase Receipt', 'Sales Shipment')
+          GROUP BY l."accountId"`.execute(db);
+    return rows.map((row) => Number(row.amount)).filter((n) => n !== 0);
+  };
+  expect(await balances()).not.toEqual([]);
+
+  await wipe();
+
+  expect(await balances()).toEqual([]);
+  expect(await count(db, "taxLedger", company.companyId)).toBe(0);
+  expect(await count(db, "taxLedger", other.companyId)).toBe(1);
+});

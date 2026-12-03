@@ -34,13 +34,14 @@ import { CustomerAvatar, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { useCustomerTypes } from "~/components/Form/CustomerType";
 import { useItemPostingGroups } from "~/components/Form/ItemPostingGroup";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
   usePercentFormatter,
   usePermissions,
-  useUrlParams
+  useUrlParams,
+  useBaseCurrency
 } from "~/hooks";
 import { useCustomers } from "~/stores/customers";
 import { useItems } from "~/stores/items";
@@ -71,7 +72,7 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
   const canCreate = permissions.has({ "sales.pricingRules": "Create" });
   const canUpdate = permissions.has({ "sales.pricingRules": "Edit" });
   const canDelete = permissions.has({ "sales.pricingRules": "Full" });
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter();
   const fetcher = useFetcher();
   const [customers] = useCustomers();
@@ -123,7 +124,9 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
               {amountType === "Percentage" ? (
                 <span>{percentFormatter.format(amount)}</span>
               ) : (
-                <span>{currencyFormatter.format(amount)}</span>
+                <span>
+                  <Money value={amount} currency={baseCurrency} />
+                </span>
               )}
               {ruleType === "Discount" ? <LuArrowDown /> : <LuArrowUp />}
             </Badge>
@@ -419,7 +422,6 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
     ];
     return defaultColumns;
   }, [
-    currencyFormatter,
     customers,
     customerTypes,
     itemPostingGroups,
@@ -427,7 +429,8 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
     params,
     percentFormatter,
     t,
-    formatDate
+    formatDate,
+    baseCurrency
   ]);
 
   const renderContextMenu = useCallback(

@@ -26,9 +26,15 @@ export function userActor(claims: {
 
 /**
  * A gate, or `"employee"` (the same as `{}`: a member of the company), or
- * `"system"` (the system actor only).
+ * `"system"` (the system actor only), or `"authenticated"` (any caller who is
+ * signed in, with a company or not: for reference lists that are the same
+ * for everyone, such as countries, which a user being onboarded reads).
  */
-export type AccessRequirement = AnyGate | "employee" | "system";
+export type AccessRequirement =
+  | AnyGate
+  | "employee"
+  | "system"
+  | "authenticated";
 
 export type AdmitOptions = {
   /**
@@ -55,6 +61,7 @@ function holdsAnything(
  * `"system"`. Anyone else must first belong to the company: a user by the
  * employee role, an API key by holding some grant there. Then the gate must
  * hold (`holdsGate`); `{}` and `"employee"` ask for nothing more.
+ * `"authenticated"` asks for nothing at all: the caller is signed in.
  */
 export function admits(
   actor: AccessActor,
@@ -64,6 +71,7 @@ export function admits(
 ): boolean {
   if (actor.type === "system") return true;
   if (requirement === "system") return false;
+  if (requirement === "authenticated") return true;
   const member =
     actor.type === "apiKey"
       ? holdsAnything(actor.permissions, companyId)

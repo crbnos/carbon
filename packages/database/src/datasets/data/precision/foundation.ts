@@ -743,7 +743,13 @@ export const PROCEDURES: ProcedureSpec[] = [
             type: "Inspection",
             instruction:
               "Inspect deburred edges, anodize coverage and thread condition under magnification. Photograph any finding before release to shipping.",
-            required: false
+            required: false,
+            // Optional: the seeded records of finished jobs carry no photos.
+            photoCaptures: [
+              { label: "Deburred edges", required: false },
+              { label: "Anodize coverage", required: false },
+              { label: "Thread condition", required: false }
+            ]
           }
         ]
       }

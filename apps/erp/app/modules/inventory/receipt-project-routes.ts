@@ -169,7 +169,7 @@ export async function loadReceiptProjectRoutes(
       // A consume-to-project job cannot charge a Statistical project.
       if (charge.jobId) {
         throw new ProjectChargeError(
-          "A job cannot consume to a Statistical project"
+          "A job cannot consume to a project with no project accounting"
         );
       }
       continue;

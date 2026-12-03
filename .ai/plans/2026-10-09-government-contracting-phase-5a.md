@@ -49,7 +49,7 @@ The spec leaves these points open. The plan decides them, and Task 34 records th
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/event-system.md`, `.claude/rules/csv-import-system.md` and `.claude/rules/projects-system.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/event-system.md`, `.claude/rules/csv-import-system.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files.
 - Never use JavaScript `Date`. Use `@internationalized/date` and the `datetime` helpers in `@carbon/utils`.
@@ -1407,10 +1407,10 @@ pnpm db:check:datasets
 
 **Depends on:** 1–33
 **Files:**
-- Create: `.claude/rules/government-contracting.md` (with `paths:` for `packages/utils/src/timekeeping.ts`, `packages/utils/src/contract-funding.ts`, `packages/server-functions/src/save-timesheet-entry/**`, `packages/server-functions/src/submit-timesheet-week/**` and `apps/erp/app/modules/projects/ui/Timesheet/**`)
-- Modify: `.claude/rules/projects-system.md`, `.claude/rules/event-system.md` (the new sweep), `.claude/rules/csv-import-system.md` (the new table)
+- Create: `apps/erp/app/modules/projects/docs/government-contracting.md` (with `paths:` for `packages/utils/src/timekeeping.ts`, `packages/utils/src/contract-funding.ts`, `packages/server-functions/src/save-timesheet-entry/**`, `packages/server-functions/src/submit-timesheet-week/**` and `apps/erp/app/modules/projects/ui/Timesheet/**`)
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`, `.claude/rules/event-system.md` (the new sweep), `.claude/rules/csv-import-system.md` (the new table)
 - Modify: `packages/jobs/AGENTS.md`, `packages/server-functions/AGENTS.md`, `apps/erp/app/modules/projects/AGENTS.md`
-- Modify: `AGENTS.md` — a Task Router row: Government contracting (DCAA timekeeping, CLIN funding) → `.claude/rules/government-contracting.md`
+- Modify: `AGENTS.md` — a Task Router row: Government contracting (DCAA timekeeping, CLIN funding) → `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Create: `docs/content/docs/reference/government-contracting.mdx`
 - Modify: `.ai/specs/implemented/2026-10-09-government-contracting.md`
 
@@ -1693,7 +1693,7 @@ ls .ai/playbooks/government-contracting-phase-5a.md
   7. Browser verification deferred.
 - Task 33: `pnpm db:check:datasets` passes for all four datasets (satellite, robotics, precision, motor) with no change. No `COVERAGE` set in `validate.ts` is built from `timesheetEntryStatus`, so `Pending Employee Review` needs no `except` entry (step 2 does not apply). `pnpm db:check:backups` reports `packages/jobs/manifests/schema.json: restorable`. The task changes no code; this commit holds only the plan.
 - Task 34:
-  1. New rule `.claude/rules/government-contracting.md` (the `paths:` of the plan). `projects-system.md` points to it, notes the `unallowable` stamp and the charge restriction, and no longer names `submitTimesheetEntries`, which Task 16 removed. `event-system.md` names the new sweep; `csv-import-system.md` lists `payrollPeriodTotal` and describes its importer.
+  1. New rule `apps/erp/app/modules/projects/docs/government-contracting.md` (the `paths:` of the plan). `projects-system.md` points to it, notes the `unallowable` stamp and the charge restriction, and no longer names `submitTimesheetEntries`, which Task 16 removed. `event-system.md` names the new sweep; `csv-import-system.md` lists `payrollPeriodTotal` and describes its importer.
   2. `packages/jobs/AGENTS.md` (the `timesheet-missing-time` entry point), `packages/server-functions/AGENTS.md` (a 5a paragraph), `apps/erp/app/modules/projects/AGENTS.md` (the 5a tables, service functions and reports; the MES line now says the MES calls the 2 server functions), and the root Task Router row.
   3. `packages/database/AGENTS.md` gained the `./timesheet-readiness` row in the fix commit after Task 30.
   4. Docs: `docs/content/docs/reference/government-contracting.mdx`, in `reference/meta.json` and in the Projects group of `REFERENCE_GROUPS` (`docs/app/docs/layout.tsx`). `project-billing` was missing from every group, so it rendered ungrouped at the end of the sidebar; it now sits in the Projects group too. The page has one `<Screenshot>` slot (Settings → Timekeeping) and an `<AgentContext>` with the exact refusal texts.

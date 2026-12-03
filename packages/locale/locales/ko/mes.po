@@ -48,8 +48,8 @@ msgstr "(비활성)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - {1} 설정"
+msgid "{0} · Set {1}"
+msgstr "{0} · 세트 {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -182,8 +182,14 @@ msgstr "{completed} / {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions}개의 통과 단위가 완료 처리될 예정입니다."
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr "{count, plural, one {사진 #장} other {사진 #장}}"
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {목표에서 #일 뒤짐}}"
+
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings}개 불합격"
@@ -722,8 +728,14 @@ msgstr "옵션을 선택하세요"
 msgid "Choose avatar"
 msgstr "아바타 선택"
 
+msgid "Choose file"
+msgstr "파일 선택"
+
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon과의 소통 방식을 선택하세요."
+
+msgid "Choose Pass or Fail"
+msgstr "합격 또는 불합격 선택"
 
 msgid "Choose the operation to open for this unit"
 msgstr "이 유닛에 대해 열 공정을 선택하세요"
@@ -1039,6 +1051,7 @@ msgstr "가동중단"
 msgid "Down for maintenance"
 msgstr "유지보수 중단됨"
 
+#. placeholder {0}: block.dispatchReadableId
 #. placeholder {0}: workCenter.blockingDispatchReadableId
 msgid "Down for maintenance · {0}"
 msgstr "유지보수 중단됨 · {0}"
@@ -1077,6 +1090,9 @@ msgstr "그리거나 이미지를 업로드하세요."
 msgid "Drop an image of your signature"
 msgstr "서명 이미지를 드롭하세요"
 
+msgid "Drop one image file"
+msgstr "이미지 파일 하나를 끌어다 놓으세요"
+
 msgid "Due"
 msgstr "기한"
 
@@ -1110,6 +1126,9 @@ msgstr "기간"
 
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "각 작업 지시의 산출물은 각자의 로트입니다 — 각 작업 지시의 부품을 분리하여 보관하세요."
+
+msgid "Earlier photos"
+msgstr "이전 사진"
 
 msgid "Edit"
 msgstr "편집"
@@ -1261,6 +1280,7 @@ msgstr "{0} 업로드 실패"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "파일을 업로드하지 못했습니다: {0}"
 
@@ -2306,6 +2326,13 @@ msgstr "품목 이미지 열기"
 msgid "Open Jobs"
 msgstr "미결 작업 지시"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "사진 열기: {0}"
+
+msgid "Open photo: {label}"
+msgstr "사진 열기: {label}"
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2343,11 +2370,17 @@ msgstr "작업자 수행"
 msgid "Optional"
 msgstr "선택 사항"
 
+msgid "optional, not taken"
+msgstr "선택, 미촬영"
+
 msgid "Options"
 msgstr "옵션"
 
 msgid "or"
 msgstr "또는"
+
+msgid "or drop a photo here"
+msgstr "또는 여기에 사진을 끌어다 놓으세요"
 
 msgid "Or enter this secret manually:"
 msgstr "또는 이 비밀을 수동으로 입력하세요:"
@@ -2409,9 +2442,6 @@ msgstr "통과"
 msgid "Passed inspection"
 msgstr "검사 통과"
 
-msgid "Passed Inspection"
-msgstr "검사 통과"
-
 msgid "Passkey name"
 msgstr "패스키 이름"
 
@@ -2448,6 +2478,15 @@ msgstr "백분율"
 
 msgid "Phone"
 msgstr "전화"
+
+msgid "Photo"
+msgstr "사진"
+
+msgid "Photo (optional)"
+msgstr "사진 (선택)"
+
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr "사진 {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "사진이 성공적으로 업로드됨"
@@ -2736,14 +2775,26 @@ msgstr "부분 기록"
 msgid "Record sections"
 msgstr "레코드 구간"
 
+msgid "Record this step from each job"
+msgstr "각 작업 지시에서 이 단계를 기록"
+
 msgid "Recorded"
 msgstr "기록됨"
 
 msgid "Reduced"
 msgstr "수월한 검사"
 
+msgid "Reference"
+msgstr "참조"
+
 msgid "Reference image"
 msgstr "참조 이미지"
+
+msgid "Reference image: {label}"
+msgstr "참조 이미지: {label}"
+
+msgid "Reference: {label}"
+msgstr "참조: {label}"
 
 msgid "Registration failed"
 msgstr "등록 실패"
@@ -2813,6 +2864,9 @@ msgstr "로그인할 때 인증 앱에서 6자리 코드를 요구합니다."
 msgid "Required"
 msgstr "필수"
 
+msgid "required, not taken"
+msgstr "필수, 미촬영"
+
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "필요: {quantityToPick}{unitSuffix}"
 
@@ -2833,6 +2887,9 @@ msgstr "기록된 결과: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "기록된 결과: {done}. 건너뛴 값: {skipped}."
+
+msgid "Retake"
+msgstr "다시 촬영"
 
 msgid "Retry Completion"
 msgstr "완료 다시 시도"
@@ -3430,6 +3487,18 @@ msgstr "시스템"
 msgid "Tag"
 msgstr "태그"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr "다음 사진을 촬영하세요: {missingPhotoLabels}"
+
+msgid "Take photo"
+msgstr "사진 촬영"
+
+msgid "taken"
+msgstr "촬영됨"
+
+msgid "Taken"
+msgstr "촬영됨"
+
 msgid "Takes the work center offline"
 msgstr "작업장을 오프라인 상태로 변경"
 
@@ -3501,6 +3570,9 @@ msgstr "값이 이 기록의 규칙을 위반합니다."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "값이 규칙 «{constraint}»을(를) 위반합니다."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr "해당 뷰가 이 단계에서 제거되었습니다. 사진은 레코드에 그대로 남습니다."
 
 msgid "Theme"
 msgstr "테마"
@@ -3835,6 +3907,9 @@ msgstr "업로드됨: {0}"
 msgid "Uploading {0}"
 msgstr "{0} 업로드 중"
 
+msgid "Uploading photo"
+msgstr "사진 업로드 중"
+
 msgid "Use a different account"
 msgstr "다른 계정 사용"
 
@@ -3871,6 +3946,9 @@ msgstr "보기 또는 열기"
 
 msgid "View Traceability"
 msgstr "추적성 보기"
+
+msgid "Wait for the photo to upload"
+msgstr "사진 업로드가 끝날 때까지 기다리세요"
 
 msgid "Waiting"
 msgstr "대기 중"
@@ -3952,6 +4030,9 @@ msgstr "아직 회사에 속하지 않은 계정입니다. Carbon ERP에서 온�
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "조직에서 인증 앱을 요구하고 있습니다. Carbon에서 설정한 후 여기로 돌아오세요."
+
+msgid "Your photo"
+msgstr "내 사진"
 
 msgid "Your profile could not be loaded."
 msgstr "프로필을 로드할 수 없었습니다."

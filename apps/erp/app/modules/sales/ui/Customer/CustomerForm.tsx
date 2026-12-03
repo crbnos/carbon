@@ -16,6 +16,7 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
@@ -124,6 +125,7 @@ const CustomerForm = ({
         <ModalCard open={open} onClose={onClose}>
           <ModalCardContent size="medium">
             <ValidatedForm
+              data-testid={getTestId("form", "customer")}
               method="post"
               action={isEditing ? undefined : path.to.newCustomer}
               validator={customerValidator}

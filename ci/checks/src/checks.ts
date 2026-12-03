@@ -31,6 +31,16 @@ import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
 import { offlinePageCacheBumped } from "./conformance/drift/offline-page-cache-bumped";
 import { providerRoleBackfilled } from "./conformance/drift/provider-role-backfilled";
 import { scheduledSqlConstants } from "./conformance/drift/scheduled-sql-constants";
+import { featureDocLinked } from "./conformance/guides/feature-doc-linked";
+import { fileLoadBudget } from "./conformance/guides/file-load-budget";
+import { guidePathExists } from "./conformance/guides/guide-path-exists";
+import { guideSizeBudget } from "./conformance/guides/guide-size-budget";
+import { guideSymbolExists } from "./conformance/guides/guide-symbol-exists";
+import { noClaudeMd } from "./conformance/guides/no-claude-md";
+import { ruleCoversOneFeature } from "./conformance/guides/rule-covers-one-feature";
+import { ruleGlobMatches } from "./conformance/guides/rule-glob-matches";
+import { ruleInTaskRouter } from "./conformance/guides/rule-in-task-router";
+import { skillFrontmatter } from "./conformance/guides/skill-frontmatter";
 import { spdxLicenseHeader } from "./conformance/licensing/spdx-license-header";
 import { functionRedefinitionKeepsChanges } from "./conformance/migrations/function-redefinition-keeps-changes";
 import { migrationReplaySafe } from "./conformance/migrations/migration-replay-safe";
@@ -44,6 +54,7 @@ import { noDuplicatedAppFile } from "./conformance/modules/no-duplicated-app-fil
 import { noServerCodeInClient } from "./conformance/modules/no-server-code-in-client";
 import { serviceFnFile } from "./conformance/modules/service-fn-file";
 import { sideEffectImportDeclared } from "./conformance/modules/side-effect-import-declared";
+import { noCurrencyStringInJsx } from "./conformance/numbers/no-currency-string-in-jsx";
 import { noInlineFractionDigits } from "./conformance/numbers/no-inline-fraction-digits";
 import { noRawRounding } from "./conformance/numbers/no-raw-rounding";
 import { noUnroundedTrackedQuantity } from "./conformance/numbers/no-unrounded-tracked-quantity";
@@ -59,6 +70,7 @@ import { noRawForwardedHeaders } from "./conformance/server/no-raw-forwarded-hea
 import { noRawRedirect } from "./conformance/server/no-raw-redirect";
 import { noZeroConcurrency } from "./conformance/server/no-zero-concurrency";
 import { databaseTestsHome } from "./conformance/tests/database-tests-home";
+import { e2eImportListed } from "./conformance/tests/e2e-import-listed";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
 import { testMocksOwnModule } from "./conformance/tests/test-mocks-own-module";
 import { testReadsSource } from "./conformance/tests/test-reads-source";
@@ -104,6 +116,16 @@ export const CHECKS: Check[] = [
   documentSequenceSynced,
   deploymentsSetRequiredEnv,
   offlinePageCacheBumped,
+  guidePathExists,
+  ruleGlobMatches,
+  noClaudeMd,
+  guideSizeBudget,
+  guideSymbolExists,
+  fileLoadBudget,
+  featureDocLinked,
+  ruleInTaskRouter,
+  skillFrontmatter,
+  ruleCoversOneFeature,
   spdxLicenseHeader,
   noNumericPrecision,
   noDerivedPercentColumn,
@@ -119,6 +141,7 @@ export const CHECKS: Check[] = [
   sideEffectImportDeclared,
   noRawRounding,
   noInlineFractionDigits,
+  noCurrencyStringInJsx,
   noUnroundedTrackedQuantity,
   routeActionShape,
   indexRedirectBeforeLoaders,
@@ -145,5 +168,6 @@ export const CHECKS: Check[] = [
   noInlineSensorOptions,
   listSelectCoversColumns,
   noLiteralTestId,
-  unusedTestId
+  unusedTestId,
+  e2eImportListed
 ];

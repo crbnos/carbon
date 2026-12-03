@@ -5,7 +5,6 @@
 import { defineCommand, runMain } from "citty";
 import { copy, envSync } from "./commands/copy.js";
 import { down } from "./commands/down.js";
-import { e2e } from "./commands/e2e.js";
 import { initWorktree } from "./commands/init.js";
 import { listWorktrees } from "./commands/list.js";
 import { migrate } from "./commands/migrate.js";
@@ -16,10 +15,15 @@ import { removeWorktreeCmd } from "./commands/remove.js";
 import { reset } from "./commands/reset.js";
 import { type RestoreMode, restore } from "./commands/restore.js";
 import { status } from "./commands/status.js";
+import { test } from "./commands/test.js";
 import { up } from "./commands/up.js";
 import { mainCheckoutRoot } from "./git.js";
 import { APPS_IDLE_MINUTES, IDLE_MINUTES } from "./services/hibernate.js";
 import { worktreePath } from "./worktree.js";
+
+/** A string flag's value, or undefined when it was not given. */
+const stringArg = (value: unknown) =>
+  typeof value === "string" && value !== "" ? value : undefined;
 
 // Read once, before any command runs: ui.ts sets CI=true for an instant to
 // calm clack's spinner, which a later read would take for a CI runner.
@@ -209,20 +213,74 @@ const main = defineCommand({
               dumpSchemas: args["dump-service-schemas"] === true
             })
     }),
-    e2e: defineCommand({
+    test: defineCommand({
       meta: {
         description:
-          "Build the empty database the e2e database tests run on, and leave it and its API running (Vitest runs the tests)"
+          "Run the unit, integration and e2e tests, each suite on a test stack of its own (no flag runs all three; arguments after -- go to the suite's runner)"
       },
       args: {
+        unit: {
+          type: "boolean",
+          default: false,
+          description: "The unit tests"
+        },
+        integration: {
+          type: "boolean",
+          default: false,
+          description: "The integration tests (tests/integration)"
+        },
+        e2e: {
+          type: "boolean",
+          default: false,
+          description: "The end-to-end browser tests (tests/e2e)"
+        },
+        snapshot: {
+          type: "boolean",
+          default: false,
+          description:
+            "No tests: build the database snapshot image if this checkout has none, and start a stack from it"
+        },
         "all-triggers": {
           type: "boolean",
           default: false,
           description:
-            "Keep the triggers no test reads: live updates and the search index"
+            "Integration tests: keep the live-update and search-index triggers on"
+        },
+        generate: {
+          type: "boolean",
+          default: false,
+          description:
+            "Integration tests: first write the database types and swagger from the test stack"
+        },
+        headed: {
+          type: "boolean",
+          default: false,
+          description: "E2E tests: run the browser on this machine, to watch it"
+        },
+        "erp-image": {
+          type: "string",
+          description: "E2E tests: the ERP image to test"
+        },
+        "mes-image": {
+          type: "string",
+          description: "E2E tests: the MES image to test"
         }
       },
-      run: ({ args }) => e2e({ allTriggers: args["all-triggers"] === true })
+      run: ({ args, rawArgs }) => {
+        const dashes = rawArgs.indexOf("--");
+        return test({
+          unit: args.unit === true,
+          integration: args.integration === true,
+          e2e: args.e2e === true,
+          snapshot: args.snapshot === true,
+          allTriggers: args["all-triggers"] === true,
+          generate: args.generate === true,
+          headed: args.headed === true,
+          erpImage: stringArg(args["erp-image"]),
+          mesImage: stringArg(args["mes-image"]),
+          args: dashes === -1 ? [] : rawArgs.slice(dashes + 1)
+        });
+      }
     }),
     restore: defineCommand({
       meta: {

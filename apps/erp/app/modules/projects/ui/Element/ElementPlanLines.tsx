@@ -28,7 +28,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -567,9 +568,11 @@ export function ElementPlanLines({
     if (card.plannedAmount !== null || card.actualAmount !== 0) {
       parts.push(
         <span key="amount">
-          {card.plannedAmount === null
-            ? money(card.actualAmount)
-            : t`${money(card.actualAmount)} of ${money(card.plannedAmount)}`}
+          {card.plannedAmount === null ? (
+            <MoneyText value={card.actualAmount} formatter={formatMoney} />
+          ) : (
+            t`${money(card.actualAmount)} of ${money(card.plannedAmount)}`
+          )}
         </span>
       );
     }

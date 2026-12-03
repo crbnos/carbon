@@ -46,7 +46,7 @@ import { usePermissions, useUser } from "~/hooks";
 import { path } from "~/utils/path";
 import {
   costObjectivesForTreatment,
-  projectCostTreatments,
+  type ProjectCostTreatment,
   projectElementPriorities,
   projectValidator,
   suggestProjectIdentifier
@@ -55,6 +55,7 @@ import {
   getCipFixedAssetClasses,
   getPlanningGroupsList
 } from "../../projects.utils";
+import { useCostTreatments } from "../useCostTreatments";
 import { useGovernmentContracting } from "../useGovernmentContracting";
 
 type ProjectFormValues = z.infer<typeof projectValidator>;
@@ -121,7 +122,8 @@ const ProjectForm = ({
       ? suggestProjectIdentifier(name)
       : "";
 
-  const [costTreatment, setCostTreatment] = useState<string>(
+  const costTreatments = useCostTreatments();
+  const [costTreatment, setCostTreatment] = useState<ProjectCostTreatment>(
     initialValues.costTreatment
   );
   // Only the user's pick is state. Until they pick, the saved objective shows,
@@ -151,10 +153,6 @@ const ProjectForm = ({
     isEditing && hasPlanningGroups && projectStock
   );
 
-  const treatmentOptions = projectCostTreatments.map((treatment) => ({
-    label: treatment,
-    value: treatment
-  }));
   const priorityOptions = projectElementPriorities.map((priority) => ({
     label: priority,
     value: priority
@@ -189,9 +187,12 @@ const ProjectForm = ({
       name="costTreatment"
       label={t`Cost Treatment`}
       termId="cost-treatment"
-      options={treatmentOptions}
+      options={costTreatments.options}
       value={costTreatment}
-      onChange={(option) => setCostTreatment(option?.value ?? "")}
+      helperText={costTreatments.description(costTreatment)}
+      onChange={(option) => {
+        if (option) setCostTreatment(option.value as ProjectCostTreatment);
+      }}
     />
   );
   const cipClassField = (

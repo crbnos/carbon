@@ -4,7 +4,13 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 import { cn } from "./utils/cn";
 
 const BAR_WIDTH = 2;
@@ -23,8 +29,10 @@ interface BarProgressProps {
   max?: number;
   /** Label displayed above-left of the bar */
   label?: string;
-  /** Value string displayed above-right of the bar */
-  value?: string;
+  /** Value displayed above-right of the bar */
+  value?: ReactNode;
+  /** The value as text, for a `value` that is not a string */
+  valueText?: string;
   /** Multi-segment progress (renders segments in order, ignores progress/activeClassName) */
   segments?: Segment[];
   /** Additional class names for the outer wrapper */
@@ -42,6 +50,7 @@ export function BarProgress({
   max = 100,
   label,
   value,
+  valueText = typeof value === "string" ? value : undefined,
   segments,
   className,
   activeClassName = "bg-emerald-500",
@@ -107,7 +116,7 @@ export function BarProgress({
           )}
           {value && (
             <span
-              title={value}
+              title={valueText}
               className={cn(
                 "min-w-0 truncate text-xs font-mono tabular-nums text-muted-foreground",
                 stackOnPhone && "max-md:hidden"
@@ -126,8 +135,10 @@ export function BarProgress({
         aria-valuemax={max}
         aria-label={label ?? "Progress"}
         // The shown text ("2h / 8h", "3 / 4"), not a bare percentage.
-        aria-valuetext={value || undefined}
-        className="flex w-full items-center gap-[3px]"
+        aria-valuetext={valueText || undefined}
+        // `relative` anchors the absolute sr-only label below. Without it the
+        // label is placed against <body> and a long list scrolls the page.
+        className="relative flex w-full items-center gap-[3px]"
       >
         {barCount > 0 &&
           Array.from({ length: barCount }, (_, i) => (

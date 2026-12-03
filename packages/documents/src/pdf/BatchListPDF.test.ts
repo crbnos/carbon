@@ -27,7 +27,8 @@ const batchList = async (notes: string | null | undefined) =>
     )
   ).lines;
 
-describe("Batch list notes", () => {
+// A cold PDF render can pass 5 s on a loaded CI runner (as preview-documents.test.ts allows).
+describe("Batch list notes", { timeout: 30_000 }, () => {
   it("print as typed, line breaks included", async () => {
     const lines = await batchList(
       "Cut on the fiber laser.\nDeburr every edge."

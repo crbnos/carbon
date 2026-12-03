@@ -20,7 +20,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
   toast,
-  useDisclosure
+  useDisclosure,
+  MoneyText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse, SupabaseClient } from "@supabase/supabase-js";
@@ -371,7 +372,9 @@ function FieldRow({
       case "date":
         return formatDate(description);
       case "currency":
-        return formatter.format(parseFloat(description));
+        return (
+          <MoneyText value={parseFloat(description)} formatter={formatter} />
+        );
       case "boolean":
         return description.toLowerCase() === "true" ? "Yes" : "No";
       default:

@@ -10,6 +10,7 @@ import {
   MENU_ITEM_SHORTCUTS,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCheckCheck, LuTicketX, LuTrash } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
@@ -126,6 +127,7 @@ const PaymentHeader = () => {
         actions={
           isDraft ? (
             <Button
+              data-testid={getTestId("action", "payment.post")}
               leftIcon={<LuCheckCheck />}
               variant="primary"
               isLoading={post.state !== "idle"}

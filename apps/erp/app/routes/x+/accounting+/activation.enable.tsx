@@ -16,6 +16,7 @@ import {
 } from "@carbon/database/accounting-cutover-reads";
 import { ValidatedForm, validator } from "@carbon/form";
 import { Alert, AlertDescription, AlertTitle } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -24,12 +25,13 @@ import { LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { Hidden, Input, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { SetupBody, SetupSection } from "~/components/Setup";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import {
   accountingActivationGate,
@@ -142,7 +144,7 @@ export default function AccountingActivationEnableRoute() {
   } = useLoaderData<typeof loader>();
   const { company } = useUser();
   const permissions = usePermissions();
-  const formatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const { formatDate } = useDateFormatter();
 
   const isClearingZero = isMigrationClearingZero(migrationClearingTotal);
@@ -179,7 +181,7 @@ export default function AccountingActivationEnableRoute() {
                   : "tabular-nums text-destructive"
               }
             >
-              {formatter.format(migrationClearingTotal)}
+              <Money value={migrationClearingTotal} currency={baseCurrency} />
             </dd>
           </dl>
           {!readinessPassed && (
@@ -260,6 +262,7 @@ export default function AccountingActivationEnableRoute() {
             </AlertDescription>
           </Alert>
           <ValidatedForm
+            data-testid={getTestId("form", "accounting.activation")}
             validator={activateAccountingValidator}
             method="post"
             action={activationStepPath("enable", cutoverDate)}

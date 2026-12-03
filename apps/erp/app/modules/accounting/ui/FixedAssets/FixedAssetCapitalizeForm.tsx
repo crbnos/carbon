@@ -18,6 +18,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuInfo } from "react-icons/lu";
@@ -32,8 +33,8 @@ import {
   Number,
   Submit
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { fixedAssetCapitalizeValidator } from "../../accounting.models";
 
 type FixedAssetCapitalizeFormProps = {
@@ -61,9 +62,6 @@ const FixedAssetCapitalizeForm = ({
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
   const currencyDecimals = useCurrencyDecimals(company.baseCurrencyCode);
   // A unit inventory carries at nothing — made by a job that recorded no
   // production or material, or issued at no cost — takes the cost entered
@@ -82,6 +80,7 @@ const FixedAssetCapitalizeForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "fixedAsset.capitalize")}
             validator={fixedAssetCapitalizeValidator}
             method="post"
             fetcher={fetcher}
@@ -108,7 +107,14 @@ const FixedAssetCapitalizeForm = ({
                   </DetailRow>
                   <DetailRow label={t`Cost`}>
                     <span className="tabular-nums">
-                      {cost === null ? "—" : currencyFormatter.format(cost)}
+                      {cost === null ? (
+                        "—"
+                      ) : (
+                        <Money
+                          value={cost}
+                          currency={company.baseCurrencyCode}
+                        />
+                      )}
                     </span>
                   </DetailRow>
                 </div>

@@ -29,18 +29,20 @@ import {
 import { useNavigate } from "react-router";
 import { EmployeeAvatar, Empty, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
   usePercentFormatter,
   usePermissions,
-  useUrlParams
+  useUrlParams,
+  useBaseCurrency
 } from "~/hooks";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { projectCostTreatments, projectStatuses } from "../../projects.models";
+import { projectStatuses } from "../../projects.models";
 import type { ProjectListItem } from "../../types";
+import { useCostTreatments } from "../useCostTreatments";
 import ProjectStatus from "./ProjectStatus";
 
 export type ProjectsTableRow = ProjectListItem & {
@@ -60,9 +62,10 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const permissions = usePermissions();
   const { formatDate } = useDateFormatter();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter("progress");
   const [people] = usePeople();
+  const costTreatments = useCostTreatments();
   const [params] = useUrlParams();
   const isFiltered = params.has("filter") || params.has("search");
 
@@ -111,17 +114,21 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
       },
       {
         accessorKey: "costTreatment",
-        header: t`Treatment`,
-        cell: ({ row }) => <Enumerable value={row.original.costTreatment} />,
+        header: t`Cost Treatment`,
+        cell: ({ row }) => (
+          <Enumerable
+            value={costTreatments.label(row.original.costTreatment)}
+          />
+        ),
         meta: {
           filter: {
             type: "static",
-            options: projectCostTreatments.map((treatment) => ({
-              value: treatment,
-              label: <Enumerable value={treatment} />
+            options: costTreatments.options.map((option) => ({
+              value: option.value,
+              label: <Enumerable value={option.label} />
             }))
           },
-          pluralHeader: t`Treatments`,
+          pluralHeader: t`Cost Treatments`,
           icon: <LuChartPie />
         }
       },
@@ -194,7 +201,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
         header: t`Budget`,
         cell: ({ row }) => (
           <span className="tabular-nums">
-            {currencyFormatter.format(row.original.budget)}
+            <Money value={row.original.budget} currency={baseCurrency} />
           </span>
         ),
         meta: {
@@ -207,7 +214,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
         header: t`Actual`,
         cell: ({ row }) => (
           <span className="tabular-nums">
-            {currencyFormatter.format(row.original.actual)}
+            <Money value={row.original.actual} currency={baseCurrency} />
           </span>
         ),
         meta: {
@@ -220,7 +227,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
         header: t`Committed`,
         cell: ({ row }) => (
           <span className="tabular-nums">
-            {currencyFormatter.format(row.original.committed)}
+            <Money value={row.original.committed} currency={baseCurrency} />
           </span>
         ),
         meta: {
@@ -245,7 +252,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
         }
       }
     ];
-  }, [currencyFormatter, formatDate, people, percentFormatter, t]);
+  }, [formatDate, people, percentFormatter, t, baseCurrency, costTreatments]);
 
   const renderContextMenu = useCallback(
     (row: ProjectsTableRow) => (

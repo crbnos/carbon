@@ -265,6 +265,7 @@ import {
   wbsTemplateElementType,
   weekStartOf
 } from "./projects.models";
+import { timesheetCellLockKey } from "./projects.utils";
 import { paybackVariance, planBorrowMatching } from "./stock-transfer-plan";
 import {
   type DilutionPostedEntry,
@@ -3224,7 +3225,7 @@ export async function getProjectContracts(
     client
       .from("customerContract")
       .select(
-        "id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
+        "id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3232,7 +3233,7 @@ export async function getProjectContracts(
     client
       .from("customerContractLine")
       .select(
-        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
+        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3256,6 +3257,8 @@ export async function getProjectContracts(
 export type ProjectContractRevenue = {
   /** Σ the line's months recognized in Carbon or externally. */
   recognizedToDate: number;
+  /** The part of it recognized outside Carbon: no schedule row posted it. */
+  recognizedExternallyToDate: number;
   /** The latest month's progress (0–1); null for Right to Invoice. */
   percentComplete: number | null;
   estimateAtCompletion: number | null;
@@ -3289,12 +3292,16 @@ export async function getProjectContractRevenue(
   for (const month of months.data ?? []) {
     const line = byLine[month.customerContractLineId] ?? {
       recognizedToDate: 0,
+      recognizedExternallyToDate: 0,
       percentComplete: null,
       estimateAtCompletion: null,
       transactionPrice: null
     };
     if (month.status !== "Planned") {
       line.recognizedToDate += Number(month.amount);
+    }
+    if (month.status === "Recognized Externally") {
+      line.recognizedExternallyToDate += Number(month.amount);
     }
     // Ordered by month, so the last month seen is the latest.
     line.percentComplete =
@@ -5921,6 +5928,13 @@ async function save(
     return addEntry(trx, input, settings, actorIsOwner);
   }
 
+  // The lock below takes nothing on an empty cell, so two saves of it at once
+  // (overlapping MES drags, ERP and MES) both inserted an entry. The cell is
+  // serialized first: the second save finds the first's entry.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${timesheetCellLockKey(input)}, 0))`.execute(
+    trx
+  );
+
   let existingQuery = trx
     .selectFrom("timesheetEntry")
     .select([
@@ -7413,7 +7427,7 @@ export async function postProjectExpense(
         : resolved.accountId;
       if (!debitAccount) {
         throw new ProjectChargeError(
-          "Set Indirect Cost in Account Defaults before you charge an expense to a Statistical project"
+          "Set Indirect Cost in Account Defaults before you charge an expense to a project with no project accounting"
         );
       }
       // What the company owes the employee, as a reimbursement credits it. A
@@ -7967,7 +7981,7 @@ export async function postProjectIssue(
       : accountId;
     if (!offsetAccount) {
       throw new ProjectChargeError(
-        "Set Indirect Cost in Account Defaults before you issue to a Statistical project"
+        "Set Indirect Cost in Account Defaults before you issue to a project with no project accounting"
       );
     }
 
@@ -14479,7 +14493,7 @@ export async function chargeNumberError(
       return {
         field: "consumeToProject",
         message:
-          "A Statistical project has no account, so a job cannot consume to it"
+          "A project with no project accounting has no account, so a job cannot consume to it"
       };
     }
     if (treatment.data === "Capitalize") {
@@ -14556,6 +14570,7 @@ export async function openProjectPurchaseOrder(
     const created = await insertPurchaseOrder(client, {
       status: "Draft",
       supplierId: supplier.id,
+      defaultSupplierParty: true,
       purchaseOrderType: "Purchase",
       currencyCode,
       locationId: args.locationId,

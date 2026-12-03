@@ -1805,6 +1805,180 @@ export type Database = {
           }
         ]
       }
+      accountingCutoverItemCost: {
+        Row: {
+          companyId: string
+          createdAt: string
+          createdBy: string
+          id: string
+          itemId: string
+          unitCost: number
+          updatedAt: string | null
+          updatedBy: string | null
+        }
+        Insert: {
+          companyId: string
+          createdAt?: string
+          createdBy: string
+          id?: string
+          itemId: string
+          unitCost: number
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Update: {
+          companyId?: string
+          createdAt?: string
+          createdBy?: string
+          id?: string
+          itemId?: string
+          unitCost?: number
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accountingCutoverItemCost_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "customFieldTables"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_itemId_fkey"
+            columns: ["itemId"]
+            isOneToOne: false
+            referencedRelation: "consumables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_itemId_fkey"
+            columns: ["itemId"]
+            isOneToOne: false
+            referencedRelation: "item"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_itemId_fkey"
+            columns: ["itemId"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_itemId_fkey"
+            columns: ["itemId"]
+            isOneToOne: false
+            referencedRelation: "parts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_itemId_fkey"
+            columns: ["itemId"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_itemId_fkey"
+            columns: ["itemId"]
+            isOneToOne: false
+            referencedRelation: "tools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accountingCutoverItemCost_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          }
+        ]
+      }
       accountingPeriod: {
         Row: {
           closedAt: string | null
@@ -4112,6 +4286,7 @@ export type Database = {
           notes: Json | null
           orientation: Json | null
           parentStepId: string | null
+          photoCaptures: Json | null
           planConfidence: string
           required: boolean | null
           rootStepId: string | null
@@ -4149,6 +4324,7 @@ export type Database = {
           notes?: Json | null
           orientation?: Json | null
           parentStepId?: string | null
+          photoCaptures?: Json | null
           planConfidence?: string
           required?: boolean | null
           rootStepId?: string | null
@@ -4186,6 +4362,7 @@ export type Database = {
           notes?: Json | null
           orientation?: Json | null
           parentStepId?: string | null
+          photoCaptures?: Json | null
           planConfidence?: string
           required?: boolean | null
           rootStepId?: string | null
@@ -8512,6 +8689,7 @@ export type Database = {
           mrpRunTime: string | null
           operationsDispatchNotificationGroup: string[] | null
           otherDispatchNotificationGroup: string[] | null
+          pickMadePartsOnRelease: boolean
           plmReleaseControl: string
           postAppliedBurden: boolean
           preventNegativeBackflush: boolean
@@ -8618,6 +8796,7 @@ export type Database = {
           mrpRunTime?: string | null
           operationsDispatchNotificationGroup?: string[] | null
           otherDispatchNotificationGroup?: string[] | null
+          pickMadePartsOnRelease?: boolean
           plmReleaseControl?: string
           postAppliedBurden?: boolean
           preventNegativeBackflush?: boolean
@@ -8724,6 +8903,7 @@ export type Database = {
           mrpRunTime?: string | null
           operationsDispatchNotificationGroup?: string[] | null
           otherDispatchNotificationGroup?: string[] | null
+          pickMadePartsOnRelease?: boolean
           plmReleaseControl?: string
           postAppliedBurden?: boolean
           preventNegativeBackflush?: boolean
@@ -34199,6 +34379,7 @@ export type Database = {
           nonConformanceActionId: string | null
           nonConformanceInvestigationId: string | null
           operationId: string
+          photoCaptures: Json | null
           required: boolean | null
           sortOrder: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -34221,6 +34402,7 @@ export type Database = {
           nonConformanceActionId?: string | null
           nonConformanceInvestigationId?: string | null
           operationId: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -34243,6 +34425,7 @@ export type Database = {
           nonConformanceActionId?: string | null
           nonConformanceInvestigationId?: string | null
           operationId?: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type?: Database["public"]["Enums"]["procedureStepType"]
@@ -34555,6 +34738,160 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "jobOperationStep"
             referencedColumns: ["id"]
+          }
+        ]
+      }
+      jobOperationStepRecordFile: {
+        Row: {
+          companyId: string
+          contentType: string | null
+          createdAt: string
+          createdBy: string
+          fileName: string
+          id: string
+          label: string
+          path: string
+          photoCaptureId: string | null
+          sortOrder: number
+          stepRecordId: string
+          updatedAt: string | null
+          updatedBy: string | null
+        }
+        Insert: {
+          companyId: string
+          contentType?: string | null
+          createdAt?: string
+          createdBy: string
+          fileName: string
+          id?: string
+          label: string
+          path: string
+          photoCaptureId?: string | null
+          sortOrder?: number
+          stepRecordId: string
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Update: {
+          companyId?: string
+          contentType?: string | null
+          createdAt?: string
+          createdBy?: string
+          fileName?: string
+          id?: string
+          label?: string
+          path?: string
+          photoCaptureId?: string | null
+          sortOrder?: number
+          stepRecordId?: string
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "customFieldTables"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_stepRecordId_fkey"
+            columns: ["stepRecordId"]
+            isOneToOne: false
+            referencedRelation: "jobOperationStepRecord"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
           }
         ]
       }
@@ -42507,6 +42844,7 @@ export type Database = {
           minValue: number | null
           name: string
           operationId: string
+          photoCaptures: Json | null
           required: boolean | null
           sortOrder: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -42527,6 +42865,7 @@ export type Database = {
           minValue?: number | null
           name: string
           operationId: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -42547,6 +42886,7 @@ export type Database = {
           minValue?: number | null
           name?: string
           operationId?: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type?: Database["public"]["Enums"]["procedureStepType"]
@@ -48882,6 +49222,206 @@ export type Database = {
           }
         ]
       }
+      paymentRequest: {
+        Row: {
+          amount: number | null
+          companyId: string
+          createdAt: string
+          createdBy: string
+          currencyCode: string
+          customFields: Json | null
+          description: string | null
+          documentPath: string | null
+          dueDate: string | null
+          id: string
+          idempotencyKey: string | null
+          isAutomatic: boolean
+          paymentId: string | null
+          purchaseInvoiceId: string | null
+          purchaseOrderId: string | null
+          requestNumber: number
+          status: Database["public"]["Enums"]["paymentRequestStatus"]
+          updatedAt: string | null
+          updatedBy: string | null
+        }
+        Insert: {
+          amount?: number | null
+          companyId: string
+          createdAt?: string
+          createdBy: string
+          currencyCode: string
+          customFields?: Json | null
+          description?: string | null
+          documentPath?: string | null
+          dueDate?: string | null
+          id?: string
+          idempotencyKey?: string | null
+          isAutomatic?: boolean
+          paymentId?: string | null
+          purchaseInvoiceId?: string | null
+          purchaseOrderId?: string | null
+          requestNumber: number
+          status?: Database["public"]["Enums"]["paymentRequestStatus"]
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Update: {
+          amount?: number | null
+          companyId?: string
+          createdAt?: string
+          createdBy?: string
+          currencyCode?: string
+          customFields?: Json | null
+          description?: string | null
+          documentPath?: string | null
+          dueDate?: string | null
+          id?: string
+          idempotencyKey?: string | null
+          isAutomatic?: boolean
+          paymentId?: string | null
+          purchaseInvoiceId?: string | null
+          purchaseOrderId?: string | null
+          requestNumber?: number
+          status?: Database["public"]["Enums"]["paymentRequestStatus"]
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paymentRequest_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "customFieldTables"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_paymentId_companyId_fkey"
+            columns: ["paymentId", "companyId"]
+            isOneToOne: false
+            referencedRelation: "payment"
+            referencedColumns: ["id", "companyId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_purchaseInvoiceId_fkey"
+            columns: ["purchaseInvoiceId", "companyId"]
+            isOneToOne: false
+            referencedRelation: "purchaseInvoice"
+            referencedColumns: ["id", "companyId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_purchaseInvoiceId_fkey"
+            columns: ["purchaseInvoiceId", "companyId"]
+            isOneToOne: false
+            referencedRelation: "purchaseInvoices"
+            referencedColumns: ["id", "companyId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_purchaseOrderId_companyId_fkey"
+            columns: ["purchaseOrderId", "companyId"]
+            isOneToOne: false
+            referencedRelation: "purchaseOrder"
+            referencedColumns: ["id", "companyId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_purchaseOrderId_companyId_fkey"
+            columns: ["purchaseOrderId", "companyId"]
+            isOneToOne: false
+            referencedRelation: "purchaseOrders"
+            referencedColumns: ["id", "companyId"]
+          },
+          {
+            foreignKeyName: "paymentRequest_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paymentRequest_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          }
+        ]
+      }
       paymentTerm: {
         Row: {
           active: boolean
@@ -52962,6 +53502,7 @@ export type Database = {
           maxValue: number | null
           minValue: number | null
           name: string
+          photoCaptures: Json | null
           procedureId: string
           required: boolean | null
           sortOrder: number
@@ -52981,6 +53522,7 @@ export type Database = {
           maxValue?: number | null
           minValue?: number | null
           name: string
+          photoCaptures?: Json | null
           procedureId: string
           required?: boolean | null
           sortOrder?: number
@@ -53000,6 +53542,7 @@ export type Database = {
           maxValue?: number | null
           minValue?: number | null
           name?: string
+          photoCaptures?: Json | null
           procedureId?: string
           required?: boolean | null
           sortOrder?: number
@@ -66857,6 +67400,7 @@ export type Database = {
           minValue: number | null
           name: string
           operationId: string
+          photoCaptures: Json | null
           required: boolean | null
           sortOrder: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -66876,6 +67420,7 @@ export type Database = {
           minValue?: number | null
           name: string
           operationId: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type: Database["public"]["Enums"]["procedureStepType"]
@@ -66895,6 +67440,7 @@ export type Database = {
           minValue?: number | null
           name?: string
           operationId?: string
+          photoCaptures?: Json | null
           required?: boolean | null
           sortOrder?: number
           type?: Database["public"]["Enums"]["procedureStepType"]
@@ -115098,6 +115644,7 @@ export type Database = {
         | "Consumable"
         | "Fixture"
         | "Lease"
+      paymentRequestStatus: "Planned" | "Ready" | "Sent" | "Paid" | "Cancelled"
       paymentStatus: "Draft" | "Posted" | "Voided"
       paymentTermCalculationMethod: "Net" | "End of Month" | "Day of Month"
       paymentType: "Receipt" | "Disbursement"

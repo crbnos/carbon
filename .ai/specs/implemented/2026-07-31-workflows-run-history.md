@@ -660,8 +660,8 @@ Surfaced while writing, and resolved from the codebase rather than by guess:
 - `app/routes/x+/workflows+/_index.tsx` — last-run data
 
 **Docs**
-- `.claude/rules/workflow-engine.md` — redaction, `detail`, retention
-- `.claude/rules/workflow-run-history.md` (new) — the reading experience and the nightly job
+- `packages/jobs/src/workflows/docs/workflow-engine.md` — redaction, `detail`, retention
+- `apps/erp/app/modules/workflows/docs/workflow-run-history.md` (new) — the reading experience and the nightly job
 - `AGENTS.md` Task Router — a row for the new rule
 
 ## Changelog

@@ -4,6 +4,7 @@
 
 import { isOperationStarted } from "./apply-work-center-selections.ts";
 import type { CalendarWindow } from "./calendar-utils.ts";
+import { closeOutages } from "./machine-availability.ts";
 import type { MasterDataProvider } from "./master-data-provider.ts";
 import {
   buildAbsencesByEmployee,
@@ -27,6 +28,9 @@ export const SCHEDULING_HORIZON_DAYS = 365;
 
 export type AvailabilityWindows = {
   workCenterIds: Set<string>;
+  /** The hours each work center is meant to run: its calendar, downtime ignored. */
+  workCenterCalendars: Map<string, CalendarWindow[]>;
+  /** The hours each work center can really run: the calendar less downtime. */
   workCenterAvailability: Map<string, CalendarWindow[]>;
   locationDefaultWindows: CalendarWindow[];
   rangeStart: number;
@@ -43,7 +47,9 @@ export type AvailabilityWindows = {
 export async function loadAvailabilityWindows(args: {
   provider: Pick<
     MasterDataProvider,
-    "getWorkCenterAvailability" | "getLocationCalendarWindows"
+    | "getWorkCenterCalendars"
+    | "getWorkCenterOutages"
+    | "getLocationCalendarWindows"
   >;
   workCenterSelector: WorkCenterSelector | null;
   operations: ScheduledOperation[];
@@ -75,25 +81,24 @@ export async function loadAvailabilityWindows(args: {
   const rangeStart = now;
   const rangeEnd = now + (SCHEDULING_HORIZON_DAYS + 7) * 24 * 3_600_000;
 
-  const [workCenterAvailability, locationDefaultWindows] = await Promise.all([
-    provider.getWorkCenterAvailability(
-      [...workCenterIds],
-      rangeStart,
-      rangeEnd
-    ),
-    // People with no employeeShift rows default to the job location's calendar
-    // (plant hours), not 24×7 — matching the default machine window so
-    // unconfigured labor is non-constraining within plant hours.
-    locationId
-      ? provider.getLocationCalendarWindows(locationId, rangeStart, rangeEnd)
-      : Promise.resolve<CalendarWindow[]>([
-          { start: rangeStart, end: rangeEnd }
-        ]) // rangeStart/rangeEnd are epoch-ms
-  ]);
+  const [workCenterCalendars, outages, locationDefaultWindows] =
+    await Promise.all([
+      provider.getWorkCenterCalendars([...workCenterIds], rangeStart, rangeEnd),
+      provider.getWorkCenterOutages([...workCenterIds], now, rangeEnd),
+      // People with no employeeShift rows default to the job location's calendar
+      // (plant hours), not 24×7 — matching the default machine window so
+      // unconfigured labor is non-constraining within plant hours.
+      locationId
+        ? provider.getLocationCalendarWindows(locationId, rangeStart, rangeEnd)
+        : Promise.resolve<CalendarWindow[]>([
+            { start: rangeStart, end: rangeEnd }
+          ]) // rangeStart/rangeEnd are epoch-ms
+    ]);
 
   return {
     workCenterIds,
-    workCenterAvailability,
+    workCenterCalendars,
+    workCenterAvailability: closeOutages(workCenterCalendars, outages),
     locationDefaultWindows,
     rangeStart,
     rangeEnd

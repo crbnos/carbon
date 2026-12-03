@@ -47,6 +47,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/configure.server.ts"
+  ],
   "version": "0.0.0"
 }

@@ -40,6 +40,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
@@ -75,10 +76,10 @@ import {
 } from "~/components/Form";
 import { itemTypeLabel } from "~/components/Form/itemTypeLabel";
 import { useTaxCodeRateOn } from "~/components/Form/RecoverableTax";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
@@ -320,7 +321,6 @@ const SalesOrderLineForm = ({
 
   const isService = lineType === "Service";
 
-  const currencyFormatter = useCurrencyFormatter();
   const percentFormatter = usePercentFormatter();
 
   const resolvePrice = useCallback(
@@ -362,39 +362,50 @@ const SalesOrderLineForm = ({
     [routeData?.salesOrder?.customerId]
   );
 
+  // `priceBefore` is the price when the lookup was asked for: one typed while
+  // it ran is kept.
   const applyResolvedPrice = (
-    result: NonNullable<Awaited<ReturnType<typeof resolvePrice>>>
+    result: NonNullable<Awaited<ReturnType<typeof resolvePrice>>>,
+    priceBefore: number
   ) =>
-    setItemData((d) => ({
-      ...d,
-      unitPrice: result.finalPrice,
-      priceListId: result.priceListId,
-      priceListName: result.priceListName,
-      priceTrace: result.trace
-    }));
+    setItemData((d) =>
+      d.unitPrice === priceBefore
+        ? {
+            ...d,
+            unitPrice: result.finalPrice,
+            priceListId: result.priceListId,
+            priceListName: result.priceListName,
+            priceTrace: result.trace
+          }
+        : d
+    );
 
-  const debouncedQuantityResolve = useDebounce(async (qty: number) => {
-    if (!itemData.itemId) {
+  const debouncedQuantityResolve = useDebounce(
+    async (qty: number, priceBefore: number) => {
+      if (!itemData.itemId) {
+        setIsPriceResolving(false);
+        return;
+      }
+      const result = await resolvePrice(itemData.itemId, qty, configuration);
+      if (result) applyResolvedPrice(result, priceBefore);
       setIsPriceResolving(false);
-      return;
-    }
-    const result = await resolvePrice(itemData.itemId, qty, configuration);
-    if (result) applyResolvedPrice(result);
-    setIsPriceResolving(false);
-  }, 400);
+    },
+    400
+  );
 
   const onQuantityChange = (qty: number) => {
     setSaleQuantity(qty);
     setIsPriceResolving(true);
-    debouncedQuantityResolve(qty);
+    debouncedQuantityResolve(qty, itemData.unitPrice);
   };
 
   // A new configuration changes the configuration prices.
   const onConfigured = async (values: ConfiguratorValues) => {
     if (!itemData.itemId) return;
     setIsPriceResolving(true);
+    const priceBefore = itemData.unitPrice;
     const result = await resolvePrice(itemData.itemId, saleQuantity, values);
-    if (result) applyResolvedPrice(result);
+    if (result) applyResolvedPrice(result, priceBefore);
     setIsPriceResolving(false);
   };
 
@@ -538,6 +549,7 @@ const SalesOrderLineForm = ({
           >
             <ModalCardContent size="xxlarge">
               <ValidatedForm
+                data-testid={getTestId("form", "salesOrder.line")}
                 fetcher={rules.fetcher}
                 defaultValues={initialValues}
                 validator={salesOrderLineValidator}
@@ -608,10 +620,13 @@ const SalesOrderLineForm = ({
                               )}
                             </Badge>
                             <Badge variant="green">
-                              {currencyFormatter.format(
-                                initialValues?.unitPrice ?? 0
-                              )}{" "}
-                              {initialValues?.unitOfMeasureCode}
+                              <span>
+                                <Money
+                                  value={initialValues?.unitPrice ?? 0}
+                                  currency={baseCurrency}
+                                />{" "}
+                                {initialValues?.unitOfMeasureCode}
+                              </span>
                             </Badge>
                             {initialValues?.taxPercent > 0 ? (
                               <Badge variant="red">
@@ -920,9 +935,10 @@ const SalesOrderLineForm = ({
                                   >
                                     <LuTruck />
                                     <span>
-                                      {currencyFormatter.format(
-                                        initialValues?.shippingCost ?? 0
-                                      )}
+                                      <Money
+                                        value={initialValues?.shippingCost ?? 0}
+                                        currency={baseCurrency}
+                                      />
                                     </span>
                                   </Badge>
                                 )}
@@ -935,11 +951,14 @@ const SalesOrderLineForm = ({
                                     >
                                       <LuPlus />
                                       <span>
-                                        {currencyFormatter.format(
-                                          (initialValues?.addOnCost ?? 0) +
+                                        <Money
+                                          value={
+                                            (initialValues?.addOnCost ?? 0) +
                                             (initialValues?.nonTaxableAddOnCost ??
                                               0)
-                                        )}{" "}
+                                          }
+                                          currency={baseCurrency}
+                                        />{" "}
                                         <Trans>Add-On</Trans>
                                       </span>
                                     </Badge>
@@ -1130,9 +1149,10 @@ const SalesOrderLineForm = ({
                                 >
                                   <LuTruck />
                                   <span>
-                                    {currencyFormatter.format(
-                                      assetData.shippingCost
-                                    )}
+                                    <Money
+                                      value={assetData.shippingCost}
+                                      currency={baseCurrency}
+                                    />
                                   </span>
                                 </Badge>
                               )}
