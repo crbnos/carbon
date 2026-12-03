@@ -59,6 +59,7 @@ import {
   setLaborRates
 } from "./records/service/service-job.ts";
 import { companySettings } from "./records/settings/company-settings.ts";
+import { ssoConnection } from "./records/settings/sso-connection.ee.ts";
 import { group } from "./records/users/group.ts";
 
 export { expect } from "@carbon/testing/helpers";
@@ -103,6 +104,7 @@ function bindRecords(context: Context) {
     service: bindCreate(service, context),
     settings: companySettings(context),
     serviceJob: bindCreate(serviceJob, context),
+    ssoConnection: bindCreate(ssoConnection, context),
     storageUnit: bindCreate(storageUnit, context),
     supplier: bindCreate(supplier, context),
     supplierQuote: bindCreate(supplierQuote, context),

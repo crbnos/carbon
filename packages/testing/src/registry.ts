@@ -118,6 +118,8 @@ export const TestRegistry = {
     "serviceJob",
     "serviceJob.estimateLine",
     "serviceJob.time",
+    "sso.connection",
+    "sso.domain",
     "storageUnit",
     "supplier",
     "supplier.contact",

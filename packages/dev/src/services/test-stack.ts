@@ -6,7 +6,7 @@
 // image of the migrated database, on ports of its own. Nothing here reads a
 // checkout's env files or a dev stack.
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { execa } from "execa";
@@ -148,6 +148,9 @@ export function appEnv(
     CARBON_TEST_SIGN_IN: "1",
     SESSION_SECRET: randomBytes(32).toString("hex"),
     CARBON_EDITION: "enterprise",
+    // SAML single sign-on, as an Enterprise deployment offers it: the auth
+    // service of a browser stack runs SAML (`startTestStack`).
+    AUTH_PROVIDERS: "email,sso",
     // The dev server needs no keys.
     INNGEST_DEV: "1",
     ...(stack.inngestPort
@@ -371,7 +374,10 @@ async function startOn(
     STORAGE_PUBLIC_HOST: "127.0.0.1",
     STORAGE_PUBLIC_PROTO: "http",
     STORAGE_PUBLIC_PORT: String(apiPort),
-    SMTP_HOST: ""
+    SMTP_HOST: "",
+    // The browser tests set up SAML connections; the auth service signs its
+    // requests to an identity provider with a key of the run's own.
+    ...(browser ? { SAML_ENABLED: "true", SAML_PRIVATE_KEY: samlKey() } : {})
   };
   const docker = join(root, "packages/dev/docker");
   const [shared, dev] = await Promise.all([
@@ -571,4 +577,10 @@ async function waitUntilOk(url: string, timeoutMs = 60_000) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`${url} did not answer within ${timeoutMs} ms`);
+}
+
+/** An RSA key as GoTrue reads `GOTRUE_SAML_PRIVATE_KEY`: PKCS#1 DER, base64. */
+function samlKey(): string {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return privateKey.export({ type: "pkcs1", format: "der" }).toString("base64");
 }
