@@ -299,27 +299,38 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
-      # An anonymous pull from a public registry is sometimes refused
-      # ("toomanyrequests"); one more try a minute later tells that from a
-      # finding.
-      - name: Scan ${{ matrix.image.name }}
-        id: scan
-        continue-on-error: true
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with: &image-scan
-          scan-type: image
-          image-ref: ${{ matrix.image.ref }}
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          format: json
-          output: trivy.json
+      # The same Trivy the checkout scan gets from trivy-action, by commit.
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
           version: v0.76.2
-      - if: steps.scan.outcome == 'failure'
-        run: sleep 60
-      - name: Scan ${{ matrix.image.name }}, second try
-        if: steps.scan.outcome == 'failure'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with: *image-scan
+          cache: true
+      # The vulnerability database, downloaded once a day.
+      - id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ steps.day.outputs.day }}
+          restore-keys: |
+            trivy-db-
+
+      # One pull for each image: the report and the gate below both read this
+      # scan. An anonymous pull from a public registry is sometimes refused
+      # ("toomanyrequests"), so it is tried again before it counts as a
+      # failure.
+      - name: Scan ${{ matrix.image.name }}
+        env:
+          IMAGE: ${{ matrix.image.ref }}
+        run: |
+          for wait in 0 30 60 120; do
+            sleep "$wait"
+            if trivy image --scanners vuln --severity HIGH,CRITICAL --format json --output trivy.json "$IMAGE"; then
+              exit 0
+            fi
+            rm -f trivy.json
+          done
+          echo "::error::Trivy could not scan $IMAGE after four tries."
+          exit 1
 
       - uses: actions/setup-node@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
@@ -334,13 +345,14 @@ jobs:
           { echo "## $IMAGE"; node packages/dev/src/trivy-report.ts trivy.json; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Critical vulnerabilities with a fix
-        if: ${{ !cancelled() }}
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: ${{ matrix.image.ref }}
-          scanners: vuln
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          skip-setup-trivy: true
+        run: |
+          found=$(jq -r '
+            [.Results[]? | .Target as $target | .Vulnerabilities[]?
+              | select(.Severity == "CRITICAL" and ((.FixedVersion // "") != ""))
+              | "\(.VulnerabilityID)  \(.PkgName) \(.InstalledVersion), fixed in \(.FixedVersion)  (\($target))"]
+            | unique | .[]' trivy.json)
+          if [ -n "$found" ]; then
+            echo "$found"
+            echo "::error::This image has a CRITICAL vulnerability with a fixed version. Update what ships it, or accept it in .trivyignore with the reason."
+            exit 1
+          fi
