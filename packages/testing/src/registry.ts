@@ -61,6 +61,7 @@ export const TestRegistry = {
     "changeNotice",
     "changeNotice.affectedItem",
     "contract",
+    "contract.cancel",
     "contractLine.build",
     "customer",
     "customer.contact",

@@ -116,6 +116,12 @@ export const salesInvoice = defineRecord({
             "Cannot void a sales invoice with payments or credits applied. Reverse them first."
           );
         },
+        /** It has a line of `billed`, and none of `notBilled`. */
+        async billsOnly(billed: string, notBilled: string) {
+          await app.goto(`/x/sales-invoice/${invoice.id}/details`);
+          await expect(ui.named(billed)).toBeVisible();
+          await expect(ui.named(notBilled)).toHaveCount(0);
+        },
         /** It bills `customer`, as its invoice customer, in `currency`. */
         async bills(customer: string, currency: string) {
           await app.goto(`/x/sales-invoice/${invoice.id}/details`);

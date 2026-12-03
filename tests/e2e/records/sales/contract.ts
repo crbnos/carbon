@@ -6,6 +6,7 @@ import {
   any,
   bindRecord,
   defineRecord,
+  expect,
   faker,
   form,
   type TestFormInput,
@@ -14,15 +15,21 @@ import {
 import { formatDate } from "@carbon/utils/date";
 import type {
   contractLineBuildValidator,
+  customerContractCancelValidator,
   customerContractValidator
 } from "~/modules/sales/sales.models";
 import { shipment } from "../inventory/shipment.ts";
+import { memo } from "../invoicing/memo.ts";
 import { salesInvoice } from "../invoicing/sales-invoice.ts";
 import { inDays, monthOf, usd } from "../made-up.ts";
 import { job } from "../production/job.ts";
 
 const details =
   form<TestFormInput<typeof customerContractValidator>>("contract");
+const cancellation =
+  form<TestFormInput<typeof customerContractCancelValidator>>(
+    "contract.cancel"
+  );
 const building =
   form<TestFormInput<typeof contractLineBuildValidator>>("contractLine.build");
 
@@ -166,6 +173,13 @@ export const contract = defineRecord({
         await ui.press("Confirm", { saves: true });
       },
 
+      /** Drafts an invoice of what is due. */
+      async draftInvoices() {
+        await app.goto(`/x/contract/${contract.id}/details`);
+        await ui.press("Invoice");
+        await ui.press("Invoice", { saves: true });
+      },
+
       /** Drafts an invoice of what is due, and opens it. */
       async invoice() {
         await app.goto(`/x/contract/${contract.id}/details`);
@@ -177,8 +191,58 @@ export const contract = defineRecord({
         return bindRecord(salesInvoice, { id }, context);
       },
 
+      /** From now on the jobs server posts each invoice it drafts, unless
+       *  a person must review it first. */
+      async postInvoicesAutomatically() {
+        await app.goto(`/x/contract/${contract.id}/details`);
+        await ui.choose("Invoicing", "Post");
+      },
+
+      /** Changes the rate of `service` from `date` on. */
+      async amendRate(input: { service: string; rate: number; date: string }) {
+        await app.goto(`/x/contract/${contract.id}/details`);
+        await ui.press("Amend");
+        await ui.type("Change Date", input.date);
+        await ui.choose("Takes Effect", "From the change date");
+        await ui.in("dialog").enter(input.service, "Rate", input.rate);
+        await ui.type("Reason", faker.lorem.sentence());
+        // Its preview suggests the contract type the amendment needs.
+        await ui.sees(`Takes effect ${formatDate(input.date)}.`);
+        await ui.press("Amend", { saves: true });
+      },
+
+      /** Ends it on `endDate`, crediting the time it invoiced after, and
+       *  opens the credit memo that drafts. */
+      async cancel({ endDate }: { endDate: string }) {
+        await app.goto(`/x/contract/${contract.id}/details`);
+        await ui.press("Cancel");
+        await ui.save(cancellation, {
+          endDate,
+          creditUnusedTime: true,
+          reason: faker.lorem.sentence()
+        });
+        await ui.named(/^CR-/).click();
+        const id = await ui.recordId("credits");
+        return bindRecord(memo, { id, entered: {} }, context);
+      },
+
       /** What its pages must show. */
       assert: {
+        /** It has a line of `service`. */
+        async hasService(service: string) {
+          await app.goto(`/x/contract/${contract.id}/details`);
+          await ui.sees(service);
+        },
+        /** It ends early, which can be undone. */
+        async isCancelled() {
+          await app.goto(`/x/contract/${contract.id}/details`);
+          await expect(ui.named("Revert Cancellation")).toBeVisible();
+        },
+        /** An invoice it drafted waits for a person to review it. */
+        async needsReview() {
+          await app.goto(`/x/contract/${contract.id}/details`);
+          await ui.sees("Needs Review");
+        },
         /** The setup's first step shows what was `entered`. */
         async matchesEntered() {
           await app.goto(`${setup}/details`);

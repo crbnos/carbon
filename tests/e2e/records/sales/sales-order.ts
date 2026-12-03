@@ -17,7 +17,9 @@ import type {
   salesOrderValidator
 } from "~/modules/sales/sales.models";
 import { shipment } from "../inventory/shipment.ts";
+import { salesInvoice } from "../invoicing/sales-invoice.ts";
 import { laterDate } from "../made-up.ts";
+import { contract } from "./contract.ts";
 
 type LineInput = TestFormInput<typeof salesOrderLineValidator>;
 
@@ -92,6 +94,27 @@ export const salesOrder = defineRecord({
         await ui.action("salesOrder.ship").tap({ waitForSubmission: true });
         const id = await ui.recordId("shipment");
         return bindRecord(shipment, { id }, context);
+      },
+
+      /** Moves its service lines, but `leaving`, to a new draft contract,
+       *  and opens it. */
+      async createContract({ leaving }: { leaving: string }) {
+        await app.goto(page);
+        // The menu is named for the record: "Actions for SO000004".
+        await ui.press(`Actions for ${await ui.title()}`);
+        await ui.press("Create Contract");
+        await ui.press(`Select ${leaving}`);
+        await ui.press("Create Contract", { saves: true });
+        const id = await ui.recordId("contract");
+        return bindRecord(contract, { id, entered: {} }, context);
+      },
+
+      /** Drafts an invoice of what it has not invoiced, and opens it. */
+      async invoice() {
+        await app.goto(page);
+        await ui.press("Invoice");
+        const id = await ui.recordId("sales-invoice");
+        return bindRecord(salesInvoice, { id }, context);
       },
 
       /** What its pages must show. */
