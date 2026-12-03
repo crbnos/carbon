@@ -65,8 +65,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     workflowId: id,
     companyId,
     versionNumber: highest + 1,
-    nodes: source.data.nodes as Json,
-    edges: source.data.edges as Json,
+    nodes: source.data.nodes as NonNullable<Json>,
+    edges: source.data.edges as NonNullable<Json>,
     formatVersion: CURRENT_DEFINITION_FORMAT_VERSION,
     createdBy: userId
   });

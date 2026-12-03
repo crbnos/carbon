@@ -10,7 +10,7 @@ cd packages/ee && pnpm exec vitest list
 # One folder at a time
 cd packages/ee && pnpm exec vitest list src/accounting
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/integrations
+cd tests && pnpm exec vitest list integration/integrations
 ```
 
 - More database tests of this package sit with the module they serve, as `*.ee.test.ts`: `tests/integration/accounting/indirect-rates/`, `tests/integration/projects/`, `tests/integration/users/`, `tests/integration/settings/`, `tests/integration/workflows/`.

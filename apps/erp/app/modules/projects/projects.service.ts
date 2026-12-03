@@ -2637,9 +2637,11 @@ export async function insertProjectElementComment(
     createdBy: string;
   }
 ) {
-  let content: Json;
+  let content: NonNullable<Json>;
   try {
-    content = JSON.parse(args.content) as Json;
+    const parsed = JSON.parse(args.content) as Json;
+    if (parsed === null) return refusal("The comment is not valid");
+    content = parsed;
   } catch {
     return refusal("The comment is not valid");
   }

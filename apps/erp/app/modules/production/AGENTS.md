@@ -6,8 +6,8 @@ Jobs (work orders) and their methods, operations and materials; operation batche
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/production
-cd e2e && pnpm exec vitest list database/planning database/mes
+cd tests && pnpm exec vitest list integration/production
+cd tests && pnpm exec vitest list integration/planning integration/mes
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/production
 ```

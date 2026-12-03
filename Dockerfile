@@ -68,8 +68,9 @@ COPY patches ./patches
 # migration does not reinstall.
 COPY --parents packages/config/package.json packages/database/package.json ./
 # --ignore-scripts keeps the root postinstall out (it needs turbo and the whole
-# repo); the rebuild then runs the dependencies' own install scripts, which is
-# where the supabase CLI binary is downloaded.
+# repo); the rebuild then runs the dependencies' own install scripts. The
+# supabase CLI's binary is an optional dependency for each platform
+# (@supabase/cli-linux-x64…), installed like any package.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @carbon/database --ignore-scripts \
     && pnpm --filter @carbon/database rebuild

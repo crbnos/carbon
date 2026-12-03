@@ -6,7 +6,7 @@ Chart of accounts, journals, periods and the close, currencies, dimensions, fina
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/accounting
+cd tests && pnpm exec vitest list integration/accounting
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/accounting
 ```

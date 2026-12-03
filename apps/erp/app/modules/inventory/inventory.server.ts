@@ -1043,7 +1043,7 @@ export const setReceiptLineBatch = defineServiceFn({
         p_receipt_id: input.receiptId,
         p_batch_number: input.batchNumber,
         p_quantity: input.quantity,
-        p_properties: input.properties as Json
+        p_properties: input.properties as NonNullable<Json>
       }
     );
     if (updated.error) {
@@ -1354,7 +1354,9 @@ export const assignReceiptReturnEntity = defineServiceFn({
       await serviceRole
         .from("trackedEntity")
         .update({
-          attributes: service.withoutReceiptTracking(staleAttributes) as Json
+          attributes: service.withoutReceiptTracking(
+            staleAttributes
+          ) as NonNullable<Json>
         })
         .eq("id", staleEntity.id)
         .eq("companyId", companyId);
@@ -1369,7 +1371,7 @@ export const assignReceiptReturnEntity = defineServiceFn({
             Receipt: receiptId,
             "Receipt Line": receiptLineId,
             ...(index != null ? { "Receipt Line Index": index } : {})
-          } as Json
+          } as NonNullable<Json>
         })
         .eq("id", trackedEntityId)
         .eq("companyId", companyId)
@@ -1435,7 +1437,9 @@ export const removeReceiptReturnEntity = defineServiceFn({
       ctx.asSystem.supabase
         .from("trackedEntity")
         .update({
-          attributes: service.withoutReceiptTracking(attributes) as Json
+          attributes: service.withoutReceiptTracking(
+            attributes
+          ) as NonNullable<Json>
         })
         .eq("id", trackedEntityId)
         .eq("companyId", ctx.company.id)
@@ -2506,7 +2510,7 @@ export const assignShipmentLineEntity = defineServiceFn({
           ...(input.trackingType === "serial"
             ? { "Shipment Line Index": input.index }
             : {})
-        } as Json
+        } as NonNullable<Json>
       })
       .eq("id", trackedEntityId)
       .eq("companyId", companyId)
@@ -2552,7 +2556,7 @@ export const assignShipmentLineEntity = defineServiceFn({
         } = (row.attributes ?? {}) as Record<string, unknown>;
         return serviceRole
           .from("trackedEntity")
-          .update({ attributes: cleaned as Json })
+          .update({ attributes: cleaned as NonNullable<Json> })
           .eq("id", row.id)
           .eq("companyId", companyId);
       })
@@ -4207,7 +4211,7 @@ export const updatePickingList = defineServiceFn({
       pickingListId: existing.data.pickingListId,
       ...fields,
       updatedBy: ctx.auditUserId,
-      customFields: customFields as Json | undefined
+      customFields: customFields as NonNullable<Json> | undefined
     });
     if (updated.error) {
       return ctx.error(

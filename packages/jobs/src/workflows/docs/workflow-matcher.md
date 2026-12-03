@@ -10,7 +10,7 @@ cd packages/jobs && pnpm exec vitest list src/workflows/event-ids src/workflows/
 # Trigger rows and the derived subscriptions
 cd packages/ee && pnpm exec vitest list src/workflows/sync
 # Publishing against a database. Runs on every pull request
-cd e2e && pnpm exec vitest list database/workflows/workflow-publish
+cd tests && pnpm exec vitest list integration/workflows/workflow-publish
 ```
 
 - Deploy-time drift against a live database: the `workflow-trigger-event-drift` invariant (`ci/checks/src/invariants/`) and `pnpm --filter @carbon/checks workflow-events`.

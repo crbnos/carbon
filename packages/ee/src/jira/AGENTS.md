@@ -6,7 +6,7 @@ The Jira Cloud client (REST API v3, OAuth 2.0 3LO), its settings, its routes and
 
 ```bash
 # The signed webhook, against a real database (the "Jira" block)
-cd e2e && pnpm exec vitest list database/integrations/webhooks
+cd tests && pnpm exec vitest list integration/integrations/webhooks
 # The engine the job calls
 cd packages/ee && pnpm exec vitest list src/issue-sync
 ```

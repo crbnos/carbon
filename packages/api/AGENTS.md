@@ -8,7 +8,7 @@ The contract layer of the Carbon API: `defineServiceFn` (one operation with its 
 # Unit tests beside the code
 cd packages/api && pnpm exec vitest list
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/platform
+cd tests && pnpm exec vitest list integration/platform
 ```
 
 - `tests/integration/platform/` holds the tests of the layer itself: the gate, row rules, transactions, database refusals, postings and their replay.

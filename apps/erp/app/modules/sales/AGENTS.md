@@ -6,7 +6,7 @@ Customers, opportunities, sales RFQs, quotes and their pricing, sales orders, cu
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/sales
+cd tests && pnpm exec vitest list integration/sales
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/sales
 ```

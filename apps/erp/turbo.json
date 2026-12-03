@@ -3,7 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/locale/locales/*/erp.po",
+        "$TURBO_ROOT$/lingui.config.js"
+      ]
     },
     "test": {
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
@@ -12,8 +17,12 @@
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/e2e/**/*.ts",
-        "$TURBO_ROOT$/e2e/package.json"
+        "$TURBO_ROOT$/tests/*.ts",
+        "$TURBO_ROOT$/tests/integration/**/*.ts",
+        "$TURBO_ROOT$/tests/helpers/**/*.ts",
+        "$TURBO_ROOT$/tests/e2e/**/*.ts",
+        "$TURBO_ROOT$/tests/package.json",
+        "$TURBO_ROOT$/tests/e2e/package.json"
       ],
       "outputs": [".react-router/types/**", ".cache/typecheck.tsbuildinfo"]
     }

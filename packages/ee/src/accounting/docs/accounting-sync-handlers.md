@@ -11,8 +11,8 @@ cd packages/ee && pnpm exec vitest list src/accounting
 cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/accounting \
   src/inngest/functions/integrations/reconcile src/inngest/functions/events/subscriptions-mapping
 # Tenant scoping, bill costing, payment push and pull, the drain while sync is off
-cd e2e && pnpm exec vitest list database/integrations/accounting-sync \
-  database/integrations/accounting-sync-journals.test.ts
+cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
+  integration/integrations/accounting-sync-journals.test.ts
 ```
 
 - The reconciler's decision table is `reconcile-golden.test.ts`; change it with the decision.

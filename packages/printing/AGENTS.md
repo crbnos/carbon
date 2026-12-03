@@ -57,7 +57,6 @@ pnpm exec turbo run typecheck --filter=@carbon/printing
 ## Design records
 
 - `packages/printing/docs/printing-system.md` — the architecture and the request flow.
-- `packages/printing/printing-integration.md`
 
 ## Feature guides
 

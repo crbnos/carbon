@@ -8,7 +8,7 @@ The Linear client (GraphQL, a personal API key), its settings, its routes and it
 # The status map
 cd packages/ee && pnpm exec vitest list src/linear
 # The signed webhook, against a real database (the "Linear" block)
-cd e2e && pnpm exec vitest list database/integrations/webhooks
+cd tests && pnpm exec vitest list integration/integrations/webhooks
 # The engine the job calls
 cd packages/ee && pnpm exec vitest list src/issue-sync
 ```

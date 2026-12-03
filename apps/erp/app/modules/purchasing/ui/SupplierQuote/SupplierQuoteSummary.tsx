@@ -28,7 +28,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { LuChevronRight, LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { DateTime, SupplierAvatar } from "~/components";
+import { DateTime } from "~/components";
 import { useAccounts } from "~/components/Form/Account";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
@@ -413,7 +413,6 @@ const SupplierQuoteSummary = () => {
             <CardTitle>{routeData?.quote.supplierQuoteId}</CardTitle>
           </div>
           <div className="flex flex-col gap-1 items-end">
-            <SupplierAvatar supplierId={routeData?.quote.supplierId ?? null} />
             {routeData?.quote?.expirationDate && (
               <span className="text-xs text-muted-foreground tracking-tight">
                 Expires{" "}

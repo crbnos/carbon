@@ -10,7 +10,7 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 | `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
 | `onboarding.setup.e2e.ts` | Signs in once, onboards a new company with no demo data, and saves the session the tests use in both apps |
 | `e2e.config.ts` | What a run starts and where: free ports, and the run's own stack, which `crbn test` hands it |
-| `serve.ts` | Starts `apps/erp/build` and `apps/mes/build` |
+| `serve.ts` | Starts the built ERP and MES (the `build` folder each app's build writes) |
 | `.e2e/` | What a run leaves, with the saved session and the two apps' log, `app.log` (ignored) |
 
 `crbn test --e2e` (the `e2e` script) brings its own stack, builds both apps (no time when nothing changed), and runs the tests in Playwright's runner image, so nothing installs a browser. No `crbn up` is needed:

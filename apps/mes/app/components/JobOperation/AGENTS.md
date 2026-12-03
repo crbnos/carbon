@@ -6,7 +6,7 @@ The operator's screens for one job operation (operation, assembly and inspection
 
 ```bash
 # Integration tests: run on every pull request
-cd e2e && pnpm exec vitest list database/mes
+cd tests && pnpm exec vitest list integration/mes
 # Unit tests beside the MES code
 cd apps/mes && pnpm exec vitest list
 # The timer and the floor rule, shared with the ERP's API

@@ -1946,7 +1946,7 @@ export async function upsertContractor(
         abilities?: string[];
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
@@ -1954,7 +1954,7 @@ export async function upsertContractor(
         abilities?: string[];
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   const { abilities, ...contractor } = contractorWithAbilities;
@@ -2034,14 +2034,14 @@ export async function upsertFailureMode(
 type LocationInsert = Omit<z.infer<typeof locationValidator>, "id"> & {
   companyId: string;
   createdBy: string;
-  customFields?: Json;
+  customFields?: NonNullable<Json>;
 };
 
 type LocationUpdate = Omit<z.infer<typeof locationValidator>, "id"> & {
   id: string;
   companyId: string;
   updatedBy: string;
-  customFields?: Json;
+  customFields?: NonNullable<Json>;
 };
 
 function insertLocation(
@@ -2127,7 +2127,7 @@ export async function insertMaintenanceDispatch(
     plannedStartTime?: string;
     plannedEndTime?: string;
     takesWorkCenterOffline?: boolean;
-    content?: Json;
+    content?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; maintenanceDispatchId: string } | null;
@@ -2263,11 +2263,11 @@ export async function upsertPartner(
     | (Omit<z.infer<typeof partnerValidator>, "supplierId"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof partnerValidator>, "supplierId"> & {
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("updatedBy" in partner) {
@@ -2335,7 +2335,7 @@ export async function insertProcess(
   process: Omit<z.infer<typeof processValidator>, "id"> & {
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { batchRules, rest: withoutRules } = extractBatchRules(process);
@@ -2431,7 +2431,7 @@ export async function updateProcess(
     id: string;
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{ error: string | null; code?: string }> {
   const { batchRules, rest: withoutRules } = extractBatchRules(process);
@@ -2585,13 +2585,13 @@ export async function upsertWorkCenter(
     | (Omit<z.infer<typeof workCenterValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof workCenterValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in workCenter) {

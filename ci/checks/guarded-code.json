@@ -122,6 +122,11 @@
       "tests": ["tests/integration/items/item-write-transactions.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/items/items.service.ts",
+      "functions": ["updateChangeNoticeAffectedItemChangeType"],
+      "tests": ["tests/integration/items/change-notice-draft-discard.test.ts"]
+    },
+    {
       "file": "apps/erp/app/modules/settings/settings.service.ts",
       "functions": ["updateRecordCustomFields"],
       "tests": ["tests/integration/settings/record-custom-fields.test.ts"]
