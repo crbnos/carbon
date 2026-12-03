@@ -132,6 +132,9 @@ const MultiSelect = forwardRef<HTMLButtonElement, MultiSelectProps>(
             ) : (
               <CommandTrigger
                 role="combobox"
+                // A picker with no label beside it is named by this, not by
+                // its placeholder ("Select").
+                aria-label={props["aria-label"]}
                 size={size}
                 className={cn("min-w-[160px]", className)}
                 ref={ref}
