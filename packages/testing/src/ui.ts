@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { readFile } from "node:fs/promises";
 import { formatDate } from "@carbon/utils/date";
 import { faker } from "@faker-js/faker/locale/en";
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -66,6 +67,11 @@ export interface Ui {
   /** Picks `value` from the list labelled so, for one that is in no form of
    *  its own or that saves when it is picked. */
   choose(label: string, value: string): Promise<void>;
+  /** Picks `file` in the file box labelled so, from the chooser it opens. */
+  upload(label: string, file: UploadFile): Promise<void>;
+  /** Taps the link or menu item that reads `name` and returns the file it
+   *  downloads, as the person gets it. Fails when the download does. */
+  download(name: string): Promise<{ name: string; text: string }>;
   /** Types into a cell of a grid, found as a reader finds it: the row that
    *  holds `row`, under the heading `column`. */
   enter(row: string, column: string, value: string | number): Promise<void>;
@@ -85,6 +91,9 @@ export interface Ui {
   /** Waits until the page is hydrated and no navigation or request runs. */
   idle(): Promise<void>;
 }
+
+/** A text file a person picks to upload: `{ name: "wbs.csv", mimeType: "text/csv", text }`. */
+export type UploadFile = { name: string; mimeType: string; text: string };
 
 /** What a form is filled with: any field may be one of those its picker lists. */
 type Filling<Input extends FieldValues> = {
@@ -484,6 +493,37 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
           .press("Escape");
       }
       await idle();
+    },
+    async upload(label, file) {
+      await idle();
+      const choosing = page.waitForEvent("filechooser");
+      await scope.getByLabel(labelled(label)).click();
+      await (
+        await choosing
+      ).setFiles({
+        name: file.name,
+        mimeType: file.mimeType,
+        buffer: Buffer.from(file.text)
+      });
+      await idle();
+    },
+    async download(name) {
+      await idle();
+      const control = scope
+        .getByRole("link", byName(name))
+        .or(scope.getByRole("menuitem", byName(name)))
+        .first();
+      const downloading = page.waitForEvent("download", {
+        timeout: ANSWER_TIMEOUT
+      });
+      await control.click();
+      const file = await downloading;
+      const failure = await file.failure();
+      if (failure) throw new Error(`${name} downloaded nothing: ${failure}`);
+      return {
+        name: file.suggestedFilename(),
+        text: await readFile(await file.path(), "utf8")
+      };
     },
     async enter(row, column, value) {
       await idle();

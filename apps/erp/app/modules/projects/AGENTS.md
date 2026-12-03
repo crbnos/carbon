@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/projects
 cd apps/erp && pnpm exec vitest list app/modules/projects
 ```
 
-- Browser flows: none yet. `tests/e2e/` has no projects folder and no projects records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/projects/` (the WBS: 881F templates, pinned codes, CSV and MS Project XML), records in `tests/e2e/records/projects/`. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
 - Saving and submitting time is tested with people: `tests/integration/people/save-timesheet-entry.test.ts`, `tests/integration/people/submit-timesheet-week.test.ts`.
 - Project stock is tested with inventory: `tests/integration/inventory/post-receipt/project-receipt.test.ts`, `tests/integration/inventory/post-receipt/grouped-receipt.test.ts`, `tests/integration/inventory/issue/project-issue.test.ts`.
 - Billing and invoices: `tests/integration/sales/generate-contract-billable-items.test.ts`, `tests/integration/invoicing/create-project-billing-invoices.test.ts`, `tests/integration/invoicing/post-purchase-invoice/project-invoice.test.ts`.

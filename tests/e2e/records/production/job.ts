@@ -16,7 +16,7 @@ import type {
 } from "~/modules/production/production.models";
 import { laterDate } from "../made-up.ts";
 
-const newJob = form<TestFormInput<typeof jobValidator>>("job");
+export const newJob = form<TestFormInput<typeof jobValidator>>("job");
 const newMaterial =
   form<TestFormInput<typeof jobMaterialValidator>>("job.material");
 const completion =

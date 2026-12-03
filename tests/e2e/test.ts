@@ -32,6 +32,7 @@ import { bulkJobs, job } from "./records/production/job.ts";
 import { machineTime } from "./records/production/machine-time.ts";
 import { operationBatch } from "./records/production/operation-batch.ts";
 import { operation } from "./records/production/operation.ts";
+import { project } from "./records/projects/project.ts";
 import { lease } from "./records/purchasing/lease.ts";
 import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
 import { supplierQuote } from "./records/purchasing/supplier-quote.ts";
@@ -81,6 +82,7 @@ function bindRecords(context: Context) {
     periodClose: bindCreate(periodClose, context),
     pickingList: bindCreate(pickingList, context),
     process: bindCreate(process, context),
+    project: bindCreate(project, context),
     purchaseInvoice: bindCreate(purchaseInvoice, context),
     purchaseOrder: bindCreate(purchaseOrder, context),
     quote: bindCreate(quote, context),

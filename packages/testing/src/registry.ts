@@ -90,6 +90,7 @@ export const TestRegistry = {
     "part.purchasing",
     "payment",
     "process",
+    "project",
     "purchaseInvoice",
     "purchaseInvoice.delivery",
     "purchaseInvoice.line",
