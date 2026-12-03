@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - name: Look for the snapshot
         id: saved
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           lookup-only: true
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
@@ -64,7 +64,7 @@ jobs:
           docker save "$image" | zstd -T0 -3 -q -o "$RUNNER_TEMP/crbn-test-db.tar.zst"
           ls -lh "$RUNNER_TEMP/crbn-test-db.tar.zst"
       - if: steps.saved.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
           key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
