@@ -2,10 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Copy Entry makes a Draft with the original's lines and dimensions. Reverse
-// Entry posts on the date it is given, keeps each line's dimensions, and
-// refuses a date the entry cannot be reversed on.
-
 import { parseDate } from "@internationalized/date";
 import { type Company, seed, stampCutover, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -210,7 +206,6 @@ test("Reverse Entry with no date refuses an entry dated after today", async ({
   company,
   client
 }) => {
-  // Today would undo the entry in a period it never touched.
   const { journalId } = await postedJournal(company, {
     postingDate: nextMonth(company)
   });
@@ -253,13 +248,11 @@ test("the reverse operation needs Edit on journal entries and shows the rule's r
       data: { postingDate }
     });
 
-  // Create alone may start a journal entry, not reverse a posted one.
   const creator = await reverse({
     "accounting.journalEntries": ["view", "create"]
   });
   expect(creator.error).toMatchObject({ category: "forbidden" });
 
-  // A refusal of the data reaches the caller as a rule, not an internal error.
   const tooLate = await reverse(ACCOUNTING, nextMonth(company));
   expect(tooLate.error).toMatchObject({ category: "rule" });
   expect(await reversalsOf(company, journalId)).toEqual([]);
@@ -304,7 +297,6 @@ test("Copy Entry makes a Draft with the lines and dimensions, without document k
       valueId: null
     }
   ]);
-  // The original is untouched.
   expect((await journalOf(company, journalId)).status).toBe("Posted");
 });
 

@@ -35,7 +35,6 @@ export function useJournalEntryMenu(
   const canEdit = permissions.has({ "accounting.journalEntries": "Edit" });
   const isDraft = journalEntry.status === "Draft";
   // A run's journal is reversed through its run (Reverse Run), not here.
-  // Edit, as the reverseJournalEntry operation requires.
   const canReverse =
     canEdit &&
     journalEntry.status === "Posted" &&

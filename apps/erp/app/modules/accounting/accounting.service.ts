@@ -8159,8 +8159,6 @@ export async function reverseJournalEntry(
   const cutover = await requireAccountingCutover(client, companyId);
   if (cutover.error) return { data: null, error: cutover.error };
 
-  // 1. The original's header, through RLS. The transaction reads it again
-  // under a lock.
   const original = await client
     .from("journal")
     .select("journalEntryId, status, sourceType, postingDate")
@@ -8182,8 +8180,6 @@ export async function reverseJournalEntry(
     );
   }
 
-  // 2. The reversal's date: the date given, else today. It posts as an
-  // "accounting" source: a Closed period rejects; a Locked one still accepts.
   const today = datetime.today(await getCompanyTimeZone(client, companyId));
   const postingDate = data.postingDate ?? today.toString();
   const dateRefusal = reversalDateRefusal(postingDate, {
@@ -8299,8 +8295,6 @@ export async function copyJournalEntry(
       .returning("id")
       .executeTakeFirstOrThrow();
 
-    // One statement: each new line takes a fresh reference, which pairs it
-    // with its original for the dimension copy. createdAt keeps line order.
     await sql`
       WITH "source" AS MATERIALIZED (
         SELECT "id", "accountId", "description", "amount",

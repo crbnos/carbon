@@ -38,7 +38,6 @@ const JournalEntryReverseForm = ({
 }: JournalEntryReverseFormProps) => {
   const { t } = useLingui();
   const companyToday = useCompanyToday();
-  // Today, unless the entry is dated later than today.
   const defaultDate = companyToday < postingDate ? postingDate : companyToday;
 
   return (
@@ -56,8 +55,6 @@ const JournalEntryReverseForm = ({
             action={action}
             className="flex flex-col h-full"
             defaultValues={{ postingDate: defaultDate }}
-            // The action redirects back to this page, so close the dialog;
-            // a refusal shows as the flash.
             onAfterSubmit={onClose}
           >
             <ModalDrawerHeader>

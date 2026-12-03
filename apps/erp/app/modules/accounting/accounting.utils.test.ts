@@ -1611,8 +1611,6 @@ describe("accountClassMatchesIncomeBalance", () => {
 });
 
 describe("reversalDateRefusal", () => {
-  // An entry posted 2026-11-19, reversed while today is 2026-12-01: the
-  // reversal may fall from 2026-11-19 to the end of December.
   const dates = { originalDate: "2026-11-19", today: "2026-12-01" };
 
   it.each(["2026-11-19", "2026-12-01", "2026-12-31"])("allows %s", (date) =>
