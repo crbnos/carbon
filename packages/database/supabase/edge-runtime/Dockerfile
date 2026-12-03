@@ -50,6 +50,6 @@ COPY --chown=deno:deno packages/database/supabase/functions /home/deno/functions
 COPY --chown=deno:deno --from=cache /deno-cache /home/deno/.deno-cache
 ENV DENO_DIR=/home/deno/.deno-cache
 
-USER deno
+USER 1000:1000
 EXPOSE 9000
 CMD ["start", "--main-service", "/home/deno/functions/main"]

@@ -139,10 +139,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
+# Runs as node (uid 1000), never root, and owns what it may write: the
+# supabase CLI keeps state in packages/database/supabase/.temp.
 # Pre-seeded corepack cache, so `pnpm exec` never dials npmjs from the migrate Job.
-COPY --from=bootstrap-deps /root/.cache/node/corepack /root/.cache/node/corepack
-COPY --from=bootstrap-deps /repo /repo
+ENV COREPACK_HOME=/home/node/.cache/node/corepack
+COPY --chown=1000:1000 --from=bootstrap-deps /root/.cache/node/corepack /home/node/.cache/node/corepack
+COPY --chown=1000:1000 --from=bootstrap-deps /repo /repo
 WORKDIR /repo/packages/database
+USER 1000:1000
 CMD ["bash"]
 
 # The image's former name. BYOC builds it by this target; remove once it
@@ -199,7 +203,7 @@ COPY apps/${APP}/server ./apps/${APP}/server
 COPY --from=build /repo/apps/${APP}/build ./apps/${APP}/build
 EXPOSE 3000
 WORKDIR /repo/apps/${APP}
-USER node
+USER 1000:1000
 # The start script's own command (apps/*/package.json), run by Node as the
 # container's first process, so a stop signal reaches the server and it closes
 # cleanly. A script runner in between (pnpm, node --run) swallows the signal.

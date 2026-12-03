@@ -82,7 +82,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           rm -f trivy.yaml trivy.yml .trivyignore .trivyignore.yaml
-          for file in trivy.yaml .trivyignore; do
+          for file in trivy.yaml .trivyignore .trivyignore.yaml; do
             if git cat-file -e "HEAD^1:$file" 2>/dev/null; then
               git show "HEAD^1:$file" > "$file"
             fi

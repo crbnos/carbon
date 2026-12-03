@@ -1,0 +1,11 @@
+# Findings Trivy reports that are accepted, each with the reason (trivy.yaml
+# points Trivy here). A pull request is scanned with main's copy of this file.
+
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - apps/assembler/occt.Dockerfile
+    statement: >-
+      The image only carries /opt/occt for the assembler's build to copy;
+      nothing runs in it. A USER line would change the OCCT sources' hash,
+      which recompiles OpenCASCADE and redeploys the assembler.
