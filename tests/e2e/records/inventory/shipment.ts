@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { bindRecord, defineRecord } from "@carbon/testing/helpers";
+import { bindRecord, defineRecord, expect } from "@carbon/testing/helpers";
+import { pdfText } from "../../pdf.ts";
 import { salesInvoice } from "../invoicing/sales-invoice.ts";
 import { expectJournal } from "../journal.ts";
 
@@ -38,6 +39,15 @@ export const shipment = defineRecord({
 
       /** What its pages must show. */
       assert: {
+        /** The PDF its documents offer (a packing slip, or a contract's
+         *  receiving report) prints each of `texts`. */
+        async prints(...texts: string[]) {
+          await app.goto(`/x/shipment/${shipment.id}/details`);
+          const file = await ui.openFile("Packing Slip PDF");
+          expect(file.type).toContain("application/pdf");
+          const printed = pdfText(file.body);
+          for (const text of texts) expect(printed).toContain(text);
+        },
         /** What it put in the general ledger, by account number. */
         hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
           expectJournal(context, `/x/shipment/${shipment.id}`, accounts),

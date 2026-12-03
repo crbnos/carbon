@@ -45,6 +45,8 @@ test.describe("sales.prototype-clin", () => {
     const shipment = await contract.deliver(line);
     await shipment.postDelivery();
     await shipment.assert.hasStatus("Posted");
+    // A contract's delivery prints as a receiving report of what it shipped.
+    await shipment.assert.prints("Receiving Report", part.readableId);
     // The one unit, delivered today.
     await contract.assert.lineShows(
       line,

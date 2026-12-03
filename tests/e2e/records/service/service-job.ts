@@ -17,6 +17,7 @@ import type {
   serviceJobTimeValidator,
   serviceJobValidator
 } from "~/modules/service/service.models";
+import { pdfText } from "../../pdf.ts";
 import { salesInvoice } from "../invoicing/sales-invoice.ts";
 import { inDays, laterDate } from "../made-up.ts";
 
@@ -198,6 +199,15 @@ export const serviceJob = defineRecord({
           } else {
             await expect(billRate()).toBeEnabled();
           }
+        },
+        /** The estimate's PDF, as its Preview opens it, prints each of
+         *  `texts`. */
+        async estimatePrints(...texts: string[]) {
+          await app.goto(page);
+          const file = await ui.openFile("Preview");
+          expect(file.type).toContain("application/pdf");
+          const printed = pdfText(file.body);
+          for (const text of texts) expect(printed).toContain(text);
         },
         /** A line of its estimate, as the explorer sums it. */
         async hasEstimateLine(line: string, amount: string) {

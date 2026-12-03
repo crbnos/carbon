@@ -56,6 +56,12 @@ test.describe("service.serviceJob", () => {
     const line = await job.addLaborEstimate(2, "$110.00");
     await job.assert.hasEstimateLine(line.description ?? "", "2 h × $110.00");
     await job.assert.hasEstimateLine(line.description ?? "", "$220.00");
+    // What the customer is sent prints the same.
+    await job.assert.estimatePrints(
+      line.description ?? "",
+      "2 h $110.00 / h $220.00",
+      "Total $220.00"
+    );
 
     await job.sendEstimate();
     await job.assert.hasStatus("Awaiting Approval");

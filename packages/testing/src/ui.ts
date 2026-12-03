@@ -5,7 +5,12 @@
 import { readFile } from "node:fs/promises";
 import { formatDate } from "@carbon/utils/date";
 import { faker } from "@faker-js/faker/locale/en";
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request
+} from "@playwright/test";
 import { any, type FieldValue, type FieldValues, type Form } from "./form.ts";
 import { getTestId, type TestIdName } from "./registry.ts";
 
@@ -72,6 +77,10 @@ export interface Ui {
   /** Taps the link or menu item that reads `name` and returns the file it
    *  downloads, as the person gets it. Fails when the download does. */
   download(name: string): Promise<{ name: string; text: string }>;
+  /** Taps the button or link that reads `name`, which opens a file in a new
+   *  tab (a PDF), and returns that file's type and bytes, as the signed-in
+   *  person gets them; the tab is closed again. */
+  openFile(name: string): Promise<{ type: string; body: Buffer }>;
   /** Types into the list labelled so to look for `text`, as a person does
    *  in a picker that lists nothing they want until searched (the people
    *  pickers). The list stays open; `press` picks from it. */
@@ -545,6 +554,42 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
       return {
         name: file.suggestedFilename(),
         text: await readFile(await file.path(), "utf8")
+      };
+    },
+    async openFile(name) {
+      await idle();
+      const control = scope
+        .getByRole("button", byName(name))
+        .or(scope.getByRole("link", byName(name)))
+        .or(scope.getByRole("menuitem", byName(name)))
+        .first();
+      // The new tab's first request is the file: a headless browser
+      // downloads a PDF, so the tab itself never shows an address. A popup's
+      // first request comes before its frame does.
+      const fromTab = (request: Request) => {
+        try {
+          return request.frame().page() !== page;
+        } catch {
+          return true;
+        }
+      };
+      const requested = page.context().waitForEvent("request", {
+        predicate: (request) =>
+          request.isNavigationRequest() && fromTab(request),
+        timeout: ANSWER_TIMEOUT
+      });
+      const opening = page.context().waitForEvent("page", {
+        timeout: ANSWER_TIMEOUT
+      });
+      await control.click();
+      const at = (await requested).url();
+      const response = await page.request.get(at);
+      await (await opening).close();
+      if (!response.ok())
+        throw new Error(`${name} opened ${at}: ${response.status()}`);
+      return {
+        type: response.headers()["content-type"] ?? "",
+        body: await response.body()
       };
     },
     async search(label, text) {
