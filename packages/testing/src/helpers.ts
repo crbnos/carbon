@@ -20,7 +20,7 @@ export {
   unique
 } from "./record.ts";
 export { any, form, type TestFormInput } from "./form.ts";
-export { createApp };
+export { createApp, createUi };
 export type { App, Ui };
 
 /** What the suite needs from the place it runs. */

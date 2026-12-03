@@ -4,11 +4,15 @@
 
 import { env } from "node:process";
 import {
+  type App,
   bindCreate,
   createApp,
+  createUi,
   faker,
-  test as base
+  test as base,
+  type Ui
 } from "@carbon/testing/helpers";
+import type { Page } from "@playwright/test";
 import { holdCompany } from "./company-lock.ts";
 import type { Context, Setup } from "./context.ts";
 import { fixedAsset } from "./records/accounting/fixed-asset.ts";
@@ -139,6 +143,20 @@ export type Carbon = ReturnType<typeof bindRecords> & {
    * tests are about it.
    */
   approvedSupplier(): Promise<Supplier>;
+  /**
+   * Someone else, in a browser of their own: their own cookies, so signing
+   * them in leaves the test's user signed in on `page`. Signed out until they
+   * join from an invite (`join` in records/users/employee.ts) or sign up.
+   * Their browser closes with the test.
+   */
+  someoneElse(): Promise<Someone>;
+};
+
+/** Another person at the app, with the records bound to their own page. */
+export type Someone = ReturnType<typeof bindRecords> & {
+  page: Page;
+  ui: Ui;
+  app: App;
 };
 
 /** `@carbon/testing`'s `test`, with the records as `carbon` in every test. */
@@ -173,7 +191,10 @@ export const test = base.extend<
     },
     { scope: "worker" }
   ],
-  carbon: async ({ page, baseURL, ui, shared, fakerSeed }, use) => {
+  carbon: async (
+    { page, baseURL, ui, shared, fakerSeed, browser, locale },
+    use
+  ) => {
     /** Makes `name` once per worker; a failure lets the next test try again. */
     async function once<Name extends keyof Shared>(
       name: Name,
@@ -236,10 +257,31 @@ export const test = base.extend<
       setup
     });
 
+    const others: Awaited<ReturnType<typeof browser.newContext>>[] = [];
+    const someoneElse = async (): Promise<Someone> => {
+      // Not the suite's saved session, which a context made here would get.
+      const context = await browser.newContext({
+        baseURL,
+        locale,
+        storageState: { cookies: [], origins: [] }
+      });
+      others.push(context);
+      const theirs = await context.newPage();
+      const theirUi = createUi(theirs);
+      const theirApp = createApp(theirs, baseURL ?? "");
+      return {
+        ...bindRecords({ app: theirApp, ui: theirUi, setup }),
+        page: theirs,
+        ui: theirUi,
+        app: theirApp
+      };
+    };
+
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use({
       ...records,
       setup,
+      someoneElse,
       approvedSupplier: () =>
         once("approvedSupplier", async () => {
           const supplier = await records.supplier.create();
@@ -249,5 +291,6 @@ export const test = base.extend<
           return { name, location, contact };
         })
     });
+    await Promise.all(others.map((context) => context.close()));
   }
 });

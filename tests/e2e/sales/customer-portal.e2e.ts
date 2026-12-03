@@ -11,8 +11,7 @@ test.describe("sales.customer-portal", () => {
   // The link is all a customer needs: no sign-in, and only the orders the
   // company has committed to, each due on the day it promised.
   test("a customer's portal link shows their confirmed orders to anyone, and no draft", async ({
-    carbon,
-    browser
+    carbon
   }) => {
     const customer = await carbon.customer.create();
     const [confirmedPart, draftPart] = [
@@ -33,26 +32,21 @@ test.describe("sales.customer-portal", () => {
     await portal.assert.expiresOn(portal.entered.expiresOn ?? "");
 
     // Someone with the link and no account at all.
-    const visitor = await browser.newContext({ locale: "en-US" });
-    try {
-      const page = await visitor.newPage();
-      const response = await page.goto(portal.link);
-      expect(response?.status()).toBe(200);
-      const row = page
-        .getByRole("row")
-        .filter({ hasText: confirmedPart.readableId });
-      // Due on the line's promised date; no job builds it, so nothing is
-      // reported complete.
-      await expect(row).toContainText(
-        formatDate(line.entered.promisedDate ?? "")
-      );
-      await expect(
-        row.getByRole("cell", { name: "-", exact: true })
-      ).toHaveCount(1);
-      await expect(page.getByText(draftPart.readableId)).toHaveCount(0);
-    } finally {
-      await visitor.close();
-    }
+    const { page } = await carbon.someoneElse();
+    const response = await page.goto(portal.link);
+    expect(response?.status()).toBe(200);
+    const row = page
+      .getByRole("row")
+      .filter({ hasText: confirmedPart.readableId });
+    // Due on the line's promised date; no job builds it, so nothing is
+    // reported complete.
+    await expect(row).toContainText(
+      formatDate(line.entered.promisedDate ?? "")
+    );
+    await expect(row.getByRole("cell", { name: "-", exact: true })).toHaveCount(
+      1
+    );
+    await expect(page.getByText(draftPart.readableId)).toHaveCount(0);
   });
 
   test("a portal link cannot expire today", async ({ carbon }) => {
