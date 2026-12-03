@@ -23,6 +23,7 @@ import {
 } from "./records/accounting/period-run.ts";
 import { kanban } from "./records/inventory/kanban.ts";
 import { pickingList } from "./records/inventory/picking-list.ts";
+import { storageType } from "./records/inventory/storage-type.ts";
 import { storageUnit } from "./records/inventory/storage-unit.ts";
 import { warehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
 import { memo } from "./records/invoicing/memo.ts";
@@ -117,6 +118,7 @@ function bindRecords(context: Context) {
     settings: companySettings(context),
     serviceJob: bindCreate(serviceJob, context),
     ssoConnection: bindCreate(ssoConnection, context),
+    storageType: bindCreate(storageType, context),
     storageUnit: bindCreate(storageUnit, context),
     supplier: bindCreate(supplier, context),
     supplierQuote: bindCreate(supplierQuote, context),

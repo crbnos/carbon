@@ -128,6 +128,7 @@ export const TestRegistry = {
     "serviceJob.time",
     "sso.connection",
     "sso.domain",
+    "storageType",
     "storageUnit",
     "supplier",
     "supplier.contact",

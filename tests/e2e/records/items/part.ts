@@ -225,6 +225,15 @@ export const part = defineRecord({
           }
         },
 
+        /** Stock on hand that planning does not count on: it is in storage
+         *  units that are non-nettable. */
+        async leavesOutOfPlanning(quantity: number) {
+          await app.goto(`/x/part/${part.id}/planning`);
+          await ui.sees(
+            `${quantity} in non-nettable storage, not planned against`
+          );
+        },
+
         /** Whether it is active: only an active part reaches the item pickers. */
         async isActive(active: boolean) {
           await app.goto(`/x/part/${part.id}/details`);
