@@ -81,6 +81,7 @@ export const TestRegistry = {
     "lease.asset",
     "location",
     "login",
+    "maintenanceDispatch",
     "memo",
     "method.material",
     "onboarding.company",

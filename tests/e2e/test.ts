@@ -42,6 +42,7 @@ import { supplierType } from "./records/purchasing/supplier-type.ts";
 import { supplier } from "./records/purchasing/supplier.ts";
 import { inspectionPlan } from "./records/quality/inspection-plan.ts";
 import { location } from "./records/resources/location.ts";
+import { maintenanceDispatch } from "./records/resources/maintenance-dispatch.ts";
 import { process } from "./records/resources/process.ts";
 import { training } from "./records/resources/training.ts";
 import { workCenter } from "./records/resources/work-center.ts";
@@ -80,6 +81,7 @@ function bindRecords(context: Context) {
     location: bindCreate(location, context),
     machineTime: machineTime(context),
     memo: bindCreate(memo, context),
+    maintenanceDispatch: bindCreate(maintenanceDispatch, context),
     operation: bindCreate(operation, context),
     operationBatch: bindCreate(operationBatch, context),
     part: bindCreate(part, context),
