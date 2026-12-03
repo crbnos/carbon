@@ -20,6 +20,7 @@
     "./fetch-all": "./src/fetch-all.ts",
     "./job-quantities-engine": "./src/job-quantities-engine.ts",
     "./json": "./src/json.ts",
+    "./error-reason": "./src/error-reason.ts",
     "./price-trace": "./src/price-trace.ts",
     "./rows": "./src/rows.ts",
     "./scrappable-parts": "./src/scrappable-parts.ts",

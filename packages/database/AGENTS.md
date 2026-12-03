@@ -32,6 +32,7 @@ cd packages/database && pnpm exec vitest list src/access
 - Which subpaths exist: `exports` in `package.json`. Each maps to one file.
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
+- Why a database call failed, as data: `databaseReason`, `describeCause` (`src/error-reason.ts`).
 - May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
@@ -62,7 +63,7 @@ cd packages/database && pnpm exec vitest list src/access
 ## How it connects
 
 - apps (`erp`, `mes`) — import the types, the pure subpaths and, on the server, `./client` and `./rows`. ERP services receive the Kysely handle.
-- `@carbon/utils` — depends on this package and re-exports its precision, tax, lease and rental math. This package never imports it.
+- `@carbon/utils` — depends on this package and re-exports its precision, tax, lease and rental math and its error reasons. This package never imports it.
 - `@carbon/planning` — runs MRP on `./mrp-engine` and takes `lockCompanyPlanning`. It depends on this package, so `src/seed-dev.ts` spawns the planner; it does not import it.
 - `@carbon/ee` — owns the audit engine and the one grant writer (`writeAccessGrants`); the audit config and types stay here.
 - `@carbon/jobs` — consumes the event queue (`./event`) and applies demo datasets (`./datasets`).

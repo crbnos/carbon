@@ -22,7 +22,7 @@ export const noInlineUniqueViolation = defineCheck({
   // message, so it names the code as a key, not as a comparison.
   except: [
     "packages/utils/src/errors.ts",
-    "packages/utils/src/error-reason.ts"
+    "packages/database/src/error-reason.ts"
   ],
   banned: [
     {
