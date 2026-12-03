@@ -4,6 +4,7 @@
 
 import {
   defineRecord,
+  expect,
   form,
   type TestFormInput
 } from "@carbon/testing/helpers";
@@ -51,16 +52,20 @@ export const job = defineRecord({
   actions: (job, { app, ui }) => {
     const page = `/x/job/${job.id}/details`;
     return {
-      /** Adds `quantity` of a part from stock to what one of the job takes. */
+      /** Adds `quantity` of a part from stock to what one of the job takes,
+       *  used at its first operation or at the one described `operation`. */
       async addMaterial(input: {
         part: { readableId: string };
         quantity: number;
+        operation?: string;
       }) {
         await app.goto(page);
         await ui.press("Add Item");
+        if (input.operation) await ui.press("Expand Operation");
         await ui.save(newMaterial, {
           itemId: input.part.readableId,
-          quantity: input.quantity
+          quantity: input.quantity,
+          jobOperationId: input.operation
         });
       },
       /** Releases the job to the shop floor. A job needs an operation first. */
@@ -103,6 +108,20 @@ export const job = defineRecord({
           await ui
             .in("dialog")
             .sees("Best case projection", /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+        },
+        /** Its page offers no way to complete it. */
+        async cannotBeCompleted() {
+          await app.goto(page);
+          await expect(ui.action("job.complete").locator).toBeDisabled();
+        },
+        /** Its release is held back, naming the materials with no storage
+         *  unit to draw them from. */
+        async cannotReleaseWithout(materials: string[]) {
+          await app.goto(page);
+          await ui.action("job.release").tap();
+          const dialog = ui.dialog("job.release");
+          await dialog.sees("Missing Storage Units", ...materials);
+          await expect(dialog.action("submit").locator).toBeDisabled();
         }
       }
     };
