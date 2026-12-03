@@ -71,6 +71,7 @@ allowBuilds:
 patchedDependencies:
   "@react-router/dev@7.18.5": patches/@react-router__dev@7.18.5.patch
   "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
+  linguito@0.5.2: patches/linguito@0.5.2.patch
   vite@8.3.3: patches/vite@8.3.3.patch
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 

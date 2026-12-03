@@ -2,7 +2,7 @@
   "name": "@carbon/serve",
   "dependencies": {
     "@fastify/compress": "catalog:",
-    "@fastify/send": "4.1.1",
+    "@fastify/send": "4.2.1",
     "@fastify/static": "catalog:",
     "close-with-grace": "2.5.0",
     "fastify": "catalog:",

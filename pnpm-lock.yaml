@@ -424,6 +424,7 @@ overrides:
 patchedDependencies:
   '@react-router/dev@7.18.5': 26f651e284eca5bd3bc5389f089a09f3ae8d2dbb58b8b3bee0321aebb2960a03
   '@vercel/react-router@1.2.6': fdc988df95f5639f888c552079014d0e615cb4c762f8c25a16d43e4498e21a6a
+  linguito@0.5.2: a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9
   vite@8.3.3: bfbc624a57532fd1559f5580f0327f34a4ae87ee51b66aea3af0cbf740ad3064
   yoga-layout@2.0.1: 47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5
 
@@ -463,7 +464,7 @@ importers:
         version: 18.1.5
       linguito:
         specifier: ^0.5.2
-        version: 0.5.2(@types/react@18.3.28)(react-native-uuid@2.0.4)(tiny-invariant@1.3.3)(typescript@7.1.0-beta)
+        version: 0.5.2(patch_hash=a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9)(@types/react@18.3.28)(react-native-uuid@2.0.4)(tiny-invariant@1.3.3)(typescript@7.1.0-beta)
       lint-staged:
         specifier: 16.4.0
         version: 16.4.0
@@ -3648,8 +3649,8 @@ importers:
         specifier: 'catalog:'
         version: 9.2.0
       '@fastify/send':
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.2.1
+        version: 4.2.1
       '@fastify/static':
         specifier: 'catalog:'
         version: 11.0.0
@@ -5011,9 +5012,6 @@ packages:
 
   '@fastify/proxy-addr@5.1.1':
     resolution: {integrity: sha512-zv07Y9GEuDsJPegZoDFd4SDWaZOW8N2pa0GSrYmKpId/tjt1Hgo3BjZBVjdVpfVrHaA+Qv5jawtS2O50J5xM9g==}
-
-  '@fastify/send@4.1.1':
-    resolution: {integrity: sha512-BYo+EiaKwlxH+WetGk6hAs1d39iP0y1gqB8lGF/qwkJ9ZZ/cBY1vx5NvExb9Sc3yRMFjD5X4Eyh4e4+TzRkzdw==}
 
   '@fastify/send@4.2.1':
     resolution: {integrity: sha512-zOB8L9z444PnGbd1Nd7gNXPz/7bnDR8Z4KNTNSwLVQuE3cTGsU9qUj1N4SjXKK0Tq4cauZYTwB+tqvlqosuKsw==}
@@ -18006,14 +18004,6 @@ snapshots:
       '@fastify/forwarded': 3.0.2
       ipaddr.js: 2.5.0
 
-  '@fastify/send@4.1.1':
-    dependencies:
-      '@lukeed/ms': 2.0.2
-      escape-html: 1.0.3
-      fast-decode-uri-component: 1.0.1
-      http-errors: 2.0.1
-      mime: 3.0.0
-
   '@fastify/send@4.2.1':
     dependencies:
       '@lukeed/ms': 2.0.2
@@ -27356,7 +27346,7 @@ snapshots:
 
   lines-and-columns@1.2.4: {}
 
-  linguito@0.5.2(@types/react@18.3.28)(react-native-uuid@2.0.4)(tiny-invariant@1.3.3)(typescript@7.1.0-beta):
+  linguito@0.5.2(patch_hash=a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9)(@types/react@18.3.28)(react-native-uuid@2.0.4)(tiny-invariant@1.3.3)(typescript@7.1.0-beta):
     dependencies:
       '@ai-sdk/anthropic': 2.0.117(zod@3.25.76)
       '@ai-sdk/openai': 2.0.145(zod@3.25.76)
