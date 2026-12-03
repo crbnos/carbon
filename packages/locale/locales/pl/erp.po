@@ -18825,7 +18825,7 @@ msgid "Material Properties"
 msgstr "Właściwości materiału"
 
 msgid "Material Purchases"
-msgstr ""
+msgstr "Zakupy materiałów"
 
 msgid "Material Quantity"
 msgstr "Ilość materiału"

@@ -18825,7 +18825,7 @@ msgid "Material Properties"
 msgstr "सामग्री गुण"
 
 msgid "Material Purchases"
-msgstr ""
+msgstr "सामग्री की खरीद"
 
 msgid "Material Quantity"
 msgstr "सामग्री की मात्रा"

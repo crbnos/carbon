@@ -18825,7 +18825,7 @@ msgid "Material Properties"
 msgstr "자재 속성"
 
 msgid "Material Purchases"
-msgstr ""
+msgstr "자재 구매"
 
 msgid "Material Quantity"
 msgstr "자재 수량"
