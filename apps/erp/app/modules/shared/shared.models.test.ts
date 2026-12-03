@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   booleanField,
   forceDeleteApprovalRefusal,
+  forceDeleteStatusRefusal,
   forceDeleteNotificationId,
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed,
@@ -409,6 +410,14 @@ describe("force delete", () => {
         userId: "u1"
       })
     ).toBe("Another Admin is approving this force delete right now");
+  });
+
+  it("refuses a Draft, which deletes normally", () => {
+    expect(forceDeleteStatusRefusal("Draft", "AR000001")).toBe(
+      "AR000001 is a Draft: delete it instead, no approval is needed"
+    );
+    expect(forceDeleteStatusRefusal("Posted", "AR000001")).toBeNull();
+    expect(forceDeleteStatusRefusal("Voided", "AR000001")).toBeNull();
   });
 
   it("lets only the requester cancel, any Admin reject", () => {

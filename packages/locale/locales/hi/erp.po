@@ -10668,9 +10668,6 @@ msgstr "निरीक्षण हटाएँ"
 msgid "Delete Inspection Plan"
 msgstr "निरीक्षण योजना हटाएं"
 
-msgid "Delete Instead"
-msgstr ""
-
 msgid "Delete Instruction"
 msgstr "निर्देश हटाएँ"
 
@@ -16820,9 +16817,6 @@ msgstr "यह तय करता है कि अगला चरण क्�
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "यह {status} है: अनुमोदन पहले इसे अमान्य करेगा, जिससे इसकी पोस्टिंग प्रतिवर्तित होगी। यदि अमान्य करना अस्वीकार हो, तो इसकी पोस्टिंग इसके बजाय जर्नल द्वारा प्रतिवर्तित की जाएगी।"
-
-msgid "It is a Draft, so you can delete it now without an approval."
-msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "यह अनुमोदित है लेकिन लागू नहीं किया जा सकता। इसे फिर से खोलें, इन पंक्तियों की जांच करें, फिर इसे फिर से सबमिट करें।"

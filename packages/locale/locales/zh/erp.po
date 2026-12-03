@@ -10668,9 +10668,6 @@ msgstr "删除检验"
 msgid "Delete Inspection Plan"
 msgstr "删除检验计划"
 
-msgid "Delete Instead"
-msgstr ""
-
 msgid "Delete Instruction"
 msgstr "删除说明"
 
@@ -16820,9 +16817,6 @@ msgstr "它决定下一步骤需要什么。"
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "当前状态为{status}：审批时会先作废该记录，并冲销其过账。若作废被拒绝，则改为通过凭证冲销其过账。"
-
-msgid "It is a Draft, so you can delete it now without an approval."
-msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "已审批但无法应用。重新打开它，检查这些行，然后再次提交。"

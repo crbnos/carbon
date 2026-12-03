@@ -74,6 +74,7 @@ import {
   FORCE_DELETE_NO_APPROVER_MESSAGE,
   forceDeleteApprovalRefusal,
   forceDeleteDocumentLabel,
+  forceDeleteStatusRefusal,
   forceDeleteDocumentTypes,
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed
@@ -3988,7 +3989,7 @@ const forceDeleteRule = {
  *
  * @remarks
  * An Admin override for a document the normal delete refuses (anything past
- * Draft). The caller must be an Admin, give a reason and type the document's
+ * Draft; a Draft is refused here and deleted normally). The caller must be an Admin, give a reason and type the document's
  * number. Nothing is deleted here: the request and its `approvalRequest`
  * (type `documentForceDelete`) are opened and its approvers notified
  * (`adminApprovalApproverIds`: the other Admins, Carbon staff aside, or the
@@ -4044,10 +4045,9 @@ export const requestDocumentForceDelete = defineServiceFn({
       );
     }
 
-    const refusal = await service.getForceDeleteRefusal(db, {
-      companyId,
-      document
-    });
+    const refusal =
+      forceDeleteStatusRefusal(document.status, document.readableId) ??
+      (await service.getForceDeleteRefusal(db, { companyId, document }));
     if (refusal) return ctx.error("rule", refusal);
 
     let requestId: string;

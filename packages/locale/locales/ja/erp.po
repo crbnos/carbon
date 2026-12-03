@@ -10668,9 +10668,6 @@ msgstr "検査を削除"
 msgid "Delete Inspection Plan"
 msgstr "検査計画を削除"
 
-msgid "Delete Instead"
-msgstr ""
-
 msgid "Delete Instruction"
 msgstr "組立指示を削除"
 
@@ -16820,9 +16817,6 @@ msgstr "次のステップの要件を決定します。"
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "現在のステータスは {status} です。承認すると、まず取消され、その転記が取り消されます。取消が拒否された場合は、代わりに仕訳によって転記が取り消されます。"
-
-msgid "It is a Draft, so you can delete it now without an approval."
-msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "承認済ですが適用できません。再オープンしてこれらの行を確認してから、もう一度提出してください。"

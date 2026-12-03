@@ -10668,9 +10668,6 @@ msgstr "Elimina controllo"
 msgid "Delete Inspection Plan"
 msgstr "Elimina Piano di controllo"
 
-msgid "Delete Instead"
-msgstr ""
-
 msgid "Delete Instruction"
 msgstr "Elimina istruzione"
 
@@ -16820,9 +16817,6 @@ msgstr "Decide cosa il passo successivo chiede."
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "È {status}: l'approvazione lo storna prima, stornandone le registrazioni. Se lo storno viene rifiutato, le registrazioni vengono invece stornate tramite prima nota."
-
-msgid "It is a Draft, so you can delete it now without an approval."
-msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "È approvato ma non può essere applicato. Riaprilo, controlla queste righe, quindi invialo di nuovo."

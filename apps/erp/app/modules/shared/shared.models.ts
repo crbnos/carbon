@@ -722,6 +722,20 @@ export function forceDeleteApprovalRefusal({
   return "Only one of the account's Admins can approve a force delete";
 }
 
+/**
+ * Why a document cannot be force deleted at its status, or null. A Draft
+ * deletes with its own Delete, with no approval: force delete is for what
+ * that refuses.
+ */
+export function forceDeleteStatusRefusal(
+  status: string,
+  readableId: string
+): string | null {
+  return status === "Draft"
+    ? `${readableId} is a Draft: delete it instead, no approval is needed`
+    : null;
+}
+
 /** Asking is refused when nobody could approve the request. */
 export const FORCE_DELETE_NO_APPROVER_MESSAGE =
   "Nobody in this account can approve a force delete. Carbon staff do not approve them: one of the company's own Admins must ask";

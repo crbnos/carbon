@@ -10668,9 +10668,6 @@ msgstr "Удалить контроль"
 msgid "Delete Inspection Plan"
 msgstr "Удалить план контроля"
 
-msgid "Delete Instead"
-msgstr ""
-
 msgid "Delete Instruction"
 msgstr "Удалить инструкцию"
 
@@ -16820,9 +16817,6 @@ msgstr "Это определяет, что просит следующий ша
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "Документ в статусе {status}: утверждение сначала аннулирует его, сторнируя проводки. Если аннулирование отклонено, проводки сторнируются операцией."
-
-msgid "It is a Draft, so you can delete it now without an approval."
-msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Оно утверждено, но не может быть применено. Откройте его заново, проверьте эти строки, затем отправьте снова."

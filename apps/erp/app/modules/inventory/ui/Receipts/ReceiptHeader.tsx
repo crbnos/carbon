@@ -217,6 +217,7 @@ const ReceiptHeader = () => {
             </DropdownMenuItem>
             <DocumentForceDeleteMenuItem
               forceDelete={routeData}
+              status={receipt.status ?? "Draft"}
               onClick={forceDeleteModal.onOpen}
             />
           </>
@@ -340,9 +341,6 @@ const ReceiptHeader = () => {
           approverIds={routeData.approverIds}
           onVoid={
             isPosted && isVoidable && !isInvoiced ? voidModal.onOpen : undefined
-          }
-          onDelete={
-            receipt.status === "Draft" ? deleteDisclosure.onOpen : undefined
           }
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}

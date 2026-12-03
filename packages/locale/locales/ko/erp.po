@@ -10668,9 +10668,6 @@ msgstr "검사 삭제"
 msgid "Delete Inspection Plan"
 msgstr "검사 계획 삭제"
 
-msgid "Delete Instead"
-msgstr ""
-
 msgid "Delete Instruction"
 msgstr "지시 삭제"
 
@@ -16820,9 +16817,6 @@ msgstr "다음 단계가 요청하는 것을 결정합니다."
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "현재 상태는 {status}입니다. 승인하면 먼저 무효 처리되어 전기가 역분개됩니다. 무효 처리가 거부되면 대신 전표로 전기가 역분개됩니다."
-
-msgid "It is a Draft, so you can delete it now without an approval."
-msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "승인되었지만 적용할 수 없습니다. 다시 열어 이 행을 확인한 후 다시 제출하세요."

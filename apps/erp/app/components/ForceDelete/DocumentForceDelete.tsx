@@ -143,16 +143,10 @@ export function ForceDeleteWaitingOn({
 
 /**
  * What to try before a force delete: voiding keeps the record and reverses
- * its postings, and a Draft deletes without an approval.
+ * its postings, with no approval.
  */
-export function ForceDeleteAlternatives({
-  onVoid,
-  onDelete
-}: {
-  onVoid?: () => void;
-  onDelete?: () => void;
-}) {
-  if (!onVoid && !onDelete) return null;
+export function ForceDeleteAlternatives({ onVoid }: { onVoid?: () => void }) {
+  if (!onVoid) return null;
   return (
     <Alert variant="info">
       <LuInfo />
@@ -162,23 +156,13 @@ export function ForceDeleteAlternatives({
       <AlertDescription>
         <VStack spacing={2}>
           <p>
-            {onVoid ? (
-              <Trans>
-                Voiding reverses its postings and keeps it on record. That is
-                usually all a mistake needs, and it needs no approval.
-              </Trans>
-            ) : (
-              <Trans>
-                It is a Draft, so you can delete it now without an approval.
-              </Trans>
-            )}
+            <Trans>
+              Voiding reverses its postings and keeps it on record. That is
+              usually all a mistake needs, and it needs no approval.
+            </Trans>
           </p>
-          <Button variant="secondary" onClick={onVoid ?? onDelete}>
-            {onVoid ? (
-              <Trans>Void Instead</Trans>
-            ) : (
-              <Trans>Delete Instead</Trans>
-            )}
+          <Button variant="secondary" onClick={onVoid}>
+            <Trans>Void Instead</Trans>
           </Button>
         </VStack>
       </AlertDescription>
@@ -199,18 +183,22 @@ function isPosted(status: string) {
 }
 
 /**
- * "Force Delete (Admin)" for a document header's menu: Admins only, disabled
- * while a request is open. An Admin holds Full on every page, so it needs no
- * delete check of its own.
+ * "Force Delete (Admin)" for a document header's menu: Admins only, never on
+ * a Draft (its own Delete needs no approval; `forceDeleteStatusRefusal`), and
+ * disabled while a request is open. An Admin holds Full on every page, so it
+ * needs no delete check of its own.
  */
 export function DocumentForceDeleteMenuItem({
   forceDelete,
+  status,
   onClick
 }: {
   forceDelete: DocumentForceDeleteData | undefined;
+  /** The document's status now. */
+  status: string;
   onClick: () => void;
 }) {
-  if (!forceDelete?.isAdmin) return null;
+  if (!forceDelete?.isAdmin || status === "Draft") return null;
   return (
     <DropdownMenuItem
       disabled={!!forceDelete.forceDeleteRequest}
@@ -235,28 +223,24 @@ export function DocumentForceDeleteModal({
   status,
   approverIds,
   onVoid,
-  onDelete,
   open,
   onClose
 }: DocumentRef & {
   approverIds: string[];
   /** Opens the document's own void, offered instead (`ForceDeleteAlternatives`). */
   onVoid?: () => void;
-  /** Opens the document's own delete, offered instead for a Draft. */
-  onDelete?: () => void;
   open: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher<{}>();
   const approval = useForceDeleteApprovalNote(approverIds);
-  const instead = (open?: () => void) =>
-    open
-      ? () => {
-          onClose();
-          open();
-        }
-      : undefined;
+  const voidInstead = onVoid
+    ? () => {
+        onClose();
+        onVoid();
+      }
+    : undefined;
 
   const cleanup: Record<ForceDeleteDocumentType, string> = {
     purchaseInvoice: t`Payments and memos applied to it are unapplied first: each payment stays posted, as unapplied credit you can apply elsewhere or force delete. Value it added to a capitalized fixed asset is taken back out; depreciation already posted stays.`,
@@ -294,10 +278,7 @@ export function DocumentForceDeleteModal({
           <ModalBody>
             <Hidden name="intent" />
             <VStack spacing={4}>
-              <ForceDeleteAlternatives
-                onVoid={instead(onVoid)}
-                onDelete={instead(onDelete)}
-              />
+              <ForceDeleteAlternatives onVoid={voidInstead} />
               <Alert variant="destructive">
                 <LuTriangleAlert />
                 <AlertTitle>

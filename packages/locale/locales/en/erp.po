@@ -10668,9 +10668,6 @@ msgstr "Delete Inspection"
 msgid "Delete Inspection Plan"
 msgstr "Delete Inspection Plan"
 
-msgid "Delete Instead"
-msgstr "Delete Instead"
-
 msgid "Delete Instruction"
 msgstr "Delete Instruction"
 
@@ -16820,9 +16817,6 @@ msgstr "It decides what the next step asks for."
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-
-msgid "It is a Draft, so you can delete it now without an approval."
-msgstr "It is a Draft, so you can delete it now without an approval."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
