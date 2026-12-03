@@ -21,7 +21,7 @@ import { lineOf } from "../../sources/text";
 // with an ordinary API key. Ten drag-sort functions (`updateQuoteLineOrder`
 // and friends) shipped exactly that way and were reported as a security
 // disclosure; they now go through `updateSortOrder`
-// (`apps/erp/app/modules/shared/sort-order.ts`).
+// (`apps/erp/app/modules/shared/shared.service.ts`).
 //
 // The rule is deliberately blunt: scope the WRITE itself, even when the ids
 // were read under `companyId` a few lines up. A scoped read proves nothing
@@ -70,7 +70,7 @@ export const noUnscopedKyselyWrite = defineCheck({
     deprecates:
       'a Kysely write keyed by id alone (e.g. updateQuoteLineOrder\'s `.where("id", "=", id)`), reachable cross-tenant through the public API\'s superuser `db`',
     replacedBy:
-      '.where("companyId", "=", companyId) on every updateTable/deleteFrom; drag-sorts go through updateSortOrder in modules/shared/sort-order.ts'
+      '.where("companyId", "=", companyId) on every updateTable/deleteFrom; drag-sorts go through updateSortOrder in modules/shared/shared.service.ts'
   },
   rule() {
     const unscopedMessage =
