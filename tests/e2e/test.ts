@@ -27,6 +27,7 @@ import { service } from "./records/items/service.ts";
 import { assemblyInstructions } from "./records/production/assembly-instruction.ts";
 import { demandForecast } from "./records/production/demand-forecast.ts";
 import { bulkJobs, job } from "./records/production/job.ts";
+import { machineTime } from "./records/production/machine-time.ts";
 import { operationBatch } from "./records/production/operation-batch.ts";
 import { operation } from "./records/production/operation.ts";
 import { lease } from "./records/purchasing/lease.ts";
@@ -65,6 +66,7 @@ function bindRecords(context: Context) {
     job: bindCreate(job, context),
     lease: bindCreate(lease, context),
     location: bindCreate(location, context),
+    machineTime: machineTime(context),
     memo: bindCreate(memo, context),
     operation: bindCreate(operation, context),
     operationBatch: bindCreate(operationBatch, context),

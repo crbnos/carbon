@@ -43,7 +43,7 @@ const COMPANY_CONCURRENCY = {
 
 type Recheck = { externalDeviceId: string; at: string };
 
-async function syncDevices({
+export async function syncDevices({
   companyId,
   integrationId,
   externalDeviceId
