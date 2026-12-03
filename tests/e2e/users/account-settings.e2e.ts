@@ -43,6 +43,10 @@ test.describe("users.account-settings", () => {
 
     await ui.press("Notifications");
     await expect(pane(page, "Notifications")).toBeVisible();
+    // The ERP's own origin holds the push worker; the MES offers none.
+    await expect(
+      settings(page).getByRole("heading", { name: "Browser notifications" })
+    ).toBeVisible();
     const approvals = settings(page).getByRole("switch", {
       name: "Approvals email"
     });
