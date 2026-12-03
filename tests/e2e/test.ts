@@ -159,22 +159,29 @@ export type Someone = ReturnType<typeof bindRecords> & {
   app: App;
 };
 
+/** The run's company lock folder (`company-lock.ts`), set by the config. */
+function companyLock() {
+  const folder = env.CARBON_TEST_COMPANY_LOCK;
+  if (!folder) throw new Error("CARBON_TEST_COMPANY_LOCK is not set");
+  return folder;
+}
+
 /** `@carbon/testing`'s `test`, with the records as `carbon` in every test. */
 export const test = base.extend<
   { carbon: Carbon; company: void },
-  { shared: Shared }
+  { shared: Shared; companyAlone: () => Promise<void> }
 >({
   // Each test holds the company, shared, or alone when it changes the
   // company's settings (`*.settings.e2e.ts`). The wait has a time of its own:
   // a test that is alone waits for the longest test running.
   company: [
-    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
-    async ({}, use, testInfo) => {
-      const folder = env.CARBON_TEST_COMPANY_LOCK;
-      if (!folder) throw new Error("CARBON_TEST_COMPANY_LOCK is not set");
-      const release = await holdCompany(folder, {
-        alone: /\.settings\.e2e\.ts$/.test(testInfo.file)
-      });
+    async ({ companyAlone }, use, testInfo) => {
+      if (/\.settings\.e2e\.ts$/.test(testInfo.file)) {
+        await companyAlone();
+        await use();
+        return;
+      }
+      const release = await holdCompany(companyLock(), { alone: false });
       try {
         // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
         await use();
@@ -183,6 +190,20 @@ export const test = base.extend<
       }
     },
     { auto: true, timeout: 600_000 }
+  ],
+  // The settings worker takes the company alone at its first test and keeps
+  // it until it has run them all: taking it per test made the other workers
+  // finish their tests and wait, once for each settings test.
+  companyAlone: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
+    async ({}, use) => {
+      let release: (() => Promise<void>) | undefined;
+      await use(async () => {
+        release ??= await holdCompany(companyLock(), { alone: true });
+      });
+      await release?.();
+    },
+    { scope: "worker" }
   ],
   shared: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
