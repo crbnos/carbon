@@ -279,8 +279,8 @@ export function DocumentForceDeleteModal({
                     {isPosted(status) && (
                       <li>
                         <Trans>
-                          It is {status}: approving voids it first, which
-                          reverses its postings. If the void refuses, its
+                          It is {status}: it is voided before it is deleted,
+                          which reverses its postings. If the void refuses, its
                           postings are reversed by journal instead.
                         </Trans>
                       </li>

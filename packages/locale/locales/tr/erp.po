@@ -4643,9 +4643,6 @@ msgstr "Onaylayan"
 msgid "Approved On"
 msgstr "Onaylandı"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Onaylama ayrıca mal kabullerini {receipts} ters çevirir: bunların getirdiği stok kaldırılır ve kayıtları ters kayda alınır. O zamandan beri bu stok kullanılmışsa işlem reddedilir."
-
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Onaylamak {readableId} kaydını hemen siler. Bu işlem geri alınamaz."
 
@@ -16806,6 +16803,9 @@ msgstr "Haftaya göre açılan ve kapatılan uygunsuzluklar"
 msgid "Issues: Hold Units"
 msgstr "Sorunlar: birimleri askıya al"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Başlatılamadı. Yeniden deneyin."
 
@@ -16815,8 +16815,8 @@ msgstr "Satırın nasıl fiyatlandırıldığını belirler."
 msgid "It decides what the next step asks for."
 msgstr "Sonraki adımın ne istediğini belirler."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Kayıt {status} durumunda: onaylamak önce kaydı hükümsüz kılar, bu da muhasebeleştirmelerini ters kayıtla geri alır. Hükümsüz kılma reddedilirse, muhasebeleştirmeler bunun yerine muhasebe fişiyle ters kayıt yapılarak geri alınır."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Onaylandı ama uygulanamıyor. Yeniden açın, bu satırları kontrol edin, ardından yeniden gönderin."
@@ -16827,8 +16827,8 @@ msgstr "Yakında kullanıma sunulacak. Şirketiniz için kurulması için Carbon
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Yine de bir «{table}» kaydı tarafından kullanılıyor; önce bunu kaldırın."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Tedarikçi tarafındaki defterlere hiçbir zaman dokunmaz. Önce siparişin sevkiyatlarını ve avanslarını hükümsüz kılın ve satırlarını alış faturalarından kaldırın. Bunları yapana kadar istek reddedilir."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Durumu ne olursa olsun {readableId} kaydını kalıcı olarak siler. Bu işlem geri alınamaz."

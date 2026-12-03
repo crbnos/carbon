@@ -4643,9 +4643,6 @@ msgstr "批准人"
 msgid "Approved On"
 msgstr "批准日期"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "审批时还将冲销其收货 {receipts}：移除其带入的库存，并冲销相应过账。如果该库存此后已被使用，则无法执行。"
-
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "审批将立即删除{readableId}。此操作无法撤销。"
 
@@ -16806,6 +16803,9 @@ msgstr "每周开启和关闭的问题"
 msgid "Issues: Hold Units"
 msgstr "问题：搁置单元"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "无法启动。请重试。"
 
@@ -16815,8 +16815,8 @@ msgstr "它决定该行如何定价。"
 msgid "It decides what the next step asks for."
 msgstr "它决定下一步骤需要什么。"
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "当前状态为{status}：审批时会先作废该记录，并冲销其过账。若作废被拒绝，则改为通过凭证冲销其过账。"
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "已审批但无法应用。重新打开它，检查这些行，然后再次提交。"
@@ -16827,8 +16827,8 @@ msgstr "即将推出。请联系 Carbon 为您的公司进行设置。"
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "它仍然被「{table}」记录使用；请先删除它。"
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "此操作绝不会改动供应商一方的账目。请先作废该订单的收货和预付款，并从采购发票中移除其行。在完成这些操作之前，请求将被拒绝。"
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "无论状态如何，都将永久删除{readableId}。此操作无法撤销。"

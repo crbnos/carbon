@@ -116,10 +116,9 @@ export function PurchaseOrderForceDeleteModal({
                     {receipts && (
                       <li>
                         <Trans>
-                          Approving also reverses its receipts {receipts}: the
-                          stock they brought in is removed and their postings
-                          are reversed. It is refused if that stock was used
-                          since.
+                          It also reverses its receipts {receipts}: the stock
+                          they brought in is removed and their postings are
+                          reversed. It is refused if that stock was used since.
                         </Trans>
                       </li>
                     )}
@@ -127,8 +126,8 @@ export function PurchaseOrderForceDeleteModal({
                       <Trans>
                         It never touches the supplier's side of the books. Void
                         the order's shipments and prepayments first, and remove
-                        its lines from purchase invoices. The request is refused
-                        until you do.
+                        its lines from purchase invoices. It is refused until
+                        you do.
                       </Trans>
                     </li>
                     <li>

@@ -4643,9 +4643,6 @@ msgstr "承認者"
 msgid "Approved On"
 msgstr "承認日"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "承認すると、入荷 {receipts} も取り消されます。入荷によって受け入れた在庫は削除され、その転記も取り消されます。その後にその在庫が使用されていた場合、承認は拒否されます。"
-
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "承認すると {readableId} は直ちに削除されます。この操作は元に戻せません。"
 
@@ -16806,6 +16803,9 @@ msgstr "週ごとの問題の発生とクローズ"
 msgid "Issues: Hold Units"
 msgstr "問題：ユニットの保留"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "開始できませんでした。もう一度試してください。"
 
@@ -16815,8 +16815,8 @@ msgstr "明細の価格設定方法を決定します。"
 msgid "It decides what the next step asks for."
 msgstr "次のステップの要件を決定します。"
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "現在のステータスは {status} です。承認すると、まず取消され、その転記が取り消されます。取消が拒否された場合は、代わりに仕訳によって転記が取り消されます。"
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "承認済ですが適用できません。再オープンしてこれらの行を確認してから、もう一度提出してください。"
@@ -16827,8 +16827,8 @@ msgstr "近日公開予定です。会社向けに設定するには Carbon に�
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "「{table}」レコードで引き続き使用されています。先にそれを除去。"
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "仕入先側の帳簿には一切影響しません。先に、この注文の出荷と前払金を取消し、仕入先請求書からその明細を除去してください。それまで依頼は拒否されます。"
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "ステータスにかかわらず、{readableId} を完全に削除します。元に戻すことはできません。"

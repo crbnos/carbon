@@ -4643,9 +4643,6 @@ msgstr "Genehmigt von"
 msgid "Approved On"
 msgstr "Genehmigt am"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Beim Genehmigen werden außerdem die Wareneingänge {receipts} storniert: Der dadurch eingebuchte Bestand wird entfernt und deren Buchungen werden umgekehrt. Der Vorgang wird abgelehnt, wenn dieser Bestand inzwischen verwendet wurde."
-
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Beim Genehmigen wird {readableId} jetzt gelöscht. Dies kann nicht rückgängig gemacht werden."
 
@@ -16806,6 +16803,9 @@ msgstr "Geöffnete und abgeschlossene Vorgänge pro Woche"
 msgid "Issues: Hold Units"
 msgstr "Probleme: Einheiten anhalten"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Es konnte nicht gestartet werden. Versuchen Sie es erneut."
 
@@ -16815,8 +16815,8 @@ msgstr "Es entscheidet, wie die Position bepreist wird."
 msgid "It decides what the next step asks for."
 msgstr "Es entscheidet, was der nächste Schritt anfordert."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Die Bestellung ist {status}: Beim Genehmigen wird sie zuerst storniert, wodurch ihre Buchungen umgekehrt werden. Wird die Stornierung abgelehnt, werden ihre Buchungen stattdessen über einen Buchungssatz umgekehrt."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Es ist genehmigt, kann aber nicht angewendet werden. Öffnen Sie es erneut, überprüfen Sie diese Zeilen und reichen Sie es erneut ein."
@@ -16827,8 +16827,8 @@ msgstr "Sie ist bald verfügbar. Wenden Sie sich an Carbon, um sie für Ihr Unte
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Es wird noch von einem „{table}\"-Datensatz verwendet; entfernen Sie diesen zuerst."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Die Buchungen auf Lieferantenseite bleiben unberührt. Stornieren Sie zuerst die Lieferungen und Anzahlungen der Bestellung und entfernen Sie ihre Positionen aus den Eingangsrechnungen. Die Anfrage wird so lange abgelehnt, bis Sie das getan haben."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Dies löscht {readableId} dauerhaft, unabhängig vom Status. Dies kann nicht rückgängig gemacht werden."
