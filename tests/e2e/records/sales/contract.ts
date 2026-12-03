@@ -11,21 +11,42 @@ import {
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
-import type { customerContractValidator } from "~/modules/sales/sales.models";
+import { formatDate } from "@carbon/utils/date";
+import type {
+  contractLineBuildValidator,
+  customerContractValidator
+} from "~/modules/sales/sales.models";
+import { shipment } from "../inventory/shipment.ts";
 import { salesInvoice } from "../invoicing/sales-invoice.ts";
-import { monthOf, usd } from "../made-up.ts";
+import { inDays, monthOf, usd } from "../made-up.ts";
+import { job } from "../production/job.ts";
 
 const details =
   form<TestFormInput<typeof customerContractValidator>>("contract");
+const building =
+  form<TestFormInput<typeof contractLineBuildValidator>>("contractLine.build");
+
+/** A line of a contract, by the description it was added with. */
+type Line = { description: string };
 
 export const contract = defineRecord({
   name: "contract",
 
-  /** The setup's first step; the contract is a draft until it is confirmed. */
-  async create({ app, ui }, { customer }: { customer: { name: string } }) {
-    await app.goto("/x/contract/new");
+  /** The setup's first step; the contract is a draft until it is confirmed.
+   *  With a `project`, a project contract: it bills that project's work. */
+  async create(
+    { app, ui },
+    {
+      customer,
+      project
+    }: { customer: { name: string }; project?: { entered: { name?: string } } }
+  ) {
+    await app.goto(
+      project ? "/x/contract/new?basis=Project" : "/x/contract/new"
+    );
     const entered = await ui.save(details, {
       customerId: customer.name,
+      projectId: project?.entered.name,
       name: unique(faker.company.catchPhrase()),
       customerReference: unique("PO").replace(" ", "-"),
       salesPersonId: any,
@@ -37,7 +58,87 @@ export const contract = defineRecord({
   actions: (contract, context) => {
     const { app, ui } = context;
     const setup = `/x/contract/${contract.id}/setup`;
+    const openLine = async (line: Line) => {
+      await app.goto(`/x/contract/${contract.id}/details`);
+      await ui.press(line.description);
+    };
     return {
+      /** Adds a Fixed Price line of a part (a prototype): `quantity` units
+       *  to deliver, at `unitPrice` each. */
+      async addPart(input: {
+        part: { readableId: string };
+        quantity: number;
+        unitPrice: number;
+      }): Promise<Line> {
+        await app.goto(`${setup}/products`);
+        await ui.press("Add Line");
+        const description = unique(faker.commerce.productName());
+        await ui.choose("Item", input.part.readableId);
+        await ui.type("Description", description);
+        await ui.press("Fixed Price");
+        await ui.type("Quantity", input.quantity);
+        await ui.press("Next");
+        await ui.type("Unit Price", input.unitPrice);
+        await ui.press("Next");
+        await ui.press("Save", { saves: true });
+        return { description };
+      },
+
+      /** Goes through the rest of a project contract's setup, which has no
+       *  revenue step, and starts the contract. */
+      async confirmProject() {
+        await app.goto(`${setup}/products`);
+        await ui.press("Next");
+        // Its invoices are posted by hand, not by the jobs server.
+        await ui.choose("Invoicing", "Draft only");
+        await ui.press("Next");
+        await ui.sees("The contract is ready to bill.");
+        await ui.press("Confirm");
+        await ui.press("Confirm", { saves: true });
+      },
+
+      /** Builds the part line: a job of it, charged to the project's `task`. */
+      async build(
+        line: Line,
+        input: { task: { readableId: string }; quantity: number }
+      ) {
+        await openLine(line);
+        await ui.press("Build");
+        await ui.save(building, {
+          elementId: input.task.readableId,
+          quantity: input.quantity
+        });
+        const id = await ui.recordId("job");
+        return bindRecord(
+          job,
+          {
+            id,
+            readableId: await ui.title(),
+            entered: { quantity: input.quantity }
+          },
+          context
+        );
+      },
+
+      /** Ships what its jobs have made of the part line, and opens the shipment. */
+      async deliver(line: Line) {
+        await openLine(line);
+        await ui.press("Deliver", { saves: true });
+        const id = await ui.recordId("shipment");
+        return bindRecord(shipment, { id }, context);
+      },
+
+      /** Opens an amendment that adds `part`, and waits for its preview. */
+      async amendAddingPart(part: { readableId: string }) {
+        await app.goto(`/x/contract/${contract.id}/details`);
+        await ui.press("Amend");
+        await ui.press("Add Lines");
+        await ui.choose("Items", part.readableId);
+        await ui.press("Add");
+        // Changed today, as the amendment opens.
+        await ui.sees(`Takes effect ${formatDate(inDays(0))}.`);
+      },
+
       /** Adds a service, at `rate` a month. */
       async addService(input: { service: string; rate: number }) {
         await app.goto(`${setup}/products`);
@@ -96,6 +197,16 @@ export const contract = defineRecord({
         async hasStatus(status: string) {
           await app.goto(`/x/contract/${contract.id}/details`);
           await ui.status().sees(status);
+        },
+        /** The line's page shows each text: its jobs, its deliveries. */
+        async lineShows(line: Line, ...texts: string[]) {
+          await openLine(line);
+          await ui.sees(...texts);
+        },
+        /** The open amendment adds `part` as a line of its own, as `texts`
+         *  read in its row. */
+        async amendmentAdds(part: { readableId: string }, ...texts: string[]) {
+          await ui.in("row", { holding: part.readableId }).sees(...texts);
         }
       }
     };

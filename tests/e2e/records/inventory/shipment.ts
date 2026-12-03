@@ -19,6 +19,15 @@ export const shipment = defineRecord({
         await ui.dialog("shipment.post").submit();
       },
 
+      /** Posts a contract's delivery, which asks the day it was delivered:
+       *  today, as it opens. */
+      async postDelivery() {
+        await app.goto(`/x/shipment/${shipment.id}/details`);
+        await ui.action("shipment.post").tap();
+        await ui.dialog("shipment.post").sees("Delivered on");
+        await ui.dialog("shipment.post").submit();
+      },
+
       /** Makes a draft invoice of what was shipped. */
       async invoice() {
         await app.goto(`/x/shipment/${shipment.id}/details`);
