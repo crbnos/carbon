@@ -112,7 +112,7 @@ once; headers carry no node ids.
 Delete `radial-engine.glb` / `.graph.json`; replace its `ATTRIBUTION.md` row with an
 "original work, generated" row and the bake recipe; update the satellite section of
 `.ai/plans/2026-08-20-demo-cad-models.md` and the CAD paragraph of
-`.claude/rules/onboarding-company-templates.md` ("three of the four models…").
+`packages/database/src/datasets/docs/onboarding-company-templates.md` ("three of the four models…").
 
 ### Design Decisions
 

@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// A void of an invoice whose line changed account, against the live
+// database: the void reverses the change with the posting, and a void that
+// starts while a change is writing waits for it, rather than reversing only
+// the lines it read before the change committed.
+
+import { round } from "@carbon/database/precision";
+import { type Company, seed, USER } from "@tests/helpers/company";
+import {
+  postServiceInvoice,
+  postSuppliesInvoice
+} from "@tests/helpers/documents";
+import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import { expect, test } from "@tests/helpers/test";
+import {
+  changeInvoiceLineAccount,
+  postPurchaseInvoice,
+  postSalesInvoice
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+
+// The service invoice posts 100 to Sales, the supplies invoice 60 to Supplies.
+const SIDES = [
+  { side: "sales", from: "sales", control: "receivables", amount: 100 },
+  { side: "purchase", from: "supplies", control: "payables", amount: 60 }
+] as const;
+
+type Side = (typeof SIDES)[number]["side"];
+
+/** A posted invoice of `side`, its line, and a second account of the line's
+ *  class to move it to. */
+async function postedInvoice(company: Company, side: Side) {
+  const invoiceId =
+    side === "sales"
+      ? await postServiceInvoice(company)
+      : await postSuppliesInvoice(company);
+  const line =
+    side === "sales"
+      ? await company.db
+          .selectFrom("salesInvoiceLine")
+          .select("id")
+          .where("invoiceId", "=", invoiceId)
+          .where("companyId", "=", company.companyId)
+          .executeTakeFirstOrThrow()
+      : await company.db
+          .selectFrom("purchaseInvoiceLine")
+          .select("id")
+          .where("invoiceId", "=", invoiceId)
+          .where("companyId", "=", company.companyId)
+          .executeTakeFirstOrThrow();
+  const to = `${company.prefix}-moved-to`;
+  await seed(company, (trx) =>
+    trx
+      .insertInto("account")
+      .values({
+        id: to,
+        name: "moved-to",
+        class: side === "sales" ? "Revenue" : "Expense",
+        incomeBalance: "Income Statement",
+        companyGroupId: company.groupId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  return { invoiceId, lineId: line.id, to };
+}
+
+function voidInvoice(company: Company, side: Side, invoiceId: string) {
+  return side === "sales"
+    ? invokePosting(
+        handlesOf(company.ctx),
+        "post-sales-invoice",
+        { type: "void", invoiceId },
+        postSalesInvoice
+      )
+    : invokePosting(
+        handlesOf(company.ctx),
+        "post-purchase-invoice",
+        { type: "void", invoiceId },
+        postPurchaseInvoice
+      );
+}
+
+/** The invoice's journal lines summed per account, as stored. */
+async function netByAccount(company: Company, invoiceId: string) {
+  const lines = await company.db
+    .selectFrom("journalLine")
+    .select(["accountId", "amount"])
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "Invoice")
+    .where("documentId", "=", invoiceId)
+    .execute();
+  const net: Record<string, number> = {};
+  for (const line of lines) {
+    const key = line.accountId ?? "none";
+    // + 0 turns a -0 into 0.
+    net[key] = round((net[key] ?? 0) + Number(line.amount)) + 0;
+  }
+  return net;
+}
+
+function signal() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+for (const { side, from, control, amount } of SIDES) {
+  test(`a ${side} invoice void reverses a line account change with the posting`, async ({
+    company
+  }) => {
+    const { invoiceId, lineId, to } = await postedInvoice(company, side);
+    await changeInvoiceLineAccount(company.service, {
+      side,
+      invoiceId,
+      lineId,
+      accountId: to
+    });
+    expect(await netByAccount(company, invoiceId)).toEqual({
+      [company.account(from)]: 0,
+      [to]: amount,
+      [company.account(control)]: amount
+    });
+
+    expect((await voidInvoice(company, side, invoiceId)).error).toBeNull();
+    expect(await netByAccount(company, invoiceId)).toEqual({
+      [company.account(from)]: 0,
+      [to]: 0,
+      [company.account(control)]: 0
+    });
+  });
+
+  test(`a ${side} invoice void that starts while a line account change writes waits for it and reverses it`, async ({
+    company,
+    connect,
+    db
+  }) => {
+    const changer = await connect();
+    const holder = await connect();
+    const monitor = await connect();
+    const held = signal();
+    const release = signal();
+    let holding: Promise<void> | undefined;
+    let changing: ReturnType<typeof changeInvoiceLineAccount> | undefined;
+    let voiding: ReturnType<typeof voidInvoice> | undefined;
+    try {
+      const { invoiceId, lineId, to } = await postedInvoice(company, side);
+      const holderPid = await backendPid(holder);
+      const changerPid = await backendPid(changer);
+      const voidPid = await backendPid(db);
+
+      // The journal entry sequence, held: the change stops there, after it
+      // has locked the invoice.
+      holding = holder.transaction().execute(async (trx) => {
+        await trx
+          .selectFrom("sequence")
+          .select("table")
+          .where("table", "=", "journalEntry")
+          .where("companyId", "=", company.companyId)
+          .forUpdate()
+          .execute();
+        held.resolve();
+        await release.promise;
+      });
+      void holding.catch(() => {});
+      await Promise.race([held.promise, holding]);
+
+      changing = changeInvoiceLineAccount(
+        systemServiceOf(
+          { db: changer, companyId: company.companyId, userId: USER },
+          company.groupId
+        ),
+        { side, invoiceId, lineId, accountId: to }
+      );
+      void changing.catch(() => {});
+      await waitUntilBlocked(monitor, holderPid, changerPid);
+
+      voiding = voidInvoice(company, side, invoiceId);
+      void voiding.catch(() => {});
+      // The void waits on the invoice the change holds.
+      await waitUntilBlocked(monitor, changerPid, voidPid);
+
+      release.resolve();
+      await holding;
+      expect(await changing).toMatchObject({ toAccountId: to });
+      expect((await voiding).error).toBeNull();
+      expect(await netByAccount(company, invoiceId)).toEqual({
+        [company.account(from)]: 0,
+        [to]: 0,
+        [company.account(control)]: 0
+      });
+    } finally {
+      release.resolve();
+      await holding?.catch(() => {});
+      await changing?.catch(() => {});
+      await voiding?.catch(() => {});
+    }
+  });
+}
+
+async function journalCount(company: Company, invoiceId: string) {
+  const { count } = await company.db
+    .selectFrom("journalLine")
+    .select((eb) => eb.fn.count<string>("journalId").distinct().as("count"))
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "Invoice")
+    .where("documentId", "=", invoiceId)
+    .executeTakeFirstOrThrow();
+  return Number(count);
+}
+
+for (const { side, from, control } of SIDES) {
+  test(`a second void of a ${side} invoice is refused`, async ({ company }) => {
+    const { invoiceId } = await postedInvoice(company, side);
+    expect((await voidInvoice(company, side, invoiceId)).error).toBeNull();
+
+    expect((await voidInvoice(company, side, invoiceId)).error).not.toBeNull();
+    expect(await journalCount(company, invoiceId)).toBe(2);
+    expect(await netByAccount(company, invoiceId)).toEqual({
+      [company.account(from)]: 0,
+      [company.account(control)]: 0
+    });
+  });
+}

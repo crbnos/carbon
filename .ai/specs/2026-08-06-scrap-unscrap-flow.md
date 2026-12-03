@@ -4,7 +4,7 @@
 > Author: Claude (for Brad Barbin)
 > Date: 2026-08-06
 > Research: `.ai/research/scrap-unscrap-flow.md` (SAP / Oracle Fusion / NetSuite / Epicor / Infor / JobBOSS / Plex / Fulcrum survey)
-> Related: `.ai/specs/2026-07-14-inventory-adjustment-gl-posting.md` (shared posting core), `.ai/specs/2026-08-04-batch-split-identity-flip.md` (split conventions), `.claude/rules/traceability-model.md`, `.claude/rules/mes-job-operation-ui.md`
+> Related: `.ai/specs/2026-07-14-inventory-adjustment-gl-posting.md` (shared posting core), `.ai/specs/2026-08-04-batch-split-identity-flip.md` (split conventions), `apps/erp/app/modules/inventory/docs/traceability-model.md`, `apps/mes/app/components/JobOperation/AGENTS.md`
 
 ## TLDR
 

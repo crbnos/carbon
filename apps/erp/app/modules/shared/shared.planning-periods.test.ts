@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Actor } from "@carbon/api/service-fn.server";
-import { apiKey, employee, testContext } from "@e2e/helpers/test-context";
+import { apiKey, employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { getPlanningPeriods } from "~/modules/shared/shared.server";
 

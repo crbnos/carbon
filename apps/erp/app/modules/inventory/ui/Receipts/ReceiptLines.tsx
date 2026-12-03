@@ -1541,10 +1541,15 @@ function SerialForm({
     [line.id, line.itemId, receipt?.id, expiryDate, properties]
   );
 
+  // The boxes whose value is on its way to the server.
+  const [saving, setSaving] = useState<number[]>([]);
+
   const updateSerialNumber = useCallback(
     async (serialNumber: { index: number; number: string }) => {
       const { index } = serialNumber;
+      setSaving((prev) => [...prev, index]);
       const saved = await saveSerialNumber(index, serialNumber.number.trim());
+      setSaving((prev) => prev.filter((_, at) => at !== prev.indexOf(index)));
       setErrors((prev) => {
         const next = { ...prev };
         if (saved.error) next[index] = saved.error;
@@ -1650,6 +1655,7 @@ function SerialForm({
             <Input
               placeholder={`Serial ${index + 1}`}
               aria-label={t`Serial number ${index + 1} for ${itemReadableId}`}
+              aria-busy={saving.includes(index) || undefined}
               isDisabled={isReadOnly}
               value={serialNumber.number}
               onChange={(e) => {

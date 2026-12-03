@@ -235,17 +235,19 @@ const RentalAgreementHeader = ({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <RentalStatus status={status} />
-            {isActive && (
-              <RentalEquipmentStatusBadge
-                status={rentalEquipmentStatus(lines)}
-              />
-            )}
-            {isPastEndDate && (
-              <Badge variant="orange">
-                <Trans>Past end date</Trans>
-              </Badge>
-            )}
+            <HStack role="group" aria-label={t`Status`}>
+              <RentalStatus status={status} />
+              {isActive && (
+                <RentalEquipmentStatusBadge
+                  status={rentalEquipmentStatus(lines)}
+                />
+              )}
+              {isPastEndDate && (
+                <Badge variant="orange">
+                  <Trans>Past end date</Trans>
+                </Badge>
+              )}
+            </HStack>
           </HStack>
           <HStack>
             {isActive &&

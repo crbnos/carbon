@@ -68,7 +68,7 @@ export function standaloneServices(mode: StackMode, ci: boolean) {
 // Migrate the worktree's database. Against the running stack when its
 // database answers; otherwise boot only the services whose schemas the
 // migrations write into, migrate, and stop them again. `ci` boots fewer of
-// them. `dumpSchemas` writes the file that stands in for them (`crbn e2e`).
+// them. `dumpSchemas` writes the file that stands in for them.
 export async function migrate(
   opts: { regen?: boolean; ci?: boolean; dumpSchemas?: boolean } = {}
 ) {

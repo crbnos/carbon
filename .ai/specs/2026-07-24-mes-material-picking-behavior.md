@@ -276,7 +276,7 @@ Both parts (after `pnpm db:migrate` + `pnpm run generate:types`):
 ---
 
 ## Rollout / sync
-- Update `.claude/rules/mes-job-operation-ui.md` (material-picking section): Part 1 gated fallback + Part 2
+- Update `apps/mes/app/components/JobOperation/AGENTS.md` (material-picking section): Part 1 gated fallback + Part 2
   warn/error completion policy + `Partial` status.
 - Three migrations total: Part 1 column (done); Part 2 enum `ADD VALUE` (isolated); Part 2 column + trigger.
 - Never rebuild the DB to test — the user runs `pnpm db:migrate`.

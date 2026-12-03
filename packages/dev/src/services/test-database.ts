@@ -43,7 +43,7 @@ export async function prepareTestDatabase(
   }
   if (state.companies) {
     throw new Error(
-      "the database holds companies: crbn e2e turns off live updates and search, so it prepares an empty one only"
+      "the database holds companies: crbn test turns off live updates and search, so it prepares an empty one only"
     );
   }
 

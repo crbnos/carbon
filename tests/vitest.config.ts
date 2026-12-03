@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseEnv } from "node:util";
+import {
+  datasetAssets,
+  linguiWithoutIdQuery,
+  moduleMacrosOnly
+} from "@carbon/dev/vite";
+import { lingui } from "@lingui/vite-plugin";
+import { configDefaults, defineConfig } from "vitest/config";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
+
+// A database test does real work against Postgres and PostgREST, and on a CI
+// runner a test that takes 2 seconds alone has taken more than 5. Vitest's
+// default 5 seconds failed a different one of them on one run in five.
+const DATABASE_TIMEOUT = 60_000;
+// Each worker loads the app's modules and takes its own connections. Past three
+// they get in each other's way: on 14 cores, 13 took 79 seconds, 3 took 49.
+const DATABASE_WORKERS = 5;
+// Supabase's hook on creating or dropping a trigger or policy locks storage.buckets and
+// realtime.messages to the end of the transaction, so a test that does
+// deadlocks with every other test's company and broadcast. They run after the
+// rest, one at a time.
+const ALONE = [
+  "integration/platform/authz-helpers.test.ts",
+  "integration/platform/authz-sync.test.ts",
+  "integration/platform/event-attachments.test.ts"
+];
+// The auth package's clients and the posting gate read the API's URL and key
+// from `@carbon/env`, so the database tests get the local stack's, and its Redis,
+// which CI boots too. Without a stack the stubs below stand.
+// A run of `crbn test` sets the stack's settings in this process; they win
+// over the checkout's `.env.local`. The workers get them whole as
+// CARBON_TEST_STACK_ENV (`localEnv` in helpers/supabase.ts), because the stubs
+// below take the same names in a worker.
+const STACK_ENV = [
+  "PORT_API",
+  "REDIS_URL",
+  "SUPABASE_ANON_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_JWT_SECRET",
+  "SUPABASE_DB_URL"
+];
+const localStackEnv = (): Record<string, string> => {
+  const file = ["../apps/erp/.env.local", "../.env.local"]
+    .map((path) => resolve(import.meta.dirname, path))
+    .find(existsSync);
+  const fromFile = file ? parseEnv(readFileSync(file, "utf8")) : {};
+  const stack = Object.fromEntries(
+    STACK_ENV.flatMap((name) => {
+      const value = process.env[name] || fromFile[name];
+      return value ? [[name, value]] : [];
+    })
+  );
+  const { PORT_API, REDIS_URL, SUPABASE_SERVICE_ROLE_KEY } = stack;
+  if (!PORT_API || !SUPABASE_SERVICE_ROLE_KEY) return {};
+  const url = `http://127.0.0.1:${PORT_API}`;
+  return {
+    SUPABASE_URL: url,
+    SUPABASE_INTERNAL_URL: url,
+    SUPABASE_SERVICE_ROLE_KEY,
+    ...(REDIS_URL ? { REDIS_URL } : {}),
+    CARBON_TEST_STACK_ENV: JSON.stringify(stack)
+  };
+};
+const databaseEnv = localStackEnv();
+// What every project shares: a file's own environment (`helpers/environment.ts`),
+// and loaded modules. Loading the app's modules afresh for each file was nearly
+// all of the suite's time: the tests ran in 24 of its 400 seconds on CI.
+const database = {
+  environment: "./helpers/environment.ts",
+  isolate: false,
+  testTimeout: DATABASE_TIMEOUT,
+  hookTimeout: DATABASE_TIMEOUT,
+  // @carbon/env throws at import time when these are unset; tests that
+  // transitively import a module barrel (e.g. modules/shared) hit it.
+  // Stub values that satisfy "is set" without enabling any side-effects.
+  env: {
+    INNGEST_SIGNING_KEY: "test",
+    INNGEST_EVENT_KEY: "test",
+    // Nothing listens there, so a request a test did not stub fails on every
+    // machine, whatever runs on the developer's port 80.
+    SUPABASE_URL: "http://127.0.0.1:9",
+    SUPABASE_ANON_KEY: "test",
+    SUPABASE_SERVICE_ROLE_KEY: "test",
+    SUPABASE_API_URL: "http://127.0.0.1:9",
+    SESSION_SECRET: "test",
+    REDIS_URL: "redis://stub.invalid",
+    ...databaseEnv
+  }
+};
+
+// `--changed` (CI's Database tests on a pull request) runs only the test
+// files that import a changed file. A database test's result also depends on
+// files it never imports; a change to one of these runs every test file.
+// Vitest matches these globs against absolute paths.
+const repo = resolve(import.meta.dirname, "..");
+const filesEveryTestDependsOn = [
+  // The schema the tests run against: migrations, RLS, RPCs, seed data and
+  // the generated types.
+  "packages/database/**",
+  // crbn, which builds and starts that database, and this config's Vite plugin.
+  "packages/dev/**",
+  // The tsconfig bases the packages extend (`**/tsconfig*.json` below).
+  "packages/config/**",
+  // Which versions of the dependencies install, and how.
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "patches/**",
+  // The Node that runs the tests, in CI.
+  ".nvmrc",
+  // How the Lingui plugin compiles the messages of the modules under test.
+  "lingui.config.js",
+  // How CI builds the database and runs the tests.
+  ".github/workflows/database-tests.yml"
+];
+
+/**
+ * Vitest's own order, with the files of one environment next to each other. A
+ * worker whose next file wants another environment ends, and the one that
+ * replaces it loads the app again: 53 workers in a run instead of 17.
+ */
+class ByEnvironment extends BaseSequencer {
+  override async sort(files: TestSpecification[]) {
+    const environment = ({ moduleId }: TestSpecification) =>
+      /@vitest-environment-options (.*)/.exec(
+        readFileSync(moduleId, "utf8")
+      )?.[1] ?? "";
+    const sorted = await super.sort(files);
+    return [...Map.groupBy(sorted, environment).values()].flat();
+  }
+}
+
+// How the app under test is compiled.
+const app = {
+  // Compile Lingui macros in .ts modules as the app does, so a service that
+  // reads a `msg` table can be imported without stubbing the macro. Components
+  // (.tsx) keep their tests' own `@lingui/react/macro` mocks: compiled, the
+  // hooks would need an I18nProvider no component test renders.
+  plugins: [
+    datasetAssets(),
+    moduleMacrosOnly(linguiWithoutIdQuery(lingui({ macroTransform: true })))
+  ],
+  resolve: {
+    tsconfigPaths: true
+  }
+};
+
+export default defineConfig({
+  test: {
+    sequence: { sequencer: ByEnvironment },
+    projects: [
+      {
+        ...app,
+        test: {
+          name: "integration",
+          include: ["integration/**/*.test.ts"],
+          exclude: [...configDefaults.exclude, ...ALONE],
+          ...database,
+          maxWorkers: DATABASE_WORKERS,
+          sequence: { groupOrder: 1 }
+        }
+      },
+      {
+        ...app,
+        test: {
+          name: "integration alone",
+          include: ALONE,
+          ...database,
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 }
+        }
+      }
+    ],
+    forceRerunTriggers: [
+      // Every package.json, and this config.
+      ...configDefaults.forceRerunTriggers,
+      // Where `~/` and each package's imports resolve, and how they compile.
+      "**/tsconfig*.json",
+      ...filesEveryTestDependsOn.map((path) => `${repo}/${path}`)
+    ],
+    passWithNoTests: true,
+    // Once for the run; a project that extended this config would run it again.
+    globalSetup: ["./helpers/setup.ts"]
+  }
+});

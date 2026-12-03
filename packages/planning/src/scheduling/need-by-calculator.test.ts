@@ -8,9 +8,12 @@ import {
   parseDate
 } from "@internationalized/date";
 import { expect, it } from "vitest";
-import { expandCalendar } from "./calendar-utils.ts";
+import { type CalendarWindow, expandCalendar } from "./calendar-utils.ts";
 import { DependencyGraphImpl } from "./dependency-manager.ts";
+import { loadAvailabilityWindows } from "./finite-context.ts";
+import { resolveWorkCenterWindows } from "./machine-availability.ts";
 import { calendarAdapters, computeNeedByDates } from "./need-by-calculator.ts";
+import { subtractDates } from "./people-utils.ts";
 import type { ScheduledOperation } from "./types.ts";
 
 // ---------------------------------------------------------------------------
@@ -334,8 +337,10 @@ it("calendarAdapters: hours per day from window minutes per weekday", () => {
     RANGE_END
   );
   const { calendarHoursPerDay } = calendarAdapters(
-    windowsByWorkCenter,
-    locationWindows,
+    {
+      workCenterCalendars: windowsByWorkCenter,
+      locationDefaultWindows: locationWindows
+    },
     "UTC"
   );
 
@@ -363,8 +368,10 @@ it("calendarAdapters: workingDayTest covers open dates, weekends and closed days
     RANGE_END
   );
   const { calendarHoursPerDay, workingDayTest } = calendarAdapters(
-    windowsByWorkCenter,
-    locationWindows,
+    {
+      workCenterCalendars: windowsByWorkCenter,
+      locationDefaultWindows: locationWindows
+    },
     "UTC"
   );
 
@@ -396,8 +403,10 @@ it("integration: adapter-derived calendars drive the Friday-closed walk", () => 
     RANGE_END
   );
   const adapters = calendarAdapters(
-    windowsByWorkCenter,
-    locationWindows,
+    {
+      workCenterCalendars: windowsByWorkCenter,
+      locationDefaultWindows: locationWindows
+    },
     "UTC"
   );
 
@@ -422,7 +431,10 @@ it("regression: targets at/before the windows range resolve via the weekly patte
     RANGE_START,
     RANGE_END
   );
-  const adapters = calendarAdapters(new Map(), locationWindows, "UTC");
+  const adapters = calendarAdapters(
+    { workCenterCalendars: new Map(), locationDefaultWindows: locationWindows },
+    "UTC"
+  );
 
   const ops = [
     makeOp({ id: "first", order: 1 }),
@@ -435,4 +447,117 @@ it("regression: targets at/before the windows range resolve via the weekly patte
 
   expect(result.get("last")).toBe("2026-01-05");
   expect(result.get("first")).toBe("2026-01-02"); // prior Friday, not 2025/2024
+});
+
+// A maintenance dispatch takes the machine offline with no end time, at once or
+// from 09:00 on the first day: down until further notice.
+it.each([RANGE_START, utc("2026-01-05T09:00:00Z")])(
+  "a work center down until further notice keeps the targets of its calendar",
+  async (downFrom) => {
+    const ops = [
+      makeOp({ id: "op1", workCenterId: "wc" }),
+      makeOp({ id: "op2", workCenterId: "wc" }),
+      makeOp({ id: "op3", workCenterId: "wc" })
+    ];
+    const availability = await loadAvailabilityWindows({
+      provider: {
+        // No shift rows anywhere: the stock Mon-Fri 08:00-16:00 week.
+        getWorkCenterCalendars: async (_ids, rangeStart, rangeEnd) =>
+          resolveWorkCenterWindows({
+            workCenters: [
+              { id: "wc", alwaysOn: false, locationId: "loc", timezone: "UTC" }
+            ],
+            workCenterShiftRows: [],
+            locationShiftRows: [],
+            rangeStart,
+            rangeEnd
+          }),
+        getWorkCenterOutages: async (_ids, _now, rangeEnd) =>
+          new Map([["wc", [{ start: downFrom, end: rangeEnd }]]]),
+        getLocationCalendarWindows: async () => []
+      },
+      workCenterSelector: null,
+      operations: ops,
+      locationId: "loc",
+      now: RANGE_START
+    });
+
+    const result = needBy(
+      ops,
+      [
+        ["op2", "op1"],
+        ["op3", "op2"]
+      ],
+      "2026-01-16",
+      calendarAdapters(availability, "UTC")
+    );
+
+    expect(Object.fromEntries(result)).toEqual({
+      op1: "2026-01-14",
+      op2: "2026-01-15",
+      op3: "2026-01-16"
+    });
+    // Placement still sees the machine as down.
+    expect(
+      availability.workCenterAvailability
+        .get("wc")
+        ?.filter((w) => w.end > downFrom)
+    ).toEqual([]);
+  }
+);
+
+// A year of hours, as a regen loads it. Each case has a day that is not a full
+// one: the day the run starts mid-shift, a holiday, a 23 or 25 hour DST day.
+const YEAR_END = utc("2027-01-12T00:00:00Z");
+const stockYear = (from: number) =>
+  expandCalendar(
+    weekdayShifts("08:00", "16:00", [1, 2, 3, 4, 5]),
+    from,
+    YEAR_END
+  );
+
+it.each<[string, CalendarWindow[], string, number]>([
+  ["run mid-shift", stockYear(utc("2026-01-05T10:00:00Z")), "UTC", 8],
+  [
+    "a holiday",
+    subtractDates(stockYear(RANGE_START), new Set(["2026-05-25"]), "UTC"),
+    "UTC",
+    8
+  ],
+  [
+    "lights-out",
+    [{ start: RANGE_START, end: YEAR_END }],
+    "America/New_York",
+    24
+  ]
+])(
+  "a short day does not change the working-day length: %s",
+  (_, windows, timezone, hours) => {
+    const { calendarHoursPerDay } = calendarAdapters(
+      { workCenterCalendars: new Map(), locationDefaultWindows: windows },
+      timezone
+    );
+    expect(calendarHoursPerDay(null)).toBe(hours);
+  }
+);
+
+it("a plant closed most weeks of the year keeps the week it works", () => {
+  // Open two weeks in January and two in December, a holiday every day between.
+  const windows = stockYear(RANGE_START).filter(
+    (w) =>
+      w.start < utc("2026-01-19T00:00:00Z") ||
+      w.start >= utc("2026-12-28T00:00:00Z")
+  );
+  const { calendarHoursPerDay, workingDayTest } = calendarAdapters(
+    { workCenterCalendars: new Map(), locationDefaultWindows: windows },
+    "UTC"
+  );
+
+  expect(calendarHoursPerDay(null)).toBe(8);
+  // Mon 2026-01-05 to Sun 2026-01-11
+  expect(
+    ["05", "06", "07", "08", "09", "10", "11"].map((day) =>
+      workingDayTest(null, `2026-01-${day}`)
+    )
+  ).toEqual([true, true, true, true, true, false, false]);
 });

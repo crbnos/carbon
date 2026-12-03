@@ -887,8 +887,8 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:63240/postgres pnpm --f
 
 **Depends on:** Tasks 1–17
 **Files:**
-- Modify: `.claude/rules/inspection-system.md` — receipt flow, hold, Partial, Cancelled; remove stale `receiptLineId`/`receiptId` claims
-- Modify: `.claude/rules/inventory-system.md` — the hold guard and `app.inspection_release`
+- Modify: `apps/erp/app/modules/quality/docs/inspection-system.md` — receipt flow, hold, Partial, Cancelled; remove stale `receiptLineId`/`receiptId` claims
+- Modify: `apps/erp/app/modules/inventory/docs/inventory-system.md` — the hold guard and `app.inspection_release`
 - Modify: `apps/erp/app/modules/inventory/AGENTS.md`, `apps/erp/app/modules/quality/AGENTS.md`, `apps/erp/app/modules/settings/AGENTS.md`
 - Modify: `docs/content/docs/reference/receipts.mdx` (and the inspections reference page if one exists)
 - Modify: `.ai/specs/2026-11-03-goods-in-inspection-hold.md` — changelog and any divergence

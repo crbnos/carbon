@@ -279,7 +279,9 @@ export function BatchDetailDrawer({
               </TooltipTrigger>
               <TooltipContent>{t`Copy batch number`}</TooltipContent>
             </Tooltip>
-            <BatchStatus status={batch.status} />
+            <HStack role="group" aria-label={t`Status`}>
+              <BatchStatus status={batch.status} />
+            </HStack>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <IconButton

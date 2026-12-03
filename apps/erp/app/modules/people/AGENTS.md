@@ -1,97 +1,70 @@
 # People Module
 
-Employee management, departments, shifts, holidays, time tracking (clock in/out, timecards), contacts, and employee attributes (custom fields). Manages the HR/organizational side — identity and permissions live in the `users` module.
+Employees' jobs, departments, shifts, holidays, timecards (clock in and out), contacts and employee attributes. Identity and permissions are the `users` module.
 
-## Key Domain Concepts
-
-- **People vs Users vs Employees** — `user` is the global auth identity. `employee` is a per-company record with composite PK `(id, companyId)` where `id → user.id`. `employeeJob` holds title, location, department, shift, and manager. See `.claude/rules/user-employee-job-relationships.md`.
-- **Departments** — hierarchical organizational units via `parentDepartmentId`. Used for org structure and reporting.
-- **Shifts** — work schedules with day-of-week boolean flags (`monday`..`sunday`), start/end times, and location. Assigned to employees via `employeeJob.shiftId`.
-- **Holidays** — company-specific non-working days with year grouping. The scheduler closes every work center that is not lights-out (`workCenter.alwaysOn`) for the whole day in the plant timezone, and treats every person as absent.
-- **Time Tracking** — `clockIn`/`clockOut` functions manage `timeCardEntry` records. Weekly hours aggregated via `getWeeklyHoursForEmployees`.
-- **Contacts** — external contacts (not employees) associated with customers/suppliers via the `contact` table.
-- **Employee Attributes** — custom field system: categories → attributes → values. Each attribute has a data type (text, numeric, boolean, date, user, file, list) from `attributeDataType`. Values stored per user in `userAttributeValue`.
-
-## Safety
-
-### Always
-- MUST scope `employeeJob` queries by BOTH `id` AND `companyId` — composite PK.
-- MUST distinguish `employeeJob.title` (job role string) from `userToCompany.role` (membership type enum: customer/employee/supplier).
-- MUST use `getEmployeeJob` for employee job info — it joins the correct tables with proper scoping.
-- MUST soft-delete attributes and attribute categories via `active: false` — `deleteAttribute` and `deleteAttributeCategory` both use soft-delete.
-- MUST soft-delete shifts via `active: false` — `deleteShift` sets `active: false`, not a hard delete.
-
-### Ask First
-- Deleting departments with assigned employees — cascading impact on org structure.
-- Modifying shifts actively assigned to employees — affects scheduling.
-- Bulk-editing employee attributes — values are per-user and may have downstream effects.
-
-### Never
-- Confuse `employeeJob` (HR job placement) with `job` (production work order) — completely different tables.
-- Directly modify `userPermission` — permissions flow from `employeeType → employeeTypePermission → userPermission`.
-- Hard-delete attribute categories, attributes, or shifts — always soft-delete via `active: false`.
-
-## Validation Commands
+## The rules are the test titles
 
 ```bash
-pnpm exec turbo run typecheck --filter=erp --concurrency=1   # the package is "erp", not "@carbon/erp"
-pnpm --filter erp test -- people   # vitest filters by file path
+# Database tests: run on every pull request
+cd e2e && pnpm exec vitest list database/people
+# Unit tests beside the code
+cd apps/erp && pnpm exec vitest list app/modules/people
 ```
 
-## Key Data Model
+- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Most of `tests/integration/people/` tests timesheets. Their code is the projects module's (`saveTimesheetEntry`, `submitTimesheetWeek`), not this one's.
+- How shifts become a person's hours, and how a holiday closes work centers: `packages/planning/src/scheduling/people-utils.test.ts`, `packages/planning/src/scheduling/machine-availability.test.ts`.
+- What deactivating a user does to their job: `tests/integration/users/deactivate-user.test.ts`.
 
-| Table / View | Purpose |
-|---|---|
-| `employeeJob` | Job details: title, startDate, locationId, departmentId, shiftId, managerId |
-| `employeeSummary` (view) | Denormalized employee info with names |
-| `department` | Org units with `parentDepartmentId` hierarchy |
-| `shift` / `shifts` (view) | Work schedules: day flags, times, location |
-| `holiday` / `holidayYears` (view) | Company non-working days with year grouping |
-| `timeCardEntry` / `timeCardEntries` (view) | Clock in/out records with notes |
-| `userAttributeCategory` / `userAttribute` / `userAttributeValue` | Custom employee fields |
-| `attributeDataType` | Lookup table for attribute data types |
-| `contact` | External contacts (customer/supplier contacts) |
+## Rules no test proves yet
 
-## Key Service Functions
+- A holiday save or delete re-plans the company (`createHoliday`, `updateHoliday`, `deleteHoliday`).
+- A new or deleted shift re-plans the work centers that run it (`createShift`, `deleteShift`).
+- Deleting a shift, an attribute or an attribute category sets it inactive and keeps the row (`deleteShift`, `deleteAttribute`, `deleteAttributeCategory`).
+- A job save refuses a location, shift, department or manager of another company, and keeps `employeeShift` in step (`updatePersonJob`, `updateEmployeeJob`).
+- A person already clocked in is not clocked in again (`clockInPerson`, `clockInSelf`).
 
-- `getEmployeeJob` / `updateEmployeeJob` / `insertEmployeeJob` — employee job management
-- `getEmployeeSummary` — denormalized employee data
-- `getPeople` — people directory with attributes merged from `userAttributeCategory`
-- `getContacts` — external contact search
-- `getDepartments` / `getDepartmentsList` / `getDepartmentsTree` — org structure
-- `getShifts` / `getShiftsList` / `upsertShift` — work schedule management
-- `getShiftsWithTimes` — shifts with `startTime`/`endTime` + per-weekday flags for a location (people capacity math); `getEmployeeShifts` — company-wide `employeeShift` map (each person's standing shift)
-- `getHolidays` / `getHolidayYears` / `upsertHoliday` — holiday calendar
-- `clockIn` / `clockOut` / `getTimeCardEntries` / `getWeeklyHoursForEmployees` — time tracking
-- `getClockedInEmployees` / `getScheduledEmployeesToday` — real-time workforce status
-- `getAttribute` / `getAttributeCategories` / `insertAttribute` / `updateAttribute` — custom fields
+## Where to start reading
 
-## Operations (`people.server.ts`)
+- A person's job and the reschedule it triggers: `updatePersonJob` (`people.server.ts`).
+- Shifts and the scheduler: `updateShift` (`people.server.ts`).
+- Clocking in and out: `clockIn`, `clockOut`, and how a refusal is told from a database error, `timeCardError` (`people.service.ts`).
+- Weekly hours: `getWeeklyHoursForEmployees` (`people.service.ts`).
+- The people directory with its attributes: `getPeople` (`people.server.ts`).
 
-Each is a `defineServiceFn` const in `people.server.ts`. The route calls it as `api.people.<name>(input)`; the API and MCP publish the ones tagged `@mcp` as `people_<name>`. Routes validate the request, call one, and answer with `respond(request, result).redirect(…)` (a flash) or the result.
+## Domain terms
 
-- `createShift` (people create), `updateShift` (people create and update: the old route's gate and the `shift` UPDATE policy; refused `notFound` when the update reaches no row of the company), `deleteShift` (people delete; sets `active: false`). All three notify the scheduler with kind `shift` and the shift id, so the mark step stamps the jobs on the work centers that run the shift; an update that moves the shift to another location notifies kind `location` (company-wide), since the stations it left lose its hours too. Published.
-- `createHoliday`, `updateHoliday`, `deleteHoliday` — the holiday calendar (`x+/people+/holidays.*`). A holiday closes the plant for the scheduler, so each one notifies kind `location` after it saves.
-- `updatePersonJob` — the person's job (`updateEmployeeJob`: ids checked against the company, `employeeShift` kept in step, one transaction), then reschedules. Published.
-- The person timecard page (`x+/person+/$personId.timecard.tsx`): `clockInPerson`, `clockOutPerson`, `addPersonTimeCardEntry`, `updatePersonTimeCardEntry`, `deletePersonTimeCardEntry`. They need only people view, as that page always did, so they stay unpublished. A helper's own refusal ("Already clocked in") is a `rule` error; a database error is `internal`.
-- `clockInSelf`, `clockOutSelf` for the caller (`api+/people.timecard.ts`, the "Forgot to clock out?" prompt). Unpublished.
+- User, employee, employee job — `user` is the global identity. `employee` is that user in one company. `employeeJob` is the person's placement: title, location, department, shift, manager. See `.claude/rules/user-employee-job-relationships.md`.
+- Job — in `employeeJob` it is a role in the company. It is not a production `job`.
+- Title and role — `employeeJob.title` is free text. `userToCompany.role` says whether the user is an employee, customer or supplier.
+- Shift — a schedule at one location: start and end times and a flag per weekday. `employeeShift` is each person's standing shift.
+- Holiday — a day the company does not work. The scheduler closes every work center that is not `alwaysOn` and treats every person as absent.
+- Timecard — attendance: `timeCardEntry` rows from clocking in and out. A timesheet is hours charged to a project or job, and belongs to projects.
+- Attribute — a custom field on an employee: category, attribute, then a value per user in `userAttributeValue`.
+- Contact — a person at a customer or supplier. Not an employee.
 
-The building blocks they call (`updateEmployeeJob`, `upsertShift`, `clockIn`, `clockOut`) are in `people.service.ts` and are never tools. Import other modules' code from the file that defines it (`*.service.ts`, `*.models.ts`).
+## Never
 
-## Key Exports
+- Read or write `employeeJob` without both `id` and `companyId`.
+- Write a person's job outside `updatePersonJob`: it also reschedules.
+- Hard-delete a shift, an attribute or an attribute category.
+- Write `userPermission` from here. Permissions come from the employee type, in the `users` module.
 
-```typescript
-import { getEmployeeJob, getDepartmentsList, clockIn, clockOut } from "~/modules/people/people.service";
+## How it connects
+
+- production — shift, holiday and job changes tell the scheduler through `notifyScheduleInputsChanged`.
+- resources — a shift belongs to a location; a work center runs on shifts; employees hold abilities.
+- projects — timesheets, and the timecard check a DCAA week is submitted against.
+- users — identity, employee types and permissions.
+- sales, purchasing — contacts belong to customers and suppliers.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
 ```
 
-## Related Modules
+## Design records
 
-- **resources** — locations and shifts are shared; work centers assign employees via abilities
-- **production** — job operations have `assignee` (employee); production events track employee time
-- **users** — identity, permissions, and claims (separate module)
-- **sales** — customer contacts overlap; `getEmployeeJob` used for assignee lookups
-- **accounting** — employees used as dimension values in journal entries
-
-## Rules References
-
-- `.claude/rules/user-employee-job-relationships.md` — identity graph: user → employee → employeeJob → permissions
+- `.claude/rules/user-employee-job-relationships.md`
+- Scheduling inputs: `packages/planning/docs/scheduling-data-structures.md`

@@ -407,11 +407,33 @@ export function routeUrl(file: string): string {
  * pattern (`/x/customer/$customerId/assets`) both match.
  */
 export function urlCoverage(path: string, url: readonly string[]): number {
-  const want = urlSegments(path);
+  return segmentsCoverage(urlSegments(path), url);
+}
+
+function segmentsCoverage(
+  want: readonly string[],
+  url: readonly string[]
+): number {
   if (want.length > url.length) return 0;
   for (const [i, part] of want.entries())
     if (!part.startsWith("$") && part !== url[i]) return 0;
   return want.length;
+}
+
+/**
+ * A page's `paths`, each split once. The navigation asks for the page of
+ * every link on every render, so a lookup must not split the registry's
+ * paths again. Keyed by the `paths` array: it holds no more than the pages do.
+ */
+const SPLIT_PATHS = new WeakMap<readonly string[], readonly string[][]>();
+
+function splitPaths(paths: readonly string[]): readonly string[][] {
+  let split = SPLIT_PATHS.get(paths);
+  if (!split) {
+    split = paths.map(urlSegments);
+    SPLIT_PATHS.set(paths, split);
+  }
+  return split;
 }
 
 /**
@@ -428,8 +450,8 @@ export function pagesOfUrl<P extends { id: string; paths: readonly string[] }>(
   let best = 0;
   let found: P["id"][] = [];
   for (const page of pages)
-    for (const path of page.paths) {
-      const length = urlCoverage(path, url);
+    for (const path of splitPaths(page.paths)) {
+      const length = segmentsCoverage(path, url);
       if (length === 0 || length < best) continue;
       if (length > best) found = [];
       best = length;

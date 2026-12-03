@@ -1007,11 +1007,11 @@ pnpm exec turbo run typecheck --filter=mes
 - Create: `docs/content/docs/integrations/oee.mdx`
 - Modify: `docs/content/docs/integrations/meta.json` — add `"oee"`
 - Modify: `docs/content/docs/reference/work-centers.mdx` — add a "Loaded operation" section
-- Create: `.claude/rules/oee-provider.md` (with `paths:` frontmatter for `packages/ee/src/oee/**`, `packages/ee/src/sense/**`, `packages/jobs/src/inngest/functions/integrations/oee-*.ts`, `packages/database/src/machine-time.ts`)
-- Modify: `AGENTS.md` — add a Task Router row "OEE providers / machine monitoring" → `.claude/rules/oee-provider.md`
+- Create: `packages/ee/src/oee/AGENTS.md` (with `paths:` frontmatter for `packages/ee/src/oee/**`, `packages/ee/src/sense/**`, `packages/jobs/src/inngest/functions/integrations/oee-*.ts`, `packages/database/src/machine-time.ts`)
+- Modify: `AGENTS.md` — add a Task Router row "OEE providers / machine monitoring" → `packages/ee/src/oee/AGENTS.md`
 - Modify: `packages/jobs/AGENTS.md` — add `oee-sweep` and `oee-sync` to "Durable Entry Points"
 - Modify: `apps/erp/app/modules/production/AGENTS.md` — add the loaded operation and unattributed machine time
-- Copy from (precedent): `docs/content/docs/integrations/accounting.mdx` (guide shape), `.claude/rules/ramp-integration.md` (rule shape)
+- Copy from (precedent): `docs/content/docs/integrations/accounting.mdx` (guide shape), `packages/ee/src/ramp/AGENTS.md` (rule shape)
 
 **Steps:**
 1. Load the `carbon-docs` skill before you write the docs page.

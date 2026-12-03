@@ -16,6 +16,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuPlus } from "react-icons/lu";
 import { Hyperlink } from "~/components";
@@ -132,6 +133,7 @@ const ItemQualityView = ({
               const assignment = assignments.find((a) => a.usage === usage);
               return (
                 <ValidatedForm
+                  data-testid={getTestId("form", "part.inspection")}
                   key={usage}
                   method="post"
                   action={actionPath}

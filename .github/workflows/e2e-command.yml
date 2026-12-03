@@ -1,0 +1,69 @@
+name: "E2E: command"
+
+# `/e2e` on a pull request starts the browser tests (browser-tests.yml):
+# `/e2e` for the tests the change reaches, `/e2e all` for every test, `/e2e
+# sales purchasing` for some folders of tests/e2e. A comment from anyone who
+# is not an owner, member or collaborator of the repository does nothing.
+#
+# This workflow only reads the comment and dispatches. The tests do not run
+# here, because a comment event runs the default branch's copy of a workflow,
+# and every comment (a bot's too) starts a run of it. A dispatch runs the copy
+# on the branch it names, in a run of its own that no comment can cancel. A
+# pull request from a branch of this repository is tested by its own
+# browser-tests.yml, so one that changes the suite proves the change. A fork
+# has no branch here: its commit is tested by the default branch's copy.
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    name: Dispatch
+    if: >-
+      github.event.issue.pull_request &&
+      (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.issue.number }}
+      COMMENT_ID: ${{ github.event.comment.id }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      # The comment is text someone typed: it reaches the shell only through
+      # the environment, never inside the script.
+      COMMENT: ${{ github.event.comment.body }}
+    steps:
+      - name: React to the comment
+        run: |
+          gh api --method POST "repos/$GH_REPO/issues/comments/$COMMENT_ID/reactions" \
+            -f content=rocket > /dev/null
+
+      - name: Start the browser tests
+        run: |
+          IFS=$'\t' read -r sha head_repo branch < <(gh api "repos/$GH_REPO/pulls/$PR" \
+            --jq '[.head.sha, (.head.repo.full_name // ""), .head.ref] | @tsv')
+          ref="$DEFAULT_BRANCH"
+          [ "$head_repo" = "$GH_REPO" ] && ref="$branch"
+          # The command's first line, after /e2e. browser-tests.yml checks it.
+          folders=$(printf '%s\n' "$COMMENT" | head -1)
+          folders="${folders#/e2e}"
+          if out=$(gh workflow run browser-tests.yml --ref "$ref" \
+            -f pr="$PR" -f sha="$sha" -f folders="$folders" 2>&1); then
+            echo "$out"
+            exit 0
+          fi
+          echo "::error::$out"
+          hint=""
+          [[ "$out" == *"Unexpected inputs"* ]] && hint=$'\n\nThe branch'"'"'s browser-tests.yml takes no pull request: merge main into it.'
+          body=$(printf '### 🔴 Browser tests did not start\n`/e2e` could not start browser-tests.yml on `%s`:\n```\n%s\n```%s\n' \
+            "$ref" "$out" "$hint")
+          gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          exit 1

@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { employee, testContext } from "@e2e/helpers/test-context";
+import { employee, testContext } from "@tests/helpers/test-context";
 import { insertModelUpload } from "~/modules/items/items.server";
 import { createJiraIssue, importCsvFile } from "~/modules/shared/shared.server";
 import { createWorkflow } from "~/modules/workflows/workflows.server";

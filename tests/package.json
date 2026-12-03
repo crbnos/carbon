@@ -1,0 +1,40 @@
+{
+  "name": "@carbon/tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf .turbo node_modules",
+    "integration": "crbn test --integration --",
+    "lint": "oxlint --fix",
+    "e2e": "crbn test --e2e --",
+    "e2e:watch": "crbn test --e2e --headed -- --workers 1"
+  },
+  "devDependencies": {
+    "@carbon/api": "workspace:*",
+    "@carbon/auth": "workspace:*",
+    "@carbon/config": "workspace:*",
+    "@carbon/database": "workspace:*",
+    "@carbon/dev": "workspace:*",
+    "@carbon/ee": "workspace:*",
+    "@carbon/env": "workspace:*",
+    "@carbon/files": "workspace:*",
+    "@carbon/jobs": "workspace:*",
+    "@carbon/kv": "workspace:*",
+    "@carbon/testing": "workspace:*",
+    "@carbon/utils": "workspace:*",
+    "@e2e-dev/web": "0.17.0",
+    "@internationalized/date": "catalog:",
+    "@lingui/vite-plugin": "catalog:",
+    "@supabase/supabase-js": "catalog:",
+    "@types/pg": "8.15.6",
+    "e2e": "0.25.0",
+    "kysely": "catalog:",
+    "nanoid": "catalog:",
+    "pg": "8.20.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  }
+}

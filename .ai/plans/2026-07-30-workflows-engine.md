@@ -1096,16 +1096,16 @@ build graph); a whole-repo typecheck (it OOMs — always scope with `--filter`).
 
 **Files:**
 
-- Create: `.claude/rules/workflow-engine.md`
+- Create: `packages/jobs/src/workflows/docs/workflow-engine.md`
 - Modify: `AGENTS.md` — add the engine rule to the Workflows row of the Task Router
 - Modify: `packages/workflows/AGENTS.md` — the `src/runtime/` directory and its rules
 - Modify: `packages/jobs/AGENTS.md` — the engine's act-as-owner rule
-- Copy from (precedent): `.claude/rules/workflow-matcher.md` (front-matter
+- Copy from (precedent): `packages/jobs/src/workflows/docs/workflow-matcher.md` (front-matter
   `paths:` glob, structure, tone)
 
 **Steps:**
 
-1. `.claude/rules/workflow-engine.md` front-matter targets
+1. `packages/jobs/src/workflows/docs/workflow-engine.md` front-matter targets
    `packages/jobs/src/workflows/engine/**` and
    `packages/workflows/src/runtime/**`.
 
@@ -1123,11 +1123,11 @@ build graph); a whole-repo typecheck (it OOMs — always scope with `--filter`).
 **Verify:**
 
 ```bash
-pnpm exec biome check .claude/rules/workflow-engine.md 2>/dev/null || true
-ls -la .claude/rules/workflow-engine.md
+pnpm exec biome check packages/jobs/src/workflows/docs/workflow-engine.md 2>/dev/null || true
+ls -la packages/jobs/src/workflows/docs/workflow-engine.md
 # Expected: the file exists
 grep -n "workflow-engine" AGENTS.md
 # Expected: one hit in the Workflows row of the Task Router
 ```
 
-**Out of scope:** rewriting `.claude/rules/workflow-matcher.md`.
+**Out of scope:** rewriting `packages/jobs/src/workflows/docs/workflow-matcher.md`.

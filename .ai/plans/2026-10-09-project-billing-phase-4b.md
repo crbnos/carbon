@@ -26,7 +26,7 @@ Phase 4a's enum migration already holds every enum value this plan uses. This pl
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-database.md`, `.claude/rules/database-patterns.md`, `.claude/rules/accounting-sync-handlers.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/project-billing.md` and `.claude/rules/projects-system.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/conventions-database.md`, `.claude/rules/database-patterns.md`, `packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `apps/erp/app/modules/projects/docs/project-billing.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
 - Read `apps/erp/app/modules/accounting/AGENTS.md` (Revenue recognition) and `packages/server-functions/AGENTS.md`.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files. Files under `packages/ee/` and `.ee.` files get the commercial header.
@@ -525,7 +525,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** 1–12
 **Files:**
-- Modify: `.claude/rules/project-billing.md` (created by 4a Task 20)
+- Modify: `apps/erp/app/modules/projects/docs/project-billing.md` (created by 4a Task 20)
 - Modify: `.claude/rules/commercial-licensing.md` (rollout status: Project revenue)
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` (Revenue recognition: the synthesizer order, the call-site rule)
 - Modify: `packages/server-functions/AGENTS.md` (`revenueRunSynthesizers`, `@carbon/server-functions/project-revenue`)

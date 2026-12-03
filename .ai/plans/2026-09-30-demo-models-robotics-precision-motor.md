@@ -58,7 +58,7 @@ expected numbering/uses for each.
 ## Task 8: Clean-up
 Delete the three old `.glb`/`.graph.json`; rewrite `assets/ATTRIBUTION.md` (all models original,
 bake settings, generator not committed); update the CAD paragraph of
-`.claude/rules/onboarding-company-templates.md`; mark `.ai/plans/2026-08-20-demo-cad-models.md`
+`packages/database/src/datasets/docs/onboarding-company-templates.md`; mark `.ai/plans/2026-08-20-demo-cad-models.md`
 superseded.
 **Verify:** `grep -rn "robot-arm\"\|extruder-toolhead\|ev-drive-unit" packages .claude apps --include=*.ts --include=*.md` → no hits.
 

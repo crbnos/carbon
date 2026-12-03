@@ -7,7 +7,7 @@ import type { MachineState } from "./types";
 /**
  * The attribution engine: which job operation gets a device's run time.
  * Pure — no database, no env — so it imports nothing but types. The rules are
- * in `.claude/rules/oee-provider.md` → "Attribution rules".
+ * in `packages/ee/src/oee/AGENTS.md` → "Attribution rules".
  *
  * The sensor decides WHETHER the machine ran. The owner of each moment of a
  * run decides WHO gets it:
