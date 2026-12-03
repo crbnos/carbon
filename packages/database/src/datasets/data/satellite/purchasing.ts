@@ -333,6 +333,65 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
   },
   {
     source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Deep Space RF satellite build kit)",
+    ref: "po:genealogy",
+    supplier: "Deep Space RF",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -240,
+    lines: [
+      { item: "MAT-AL7075-PLT", purchaseQuantity: 4.5, supplierUnitPrice: 12 },
+      { item: "BAT-LIION-48V", purchaseQuantity: 1, supplierUnitPrice: 2400 },
+      { item: "RW-010", purchaseQuantity: 4, supplierUnitPrice: 14500 }
+    ],
+    // Mints every lot and serial production.genealogyInputs consumes, so the
+    // Production Record's material purchases trace each one to this receipt.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -230,
+      lines: [
+        {
+          item: "MAT-AL7075-PLT",
+          orderQuantity: 4.5,
+          outstandingQuantity: 0,
+          receivedQuantity: 4.5,
+          unitPrice: 12,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-AL7075-2607"
+        },
+        {
+          item: "BAT-LIION-48V",
+          orderQuantity: 1,
+          outstandingQuantity: 0,
+          receivedQuantity: 1,
+          unitPrice: 2400,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-BAT-2606",
+          lotExpiresOffset: 135
+        },
+        {
+          item: "RW-010",
+          orderQuantity: 4,
+          outstandingQuantity: 0,
+          receivedQuantity: 4,
+          unitPrice: 14500,
+          requiresSerialTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "RW010-SN-0041", quantity: 1 },
+            { readableId: "RW010-SN-0042", quantity: 1 },
+            { readableId: "RW010-SN-0043", quantity: 1 },
+            { readableId: "RW010-SN-0044", quantity: 1 }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    source: "direct",
     log: "purchase order — Closed short after a partial receipt (PropTech tanks)",
     ref: "po:closed-short",
     supplier: "PropTech Solutions",

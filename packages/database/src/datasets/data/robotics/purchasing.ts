@@ -336,6 +336,67 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
   },
   {
     source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Kestrel arm build kit)",
+    ref: "po:genealogy",
+    supplier: "Kestrel Motion",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -240,
+    lines: [
+      { item: "MAT-AL6061-BIL", purchaseQuantity: 39, supplierUnitPrice: 4.2 },
+      { item: "ENC-ABS-19", purchaseQuantity: 5, supplierUnitPrice: 240 },
+      { item: "MOT-AC-750W", purchaseQuantity: 3, supplierUnitPrice: 640 }
+    ],
+    // Mints every lot and serial production.genealogyInputs consumes, so the
+    // Production Record's material purchases trace each one to this receipt.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -230,
+      lines: [
+        {
+          item: "MAT-AL6061-BIL",
+          orderQuantity: 39,
+          outstandingQuantity: 0,
+          receivedQuantity: 39,
+          unitPrice: 4.2,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "LOT-AL6061-2606", quantity: 22 },
+            { readableId: "LOT-AL6061-2607", quantity: 17 }
+          ]
+        },
+        {
+          item: "ENC-ABS-19",
+          orderQuantity: 5,
+          outstandingQuantity: 0,
+          receivedQuantity: 5,
+          unitPrice: 240,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-ENC-2606",
+          lotExpiresOffset: 135
+        },
+        {
+          item: "MOT-AC-750W",
+          orderQuantity: 3,
+          outstandingQuantity: 0,
+          receivedQuantity: 3,
+          unitPrice: 640,
+          requiresSerialTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "MOT750-SN-0041", quantity: 1 },
+            { readableId: "MOT750-SN-0042", quantity: 1 },
+            { readableId: "MOT750-SN-0043", quantity: 1 }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    source: "direct",
     log: "purchase order — Closed short after a partial receipt (Torqline gears)",
     ref: "po:closed-short",
     supplier: "Torqline Gearing",

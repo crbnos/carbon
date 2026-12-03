@@ -397,11 +397,36 @@ export const SHIFTS: ShiftEventSpec[][] = [
 // Tracked components consumed into the first motor. Item, lot/serial id, and how
 // many of that lot went in — one lamination lot rarely covers a whole stack.
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-LAM-M19", readableId: "LOT-M19-2604", quantity: 18 },
-  { item: "MAT-LAM-M19", readableId: "LOT-M19-2605", quantity: 11 },
-  { item: "MAT-CU-18AWG", readableId: "LOT-CU18-2606", quantity: 7 },
-  { item: "MAG-NDFB-45", readableId: "LOT-MAG45-2605", quantity: 24 },
-  { item: "ENC-INC-2048", readableId: "ENC2048-SN-0021", quantity: 1 }
+  {
+    item: "MAT-LAM-M19",
+    readableId: "LOT-M19-2604",
+    quantity: 18,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-LAM-M19",
+    readableId: "LOT-M19-2605",
+    quantity: 11,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-CU-18AWG",
+    readableId: "LOT-CU18-2606",
+    quantity: 7,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAG-NDFB-45",
+    readableId: "LOT-MAG45-2605",
+    quantity: 24,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ENC-INC-2048",
+    readableId: "ENC2048-SN-0021",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {

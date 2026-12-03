@@ -876,20 +876,50 @@ async function seedGenealogy(
     updatedBy: ctx.userId
   });
 
+  const plantId = ctx.refs.locations.Plant ?? ctx.locationId;
   for (const input of data.genealogyInputs) {
     const item = need(ctx.refs.items, input.item, "item");
 
-    const childId = await insertId(ctx, "trackedEntity", {
-      quantity: input.quantity,
-      status: assembly.consume.entityStatus,
-      sourceDocument: assembly.consume.entitySourceDocument,
-      sourceDocumentId: item.id,
-      sourceDocumentReadableId: item.readableId,
-      readableId: input.readableId,
-      itemId: item.id,
-      attributes: JSON.stringify({ Job: jobId }),
-      updatedBy: ctx.userId
-    });
+    let childId: string;
+    if (input.receipt !== undefined) {
+      // Purchased: consume the entity tier 05's receipt minted, and take it
+      // off its shelf as a tracked Job Consumption does.
+      childId = need(ctx.refs.misc, `te:${input.readableId}`, "tracked entity");
+      await ctx.client.query(
+        `UPDATE "trackedEntity" SET status = $1, "updatedBy" = $2
+         WHERE id = $3 AND "companyId" = $4`,
+        [assembly.consume.entityStatus, ctx.userId, childId, ctx.companyId]
+      );
+      await insertRow(ctx, "itemLedger", {
+        entryType: "Consumption",
+        documentType: "Job Consumption",
+        documentId: jobId,
+        itemId: item.id,
+        locationId: plantId,
+        storageUnitId: need(
+          ctx.refs.misc,
+          `teShelf:${input.readableId}`,
+          "tracked entity shelf"
+        ),
+        quantity: -input.quantity,
+        trackedEntityId: childId,
+        postingDate: resolveDate(ctx.anchor, 0),
+        companyId: ctx.companyId,
+        createdBy: ctx.userId
+      });
+    } else {
+      childId = await insertId(ctx, "trackedEntity", {
+        quantity: input.quantity,
+        status: assembly.consume.entityStatus,
+        sourceDocument: assembly.consume.entitySourceDocument,
+        sourceDocumentId: item.id,
+        sourceDocumentReadableId: item.readableId,
+        readableId: input.readableId,
+        itemId: item.id,
+        attributes: JSON.stringify({ Job: jobId }),
+        updatedBy: ctx.userId
+      });
+    }
 
     const consumeId = await insertId(ctx, "trackedActivity", {
       type: assembly.consume.type,

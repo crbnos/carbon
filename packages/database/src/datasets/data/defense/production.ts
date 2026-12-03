@@ -388,12 +388,42 @@ export const SHIFTS: ShiftEventSpec[][] = [
 // Tracked components consumed into the first air vehicle. Item, lot/serial id,
 // and how many of that lot went in.
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL7075-PLT", readableId: "LOT-AL7075-2607", quantity: 4.5 },
-  { item: "BAT-SMART-11AH", readableId: "LOT-BAT-2606", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0041", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0042", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0043", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0044", quantity: 1 }
+  {
+    item: "MAT-AL7075-PLT",
+    readableId: "LOT-AL7075-2607",
+    quantity: 4.5,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "BAT-SMART-11AH",
+    readableId: "LOT-BAT-2606",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0041",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0042",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0043",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0044",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {

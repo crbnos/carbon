@@ -388,12 +388,42 @@ export const SHIFTS: ShiftEventSpec[][] = [
 // many of that lot went in — two heat lots of 6061 is what one HMA-4000's
 // machined parts were cut from.
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2608", quantity: 26 },
-  { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2609", quantity: 18 },
-  { item: "MAT-4140-BAR", readableId: "LOT-4140-2609", quantity: 14 },
-  { item: "BRG-DBL-6205", readableId: "LOT-BRG-2609", quantity: 4 },
-  { item: "CYL-HYD-40", readableId: "CYL40-SN-0091", quantity: 1 },
-  { item: "CYL-HYD-40", readableId: "CYL40-SN-0092", quantity: 1 }
+  {
+    item: "MAT-AL6061-BAR",
+    readableId: "LOT-AL6061-2608",
+    quantity: 26,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-AL6061-BAR",
+    readableId: "LOT-AL6061-2609",
+    quantity: 18,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-4140-BAR",
+    readableId: "LOT-4140-2609",
+    quantity: 14,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "BRG-DBL-6205",
+    readableId: "LOT-BRG-2609",
+    quantity: 4,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "CYL-HYD-40",
+    readableId: "CYL40-SN-0091",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "CYL-HYD-40",
+    readableId: "CYL40-SN-0092",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {

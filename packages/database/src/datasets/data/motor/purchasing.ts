@@ -339,6 +339,74 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
   },
   {
     source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Copperline motor build kit)",
+    ref: "po:genealogy",
+    supplier: "Copperline Wire Works",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -240,
+    lines: [
+      { item: "MAT-LAM-M19", purchaseQuantity: 29, supplierUnitPrice: 1.85 },
+      { item: "MAT-CU-18AWG", purchaseQuantity: 7, supplierUnitPrice: 6.4 },
+      { item: "MAG-NDFB-45", purchaseQuantity: 24, supplierUnitPrice: 18.5 },
+      { item: "ENC-INC-2048", purchaseQuantity: 1, supplierUnitPrice: 96 }
+    ],
+    // Mints every lot and serial production.genealogyInputs consumes, so the
+    // Production Record's material purchases trace each one to this receipt.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -230,
+      lines: [
+        {
+          item: "MAT-LAM-M19",
+          orderQuantity: 29,
+          outstandingQuantity: 0,
+          receivedQuantity: 29,
+          unitPrice: 1.85,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "LOT-M19-2604", quantity: 18 },
+            { readableId: "LOT-M19-2605", quantity: 11 }
+          ]
+        },
+        {
+          item: "MAT-CU-18AWG",
+          orderQuantity: 7,
+          outstandingQuantity: 0,
+          receivedQuantity: 7,
+          unitPrice: 6.4,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-CU18-2606",
+          lotExpiresOffset: 40
+        },
+        {
+          item: "MAG-NDFB-45",
+          orderQuantity: 24,
+          outstandingQuantity: 0,
+          receivedQuantity: 24,
+          unitPrice: 18.5,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-MAG45-2605"
+        },
+        {
+          item: "ENC-INC-2048",
+          orderQuantity: 1,
+          outstandingQuantity: 0,
+          receivedQuantity: 1,
+          unitPrice: 96,
+          requiresSerialTracking: true,
+          toShelf: "A1-L3",
+          units: [{ readableId: "ENC2048-SN-0021", quantity: 1 }]
+        }
+      ]
+    }
+  },
+  {
+    source: "direct",
     log: "purchase order — Closed short after a partial receipt (Lakeland bar)",
     ref: "po:closed-short",
     supplier: "Lakeland Electrical Steel",

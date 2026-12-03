@@ -386,12 +386,42 @@ export const SHIFTS: ShiftEventSpec[][] = [
 // Tracked components consumed into the first arm. Item, lot/serial id, and how
 // many of that lot went in — three 750W motors is what one ROB-2000 rolls up to.
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL6061-BIL", readableId: "LOT-AL6061-2606", quantity: 22 },
-  { item: "MAT-AL6061-BIL", readableId: "LOT-AL6061-2607", quantity: 17 },
-  { item: "ENC-ABS-19", readableId: "LOT-ENC-2606", quantity: 5 },
-  { item: "MOT-AC-750W", readableId: "MOT750-SN-0041", quantity: 1 },
-  { item: "MOT-AC-750W", readableId: "MOT750-SN-0042", quantity: 1 },
-  { item: "MOT-AC-750W", readableId: "MOT750-SN-0043", quantity: 1 }
+  {
+    item: "MAT-AL6061-BIL",
+    readableId: "LOT-AL6061-2606",
+    quantity: 22,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-AL6061-BIL",
+    readableId: "LOT-AL6061-2607",
+    quantity: 17,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ENC-ABS-19",
+    readableId: "LOT-ENC-2606",
+    quantity: 5,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MOT-AC-750W",
+    readableId: "MOT750-SN-0041",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MOT-AC-750W",
+    readableId: "MOT750-SN-0042",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MOT-AC-750W",
+    readableId: "MOT750-SN-0043",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {

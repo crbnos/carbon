@@ -343,6 +343,77 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
   },
   {
     source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Rock River press build kit)",
+    ref: "po:genealogy",
+    supplier: "Rock River Metals",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -190,
+    lines: [
+      { item: "MAT-AL6061-BAR", purchaseQuantity: 44, supplierUnitPrice: 3.85 },
+      { item: "MAT-4140-BAR", purchaseQuantity: 14, supplierUnitPrice: 2.75 },
+      { item: "BRG-DBL-6205", purchaseQuantity: 4, supplierUnitPrice: 12.4 },
+      { item: "CYL-HYD-40", purchaseQuantity: 2, supplierUnitPrice: 285 }
+    ],
+    // Mints every lot and serial production.genealogyInputs consumes, so the
+    // Production Record's material purchases trace each one to this receipt.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -180,
+      lines: [
+        {
+          item: "MAT-AL6061-BAR",
+          orderQuantity: 44,
+          outstandingQuantity: 0,
+          receivedQuantity: 44,
+          unitPrice: 3.85,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          units: [
+            { readableId: "LOT-AL6061-2608", quantity: 26 },
+            { readableId: "LOT-AL6061-2609", quantity: 18 }
+          ]
+        },
+        {
+          item: "MAT-4140-BAR",
+          orderQuantity: 14,
+          outstandingQuantity: 0,
+          receivedQuantity: 14,
+          unitPrice: 2.75,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          lotNumber: "LOT-4140-2609"
+        },
+        {
+          item: "BRG-DBL-6205",
+          orderQuantity: 4,
+          outstandingQuantity: 0,
+          receivedQuantity: 4,
+          unitPrice: 12.4,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          lotNumber: "LOT-BRG-2609",
+          lotExpiresOffset: 185
+        },
+        {
+          item: "CYL-HYD-40",
+          orderQuantity: 2,
+          outstandingQuantity: 0,
+          receivedQuantity: 2,
+          unitPrice: 285,
+          requiresSerialTracking: true,
+          toShelf: "B1-L2",
+          units: [
+            { readableId: "CYL40-SN-0091", quantity: 1 },
+            { readableId: "CYL40-SN-0092", quantity: 1 }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    source: "direct",
     log: "purchase order — Closed short after a partial receipt (Bluestem 316L plate)",
     ref: "po:bluestem-short",
     supplier: "Bluestem Alloys",

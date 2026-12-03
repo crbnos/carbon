@@ -1288,7 +1288,8 @@ export type ReceiptSpec = {
   status: string;
   /**
    * Required when Posted; dates the header and ledger. Posted mirrors post-receipt:
-   * one Purchase Receipt ledger row per line into its toShelf. Voided writes none.
+   * one Purchase Receipt ledger row per line (per unit on a line with units)
+   * into its toShelf. Voided writes none.
    */
   postedOffset?: DayOffset;
   lines: {
@@ -1299,6 +1300,7 @@ export type ReceiptSpec = {
     receivedQuantity: number;
     unitPrice: number;
     requiresBatchTracking?: boolean;
+    requiresSerialTracking?: boolean;
     /** Required on a Posted line with receivedQuantity > 0. */
     toShelf?: string;
     /**
@@ -1307,6 +1309,12 @@ export type ReceiptSpec = {
      */
     lotNumber?: string;
     lotExpiresOffset?: DayOffset;
+    /**
+     * Tracked entities a Posted line mints instead of one lotNumber: a Serial
+     * item's units (quantity 1 each) or several lots of a Batch item. Each gets
+     * its own ledger row; the quantities sum to receivedQuantity.
+     */
+    units?: { readableId: string; quantity: number }[];
   }[];
 };
 
@@ -1510,6 +1518,12 @@ export type GenealogyInputSpec = {
   item: string;
   readableId: string;
   quantity: number;
+  /**
+   * Ref of the Posted receipt whose line minted this lot/serial. Tier 06 then
+   * consumes that entity (with a Job Consumption ledger row) instead of
+   * creating an already-consumed one with no purchase history.
+   */
+  receipt?: string;
 };
 
 export type GenealogyAssemblySpec = {
