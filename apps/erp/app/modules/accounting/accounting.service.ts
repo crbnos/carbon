@@ -2773,7 +2773,7 @@ export async function upsertReportView(
         reportKey: string;
         name: string;
         visibility: Database["public"]["Enums"]["reportViewVisibility"];
-        config: Json;
+        config: NonNullable<Json>;
         companyId: string;
         createdBy: string;
       }
@@ -2782,7 +2782,7 @@ export async function upsertReportView(
         reportKey: string;
         name: string;
         visibility: Database["public"]["Enums"]["reportViewVisibility"];
-        config: Json;
+        config: NonNullable<Json>;
         companyId: string;
         updatedBy: string;
       }
@@ -5921,13 +5921,13 @@ export async function upsertAccount(
     | (Omit<z.infer<typeof accountValidator>, "id"> & {
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof accountValidator>, "id"> & {
         id: string;
         companyGroupId?: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in account) {
@@ -5956,13 +5956,13 @@ export async function upsertCurrency(
     | (Omit<z.infer<typeof currencyValidator>, "id"> & {
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof currencyValidator>, "id"> & {
         id: string;
         companyGroupId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in currency) {
@@ -5982,12 +5982,12 @@ export async function upsertPaymentTerm(
     | (Omit<z.infer<typeof paymentTermValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof paymentTermValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in paymentTerm) {
@@ -6074,12 +6074,12 @@ export async function upsertCostCenter(
     | (Omit<z.infer<typeof costCenterValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof costCenterValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in costCenter) {
@@ -10966,7 +10966,7 @@ export async function saveCurrencyWithRateOverride(
     config: {
       decimalPlaces: number;
       historicalExchangeRate: number | null;
-      customFields: Json;
+      customFields: NonNullable<Json>;
     };
     overrideRate: number | null;
   }
@@ -13523,7 +13523,7 @@ export type StockByBin = {
  * the unit's total at the location; `storageUnitId` is the bin with the
  * highest positive net — a picked or transferred unit has rows in more than
  * one bin, so "the first row's bin" would book the consumption against a bin
- * that no longer holds it (see `.ai/lessons.md`, tracked-entity bin resolution).
+ * that no longer holds it.
  * Falls back to `preferredStorageUnitId` only when no bin nets positive.
  */
 export function resolveCapitalizationStock(
@@ -14321,7 +14321,9 @@ async function capitalize(
       .updateTable("trackedEntity")
       .set({
         status: "Consumed",
-        attributes: sql<Json>`COALESCE("attributes", '{}'::jsonb) || jsonb_build_object('Fixed Asset', ${asset.id}::text)`
+        attributes: sql<
+          NonNullable<Json>
+        >`COALESCE("attributes", '{}'::jsonb) || jsonb_build_object('Fixed Asset', ${asset.id}::text)`
       })
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
@@ -14565,7 +14567,9 @@ async function returnToInventory(
       .updateTable("trackedEntity")
       .set({
         status: "Available",
-        attributes: sql<Json>`COALESCE("attributes", '{}'::jsonb) - 'Fixed Asset'`
+        attributes: sql<
+          NonNullable<Json>
+        >`COALESCE("attributes", '{}'::jsonb) - 'Fixed Asset'`
       })
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
@@ -16971,8 +16975,7 @@ export async function postReimbursementJournal(
     .execute();
 
   // Resolve the employee-payable control account by ID from `accountDefault` —
-  // never by account number or name, which are user-editable at any time
-  // (lessons.md: "Never resolve a control account by number/name"). The
+  // never by account number or name, which are user-editable at any time. The
   // `employeeReimbursementsPayableAccount` column is nullable by design: an
   // upgrading company that has never configured it must still be able to post,
   // so the AP trade account is the documented fallback.
@@ -24494,7 +24497,7 @@ export async function upsertTaxCode(
     userId: string;
     taxCode: Omit<z.infer<typeof taxCodeValidator>, "components">;
     components: TaxCodeComponentInput[];
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{ data: { id: string } | null; error: string | null }> {
   const { companyId, companyGroupId, userId, taxCode, components } = args;
@@ -24972,12 +24975,12 @@ export async function upsertTaxAuthority(
     | (Omit<z.infer<typeof taxAuthorityValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof taxAuthorityValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const values = {
@@ -25075,12 +25078,12 @@ export async function upsertTaxRegistration(
     | (Omit<z.infer<typeof taxRegistrationValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof taxRegistrationValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const values = {

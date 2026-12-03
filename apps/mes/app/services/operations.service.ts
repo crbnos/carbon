@@ -193,7 +193,7 @@ export async function getJobOperationBatch(
   // (summed into the work-type toggle), completion pre-fill quantities, the
   // member's job id for the chip / completion table, and the due dates and
   // customers the batch's header summarizes.
-  // @ts-ignore TS2589: the PostgREST select parse crosses the instantiation-depth limit (see .ai/lessons.md)
+  // @ts-ignore TS2589: the PostgREST select parse crosses the instantiation-depth limit
   const operations = await client
     .from("jobOperation")
     .select(
@@ -1742,9 +1742,9 @@ export async function getJobMaterialsByOperationId(
   ]);
 
   const kittedMakeMethodIds = new Set(
-    materials.data
-      ?.filter((m) => m.kit)
-      .map((m) => m.jobMaterialMakeMethodId) ?? []
+    materials.data?.flatMap((m) =>
+      m.kit && m.jobMaterialMakeMethodId ? [m.jobMaterialMakeMethodId] : []
+    ) ?? []
   );
   if (kittedMakeMethodIds.size) {
     const kittedMaterials = await client
@@ -3066,6 +3066,10 @@ async function writeStepRecords(
           record.numericValue === undefined
         ) {
           throw new StepRecordRefusal("Enter the measurement");
+        }
+        // The operator chooses the result; a missing one is never a fail.
+        if (step.type === "Inspection" && record.booleanValue === undefined) {
+          throw new StepRecordRefusal("Choose Pass or Fail");
         }
         return { record, step, files: check.files };
       });

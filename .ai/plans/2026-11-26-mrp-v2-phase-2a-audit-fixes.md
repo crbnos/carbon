@@ -29,7 +29,7 @@ Behaviour is preserved except where a finding is a defect. Heavy checks (erp typ
       `upsertLocation` scoping; log a failed fence read; one shared item planning loader piece.
 - [x] **D1 Schema, tests, docs** — `20261126091510_planned-order.sql`, `20261126091514_*.sql`,
       `packages/jobs/src/backups/id-refs.ts`, `apps/erp/test/database/{convert-planned-orders,planned-order-firm}.test.ts`,
-      new `apps/erp/test/database/fixtures/planning.ts`, glossary, `.claude/rules/mrp-system.md`,
+      new `apps/erp/test/database/fixtures/planning.ts`, glossary, `packages/planning/docs/mrp-system.md`,
       `.claude/rules/clientAction-patterns.md`, `.ai/lessons.md`, the plan and playbook, `planning.mdx`.
       Partial indexes; id-ref entry; missing guard tests (scrap restatement, foreign company, batch
       refusals); test de-duplication onto shared fixtures; stale docs.

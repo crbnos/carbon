@@ -108,6 +108,12 @@ BEGIN
   -- A released job keeps the tracking type its materials and assemblies had
   -- when it was made, and its issues read that copy. A change now would make
   -- the copy and the item disagree, so it waits until the job is finished.
+  -- Batch to Serial is the exception when the job holds the item only as
+  -- single units: the copy is rewritten below in the same statement, and a lot
+  -- of one unit is a serial number. A running job therefore does not block it
+  -- when every unit of the assembly it makes is a whole unit of at most one (an
+  -- unsplit seed of several, or part of a unit, is not: a serial job completes
+  -- whole units only), and when each material of the item needs whole units.
   SELECT o."readableIdWithRevision" AS "item",
          (array_agg(DISTINCT j."jobId"))[1:5] AS "jobs",
          count(DISTINCT j.id) AS "jobCount"
@@ -121,10 +127,24 @@ BEGIN
       EXISTS (
         SELECT 1 FROM "jobMaterial" jm
         WHERE jm."jobId" = j.id AND jm."companyId" = j."companyId" AND jm."itemId" = n.id
+          AND NOT (
+            o."itemTrackingType" = 'Batch' AND n."itemTrackingType" = 'Serial'
+            AND jm."estimatedQuantity" = trunc(jm."estimatedQuantity")
+          )
       )
       OR EXISTS (
         SELECT 1 FROM "jobMakeMethod" jmm
         WHERE jmm."jobId" = j.id AND jmm."companyId" = j."companyId" AND jmm."itemId" = n.id
+          AND NOT (
+            o."itemTrackingType" = 'Batch' AND n."itemTrackingType" = 'Serial'
+            AND NOT EXISTS (
+              SELECT 1 FROM "trackedEntity" te
+              WHERE te."companyId" = jmm."companyId"
+                AND te."itemId" = n.id
+                AND te.attributes->>'Job Make Method' = jmm.id
+                AND (te.quantity > 1 OR te.quantity <> trunc(te.quantity))
+            )
+          )
       )
     )
   GROUP BY o."readableIdWithRevision"
@@ -141,10 +161,10 @@ BEGIN
 
   -- The documents that copied the tracking type take the new one: the lines
   -- of Draft receipts, shipments and stock transfers, and the materials and
-  -- assemblies of every job that is not Closed. A running job was refused
-  -- above, so that is a Draft, Planned, Completed or Cancelled job (a finished
-  -- one can be reopened, and job completion reads the copy when it receives),
-  -- or one released between the check and this update.
+  -- assemblies of every job that is not Closed: a Draft, Planned, Completed or
+  -- Cancelled job (a finished one can be reopened, and job completion reads the
+  -- copy when it receives), a running job a Batch to Serial change let through
+  -- above, or one released between the check and this update.
   UPDATE "jobMakeMethod" t
   SET "requiresSerialTracking" = n."itemTrackingType" = 'Serial',
       "requiresBatchTracking" = n."itemTrackingType" = 'Batch',

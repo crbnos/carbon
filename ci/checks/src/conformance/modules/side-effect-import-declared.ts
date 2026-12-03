@@ -16,20 +16,23 @@ import { loadTypescriptFiles } from "../../sources/typescript";
 // registerCarbon", and `z.config({ jitless: true })` never ran in either app.
 // Typecheck, tests and the dev server (which does not tree-shake) cannot see it.
 //
-// Only a bare import of a file in the importer's own package is checked
-// (`./x`, `../x`, `~/x`). A bare import of another package is left to that
-// package's own `sideEffects`. A `.css` import is ignored.
+// So did `import "@carbon/logger/configure.server"`: the servers ran without the
+// logger's setup. A bare import of another workspace package is read through its
+// `exports`; its own `sideEffects` decide. A `.css` import is ignored.
 export const sideEffectImportDeclared = defineCheck({
   id: "side-effect-import-declared",
   description:
     'In a package whose package.json says `"sideEffects": false`, or lists only some files, the production bundler drops a bare import of any file it does not list.',
   reads: {
-    // Every workspace package whose package.json limits `sideEffects`.
+    // Every workspace package. No `sideEffects` in its package.json: all of them.
     packages: (root) => {
       const packages: {
         /** Repo-relative, e.g. `apps/erp`. */
         dir: string;
-        sideEffects: false | string[];
+        sideEffects: boolean | string[];
+        /** Its npm name, and the file each subpath of it names. */
+        name: string;
+        exports: Record<string, unknown>;
         /** Every non-test TypeScript file under the package, repo-relative. */
         paths: Set<string>;
         files: SourceFile[];
@@ -39,13 +42,18 @@ export const sideEffectImportDeclared = defineCheck({
         for (const name of readdirSync(join(root, top))) {
           const manifest = join(root, top, name, "package.json");
           if (!existsSync(manifest)) continue;
-          const { sideEffects } = JSON.parse(readFileSync(manifest, "utf8"));
-          if (sideEffects !== false && !Array.isArray(sideEffects)) continue;
+          const {
+            sideEffects = true,
+            name: npmName,
+            exports
+          } = JSON.parse(readFileSync(manifest, "utf8"));
           const dir = `${top}/${name}`;
           const files = loadTypescriptFiles(root, [dir]);
           packages.push({
             dir,
             sideEffects,
+            name: npmName,
+            exports: exports ?? {},
             paths: new Set(files.map((f) => f.file)),
             files
           });
@@ -70,10 +78,10 @@ export const sideEffectImportDeclared = defineCheck({
 
     /** Whether a package-relative file is listed by `sideEffects` (webpack's rules). */
     function declaresSideEffects(
-      sideEffects: false | string[],
+      sideEffects: boolean | string[],
       file: string
     ): boolean {
-      if (sideEffects === false) return false;
+      if (typeof sideEffects === "boolean") return sideEffects;
       return sideEffects.some((pattern) =>
         toRegExp(pattern).test(
           pattern.replace(/^\.\//, "").includes("/")
@@ -97,9 +105,22 @@ export const sideEffectImportDeclared = defineCheck({
           else if (part !== ".") parts.push(part);
         }
         base = parts.join("/");
-      } else return null; // another package: its own sideEffects decide
+      } else return null;
       for (const ext of extensions) {
         if (pkg.paths.has(base + ext)) return base + ext;
+      }
+      return null;
+    }
+
+    /** The workspace package a spec names, and the file its `exports` map to it. */
+    function resolveExport<
+      Package extends { name: string; exports: Record<string, unknown> }
+    >(packages: Package[], spec: string) {
+      for (const pkg of packages) {
+        if (spec !== pkg.name && !spec.startsWith(`${pkg.name}/`)) continue;
+        const subpath = `.${spec.slice(pkg.name.length)}`;
+        const target = pkg.exports[subpath];
+        if (typeof target === "string") return { pkg, file: target.slice(2) };
       }
       return null;
     }
@@ -111,15 +132,18 @@ export const sideEffectImportDeclared = defineCheck({
           for (const match of contents.matchAll(bareImport)) {
             const spec = match[1] ?? "";
             if (spec.endsWith(".css")) continue;
-            const target = resolve(pkg, file, spec);
+            const own = resolve(pkg, file, spec);
+            const target = own
+              ? { pkg, file: own.slice(pkg.dir.length + 1) }
+              : resolveExport(packages, spec);
             if (!target) continue;
-            const relative = target.slice(pkg.dir.length + 1);
-            if (declaresSideEffects(pkg.sideEffects, relative)) continue;
+            const { pkg: owner, file: imported } = target;
+            if (declaresSideEffects(owner.sideEffects, imported)) continue;
             violations.push({
               file,
               line: lineOf(contents, match.index),
               snippet: spec,
-              message: `"${spec}" is imported for its side effects, but ${pkg.dir}/package.json does not list "./${relative}" in "sideEffects", so the production build drops it. Add it there.`
+              message: `"${spec}" is imported for its side effects, but ${owner.dir}/package.json does not list "./${imported}" in "sideEffects", so the production build drops it. Add it there.`
             });
           }
         }

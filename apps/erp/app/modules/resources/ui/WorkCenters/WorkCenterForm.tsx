@@ -41,6 +41,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
@@ -146,6 +147,7 @@ const WorkCenterForm = ({
       >
         <ModalDrawerContent size="lg">
           <ValidatedForm
+            data-testid={getTestId("form", "workCenter")}
             validator={workCenterFormValidator}
             method="post"
             action={

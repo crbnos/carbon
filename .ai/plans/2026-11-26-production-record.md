@@ -18,7 +18,7 @@
 > 3. Equipment: a step lists the work centers of its production events only. Tools are gone.
 > 4. Closed jobs: Review opens on a Completed or a Closed Job.
 > 5. Scrap index: `20261202122501_production-record.sql` adds an index for the loader's scrap read.
-> 6. Tests in CI: the live tests are in `e2e/database/production/` (`production-record-lock.test.ts`, `production-record-review-concurrency.test.ts`, `production-record-scrap.test.ts`). The Database tests workflow runs them.
+> 6. Tests in CI: the live tests are in `tests/integration/production/` (`production-record-lock.test.ts`, `production-record-review-concurrency.test.ts`, `production-record-scrap.test.ts`). The Database tests workflow runs them.
 > 7. Unplanned return: a return with no material picked draws down the job's lines (`drawDownUnplannedReturn`, `inventory.service.ts`) and adds no line. Spec decision 20.
 > 8. Superseded versions: the PDF footer, a line under the title and a page banner name the version that replaced it (`supersededBy` from `getProductionRecord`).
 > 9. One loader: callers use `loadProductionRecord` (record and hash). Both snapshot writes spread `productionRecordSnapshotColumns`.
@@ -322,7 +322,7 @@ pnpm --filter @carbon/database exec vitest run src/authz
 
 **Depends on:** 4
 **Files:**
-- Create: `e2e/database/production/production-record-lock.test.ts` (it moved there from `packages/database`, so CI runs it)
+- Create: `tests/integration/production/production-record-lock.test.ts` (it moved there from `packages/database`, so CI runs it)
 - Copy from (precedent): `packages/database/src/units-of-measure-unique-code.test.ts` (company fixture, `describe.skipIf(!url)`), `packages/database/src/machine-time.test.ts:100-130` (fixtures inserted under `session_replication_role = replica`)
 
 **Steps:**

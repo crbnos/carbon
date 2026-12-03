@@ -1,274 +1,66 @@
 ---
 paths:
   - "packages/ee/**"
-  - "apps/erp/app/routes/x+/settings+/**"
-  - "apps/erp/app/modules/users/**"
+  - "**/*.ee.*"
 ---
 
 # Commercial Feature Licensing & Entitlement Pattern
 
-How Carbon gates commercial (Enterprise/Business) features so they cannot be
-unlocked by editing open-licensed code. Grounded against `packages/ee/src/plan.ts`,
-`plan.server.ts`, `entitlements.server.ts`, and the reference implementations
-(`packages/ee/src/permissions.server.ts`, `console.server.ts`, `approvals/`).
+Applies when you build, move or gate a commercial feature, or touch `packages/ee` or a `.ee.` file. The goal: no route around the paywall stays in open-licensed code. Using a commercial feature must mean running or editing commercial code.
 
-## The license boundary
+## Do
 
-Carbon is open-core. The commercial license (root `LICENSE`) covers **`packages/ee`
-and every file whose name contains `.ee`** (e.g. `ApprovalRuleForm.ee.tsx`). Everything
-else is community-licensed. This is the same model as Twenty CRM (their marker is a
-`/* @license Enterprise */` header; ours is the `packages/ee` package + the `.ee` infix).
+- Treat `packages/ee/` and every file whose name contains `.ee.` as commercial (`packages/ee/LICENSE`). Everything else is AGPL-3.0-only.
+- Put the body of a commercial feature (the service or engine) in `packages/ee`. Community code calls it and never reimplements it.
+- Call `requireEntitlement(client, companyId, feature)` at the top of every commercial authoring function, inside `packages/ee`. That is the lock.
+- In a runtime path that must degrade, not throw, use `companyHasFeature`.
+- Add the feature's key to `FEATURE_PLANS` (`packages/ee/src/plan.ts`). Every helper reads it.
+- In the open route, use `requireFeature` on the write loaders and actions (`new`, `$id`, `delete`) for the upgrade redirect. It is UX only.
+- Let the primary list or editor route load, and render an upgrade overlay when `usePlanGate({ feature })` says it is gated. Keep the nav entry.
+- Catch `EntitlementError` in a write action, or keep the action behind `requireFeature`, so the ee throw never surfaces as a 500.
+- Lay a feature out as `packages/ee/src/<feature>/`: `models.ts` (client-safe validators), `service.ts` (the engine, server), `types.ts` (type-only) and `index.ts` (re-exports models and types). Export `@carbon/ee/<feature>` from `index.ts` and `@carbon/ee/<feature>.server` from `service.ts`. A small feature may be one `<feature>.server.ts`.
+- Keep the UI as `.ee.tsx` in `apps/erp/app/modules/<module>/ui/`, and keep the routes in the app. They depend on `~/components` and `~/hooks`.
+- When you move code into ee, replace its `~/` imports (`sanitize` from `@carbon/utils`; redefine `~/utils/query` types locally), repoint every call site to `@carbon/ee/...`, and delete the moved code from the community module.
+- Keep `trigger()` and notification calls in the route. `@carbon/ee` does not depend on `@carbon/jobs` or `@carbon/notifications`.
+- When an engine cannot move into ee (it needs jobs internals), gate it in place: call an ee check at the top of every function that starts the work.
+- Do not gate a function that only resolves work already started (a restore's finalize or revert, `resumeWork`). A lapsed plan would strand it.
+- When ee needs app code (the MCP dispatch, the ERP's writers), pass it in as arguments or a factory. ee never imports the ERP.
+- Keep entitled writes out of a client-safe barrel; it holds the read getters.
+- Bundling gotcha — the `.server` client-graph boundary. An ee `service.ts` imports `entitlements.server`, so it is server-only, and the React Router build rejects a `.server` module in the client graph. Typecheck does not catch it; the dev build does. Derive a barrel's types from `@carbon/database` table and view rows, never with `import type` from `service.ts`.
+- Move a helper that a component, hook, model or util needs from a `.service.ts` or `.server.ts` into `<module>.utils.ts`. Routes may import `.server` files.
+- When an MCP operation leaves `<module>.server.ts`, say that the MCP digest changes (`pnpm run generate:mcp`, run by the main agent).
+- Verify with the `@carbon/ee` and `erp` typechecks and oxlint.
 
-Each source file also states its license in a leading SPDX header, so the boundary is
-readable per file: commercial files open with
-`// SPDX-License-Identifier: LicenseRef-Carbon-Commercial`, everything else with
-`// SPDX-License-Identifier: AGPL-3.0-only`. The `spdx-license-header` check
-(`@carbon/checks`) enforces it, and the fixer (`pnpm --filter @carbon/checks
-license-headers`) writes it — the fixer is the source of truth for the full text, so do
-not hand-type it. Location decides the license: a file moved into or out of
-`packages/ee`, or renamed to gain or lose `.ee.`, must have its header swapped — rerun
-the fixer.
+## Never
 
-## The bar this pattern hits (be honest about it)
+- Gate a feature only with `usePlanGate`, or only with `requireFeature` or `requirePlan` in an open route, while its body is community code. That is UX, not a lock.
+- Use `companyHasPlan` or `requirePlan` for a feature Community must not have. Off Cloud they pass. Use `companyHasFeature` and `requireEntitlement`.
+- Put `requireEntitlement` in an `apps/erp` file.
+- Reimplement a commercial engine in community code to avoid the import.
+- Hide a gated feature from the nav, or redirect its page away.
+- Make `@carbon/lib` depend on an ee engine. Put a shared wire contract in a community leaf package, as `@carbon/workflows-core` does.
+- Hand-type a license header.
 
-You cannot make a machine refuse to run code its operator has edited. What the pattern
-guarantees is: **there is no route around the paywall that stays in open-licensed code.**
-Using a commercial feature requires either executing commercial code or editing commercial
-code — both are license breaches. A deletable `if` in a community-licensed route is NOT a
-lock; a check inside `packages/ee` is.
+## Enforced by a check
 
-## The three rules
+- Every source file opens with its SPDX header, AGPL or commercial by its location; run `pnpm --filter @carbon/checks license-headers` after moving a file in or out of `packages/ee` or renaming it to or from `.ee.`: `spdx-license-header`.
+- A client file does not import a `.service.ts` or `.server.ts`: `no-server-code-in-client`.
 
-1. **The feature body lives in `packages/ee`.** The service/engine that *does* the thing
-   is commercial. Community code may call into it but must never reimplement it — so using
-   the feature requires running commercial code.
-2. **The entitlement check lives INSIDE the ee function**, via `requireEntitlement` — not
-   as a call in the open route. So stripping the gate requires editing commercial code.
-3. **UI is `.ee.tsx` in the app module. Gated features stay VISIBLE with an upgrade
-   OVERLAY — never hidden from the nav, never redirected away.** The nav entry always
-   renders; the gated list/editor route renders an upgrade overlay via
-   `usePlanGate({ feature })` (`if (isGated) return <FeatureUpgradeOverlay />`), using the
-   shared `~/components/RulesUpgradeOverlay` (blurred mock preview + copy) or the lower-level
-   `~/components/UpgradeOverlay` primitives. This is UX — the server ee check is the
-   enforcement. Reference: `x+/sales+/sales-rules.tsx` + `SalesRulesUpgradeOverlay`.
+## Copy from
 
-## The API — three helpers, know which to use
+- The reference feature: `packages/ee/src/approvals/` (`upsertApprovalRule` locks, `getApprovalRuleByAmount` degrades).
+- One-file features: `packages/ee/src/permissions.server.ts`, `packages/ee/src/console.server.ts`.
+- The overlay: `apps/erp/app/routes/x+/sales+/sales-rules.tsx` with `SalesRulesUpgradeOverlay`; shared parts in `RulesUpgradeOverlay` and `apps/erp/app/components/UpgradeOverlay/`.
+- An entitlement refusal turned into a message: `salesRulesEntitlementRefusal` (`apps/erp/app/modules/sales/sales.service.ts`).
+- Gate in place: `requireBackupsEntitlement` (`packages/ee/src/backups.server.ts`).
+- App code injected: `serveMcpRequest` (`packages/ee/src/mcp/server.ts`), `projectRevenueSynthesizers` (`packages/ee/src/project-revenue/service.server.ts`).
 
-All in `@carbon/ee`. `FEATURE_PLANS` (`plan.ts`) is the source of truth for which plans
-grant which `Feature`; every helper reads it.
+## Terms
 
-| Helper | Shape | Where | Use for |
-|---|---|---|---|
-| `companyHasFeature(client, companyId, { feature })` | `Promise<boolean>` | `plan.server` | RUNTIME paths that must DEGRADE (feature off = no-op), not throw |
-| `requireEntitlement(client, companyId, feature)` | throws `EntitlementError` | `entitlements.server` | **The LOCK.** Top of every commercial AUTHORING function, inside `packages/ee` |
-| `requireFeature({ request, client, companyId, redirectTo, feature })` | throws a `redirect` | `plan.server` | UX only, in the open route loader/action — a friendly upgrade redirect |
+- Lock — a check inside commercial code. A deletable `if` in an AGPL file is not a lock.
+- `companyHasFeature` — false on Community, true on Enterprise and Test, plan-based on Cloud, true for bypassed and Carbon-owned companies. It is the one place a license-key check plugs in.
 
-- `companyHasFeature` semantics: **Community edition → false (blocked)**; Enterprise/Test
-  self-hosted → true; Cloud → plan-based; bypass/carbon-owned → true. It is the ONE place
-  the future license-key server plugs in (a signed, server-bound validity token) — so every
-  feature inherits it without a call-site change.
-- Do NOT use `companyHasPlan`/`requirePlan` for community-gated features — those no-op off
-  Cloud (a self-hosted feature toggle), so a self-hosted Community instance would pass.
-  They remain only for features that are Cloud-paywall-only.
+## See also
 
-## The two layers (both, deliberately)
-
-- **Route (open, UX):** `requireFeature({ ..., feature: "X" })` in the loader/action →
-  redirect with an upgrade flash. Strippable, cosmetic.
-- **ee (commercial, LOCK):** `requireEntitlement(client, companyId, "X")` at the top of the
-  ee function → throws `EntitlementError`. Un-strippable without editing commercial code.
-
-**Route wiring for the visible+overlay UX:** the primary list/editor route's LOADER must NOT
-`requireFeature`-redirect (that would hide the page) — let it load and render the overlay
-client-side. Keep `requireFeature` on the WRITE routes/actions (`new`/`$id`/`delete`), which
-are only reachable by direct URL when gated; a redirect there is fine. The write action
-should catch `EntitlementError` or sit behind its `requireFeature` so the ee throw never
-surfaces as a raw 500.
-
-## File-layout convention
-
-```
-packages/ee/src/<feature>/
-├── models.ts     # zod validators + const types (client-safe: @carbon/database, zod)
-├── service.ts    # the engine — requireEntitlement at the top of authoring fns (server)
-├── types.ts      # derived types (ReturnType<service>, input types) — type-only
-└── index.ts      # export * from "./models"; export type * from "./types"
-```
-Exports in `packages/ee/package.json`: `@carbon/ee/<feature>` → `index.ts` (client-safe),
-`@carbon/ee/<feature>.server` → `service.ts` (server). Small features may be a single
-`<feature>.server.ts` (see `permissions.server.ts`, `console.server.ts`).
-
-UI stays `.ee.tsx` in `apps/erp/app/modules/<module>/ui/` (coupled to `~/components/Form`,
-`~/hooks` — cannot move to the package, and does not need to). Routes stay in the app.
-
-## Refactor checklist (per feature)
-
-1. Add/confirm the `Feature` key in `FEATURE_PLANS` (`plan.ts`).
-2. Move the feature's service/engine into `packages/ee/src/<feature>/` (or a
-   `<feature>.server.ts`). Fix `~/` deps: `sanitize` → `@carbon/utils`; redefine any
-   `~/utils/query` types locally; keep `trigger()`/notification calls in the ROUTE, not the
-   ee function (`@carbon/ee` does not depend on `@carbon/jobs`/`@carbon/notifications`).
-   Moved files change license — rerun `pnpm --filter @carbon/checks license-headers` to
-   swap their AGPL header for the commercial one (same for UI renamed to `.ee.tsx`).
-3. **Embed `requireEntitlement(client, companyId, "X")` at the top of every authoring
-   function.** Runtime functions that must degrade use `companyHasFeature` instead.
-4. Move the feature's validators/derived types with it; add the package exports.
-5. Repoint every call site from `~/modules/...` to `@carbon/ee/<feature>` / `.server`.
-   Remove the moved code from the community module's `.service.ts` / `.server.ts`.
-6. UI → `.ee.tsx`. Route → keep `requireFeature` for the UX redirect + catch
-   `EntitlementError`.
-7. Verify: `pnpm --filter @carbon/ee typecheck`, `pnpm exec turbo run typecheck --filter=erp`,
-   oxlint, and if an `@mcp` service function leaves `<module>.server.ts` note the MCP digest
-   changes (`pnpm run generate:mcp`) — moving it out of the router removes it as an MCP
-   tool, which is usually correct (an ungated MCP path would bypass the gate).
-
-## Rollout status (starter-only → new pattern)
-
-Refactor one at a time; each PR should leave the tree green.
-
-- ✅ **Permissions authoring / console** — body in `packages/ee` (`permissions.server.ts`,
-  `console.server.ts`); `requireEntitlement` embedded in every authoring function
-  (employee-type CRUD, `writeAccessGrants`, `updatePermissions`, `updateConsoleSetting`).
-- ✅ **Approvals** — reference implementation (`packages/ee/src/approvals/`);
-  `requireEntitlement` in `upsertApprovalRule`/`deleteApprovalRule`, graceful degrade in
-  `getApprovalRuleByAmount`.
-- ✅ **Sales rules / Storage rules** — both families' authoring writes live in
-  `packages/ee/src/rules/service.server.ts` (`@carbon/ee/rules.server`):
-  `requireEntitlement` embedded in `upsertEnforcementRule`/`deleteEnforcementRule`
-  (feature chosen by the `family` discriminator), `assignSalesRule`/`unassignSalesRule`
-  (`SALES_RULES`), and `assignStorageRule`/`unassignStorageRule` (`STORAGE_RULES`). The
-  runtime evaluators (`isSalesRulesEnabledForCompany`/`isStorageRulesEnabledForCompany`)
-  degrade via `companyHasFeature`. The storage rule write routes gate with
-  `requireFeature`; the sales rule write routes call the `sales.server.ts`
-  operations, which turn the `EntitlementError` into an `entitlement` refusal
-  (`salesRulesEntitlementRefusal`). The entitled writes are kept OUT of the client-safe `@carbon/ee/rules` barrel (which
-  client components reach via `useRuleViolations`) — the query getters stay there.
-- ✅ **API keys** — `saveApiKey`/`deleteApiKey` in `packages/ee/src/api-keys.server.ts`,
-  `requireEntitlement("API_KEYS")`; routes gate with `requireFeature`.
-- ✅ **Webhooks** — authoring in `packages/ee/src/webhooks.server.ts`
-  (`requireEntitlement("WEBHOOKS")`, including `revealWebhookSigningSecret` /
-  `rotateWebhookSigningSecret`); delivery degrades at runtime via `companyHasFeature` and
-  signs with the ungated `getWebhookSigningSecret`.
-- ✅ **Two-factor** — the `requireMfa` company policy in `packages/ee/src/two-factor.server.ts`,
-  `requireEntitlement("TWO_FACTOR")` scoped to ENABLING only (a downgrade can still disable).
-- ✅ **Forecast** — `upsert/deleteDemandForecasts` + `upsert/deleteDemandProjections` in
-  `packages/ee/src/forecast.server.ts`, `requireEntitlement("FORECAST")`.
-- ✅ **Customer portals** — `upsertCustomerPortal`/`deleteCustomerPortal` in
-  `packages/ee/src/customer-portals.server.ts`, `requireEntitlement("CUSTOMER_PORTALS")`;
-  the shared `upsertExternalLink` stays ungated (used by quote/RFQ finalize); public share
-  pages degrade via `companyHasFeature`.
-- ✅ **Audit log** — engine moved to `packages/ee/src/audit/audit.ts`
-  (`@carbon/ee/audit.server`); `enableAuditLog` embeds `requireEntitlement("AUDIT_LOG")`,
-  skipped under `CONTROLLED_ENVIRONMENT` (ITAR audit is mandatory). `auditConfig`/types
-  stay client-safe in `@carbon/database` (generic schema types consumed by CE packages).
-- ✅ **Backups** — engine is Inngest-coupled and CANNOT move to `packages/ee` (it
-  imports `@carbon/jobs`-internal `../../../db` + the inngest client). Locked
-  gate-in-place: `requireBackupsEntitlement(companyId)`
-  (`packages/ee/src/backups.server.ts` → `@carbon/ee/backups.server`) is embedded at
-  the top of every START-action durable function — `companyExportFunction`,
-  `companyRestoreFunction`, `companyImportFunction`. Finalize/revert
-  (`companyRestore{Finalize,Revert}Function`) are deliberately NOT gated: they only
-  RESOLVE an already-started restore, so gating them would strand a pending restore
-  (marker stuck `ready`, snapshot orphaned) if BACKUPS lapsed while it sat pending.
-  Local-dev
-  exempt (`IS_LOCAL_DEV` — the service-role job path has no email for the
-  `isInternalEmail` hatch); onboarding demo-template apply/revert call
-  `buildCompanyBackup`/`wipeAndLoad` directly and are NOT gated (import exempts
-  `referencedTemplate`). `canManageBackups` stays the route-level UX gate.
-- ✅ **Email notifications** — the email-channel decision moved to
-  `@carbon/ee/email-notifications.server` (`emailNotificationsEnabled`, DEGRADE);
-  `sendEmail` transactional transport stays ungated in `@carbon/lib`.
-- ✅ **Workflows** — the engine moved to `@carbon/ee/workflows`
-  (`packages/ee/src/workflows/`, was the standalone `@carbon/workflows`). Runtime gate is
-  `workflowsEnabledForCompany` in `@carbon/ee/workflows.server` (DEGRADE — a non-entitled run
-  settles Skipped, embedded in `@carbon/jobs` `engine/execute.ts`); authoring gate is
-  `requireWorkflowsEntitlement` (embedded in the ERP's `publishWorkflowVersion`). The CE-safe
-  wire contracts (`runTriggerSchema`/`RunTrigger` + the moment contract) live in the leaf
-  `@carbon/workflows-core` so `@carbon/lib` need not depend on the commercial engine — that
-  edge would be a `lib → ee → lib` cycle. (The job-side executors in
-  `packages/jobs/src/workflows/` stay in jobs — Inngest-coupled, like backups.)
-- ✅ **MCP** — protocol engine moved to `packages/ee/src/mcp/` (`@carbon/ee/mcp`
-  pure logic; `@carbon/ee/mcp.server` = `server.ts`). `serveMcpRequest` embeds
-  `requireEntitlement("MCP")` (route catches `EntitlementError` → 402), replacing
-  the former deletable in-route `companyHasFeature`. The dispatch, tool manifest and
-  generated `tool-metadata.json` STAY in the app (derive from `~/modules/*`) and are
-  INJECTED as `deps`.
-- ✅ **Project revenue** (`PROJECT_REVENUE`) — Cost Plus pricing lives in
-  `packages/ee/src/project-revenue/` (`@carbon/ee/project-revenue` for the pure
-  `priceCostPlusItem`, `@carbon/ee/project-revenue.server` for
-  `generateCostPlusItems`, which degrades with `gated: true` via
-  `projectRevenueEnabledForCompany`). The community postings write Time & Materials
-  items only and never price Cost Plus, so a Cost Plus line bills nothing without ee
-  code — that is the lock. `generateCostPlusItems` runs from the `generateContractBillableItems`
-  operation (`sales.server.ts`) and the jobs `recurring-billing` step. `requireProjectRevenueEntitlement` is the
-  authoring check for Cost Plus or Percent Complete; the contract line routes and the
-  `amendContract` / `createContractLine` / `updateContractLine` operations reach it through
-  `projectRevenueRefusal` (`sales.service.ts`) and return the upgrade message. The forms
-  keep both choices visible with an upgrade notice. The Percent Complete synthesizer and
-  the loss provision (`synthesizeCommercialProjectRevenue`, same module) degrade through
-  `projectRevenueEnabledForCompany`: without the feature the run writes no Percent
-  Complete month. Both are factories over the community writers the ERP passes in
-  (`projectRevenueSynthesizers(projectRevenueWriters)`, `accounting/project-revenue.ts`),
-  because ee cannot import the ERP; `runRowSynthesizers` (`accounting.service.ts`) adds
-  them to every revenue recognition run. See `project-billing.md`.
-- ✅ **Government contracting (5b)** — indirect pools, rates, burden and burden billing in
-  `packages/ee/src/indirect-rates/` (`@carbon/ee/indirect-rates` client-safe,
-  `@carbon/ee/indirect-rates.server` server), feature `GOVERNMENT_CONTRACTING`.
-  `requireEntitlement` is embedded in every authoring function and every run
-  (`upsertIndirectPool`, `setIndirectRate`, `upsertContractRateCeiling`,
-  `updateBurdenSettings`, `runIndirectRatePeriod`, `runFinalTrueUp`, `buildIceSchedule`, …);
-  the `indirect-rates` job degrades with `companyHasFeature`. The Burden rows and the
-  applied burden journal are written by the community `postProjectBurden` body
-  (`projects.service.ts`), which the ee run calls as the `post-project-burden` posting
-  (`posting(…)`, `@carbon/api/postings.server`). Accounting → Indirect Pools and
-  Indirect Rates show `IndirectRatesUpgradeOverlay` when gated; the contract line's rate
-  ceilings use `UpgradeOverlaySection`. See `indirect-rates.md`.
-- ✅ **Government contracting (5c)** — budget control, earned value, the ACWP export and
-  stop-work orders in `packages/ee/src/project-control/` (`@carbon/ee/project-control`
-  client-safe, `@carbon/ee/project-control.server` server), feature
-  `GOVERNMENT_CONTRACTING`. `requireEntitlement` is embedded in
-  `updateProjectControlSettings`, `updateElementEarnedValue`, `closeEarnedValuePeriod`,
-  `buildAcwpExport` and `stopWork`; `checkBudgetAvailability`, `checkTimesheetBudget` and
-  `getEarnedValue` degrade with `companyHasFeature`. `resumeWork` is deliberately NOT
-  gated, so a company that loses the feature can still release a stopped project. The
-  project Settings section, the element sidebar section, the Costs tab section and the
-  Stop work modal are `.ee.tsx` and show the upgrade overlay when gated. See
-  `project-control.md`.
-- Note (context): Planning was NOT a gated feature — MRP + scheduling are now the
-  community `@carbon/planning` package.
-- ⬜ Still on `requirePlan`/`companyHasPlan`, pending an architecture/policy decision
-  (integrations, AI agent) — migrate to `companyHasFeature`/`requireEntitlement` + move
-  bodies into `packages/ee` when unblocked.
-
-## Bundling gotcha — the `.server` client-graph boundary
-
-The ee feature files import `entitlements.server`/`plan.server` (both `.server`), so
-the ee `service.ts` is transitively server-only. The React Router build **rejects any
-`.server` module that reaches the client graph** ("Server-only module referenced by
-client"). Two edges commonly (and silently — typecheck won't catch it, only the dev
-build does) pull the server file into the client:
-
-1. **The client barrel deriving types from the server file.** If `index.ts`
-   (`@carbon/ee/<feature>`) re-exports types from `types.ts`, and `types.ts` does
-   `import type … from "./service"` (e.g. `ApprovalRule = ReturnType<getApprovalRuleByAmount>`),
-   the client barrel transitively reaches `service.ts`. **Fix:** derive those types from
-   `@carbon/database` directly (`Database["public"]["Tables"|"Views"][…]["Row"]`), so
-   `types.ts` never imports `service.ts`.
-2. **A client file importing a module's `.service.ts` or `.server.ts`.** Both are
-   server-only, so they MAY import `@carbon/ee/<feature>.server`. A component, hook,
-   `ui/`, models, utils or types file that value-imports one pulls that graph into the
-   client. **Fix:** move the helper the component needs into `<module>.utils.ts`. The
-   `no-server-code-in-client` check (`@carbon/checks`) fails the import. (Routes MAY
-   import `.server` — RR strips it from the client build.)
-
-## Anti-patterns
-
-- A gate that is only a `usePlanGate` client check, or only a `requireFeature`/
-  `requirePlan` call in an open route file, with the feature body in community code. That is
-  UX, not a lock — deletable without breaching the license.
-- Reimplementing a commercial engine in community code "to avoid the import." That removes
-  the moat.
-- Putting `requireEntitlement` in an open (`apps/erp`) file. It must live in `packages/ee`.
-- **Hiding a gated feature from the nav, or redirecting its page away.** Gated features stay
-  visible and show the upgrade overlay (rule 3). Hiding it makes the feature undiscoverable
-  and gives the customer nothing to upgrade toward.
+- Plans, editions and the gates' cache: `packages/stripe/docs/billing-system.md`
+- `packages/ee/AGENTS.md`

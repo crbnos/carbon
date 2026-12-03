@@ -650,6 +650,10 @@ const PurchaseOrderHeader = () => {
                       message={relatedDocsErrorMessage}
                     >
                       <Button
+                        data-testid={getTestId(
+                          "action",
+                          "purchaseOrder.invoice"
+                        )}
                         leftIcon={<LuCreditCard />}
                         isLoading={isInvoicing}
                         isDisabled={

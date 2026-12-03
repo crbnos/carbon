@@ -109,7 +109,7 @@ describe("splitSecrets", () => {
 });
 
 // What these two answer is decided before the client is used; the vault itself
-// is in e2e/database/integrations/integration-secrets.ee.test.ts.
+// is in tests/integration/integrations/integration-secrets.ee.test.ts.
 describe("resolveIntegrationSecrets", () => {
   const noClient = {} as never;
 

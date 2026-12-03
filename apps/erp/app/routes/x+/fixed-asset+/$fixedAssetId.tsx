@@ -572,7 +572,7 @@ function BookValue({
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0">
+    <div role="group" aria-label={label} className="min-w-0">
       <p className="text-base text-muted-foreground truncate sm:text-sm">
         {label}
       </p>

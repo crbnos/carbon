@@ -1265,7 +1265,7 @@ grep -c 'party: "customer"' apps/erp/app/modules/settings/settings.utils.ts
 **Depends on:** Task 12
 **Files:**
 - Modify: `docs/content/docs/reference/suppliers-and-customers.mdx`
-- Modify: `.claude/rules/document-template-customizer.md` — "Edits to one document"
+- Modify: `packages/documents/docs/document-template-customizer.md` — "Edits to one document"
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` — Key Data Model
 
 **Steps:**

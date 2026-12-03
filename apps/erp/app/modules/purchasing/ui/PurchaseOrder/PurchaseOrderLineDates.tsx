@@ -17,6 +17,7 @@ import {
   PopoverFooter,
   PopoverTrigger
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { parseDate, toCalendarDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -292,6 +293,7 @@ function SavedLineDateField({
   return (
     <LineDateField
       key={`${value ?? ""}:${failures}`}
+      name={field}
       label={label}
       termId={termId}
       value={value}
@@ -307,12 +309,14 @@ function SavedLineDateField({
  * a complete date while the year is still being typed.
  */
 function LineDateField({
+  name,
   label,
   termId,
   value,
   isDisabled,
   onChange
 }: {
+  name: PurchaseOrderLineDateField;
   label: string;
   termId?: TermId;
   value: string | null;
@@ -329,7 +333,7 @@ function LineDateField({
   };
 
   return (
-    <FormControl>
+    <FormControl data-testid={getTestId("field", name)}>
       <FormLabel isOptional>
         <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
       </FormLabel>

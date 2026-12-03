@@ -24,6 +24,7 @@ import {
   VStack
 } from "@carbon/react";
 
+import { getTestId } from "@carbon/testing";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
 import { useMemo } from "react";
@@ -88,7 +89,7 @@ const PurchaseInvoicePostModal = ({
         if (!open) onClose();
       }}
     >
-      <ModalContent>
+      <ModalContent data-testid={getTestId("dialog", "purchaseInvoice.post")}>
         <ModalHeader>
           <ModalTitle>
             <Trans>Post Invoice</Trans>
@@ -183,6 +184,7 @@ const PurchaseInvoicePostModal = ({
               <Button
                 isDisabled={fetcher.state !== "idle"}
                 isLoading={fetcher.state !== "idle"}
+                data-testid={getTestId("action", "submit")}
                 type="submit"
               >
                 {hasLinesToReceive

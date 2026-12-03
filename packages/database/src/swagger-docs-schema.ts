@@ -178795,7 +178795,8 @@ export default {
         "reviewedBy",
         "reviewedAt",
         "createdBy",
-        "createdAt"
+        "createdAt",
+        "factsHash"
       ],
       properties: {
         id: {

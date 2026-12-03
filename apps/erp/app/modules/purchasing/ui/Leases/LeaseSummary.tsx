@@ -16,7 +16,7 @@ import { formatPercent } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { DateTime, SupplierAvatar } from "~/components";
+import { DateTime } from "~/components";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
 import { LesseeClassificationBadge } from "./LesseeClassificationBadge";
@@ -120,7 +120,6 @@ const LeaseSummary = ({
             )}
           </div>
           <div className="flex flex-col gap-1 items-end shrink-0">
-            <SupplierAvatar supplierId={lease.supplierId ?? null} />
             <span className="text-xs text-muted-foreground tracking-tight whitespace-nowrap">
               <DateTime value={lease.commencementDate} variant="date" />
               {" – "}

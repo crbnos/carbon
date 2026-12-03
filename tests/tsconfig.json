@@ -1,0 +1,14 @@
+{
+  "extends": "@carbon/config/tsconfig/app.json",
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "ui/.e2e"],
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "~/*": ["../apps/erp/app/*"],
+      "@mes/*": ["../apps/mes/app/*"],
+      "@packages/*": ["../packages/*"],
+      "@tests/*": ["./*"]
+    }
+  }
+}

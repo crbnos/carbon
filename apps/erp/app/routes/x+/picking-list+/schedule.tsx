@@ -77,6 +77,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
     search
   });
 
+  // A schedule that could not be read is not an empty one.
+  if (pickingSchedule.error) {
+    throw redirect(
+      path.to.authenticatedRoot,
+      await flash(
+        request,
+        error(pickingSchedule.error, "Failed to load the picking schedule")
+      )
+    );
+  }
+
   return {
     pickingSchedule: pickingSchedule.data ?? [],
     locationId

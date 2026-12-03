@@ -3531,8 +3531,8 @@ msgstr "Satz hinzufügen"
 msgid "Add Receipt"
 msgstr "Beleg hinzufügen"
 
-msgid "Add reference image"
-msgstr "Referenzbild hinzufügen"
+msgid "Add reference image: {label}"
+msgstr "Referenzbild hinzufügen: {label}"
 
 msgid "Add request"
 msgstr "Anforderung hinzufügen"
@@ -8476,6 +8476,9 @@ msgstr "Vertragswert"
 msgid "Contract Value"
 msgstr "Vertragswert"
 
+msgid "Contract WIP"
+msgstr "Contract WIP"
+
 msgid "Contraction"
 msgstr "Vertragsminderung"
 
@@ -8925,8 +8928,8 @@ msgstr "Kostenstellen"
 msgid "Cost Centers"
 msgstr "Kostenstellen"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "Kosten, die Vertragsprojekten belastet werden. Der Umsatzlauf verschiebt sie zu Umsatzkosten, wenn Umsatz verdient wird"
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "Kosten, die Contract-WIP-Projekten belastet werden. Der Umsatzlauf überführt sie in die Umsatzkosten, sobald Umsatzerlöse realisiert werden"
 
 msgid "Cost charged to Expense projects"
 msgstr "Kosten, die Aufwandsprojekten belastet werden"
@@ -8997,6 +9000,9 @@ msgstr "Kostenbehandlung"
 msgid "Cost Treatment"
 msgstr "Kostenbehandlung"
 
+msgid "Cost Treatments"
+msgstr "Kostenbehandlungen"
+
 msgid "Cost Type"
 msgstr "Kostenart"
 
@@ -9020,6 +9026,9 @@ msgstr "Kalkulationsmethode"
 
 msgid "Costs"
 msgstr "Kosten"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "Kosten bauen eine Anlage im Bau auf, bis sie in Betrieb genommen wird"
 
 msgid "Costs posted"
 msgstr "Kosten gebucht"
@@ -10012,6 +10021,9 @@ msgstr "Kundentypen"
 
 msgid "Customer VAT"
 msgstr "Kunden-USt-IdNr."
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "Auftragsfertigung für Kunden. Kosten bleiben im Project WIP, bis Umsatzerlöse realisiert sind"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Kundenausbuchung (Uneinbringliche Forderung)"
@@ -13462,6 +13474,9 @@ msgstr "Geplanten Auftrag auf {date} vorziehen"
 msgid "Expedite purchase order {target} to {date}"
 msgstr "Bestellung {target} auf {date} vorziehen"
 
+msgid "Expense"
+msgstr "Aufwand"
+
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "Aufwandskonto für Kundensalden, die beim Debitoren-Abgleich als uneinbringlich abgeschrieben werden"
 
@@ -16382,6 +16397,9 @@ msgstr "In"
 msgid "Into {0}"
 msgstr "In {0}"
 
+msgid "Introduction"
+msgstr "Einleitung"
+
 msgid "inv"
 msgstr "Inv"
 
@@ -17825,6 +17843,9 @@ msgstr "Position {line} hat keine Kontonummer."
 
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Position {line}: Konto {accountNumber} ist bereits auf Position {firstLine}. Platzieren Sie jedes Konto auf einer Position."
+
+msgid "Line {lineNumber}"
+msgstr "Position {lineNumber}"
 
 msgid "line {position}"
 msgstr "Position {position}"
@@ -21037,6 +21058,9 @@ msgstr "Für diesen Vorgang wurden noch keine Produktionsereignisse aufgezeichne
 msgid "No production recorded yet."
 msgstr "Noch keine Produktion aufgezeichnet."
 
+msgid "No project accounting"
+msgstr "Keine Projektbuchhaltung"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "Noch keine Projektabrechnungsrechnungen. Der nächtliche Abrechnungslauf erstellt eine pro Abrechnungsperiode."
 
@@ -23467,6 +23491,9 @@ msgstr "Telefon"
 msgid "Phone Number"
 msgstr "Telefonnummer"
 
+msgid "Photo {number}"
+msgstr "Foto {number}"
+
 msgid "Photo {number} label"
 msgstr "Bezeichnung von Foto {number}"
 
@@ -23922,8 +23949,8 @@ msgstr "Buchen und per E-Mail versenden"
 msgid "Post and send via Stripe"
 msgstr "Buchen und über Stripe versenden"
 
-msgid "Post applied burden for Contract projects"
-msgstr "Angewendete Last für Vertragsprojekte buchen"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "Verrechnete Gemeinkosten für Contract-WIP-Projekte buchen"
 
 msgid "Post Comment"
 msgstr "Kommentar posten"
@@ -25246,6 +25273,9 @@ msgstr "Angebote, Bestellungen, Konfigurieren nach Bestellung"
 msgid "R&D Tax"
 msgstr "F&E-Steuer"
 
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "F&E, Angebote und interne Arbeiten. Kosten werden auf Projektaufwand gebucht"
+
 msgid "Raise it at the weekly status call"
 msgstr "Bringen Sie es beim wöchentlichen Statusgespräch zur Sprache"
 
@@ -25809,6 +25839,9 @@ msgstr "Referenz"
 msgid "Reference image"
 msgstr "Referenzbild"
 
+msgid "Reference image: {label}"
+msgstr "Referenzbild: {label}"
+
 msgid "Refresh"
 msgstr "Aktualisieren"
 
@@ -26196,8 +26229,8 @@ msgstr "PDF entfernen"
 msgid "Remove photo {number}"
 msgstr "Foto {number} entfernen"
 
-msgid "Remove reference image"
-msgstr "Referenzbild entfernen"
+msgid "Remove reference"
+msgstr "Referenz entfernen"
 
 msgid "Remove row"
 msgstr "Zeile entfernen"
@@ -28975,8 +29008,8 @@ msgstr "Legen Sie den Zugriff auf Modulebene fest und klappen Sie dann ein Modul
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "Auf einem Buchungskonto festgelegt: Zulässig oder Ausdrücklich, gegenseitig vereinbart oder direkt mit Unzulässigem verbunden. Kosten, die auf ein unzulässiges Konto oder Element gebucht werden, sind im Projektledger als unzulässig gekennzeichnet und werden niemals zu einem abrechnungsfähigen Artikel."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "Wenn auf einem Projekt festgelegt, entscheidet es, wo die Projektkosten gebucht werden: Statistisch behält jede Belastung auf ihrem eigenen Konto und kennzeichnet das Projekt, Aufwand wird zu Projektaufwand gebucht, und Vertrag wird zu Projekt WIP gebucht."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "Am Projekt eingestellt, bestimmt es, wohin die Projektkosten gebucht werden. Keine Projektbuchhaltung behält das eigene Konto jeder Belastung bei und kennzeichnet nur das Projekt. Aufwand wird auf Projektaufwand gebucht. Contract WIP hält Kosten im Project WIP, bis Umsatzerlöse realisiert sind. Anlagegut baut eine Anlage im Bau auf."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "Auf einem Projekt festgelegt, es sagt, wofür seine Kosten bestimmt sind: Direkt (ein Regierungsvertrag), Kommerziell, Indirekt, IR&D oder B&P. Der DCAA-Modus erfordert einen auf jedem Projekt."
@@ -31886,8 +31919,8 @@ msgstr "Die Korrektur wird zur nächsten Version. Die bestätigte Version bleibt
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Die Kostenklasse einer Projektarbeitsstunde, wie zum Beispiel Engineer II, mit einem Kostenhonorar pro Stunde zum effektiven Datum, das die Zeit beim Buchen bewertet."
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "Die Kostenbehandlung eines Projekts, das Anlagegüter erstellt. Seine Belastungen buchen auf Anlagegüter im Bau, eines für das Projekt und eines pro Element des endgültigen Anlageguts, bis zur Inbetriebnahme."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "Die als Anlagegut angezeigte Kostenbehandlung eines Projekts, das Anlagegüter aufbaut. Seine Belastungen werden auf Anlagen im Bau gebucht, eine für das Projekt und eine je Anlagegut-Endelement, bis zur Inbetriebnahme."
 
 msgid "The CSV file is empty."
 msgstr "Die CSV-Datei ist leer."
@@ -32683,8 +32716,8 @@ msgstr "Das Projekt wird angehalten und nimmt keine neuen Belastungen an. Offene
 msgid "The Project WIP default account is empty."
 msgstr "Das Standardkonto für Projekt-WIP ist leer."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "Die Kostenbehandlung des Projekts ist nicht Vertrag."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "Die Kostenbehandlung des Projekts ist nicht Contract WIP."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "Der Bestand des Projekts wird nur zu Projekten desselben Kunden bewegt"
@@ -33897,8 +33930,8 @@ msgstr "Freizeit"
 msgid "Time off is charged to a leave element."
 msgstr "Freizeit wird einem Urlaubselement berechnet."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "Zeit in dieser Kategorie kann nicht auf ein Aufwand- oder Vertragsprojekt gebucht werden, bis sie einen Stundensatz hat."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "Zeit für diese Kategorie kann nicht auf ein Aufwands- oder Contract-WIP-Projekt gebucht werden, solange kein Satz hinterlegt ist."
 
 msgid "Time settings updated"
 msgstr "Zeiteinstellungen aktualisiert"
@@ -34328,6 +34361,9 @@ msgstr "Verfolgungsnummer"
 msgid "Tracking Number"
 msgstr "Verfolgungsnummer"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "Nur Erfassung. Kosten behalten ihre üblichen Konten, markiert mit dem Projekt"
+
 msgid "Tracking type"
 msgstr "Verfolgungstyp"
 
@@ -34465,9 +34501,6 @@ msgstr "Laufkarten werden bei der Kommissionierung gedruckt"
 
 msgid "Treatment"
 msgstr "Behandlung"
-
-msgid "Treatments"
-msgstr "Behandlungen"
 
 msgid "Tree"
 msgstr "Baum"
@@ -35773,9 +35806,6 @@ msgstr "Beleg anzeigen"
 msgid "View Receivables"
 msgstr "Forderungen anzeigen"
 
-msgid "View reference image"
-msgstr "Referenzbild anzeigen"
-
 msgid "View replacement purchase order"
 msgstr "Ersatz-Bestellung anzeigen"
 
@@ -36240,6 +36270,9 @@ msgstr "Was diese Aufgabe bedeutet"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Wofür dieser Zeiteintrag zählt – Personal (Werkerzeit), Maschine (Bearbeitungszeit) oder Rüsten (Umrüstzeit); jede wird unter einer anderen Rate zusammengefasst."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "Was fotografiert werden soll, z. B. Draufsicht"
 
 msgid "What to set up"
 msgstr "Was einzurichten ist"

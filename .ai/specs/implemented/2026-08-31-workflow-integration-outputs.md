@@ -18,7 +18,7 @@ control** so a person sees a form worth filling in. Research:
 ## Problem Statement
 
 v1 shipped integrations as their own node kind with a documented non-goal — mapping a piece's
-output schema (`.claude/rules/workflow-integrations.md`). Three consequences, all now blocking:
+output schema (`packages/jobs/src/workflows/docs/workflow-integrations.md`). Three consequences, all now blocking:
 
 1. **The answer is unusable.** "Get all Events" returns
    `{"body":{"items":[…]}}` as a single string. `walkPath` descends only through `entity`

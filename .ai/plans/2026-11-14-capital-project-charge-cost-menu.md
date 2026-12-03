@@ -56,6 +56,6 @@ posts to construction in progress.
   `projectExpenseRefusalOnEveryDate` in the unit file (a Capitalize project,
   an undated override, a dated override over Capitalize, a dated override over
   Expense, an ancestor's dated Expense window).
-- [x] Sync: `.claude/rules/projects-system.md`, projects `AGENTS.md`,
+- [x] Sync: `apps/erp/app/modules/projects/docs/projects-system.md`, projects `AGENTS.md`,
   `docs/content/docs/reference/projects.mdx`.
 - [x] Verify: erp typecheck, the scoped tests, Biome, `pnpm check:manifest`.

@@ -15,7 +15,7 @@ import {
   hashProductionRecord,
   hashProductionRecordFacts
 } from "@carbon/database/production-record-reads";
-import { pageClaims } from "@e2e/helpers/page-claims";
+import { pageClaims } from "@tests/helpers/page-claims";
 import {
   type CompiledQuery,
   type DatabaseConnection,

@@ -15,6 +15,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -94,6 +95,7 @@ const ItemPlanningForm = ({
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "part.planning")}
         method="post"
         validator={itemPlanningValidator}
         defaultValues={defaultValues}

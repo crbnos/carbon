@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// What `pnpm start` runs in the self-hosted image. Vercel does not come
+// What the self-hosted image runs (the `start` script's command). Vercel does not come
 // through here; it calls `server/app.ts`.
 
 import path from "node:path";

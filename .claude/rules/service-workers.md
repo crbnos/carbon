@@ -15,80 +15,61 @@ paths:
 
 # Service workers, the offline page, the app badge and installing
 
-Each app has ONE worker, `public/service-worker.js`, at scope `/`: a browser keeps
-one registration per scope, so anything a worker does (push, offline, caching) goes
-into that file. Both `entry.client.tsx` files register it on every page load,
-immediately when `document.readyState` is already `complete` (the dev server
-imports the entry after `load`), else on `load`. Workers in `public/` are plain JS:
-no oxlint, no typecheck, no bundling. Check them with `node --check`.
+Each app's one service worker (`public/service-worker.js`, scope `/`), the offline page, the installed app's icon badge and the web manifest.
 
-## ERP (`apps/erp/public/service-worker.js`)
+## The rules are the test titles
 
-- Was `push-worker.js` until it took on the offline page. `SERVICE_WORKER_URL`
-  (`apps/erp/app/utils/service-worker.ts`) is the one URL; `usePushSubscription`
-  registers the same URL before subscribing. Registering a new script URL at the
-  same scope keeps the registration and its push subscription.
-- **Fetch:** page loads only (`mode === "navigate"`, GET). Navigation preload is on;
-  the response passes through untouched, a server error page included. Only a
-  network failure answers `offline.html` from `OFFLINE_CACHE`, else
-  `fallbackOfflinePage()` (built in), never the browser's error. Assets, loader data
-  and API calls never reach the worker: a failed client-side navigation shows React
-  Router's own error, not the offline page.
-- **Cache:** `offline.html` only. Saved at install (a failed save still installs, so
-  push never depends on it) and re-saved by `ensureOfflinePage()` after any page load
-  that reached the network.
-- **Push:** `setBadge(payload.badge)`, then the notification (no `tag` passed to
-  `showNotification`, see `.ai/lessons.md`), icon `/icon-192.png`; `notificationclick`
-  focuses a controlled Carbon window and navigates it, else `clients.openWindow`;
-  `pushsubscriptionchange` re-saves through `PUT /api/push-subscription`.
+```bash
+# The badge helpers
+cd apps/erp && pnpm exec vitest list app/utils/app-badge
+# The offline page and its cache names
+cd ci/checks && pnpm exec vitest list src/conformance/drift/offline-page-cache-bumped
+# Push delivery outcomes and the subscription cutoff
+cd packages/jobs && pnpm exec vitest list src/inngest/functions/notifications/push-outcome
+```
 
-## MES (`apps/mes/public/service-worker.js`)
+The workers themselves have no tests. Each one opens with a comment that states what it caches and why; read it before you change the file.
 
-Same navigate/offline behaviour, plus `ASSET_CACHE`: `/assets/*` (content-hashed
-build files) cache-first, trimmed to 400 entries; icons, logos and the manifest
-stale-while-revalidate. Same-origin only. It never caches a page, loader data or a private file, so nothing
-outlives a sign-out. `SHELL_CACHE` (the offline page) and `ASSET_CACHE` have their
-own versions.
+## Rules no test proves yet
 
-## offline.html
+- A page load answers `offline.html` only on a network failure; a server error page passes through (`fallbackOfflinePage`, `ensureOfflinePage`).
+- The MES worker never caches a page, loader data or a private file (`ASSET_CACHE`, `MAX_ASSET_ENTRIES`).
+- A push never passes `tag` to `showNotification`; it closes older notifications with that tag itself, so macOS still shows a banner.
+- `useAppBadge` is mounted once: by the desktop bell or the mobile dock, never both.
 
-One page, copied into both apps' `public/`, kept identical. Self-contained (inline
-CSS and script, nothing to fetch). It reloads on the `online` event and, every 10 s
-while the device reports online, when `GET /health` answers 2xx: `online` never
-fires when the Wi-Fi stayed up but Carbon was unreachable, and `/health` answers 503
-while the database is down. It skips that check at its own address. The forklift
-game opens only from **Play while you wait**.
+## Where to start reading
 
-**Every change to `offline.html` bumps both offline caches** (ERP `OFFLINE_CACHE`,
-MES `SHELL_CACHE`): the worker saves the page only when it installs, and installs
-only when its own file changes. The `offline-page-cache-bumped` check in
-`ci/checks` pins the page's sha256 to both cache names (`pinned` in the check), so a
-change without a bump, or a page changed in one app only, fails `pnpm test`. Its
-message names the cache names to bump to and the new sha256 to pin.
+- The one worker URL: `SERVICE_WORKER_URL` (`apps/erp/app/utils/service-worker.ts`). Both `entry.client.tsx` files and `usePushSubscription` register it.
+- The workers: `apps/erp/public/service-worker.js`, `apps/mes/public/service-worker.js`.
+- The badge: `useAppBadge`, `employeeCompanyIds`, `setAppBadge`; the closed-app count is the `count-unread` step in `send-push.ts`.
 
-## App icon badge
+## Domain terms
 
-The installed app's icon shows the user's unread top-level notifications (no digest
-children) across their EMPLOYEE companies, not just the current one.
+- One worker per scope — a browser keeps one registration per scope, so push, offline and caching all live in the same file.
+- Badge count — the user's unread top-level notifications (no digest children) in every company they are an employee of, not just the current one.
+- Offline caches — ERP `OFFLINE_CACHE`, MES `SHELL_CACHE`. A worker saves `offline.html` only when it installs, and installs only when its own file changes.
+- Installable — `site.webmanifest` keeps `id`, `start_url` and `scope` at `/`: Chrome's install needs `start_url`, and `id` keeps a changed manifest on the same installed app. `apple-touch-icon.png` is opaque white, because iOS fills transparency with black; `icon-maskable-512.png` keeps the mark at 60 %.
+- Badge limits — macOS shows it only with notification permission and "Badge app icon" on. Chrome on macOS drops it when the window closes, and a later push does not bring it back.
 
-- Open tab: `useAppBadge` (mounted by the desktop bell and the mobile dock, never
-  both) counts on mount and again 500 ms after any change on the user's notification
-  topic; `employeeCompanyIds` and `setAppBadge` live in `~/utils/app-badge.ts`.
-- Closed app: `send-push` step `count-unread` counts the same set with the service
-  role and sends `badge` in the payload (omitted when the read fails; the push
-  still goes). The worker sets it.
-- Sign-out: the login page clears it.
-- Platform limits: macOS needs notification permission with "Badge app icon" for the
-  app. Chrome on macOS drops the badge when the app's window closes, and a later push
-  does not bring it back.
+## Never
 
-## Installing
+- Add a second worker or scope. Put new worker behaviour into `service-worker.js`.
+- Change `offline.html` in one app only, or without bumping both offline caches. The `offline-page-cache-bumped` check fails and names the new cache names.
+- Cache a page or loader data in a worker: it would outlive a sign-out.
+- Draw a separate dark-mode app icon: a web app gets one icon.
 
-`site.webmanifest` (ERP, MES): `id`, `start_url` and `scope` are `/` (Chrome's
-address-bar install needs `start_url`; `id` keeps later manifest changes on the same
-installed app). Icons: `icon-192.png` / `icon-512.png` (`any`, transparent: the
-tab favicon's dark mark), `icon-maskable-512.png` (white, mark at 60 % for Android's
-crop) and an opaque white `apple-touch-icon.png` (iOS fills transparency with black).
-All are rendered from `carbon-favicon.svg`, and academy, starter and docs carry the
-same files. A web app gets one icon: no manifest field switches it with light or dark
-mode.
+## How it connects
+
+- notifications — `send-push` sends `badge` in the payload, omitted when the count fails; the push still goes.
+- auth — the login page clears the badge on sign-out.
+- health — `offline.html` polls `GET /health` every 10 s while the device is online, because the `online` event never fires when only Carbon is unreachable.
+- docs, academy, starter — carry the same icon files, rendered from `carbon-favicon.svg`.
+
+## Typecheck
+
+The workers and `offline.html` are plain JS: no oxlint, no typecheck, no bundling. Check a worker with `node --check apps/erp/public/service-worker.js`.
+
+## Design records
+
+- Web push: `.ai/specs/2026-10-08-web-push-notifications.md`
+- Notification jobs: `packages/jobs/AGENTS.md`

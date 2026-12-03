@@ -1255,6 +1255,7 @@ function ScopeBar({
             value={locationId}
             options={locationOptions}
             onChange={onLocationChange}
+            aria-label={t`Location`}
             placeholder={t`Location`}
           />
         </div>
@@ -1264,6 +1265,7 @@ function ScopeBar({
             value={processId ?? ""}
             options={processOptions}
             onChange={onProcessChange}
+            aria-label={t`Batchable process`}
             placeholder={t`Batchable process`}
           />
         </div>

@@ -16,9 +16,9 @@ Click **Add Project** on the project list. The **New Project** drawer asks for t
 <FieldTable>
   <Field name="Name" type="text" required>What the project is called.</Field>
   <Field name="Identifier" type="text">2 to 6 capital letters or digits that start with a letter, such as `SNS`. It is unique in the company. If you leave it empty, Carbon makes one from the initials of the name. You cannot change it after you save, because every element id starts with it.</Field>
-  <Field name="Cost Treatment" type="enum" required>Where the project's cost posts: `Statistical`, `Expense`, `Contract` or `Capitalize`. See [cost treatment](#cost-treatment).</Field>
-  <Field name="Cost Account" type="reference">An account that replaces the account default for this project. Leave it empty to use the default. Not shown for Capitalize.</Field>
-  <Field name="CIP Class" type="reference" required>Capitalize only. The Construction in Progress fixed asset class that holds the project's assets while they are built.</Field>
+  <Field name="Cost Treatment" type="enum" required>Where the project's cost posts: **No project accounting**, **Expense**, **Contract WIP** or **Fixed Asset**. See [cost treatment](#cost-treatment).</Field>
+  <Field name="Cost Account" type="reference">An account that replaces the account default for this project. Leave it empty to use the default. Not shown for Fixed Asset.</Field>
+  <Field name="CIP Class" type="reference" required>Fixed Asset only. The Construction in Progress fixed asset class that holds the project's assets while they are built.</Field>
   <Field name="Copy from" type="reference">On a new project only, under **Start from a copy**. Copies another project's milestones, elements, trace links and plan lines. Templates are listed first.</Field>
   <Field name="Customer" type="reference">The customer the work is for, if any.</Field>
   <Field name="Owner" type="reference">The person responsible for the project.</Field>
@@ -43,7 +43,7 @@ The project sidebar has, from the top:
 - **Overview**: the owner, customer, dates and cost treatment on one line, the budget used, the next milestone, and **Needs attention**. That list names a stop-work order, borrows past their payback date, open change requests and time not posted yet.
 - **Plan**: the [elements](#the-plan-page). The element tree and its **Search elements** box show below the links on every project page.
 - **Schedule**: the [milestones](#milestones) on a timeline.
-- **Costs**: the [cost of each element](#costs-and-the-project-ledger). Below it, **Stock** shows once the project holds stock of its own, **Pegging** once it has a peg, and **Billing** on every Contract project. With no [project contract](/docs/reference/project-billing#project-contracts), the Billing page offers **New Project Contract**.
+- **Costs**: the [cost of each element](#costs-and-the-project-ledger). Below it, **Stock** shows once the project holds stock of its own, **Pegging** once it has a peg, and **Billing** on every Contract WIP project. With no [project contract](/docs/reference/project-billing#project-contracts), the Billing page offers **New Project Contract**.
 - **Time**: the time not posted yet, then the costs posted to the project.
 - **Settings**, at the bottom: the project's fields, its [members](/docs/reference/government-contracting#charge-restrictions) and [budget control](#budget-control).
 
@@ -69,22 +69,24 @@ The <Term>cost treatment</Term> decides which account a project charge posts to.
 
 | Treatment | Where the cost posts |
 | --- | --- |
-| **Statistical** | The charge keeps its own account, and the project is only a dimension on the journal line. Time posts no cost. An issue goes to **Indirect Materials & Services**. |
+| **No project accounting** | The charge keeps its own account, and the project is only a dimension on the journal line. Time posts no cost. An issue goes to **Indirect Materials & Services**. |
 | **Expense** | The project's **Cost Account**, else the **Project Expense** account default. |
-| **Contract** | The project's **Cost Account**, else the **Project WIP** account default. |
-| **Capitalize** | The asset under construction that the charge builds. See [capital projects](#capital-projects). |
+| **Contract WIP** | The project's **Cost Account**, else the **Project WIP** account default. |
+| **Fixed Asset** | The asset under construction that the charge builds. See [capital projects](#capital-projects). |
 
-Set **Project WIP** and **Project Expense** at **Accounting → Default Accounts**. If an Expense or Contract project has no account, Carbon refuses its charges.
+The API and the MCP tools use the stored names: `Statistical` (No project accounting), `Expense`, `Contract` (Contract WIP) and `Capitalize` (Fixed Asset).
 
-<Callout type="note" title="Statistical projects show no actual cost for time and issues.">
-A Statistical project has no project account, so its time and issues write no project ledger rows. Its posted hours still count. Use Expense or Contract when you want the Costs page to show actual cost.
+Set **Project WIP** and **Project Expense** at **Accounting → Default Accounts**. If an Expense or Contract WIP project has no account, Carbon refuses its charges.
+
+<Callout type="note" title="Projects with No project accounting show no actual cost for time and issues.">
+A project with **No project accounting** has no project account, so its time and issues write no project ledger rows. Its posted hours still count. Use Expense or Contract WIP when you want the Costs page to show actual cost.
 </Callout>
 
 ### Capital projects
 
-A Capitalize project builds fixed assets. When you release it, Carbon creates one asset under construction for the project and one for each element marked **Final asset** on its element page. Each charge posts to the asset of its nearest final-asset element, else to the project's asset. A job on a Capitalize charge number completes into that asset.
+A Fixed Asset project builds fixed assets. When you release it, Carbon creates one asset under construction for the project and one for each element marked **Final asset** on its element page. Each charge posts to the asset of its nearest final-asset element, else to the project's asset. A job on a Fixed Asset charge number completes into that asset.
 
-**Charge cost** does not charge a Capitalize element: its cost must reach the asset, so charge it with a charge or a purchase invoice instead. When the element is Capitalize on every date, the element page shows **Charge cost** disabled, with that reason when you point at it.
+**Charge cost** does not charge a Fixed Asset element: its cost must reach the asset, so charge it with a charge or a purchase invoice instead. When the element is Fixed Asset on every date, the element page shows **Charge cost** disabled, with that reason when you point at it.
 
 **Place in service** in the project header's **⋯** menu, or on a final-asset element, moves the assets into an in-service class. The final-asset elements and everything below them move to a Completed state. A cost that posts after that adds to the in-service asset, and its depreciation spreads the addition over the asset's remaining life. See [fixed assets](/docs/reference/fixed-assets).
 
@@ -131,9 +133,9 @@ The properties column on the right edits the state, owner, priority, labels, mil
 - **Labor:** a <Term>labor category</Term>, hours and dates.
 - **Cost:** a description and an amount. **Charge** posts a cost to the element with that description, which is how the card counts what has been charged against it.
 
-**Add Job**, under **Add child**, opens the job form for the element: a part, tool or service, the quantity and the rest of a new job, with the element as its charge number and its target date as the due date. On an Expense or Contract project the job [consumes to the project](#consume-to-project). The element lists its jobs under its children from the moment they exist, each with its status, how many it has completed and its due date. It is on a project's elements only, and needs permission to create jobs.
+**Add Job**, under **Add child**, opens the job form for the element: a part, tool or service, the quantity and the rest of a new job, with the element as its charge number and its target date as the due date. On an Expense or Contract WIP project the job [consumes to the project](#consume-to-project). The element lists its jobs under its children from the moment they exist, each with its status, how many it has completed and its due date. It is on a project's elements only, and needs permission to create jobs.
 
-**Add Purchase Order**, below it, opens a modal for a purchase order line charged to the element, with no plan line. The line buys an item, a GL account or a fixed asset, on the supplier's Draft purchase order or a new one, and you land on the order. An item's price starts at the supplier's price for that quantity, else the item's unit cost, and you can change it. A GL account line takes its account only on a Statistical project; on the others it debits the project's account. A fixed asset line adds to the asset's cost and charges the project nothing. Every line shows under the element from the moment it exists.
+**Add Purchase Order**, below it, opens a modal for a purchase order line charged to the element, with no plan line. The line buys an item, a GL account or a fixed asset, on the supplier's Draft purchase order or a new one, and you land on the order. An item's price starts at the supplier's price for that quantity, else the item's unit cost, and you can change it. A GL account line takes its account only on a project with **No project accounting**; on the others it debits the project's account. A fixed asset line adds to the asset's cost and charges the project nothing. Every line shows under the element from the moment it exists.
 
 **Actual** shows each cost and each open time entry charged to the element and the elements below it as a card. Its **Charge** menu issues material, logs time or charges a cost. On both tabs you can search the cards, filter them by type and change their order.
 
@@ -238,7 +240,7 @@ A <Term>charge number</Term> is a project, or a project and one of its elements.
 
 A new job with a charge number has a **Consume to project** switch. When it is on, the job's material, labor and overhead post to the project account. When the job completes, nothing goes into stock, because the project consumes the output.
 
-The switch turns on by itself for an Expense or Contract project. It is not available for a Statistical project, a job that does not complete to inventory, or a job for a sales order line.
+The switch turns on by itself for an Expense or Contract WIP project. It is not available for a project with **No project accounting**, a job that does not complete to inventory, or a job for a sales order line.
 
 ## Time
 
@@ -371,7 +373,7 @@ Open **Accounting → Indirect Rates** and pick a fiscal year. The page lists th
 
 Burden posts only into a Locked period. Each run posts the year-to-date burden less the burden already posted, so a rate change during the year is caught up on the next run. Unallowable cost stays out of a pool's rate and stays in its base.
 
-**Burden Settings**, at **Settings → Accounting**, picks the rate the run applies, `Provisional` or `Actual`. Burden rows are memo rows in the project ledger. **Post applied burden for Contract projects** also posts them to the general ledger: debit Project WIP, credit the pool's applied account.
+**Burden Settings**, at **Settings → Accounting**, picks the rate the run applies, `Provisional` or `Actual`. Burden rows are memo rows in the project ledger. **Post applied burden for Contract WIP projects** also posts them to the general ledger: debit Project WIP, credit the pool's applied account.
 
 **Statement**, in the **⋯** menu, opens the Statement of Indirect Expenses for a period: each pool's accounts, the burden it carries from earlier pools, and its cost, base and rate. **ICE Export** downloads the incurred cost schedules A, B, C, E, G, H, I, K and L of the year, one CSV each.
 
@@ -464,14 +466,14 @@ Move the element to an Unstarted or Started state. A Completed element still acc
 ### "Element XX-12 of project XX does not take charges."
 The element's Chargeable property is off. A Parameter can never be chargeable ("A Parameter cannot take charges").
 
-### "Set Project Expense in Account Defaults before you charge an Expense project" / "Set Project Work in Progress in Account Defaults before you charge a Contract project"
+### "Set Project Expense in Account Defaults before you charge an Expense project" / "Set Project Work in Progress in Account Defaults before you charge a Contract WIP project"
 The project has no Cost Account and the account default is empty. Set it at Accounting → Default Accounts. The UI label for Project Work in Progress is "Project WIP".
 
-### "Set Indirect Cost in Account Defaults before you issue to a Statistical project"
-An issue to a Statistical project posts to the Indirect Materials & Services account default. Set it at Accounting → Default Accounts.
+### "Set Indirect Cost in Account Defaults before you issue to a project with no project accounting"
+An issue to a project with **No project accounting** posts to the Indirect Materials & Services account default. Set it at Accounting → Default Accounts.
 
 ### "The labor category of a timesheet entry has no cost rate on YYYY-MM-DD"
-Expense and Contract time needs a cost rate effective on or before the entry date. Add one on the labor category (Projects → Labor Categories). Rates cannot be deleted; add a new one with a later Effective From date to change it.
+Expense and Contract WIP time needs a cost rate effective on or before the entry date. Add one on the labor category (Projects → Labor Categories). Rates cannot be deleted; add a new one with a later Effective From date to change it.
 
 ### "This time is posted. Use a correction to change posted hours."
 Posted timesheet entries are locked. Use Correct in the posted bar's menu on ERP My Time. A correction writes a negative reversal and a replacement entry, both Submitted. An entry can be corrected once ("Only a posted entry needs a correction" for anything else).
@@ -494,8 +496,8 @@ A closed period's earned value snapshot names the element as a work package or a
 ### "The charge number is fixed once the job is released"
 A job's charge number can change only while the job is Draft or Planned.
 
-### "Project XX is Statistical. A job cannot consume to a Statistical project."
-Consume to project needs an Expense or Contract project. It also cannot be combined with a fixed asset target or a sales order line.
+### "Project XX has no project accounting, so a job cannot consume to it."
+Consume to project needs an Expense or Contract WIP project. It also cannot be combined with a fixed asset target or a sales order line.
 
 ### "Government-furnished stock of project XX can only move to a project of the same customer"
 Approve and Post refuse a transfer, borrow or payback that moves a government-furnished project's stock to unassigned stock or to a project of another customer. Pick a project of the same customer.
@@ -510,17 +512,17 @@ Posting checks the from-owner's stock at each line's storage unit and lot. The l
 The Approvals item shows only when Settings → Projects → "Require approval of timesheets" is on or Settings → Projects → "Use DCAA controls" is on. The billable items review is its Billing tab (`/x/projects/billing` redirects there). Approving needs the Projects update permission; an approver sees time on every project.
 
 ### The Costs page shows no actual cost
-Actual is the sum of the project ledger. A Statistical project writes no ledger rows for time or issues. Job material, job time and purchase invoice rows are written only when accounting is enabled. Committed is the unreceived value of PO lines on purchase orders in Planned, To Receive, To Receive and Invoice or To Invoice.
+Actual is the sum of the project ledger. A project with **No project accounting** writes no ledger rows for time or issues. Job material, job time and purchase invoice rows are written only when accounting is enabled. Committed is the unreceived value of PO lines on purchase orders in Planned, To Receive, To Receive and Invoice or To Invoice.
 
 ## Internals
 
 Tables: `project` (`identifier` matches `^[A-Z][A-Z0-9]{1,5}$`, `status` enum `projectStatus`, `costTreatment` enum `projectCostTreatment`: Statistical, Expense, Capitalize, Contract; `fixedAssetClassId` and `fixedAssetId` for Capitalize; `isTemplate`), `projectElement` (`readableId`, `type` enum `projectElementType`, `stateId`, `isChargeable`, `isFinalAsset`, `fixedAssetId`, `itemId`, `trackedEntityId`, Requirement target columns, `verdict`, Parameter columns `parameterSource` / `parameterValue` / `parameterFormula` / `parameterItemField` / `allocationPercent` / `parameterContingencyPercent`), `projectElementLink` (`linkType` enum `projectElementLinkType`, `suspectSince`, `reviewedAt`; the UI calls a suspect link "needs review"), `projectView` and `projectUserPreference` (saved views and layout preference, no longer read by the UI), `projectState` (`group` enum `projectStateGroup`) and `projectLabel` (both company-wide, unique per (companyId, name), edited at Settings → Projects), `projectMilestone`, `projectElementMaterial` / `projectElementLabor` / `projectElementCost` (plan lines), `laborCategory`, `laborCategoryRate`, `timesheetEntry` (status enum `timesheetEntryStatus`), `projectLedger` (`costType` enum `projectCostType`, `reversalOfId`). Charge number columns: `projectId` + `projectElementId` on `job`, `purchaseOrderLine`, `purchaseInvoiceLine`, `chargeLine`, `reimbursementLine`; `job.consumeToProject`. Settings: `companySettings.timesheetApprovalRequired`, `companySettings.requireProjectElement`. Account defaults: `projectWorkInProgressAccount`, `projectExpenseAccount`. Postings: `post-timesheet`, `post-project-issue`. Journal sources: `Timesheet`, `Project Issue`. Routes: `/x/projects`, `/x/timesheet` (My Time; `/x/projects/timesheet` redirects to it), `/x/projects/approvals` (`?tab=time|billing`), `/x/projects/labor-categories`, `/x/projects/issue`, `/x/project/:id` (Overview), `/x/project/:id/elements` (Plan, `?layout=list|tree|reader`; retired `table`, `board` and `timeline` redirect to `list`), `/x/project/:id/element/:elementId` (element page; `/elements/:elementId` redirects to it), `/x/project/:id/milestones` (Schedule), `/x/project/:id/costs|stock|pegging|billing|time|settings` (`/details` redirects to `/settings`), `/x/settings/projects`; MES `/x/timesheet`. Capital projects write `fixedAssetCipCost` rows (`projectId`, `projectElementId`, `postCapitalization`). RPC `get_element_history_by_item`. Routes added in Phase 1b: `/x/project/:id/place-in-service`, `/x/project/:id/elements/build`, `/x/project/:id/elements/links`, `/x/project/:id/template`, `/x/project/:id/elements/:elementId/create-job`, `/x/project/:id/elements/:elementId/create-po-line`, `/file/project/:id.pdf`. Phase 1c tables: `projectBaseline` (`snapshot` JSONB with `formatVersion`, `source` enum `projectBaselineSource`), `projectChangeRequest` (`status` enum `projectChangeRequestStatus`, `readableId` `<identifier>-CR-<n>`, `baseBaselineId`, `appliedBaselineId`), `projectChangeRequestItem` (`operation`, `targetTable`, `targetId`, `payload`, `baseRow`), `projectChangeRequestComment`, `projectChangeRequestView`; `project.lockPlanAfterMilestoneId`. Approval document type `projectChangeRequest`. Routes added in Phase 1c: `/x/project/:id/baselines`, `/x/project/:id/baselines/compare`, `/x/project/:id/change-requests`, `/x/project/:id/change-requests/new`, `/x/project/:id/change-requests/:crId` (with `/status`, `/comments`, `/viewed`); `?cr=<id>` on the Elements and element pages opens a change request. Phase 2a (project stock): `project.projectStock` / `chargeAtReceipt` / `governmentFurnished`; `itemLedger.projectId` and `costLedger.projectId` (NULL = unassigned stock, `COMMON_STOCK_OWNER` in code); `itemStockQuantities.projectId` (`''` = common); `job.receiveToProjectStock`; `pickingListLine.projectId`, `inventoryCountLine.projectId`; tables `projectStockTransfer` (`type` enum `projectStockTransferType`, `status` enum `projectStockTransferStatus`, readable id `PST…`), `projectStockTransferLine` (`unitCost` stamped at posting), `projectBorrow` (`status` enum `projectBorrowStatus`); `costLedger.projectBorrowId`. Posting `post-project-stock-transfer`; journal source and item ledger document type `Project Transfer`; cost type `Payback Variance`. `get_inventory_quantities` takes `project_id`; `get_inventory_valuation` returns `projectId`. Routes added in Phase 2a: `/x/projects/transfers`, `/x/projects/transfers/new`, `/x/project-stock-transfer/:id` (with `/lines`, `/status`), `/x/project/:id/stock`. Phase 2b (planning): `planningSegmentId` on `demandForecast`, `supplyForecast`, `demandActual`, `supplyActual`, `demandForecastSource` and `planningAction` (`''` = common); SQL `project_planning_segment`; views `openProjectMaterialLines` and `openProjectBorrows`; demand source types `Project Material` and `Project Borrow`, supply source type `Project Borrow`; `planningAction` type `Transfer` with `fromProjectId`, `toProjectId` and `projectStockTransferId`; `projectStockTransfer.planningActionId`. Not built yet: element cost-treatment overrides in the UI, attachments on elements.
 
 ### "An expense entry cannot charge a capital project. Use a charge or a purchase invoice."
-**Charge cost** posts an expense entry, and the treatment on the entry's date is Capitalize. Charge the cost with a charge or a purchase invoice, which build the asset.
+**Charge cost** posts an expense entry, and the treatment on the entry's date is Fixed Asset. Charge the cost with a charge or a purchase invoice, which build the asset.
 
 ### "This capital project has no asset under construction. Release the project first."
-A Capitalize charge needs the asset of its project or final-asset element. Release creates the assets; marking an element Final asset on a released project creates its asset.
+A Fixed Asset charge needs the asset of its project or final-asset element. Release creates the assets; marking an element Final asset on a released project creates its asset.
 
 ### "Asset XX was capitalized; reverse the capitalization first"
 A void of a document whose cost reached an asset under construction is refused once that asset is in service. A late cost (posted after Place in Service) can be voided until the asset is disposed.

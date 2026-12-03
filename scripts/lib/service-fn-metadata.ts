@@ -463,7 +463,8 @@ function publishChoice(
  * the page when the gate names one, and every action its levels hold. A gate
  * of pages of several modules publishes module `null` and each page and level
  * as `allOf`; a keyed rule over several modules publishes module `null` alone.
- * `"employee"` (any employee of the company) publishes no page. A keyed rule publishes every
+ * `"employee"` (any employee of the company) and `"authenticated"` (any caller
+ * signed in) publish no page. A keyed rule publishes every
  * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`.
  * `"system"` is refused.
  */
@@ -486,7 +487,10 @@ export function leafPermission(
 
   // `"employee"`: any employee of the company, or a key holding some grant
   // there (`admits`). No page to publish.
-  if (isStringLiteral(value) && value.text === "employee") {
+  if (
+    isStringLiteral(value) &&
+    (value.text === "employee" || value.text === "authenticated")
+  ) {
     return { permission: { module: null, actions: [] }, actions: [] };
   }
 

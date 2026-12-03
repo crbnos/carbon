@@ -23,7 +23,7 @@ The plan covers:
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/mrp-system.md`, `.claude/rules/database-migration-patterns.md` and `packages/planning/AGENTS.md` before Task 1.
+- Read `.ai/lessons.md`, `packages/planning/docs/mrp-system.md`, `.claude/rules/database-migration-patterns.md` and `packages/planning/AGENTS.md` before Task 1.
 - 🛑 Never edit the Task 1 golden snapshot to make a test pass. If it changes, the change broke the invariant. STOP and report.
 - The segment sentinel is `''`, never NULL. Every new `planningSegmentId` column is `TEXT NOT NULL DEFAULT ''`.
 - Project segments are lot-for-lot with no reorder point and no safety stock. Forecasts, demand projections and supersession apply to segment `''` only.
@@ -597,7 +597,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** 1–14
 **Files:**
-- Modify: `.claude/rules/mrp-system.md`, `.claude/rules/projects-system.md`
+- Modify: `packages/planning/docs/mrp-system.md`, `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `packages/planning/AGENTS.md`, `apps/erp/app/modules/production/AGENTS.md`, `apps/erp/app/modules/projects/AGENTS.md`
 - Modify: `docs/content/docs/reference/projects.mdx`, and the MRP reference page
 - Modify: `.ai/specs/2026-10-03-projects.md`

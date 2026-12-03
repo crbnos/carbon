@@ -1,83 +1,67 @@
 # @carbon/account
 
-The account settings modal — Profile, Appearance, Notifications, Security — shared by the ERP, the MES
-and the starter. Each app mounts it once in its shell; it opens over any page.
+The account settings modal (Profile, Appearance, Notifications, Security) shared by the ERP, the MES and the starter. Each app mounts it once in its shell; it opens over any page.
 
-## Always
+## The rules are the test titles
 
-- **Use the two-export structure**: `@carbon/account` (client-safe: `accountSettingsTabs`,
-  `isAccountSettingsTab`, `accountProfileValidator`, the `useAccountSettings` store, the
-  response types) and `@carbon/account/ui` (`AccountSettings`, `AccountSettingsPane` /
-  `AccountSettingsSection`, `ProfileForm`, `OtpInput` / `useTotpEnrollment`).
-- **The ERP owns the data.** Loaders and actions live in the ERP's
-  `routes/api+/account.{profile,notifications,security}.ts` (plus `mfa.*` and
-  `passkey.register.*`). The MES and the starter reach them through their `x+/proxy.$.tsx`
-  route (`proxyToErp`, `@carbon/auth/erp-proxy.server`), so the package never ships a copy.
-  The ERP loaders end in `satisfies Account*Data` — change a response shape in `types.ts`
-  and the route together.
-- **A modal that is a sheet on phones.** `AccountSettings` is one `Modal`: on phones `ModalContent` renders a full-height bottom sheet (`@carbon/react`), whose header is the modal's title (`ModalHeader className="md:sr-only"`: screen-reader only on desktop, where the sidebar is the chrome) and whose sidebar becomes a strip of tabs above the pane. A dialog opened from a pane (signature, avatar picker, the Security dialogs) is a plain `Modal` too, so on phones it is a sheet stacked above the settings.
-- **Open it through the store**: `useAccountSettings((s) => s.open)(tab?)`. `?account=<tab>`
-  on any URL also opens it (the host drops the param at once); the ERP's old
-  `/x/account/<tab>` pages redirect to `/x?account=<tab>`.
-- **Mount with the app's config** (`AccountSettingsConfig`, `src/ui/context.tsx`): `api`
-  (`/api` in the ERP, `/x/proxy/api` elsewhere), `user`, `companyId`. Only the ERP passes
-  `renderBrowserNotifications` (the push service worker is on its origin) and `twoFactor`
-  (the plan gate + upgrade dialog) and `transitionMode` (the view-transition mode wipe, whose
-  CSS is in the ERP's stylesheet) — see `apps/erp/app/modules/users/ui/AccountSettings.tsx`.
-- **Appearance is the one pane that does not call the ERP.** Mode, theme, text size and density
-  are per-browser cookies on the HOST app, so the pane posts `mode` / `theme` / `textSize` /
-  `density` to the host's own root action (`/`), which every app's `root.tsx` handles
-  (`modeValidator` / `themeColorValidator` / `textSizeValidator` / `densityValidator` from
-  `@carbon/utils`). Every save (the MES quick mode toggle too) uses `ROOT_ACTION_SAVE` (`@carbon/utils`): it passes
-  `defaultShouldRevalidate: false`, so only the root loader re-runs (the ERP and MES roots use
-  `rootShouldRevalidate`; a shell or page with its own `shouldRevalidate` wraps it in
-  `deferRootActionPost`), and `/` is in the
-  cache-invalidation `skipPaths`, since it writes cookies only. Text size and density are separate on purpose (browser zoom moves both):
-  `uiScaleStyle` sets the root `font-size` and Tailwind's `--spacing` on `<html>`, and
-  `useUiScale` reads a pending pick first so it shows at once. `useOptimisticMode` only counts a `/`
-  submission carrying `mode`, so the two never read each other's in-flight value.
-  The **Theme** section (`ThemeSettings`) is one choice, one `theme` post. With `themePresets`
-  in `AccountSettingsConfig` it has 2 tabs in its header: "Themes" (the color themes from
-  `pickableThemes()`, the seasonal theme first while one is in season, then the gradient and
-  solid `presetThemes`) and "Custom theme" (the editor
-  for a `custom:<base>:<highlight>:<g|s>` theme); it opens on the tab of the theme in use.
-  Without it (the starter) it is the color grid alone. Picking an everyday theme while a
-  seasonal one is in season switches the seasonal one off for this browser.
-  Only the ERP and the MES pass it: their shells paint the frame with `useThemeStyle` and hand it down through `ThemeStyleProvider`; the
-  starter's shell has no `NavRail`. A pick (a theme card, a custom color, Surprise me, the
-  Gradient switch) is a draft in the section's own state, previewed across the app but posted only
-  by **Save**. **Discard** drops it, and so does closing the pane (both previews end on unmount).
-  The frame and page tint preview through `setThemePreview`; the accent through
-  `useThemePreview` on `<body>`, which skips the variables a theme's `colors` tint (or the tint
-  would drop under them) and keeps showing the theme being saved until the root reloads. A pick is
-  compared with `useSavedThemeValue` (the theme in use or being saved, without the preview), and
-  stops being a draft in the render its save is posted, so the preview hands over to the pending
-  save with no frame of the old theme. On the Appearance tab the modal's content carries
-  `data-clear-backdrop`, so the page behind it is not dimmed or blurred and the preview shows.
-- Panes read with `useLoaderQuery` (`@carbon/query`), so the host app needs a
-  `QueryClientProvider`, `window.clientCache` and `createInvalidationMiddleware` in its root.
-  Strings use Lingui macros, so it also needs a `LocaleProvider`; the package is in the erp
-  and mes catalogs (`lingui.config.js`), and the starter loads the erp catalog.
-- **Signature** (`SignatureForm`, Profile pane only — not `ProfileForm`, so nobody edits another
-  person's signature from the person page): one dialog with Draw / Upload tabs. Draw is
-  `SignaturePad` (plain canvas, speed- or pen-pressure-weighted ink, undo with `SHORTCUTS.undo`,
-  exported as a trimmed PNG); Upload previews the file after `prepareImageUpload` (`height: 200`). The browser uploads a NEW file to the private
-  `signatures` bucket at `{userId}/{uuid}.{ext}` (owner INSERT/SELECT only, no UPDATE), then posts
-  `intent=signature`; the ERP's `updateOwnSignature` saves `user.signaturePath` and deletes the
-  replaced file only when no `approvalRequest.decisionSignaturePath` names it. The profile loader
-  returns a 5-minute signed `signatureUrl`. Every reader checks a path with `isOwnSignaturePath`
-  (`@carbon/utils`): a user can write any text into their own row.
+This package has no tests, and no folder of `tests/integration/` tests it. The rules below are held by the code and by review only.
+
+## Rules no test proves yet
+
+- `?account=<tab>` on any URL opens the modal on that tab (`AccountSettings`).
+- A theme pick is a draft, previewed across the app and posted only by Save. Discard and closing the pane drop it (`ThemeSettings`).
+- An Appearance save posts to the host's root action with `ROOT_ACTION_SAVE`, so only the root loader runs again.
+- A signature is uploaded as a new file; the ERP's `updateOwnSignature` deletes the replaced one only when no approval names it.
+- Every reader checks a signature path with `isOwnSignaturePath`: a user can write any text into their own row.
+- The ERP account loaders end in `satisfies` of the types in `src/types.ts`, so a changed response shape fails the ERP's typecheck, not this package's.
+
+## Where to start reading
+
+- The modal and its tabs: `AccountSettings` in `src/ui/AccountSettings.tsx`.
+- What a host app passes in: `AccountSettingsConfig` in `src/ui/context.tsx`.
+- Opening it from anywhere: `useAccountSettings` in `src/store.ts`.
+- The ERP's mount, the one with every option: `apps/erp/app/modules/users/ui/AccountSettings.tsx`.
+- The theme section: `ThemeSettings` (`packages/account/src/ui/ThemeSettings.tsx`). The signature dialog: `SignatureForm`.
+
+## Domain terms
+
+- Host app — the app that mounts the modal. Anything app-specific reaches the package through `AccountSettingsConfig` or a prop.
+- The ERP owns the data. The loaders and actions are the ERP's `api+/account.*` routes. The MES and the starter reach them through their proxy route (`proxyToErp`), so the package holds no copy.
+- `api` — the config's base path: the ERP's own `/api`, or the proxy path elsewhere.
+- ERP-only options — `renderBrowserNotifications` (the push service worker is on the ERP's origin), `twoFactor` (the plan gate) and `transitionMode` (its CSS is in the ERP's stylesheet).
+- Appearance is per browser. Mode, theme, text size and density are cookies of the host app, so this pane alone posts to the host's root action and not to the ERP. Text size and density are separate on purpose.
+- `themePresets` — passed by the ERP and the MES, whose shells paint the frame. Without it (the starter) the Theme section is the color grid alone.
+- `ProfileForm` outside the modal — the ERP's person page renders it, so it takes its photo and action as props and reads no modal context. The signature is in the Profile pane only: nobody edits another person's signature from the person page.
+- Sheet on phones — the modal and every dialog opened from a pane are a plain `Modal`, which is a bottom sheet on a phone.
+- `@carbon/account` and `@carbon/account/ui` — the root has the tabs, the validator, the store and the response types and no component. The components are in `./ui`.
 
 ## Never
 
-- Import from an app (`~/…`). Anything app-specific comes in through `AccountSettingsConfig`
-  or a prop.
-- Make `ProfileForm` depend on the modal's context — the ERP's person page renders it
-  outside the modal (`photo` and `action` are props for that reason).
+- Import from an app (`~/…`).
+- Make `ProfileForm` depend on the modal's context.
+- Change a response type in `src/types.ts` without the ERP route that returns it.
+- Post an Appearance choice to the ERP, or store one in the database.
+- Trust a stored signature path without `isOwnSignaturePath`.
 
-## Validation Commands
+## How it connects
+
+- erp — owns the account, MFA and passkey routes, and mounts the modal with every option.
+- mes, starter — mount it and forward its requests to the ERP.
+- @carbon/query — the panes read with `useLoaderQuery`, so the host needs a query client and `createInvalidationMiddleware` in its root.
+- @carbon/locale — strings are Lingui macros. The package is in the ERP and MES catalogs (`lingui.config.js`).
+- @carbon/utils — the appearance validators, `ROOT_ACTION_SAVE` and `isOwnSignaturePath`.
+- @carbon/auth — `proxyToErp`, and the MFA and passkey services behind the Security pane.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/account typecheck
-pnpm exec turbo run typecheck --filter=erp --filter=mes --filter=starter
+pnpm exec turbo run typecheck --filter=@carbon/account
 ```
+
+A changed response type also needs the apps that mount it: `erp`, `mes`, `starter`.
+
+## Design records
+
+- Theme colors: `.ai/specs/2026-11-03-theme-colors.md`
+- Signatures on approvals: `.ai/specs/2026-10-28-approval-signatures.md`
+- MFA enrollment: `.claude/rules/authentication-system.md` (MFA / TOTP)

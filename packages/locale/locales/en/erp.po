@@ -3531,8 +3531,8 @@ msgstr "Add Rate"
 msgid "Add Receipt"
 msgstr "Add Receipt"
 
-msgid "Add reference image"
-msgstr "Add reference image"
+msgid "Add reference image: {label}"
+msgstr "Add reference image: {label}"
 
 msgid "Add request"
 msgstr "Add request"
@@ -8476,6 +8476,9 @@ msgstr "Contract value"
 msgid "Contract Value"
 msgstr "Contract Value"
 
+msgid "Contract WIP"
+msgstr "Contract WIP"
+
 msgid "Contraction"
 msgstr "Contraction"
 
@@ -8925,8 +8928,8 @@ msgstr "cost centers"
 msgid "Cost Centers"
 msgstr "Cost Centers"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
 
 msgid "Cost charged to Expense projects"
 msgstr "Cost charged to Expense projects"
@@ -8997,6 +9000,9 @@ msgstr "Cost treatment"
 msgid "Cost Treatment"
 msgstr "Cost Treatment"
 
+msgid "Cost Treatments"
+msgstr "Cost Treatments"
+
 msgid "Cost Type"
 msgstr "Cost Type"
 
@@ -9020,6 +9026,9 @@ msgstr "Costing Method"
 
 msgid "Costs"
 msgstr "Costs"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "Costs build an asset under construction until it is placed in service"
 
 msgid "Costs posted"
 msgstr "Costs posted"
@@ -10012,6 +10021,9 @@ msgstr "Customer Types"
 
 msgid "Customer VAT"
 msgstr "Customer VAT"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "Customer work. Costs hold in Project WIP until revenue is earned"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Customer Write-Off (Bad Debt)"
@@ -13462,6 +13474,9 @@ msgstr "Expedite planned order to {date}"
 msgid "Expedite purchase order {target} to {date}"
 msgstr "Expedite purchase order {target} to {date}"
 
+msgid "Expense"
+msgstr "Expense"
+
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "Expense account for customer balances written off as uncollectable on AR settlement"
 
@@ -16382,6 +16397,9 @@ msgstr "Into"
 msgid "Into {0}"
 msgstr "Into {0}"
 
+msgid "Introduction"
+msgstr "Introduction"
+
 msgid "inv"
 msgstr "inv"
 
@@ -17825,6 +17843,9 @@ msgstr "Line {line} has no account number."
 
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
+
+msgid "Line {lineNumber}"
+msgstr "Line {lineNumber}"
 
 msgid "line {position}"
 msgstr "line {position}"
@@ -21037,6 +21058,9 @@ msgstr "No production events recorded for this operation yet"
 msgid "No production recorded yet."
 msgstr "No production recorded yet."
 
+msgid "No project accounting"
+msgstr "No project accounting"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "No project billing invoices yet. The nightly billing run drafts one per billing period."
 
@@ -23467,6 +23491,9 @@ msgstr "Phone"
 msgid "Phone Number"
 msgstr "Phone Number"
 
+msgid "Photo {number}"
+msgstr "Photo {number}"
+
 msgid "Photo {number} label"
 msgstr "Photo {number} label"
 
@@ -23922,8 +23949,8 @@ msgstr "Post and email"
 msgid "Post and send via Stripe"
 msgstr "Post and send via Stripe"
 
-msgid "Post applied burden for Contract projects"
-msgstr "Post applied burden for Contract projects"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "Post applied burden for Contract WIP projects"
 
 msgid "Post Comment"
 msgstr "Post Comment"
@@ -25246,6 +25273,9 @@ msgstr "Quoting, Orders, Configure-to-Order"
 msgid "R&D Tax"
 msgstr "R&D Tax"
 
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "R&D, bids and internal work. Costs post to Project Expense"
+
 msgid "Raise it at the weekly status call"
 msgstr "Raise it at the weekly status call"
 
@@ -25809,6 +25839,9 @@ msgstr "Reference"
 msgid "Reference image"
 msgstr "Reference image"
 
+msgid "Reference image: {label}"
+msgstr "Reference image: {label}"
+
 msgid "Refresh"
 msgstr "Refresh"
 
@@ -26196,8 +26229,8 @@ msgstr "Remove PDF"
 msgid "Remove photo {number}"
 msgstr "Remove photo {number}"
 
-msgid "Remove reference image"
-msgstr "Remove reference image"
+msgid "Remove reference"
+msgstr "Remove reference"
 
 msgid "Remove row"
 msgstr "Remove row"
@@ -28975,8 +29008,8 @@ msgstr "Set module-level access, then expand a module to fine-tune each of its p
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
@@ -31886,8 +31919,8 @@ msgstr "The correction becomes the next version. The confirmed version stays as 
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
 
 msgid "The CSV file is empty."
 msgstr "The CSV file is empty."
@@ -32683,8 +32716,8 @@ msgstr "The project goes On Hold and takes no new charges. Open commitments stil
 msgid "The Project WIP default account is empty."
 msgstr "The Project WIP default account is empty."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "The project's cost treatment is not Contract."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "The project's cost treatment is not Contract WIP."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "The project's stock moves only to projects of the same customer"
@@ -33897,8 +33930,8 @@ msgstr "Time off"
 msgid "Time off is charged to a leave element."
 msgstr "Time off is charged to a leave element."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "Time on this category cannot post to an Expense or Contract project until it has a rate."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
 
 msgid "Time settings updated"
 msgstr "Time settings updated"
@@ -34328,6 +34361,9 @@ msgstr "Tracking number"
 msgid "Tracking Number"
 msgstr "Tracking Number"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "Tracking only. Costs keep their usual accounts, tagged with the project"
+
 msgid "Tracking type"
 msgstr "Tracking type"
 
@@ -34465,9 +34501,6 @@ msgstr "Travelers print at the pick"
 
 msgid "Treatment"
 msgstr "Treatment"
-
-msgid "Treatments"
-msgstr "Treatments"
 
 msgid "Tree"
 msgstr "Tree"
@@ -35773,9 +35806,6 @@ msgstr "View Receipt"
 msgid "View Receivables"
 msgstr "View Receivables"
 
-msgid "View reference image"
-msgstr "View reference image"
-
 msgid "View replacement purchase order"
 msgstr "View replacement purchase order"
 
@@ -36240,6 +36270,9 @@ msgstr "What this task means"
 
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
+
+msgid "What to photograph, e.g. Top view"
+msgstr "What to photograph, e.g. Top view"
 
 msgid "What to set up"
 msgstr "What to set up"

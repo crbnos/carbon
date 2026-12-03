@@ -64,7 +64,7 @@ export function stripPerTenantTables(source: string): string {
       continue;
     }
     if (skipping) {
-      if (line === "      }") skipping = false;
+      if (line === "      }" || line === "      };") skipping = false;
       continue;
     }
     lines.push(line);
@@ -87,7 +87,8 @@ export function sortRelationships(source: string): string {
     const indent = line.match(/^\s*/)?.[0] ?? "";
     const entries: string[][] = [];
     let j = i + 1;
-    while (j < lines.length && lines[j] !== `${indent}]`) {
+    const ends = [`${indent}]`, `${indent}];`];
+    while (j < lines.length && !ends.includes(lines[j] ?? "")) {
       if (lines[j] === `${indent}  {`) {
         const entry = [lines[j] ?? ""];
         j++;
@@ -197,7 +198,7 @@ export function generateDatabaseTypes(databaseUrl: string | undefined): void {
           stdio: ["ignore", out, "pipe"],
           env: {
             ...process.env,
-            // Supabase CLI 2.89 classifies 127.0.0.1:54322 as its own
+            // The Supabase CLI classifies 127.0.0.1:54322 as its own
             // `supabase start` database and looks for a container we do not
             // run. The explicit --db-url is Carbon's Compose database; give
             // the CLI a different local default so it uses that URL directly.
@@ -222,6 +223,14 @@ export function generateDatabaseTypes(databaseUrl: string | undefined): void {
       }
     } finally {
       closeSync(out);
+    }
+    // The CLI's output is compact and its layout varies by version; the passes
+    // below read lines, so they run on oxfmt's layout of it.
+    const formatted = spawnSync("oxfmt", [candidate], { stdio: ["ignore", "ignore", "pipe"] });
+    if (formatted.error || formatted.status !== 0) {
+      throw new Error(
+        `Formatting the generated types failed; the existing type file was preserved.${describeFailure(formatted)}`
+      );
     }
     const normalized = sortRelationships(
       stripPerTenantTables(readFileSync(candidate, "utf8"))

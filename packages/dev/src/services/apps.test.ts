@@ -211,12 +211,13 @@ describe("aux app lifecycle", () => {
   it("stopAuxApps kills a running aux child (the --run teardown path)", async () => {
     const child = spawnFake();
     await waitFor(() => typeof child.pid === "number");
-    expect(child.exitCode).toBeNull();
+    expect(child.nodeChildProcess.exitCode).toBeNull();
 
     stopAuxApps();
 
-    await waitFor(() => child.exitCode !== null || child.signalCode !== null);
-    expect(child.killed || child.signalCode !== null).toBe(true);
+    const node = child.nodeChildProcess;
+    await waitFor(() => node.exitCode !== null || node.signalCode !== null);
+    expect(node.killed || node.signalCode !== null).toBe(true);
   }, 20_000);
 
   it("whenAuxAppExits resolves when an aux child dies on its own", async () => {
