@@ -105,6 +105,7 @@ export const TestRegistry = {
     "supplierQuote",
     "supplierQuote.line",
     "supplierType",
+    "training",
     "warehouseTransfer",
     "warehouseTransfer.line",
     "workCenter"

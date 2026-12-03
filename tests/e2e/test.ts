@@ -34,6 +34,7 @@ import { supplier } from "./records/purchasing/supplier.ts";
 import { inspectionPlan } from "./records/quality/inspection-plan.ts";
 import { location } from "./records/resources/location.ts";
 import { process } from "./records/resources/process.ts";
+import { training } from "./records/resources/training.ts";
 import { workCenter } from "./records/resources/work-center.ts";
 import { contract } from "./records/sales/contract.ts";
 import { customerType } from "./records/sales/customer-type.ts";
@@ -76,6 +77,7 @@ function bindRecords(context: Context) {
     supplier: bindCreate(supplier, context),
     supplierQuote: bindCreate(supplierQuote, context),
     supplierType: bindCreate(supplierType, context),
+    training: bindCreate(training, context),
     warehouseTransfer: bindCreate(warehouseTransfer, context),
     workCenter: bindCreate(workCenter, context)
   };
