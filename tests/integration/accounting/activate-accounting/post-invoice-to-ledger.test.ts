@@ -10,6 +10,7 @@
 
 import { saveOpeningTrialBalance } from "@carbon/database/accounting-cutover-reads";
 import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
+import type { KyselyTx } from "@carbon/database/client";
 import {
   type AccountName,
   createUnbookedCompany,
@@ -20,6 +21,7 @@ import {
 } from "@tests/helpers/accounting-activation";
 import { seed, USER, unwrap } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
@@ -89,40 +91,50 @@ async function orderParts(f: Fixture, quantity: number, unitPrice: number) {
 
 type Order = Awaited<ReturnType<typeof orderParts>> & { assetId?: string };
 
+/** Draft fixed assets, one per name, on one class whose asset account is
+ *  `fixed-assets`. */
+async function draftAssets(trx: KyselyTx, f: Fixture, names: string[]) {
+  const lossOnDisposal = f.account("loss-on-disposal");
+  const assetClass = await trx
+    .insertInto("fixedAssetClass")
+    .values({
+      name: "Machinery",
+      assetAccountId: f.account("fixed-assets"),
+      accumulatedDepreciationAccountId: f.account("accumulated-depreciation"),
+      depreciationExpenseAccountId: f.account("depreciation"),
+      writeOffAccountId: lossOnDisposal,
+      writeDownAccountId: lossOnDisposal,
+      lossOnDisposalAccountId: lossOnDisposal,
+      gainOnDisposalAccountId: f.account("sales"),
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const assets = await trx
+    .insertInto("fixedAsset")
+    .values(
+      names.map((name, index) => ({
+        fixedAssetId: `FA-${index + 1}`,
+        name,
+        fixedAssetClassId: assetClass.id,
+        locationId: f.locationId,
+        companyId: f.companyId,
+        createdBy: USER
+      }))
+    )
+    .returning("id")
+    .execute();
+  return assets.map((asset) => asset.id);
+}
+
 /** A purchase order for one new machine at `unitPrice`: a Draft fixed asset
  *  on a class whose asset account is `fixed-assets`. */
 async function orderMachine(f: Fixture, unitPrice: number): Promise<Order> {
   const purchaseOrderId = `${f.prefix}-po`;
   return seed(f, async (trx) => {
-    const lossOnDisposal = f.account("loss-on-disposal");
-    const assetClass = await trx
-      .insertInto("fixedAssetClass")
-      .values({
-        name: "Machinery",
-        assetAccountId: f.account("fixed-assets"),
-        accumulatedDepreciationAccountId: f.account("accumulated-depreciation"),
-        depreciationExpenseAccountId: f.account("depreciation"),
-        writeOffAccountId: lossOnDisposal,
-        writeDownAccountId: lossOnDisposal,
-        lossOnDisposalAccountId: lossOnDisposal,
-        gainOnDisposalAccountId: f.account("sales"),
-        companyId: f.companyId,
-        createdBy: USER
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    const asset = await trx
-      .insertInto("fixedAsset")
-      .values({
-        fixedAssetId: "FA-1",
-        name: "Mill",
-        fixedAssetClassId: assetClass.id,
-        locationId: f.locationId,
-        companyId: f.companyId,
-        createdBy: USER
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
+    const [assetId] = await draftAssets(trx, f, ["Mill"]);
+    const asset = { id: assetId! };
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -409,17 +421,40 @@ async function priceAfterCutover(
   });
 }
 
+/** Posts the invoice to the GL, on `f.db` (a connection or a transaction). */
 function postToLedger(
-  f: Fixture,
+  f: Pick<Fixture, "db" | "ctx" | "cutoverDate">,
   invoiceId: string,
   postingDate = f.cutoverDate
 ) {
   return invokePosting(
-    handlesOf(f.ctx),
+    handlesOf({ ...f.ctx, db: f.db }),
     "post-purchase-invoice-to-ledger",
     { invoiceId, postingDate },
     postPurchaseInvoiceToLedger
   );
+}
+
+/** Opens the month after the cutover's as a period; returns its first day. */
+async function openNextPeriod(f: Fixture) {
+  const { start } = await f.db
+    .selectFrom("accountingPeriod")
+    .select(sql<string>`("endDate" + 1)::text`.as("start"))
+    .where("companyId", "=", f.companyId)
+    .where("startDate", "<=", f.cutoverDate)
+    .where("endDate", ">=", f.cutoverDate)
+    .executeTakeFirstOrThrow();
+  await f.db
+    .insertInto("accountingPeriod")
+    .values({
+      companyId: f.companyId,
+      startDate: start,
+      endDate: sql<string>`(date_trunc('month', ${start}::date) + interval '1 month - 1 day')::date`,
+      closeStatus: "Open",
+      createdBy: USER
+    })
+    .execute();
+  return start;
 }
 
 /** The posted journal's amounts by account (natural sign: credit + on a
@@ -770,6 +805,166 @@ test("clears GR/IR for a machine received after the cutover, and adds the price 
   expect(await glBalance(f, "grni")).toBeCloseTo(0, 6);
 });
 
+test("adds each line's amount to its own asset's cost when no purchase order names them", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  // Before the cutover: two Draft machines of one class, invoiced at no
+  // price with no purchase order, the mill on two lines.
+  const invoiceId = `${f.prefix}-assets`;
+  const { mill, lathe, lineIds } = await seed(f, async (trx) => {
+    const [mill, lathe] = (await draftAssets(trx, f, ["Mill", "Lathe"])) as [
+      string,
+      string
+    ];
+    const interaction = await trx
+      .insertInto("supplierInteraction")
+      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("purchaseInvoice")
+      .values({
+        id: invoiceId,
+        invoiceId: "PI-ASSETS",
+        supplierId: f.supplierId,
+        supplierInteractionId: interaction.id,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "Open",
+        postingDate: f.today,
+        dateIssued: f.today,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("purchaseInvoiceDelivery")
+      .values({ id: invoiceId, companyId: f.companyId })
+      .execute();
+    const lines = await trx
+      .insertInto("purchaseInvoiceLine")
+      .values(
+        [mill, mill, lathe].map((assetId) => ({
+          invoiceId,
+          invoiceLineType: "Fixed Asset" as const,
+          assetId,
+          quantity: 1,
+          supplierUnitPrice: 0,
+          exchangeRate: 1,
+          conversionFactor: 1,
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        }))
+      )
+      .returning("id")
+      .execute();
+    return { mill, lathe, lineIds: lines.map((line) => line.id) };
+  });
+  await enable(f, []);
+  // After it: the lines are priced 100 and 200 (the mill) and 500 (the lathe).
+  await seed(f, async (trx) => {
+    for (const [index, price] of [100, 200, 500].entries()) {
+      await trx
+        .updateTable("purchaseInvoiceLine")
+        .set({ supplierUnitPrice: price })
+        .where("companyId", "=", f.companyId)
+        .where("id", "=", lineIds[index]!)
+        .execute();
+    }
+  });
+
+  const posted = unwrap(await postToLedger(f, invoiceId));
+
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("payables")]: 800,
+    [f.account("fixed-assets")]: 800
+  });
+  // Each asset takes its own lines, not every line on the class's account.
+  const assets = await f.db
+    .selectFrom("fixedAsset")
+    .select(["id", "status", "acquisitionCost"])
+    .where("companyId", "=", f.companyId)
+    .execute();
+  expect(Object.fromEntries(assets.map((asset) => [asset.id, asset]))).toEqual({
+    [mill]: { id: mill, status: "Active", acquisitionCost: 300 },
+    [lathe]: { id: lathe, status: "Active", acquisitionCost: 500 }
+  });
+  expect(await glBalance(f, "fixed-assets")).toBeCloseTo(800, 6);
+});
+
+test("a second post for the same item waits for the first, and writes up only the opening units it left", async ({
+  db,
+  connect
+}) => {
+  const f = await createUnbookedCompany(db);
+  // Before the cutover: 20 parts received, invoiced at no price in two
+  // invoices of 10. After it: 5 shipped (15 opening units left), and both
+  // priced at 3. Each invoice clears 10 opening units: the first writes up
+  // 10 of the 15, the second the 5 left, and its other 5 are variance.
+  const order = await orderParts(f, 20, 0);
+  await receive(f, order);
+  const first = await invoiceAtNoPrice(f, order, {
+    key: "first",
+    quantity: 10,
+    createdAt: "2026-01-07T10:00:00Z"
+  });
+  const second = await invoiceAtNoPrice(f, order, {
+    key: "second",
+    quantity: 10,
+    createdAt: "2026-01-08T10:00:00Z"
+  });
+  await enable(f, []);
+  await shipFiveParts(f);
+  await priceAfterCutover(f, first, 3);
+  await priceAfterCutover(f, second, 3);
+  // Two periods: posts in one period wait on its row anyway.
+  const nextPeriod = await openNextPeriod(f);
+
+  // The first post done but not committed on one connection while the
+  // second starts on another, dated in the next period.
+  const [holder, writer] = await Promise.all([connect(), connect()]);
+  const [holderPid, writerPid] = await Promise.all([
+    backendPid(holder),
+    backendPid(writer)
+  ]);
+  let finished = false;
+  let secondPost!: ReturnType<typeof postToLedger>;
+  await holder.transaction().execute(async (trx) => {
+    unwrap(await postToLedger({ ...f, db: trx }, first));
+    secondPost = postToLedger({ ...f, db: writer }, second, nextPeriod).finally(
+      () => {
+        finished = true;
+      }
+    );
+    await waitUntilBlocked(f.db, holderPid, writerPid, () => finished);
+  });
+
+  const posted = unwrap(await secondPost);
+  const ppv = await purchaseVarianceAccount(f);
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("grni")]: 0,
+    [f.account("payables")]: 30,
+    [f.account("inventory")]: 15,
+    [ppv!]: 15
+  });
+  // The written-up units never exceed the opening units left.
+  const writtenUp = await f.db
+    .selectFrom("costLedger as child")
+    .innerJoin("costLedger as layer", (join) =>
+      join
+        .onRef("layer.id", "=", "child.appliesToCostLedgerId")
+        .onRef("layer.companyId", "=", "child.companyId")
+    )
+    .select(sql<number>`sum("child"."quantity")`.as("quantity"))
+    .where("child.companyId", "=", f.companyId)
+    .where("child.documentType", "=", "Purchase Invoice")
+    .where("layer.documentId", "is", null)
+    .executeTakeFirstOrThrow();
+  expect(Number(writtenUp.quantity)).toBe(15);
+});
+
 test("defaults to the first Open period after a Closed cutover month, and previews its refusal", async ({
   db
 }) => {
@@ -780,29 +975,13 @@ test("defaults to the first Open period after a Closed cutover month, and previe
   await enable(f, []);
   await priceAfterCutover(f, invoiceId, 2);
   // The cutover's month is Closed; the next month is Open.
-  const next = await f.db
-    .selectFrom("accountingPeriod")
-    .select(sql<string>`("endDate" + 1)::text`.as("start"))
-    .where("companyId", "=", f.companyId)
-    .where("startDate", "<=", f.cutoverDate)
-    .where("endDate", ">=", f.cutoverDate)
-    .executeTakeFirstOrThrow();
+  const next = { start: await openNextPeriod(f) };
   await f.db
     .updateTable("accountingPeriod")
     .set({ closeStatus: "Closed" })
     .where("companyId", "=", f.companyId)
     .where("startDate", "<=", f.cutoverDate)
     .where("endDate", ">=", f.cutoverDate)
-    .execute();
-  await f.db
-    .insertInto("accountingPeriod")
-    .values({
-      companyId: f.companyId,
-      startDate: next.start,
-      endDate: sql<string>`(date_trunc('month', ${next.start}::date) + interval '1 month - 1 day')::date`,
-      closeStatus: "Open",
-      createdBy: USER
-    })
     .execute();
 
   expect(

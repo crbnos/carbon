@@ -1719,7 +1719,7 @@ export function updateDraftPurchaseInvoiceLine(
 }
 
 /** Gives Comment lines of a Draft purchase invoice their item, as Part
- *  lines: one statement per item. */
+ *  lines, in one statement. */
 export function mapDraftPurchaseInvoiceLines(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -1729,26 +1729,27 @@ export function mapDraftPurchaseInvoiceLines(
     itemByLine: Map<string, string>;
   }
 ) {
-  const linesByItem = Map.groupBy(args.itemByLine, ([, itemId]) => itemId);
+  const [first, ...rest] = [...args.itemByLine];
+  if (!first) return Promise.resolve();
   return writeDraftPurchaseInvoiceLines(db, args, async (trx) => {
-    for (const [itemId, lines] of linesByItem) {
-      await trx
-        .updateTable("purchaseInvoiceLine")
-        .set({
-          itemId,
+    await trx
+      .updateTable("purchaseInvoiceLine")
+      .set((eb) => {
+        let itemId = eb.case().when("id", "=", first[0]).then(first[1]);
+        for (const [lineId, lineItemId] of rest) {
+          itemId = itemId.when("id", "=", lineId).then(lineItemId);
+        }
+        return {
+          itemId: itemId.end(),
           invoiceLineType: "Part",
           updatedBy: args.userId,
           updatedAt: datetime.timestamp()
-        })
-        .where("companyId", "=", args.companyId)
-        .where("invoiceId", "=", args.invoiceId)
-        .where(
-          "id",
-          "in",
-          lines.map(([lineId]) => lineId)
-        )
-        .execute();
-    }
+        };
+      })
+      .where("companyId", "=", args.companyId)
+      .where("invoiceId", "=", args.invoiceId)
+      .where("id", "in", [...args.itemByLine.keys()])
+      .execute();
   });
 }
 
@@ -14697,7 +14698,7 @@ const TARGET_DESCRIPTIONS = [
 /** The control lines of the targets, for every payment kind; filter them
  *  per payment with `foldTargetControls`. */
 export function readTargetControlLines(
-  trx: Trx,
+  trx: Kysely<KyselyDatabase>,
   companyId: string,
   targetIds: string[]
 ) {
@@ -18498,14 +18499,20 @@ const postPurchaseInvoiceLogger = getLogger(
 
 type JournalLineRow = Database["public"]["Tables"]["journalLine"]["Row"];
 
+/** What the receipt helpers read of a receipt journal line. */
+type ReceiptJournalLine = Pick<
+  JournalLineRow,
+  "journalId" | "accrual" | "quantity" | "amount" | "description"
+>;
+
 /** A PO line's receipts as its receipt journals record them: consecutive
  *  lines of one journal and accrual flag are one receipt, costed by its first
  *  line. */
 function receiptGroups(
-  receiptLines: JournalLineRow[]
+  receiptLines: ReceiptJournalLine[]
 ): { quantity: number; cost: number }[] {
   const groups: { quantity: number; cost: number }[] = [];
-  let previous: JournalLineRow | undefined;
+  let previous: ReceiptJournalLine | undefined;
   for (const line of receiptLines) {
     if (
       !previous ||
@@ -18524,7 +18531,7 @@ function receiptGroups(
 
 /** What the receipts of a fixed asset's PO line booked: its acquisition
  *  debits, else its GR/IR credits. */
-function fixedAssetReceiptCost(receiptLines: JournalLineRow[]): number {
+function fixedAssetReceiptCost(receiptLines: ReceiptJournalLine[]): number {
   let receiptCost = 0;
   for (const entry of receiptLines) {
     if (
@@ -24496,22 +24503,40 @@ export async function purchaseInvoiceLedgerGap(
   companyId: string,
   invoiceId: string
 ): Promise<PurchaseInvoiceLedgerGap> {
-  // The stored status and date first: most invoices are refused here, before
-  // the balance view is read. The stored status, not the view's, which says
-  // Overdue for an Open invoice past its due date.
-  const [cutoverDate, invoice] = await Promise.all([
-    readAccountingCutoverDate(db, companyId),
-    db
-      .selectFrom("purchaseInvoice")
-      .select([
-        "status",
-        sql<string | null>`"postingDate"::text`.as("postingDate")
-      ])
-      .where("id", "=", invoiceId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst()
-  ]);
+  // One read decides most invoices: the stored status (not the view's, which
+  // says Overdue for an Open invoice past due), the posting date and the
+  // cutover. A page load pays only this.
+  const invoice = await db
+    .selectFrom("purchaseInvoice as invoice")
+    .innerJoin(
+      "companySettings as settings",
+      "settings.id",
+      "invoice.companyId"
+    )
+    .leftJoin("accountingCutoverIgnoredInvoice as ignored", (join) =>
+      join
+        .onRef("ignored.invoiceId", "=", "invoice.id")
+        .onRef("ignored.companyId", "=", "invoice.companyId")
+    )
+    .leftJoin(
+      "accountDefault as defaults",
+      "defaults.companyId",
+      "invoice.companyId"
+    )
+    .select([
+      "invoice.status",
+      sql<string | null>`"invoice"."postingDate"::text`.as("postingDate"),
+      sql<string | null>`"settings"."accountingCutoverDate"::text`.as(
+        "cutoverDate"
+      ),
+      "ignored.invoiceId as ignoredInvoiceId",
+      "defaults.migrationClearingAccount"
+    ])
+    .where("invoice.id", "=", invoiceId)
+    .where("invoice.companyId", "=", companyId)
+    .executeTakeFirst();
   if (!invoice) throw new NotFoundError("Purchase invoice not found");
+  const { cutoverDate } = invoice;
   if (!cutoverDate) {
     return { eligible: false, reason: "Accounting has no cutover yet." };
   }
@@ -24531,31 +24556,23 @@ export async function purchaseInvoiceLedgerGap(
         "Only an invoice posted before the accounting cutover can be posted this way."
     };
   }
+  if (invoice.ignoredInvoiceId) {
+    return {
+      eligible: false,
+      reason: "The cutover recorded this invoice as settled before it."
+    };
+  }
 
-  const [amounts, ignored, controls, defaults, defaultPostingDate] =
-    await Promise.all([
-      db
-        .selectFrom("purchaseInvoices")
-        .select(["balance", "orderTotal"])
-        .where("id", "=", invoiceId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirstOrThrow(),
-      db
-        .selectFrom("accountingCutoverIgnoredInvoice")
-        .select("invoiceId")
-        .where("companyId", "=", companyId)
-        .where("invoiceId", "=", invoiceId)
-        .executeTakeFirst(),
-      withTransaction(db, (trx) =>
-        readTargetControlLines(trx, companyId, [invoiceId])
-      ),
-      db
-        .selectFrom("accountDefault")
-        .select("migrationClearingAccount")
-        .where("companyId", "=", companyId)
-        .executeTakeFirst(),
-      firstOpenLedgerDate(db, companyId, cutoverDate)
-    ]);
+  const [amounts, controls, defaultPostingDate] = await Promise.all([
+    db
+      .selectFrom("purchaseInvoices")
+      .select(["balance", "orderTotal"])
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow(),
+    readTargetControlLines(db, companyId, [invoiceId]),
+    firstOpenLedgerDate(db, companyId, cutoverDate)
+  ]);
   const total = Number(amounts.orderTotal ?? 0);
   if (Math.abs(total) <= EPSILON) {
     return { eligible: false, reason: "The invoice has no amount to post." };
@@ -24564,12 +24581,6 @@ export async function purchaseInvoiceLedgerGap(
     return {
       eligible: false,
       reason: "A payment or memo is applied to the invoice."
-    };
-  }
-  if (ignored) {
-    return {
-      eligible: false,
-      reason: "The cutover recorded this invoice as settled before it."
     };
   }
   const hasPayable = controls.some(
@@ -24590,7 +24601,7 @@ export async function purchaseInvoiceLedgerGap(
     eligible: true,
     cutoverDate,
     defaultPostingDate,
-    defaultOffsetAccountId: defaults?.migrationClearingAccount ?? null
+    defaultOffsetAccountId: invoice.migrationClearingAccount ?? null
   };
 }
 
@@ -24628,7 +24639,7 @@ type PurchaseInvoiceLedgerPlan = {
  * `postingDate`. Reads only; the preview and the posting share it.
  */
 async function planPurchaseInvoiceLedgerPosting(
-  trx: Trx,
+  db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
     companyGroupId: string;
@@ -24643,66 +24654,79 @@ async function planPurchaseInvoiceLedgerPosting(
     throw new InvalidInputError(message);
   };
 
-  const invoice = await trx
-    .selectFrom("purchaseInvoice")
-    .select([
-      "id",
-      "invoiceId",
-      "supplierId",
-      "supplierReference",
-      "exchangeRate",
-      "dateIssued"
-    ])
-    .where("id", "=", invoiceId)
-    .where("companyId", "=", companyId)
-    .executeTakeFirst();
+  // Two rounds of reads: the invoice, its lines and the company's defaults,
+  // then everything the lines name.
+  const [invoice, lines, defaults, dimensions] = await Promise.all([
+    db
+      .selectFrom("purchaseInvoice as invoice")
+      .leftJoin("supplier", (join) =>
+        join
+          .onRef("supplier.id", "=", "invoice.supplierId")
+          .onRef("supplier.companyId", "=", "invoice.companyId")
+      )
+      .leftJoin("purchaseInvoiceDelivery as delivery", (join) =>
+        join
+          .onRef("delivery.id", "=", "invoice.id")
+          .onRef("delivery.companyId", "=", "invoice.companyId")
+      )
+      .select([
+        "invoice.id",
+        "invoice.invoiceId",
+        "invoice.supplierId",
+        "invoice.supplierReference",
+        "invoice.exchangeRate",
+        "supplier.supplierTypeId",
+        "supplier.intercompanyCompanyId",
+        "delivery.supplierShippingCost"
+      ])
+      .where("invoice.id", "=", invoiceId)
+      .where("invoice.companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("purchaseInvoiceLine")
+      .select([
+        "id",
+        "invoiceLineType",
+        "quantity",
+        "conversionFactor",
+        "unitPrice",
+        "shippingCost",
+        "taxAmount",
+        "supplierUnitPrice",
+        "supplierShippingCost",
+        "taxCodeId",
+        "projectId",
+        "purchaseOrderLineId",
+        "itemId",
+        "assetId",
+        "accountId",
+        "locationId",
+        "costCenterId"
+      ])
+      .where("invoiceId", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .where("invoiceLineType", "!=", "Comment")
+      .orderBy("createdAt")
+      .orderBy("id")
+      .execute(),
+    getDefaultPostingGroup(db, companyId),
+    db
+      .selectFrom("dimension")
+      .select(["id", "entityType"])
+      .where("companyGroupId", "=", args.companyGroupId)
+      .where("active", "=", true)
+      .execute()
+  ]);
   if (!invoice) throw new NotFoundError("Purchase invoice not found");
-
-  const [invoiceLines, delivery, supplier, defaults, dimensions] =
-    await Promise.all([
-      trx
-        .selectFrom("purchaseInvoiceLine")
-        .selectAll()
-        .where("invoiceId", "=", invoiceId)
-        .where("companyId", "=", companyId)
-        .orderBy("createdAt")
-        .orderBy("id")
-        .execute(),
-      trx
-        .selectFrom("purchaseInvoiceDelivery")
-        .select("supplierShippingCost")
-        .where("id", "=", invoiceId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirst(),
-      invoice.supplierId
-        ? trx
-            .selectFrom("supplier")
-            .select(["supplierTypeId", "intercompanyCompanyId"])
-            .where("id", "=", invoice.supplierId)
-            .where("companyId", "=", companyId)
-            .executeTakeFirst()
-        : Promise.resolve(undefined),
-      getDefaultPostingGroup(trx, companyId),
-      trx
-        .selectFrom("dimension")
-        .select(["id", "entityType"])
-        .where("companyGroupId", "=", args.companyGroupId)
-        .where("active", "=", true)
-        .execute()
-    ]);
   if (defaults.error || !defaults.data) {
     throw new Error("Failed to read the account defaults");
   }
   const accountDefaults = defaults.data;
-  if (supplier?.intercompanyCompanyId) {
+  if (invoice.intercompanyCompanyId) {
     refuse("An intercompany invoice cannot be posted this way.");
   }
 
-  // What this posting does not handle; each is refused before anything is
-  // read for it.
-  const lines = invoiceLines.filter(
-    (line) => line.invoiceLineType !== "Comment"
-  );
+  // What this posting does not handle.
   const seenPurchaseOrderLines = new Set<string>();
   for (const line of lines) {
     if (line.taxCodeId) {
@@ -24727,17 +24751,12 @@ async function planPurchaseInvoiceLedgerPosting(
     }
   }
 
-  const taxCodes = await loadTaxCodesInForce(trx, {
-    companyId,
-    taxCodeIds: [],
-    taxPointDate: invoice.dateIssued ?? postingDate,
-    document: "purchase invoice"
-  });
+  // No line has a tax code (refused above), so there is no tax to split.
   const amountsByLineId = new Map(
     calculatePurchasePostingAmounts({
-      lines: withPurchaseTax(lines, taxCodes),
+      lines,
       exchangeRate: Number(invoice.exchangeRate ?? 1),
-      supplierShippingCost: Number(delivery?.supplierShippingCost ?? 0)
+      supplierShippingCost: Number(invoice.supplierShippingCost ?? 0)
     }).map((amounts) => [amounts.id, amounts])
   );
 
@@ -24763,69 +24782,269 @@ async function planPurchaseInvoiceLedgerPosting(
       )
     )
   ];
+  const hasItems = itemIds.length > 0;
+  const hasOrderLines = purchaseOrderLineIds.length > 0;
 
-  const [items, itemCosts, purchaseOrderLines, assets, glAccounts] =
-    await Promise.all([
-      itemIds.length
-        ? trx
-            .selectFrom("item")
-            .select(["id", "itemTrackingType", "replenishmentSystem"])
-            .where("companyId", "=", companyId)
-            .where("id", "in", itemIds)
-            .execute()
-        : Promise.resolve([]),
-      itemIds.length
-        ? trx
-            .selectFrom("itemCost")
-            .select(["itemId", "itemPostingGroupId", "costingMethod"])
-            .where("companyId", "=", companyId)
-            .where("itemId", "in", itemIds)
-            .execute()
-        : Promise.resolve([]),
-      purchaseOrderLineIds.length
-        ? trx
-            .selectFrom("purchaseOrderLine")
-            .select([
-              "id",
-              "quantityReceived",
-              "conversionFactor",
-              "jobOperationId",
-              "planningGroupId"
-            ])
-            .where("companyId", "=", companyId)
-            .where("id", "in", purchaseOrderLineIds)
-            .execute()
-        : Promise.resolve([]),
-      assetIds.length
-        ? trx
-            .selectFrom("fixedAsset as asset")
-            .innerJoin("fixedAssetClass as class", (join) =>
-              join
-                .onRef("class.id", "=", "asset.fixedAssetClassId")
-                .onRef("class.companyId", "=", "asset.companyId")
-            )
-            .select([
-              "asset.id",
-              "asset.status",
-              "asset.acquisitionCost",
-              "asset.locationId",
-              "asset.fixedAssetClassId",
-              "class.assetAccountId",
-              "class.isConstructionInProgress"
-            ])
-            .where("asset.companyId", "=", companyId)
-            .where("asset.id", "in", assetIds)
-            .execute()
-        : Promise.resolve([]),
-      glAccountIds.length
-        ? trx
-            .selectFrom("account")
-            .select(["id", "name", "class", "isGroup"])
-            .where("companyGroupId", "=", args.companyGroupId)
-            .where("id", "in", glAccountIds)
-            .execute()
-        : Promise.resolve([])
-    ]);
+  const [
+    items,
+    itemCosts,
+    purchaseOrderLines,
+    assets,
+    glAccounts,
+    invoicedBeforeRows,
+    receipts,
+    receiptJournalLines,
+    receiptLayers,
+    openingLayers,
+    onHand
+  ] = await Promise.all([
+    hasItems
+      ? db
+          .selectFrom("item")
+          .select(["id", "itemTrackingType", "replenishmentSystem"])
+          .where("companyId", "=", companyId)
+          .where("id", "in", itemIds)
+          .execute()
+      : [],
+    hasItems
+      ? db
+          .selectFrom("itemCost")
+          .select(["itemId", "itemPostingGroupId", "costingMethod"])
+          .where("companyId", "=", companyId)
+          .where("itemId", "in", itemIds)
+          .execute()
+      : [],
+    hasOrderLines
+      ? db
+          .selectFrom("purchaseOrderLine")
+          .select([
+            "id",
+            "quantityReceived",
+            "jobOperationId",
+            "planningGroupId"
+          ])
+          .where("companyId", "=", companyId)
+          .where("id", "in", purchaseOrderLineIds)
+          .execute()
+      : [],
+    assetIds.length
+      ? db
+          .selectFrom("fixedAsset as asset")
+          .innerJoin("fixedAssetClass as class", (join) =>
+            join
+              .onRef("class.id", "=", "asset.fixedAssetClassId")
+              .onRef("class.companyId", "=", "asset.companyId")
+          )
+          .select([
+            "asset.id",
+            "asset.status",
+            "asset.acquisitionCost",
+            "asset.locationId",
+            "asset.fixedAssetClassId",
+            "class.assetAccountId",
+            "class.isConstructionInProgress"
+          ])
+          .where("asset.companyId", "=", companyId)
+          .where("asset.id", "in", assetIds)
+          .execute()
+      : [],
+    glAccountIds.length
+      ? db
+          .selectFrom("account")
+          .select(["id", "name", "class", "isGroup"])
+          .where("companyGroupId", "=", args.companyGroupId)
+          .where("id", "in", glAccountIds)
+          .execute()
+      : [],
+    // What other posted invoices invoiced on each PO line before this one, in
+    // posting order (the legacy builder's rule), in inventory units.
+    hasOrderLines
+      ? db
+          .selectFrom("purchaseInvoiceLine as line")
+          .innerJoin("purchaseInvoice as other", (join) =>
+            join
+              .onRef("other.id", "=", "line.invoiceId")
+              .onRef("other.companyId", "=", "line.companyId")
+          )
+          .innerJoin("purchaseInvoice as this", (join) =>
+            join
+              .on("this.id", "=", invoiceId)
+              .onRef("this.companyId", "=", "line.companyId")
+          )
+          .select((eb) => [
+            "line.purchaseOrderLineId",
+            eb.fn
+              .sum<number>(
+                eb(
+                  "line.quantity",
+                  "*",
+                  eb.fn.coalesce("line.conversionFactor", eb.lit(1))
+                )
+              )
+              .as("quantity")
+          ])
+          .where("line.companyId", "=", companyId)
+          .where("line.purchaseOrderLineId", "in", purchaseOrderLineIds)
+          .where("other.status", "not in", ["Draft", "Pending", "Voided"])
+          .where(
+            sql<boolean>`(coalesce("other"."postingDate", '-infinity'::date), "other"."createdAt", "other"."id" COLLATE "C") < (coalesce("this"."postingDate", '-infinity'::date), "this"."createdAt", "this"."id" COLLATE "C")`
+          )
+          .groupBy("line.purchaseOrderLineId")
+          .execute()
+      : [],
+    // Each PO line's posted receipts, split at the cutover below.
+    hasOrderLines
+      ? db
+          .selectFrom("receiptLine as line")
+          .innerJoin("receipt", (join) =>
+            join
+              .onRef("receipt.id", "=", "line.receiptId")
+              .onRef("receipt.companyId", "=", "line.companyId")
+          )
+          .select([
+            "line.lineId",
+            "line.receiptId",
+            "line.receivedQuantity",
+            "line.conversionFactor",
+            sql<string>`"receipt"."postingDate"::text`.as("postingDate")
+          ])
+          .where("line.companyId", "=", companyId)
+          .where("receipt.status", "=", "Posted")
+          .where("receipt.sourceDocument", "=", "Purchase Order")
+          .where("line.lineId", "in", purchaseOrderLineIds)
+          .where("line.receivedQuantity", ">", 0)
+          .execute()
+      : [],
+    // The receipt journals of each PO line, in the order they were posted. A
+    // receipt from before the cutover has a Superseded journal, so only those
+    // on or after it are here; the opening journal holds the GR/IR the
+    // cutover left open, which this posting does not clear.
+    hasOrderLines
+      ? db
+          .selectFrom("journalLine")
+          .innerJoin("journal", (join) =>
+            join
+              .onRef("journal.id", "=", "journalLine.journalId")
+              .onRef("journal.companyId", "=", "journalLine.companyId")
+          )
+          .select([
+            "journalLine.journalId",
+            "journalLine.accrual",
+            "journalLine.quantity",
+            "journalLine.amount",
+            "journalLine.description",
+            "journalLine.documentLineReference",
+            "journal.sourceType"
+          ])
+          .where("journalLine.companyId", "=", companyId)
+          .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+          .where(
+            "journalLine.documentLineReference",
+            "in",
+            purchaseOrderLineIds.map((id) => journalReference.to.receipt(id))
+          )
+          .orderBy("journal.postingDate")
+          .orderBy("journal.createdAt")
+          .orderBy("journal.id")
+          .orderBy("journalLine.createdAt")
+          .orderBy("journalLine.id")
+          .execute()
+      : [],
+    // The cost layers of the PO lines' receipts on or after the cutover.
+    hasItems && hasOrderLines
+      ? db
+          .selectFrom("costLedger")
+          .select([
+            "id",
+            "documentId",
+            "itemId",
+            "quantity",
+            "remainingQuantity",
+            "projectId"
+          ])
+          .where("companyId", "=", companyId)
+          .where("documentType", "=", "Purchase Receipt")
+          .where("itemId", "in", itemIds)
+          .where("adjustment", "=", false)
+          .where("documentId", "in", (eb) =>
+            eb
+              .selectFrom("receiptLine as line")
+              .innerJoin("receipt", (join) =>
+                join
+                  .onRef("receipt.id", "=", "line.receiptId")
+                  .onRef("receipt.companyId", "=", "line.companyId")
+              )
+              .select("line.receiptId")
+              .where("line.companyId", "=", companyId)
+              .where("line.lineId", "in", purchaseOrderLineIds)
+              .where("line.receivedQuantity", ">", 0)
+              .where("receipt.status", "=", "Posted")
+              .where("receipt.sourceDocument", "=", "Purchase Order")
+              .where("receipt.postingDate", ">=", cutoverDate)
+          )
+          .orderBy("postingDate")
+          .orderBy("createdAt")
+          .execute()
+      : [],
+    // Each item's opening layers, less what earlier postings like this one
+    // already wrote up on them.
+    hasItems
+      ? db
+          .selectFrom("costLedger as layer")
+          .select((eb) => [
+            "layer.id",
+            "layer.itemId",
+            "layer.quantity",
+            "layer.remainingQuantity",
+            "layer.cost",
+            "layer.projectId",
+            eb
+              .selectFrom("costLedger as child")
+              .select((child) =>
+                child.fn
+                  .coalesce(
+                    child.fn.sum<number>("child.quantity"),
+                    child.lit(0)
+                  )
+                  .as("q")
+              )
+              .whereRef("child.appliesToCostLedgerId", "=", "layer.id")
+              .whereRef("child.companyId", "=", "layer.companyId")
+              .where("child.documentType", "=", "Purchase Invoice")
+              .as("writtenUp")
+          ])
+          .where("layer.companyId", "=", companyId)
+          .where("layer.itemId", "in", itemIds)
+          .where("layer.documentType", "=", "Purchase Receipt")
+          .where("layer.documentId", "is", null)
+          .where("layer.adjustment", "=", false)
+          .where("layer.postingDate", "=", cutoverDate)
+          .orderBy("layer.createdAt")
+          .orderBy("layer.id")
+          .execute()
+      : [],
+    // On hand, for the Average items only: every line passes layers, so the
+    // posting reads it for nothing else.
+    hasItems
+      ? db
+          .selectFrom("itemLedger")
+          .select((eb) => [
+            "itemId",
+            eb.fn.sum<number>("quantity").as("quantity")
+          ])
+          .where("companyId", "=", companyId)
+          .where("itemId", "in", (eb) =>
+            eb
+              .selectFrom("itemCost")
+              .select("itemId")
+              .where("companyId", "=", companyId)
+              .where("itemId", "in", itemIds)
+              .where("costingMethod", "=", "Average")
+          )
+          .groupBy("itemId")
+          .execute()
+      : []
+  ]);
 
   const itemById = new Map(items.map((row) => [row.id, row]));
   const itemCostByItem = new Map(itemCosts.map((row) => [row.itemId, row]));
@@ -24856,36 +25075,6 @@ async function planPurchaseInvoiceLedgerPosting(
     }
   }
 
-  // What other posted invoices invoiced on each PO line before this one, in
-  // posting order (the legacy builder's rule), in inventory units.
-  const invoicedBeforeRows = purchaseOrderLineIds.length
-    ? await trx
-        .selectFrom("purchaseInvoiceLine as line")
-        .innerJoin("purchaseInvoice as other", (join) =>
-          join
-            .onRef("other.id", "=", "line.invoiceId")
-            .onRef("other.companyId", "=", "line.companyId")
-        )
-        .innerJoin("purchaseInvoice as this", (join) =>
-          join
-            .on("this.id", "=", invoiceId)
-            .onRef("this.companyId", "=", "line.companyId")
-        )
-        .select([
-          "line.purchaseOrderLineId",
-          sql<number>`sum("line"."quantity" * coalesce("line"."conversionFactor", 1))`.as(
-            "quantity"
-          )
-        ])
-        .where("line.companyId", "=", companyId)
-        .where("line.purchaseOrderLineId", "in", purchaseOrderLineIds)
-        .where("other.status", "not in", ["Draft", "Pending", "Voided"])
-        .where(
-          sql<boolean>`(coalesce("other"."postingDate", '-infinity'::date), "other"."createdAt", "other"."id" COLLATE "C") < (coalesce("this"."postingDate", '-infinity'::date), "this"."createdAt", "this"."id" COLLATE "C")`
-        )
-        .groupBy("line.purchaseOrderLineId")
-        .execute()
-    : [];
   const invoicedBefore = new Map(
     invoicedBeforeRows.map((row) => [
       row.purchaseOrderLineId!,
@@ -24893,29 +25082,6 @@ async function planPurchaseInvoiceLedgerPosting(
     ])
   );
 
-  // Each PO line's posted receipts, split at the cutover.
-  const receipts = purchaseOrderLineIds.length
-    ? await trx
-        .selectFrom("receiptLine as line")
-        .innerJoin("receipt", (join) =>
-          join
-            .onRef("receipt.id", "=", "line.receiptId")
-            .onRef("receipt.companyId", "=", "line.companyId")
-        )
-        .select([
-          "line.lineId",
-          "line.receiptId",
-          "line.receivedQuantity",
-          "line.conversionFactor",
-          sql<string>`"receipt"."postingDate"::text`.as("postingDate")
-        ])
-        .where("line.companyId", "=", companyId)
-        .where("receipt.status", "=", "Posted")
-        .where("receipt.sourceDocument", "=", "Purchase Order")
-        .where("line.lineId", "in", purchaseOrderLineIds)
-        .where("line.receivedQuantity", ">", 0)
-        .execute()
-    : [];
   const received = new Map<
     string,
     { before: number; after: number; afterReceiptIds: Set<string> }
@@ -24937,41 +25103,16 @@ async function planPurchaseInvoiceLedgerPosting(
     received.set(row.lineId, entry);
   }
 
-  // The receipt journals of each PO line, in the order they were posted. A
-  // receipt from before the cutover has a Superseded journal, so only those
-  // on or after it are here; the opening journal holds the GR/IR the cutover
-  // left open, which this posting does not clear.
-  const receiptJournalLines = purchaseOrderLineIds.length
-    ? await trx
-        .selectFrom("journalLine")
-        .innerJoin("journal", (join) =>
-          join
-            .onRef("journal.id", "=", "journalLine.journalId")
-            .onRef("journal.companyId", "=", "journalLine.companyId")
-        )
-        .selectAll("journalLine")
-        .select("journal.sourceType as journalSourceType")
-        .where("journalLine.companyId", "=", companyId)
-        .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
-        .where(
-          "journalLine.documentLineReference",
-          "in",
-          purchaseOrderLineIds.map((id) => journalReference.to.receipt(id))
-        )
-        .orderBy("journal.postingDate")
-        .orderBy("journal.createdAt")
-        .orderBy("journal.id")
-        .orderBy("journalLine.createdAt")
-        .orderBy("journalLine.id")
-        .execute()
-    : [];
-  const receiptLinesByPurchaseOrderLine = new Map<string, JournalLineRow[]>();
-  for (const { journalSourceType, ...line } of receiptJournalLines) {
+  const receiptLinesByPurchaseOrderLine = new Map<
+    string,
+    ReceiptJournalLine[]
+  >();
+  for (const { sourceType, ...line } of receiptJournalLines) {
     const purchaseOrderLineId = (line.documentLineReference ?? "").split(
       ":"
     )[1];
     if (!purchaseOrderLineId) continue;
-    if (journalSourceType === "Opening Balance") {
+    if (sourceType === "Opening Balance") {
       if (Math.abs(Number(line.amount ?? 0)) > EPSILON) {
         refuse(
           "The opening balance still holds GR/IR for a line of this invoice. Correct it with a journal entry instead."
@@ -24980,85 +25121,10 @@ async function planPurchaseInvoiceLedgerPosting(
       continue;
     }
     const list = receiptLinesByPurchaseOrderLine.get(purchaseOrderLineId) ?? [];
-    list.push(line as JournalLineRow);
+    list.push(line);
     receiptLinesByPurchaseOrderLine.set(purchaseOrderLineId, list);
   }
 
-  // Cost layers: the receipts' own on or after the cutover, and each item's
-  // opening layers, less what earlier postings like this one already wrote
-  // up on them.
-  const afterReceiptIds = [
-    ...new Set(
-      [...received.values()].flatMap((entry) => [...entry.afterReceiptIds])
-    )
-  ];
-  // The on-hand reads only for an Average item: every line passes layers, so
-  // the posting reads it for nothing else.
-  const averageItemIds = itemIds.filter(
-    (itemId) => itemCostByItem.get(itemId)?.costingMethod === "Average"
-  );
-  const [receiptLayers, openingLayers, onHand] = await Promise.all([
-    afterReceiptIds.length && itemIds.length
-      ? trx
-          .selectFrom("costLedger")
-          .select([
-            "id",
-            "documentId",
-            "itemId",
-            "quantity",
-            "remainingQuantity",
-            "projectId"
-          ])
-          .where("companyId", "=", companyId)
-          .where("documentType", "=", "Purchase Receipt")
-          .where("documentId", "in", afterReceiptIds)
-          .where("itemId", "in", itemIds)
-          .where("adjustment", "=", false)
-          .orderBy("postingDate")
-          .orderBy("createdAt")
-          .execute()
-      : Promise.resolve([]),
-    itemIds.length
-      ? trx
-          .selectFrom("costLedger as layer")
-          .select((eb) => [
-            "layer.id",
-            "layer.itemId",
-            "layer.quantity",
-            "layer.remainingQuantity",
-            "layer.cost",
-            "layer.projectId",
-            eb
-              .selectFrom("costLedger as child")
-              .select(sql<number>`coalesce(sum("child"."quantity"), 0)`.as("q"))
-              .whereRef("child.appliesToCostLedgerId", "=", "layer.id")
-              .whereRef("child.companyId", "=", "layer.companyId")
-              .where("child.documentType", "=", "Purchase Invoice")
-              .as("writtenUp")
-          ])
-          .where("layer.companyId", "=", companyId)
-          .where("layer.itemId", "in", itemIds)
-          .where("layer.documentType", "=", "Purchase Receipt")
-          .where("layer.documentId", "is", null)
-          .where("layer.adjustment", "=", false)
-          .where("layer.postingDate", "=", cutoverDate)
-          .orderBy("layer.createdAt")
-          .orderBy("layer.id")
-          .execute()
-      : Promise.resolve([]),
-    averageItemIds.length
-      ? trx
-          .selectFrom("itemLedger")
-          .select((eb) => [
-            "itemId",
-            eb.fn.sum<number>("quantity").as("quantity")
-          ])
-          .where("companyId", "=", companyId)
-          .where("itemId", "in", averageItemIds)
-          .groupBy("itemId")
-          .execute()
-      : Promise.resolve([])
-  ]);
   const onHandByItem = new Map(
     onHand.map((row) => [row.itemId, Number(row.quantity ?? 0)])
   );
@@ -25294,7 +25360,7 @@ async function planPurchaseInvoiceLedgerPosting(
       supplierId: invoice.supplierId,
       supplierReference: invoice.supplierReference
     },
-    supplierTypeId: supplier?.supplierTypeId ?? null,
+    supplierTypeId: invoice.supplierTypeId ?? null,
     accounts: accountDefaults,
     payables: {
       accountId: accountDefaults.payablesAccount,
@@ -25317,7 +25383,7 @@ async function planPurchaseInvoiceLedgerPosting(
         "Part of this invoice is already in the opening balance. Choose the account to offset it against."
       );
     }
-    const row = await trx
+    const row = await db
       .selectFrom("account")
       .select(["id", "name", "class", "isGroup"])
       .where("id", "=", offsetId!)
@@ -25428,29 +25494,28 @@ async function planPurchaseInvoiceLedgerPosting(
     }
   }
 
-  const assetWrites: PurchaseInvoiceLedgerPlan["assetWrites"] = [];
+  // Each asset's new cost: what the journal debits its account for each of
+  // its lines (the whole amount when unreceived, else the variance), added
+  // to its cost as read under the post's lock.
+  const assetWrites = new Map<
+    string,
+    PurchaseInvoiceLedgerPlan["assetWrites"][number]
+  >();
   for (const [lineId, { assetId, received: wasReceived }] of fixedAssetLines) {
     const asset = assetById.get(assetId)!;
-    const reference = lines.find(
-      (line) => line.id === lineId
-    )?.purchaseOrderLineId;
-    // What the journal debits the asset's account for this line.
-    const debited = journalLines
-      .filter(
-        (journalLine) =>
-          journalLine.accountId === asset.assetAccountId &&
-          journalLine.description === "Fixed Asset Acquisition" &&
-          (reference
-            ? journalLine.documentLineReference ===
-              journalReference.to.purchaseInvoice(reference)
-            : true)
-      )
-      .reduce((sum, journalLine) => sum + Number(journalLine.amount ?? 0), 0);
-    assetWrites.push({
+    const debited = round(
+      wasReceived
+        ? (posting.receivedVariances.get(lineId)?.allocation.ppvShare ?? 0)
+        : amountsByLineId.get(lineId)!.totalBaseCost
+    );
+    const write = assetWrites.get(assetId) ?? {
       assetId,
-      acquisitionCost: round(Number(asset.acquisitionCost ?? 0) + debited),
-      activate: !wasReceived && asset.status === "Draft"
-    });
+      acquisitionCost: Number(asset.acquisitionCost ?? 0),
+      activate: false
+    };
+    write.acquisitionCost = round(write.acquisitionCost + debited);
+    write.activate ||= !wasReceived && asset.status === "Draft";
+    assetWrites.set(assetId, write);
   }
 
   const dimensionIdByEntity = new Map<string, string>();
@@ -25469,7 +25534,7 @@ async function planPurchaseInvoiceLedgerPosting(
     lines: journalLines,
     costLedgerInserts,
     averageCostChanges,
-    assetWrites,
+    assetWrites: [...assetWrites.values()],
     dimensionIdByEntity,
     hasOpeningValue: offset !== null
   };
@@ -25477,11 +25542,11 @@ async function planPurchaseInvoiceLedgerPosting(
 
 /** Debits less credits of a journal's lines, by their accounts' classes. */
 async function ledgerPlanImbalance(
-  trx: Trx,
+  db: Kysely<KyselyDatabase>,
   companyGroupId: string,
   lines: PurchaseInvoiceJournalLine[]
 ) {
-  const accounts = await trx
+  const accounts = await db
     .selectFrom("account")
     .select(["id", "name", "number", "class"])
     .where("companyGroupId", "=", companyGroupId)
@@ -25535,65 +25600,113 @@ export async function previewPurchaseInvoiceLedgerPosting(
       `The posting date must be on or after the accounting cutover (${gap.cutoverDate}).`
     );
   }
-  // The period the posting would refuse, said before the post.
-  if ((await journalPostingStatus(db, companyId)) === "Posted") {
-    const refusal = await ledgerPostingPeriodRefusal(
-      db,
-      companyId,
-      input.postingDate
-    );
-    if (refusal) throw new InvalidInputError(refusal);
-  }
-  return withTransaction(db, async (trx) => {
-    const plan = await planPurchaseInvoiceLedgerPosting(trx, {
-      companyId,
-      companyGroupId: ctx.company.groupId,
-      invoiceId: input.invoiceId,
-      cutoverDate: gap.cutoverDate,
-      postingDate: input.postingDate,
-      openingOffsetAccountId: input.openingOffsetAccountId
-    });
-    const { byId } = await ledgerPlanImbalance(
-      trx,
-      ctx.company.groupId,
-      plan.lines
-    );
-    const grouped = new Map<
-      string,
-      { accountId: string; description: string; amount: number }
-    >();
-    for (const line of plan.lines) {
-      const key = `${line.accountId}\u0000${line.description ?? ""}`;
-      const entry = grouped.get(key) ?? {
-        accountId: line.accountId!,
-        description: line.description ?? "",
-        amount: 0
-      };
-      entry.amount += Number(line.amount ?? 0);
-      grouped.set(key, entry);
-    }
-    return {
-      lines: [...grouped.values()]
-        .filter((entry) => Math.abs(entry.amount) > 0.005)
-        .map((entry) => {
-          const account = byId.get(entry.accountId);
-          return {
-            accountId: entry.accountId,
-            accountNumber: account?.number ?? null,
-            accountName: account?.name ?? entry.accountId,
-            description: entry.description,
-            ...debitCredit(account?.class, entry.amount)
-          };
-        })
-        // Debits first, then credits, each by account number.
-        .sort(
-          (a, b) =>
-            Number(b.debit > 0) - Number(a.debit > 0) ||
-            (a.accountNumber ?? "").localeCompare(b.accountNumber ?? "")
-        ),
-      hasOpeningValue: plan.hasOpeningValue
-    };
+  // The period the posting would refuse, said before the post. An eligible
+  // invoice means a cutover, so journals post into periods.
+  const refusal = await ledgerPostingPeriodRefusal(
+    db,
+    companyId,
+    input.postingDate
+  );
+  if (refusal) throw new InvalidInputError(refusal);
+  const plan = await planPurchaseInvoiceLedgerPosting(db, {
+    companyId,
+    companyGroupId: ctx.company.groupId,
+    invoiceId: input.invoiceId,
+    cutoverDate: gap.cutoverDate,
+    postingDate: input.postingDate,
+    openingOffsetAccountId: input.openingOffsetAccountId
   });
+  const { byId } = await ledgerPlanImbalance(
+    db,
+    ctx.company.groupId,
+    plan.lines
+  );
+  const grouped = new Map<
+    string,
+    { accountId: string; description: string; amount: number }
+  >();
+  for (const line of plan.lines) {
+    const key = `${line.accountId}\u0000${line.description ?? ""}`;
+    const entry = grouped.get(key) ?? {
+      accountId: line.accountId!,
+      description: line.description ?? "",
+      amount: 0
+    };
+    entry.amount += Number(line.amount ?? 0);
+    grouped.set(key, entry);
+  }
+  return {
+    lines: [...grouped.values()]
+      .filter((entry) => Math.abs(entry.amount) > 0.005)
+      .map((entry) => {
+        const account = byId.get(entry.accountId);
+        return {
+          accountId: entry.accountId,
+          accountNumber: account?.number ?? null,
+          accountName: account?.name ?? entry.accountId,
+          description: entry.description,
+          ...debitCredit(account?.class, entry.amount)
+        };
+      })
+      // Debits first, then credits, each by account number.
+      .sort(
+        (a, b) =>
+          Number(b.debit > 0) - Number(a.debit > 0) ||
+          (a.accountNumber ?? "").localeCompare(b.accountNumber ?? "")
+      ),
+    hasOpeningValue: plan.hasOpeningValue
+  };
+}
+
+/**
+ * Locks what the post reads and writes beyond the invoice: its items'
+ * opening cost layers, so two posts cannot write up the same units, and its
+ * assets, whose cost it adds to. Each in its own statement before the plan
+ * reads them: a read in the statement that takes the lock still sees the
+ * rows as they were before it waited. NO KEY UPDATE, so rows that reference
+ * them can still be inserted.
+ */
+async function lockLedgerPostingRows(
+  trx: Trx,
+  args: { companyId: string; invoiceId: string; cutoverDate: string }
+) {
+  const { companyId, invoiceId } = args;
+  await trx
+    .selectFrom("costLedger")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("itemId", "in", (eb) =>
+      eb
+        .selectFrom("purchaseInvoiceLine")
+        .select("itemId")
+        .where("companyId", "=", companyId)
+        .where("invoiceId", "=", invoiceId)
+        .where("itemId", "is not", null)
+        .$narrowType<{ itemId: string }>()
+    )
+    .where("documentType", "=", "Purchase Receipt")
+    .where("documentId", "is", null)
+    .where("adjustment", "=", false)
+    .where("postingDate", "=", args.cutoverDate)
+    .orderBy("id")
+    .forNoKeyUpdate()
+    .execute();
+  await trx
+    .selectFrom("fixedAsset")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "in", (eb) =>
+      eb
+        .selectFrom("purchaseInvoiceLine")
+        .select("assetId")
+        .where("companyId", "=", companyId)
+        .where("invoiceId", "=", invoiceId)
+        .where("assetId", "is not", null)
+        .$narrowType<{ assetId: string }>()
+    )
+    .orderBy("id")
+    .forNoKeyUpdate()
+    .execute();
 }
 
 /**
@@ -25657,6 +25770,11 @@ export async function postPurchaseInvoiceToLedger(
       ).id;
     }
 
+    await lockLedgerPostingRows(trx, {
+      companyId,
+      invoiceId: input.invoiceId,
+      cutoverDate: gap.cutoverDate
+    });
     const plan = await planPurchaseInvoiceLedgerPosting(trx, {
       companyId,
       companyGroupId: ctx.company.groupId,
