@@ -1989,6 +1989,9 @@ msgstr "No available serial numbers found"
 msgid "No available tracked entities found"
 msgstr "No available tracked entities found"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "No camera was found. Choose a file instead."
+
 msgid "No cell could take the pasted values"
 msgstr "No cell could take the pasted values"
 
@@ -2484,6 +2487,9 @@ msgstr "Photo"
 
 msgid "Photo (optional)"
 msgstr "Photo (optional)"
+
+msgid "Photo {number}: {label}"
+msgstr "Photo {number}: {label}"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Photo {tileNumber}: {tileLabel}, {tileState}"
@@ -3387,6 +3393,9 @@ msgstr "Start or pause the operation"
 msgid "Start work"
 msgstr "Start work"
 
+msgid "Starting camera"
+msgstr "Starting camera"
+
 msgid "Station"
 msgstr "Station"
 
@@ -3513,6 +3522,9 @@ msgstr "Text size"
 
 msgid "The accent color used across Carbon."
 msgstr "The accent color used across Carbon."
+
+msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgstr "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "The change and its reason are kept in the timesheet's history."

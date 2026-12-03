@@ -1989,6 +1989,9 @@ msgstr "未找到可用的序列号"
 msgid "No available tracked entities found"
 msgstr "未找到可用的追踪实体"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "未找到摄像头。请改为选择文件。"
+
 msgid "No cell could take the pasted values"
 msgstr "没有单元格可以接收粘贴的值"
 
@@ -2484,6 +2487,9 @@ msgstr "照片"
 
 msgid "Photo (optional)"
 msgstr "照片（可选）"
+
+msgid "Photo {number}: {label}"
+msgstr "照片 {number}：{label}"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "照片 {tileNumber}：{tileLabel}，{tileState}"
@@ -3387,6 +3393,9 @@ msgstr "开始或暂停工序"
 msgid "Start work"
 msgstr "开工"
 
+msgid "Starting camera"
+msgstr "正在启动摄像头"
+
 msgid "Station"
 msgstr "工位"
 
@@ -3513,6 +3522,9 @@ msgstr "文本大小"
 
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色。"
+
+msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgstr "浏览器已阻止摄像头。请在地址栏中允许摄像头访问，或改为选择文件。"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "更改及其原因保存在时间表的历史记录中。"

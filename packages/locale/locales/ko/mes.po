@@ -1989,6 +1989,9 @@ msgstr "가용 시리얼 번호를 찾을 수 없습니다"
 msgid "No available tracked entities found"
 msgstr "가용 추적 항목을 찾을 수 없습니다"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
+
 msgid "No cell could take the pasted values"
 msgstr "붙여넣은 값을 받을 수 있는 셀이 없습니다"
 
@@ -2484,6 +2487,9 @@ msgstr "사진"
 
 msgid "Photo (optional)"
 msgstr "사진 (선택)"
+
+msgid "Photo {number}: {label}"
+msgstr "사진 {number}: {label}"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "사진 {tileNumber}: {tileLabel}, {tileState}"
@@ -3387,6 +3393,9 @@ msgstr "공정을 시작하거나 일시 중지"
 msgid "Start work"
 msgstr "작업 시작"
 
+msgid "Starting camera"
+msgstr "카메라 시작 중"
+
 msgid "Station"
 msgstr "스테이션"
 
@@ -3513,6 +3522,9 @@ msgstr "텍스트 크기"
 
 msgid "The accent color used across Carbon."
 msgstr "Carbon 전체에서 사용되는 강조 색상입니다."
+
+msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgstr "브라우저가 카메라를 차단했습니다. 주소 표시줄에서 카메라 액세스를 허용하거나 대신 파일을 선택하세요."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다."

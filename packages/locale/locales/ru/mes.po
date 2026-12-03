@@ -1989,6 +1989,9 @@ msgstr "Доступные серийные номера не найдены"
 msgid "No available tracked entities found"
 msgstr "Не найдено доступных отслеживаемых объектов"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "Камера не найдена. Выберите файл."
+
 msgid "No cell could take the pasted values"
 msgstr "Ни одна ячейка не может принять вставленные значения"
 
@@ -2484,6 +2487,9 @@ msgstr "Фото"
 
 msgid "Photo (optional)"
 msgstr "Фото (необязательно)"
+
+msgid "Photo {number}: {label}"
+msgstr "Фото {number}: {label}"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Фото {tileNumber}: {tileLabel}, {tileState}"
@@ -3387,6 +3393,9 @@ msgstr "Запустить или приостановить операцию"
 msgid "Start work"
 msgstr "Начать работу"
 
+msgid "Starting camera"
+msgstr "Запуск камеры"
+
 msgid "Station"
 msgstr "Пост"
 
@@ -3513,6 +3522,9 @@ msgstr "Размер текста"
 
 msgid "The accent color used across Carbon."
 msgstr "Цвет акцента, используемый во всём Carbon."
+
+msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в адресной строке или выберите файл."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Изменение и его причина хранятся в истории таблицы учёта рабочего времени."

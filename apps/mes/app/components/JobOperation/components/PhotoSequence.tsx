@@ -25,7 +25,9 @@ import {
   LuTrash
 } from "react-icons/lu";
 import { useUser } from "#/hooks";
+import { takePhotoMode } from "#/utils/camera";
 import { getPrivateUrl } from "#/utils/path";
+import { CameraCapture } from "./CameraCapture";
 
 export type PhotoSequenceFile = {
   path: string;
@@ -128,6 +130,7 @@ export function PhotoSequence({
   const slot = slots[index];
   const [uploading, setUploading] = useState(false);
   const [zoom, setZoom] = useState<Zoom | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   // An upload finishes after other renders; it must add to the latest files.
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -198,6 +201,11 @@ export function PhotoSequence({
     } finally {
       setUploadingState(false);
     }
+  };
+
+  const takePhoto = () => {
+    if (takePhotoMode(navigator) === "webcam") setCameraOpen(true);
+    else takeInputRef.current?.click();
   };
 
   const removePhoto = () => {
@@ -330,7 +338,7 @@ export function PhotoSequence({
                     <Button
                       size="lg"
                       leftIcon={<LuCamera />}
-                      onClick={() => takeInputRef.current?.click()}
+                      onClick={takePhoto}
                       isDisabled={isDisabled || uploading}
                     >
                       <Trans>Take photo</Trans>
@@ -360,7 +368,7 @@ export function PhotoSequence({
                   variant="secondary"
                   size="lg"
                   leftIcon={<LuRefreshCw />}
-                  onClick={() => takeInputRef.current?.click()}
+                  onClick={takePhoto}
                   isDisabled={isDisabled}
                   className="bg-background/90 shadow-sm backdrop-blur-sm"
                 >
@@ -450,6 +458,21 @@ export function PhotoSequence({
         </div>
       ) : (
         stage
+      )}
+
+      {cameraOpen && (
+        <CameraCapture
+          title={isList ? t`Photo ${number}: ${label}` : t`Take photo`}
+          onCapture={(photo) => {
+            setCameraOpen(false);
+            void addPhoto(photo);
+          }}
+          onChooseFile={() => {
+            setCameraOpen(false);
+            chooseInputRef.current?.click();
+          }}
+          onClose={() => setCameraOpen(false)}
+        />
       )}
 
       <ImageZoomViewer

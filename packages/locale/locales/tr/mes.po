@@ -1989,6 +1989,9 @@ msgstr "Kullanılabilir seri numarası bulunamadı"
 msgid "No available tracked entities found"
 msgstr "Kullanılabilir izlenen varlık bulunamadı"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
+
 msgid "No cell could take the pasted values"
 msgstr "Yapıştırılan değerleri hiçbir hücre alamadı"
 
@@ -2484,6 +2487,9 @@ msgstr "Fotoğraf"
 
 msgid "Photo (optional)"
 msgstr "Fotoğraf (isteğe bağlı)"
+
+msgid "Photo {number}: {label}"
+msgstr "Fotoğraf {number}: {label}"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Fotoğraf {tileNumber}: {tileLabel}, {tileState}"
@@ -3387,6 +3393,9 @@ msgstr "Operasyonu başlat veya duraklat"
 msgid "Start work"
 msgstr "İşe Başla"
 
+msgid "Starting camera"
+msgstr "Kamera başlatılıyor"
+
 msgid "Station"
 msgstr "İstasyon"
 
@@ -3513,6 +3522,9 @@ msgstr "Metin boyutu"
 
 msgid "The accent color used across Carbon."
 msgstr "Carbon'da kullanılan vurgu rengi."
+
+msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verin veya bunun yerine bir dosya seçin."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."

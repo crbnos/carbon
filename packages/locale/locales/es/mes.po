@@ -1989,6 +1989,9 @@ msgstr "No se encontraron números de serie disponibles"
 msgid "No available tracked entities found"
 msgstr "No se encontraron entidades rastreadas disponibles"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "No se encontró ninguna cámara. Elija un archivo en su lugar."
+
 msgid "No cell could take the pasted values"
 msgstr "Ninguna celda pudo recibir los valores pegados"
 
@@ -2484,6 +2487,9 @@ msgstr "Foto"
 
 msgid "Photo (optional)"
 msgstr "Foto (opcional)"
+
+msgid "Photo {number}: {label}"
+msgstr "Foto {number}: {label}"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Foto {tileNumber}: {tileLabel}, {tileState}"
@@ -3387,6 +3393,9 @@ msgstr "Iniciar o pausar la operación"
 msgid "Start work"
 msgstr "Iniciar trabajo"
 
+msgid "Starting camera"
+msgstr "Iniciando cámara"
+
 msgid "Station"
 msgstr "Estación"
 
@@ -3513,6 +3522,9 @@ msgstr "Tamaño de texto"
 
 msgid "The accent color used across Carbon."
 msgstr "El color de acento utilizado en toda Carbon."
+
+msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgstr "El navegador bloqueó la cámara. Permita el acceso a la cámara en la barra de direcciones o elija un archivo en su lugar."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "El cambio y su razón se mantienen en el historial de la hoja de asistencia."

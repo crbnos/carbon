@@ -1989,6 +1989,9 @@ msgstr "利用可能なシリアル番号が見つかりません"
 msgid "No available tracked entities found"
 msgstr "利用可能な追跡対象エンティティが見つかりません"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "カメラが見つかりません。代わりにファイルを選択してください。"
+
 msgid "No cell could take the pasted values"
 msgstr "貼り付けた値を受け取れるセルがありません"
 
@@ -2484,6 +2487,9 @@ msgstr "写真"
 
 msgid "Photo (optional)"
 msgstr "写真（任意）"
+
+msgid "Photo {number}: {label}"
+msgstr "写真 {number}: {label}"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "写真 {tileNumber}: {tileLabel}、{tileState}"
@@ -3387,6 +3393,9 @@ msgstr "工程を開始 / 一時停止"
 msgid "Start work"
 msgstr "作業開始"
 
+msgid "Starting camera"
+msgstr "カメラを起動しています"
+
 msgid "Station"
 msgstr "ステーション"
 
@@ -3513,6 +3522,9 @@ msgstr "テキストサイズ"
 
 msgid "The accent color used across Carbon."
 msgstr "Carbon全体で使用されるアクセントカラー。"
+
+msgid "The browser blocked the camera. Allow camera access in the address bar, or choose a file instead."
+msgstr "ブラウザーがカメラをブロックしました。アドレスバーでカメラへのアクセスを許可するか、代わりにファイルを選択してください。"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "変更とその理由はタイムシートの履歴に保持されます。"
