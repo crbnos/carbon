@@ -1,0 +1,136 @@
+---
+title: Production Record
+description: One page per job that shows what was made, by whom, with which lots, and freezes it when a reviewer confirms it.
+---
+
+The **production record** of a <Term>job</Term> puts its whole history on one page. It shows the materials and their lots, the steps and the people who worked them, the scrap, the output and the purchase documents behind each lot. Carbon builds it from data the job already holds, so nobody types it in.
+
+Open a job and pick **"Production Record"** in the job's view menu, next to Production Events and Production Quantities. When the job is done, one person reviews the record and a person with Full access confirms it. Confirm freezes a copy as a numbered version that nobody can change.
+
+## Status lifecycle
+
+Until a version is saved, the page shows the **live record**, built again from the job's data each time you open it. Review saves the record as a version, numbered 1, 2, 3 per job.
+
+<StatusFlow entity="productionRecord">
+  <Status name="Reviewed">A saved copy that waits for confirmation. A job has at most one at a time. **Review again** replaces its copy with the job's current data.</Status>
+  <Status name="Confirmed" accent>Frozen. Carbon refuses every change to it and every delete, also from the API. A job has at most one Confirmed version.</Status>
+  <Status name="Superseded" terminal>An earlier Confirmed version that a confirmed correction replaced. It stays frozen and readable in the version menu.</Status>
+</StatusFlow>
+
+When a version is **"Reviewed"**, the page opens on it. Otherwise it opens on the live record. Use the version menu in the toolbar to read the live record or any saved version.
+
+## What the record contains
+
+<FieldTable>
+  <Field name="Header">The company name, address, tax ID and VAT number. The job number, the item made, the quantity and the location. The start date is the first production event of the job, else its release date. The end date is the job's completed date, and the duration counts both days. When every production event is logged after the completed date, no duration shows.</Field>
+  <Field name="Custom fields">The job's custom fields that hold a value, in the order of Settings → Custom Fields. A yes/no field shows Yes or No, a date shows as a day, and a user, customer or supplier field shows the name. A field that is empty or no longer active is left out.</Field>
+  <Field name="Materials">One row per material and <Term>batch</Term> or <Term>serial</Term> number, with its step, unit and the quantity used. A material given back to stock is subtracted, and a line that nets to zero drops out. For a stocked material that is not tracked, the quantity is what the job used of that part over the whole job, after returns. It names the part actually used, also when it replaced the planned part. The row shows a step only when all the job's lines of that part are on one step. A material that is not stocked shows the quantity issued on its line.</Field>
+  <Field name="Steps">One row per <Term id="job-operation">operation</Term>, in method order: the first day someone worked it, the people, the equipment and the materials it used. Equipment is the <Term id="work-center">work centers</Term> of its production events. A step nobody logged time on shows no date and no person.</Field>
+  <Field name="Scrap">One row per scrap entry, from both the operation and its materials: date, step, item and its name, lot, quantity and reason. Scrap at a step names the part that step makes, so a sub-assembly step names the sub-assembly. A used part scrapped on the shop floor is included.</Field>
+  <Field name="Output">The completed date and the good quantity, with each output lot and the storage unit it was received into. Output with no lot and no storage unit is one row with the date and quantity.</Field>
+  <Field name="Purchase Documents">For each consumed lot that came in on a <Term>receipt</Term>: the item, the lot, the receipt number and the <Term>purchase order</Term> number. A lot merged from lots of several receipts lists each of them.</Field>
+</FieldTable>
+
+A job with sub-assemblies includes the operations and materials of every make method of the job. All dates are days in the company's time zone.
+
+<Callout type="note" title="Untracked materials have no purchase documents">
+Carbon keeps no link from an untracked issue to the receipt it came from. Only batch- or serial-tracked materials show a receipt and a purchase order.
+</Callout>
+
+## Review and confirm
+
+Two buttons in the toolbar move the record forward:
+
+1. **"Review"** shows when the job is **"Completed"** or **"Closed"** and you have Edit on the Jobs page. It saves the record as a **"Reviewed"** version with your name and the time.
+2. **"Confirm"** shows when the version on screen is **"Reviewed"** and you have Full on the Jobs page. It sets that version to **"Confirmed"** with your name and the time. On another version, open the Reviewed one in the version menu first.
+
+Confirm reads the job again and compares it with the reviewed copy. If something on the job changed since the review, such as a production event logged late, Confirm refuses with "The Job changed since the review. Review it again." Review again, check the new copy, then confirm.
+
+If someone reviews the version again after you opened the page, Confirm refuses with "The production record changed since you opened it. Reload the page." You can only confirm the copy you saw.
+
+<Callout type="warn" title="Carbon does not require two different people">
+Full includes Edit, so a person with Full on the Jobs page can review and confirm the same version. If your process needs a second person, give Full on Jobs only to the people who confirm. See [permissions](/docs/reference/permissions).
+</Callout>
+
+## Corrections
+
+A Confirmed version never changes. To correct a record, fix the data on the job, then click **"Review"** again. The dialog asks for a correction reason, and Carbon refuses the review without one.
+
+The correction becomes the next version, linked to the Confirmed version it corrects. The earlier version stays **"Confirmed"** while the correction waits. When someone confirms the correction, the earlier version becomes **"Superseded"**. The page of a Superseded version shows a banner with the version that replaced it and the day it was confirmed. The reason prints on the page and on the PDF of the new version.
+
+If something on the job changes after a version is confirmed, the page shows the banner "The Job changed after version N was confirmed". Something on the job means its quantities, the people and equipment on its production events, its materials and lots, its scrap and output, and its custom field values. Renaming a person, an item, a work center or a location elsewhere does not show the banner, and neither does a change to the company's address or time zone: the confirmed version keeps the names as they were. The banner is a prompt to review a correction. It blocks nothing. While the job is not **Completed** or **Closed** (it was reopened), the banner says that review opens again when the job is completed.
+
+<Callout type="info" title="Job data stays editable">
+Confirm does not lock the job. Production events, quantities and materials stay editable as they are today. The frozen version is the evidence of what the record held when someone confirmed it, and the banner shows when the live data no longer matches it.
+</Callout>
+
+A job with a production record cannot be deleted.
+
+## Print and export
+
+The **"Download"** menu offers the version on screen in three formats. Anyone with View on the Jobs page can download.
+
+| Format | What you get |
+|---|---|
+| PDF | An A4 document with the heading, the header with the custom fields, the five record sections and two signature boxes, **"Reviewed by"** and **"Confirmed by"**. Each box has an empty line for a hand signature, with the name and date from Carbon under it. The footer of every page shows the job number, the version, and either the day it was confirmed or "Not confirmed", then the page number. A Superseded version shows "superseded by" and the version that replaced it in the footer, and a line under the heading gives that version and the day it was confirmed. |
+| CSV | One file with one row per record line. The `section` column says which part a row belongs to: Job, Custom Fields, Materials, Steps, Scrap, Output or Purchases. A Custom Fields row holds the field's name in `field` and its value in `value`. Every row repeats the job number, the version and the status. |
+| JSON | The record as one object, with the job number, the version, the status and its `formatVersion`. |
+
+The PDF heading is the title and subtitle set in Settings → Production → Production Record. With no title the PDF prints "Production Record". The subtitle prints under the title, one line per line you typed, for example a regulation reference. The heading is not part of the record: changing it changes every PDF printed after, and never a confirmed version.
+
+A download of the live record is named with `live` instead of a version number, for example `J000123-production-record-live.csv`.
+
+## Related
+
+<Cards>
+  <Card title="Jobs" href="/docs/reference/jobs">
+    The production order whose events, quantities and materials the record gathers.
+  </Card>
+  <Card title="Traceability" href="/docs/reference/traceability">
+    Follow a lot forward or backward through every job that touched it.
+  </Card>
+  <Card title="Scrap" href="/docs/reference/scrap">
+    How operation and material scrap are recorded, with their reasons.
+  </Card>
+  <Card title="Permissions" href="/docs/reference/permissions">
+    Which access levels on the Jobs page can review and confirm.
+  </Card>
+</Cards>
+
+<AgentContext>
+### Internal mechanics
+The table is `productionRecord` (one row per version: `version`, `status` enum `productionRecordStatus` = Reviewed / Confirmed / Superseded, `snapshot` JSONB with `formatVersion` 1, `snapshotHash` SHA-256 of the canonical JSON, `factsHash` SHA-256 of only the facts the job owns, by id, which the banner and Confirm compare, `correctionReason`, `previousRecordId`, `reviewedBy` / `reviewedAt`, `confirmedBy` / `confirmedAt`). A unique index allows one Reviewed version per job. The snapshot holds display values only, no row ids; the job's custom fields are `job.customFields` (`{ name, value }`). The PDF heading comes from `companySettings.productionRecordTitle` and `productionRecordSubtitle` at print time and is not in the snapshot or its hash. Only the service functions write it: `production_getProductionRecord` (View on Jobs; `version` is a number, its digits as text, or `"live"`; returns the record to show as `record`, and `supersededBy` for a Superseded version), `production_reviewProductionRecord` (Edit on Jobs; `correctionReason`) and `production_confirmProductionRecord` (Full on Jobs; `jobId`, `recordId` and the `snapshotHash` that `production_getProductionRecord` returned for that version). The interceptor `check_production_record_lock` refuses every update and delete of a Confirmed or Superseded row, except Confirmed → Superseded, and steps aside only for a demo dataset re-apply and a company restore. The page is `/x/job/<jobId>/record?version=<n|live>`.
+
+### "Review opens when the Job is completed."
+The job is not **Completed** or **Closed**. Complete the job, then review. A Closed job cannot be reopened, so its record stays open for review.
+
+### "Confirm opens when the Job is completed."
+Someone reopened the job after the review, so it is no longer **Completed** or **Closed**. Complete the job again, review it again, then confirm.
+
+### "A correction needs a reason."
+The job has a Confirmed version and no Reviewed one, so this review is a correction. Enter a correction reason in the dialog.
+
+### "The Job changed since the review. Review it again."
+Something on the job (a quantity, a production event, a material, a lot, a scrap, an output or a custom field value) changed between Review and Confirm. A rename elsewhere does not cause it. Click Review again, check the new copy, then Confirm.
+
+### "The production record could not be found."
+The record is not one of this job's versions. Check the `jobId` and the `recordId`.
+
+### "The production record changed since you opened it. Reload the page."
+Someone reviewed the version again after you opened the page, so its `snapshotHash` changed. Reload, check the new copy, then confirm.
+
+### "This version of the production record does not exist."
+The job has no saved version with that number. Open the version menu to see the versions the job has.
+
+### "Only a reviewed production record can be confirmed."
+The version is no longer Reviewed: someone confirmed it already, or it is Confirmed or Superseded. Reload the page.
+
+### "The production record changed. Reload the page."
+Another person reviewed or confirmed the same version at the same moment. Reload and try again.
+
+### "A confirmed production record cannot be changed. Review the Job again to make a new version."
+A write tried to change a Confirmed or Superseded version. Make a correction instead: Review the job again with a reason.
+
+### "A confirmed production record cannot be deleted."
+Confirmed and Superseded versions are kept for good. A job with any version cannot be deleted either.
+</AgentContext>

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { getProductionRecord } from "./production.server";
 import type {
   getActiveProductionEvents,
   getAssemblyComponentMappings,
@@ -42,6 +43,7 @@ import type {
   getProductionPlanning,
   getProductionProjections,
   getProductionQuantities,
+  getProductionRecordVersions,
   getScrapReasons,
   JobOperationBatchListMember
 } from "./production.service";
@@ -381,3 +383,14 @@ export type JobReceiptTracking = {
     fixedAsset: boolean;
   })[];
 };
+
+export type ProductionRecordVersion = Awaited<
+  ReturnType<typeof getProductionRecordVersions>
+>[number];
+
+/** What `getProductionRecord` returns: the record on screen and its versions. */
+export type ProductionRecordPageData = NonNullable<
+  Awaited<ReturnType<typeof getProductionRecord>>["data"]
+>;
+
+export type { ProductionRecordV1 } from "@carbon/database/production-record";

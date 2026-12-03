@@ -60,6 +60,12 @@ export const JOB_OPERATION_STATUS_COLOR_MAP = {
   Canceled: "red"
 } as const satisfies Record<string, StatusColor>;
 
+export const PRODUCTION_RECORD_STATUS_COLOR_MAP = {
+  Reviewed: "yellow",
+  Confirmed: "green",
+  Superseded: "gray"
+} as const satisfies Record<string, StatusColor>;
+
 // Operation batch lifecycle. `Active` is DISPLAYED as "Released"; the colors
 // mirror the job map (Planned=yellow, Released/Ready=blue, in-flight=orange,
 // done=green) so a batch reads the same as the jobs it dispatches. "Released"
@@ -513,6 +519,7 @@ export const TIMECARD_STATUS_COLOR_MAP = {
 export const statusColorMaps = {
   job: JOB_STATUS_COLOR_MAP,
   jobOperation: JOB_OPERATION_STATUS_COLOR_MAP,
+  productionRecord: PRODUCTION_RECORD_STATUS_COLOR_MAP,
   jobOperationBatch: BATCH_STATUS_COLOR_MAP,
   project: PROJECT_STATUS_COLOR_MAP,
   projectStockTransfer: PROJECT_STOCK_TRANSFER_STATUS_COLOR_MAP,

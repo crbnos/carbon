@@ -78,6 +78,8 @@
     "./planning-lock": "./src/planning-lock.ts",
     "./precision": "./src/precision.ts",
     "./project-plan": "./src/project-plan.ts",
+    "./production-record": "./src/production-record.ts",
+    "./production-record-reads": "./src/production-record-reads.ts",
     "./change-notice": "./src/change-notice.ts",
     "./accounting-currency": "./src/accounting-currency.ts",
     "./accounting-posting": "./src/accounting-posting.ts",

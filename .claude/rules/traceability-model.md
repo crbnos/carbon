@@ -7,6 +7,8 @@ paths:
   - "apps/mes/app/services/operations.service.ts"
   - "packages/lib/src/production/event-writes.ts"
   - "apps/erp/app/modules/projects/projects.service.ts"
+  - "packages/database/src/production-record*.ts"
+  - "packages/database/src/production-record/*.ts"
 ---
 
 # Traceability / Genealogy Model
@@ -86,7 +88,9 @@ and MES services — NOT a single `post-production`:
   an `Available` part posts a `Scrap` (`Negative Adjmt.`) `itemLedger` at its
   on-hand bin (`quantityIssued` untouched); a `Consumed` part posts Dr scrap /
   Cr WIP at the item's unit cost and **decrements `quantityIssued`** to reopen
-  the requirement. Make-to-Order can additionally spawn a replacement + `rework`
+  the requirement. `scrapJobPart` (the ERP scrap of used parts at an
+  operation) names its `jobMaterialScrap` row on the Scrap activity
+  (`attributes["Job Material Scrap"]`), which the Production Record reads. Make-to-Order can additionally spawn a replacement + `rework`
   row (`makeReplacement`). ERP stock **Scrap/Unscrap** run through
   `post-inventory-adjustment` (`type: 'Unscrap'` activity restores a `Scrapped`
   entity at the original scrapped cost via `correctionOfItemLedgerId`). Every scrap
@@ -115,8 +119,9 @@ An `Unconsume` activity (the `issue` posting) has the assembly as its input and 
 returned components as its outputs, so a component given back shows up on the assembly's
 "ancestors" side. To list what an assembly still contains, net each component's `Consume`
 rows (descendants RPC) against its `Unconsume` rows (ancestors RPC), as MES
-`getTrackedInputs` and projects `loadSerialBuildNodes` (`projects.service.ts`, Build from
-part) do. Neither RPC returns `itemId`; read it from `trackedEntity`.
+`getTrackedInputs`, projects `loadSerialBuildNodes` (`projects.service.ts`, Build from
+part) and the Production Record (`loadProductionRecordData` in
+`@carbon/database/production-record-reads` reads both, `buildProductionRecord` nets them) do. Neither RPC returns `itemId`; read it from `trackedEntity`.
 
 **`get_traveler_target(p_tracked_entity_id, p_company_id)`** (`20261112180115_get-traveler-target.sql`)
 finds the unit a scanned traveler label travels with now. It starts at the scanned unit and walks

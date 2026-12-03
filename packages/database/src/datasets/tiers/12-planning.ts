@@ -13,6 +13,7 @@ import {
   rows
 } from "../sql.ts";
 import type { Ctx } from "../types.ts";
+import { seedProductionRecord } from "./06-production.ts";
 
 // "Fixed Reorder Quantity" with reorderPoint > 0 is the only policy that makes
 // a row visible in the planning RPC without demand rows. "Demand-Based Reorder"
@@ -244,4 +245,7 @@ export async function runTier12(ctx: Ctx): Promise<void> {
     const periodId = periodIds[week];
     if (periodId) ctx.refs.misc[`period:week${week + 1}`] = periodId;
   }
+
+  // Last: the record freezes what every earlier tier wrote.
+  await seedProductionRecord(ctx);
 }

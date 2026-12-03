@@ -37,10 +37,11 @@ import { LuFactory, LuMapPin, LuSend, LuTicket } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { z } from "zod";
-import { Users } from "~/components/Form";
+import { Input, TextArea, Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import {
   jobCompletedValidator,
+  productionRecordHeadingValidator,
   type SerialNumberTiming,
   serialNumberTimingValidator,
   settingsToggle
@@ -111,6 +112,12 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
   serialNumberTimingValidator.extend({
     intent: z.literal("serialNumberTiming")
   }),
+  productionRecordHeadingValidator
+    .extend({ intent: z.literal("productionRecordHeading") })
+    .transform((form) => ({
+      productionRecordTitle: form.productionRecordTitle?.trim() || null,
+      productionRecordSubtitle: form.productionRecordSubtitle?.trim() || null
+    })),
   z
     .object({
       intent: z.literal("locationRequiresStaffing"),
@@ -196,6 +203,12 @@ export default function ProductionSettingsRoute() {
       return data.serialNumberTiming === "jobRelease"
         ? t`Serial numbers are drawn when the job is released`
         : t`Serial numbers are drawn when the job is created`;
+    }
+    if (
+      data.productionRecordTitle !== undefined ||
+      data.productionRecordSubtitle !== undefined
+    ) {
+      return t`Production Record heading updated`;
     }
     if (data.locationStaffing) {
       return data.locationStaffing.requiresStaffing
@@ -675,6 +688,57 @@ export default function ProductionSettingsRoute() {
             </CardContent>
             <CardFooter>
               <Submit>
+                <Trans>Save</Trans>
+              </Submit>
+            </CardFooter>
+          </ValidatedForm>
+        </Card>
+
+        <Card>
+          <ValidatedForm
+            method="post"
+            validator={productionRecordHeadingValidator}
+            defaultValues={{
+              productionRecordTitle:
+                companySettings.productionRecordTitle ?? "",
+              productionRecordSubtitle:
+                companySettings.productionRecordSubtitle ?? ""
+            }}
+            fetcher={fetcher}
+          >
+            <CardHeader>
+              <CardTitle>
+                <Trans>Production Record</Trans>
+              </CardTitle>
+              <CardDescription>
+                <Trans>
+                  The heading of the printed Production Record. The subtitle
+                  prints under the title, one line per line you type.
+                </Trans>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Hidden name="intent" value="productionRecordHeading" />
+              <div className="flex flex-col gap-4 max-w-[640px]">
+                <Input
+                  name="productionRecordTitle"
+                  label={t`Production Record title`}
+                  placeholder={t`Production Record`}
+                />
+                <TextArea
+                  name="productionRecordSubtitle"
+                  label={t`Production Record subtitle`}
+                />
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Submit
+                isDisabled={fetcher.state !== "idle"}
+                isLoading={
+                  fetcher.state !== "idle" &&
+                  fetcher.formData?.get("intent") === "productionRecordHeading"
+                }
+              >
                 <Trans>Save</Trans>
               </Submit>
             </CardFooter>

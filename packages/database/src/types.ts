@@ -8694,6 +8694,8 @@ export type Database = {
           postAppliedBurden: boolean
           preventNegativeBackflush: boolean
           printing: Json | null
+          productionRecordSubtitle: string | null
+          productionRecordTitle: string | null
           productLabelSize: string | null
           purchasePriceUpdateTiming: Database["public"]["Enums"]["purchasePriceUpdateTiming"]
           qualityDispatchNotificationGroup: string[] | null
@@ -8801,6 +8803,8 @@ export type Database = {
           postAppliedBurden?: boolean
           preventNegativeBackflush?: boolean
           printing?: Json | null
+          productionRecordSubtitle?: string | null
+          productionRecordTitle?: string | null
           productLabelSize?: string | null
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"]
           qualityDispatchNotificationGroup?: string[] | null
@@ -8908,6 +8912,8 @@ export type Database = {
           postAppliedBurden?: boolean
           preventNegativeBackflush?: boolean
           printing?: Json | null
+          productionRecordSubtitle?: string | null
+          productionRecordTitle?: string | null
           productLabelSize?: string | null
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"]
           qualityDispatchNotificationGroup?: string[] | null
@@ -54242,6 +54248,276 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "productionEvent"
             referencedColumns: ["id"]
+          }
+        ]
+      }
+      productionRecord: {
+        Row: {
+          companyId: string
+          confirmedAt: string | null
+          confirmedBy: string | null
+          correctionReason: string | null
+          createdAt: string
+          createdBy: string
+          factsHash: string
+          formatVersion: number
+          id: string
+          jobId: string
+          previousRecordId: string | null
+          reviewedAt: string
+          reviewedBy: string
+          snapshot: Json
+          snapshotHash: string
+          status: Database["public"]["Enums"]["productionRecordStatus"]
+          updatedAt: string | null
+          updatedBy: string | null
+          version: number
+        }
+        Insert: {
+          companyId: string
+          confirmedAt?: string | null
+          confirmedBy?: string | null
+          correctionReason?: string | null
+          createdAt?: string
+          createdBy: string
+          factsHash: string
+          formatVersion?: number
+          id?: string
+          jobId: string
+          previousRecordId?: string | null
+          reviewedAt: string
+          reviewedBy: string
+          snapshot: Json
+          snapshotHash: string
+          status?: Database["public"]["Enums"]["productionRecordStatus"]
+          updatedAt?: string | null
+          updatedBy?: string | null
+          version: number
+        }
+        Update: {
+          companyId?: string
+          confirmedAt?: string | null
+          confirmedBy?: string | null
+          correctionReason?: string | null
+          createdAt?: string
+          createdBy?: string
+          factsHash?: string
+          formatVersion?: number
+          id?: string
+          jobId?: string
+          previousRecordId?: string | null
+          reviewedAt?: string
+          reviewedBy?: string
+          snapshot?: Json
+          snapshotHash?: string
+          status?: Database["public"]["Enums"]["productionRecordStatus"]
+          updatedAt?: string | null
+          updatedBy?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "productionRecord_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "customFieldTables"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "productionRecord_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "productionRecord_confirmedBy_fkey"
+            columns: ["confirmedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_confirmedBy_fkey"
+            columns: ["confirmedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_confirmedBy_fkey"
+            columns: ["confirmedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_confirmedBy_fkey"
+            columns: ["confirmedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_confirmedBy_fkey"
+            columns: ["confirmedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "productionRecord_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "productionRecord_jobId_fkey"
+            columns: ["jobId"]
+            isOneToOne: false
+            referencedRelation: "job"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_jobId_fkey"
+            columns: ["jobId"]
+            isOneToOne: false
+            referencedRelation: "jobReceivedSerial"
+            referencedColumns: ["jobId"]
+          },
+          {
+            foreignKeyName: "productionRecord_jobId_fkey"
+            columns: ["jobId"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_jobId_fkey"
+            columns: ["jobId"]
+            isOneToOne: false
+            referencedRelation: "openProductionOrders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_previousRecordId_companyId_fkey"
+            columns: ["previousRecordId", "companyId"]
+            isOneToOne: false
+            referencedRelation: "productionRecord"
+            referencedColumns: ["id", "companyId"]
+          },
+          {
+            foreignKeyName: "productionRecord_reviewedBy_fkey"
+            columns: ["reviewedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_reviewedBy_fkey"
+            columns: ["reviewedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_reviewedBy_fkey"
+            columns: ["reviewedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_reviewedBy_fkey"
+            columns: ["reviewedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_reviewedBy_fkey"
+            columns: ["reviewedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "productionRecord_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "productionRecord_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
           }
         ]
       }
@@ -110899,6 +111175,10 @@ export type Database = {
         Args: { operation_id: string }
         Returns: boolean
       }
+      check_production_record_lock: {
+        Args: { p_new: Json; p_old: Json; p_operation: string; p_table: string }
+        Returns: undefined
+      }
       check_row_identity_change: {
         Args: { p_new: Json; p_old: Json; p_operation: string; p_table: string }
         Returns: undefined
@@ -115692,6 +115972,7 @@ export type Database = {
       processAbilityPolicy: "Warn" | "Block"
       productionEventType: "Setup" | "Labor" | "Machine"
       productionQuantityType: "Rework" | "Scrap" | "Production"
+      productionRecordStatus: "Reviewed" | "Confirmed" | "Superseded"
       projectBaselineSource: "Manual" | "Milestone" | "Change Request"
       projectBillableItemStatus:
         | "Unbilled"

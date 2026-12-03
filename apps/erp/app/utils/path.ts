@@ -252,6 +252,10 @@ export const path = {
         generatePath(
           `${api}/production/methods/${id}/bom.csv?withOperations=${withOperations}`
         ),
+      jobProductionRecordCsv: (jobId: string, version?: number) =>
+        `${generatePath(`${api}/job/${jobId}/record.csv`)}${version ? `?version=${version}` : ""}`,
+      jobProductionRecordJson: (jobId: string, version?: number) =>
+        `${generatePath(`${api}/job/${jobId}/record.json`)}${version ? `?version=${version}` : ""}`,
       jobReceipts: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/receipts`),
       jobSalesOrderLines: (jobId: string) =>
@@ -1297,6 +1301,8 @@ export const path = {
       cadModel: (id: string) => generatePath(`${file}/model/${id}`),
       contractFinancingRequest: (requestId: string) =>
         generatePath(`${file}/contract/financing/${requestId}.pdf`),
+      jobProductionRecordPdf: (jobId: string, version?: number) =>
+        `${generatePath(`${file}/job/${jobId}/record.pdf`)}${version ? `?version=${version}` : ""}`,
       jobTraveler: (id: string) => generatePath(`${file}/traveler/${id}.pdf`),
       jobTravelerByJobId: (jobId: string) =>
         generatePath(`${file}/job/${jobId}/traveler.pdf`),
@@ -1735,6 +1741,7 @@ export const path = {
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
     jobProductionQuantities: (id: string) =>
       generatePath(`${x}/job/${id}/quantities`),
+    jobProductionRecord: (id: string) => generatePath(`${x}/job/${id}/record`),
     jobRecalculate: (id: string) => generatePath(`${x}/job/${id}/recalculate`),
     jobRelease: (id: string) => generatePath(`${x}/job/${id}/release`),
     jobStatus: (id: string) => generatePath(`${x}/job/${id}/status`),

@@ -192,6 +192,7 @@ export const motorLine: Dataset = {
     genealogyInputs: [],
     genealogyAssembly: null,
     eventsJobKey: null,
+    productionRecordJobKey: null,
     genealogyJobKey: null,
     openEvent: null,
     batch: null,

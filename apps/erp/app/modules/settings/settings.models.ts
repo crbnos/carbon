@@ -518,6 +518,12 @@ export const serialNumberTimingValidator = z.object({
   serialNumberTiming: z.enum(serialNumberTimings).default("jobCreation")
 });
 
+/** The printed Production Record's heading. A blank field clears it. */
+export const productionRecordHeadingValidator = z.object({
+  productionRecordTitle: zfd.text(z.string().max(200).optional()),
+  productionRecordSubtitle: zfd.text(z.string().max(2000).optional())
+});
+
 export {
   type WeekNumbering,
   weekNumberings

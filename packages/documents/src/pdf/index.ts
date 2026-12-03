@@ -25,6 +25,12 @@ import JobTravelerPDF, { JobTravelerPageContent } from "./JobTravelerPDF";
 import KanbanLabelPDF from "./KanbanLabelPDF";
 import PackingSlipPDF from "./PackingSlipPDF";
 import { DOCUMENT_PDFS } from "./preview-documents";
+import type {
+  ProductionRecordPdfColumn,
+  ProductionRecordPdfTable,
+  ProductionRecordSignature
+} from "./ProductionRecordPDF";
+import ProductionRecordPDF from "./ProductionRecordPDF";
 import ProductLabelPDF from "./ProductLabelPDF";
 import type { ProjectReaderSection } from "./ProjectReaderPDF";
 import ProjectReaderPDF from "./ProjectReaderPDF";
@@ -54,6 +60,9 @@ export type {
   ContractFinancingEventRow,
   ContractFinancingRow,
   JobTravelerMaterial,
+  ProductionRecordPdfColumn,
+  ProductionRecordPdfTable,
+  ProductionRecordSignature,
   ProjectReaderSection,
   PurchaseOrderApproval,
   ServiceJobEstimate,
@@ -74,6 +83,7 @@ export {
   JobTravelerPDF,
   KanbanLabelPDF,
   PackingSlipPDF,
+  ProductionRecordPDF,
   ProductLabelPDF,
   ProjectReaderPDF,
   PurchaseOrderPDF,

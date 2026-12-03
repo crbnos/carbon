@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# gün esneklik payı} other {# gün esneklik payı}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# gün gecikme} other {# gün gecikme}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# gün} other {# gün}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# gün} other {# gün}} {due}'nın geçmişi"
@@ -5898,6 +5902,9 @@ msgstr "Parti numaraları elle girilir"
 msgid "Batch numbers are generated"
 msgstr "Parti numaraları oluşturulur"
 
+msgid "Batch or Serial"
+msgstr "Parti veya Seri"
+
 msgid "Batch or Serial Number"
 msgstr "Parti veya Seri Numarası"
 
@@ -8186,6 +8193,9 @@ msgstr "Silmeyi onayla"
 msgid "Confirm disconnect"
 msgstr "Bağlantı kesmeyi onayla"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "Teyit et, bu sürümü dondurur. Bundan sonra kimse değiştiremez veya silemez."
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "Şirketinizin nasıl çalıştığını doğrulayın ve kapsamı kilitleyin."
 
@@ -8203,6 +8213,15 @@ msgstr "Eşleştirmeyi Onayla"
 
 msgid "Confirm Skip"
 msgstr "Atlamayı Onayla"
+
+msgid "Confirm version {version}"
+msgstr "{version} sürümünü teyit et"
+
+msgid "Confirmed"
+msgstr "Teyit edildi"
+
+msgid "Confirmed By"
+msgstr "Teyit eden"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "Teyit edildi gelen stok — Satın alma ve Üretim siparişleri (sıfırın üzerindeki çubuklar)."
@@ -8859,6 +8878,9 @@ msgstr "Düzeltme"
 
 msgid "Correction {correctionNumber}"
 msgstr "Düzeltme {correctionNumber}"
+
+msgid "Correction reason"
+msgstr "Düzeltme nedeni"
 
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
@@ -9635,6 +9657,9 @@ msgstr "Kırpma alanı: soldan %{0}, üstten %{1}. Ok tuşlarıyla taşıyın."
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "Kırpma boyutu: %{0} genişlik, %{1} yükseklik. Ok tuşlarıyla boyutlandırın."
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV sütunu"
@@ -12981,6 +13006,9 @@ msgstr "Kayıt güncellendi"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "Ekipman"
+
 msgid "Equity"
 msgstr "Özkaynak"
 
@@ -14307,6 +14335,9 @@ msgstr "Kesinleştir"
 msgid "First {count}"
 msgstr "İlk {count}"
 
+msgid "First Date"
+msgstr "İlk tarih"
+
 msgid "First invoice"
 msgstr "İlk fatura"
 
@@ -15240,6 +15271,9 @@ msgstr "Çatışması var"
 
 msgid "Has operations that can't be scheduled"
 msgstr "Planlanmayan operasyonları var"
+
+msgid "Header"
+msgstr "Üst bilgi"
 
 msgid "Headers"
 msgstr "Başlıklar"
@@ -17090,6 +17124,9 @@ msgstr "Muhasebe fişleri"
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "Bu tarihte veya daha önce tarihli Muhasebe fişleri kilitli olarak kabul edilir. Her ikisi de mevcut olduğunda sağlayıcı tarafından bildirilen kilit tarihiyle birleştirilir."
 
+msgid "JSON"
+msgstr "JSON"
+
 msgid "Just one"
 msgstr "Sadece bir"
 
@@ -17988,8 +18025,14 @@ msgstr "Liste Görünümü"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "Listeler hem {0} hem de {1} öğelerine bağlıdır, bu nedenle bu adım hangisinin üzerinde tekrarlanacağını belirleyemez. Listeyi yalnızca birine bırakın."
 
+msgid "Live"
+msgstr "Canlı"
+
 msgid "Live on Carbon"
 msgstr "Carbon'da Canlı"
+
+msgid "Live record"
+msgstr "Canlı kayıt"
 
 msgid "Live reloading"
 msgstr "Canlı yeniden yükleniyor"
@@ -21615,6 +21658,9 @@ msgstr "Stok gerektiren bir şey yok"
 msgid "Nothing owed"
 msgstr "Ödenmesi gereken bir şey yok"
 
+msgid "Nothing recorded."
+msgstr "Kayıtlı bir şey yok."
+
 msgid "Nothing scheduled — add a station below."
 msgstr "Hiçbir şey zamanlanmadı — aşağıya bir istasyon ekleyin."
 
@@ -24350,6 +24396,18 @@ msgstr "Üretim miktarı"
 msgid "Production Quantity"
 msgstr "Üretim Miktarı"
 
+msgid "Production Record"
+msgstr "Üretim kaydı"
+
+msgid "Production Record heading updated"
+msgstr "Üretim Kaydı başlığı güncellendi"
+
+msgid "Production Record subtitle"
+msgstr "Üretim Kaydı alt başlığı"
+
+msgid "Production Record title"
+msgstr "Üretim Kaydı başlığı"
+
 msgid "Production settings updated"
 msgstr "Üretim ayarları güncellendi"
 
@@ -24662,6 +24720,9 @@ msgstr "MRP'den satın al ve üretim yap"
 
 msgid "Purchase Asset"
 msgstr "Varlık Satın Al"
+
+msgid "Purchase Documents"
+msgstr "Satın alma belgeleri"
 
 msgid "Purchase History"
 msgstr "Satın Alma Geçmişi"
@@ -26405,6 +26466,9 @@ msgstr "Değişim Siparişi"
 msgid "replacement parts"
 msgstr "Yedek parçalar"
 
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "İncelenen anlık görüntüyü, İş emrinin mevcut verileriyle değiştirir."
+
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF'yi değiştirmek bu belgede tüm balon yerleştirmelerini kaldırır. Özellik satırları ve değerleri kalır; yeni çizimde tekrar balon yerleştirebilirsiniz."
 
@@ -27133,8 +27197,20 @@ msgstr "İncele"
 msgid "Review & create"
 msgstr "İncele ve oluştur"
 
+msgid "Review a correction"
+msgstr "Bir düzeltmeyi incele"
+
+msgid "Review again"
+msgstr "Yeniden incele"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Her stok kartın değişikliklerini incele, sonra onayla — serbest bırakma geri alınamaz."
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "İş emri tamamlandığında inceleme yeniden açılır ve bir sonraki sürümde düzeltme yapılabilir."
+
+msgid "Review opens when the Job is completed."
+msgstr "İnceleme, İş emri tamamlandığında açılır."
 
 msgid "Review Status"
 msgstr "İnceleme Durumu"
@@ -27145,11 +27221,20 @@ msgstr "Önce zaman çizelgenizin değişikliklerini inceleyin"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Dönemin bilançosunu ve gelir tablosunu incele ve rakamların doğru göründüğünü onayla. Bu manuel bir onay işlemi — bunları inceledikten sonra bitti olarak işaretle."
 
+msgid "Review the record to make a correction as the next version."
+msgstr "Bir sonraki sürüm olarak düzeltme yapmak için kaydı inceleyin."
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "Uygulamadan önce önerilen eşleşmeleri incele. Bunlar en iyi tahmini — her birinin doğru olduğunu onayla."
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "Aşağıdaki uyarıları incele, sonra düzeltmeleri uygulamak için sayımı muhasebeleştir."
+
+msgid "Reviewed"
+msgstr "İncelendi"
+
+msgid "Reviewed By"
+msgstr "İnceleyen"
 
 msgid "Reviewer"
 msgstr "İnceleyen"
@@ -27782,6 +27867,9 @@ msgstr "Kaydedilen Görünümler"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Kaydedildi. Korumak için boş bırakın"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "Kaydı teyit bekleyen bir sürüm olarak kaydeder."
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29549,6 +29637,9 @@ msgstr "Giriş kodu"
 msgid "Sign-in failed. Try again."
 msgstr "Giriş başarısız oldu. Tekrar dene."
 
+msgid "Sign-off"
+msgstr "Onay"
+
 msgid "Sign-off review before moving to the next step"
 msgstr "Bir sonraki adıma geçmeden önce onay incelemesi"
 
@@ -30592,8 +30683,15 @@ msgstr "Özet"
 msgid "Sunday"
 msgstr "Pazar"
 
+msgid "Superseded"
+msgstr "Yerine geçildi"
+
 msgid "Superseded By"
 msgstr "Yerine Geçirildi"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "{supersededOn} tarihinde {0} sürümü ile yerine geçildi"
 
 msgid "Supersedes"
 msgstr "Yerine Geçer"
@@ -31782,6 +31880,9 @@ msgstr "Yüklenicinin beklenen haftalık müsaitliği, bilgi amaçlıdır. Planl
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "Bu lot/seri numarası için düzeltilmiş son kullanma tarihi; mevcut eldeki stok, değişiklikten sonra raf ömrü politikasına göre yeniden değerlendirilir."
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "Düzeltme bir sonraki sürüm olur. Teyit edilen sürüm olduğu gibi kalır."
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Bir proje saatinin maliyet sınıfı, örneğin Mühendis II, muhasebeleştirildiğinde saati fiyatlandıran yürürlükteki tarihli saatlik maliyet oranı ile."
 
@@ -32068,6 +32169,9 @@ msgstr "Malzemelerinizi sınıflandıran dereceler"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "Bu hesabın toplanacağı grup hesabı; türünü, sınıfını ve beyan yerleşimini belirler."
 
+msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
+msgstr "Yazdırılan Üretim Kaydının başlığı. Alt başlık, yazdığınız her satır için bir satır olacak şekilde başlığın altına yazdırılır."
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "Bu İş merkezi üzerinde operatör İşçiliğinin saatlik Maliyeti; kaydedilen işçilik saatlerine göre bir İş emrinin Yarı mamul Maliyetine yüklenir."
 
@@ -32163,6 +32267,10 @@ msgstr "O listedeki stok kartlarının alınacak alanı yok."
 
 msgid "The items in that list have no reading as text."
 msgstr "Bu listedeki öğeler metin olarak okunamıyor."
+
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "{0} sürümü teyit edildikten sonra İş emri değişti"
 
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "İş emri iş yapılmadan kapanır. Zaman girdileri veya çıkış yapılmış parçaları olan bir iş emri iptal edilemez."
@@ -33594,6 +33702,9 @@ msgstr "Bu sürüm açılamıyor"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Bu sürüm bir Taslaktır. Yayınlandığında Aktif hâle gelir ve mevcut Aktif sürüm arşivlenir."
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "Bu sürüm geçmiş için saklanır. Geçerli kayıt değildir."
 
 msgid "This version is published"
 msgstr "Bu sürüm yayınlandı"
@@ -35450,6 +35561,9 @@ msgstr "Sürüm {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "Sürüm {0} şu anda yayınlandı ve değiştirilecektir."
+
+msgid "Version {version} confirmed"
+msgstr "Sürüm {version} teyit edildi"
 
 msgid "Version published"
 msgstr "Sürüm yayınlandı"

@@ -128,6 +128,10 @@ msgstr "{0, plural, one {여유 # 일} other {여유 # 일}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 일 부족} other {# 일 부족}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {#일} other {#일}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# 일} other {# 일}} {due} 초과"
@@ -5898,6 +5902,9 @@ msgstr "배치 번호 직접 입력"
 msgid "Batch numbers are generated"
 msgstr "배치 번호 자동 생성"
 
+msgid "Batch or Serial"
+msgstr "배치 또는 시리얼"
+
 msgid "Batch or Serial Number"
 msgstr "배치 또는 일련번호"
 
@@ -8186,6 +8193,9 @@ msgstr "삭제 확인"
 msgid "Confirm disconnect"
 msgstr "연결 해제 확인"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "확정하면 이 버전이 고정됩니다. 그 이후에는 누구도 변경하거나 삭제할 수 없습니다."
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "회사 운영 방식을 확정하고 범위를 잠금."
 
@@ -8203,6 +8213,15 @@ msgstr "매핑 확인"
 
 msgid "Confirm Skip"
 msgstr "건너뛰기 확인"
+
+msgid "Confirm version {version}"
+msgstr "버전 {version} 확정"
+
+msgid "Confirmed"
+msgstr "확정됨"
+
+msgid "Confirmed By"
+msgstr "확정자"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "확정된 입고 재고 — 구매 및 생산 주문 (0 이상의 막대)"
@@ -8859,6 +8878,9 @@ msgstr "수정"
 
 msgid "Correction {correctionNumber}"
 msgstr "수정 {correctionNumber}"
+
+msgid "Correction reason"
+msgstr "정정 사유"
 
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
@@ -9635,6 +9657,9 @@ msgstr "자르기 영역: 왼쪽에서 {0}%, 위에서 {1}%. 화살표 키로 �
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "자르기 크기: 너비 {0}%, 높이 {1}%. 화살표 키로 크기를 조절합니다."
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV 열"
@@ -12981,6 +13006,9 @@ msgstr "항목 업데이트"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "설비"
+
 msgid "Equity"
 msgstr "자본"
 
@@ -14307,6 +14335,9 @@ msgstr "확정"
 msgid "First {count}"
 msgstr "처음 {count}"
 
+msgid "First Date"
+msgstr "첫 날짜"
+
 msgid "First invoice"
 msgstr "첫 번째 송장"
 
@@ -15240,6 +15271,9 @@ msgstr "충돌 있음"
 
 msgid "Has operations that can't be scheduled"
 msgstr "일정을 짤 수 없는 공정이 있습니다"
+
+msgid "Header"
+msgstr "머리글"
 
 msgid "Headers"
 msgstr "헤더"
@@ -17090,6 +17124,9 @@ msgstr "전표"
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "이 날짜 또는 이전 날짜의 전표는 잠김으로 처리됩니다. 둘 다 존재할 때 공급자 보고 잠금 날짜와 병합됩니다."
 
+msgid "JSON"
+msgstr "JSON"
+
 msgid "Just one"
 msgstr "정확히 하나"
 
@@ -17988,8 +18025,14 @@ msgstr "목록 보기"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "{0}과 {1} 모두에 목록이 연결되어 있어서 이 단계에서 어느 것을 반복할지 알 수 없습니다. 목록을 하나에만 남기세요."
 
+msgid "Live"
+msgstr "운영 중"
+
 msgid "Live on Carbon"
 msgstr "Carbon 도입 완료"
+
+msgid "Live record"
+msgstr "운영 중인 레코드"
 
 msgid "Live reloading"
 msgstr "실시간 새로고침"
@@ -21615,6 +21658,9 @@ msgstr "재고가 필요한 항목이 없습니다."
 msgid "Nothing owed"
 msgstr "빚진 것 없음"
 
+msgid "Nothing recorded."
+msgstr "기록된 내용이 없습니다."
+
 msgid "Nothing scheduled — add a station below."
 msgstr "일정이 없습니다 — 아래에서 스테이션을 추가하세요."
 
@@ -24350,6 +24396,18 @@ msgstr "생산 수량"
 msgid "Production Quantity"
 msgstr "생산 수량"
 
+msgid "Production Record"
+msgstr "생산 기록"
+
+msgid "Production Record heading updated"
+msgstr "생산 기록 제목이 업데이트됨"
+
+msgid "Production Record subtitle"
+msgstr "생산 기록 부제목"
+
+msgid "Production Record title"
+msgstr "생산 기록 제목"
+
 msgid "Production settings updated"
 msgstr "생산 설정 업데이트"
 
@@ -24662,6 +24720,9 @@ msgstr "MRP 기반 구매 및 제조"
 
 msgid "Purchase Asset"
 msgstr "자산 구매"
+
+msgid "Purchase Documents"
+msgstr "구매 문서"
 
 msgid "Purchase History"
 msgstr "구매 이력"
@@ -26405,6 +26466,9 @@ msgstr "대체 주문"
 msgid "replacement parts"
 msgstr "대체 부품"
 
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "검토된 스냅샷을 작업 지시의 현재 데이터로 바꿉니다."
+
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF를 교체하면 이 문서의 모든 풍선 배치가 제거됩니다. 특성 행과 해당 값은 유지되며, 새 도면에서 풍선을 다시 배치할 수 있습니다."
 
@@ -27133,8 +27197,20 @@ msgstr "검토"
 msgid "Review & create"
 msgstr "검토 및 생성"
 
+msgid "Review a correction"
+msgstr "정정 검토"
+
+msgid "Review again"
+msgstr "다시 검토"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "각 항목의 변경 사항을 검토한 후 확인하세요 — 릴리스는 실행 취소할 수 없습니다."
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "작업 지시가 완료되면 검토가 다시 열려, 다음 버전에서 수정할 수 있습니다."
+
+msgid "Review opens when the Job is completed."
+msgstr "작업 지시가 완료되면 검토가 시작됩니다."
 
 msgid "Review Status"
 msgstr "검토 상태"
@@ -27145,11 +27221,20 @@ msgstr "먼저 타임시트의 변경사항을 검토하세요"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "기간의 재무상태표 및 손익계산서를 검토하고 수치가 올바른지 확인합니다. 이는 수동 승인입니다 — 검토한 후 완료로 표시합니다."
 
+msgid "Review the record to make a correction as the next version."
+msgstr "기록을 검토하여 정정 사항을 다음 버전으로 만드세요."
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "적용하기 전에 제안된 매칭을 검토하세요. 이는 최선의 추측입니다 — 각 항목이 올바른지 확인하세요."
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "아래의 경고를 검토한 후 계산을 게시하여 조정을 적용하세요."
+
+msgid "Reviewed"
+msgstr "검토됨"
+
+msgid "Reviewed By"
+msgstr "검토자"
 
 msgid "Reviewer"
 msgstr "검토자"
@@ -27782,6 +27867,9 @@ msgstr "저장된 보기"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "저장됨. 기존 값을 유지하려면 비워 두세요."
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "확정을 기다리는 버전으로 기록을 저장합니다."
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29549,6 +29637,9 @@ msgstr "로그인 코드"
 msgid "Sign-in failed. Try again."
 msgstr "로그인 실패. 다시 시도하세요."
 
+msgid "Sign-off"
+msgstr "서명 승인"
+
 msgid "Sign-off review before moving to the next step"
 msgstr "다음 단계로 넘어가기 전 서명 검토"
 
@@ -30592,8 +30683,15 @@ msgstr "요약"
 msgid "Sunday"
 msgstr "일요일"
 
+msgid "Superseded"
+msgstr "대체됨"
+
 msgid "Superseded By"
 msgstr "대체 품목"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "{supersededOn}에 버전 {0}(으)로 대체됨"
 
 msgid "Supersedes"
 msgstr "대체 대상"
@@ -31782,6 +31880,9 @@ msgstr "계약자의 예상 주간 가용 시간(참고용)입니다. 스케줄�
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "이 로트/일련번호의 수정된 유효기한으로, 변경 후 기존 보유 재고가 유통기한 정책에 따라 재평가됩니다."
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "정정 사항이 다음 버전이 됩니다. 확정된 버전은 그대로 유지됩니다."
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "프로젝트 시간의 원가 등급(예: Engineer II)으로, 기록될 때 시간에 가격을 책정하는 유효 날짜 원가 시간당 요율이 있습니다."
 
@@ -32068,6 +32169,9 @@ msgstr "자재를 분류하는 등급"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "이 계정이 합산되는 그룹 계정으로, 유형·분류·재무제표 표시 위치를 결정합니다."
 
+msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
+msgstr "인쇄되는 생산 기록의 제목입니다. 부제목은 입력한 줄마다 한 줄씩 제목 아래에 인쇄됩니다."
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "이 작업장에서 작업자 노무의 시간당 원가이며, 기록된 노무 시간과 합산하여 작업 지시의 재공품에 노무 원가를 부과합니다."
 
@@ -32163,6 +32267,10 @@ msgstr "해당 목록의 항목에는 가져올 필드가 없습니다."
 
 msgid "The items in that list have no reading as text."
 msgstr "해당 목록의 항목은 텍스트로 읽을 수 없습니다."
+
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "버전 {0}이(가) 확정된 이후 작업 지시가 변경되었습니다"
 
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "작업 지시가 시간 항목 없이 마감됩니다. 시간 항목이나 부품 지급이 있는 작업 지시는 취소될 수 없습니다."
@@ -33594,6 +33702,9 @@ msgstr "이 버전을 열 수 없습니다."
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "이 버전은 초안입니다. 게시하면 활성 상태가 되고 현재 활성 버전은 보관됩니다."
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "이 버전은 이력 보관용입니다. 유효한 레코드가 아닙니다."
 
 msgid "This version is published"
 msgstr "이 버전은 게시됨입니다."
@@ -35450,6 +35561,9 @@ msgstr "버전 {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "버전 {0}이 지금 게시되었으며 교체될 예정입니다."
+
+msgid "Version {version} confirmed"
+msgstr "버전 {version} 확정됨"
 
 msgid "Version published"
 msgstr "버전이 게시되었습니다"

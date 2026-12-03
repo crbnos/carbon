@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# 日のスラック} other {# 日のスラック}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 日の不足} other {# 日の不足}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# 日} other {# 日}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# 日} other {# 日}} {due} を超過"
@@ -5898,6 +5902,9 @@ msgstr "バッチ番号は手入力します"
 msgid "Batch numbers are generated"
 msgstr "バッチ番号は自動採番されます"
 
+msgid "Batch or Serial"
+msgstr "バッチまたはシリアル"
+
 msgid "Batch or Serial Number"
 msgstr "バッチまたはシリアル番号"
 
@@ -8186,6 +8193,9 @@ msgstr "削除を確認"
 msgid "Confirm disconnect"
 msgstr "切断を確認"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "確定すると、このバージョンは固定されます。その後は、誰も変更も削除もできません。"
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "会社の運営方法を確認し、範囲をロックします。"
 
@@ -8203,6 +8213,15 @@ msgstr "マッピングを確認"
 
 msgid "Confirm Skip"
 msgstr "スキップを確認"
+
+msgid "Confirm version {version}"
+msgstr "バージョン {version} を確定"
+
+msgid "Confirmed"
+msgstr "確定済"
+
+msgid "Confirmed By"
+msgstr "確定者"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "確定済み入庫在庫—購買と生産受注（ゼロより上のバー）。"
@@ -8859,6 +8878,9 @@ msgstr "修正"
 
 msgid "Correction {correctionNumber}"
 msgstr "訂正 {correctionNumber}"
+
+msgid "Correction reason"
+msgstr "修正理由"
 
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
@@ -9635,6 +9657,9 @@ msgstr "切り抜き範囲: 左から {0}%、上から {1}%。矢印キーで移
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "切り抜きサイズ: 幅 {0}%、高さ {1}%。矢印キーでサイズを変更できます。"
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSVカラム"
@@ -12981,6 +13006,9 @@ msgstr "エントリを更新"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "設備"
+
 msgid "Equity"
 msgstr "純資産"
 
@@ -14307,6 +14335,9 @@ msgstr "確定"
 msgid "First {count}"
 msgstr "最初の {count} 件"
 
+msgid "First Date"
+msgstr "最初の日付"
+
 msgid "First invoice"
 msgstr "最初の請求書"
 
@@ -15240,6 +15271,9 @@ msgstr "競合がある"
 
 msgid "Has operations that can't be scheduled"
 msgstr "スケジュール化できない工程があります"
+
+msgid "Header"
+msgstr "ヘッダー"
 
 msgid "Headers"
 msgstr "ヘッダー"
@@ -17090,6 +17124,9 @@ msgstr "仕訳"
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "この日付以前の仕訳はロック中として扱われます。両方が存在する場合、プロバイダーが報告したロック日付とマージされます。"
 
+msgid "JSON"
+msgstr "JSON"
+
 msgid "Just one"
 msgstr "1つだけ"
 
@@ -17988,8 +18025,14 @@ msgstr "一覧表示"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "リストが{0}と{1}の両方に接続されています。そのため、このステップはどちらを繰り返すべきかを判断できません。リストはそのうちの1つにのみ残してください。"
 
+msgid "Live"
+msgstr "有効"
+
 msgid "Live on Carbon"
 msgstr "Carbonで稼働中"
+
+msgid "Live record"
+msgstr "有効なレコード"
 
 msgid "Live reloading"
 msgstr "ライブリロード中"
@@ -21615,6 +21658,9 @@ msgstr "在庫が必要なものはありません"
 msgid "Nothing owed"
 msgstr "何も負っていません"
 
+msgid "Nothing recorded."
+msgstr "記録はありません。"
+
 msgid "Nothing scheduled — add a station below."
 msgstr "スケジュールがありません。以下にステーションを追加してください。"
 
@@ -24350,6 +24396,18 @@ msgstr "生産数量"
 msgid "Production Quantity"
 msgstr "生産数量"
 
+msgid "Production Record"
+msgstr "生産記録"
+
+msgid "Production Record heading updated"
+msgstr "生産記録の見出しを更新しました"
+
+msgid "Production Record subtitle"
+msgstr "生産記録のサブタイトル"
+
+msgid "Production Record title"
+msgstr "生産記録のタイトル"
+
 msgid "Production settings updated"
 msgstr "生産設定が更新されました"
 
@@ -24662,6 +24720,9 @@ msgstr "MRPから購入・製造"
 
 msgid "Purchase Asset"
 msgstr "購入資産"
+
+msgid "Purchase Documents"
+msgstr "購買ドキュメント"
 
 msgid "Purchase History"
 msgstr "購入履歴"
@@ -26405,6 +26466,9 @@ msgstr "交換注文"
 msgid "replacement parts"
 msgstr "交換部品"
 
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "レビュー済みのスナップショットを、製造指図の現在のデータで置き換えます。"
+
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDFを置き換えると、このドキュメント上のすべてのバルーン配置が削除されます。特性行とその値は保持されます。新しい図面でバルーンを再度配置できます。"
 
@@ -27133,8 +27197,20 @@ msgstr "レビュー"
 msgid "Review & create"
 msgstr "確認と作成"
 
+msgid "Review a correction"
+msgstr "修正をレビュー"
+
+msgid "Review again"
+msgstr "再度レビュー"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "各アイテムの変更をレビューしてから確認してください。リリースは取り消せません。"
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "製造指図が完了すると、レビューが再び開き、次のバージョンで修正できます。"
+
+msgid "Review opens when the Job is completed."
+msgstr "レビューは、製造指図が完了すると開始されます。"
 
 msgid "Review Status"
 msgstr "レビューステータス"
@@ -27145,11 +27221,20 @@ msgstr "タイムシートの変更をまず確認してください"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "期間の貸借対照表と損益計算書をレビューして、数字が正しいことを確認してください。これは手動の承認です。レビュー後、完了にマークしてください。"
 
+msgid "Review the record to make a correction as the next version."
+msgstr "レコードをレビューし、修正を次のバージョンとして加えます。"
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "適用する前に提案されたマッチをレビューしてください。これらは最善の推測です。各項目が正しいことを確認してください。"
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "下の警告を確認してから、カウントを転記して調整を適用してください。"
+
+msgid "Reviewed"
+msgstr "レビュー済"
+
+msgid "Reviewed By"
+msgstr "レビュー者"
 
 msgid "Reviewer"
 msgstr "レビュー担当者"
@@ -27782,6 +27867,9 @@ msgstr "保存済みビュー"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "保存済み。変更しない場合は空欄のままにしてください。"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "レコードを、確定を待つバージョンとして保存します。"
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29549,6 +29637,9 @@ msgstr "サインインコード"
 msgid "Sign-in failed. Try again."
 msgstr "サインインに失敗しました。もう一度試してください。"
 
+msgid "Sign-off"
+msgstr "承認"
+
 msgid "Sign-off review before moving to the next step"
 msgstr "次のステップに進む前のサインオフレビュー"
 
@@ -30592,8 +30683,15 @@ msgstr "概要"
 msgid "Sunday"
 msgstr "日曜日"
 
+msgid "Superseded"
+msgstr "置換済"
+
 msgid "Superseded By"
 msgstr "置き換えられた"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "{supersededOn}にバージョン{0}で置換済"
 
 msgid "Supersedes"
 msgstr "置き換える"
@@ -31782,6 +31880,9 @@ msgstr "請負業者の想定される週ごとの稼働可能時間（参考値
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "このロット/シリアル番号の修正された有効期限。変更後、既存のオンハンド在庫は棚寿命ポリシーに対して再評価されます。"
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "修正は次のバージョンになります。確定済みのバージョンはそのまま残ります。"
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Engineer IIなどのプロジェクト時間の原価クラス。有効日付付きの時間当たり原価レートを持ち、転記時に時間の価格を決定します。"
 
@@ -32068,6 +32169,9 @@ msgstr "あなたの材料を分類するグレード"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "このアカウントがロールアップされるグループアカウント。種類、クラス、および明細書の配置を決定します。"
 
+msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
+msgstr "印刷される生産記録の見出しです。サブタイトルは、入力した行ごとに1行ずつタイトルの下に印刷されます。"
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "この作業区の作業者労務の時間原価。ログ記録された労務時間と組み合わせて、製造指図の仕掛品に労務原価を転記します。"
 
@@ -32163,6 +32267,10 @@ msgstr "そのリストの品目には取得するフィールドがありませ
 
 msgid "The items in that list have no reading as text."
 msgstr "そのリストの項目はテキストとして読み取れません。"
+
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "バージョン {0} の確定後に製造指図が変更されました"
 
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "製造指図は作業なくクローズします。時間エントリまたは発行部品を持つ製造指図はキャンセルできません。"
@@ -33594,6 +33702,9 @@ msgstr "このバージョンは開くことができません"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "このバージョンは下書きです。公開すると有効になり、有効なバージョンはアーカイブされます。"
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "このバージョンは履歴として保持されています。有効なレコードではありません。"
 
 msgid "This version is published"
 msgstr "このバージョンは公開済です"
@@ -35450,6 +35561,9 @@ msgstr "バージョン {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "バージョン {0} は現在公開済であり、置き換えられます。"
+
+msgid "Version {version} confirmed"
+msgstr "バージョン {version} 確定済"
 
 msgid "Version published"
 msgstr "バージョンを公開済にしました"

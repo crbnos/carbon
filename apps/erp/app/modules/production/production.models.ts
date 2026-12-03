@@ -2233,3 +2233,44 @@ export const timeTypes = ["Setup", "Labor", "Machine"] as const;
 
 /** The most runs the time analysis plots: the latest ones. */
 export const timeAnalysisRunLimit = 2000;
+
+/** A Closed job cannot be reopened, so its record must stay reviewable too. */
+export const PRODUCTION_RECORD_REVIEWABLE_JOB_STATUSES = [
+  "Completed",
+  "Closed"
+] as const;
+
+export function isProductionRecordReviewable(
+  status: string | null | undefined
+): boolean {
+  return PRODUCTION_RECORD_REVIEWABLE_JOB_STATUSES.some(
+    (reviewable) => reviewable === status
+  );
+}
+
+export const productionRecordActionValidator = z
+  .discriminatedUnion("intent", [
+    z.object({
+      intent: z.literal("review"),
+      requiresReason: zfd.text(z.enum(["true", "false"]).optional()),
+      correctionReason: zfd.text(z.string().trim().max(2000).optional())
+    }),
+    z.object({
+      intent: z.literal("confirm"),
+      recordId: z.string().min(1),
+      snapshotHash: z.string().min(1)
+    })
+  ])
+  .superRefine((data, ctx) => {
+    if (
+      data.intent === "review" &&
+      data.requiresReason === "true" &&
+      !data.correctionReason
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A correction needs a reason.",
+        path: ["correctionReason"]
+      });
+    }
+  });

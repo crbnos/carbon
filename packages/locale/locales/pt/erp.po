@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# dia de folga} other {# dias de folga}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# dia de falta} other {# dias de falta}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# dia} other {# dias}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# dia} other {# dias}} passado {due}"
@@ -5898,6 +5902,9 @@ msgstr "Os números de lote de produção são digitados manualmente"
 msgid "Batch numbers are generated"
 msgstr "Os números de lote de produção são gerados"
 
+msgid "Batch or Serial"
+msgstr "Lote de produção ou Serial"
+
 msgid "Batch or Serial Number"
 msgstr "Número de Lote ou Série"
 
@@ -8186,6 +8193,9 @@ msgstr "Confirmar exclusão"
 msgid "Confirm disconnect"
 msgstr "Confirmar desconexão"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "Confirmar congela esta versão. Ninguém pode alterá-la nem excluí-la depois disso."
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "Confirme como sua empresa funciona e bloqueie o escopo."
 
@@ -8203,6 +8213,15 @@ msgstr "Confirmar Mapeamento"
 
 msgid "Confirm Skip"
 msgstr "Confirmar Salto"
+
+msgid "Confirm version {version}"
+msgstr "Confirmar versão {version}"
+
+msgid "Confirmed"
+msgstr "Confirmado"
+
+msgid "Confirmed By"
+msgstr "Confirmado por"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "Estoque de entrada confirmado — pedidos de compra e produção (barras acima de zero)."
@@ -8859,6 +8878,9 @@ msgstr "Correção"
 
 msgid "Correction {correctionNumber}"
 msgstr "Correção {correctionNumber}"
+
+msgid "Correction reason"
+msgstr "Motivo da correção"
 
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
@@ -9635,6 +9657,9 @@ msgstr "Área de recorte: {0}% da esquerda, {1}% do topo. As setas do teclado a 
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "Tamanho do recorte: {0}% de largura, {1}% de altura. As setas do teclado redimensionam."
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "Coluna CSV"
@@ -12981,6 +13006,9 @@ msgstr "Ambiental"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "Equipamento"
+
 msgid "Equity"
 msgstr "Patrimônio Líquido"
 
@@ -14307,6 +14335,9 @@ msgstr "Firmar"
 msgid "First {count}"
 msgstr "Primeiros {count}"
 
+msgid "First Date"
+msgstr "Primeira data"
+
 msgid "First invoice"
 msgstr "Primeira fatura"
 
@@ -15240,6 +15271,9 @@ msgstr "Tem conflito"
 
 msgid "Has operations that can't be scheduled"
 msgstr "Tem operações que não podem ser programadas"
+
+msgid "Header"
+msgstr "Cabeçalho"
 
 msgid "Headers"
 msgstr "Cabeçalhos"
@@ -17090,6 +17124,9 @@ msgstr "Diários"
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "Diários datados nesta data ou antes são tratados como bloqueados. Mesclados com a data de bloqueio relatada pelo fornecedor quando ambos existem."
 
+msgid "JSON"
+msgstr "JSON"
+
 msgid "Just one"
 msgstr "Apenas um"
 
@@ -17988,8 +18025,14 @@ msgstr "Visualização em Lista"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "Listas estão conectadas em ambos {0} e {1}, então esta etapa não pode saber qual repetir. Deixe uma lista em apenas um deles."
 
+msgid "Live"
+msgstr "Ativo"
+
 msgid "Live on Carbon"
 msgstr "Ao vivo no Carbon"
+
+msgid "Live record"
+msgstr "Registro ativo"
 
 msgid "Live reloading"
 msgstr "Recarregamento ao vivo"
@@ -21615,6 +21658,9 @@ msgstr "Nada precisa de estoque"
 msgid "Nothing owed"
 msgstr "Nada devido"
 
+msgid "Nothing recorded."
+msgstr "Nada registrado."
+
 msgid "Nothing scheduled — add a station below."
 msgstr "Nada agendado — adicione uma estação abaixo."
 
@@ -24350,6 +24396,18 @@ msgstr "Quantidade de produção"
 msgid "Production Quantity"
 msgstr "Quantidade de Produção"
 
+msgid "Production Record"
+msgstr "Registro de produção"
+
+msgid "Production Record heading updated"
+msgstr "Cabeçalho do Registro de Produção atualizado"
+
+msgid "Production Record subtitle"
+msgstr "Subtítulo do Registro de Produção"
+
+msgid "Production Record title"
+msgstr "Título do Registro de Produção"
+
 msgid "Production settings updated"
 msgstr "Configurações de produção atualizadas"
 
@@ -24662,6 +24720,9 @@ msgstr "Comprar e fabricar a partir do MRP"
 
 msgid "Purchase Asset"
 msgstr "Comprar ativo"
+
+msgid "Purchase Documents"
+msgstr "Documentos de compra"
 
 msgid "Purchase History"
 msgstr "Histórico de Compras"
@@ -26405,6 +26466,9 @@ msgstr "Pedido de Substituição"
 msgid "replacement parts"
 msgstr "peças de reposição"
 
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "Substitui o instantâneo revisado pelos dados atuais da Ordem de produção."
+
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Substituir o PDF remove todos os posicionamentos de balão neste documento. As linhas de características e seus valores permanecem; você pode colocar balões novamente no novo desenho."
 
@@ -27133,8 +27197,20 @@ msgstr "Revisar"
 msgid "Review & create"
 msgstr "Revisar e criar"
 
+msgid "Review a correction"
+msgstr "Revisar uma correção"
+
+msgid "Review again"
+msgstr "Revisar novamente"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Revise as alterações de cada item e confirme — liberar não pode ser desfeito."
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "A revisão é reaberta quando a ordem de produção é concluída, para fazer uma correção na próxima versão."
+
+msgid "Review opens when the Job is completed."
+msgstr "A revisão é aberta quando a Ordem de produção é concluída."
 
 msgid "Review Status"
 msgstr "Status da Revisão"
@@ -27145,11 +27221,20 @@ msgstr "Revise as alterações da sua folha de ponto primeiro"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Revise o balanço patrimonial e a demonstração de resultados do período e confirme que os números parecem corretos. Esta é uma aprovação manual — marque como feito após tê-los revisado."
 
+msgid "Review the record to make a correction as the next version."
+msgstr "Revise o registro para fazer uma correção como a próxima versão."
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "Revise as correspondências sugeridas antes de aplicar. Estas são uma melhor aproximação — confirme que cada uma está correta."
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "Revise os avisos abaixo, depois poste a contagem para aplicar os ajustes."
+
+msgid "Reviewed"
+msgstr "Revisado"
+
+msgid "Reviewed By"
+msgstr "Revisado por"
 
 msgid "Reviewer"
 msgstr "Revisor"
@@ -27782,6 +27867,9 @@ msgstr "Visualizações Salvas"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Salvo. Deixe em branco para manter"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "Salva o registro como uma versão que aguarda confirmação."
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29549,6 +29637,9 @@ msgstr "Código de login"
 msgid "Sign-in failed. Try again."
 msgstr "Falha no login. Tente novamente."
 
+msgid "Sign-off"
+msgstr "Aprovação"
+
 msgid "Sign-off review before moving to the next step"
 msgstr "Revisão de aprovação antes de passar para a próxima etapa"
 
@@ -30592,8 +30683,15 @@ msgstr "Resumo"
 msgid "Sunday"
 msgstr "Domingo"
 
+msgid "Superseded"
+msgstr "Substituído"
+
 msgid "Superseded By"
 msgstr "Substituído Por"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "Substituído pela versão {0} em {supersededOn}"
 
 msgid "Supersedes"
 msgstr "Substitui"
@@ -31782,6 +31880,9 @@ msgstr "A disponibilidade semanal prevista do prestador, para referência. O pla
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "A data de validade corrigida para este lote/número de série; o estoque existente em mãos é reavaliado em relação à política de vida útil após a alteração."
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "A correção se torna a próxima versão. A versão confirmada permanece como está."
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "A classe de custo de uma hora do projeto, como Engineer II, com uma taxa de custo com data efetiva por hora que valoriza o tempo quando é contabilizado"
 
@@ -32068,6 +32169,9 @@ msgstr "Os graus que classificam seus materiais"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "A conta de grupo a qual esta conta é agregada; determina seu tipo, classe e posicionamento no relatório."
 
+msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
+msgstr "O cabeçalho do Registro de Produção impresso. O subtítulo é impresso abaixo do título, uma linha para cada linha digitada."
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "O custo horário da mão de obra do operador neste centro de trabalho; combinado com as horas de mão de obra registradas para cobrar o custo de mão de obra no produto em processo da ordem de produção."
 
@@ -32163,6 +32267,10 @@ msgstr "Os itens nessa lista não têm campos para pegar."
 
 msgid "The items in that list have no reading as text."
 msgstr "Os itens dessa lista não podem ser lidos como texto."
+
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "A Ordem de produção foi alterada após a versão {0} ser confirmada"
 
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "A ordem de produção fecha sem trabalho. Uma ordem de produção com registros de tempo ou peças emitidas não pode ser cancelada."
@@ -33594,6 +33702,9 @@ msgstr "Esta versão não pode ser aberta"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Esta versão é um Rascunho. Publicá-la a torna Ativa e arquiva a versão Ativa."
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "Esta versão é mantida para histórico. Não é o registro válido."
 
 msgid "This version is published"
 msgstr "Esta versão foi publicada"
@@ -35450,6 +35561,9 @@ msgstr "Versão {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "Versão {0} está publicada agora e será substituída."
+
+msgid "Version {version} confirmed"
+msgstr "Versão {version} confirmada"
 
 msgid "Version published"
 msgstr "Versão publicada"

@@ -493,6 +493,7 @@ export const satelliteProduction: ProductionData = {
   genealogyInputs: GENEALOGY_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-adcs-pcb",
   genealogyJobKey: "in-progress",
   // Must match the operation overridden to In Progress.
   openEvent: { operationOrder: 2 },

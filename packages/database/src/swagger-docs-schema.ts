@@ -70559,6 +70559,267 @@ export default {
         tags: ["fixture"]
       }
     },
+    "/productionRecord": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.version"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.formatVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshot"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.previousRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/productionRecord"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["productionRecord"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.productionRecord"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["productionRecord"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.version"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.formatVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshot"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.previousRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["productionRecord"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.version"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.formatVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshot"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.previousRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
+            $ref: "#/parameters/body.productionRecord"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["productionRecord"]
+      }
+    },
     "/customerContract": {
       get: {
         parameters: [
@@ -122607,6 +122868,12 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.productionRecordTitle"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.productionRecordSubtitle"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
@@ -122981,6 +123248,12 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.productionRecordTitle"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.productionRecordSubtitle"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
@@ -123307,6 +123580,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.productionRecordTitle"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.productionRecordSubtitle"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
@@ -143081,6 +143360,51 @@ export default {
           }
         },
         tags: ["(rpc) searchSalesOrders"]
+      }
+    },
+    "/rpc/check_production_record_lock": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_production_record_lock"]
       }
     },
     "/rpc/drop_company_search_index": {
@@ -178458,6 +178782,118 @@ export default {
       },
       type: "object"
     },
+    productionRecord: {
+      required: [
+        "id",
+        "companyId",
+        "jobId",
+        "version",
+        "status",
+        "formatVersion",
+        "snapshot",
+        "snapshotHash",
+        "reviewedBy",
+        "reviewedAt",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('prec'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        version: {
+          format: "integer",
+          type: "integer"
+        },
+        status: {
+          default: "Reviewed",
+          enum: ["Reviewed", "Confirmed", "Superseded"],
+          format: 'public."productionRecordStatus"',
+          type: "string"
+        },
+        formatVersion: {
+          default: 1,
+          format: "integer",
+          type: "integer"
+        },
+        snapshot: {
+          format: "jsonb"
+        },
+        snapshotHash: {
+          format: "text",
+          type: "string"
+        },
+        correctionReason: {
+          format: "text",
+          type: "string"
+        },
+        previousRecordId: {
+          format: "text",
+          type: "string"
+        },
+        reviewedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        reviewedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        confirmedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        confirmedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        factsHash: {
+          format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     customerContract: {
       required: [
         "id",
@@ -203785,6 +204221,14 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        productionRecordTitle: {
+          format: "text",
+          type: "string"
+        },
+        productionRecordSubtitle: {
+          format: "text",
+          type: "string"
         },
         lastMrpRunStartedAt: {
           description:
@@ -241979,6 +242423,129 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.productionRecord": {
+      name: "productionRecord",
+      description: "productionRecord",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/productionRecord"
+      }
+    },
+    "rowFilter.productionRecord.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.version": {
+      name: "version",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.formatVersion": {
+      name: "formatVersion",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.snapshot": {
+      name: "snapshot",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.snapshotHash": {
+      name: "snapshotHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.correctionReason": {
+      name: "correctionReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.previousRecordId": {
+      name: "previousRecordId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.reviewedBy": {
+      name: "reviewedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.reviewedAt": {
+      name: "reviewedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.confirmedBy": {
+      name: "confirmedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.confirmedAt": {
+      name: "confirmedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.factsHash": {
+      name: "factsHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customerContract": {
       name: "customerContract",
       description: "customerContract",
@@ -270107,6 +270674,18 @@ export default {
     },
     "rowFilter.companySettings.holdUnitsWithOpenIssues": {
       name: "holdUnitsWithOpenIssues",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.productionRecordTitle": {
+      name: "productionRecordTitle",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.productionRecordSubtitle": {
+      name: "productionRecordSubtitle",
       required: false,
       in: "query",
       type: "string"

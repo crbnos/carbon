@@ -465,6 +465,8 @@ export const updateProductionSettings = defineServiceFn({
     requireTrackedMaterialsIssued: z.boolean().optional(),
     autoPickingListOnRelease: z.boolean().optional(),
     pickMadePartsOnRelease: z.boolean().optional(),
+    productionRecordTitle: z.string().max(200).nullable().optional(),
+    productionRecordSubtitle: z.string().max(2000).nullable().optional(),
     locationStaffing: z
       .object({
         locationId: z.string().min(1),

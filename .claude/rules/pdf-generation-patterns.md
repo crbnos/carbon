@@ -14,7 +14,7 @@ template engine that drives the customizable docs lives in
 [document-template-customizer.md](document-template-customizer.md), and the
 print-queue/ZPL side in [printing-system.md](printing-system.md).
 
-## Two authoring styles
+## Three authoring styles
 
 1. **Block-registry driven** (customizable docs + tracking label): the PDF file is
    a thin driver that resolves a `documentTemplate` and renders an ordered list of
@@ -24,8 +24,21 @@ print-queue/ZPL side in [printing-system.md](printing-system.md).
    document-template-customizer.md. Every one is registered in
    `pdf/preview-documents.tsx` `DOCUMENT_PDFS[type] = { Component, sample }`.
 2. **Hand-built React-PDF tree** (no template): a fixed `<Document>/<Page>` layout.
-   Files: `KanbanLabelPDF.tsx`, `StorageUnitLabelPDF.tsx`. Use this only for simple,
-   non-customizable labels.
+   Files: `KanbanLabelPDF.tsx`, `StorageUnitLabelPDF.tsx`. Use this only
+   for fixed, non-customizable layouts.
+3. **Hand-built body inside `Template`** (no `documentTemplate`): the shared
+   `Template` + `Header` chrome with a fixed body. Files: `ContractFinancingRequestPDF.tsx`,
+   `ProjectReaderPDF.tsx`, `BatchListPDF.tsx`, `ProductionRecordPDF.tsx` (a Job's
+   Production Record; its route `file+/job+/$jobId.record[.]pdf.tsx` builds the rows
+   from `productionRecordHeader` / `productionRecordSections`,
+   `@carbon/database/production-record`, the model the page and the CSV use, and marks
+   each column by its `key` as `fit` (ids, dates, units, quantities) or `fill` (text);
+   `productionRecordColumnLayout` in the PDF leaves out a column empty on every row,
+   keeps each header on one line and an id of up to 14 characters whole, and gives the
+   rest of the row to the `fill` columns. A table's header is `fixed` (it repeats on
+   each page), its title moves with the header (`minPresenceAhead`), and its spacing
+   sits above the title: react-pdf moves a whole View that has a bottom margin to the
+   next page instead of splitting it).
 
 All PDF components are barrel-exported from `pdf/index.ts`.
 
@@ -76,6 +89,10 @@ object to every block — no per-section prop drilling. The driver loop:
 Registries are `Partial<Record<DocumentBlockType, BlockRenderer>>` and spread
 `extensionBlocks` (richText/keyValue/spacer/shared/field/customField/watermark).
 See document-template-customizer.md before adding a block **type**.
+
+A part number or other id never gains a drawn hyphen: pass `hyphenationCallback`
+`breakLongItemWord` (a line-item title) or `breakIdWord` (a narrow column of ids), both
+in `pdf/blocks/itemText.ts`.
 
 ## QR codes & barcodes (`packages/documents/src/qr/`)
 

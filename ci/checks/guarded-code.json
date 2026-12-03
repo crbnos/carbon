@@ -184,6 +184,18 @@
       "file": "packages/planning/src/mrp/planning-action-write.ts",
       "functions": ["writePlanningActions"],
       "tests": ["e2e/database/planning/planned-order-run-race.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/production/production.service.ts",
+      "functions": [
+        "reviewProductionRecordVersion",
+        "confirmProductionRecordVersion"
+      ],
+      "tests": [
+        "e2e/database/production/production-record-review-concurrency.test.ts",
+        "e2e/database/production/production-record-confirm-concurrency.test.ts",
+        "e2e/database/production/production-record-lock.test.ts"
+      ]
     }
   ]
 }

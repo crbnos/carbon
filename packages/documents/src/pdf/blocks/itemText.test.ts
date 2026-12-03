@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { breakLongItemWord } from "./itemText";
+import { breakIdWord, breakLongItemWord } from "./itemText";
 
 describe("breakLongItemWord", () => {
   it("keeps a part number that fits the title column whole", () => {
@@ -38,5 +38,48 @@ describe("breakLongItemWord", () => {
   it("rebuilds the word from its pieces", () => {
     const word = "PTS/8840_R2.LONGER-THAN-SIXTEEN";
     expect(breakLongItemWord(word).join("")).toBe(word);
+  });
+});
+
+describe("breakIdWord", () => {
+  it("breaks a short id after each separator, with no hyphen drawn", () => {
+    expect(breakIdWord("LOT-AL7075-2607")).toEqual([
+      "LOT-",
+      "",
+      "AL7075-",
+      "",
+      "2607"
+    ]);
+  });
+
+  it("keeps a short id with no separator whole", () => {
+    expect(breakIdWord("SN0041")).toEqual(["SN0041"]);
+  });
+
+  it("breaks a long run with no separator between any two characters", () => {
+    expect(breakIdWord("ABCDEFGHI")).toEqual([
+      "A",
+      "",
+      "B",
+      "",
+      "C",
+      "",
+      "D",
+      "",
+      "E",
+      "",
+      "F",
+      "",
+      "G",
+      "",
+      "H",
+      "",
+      "I"
+    ]);
+  });
+
+  it("rebuilds the word from its pieces", () => {
+    const word = "RW010-SN-0041/PO000123_LONGSEGMENT";
+    expect(breakIdWord(word).join("")).toBe(word);
   });
 });

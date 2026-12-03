@@ -67,6 +67,18 @@ import {
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
 import { equals, round, scrapAllowance } from "@carbon/database/precision";
+import {
+  PRODUCTION_RECORD_FORMAT_VERSION,
+  type ProductionRecordStatus,
+  type ProductionRecordV1,
+  toInstant
+} from "@carbon/database/production-record";
+import {
+  insertProductionRecordVersion,
+  loadProductionRecord,
+  productionRecordChanged,
+  productionRecordSnapshotColumns
+} from "@carbon/database/production-record-reads";
 import type * as rows from "@carbon/database/rows";
 import {
   inOrder,
@@ -266,6 +278,7 @@ import {
   isJobLocked,
   isJobOrderStatusHidden,
   isPlannedOrderEditable,
+  isProductionRecordReviewable,
   JOB_LOCKED_MESSAGE,
   JOB_LOCKED_STATUSES,
   JOB_SUPPLY_STATUS_PRIORITY,
@@ -32081,4 +32094,277 @@ export async function writeDemandProjections(
   } catch (err) {
     return forecastEntitlementRefusal(ctx, err);
   }
+}
+
+/** The job a production record belongs to, or undefined when it is not the company's. */
+export async function getProductionRecordJob(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobId: string
+) {
+  return db
+    .selectFrom("job")
+    .select(["jobId", "status"])
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+}
+
+export async function getProductionRecordVersions(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobId: string
+) {
+  const versions = await db
+    .selectFrom("productionRecord as pr")
+    .leftJoin("user as reviewer", "reviewer.id", "pr.reviewedBy")
+    .leftJoin("user as confirmer", "confirmer.id", "pr.confirmedBy")
+    .select([
+      "pr.id",
+      "pr.version",
+      "pr.status",
+      "pr.correctionReason",
+      "pr.snapshotHash",
+      "pr.factsHash",
+      "pr.reviewedAt",
+      "pr.confirmedAt",
+      "reviewer.fullName as reviewedByName",
+      "confirmer.fullName as confirmedByName"
+    ])
+    .where("pr.jobId", "=", jobId)
+    .where("pr.companyId", "=", companyId)
+    .orderBy("pr.version", "desc")
+    .execute();
+  return versions.map((version) => ({
+    ...version,
+    reviewedByName: version.reviewedByName?.trim() || null,
+    confirmedByName: version.confirmedByName?.trim() || null,
+    reviewedAt: toInstant(version.reviewedAt),
+    confirmedAt: version.confirmedAt ? toInstant(version.confirmedAt) : null
+  }));
+}
+
+/** A confirm supersedes the one Confirmed version, so it is the next version confirmed. */
+export function supersedingVersion(
+  versions: { version: number; confirmedAt: string | null }[],
+  selected: { version: number; status: ProductionRecordStatus } | null
+): { version: number; confirmedAt: string } | null {
+  if (selected?.status !== "Superseded") return null;
+  let next: { version: number; confirmedAt: string } | null = null;
+  for (const { version, confirmedAt } of versions) {
+    if (version <= selected.version || confirmedAt === null) continue;
+    if (!next || version < next.version) next = { version, confirmedAt };
+  }
+  return next;
+}
+
+export async function getProductionRecordSnapshot(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  recordId: string
+): Promise<ProductionRecordV1 | null> {
+  const row = await db
+    .selectFrom("productionRecord")
+    .select(["formatVersion", "snapshot"])
+    .where("id", "=", recordId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  // A snapshot of another format must not render through the v1 type.
+  if (!row || row.formatVersion !== PRODUCTION_RECORD_FORMAT_VERSION) {
+    return null;
+  }
+  return row.snapshot as unknown as ProductionRecordV1;
+}
+
+/** Runs inside the caller's transaction: the Job row lock serialises two Review calls. */
+export async function reviewProductionRecordVersion(
+  ctx: ServiceContext,
+  args: {
+    jobId: string;
+    correctionReason: string | null;
+    timeZone: string;
+    now: string;
+  },
+  load: typeof loadProductionRecord = loadProductionRecord
+): Promise<{ recordId: string; version: number } | CarbonError> {
+  const { jobId, timeZone, now } = args;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const job = await db
+    .selectFrom("job")
+    .select(["id", "status"])
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!job) {
+    return ctx.error("notFound", "The job could not be found.");
+  }
+  if (!isProductionRecordReviewable(job.status)) {
+    return ctx.error("rule", "Review opens when the Job is completed.");
+  }
+
+  const versions = await db
+    .selectFrom("productionRecord")
+    .select(["id", "version", "status", "correctionReason"])
+    .where("jobId", "=", jobId)
+    .where("companyId", "=", companyId)
+    .orderBy("version", "desc")
+    .execute();
+  const reviewed = versions.find((v) => v.status === "Reviewed");
+  const confirmed = versions.find((v) => v.status === "Confirmed");
+  const reason = args.correctionReason?.trim() || null;
+
+  if (!reviewed && confirmed && reason === null) {
+    return ctx.error("validation", "A correction needs a reason.");
+  }
+
+  const live = await load(db, companyId, jobId, { timeZone });
+  if (!live) {
+    return ctx.error("notFound", "The job could not be found.");
+  }
+
+  if (reviewed) {
+    const updated = await db
+      .updateTable("productionRecord")
+      .set({
+        ...productionRecordSnapshotColumns(live),
+        reviewedBy: userId,
+        reviewedAt: now,
+        correctionReason:
+          reviewed.version === 1 ? null : (reason ?? reviewed.correctionReason),
+        updatedBy: userId,
+        updatedAt: now
+      })
+      .where("id", "=", reviewed.id)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Reviewed")
+      .returning(["id"])
+      .executeTakeFirst();
+    if (!updated) {
+      return ctx.error(
+        "conflict",
+        "The production record changed. Reload the page."
+      );
+    }
+    return { recordId: reviewed.id, version: reviewed.version };
+  }
+
+  const version = (versions[0]?.version ?? 0) + 1;
+  const inserted = await insertProductionRecordVersion(db, {
+    companyId,
+    jobId,
+    version,
+    status: "Reviewed",
+    live,
+    correctionReason: version === 1 ? null : reason,
+    previousRecordId: confirmed?.id ?? null,
+    reviewedBy: userId,
+    reviewedAt: now,
+    createdBy: userId
+  });
+  return { recordId: inserted.id, version };
+}
+
+/**
+ * Runs inside the caller's transaction. Locks the Job, then the record.
+ * `expectedHash` is the snapshot the confirmer saw: a Review in between
+ * replaces it in place, so the final UPDATE also requires that hash.
+ */
+export async function confirmProductionRecordVersion(
+  ctx: ServiceContext,
+  args: {
+    jobId: string;
+    recordId: string;
+    expectedHash: string;
+    timeZone: string;
+    now: string;
+  },
+  load: typeof loadProductionRecord = loadProductionRecord
+): Promise<{ recordId: string; version: number } | CarbonError> {
+  const { jobId, recordId, expectedHash, timeZone, now } = args;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  // Status is not a fact, so a Job reopened since the review must be refused here.
+  const job = await db
+    .selectFrom("job")
+    .select(["id", "status"])
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!job) {
+    return ctx.error("notFound", "The job could not be found.");
+  }
+  if (!isProductionRecordReviewable(job.status)) {
+    return ctx.error("rule", "Confirm opens when the Job is completed.");
+  }
+
+  const record = await db
+    .selectFrom("productionRecord")
+    .select(["id", "version", "status", "snapshotHash", "factsHash"])
+    .where("id", "=", recordId)
+    .where("jobId", "=", jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!record) {
+    return ctx.error("notFound", "The production record could not be found.");
+  }
+  if (record.status !== "Reviewed") {
+    return ctx.error(
+      "conflict",
+      "Only a reviewed production record can be confirmed."
+    );
+  }
+  if (record.snapshotHash !== expectedHash) {
+    return ctx.error(
+      "conflict",
+      "The production record changed since you opened it. Reload the page."
+    );
+  }
+
+  const live = await load(db, companyId, jobId, { timeZone });
+  if (!live || productionRecordChanged(record, live)) {
+    return ctx.error(
+      "conflict",
+      "The Job changed since the review. Review it again."
+    );
+  }
+
+  await db
+    .updateTable("productionRecord")
+    .set({ status: "Superseded", updatedBy: userId, updatedAt: now })
+    .where("companyId", "=", companyId)
+    .where("jobId", "=", jobId)
+    .where("status", "=", "Confirmed")
+    .returning(["id"])
+    .execute();
+
+  const confirmedRow = await db
+    .updateTable("productionRecord")
+    .set({
+      status: "Confirmed",
+      confirmedBy: userId,
+      confirmedAt: now,
+      updatedBy: userId,
+      updatedAt: now
+    })
+    .where("id", "=", recordId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Reviewed")
+    .where("snapshotHash", "=", expectedHash)
+    .returning(["id"])
+    .executeTakeFirst();
+  if (!confirmedRow) {
+    return ctx.error(
+      "conflict",
+      "The production record changed. Reload the page."
+    );
+  }
+  return { recordId, version: record.version };
 }

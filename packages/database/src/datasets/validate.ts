@@ -4536,6 +4536,21 @@ export function jobs(ctx: ValidationCtx): void {
       `production.genealogyJobKey "${dataset.production.genealogyJobKey}" is not a job key`
     );
   }
+  const recordKey = dataset.production.productionRecordJobKey;
+  if (recordKey !== null) {
+    const recordJob = dataset.production.jobs.find(
+      (job) => job.key === recordKey
+    );
+    if (
+      !recordJob ||
+      recordJob.status !== "Completed" ||
+      recordJob.completedDateOffset === undefined
+    ) {
+      fail(
+        `production.productionRecordJobKey "${recordKey}" is not a Completed job with a completed date`
+      );
+    }
+  }
 }
 
 export function eventsJobAndPicking(ctx: ValidationCtx): void {
@@ -8295,6 +8310,7 @@ export function datasetScope(ctx: ValidationCtx): void {
     ["purchasing.rfqHeader", dataset.purchasing.rfqHeader],
     ["production.genealogyAssembly", production.genealogyAssembly],
     ["production.eventsJobKey", production.eventsJobKey],
+    ["production.productionRecordJobKey", production.productionRecordJobKey],
     ["production.genealogyJobKey", production.genealogyJobKey],
     ["production.openEvent", production.openEvent],
     ["production.batch", production.batch],

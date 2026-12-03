@@ -493,6 +493,7 @@ export const precisionProduction: ProductionData = {
   genealogyInputs: GENEALOGY_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-flange",
   genealogyJobKey: "in-progress",
   // The hydro proof test (position 2) is the one overridden to In Progress.
   openEvent: { operationOrder: 2 },

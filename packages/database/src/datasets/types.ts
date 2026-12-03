@@ -1664,6 +1664,8 @@ export type ProductionData = {
   genealogyAssembly: GenealogyAssemblySpec | null;
   /** JobSpec.key whose operations get production events. */
   eventsJobKey: string | null;
+  /** JobSpec.key of the Completed job that gets a Confirmed Production Record. */
+  productionRecordJobKey: string | null;
   /** JobSpec.key the as-built genealogy hangs off. */
   genealogyJobKey: string | null;
   /** Open Setup event (null endTime) on the events job; use the op overridden to "In Progress". */

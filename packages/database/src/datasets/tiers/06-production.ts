@@ -3,6 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Time, toCalendarDateTime } from "@internationalized/date";
+import {
+  insertProductionRecordVersion,
+  loadProductionRecord
+} from "../../production-record-reads.ts";
 import { resolveDate, resolveTimestamp } from "../dates.ts";
 import { bootstrapIdByName } from "../helpers/bootstrap-lookup.ts";
 import {
@@ -12,6 +16,7 @@ import {
 import {
   insertId,
   insertRow,
+  kyselyOn,
   maybeOne,
   need,
   nextSequence,
@@ -907,4 +912,40 @@ async function seedGenealogy(
       updatedBy: ctx.userId
     });
   }
+}
+
+/**
+ * Version 1, Confirmed, built with the ERP's own loader and builder so its hash
+ * matches the live record. Tier 12 calls it last, after every row it reads exists.
+ */
+export async function seedProductionRecord(ctx: Ctx): Promise<void> {
+  const key = ctx.dataset.production.productionRecordJobKey;
+  if (!key) return;
+  const spec = ctx.dataset.production.jobs.find((job) => job.key === key);
+  if (!spec || spec.completedDateOffset === undefined) {
+    throw new Error(
+      `Seed: production record job "${key}" has no completed date`
+    );
+  }
+  const jobId = need(ctx.refs.documents, `job:${key}`);
+  const db = kyselyOn(ctx.client);
+  const live = await loadProductionRecord(db, ctx.companyId, jobId, {
+    timeZone: ctx.timeZone
+  });
+  if (!live) {
+    throw new Error(`Seed: production record job "${key}" was not found`);
+  }
+  const reviewedOn = spec.completedDateOffset + 1;
+  await insertProductionRecordVersion(db, {
+    companyId: ctx.companyId,
+    jobId,
+    version: 1,
+    status: "Confirmed",
+    live,
+    reviewedBy: ctx.userId,
+    reviewedAt: resolveTimestamp(ctx.anchor, reviewedOn, "15:00:00"),
+    confirmedBy: ctx.userId,
+    confirmedAt: resolveTimestamp(ctx.anchor, reviewedOn, "16:00:00"),
+    createdBy: ctx.userId
+  });
 }

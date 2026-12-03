@@ -31,6 +31,7 @@ export const PAGES = [
       "jobOperationTrackedEntity",
       "productionEvent",
       "productionQuantity",
+      "productionRecord",
       "rework",
       "capacityReservation"
     ],
