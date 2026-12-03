@@ -527,7 +527,16 @@ export function topLevelRegions(text: string): Region[] {
     if (previous) previous.end = start;
     regions.push({ start, end: text.length, name });
   };
+  let inTemplate = false;
   for (const line of text.split("\n")) {
+    // A template literal's text wraps to column 0 (`description: \`…\n
+    // warehouse; …\``); that line declares nothing.
+    const continues = inTemplate;
+    inTemplate = endsInTemplate(line, inTemplate);
+    if (continues) {
+      offset += line.length + 1;
+      continue;
+    }
     if (/^[A-Za-z_$@]/.test(line)) {
       const m = DECLARATION.exec(line);
       className = m?.[3] ?? null;
@@ -539,6 +548,21 @@ export function topLevelRegions(text: string): Region[] {
     offset += line.length + 1;
   }
   return regions;
+}
+
+/** Whether a template literal is still open at the end of `line`. */
+function endsInTemplate(line: string, open: boolean): boolean {
+  let quote: string | null = open ? "`" : null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    }
+  }
+  return quote === "`";
 }
 
 export function regionOf(regions: Region[], index: number): Region | undefined {

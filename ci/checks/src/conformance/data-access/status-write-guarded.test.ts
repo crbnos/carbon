@@ -509,6 +509,17 @@ export async function voidReceipt(trx, id) {
     ]);
   });
 
+  it("names the definition, not a line of a description that wraps to column 0", () => {
+    const ts = `export const setReceiptStatus = defineServiceFn({
+  description: \`Sets the status. A failure posting to the
+warehouse; is returned as a refusal.\`,
+  run: async (tx, id) => {
+    await tx.updateTable("receipt").set({ status: "Posted" }).where("id", "=", id).execute();
+  }
+});`;
+    expect(statusSnippets(ts)).toEqual(["setReceiptStatus: receipt.status"]);
+  });
+
   it("ignores status-named columns that are not a lifecycle", () => {
     const ts = `export async function edit(trx) {
   await trx.updateTable("employeeJob").set({ flsaStatus: "Exempt" }).where("id", "=", id).execute();
