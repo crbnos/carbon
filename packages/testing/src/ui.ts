@@ -615,6 +615,9 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
     },
     async title() {
       await idle();
+      // A dialog that saved a record and led to its page can still be closing
+      // over it, and its heading ("Build") would be read as the record's.
+      if (scope === page) await expect(page.getByRole("dialog")).toHaveCount(0);
       return textOf(scope.getByRole("heading").first());
     },
     named(record) {
