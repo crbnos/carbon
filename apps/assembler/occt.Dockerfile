@@ -40,3 +40,5 @@ RUN cmake -G Ninja .. \
 # Minimal image that just carries /opt/occt so the app Dockerfile can COPY it.
 FROM debian:bookworm-slim
 COPY --from=occt /opt/occt /opt/occt
+# Nothing runs in it, but a container started from it is not root.
+USER nobody

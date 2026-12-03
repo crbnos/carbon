@@ -175,7 +175,8 @@ RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' \
 # build, without the npm, corepack, yarn and headers that image adds around it.
 FROM debian:bookworm-slim AS runner
 ARG APP
-# The node user matches the official image, for a deployment that runs as uid 1000.
+# The server runs as node (uid 1000, as in the official image), never root. It
+# reads the files copied below and writes only to the temp dir.
 RUN groupadd --gid 1000 node \
     && useradd --uid 1000 --gid node --shell /bin/sh --create-home node
 COPY --from=node:24.22.1-slim /usr/local/bin/node /usr/local/bin/node
@@ -198,6 +199,7 @@ COPY apps/${APP}/server ./apps/${APP}/server
 COPY --from=build /repo/apps/${APP}/build ./apps/${APP}/build
 EXPOSE 3000
 WORKDIR /repo/apps/${APP}
+USER node
 # The start script's own command (apps/*/package.json), run by Node as the
 # container's first process, so a stop signal reaches the server and it closes
 # cleanly. A script runner in between (pnpm, node --run) swallows the signal.

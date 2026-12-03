@@ -66,20 +66,25 @@ ENV CI=1 \
     FCL_PREFIX=/opt/fcl LIBCCD_PREFIX=/opt/fcl EIGEN_PREFIX=/usr OCTOMAP_PREFIX=/usr \
     DRACO_PREFIX=/opt/draco
 
-COPY . /src
+# corepack links pnpm into /usr/local/bin, so it is enabled as root. Everything
+# after runs as the node image's node user (uid 1000), which owns what it
+# writes: /src and the Rust toolchain's home.
+RUN corepack enable
+COPY --chown=node:node . /src
 WORKDIR /src
+USER node
 
 # TypeScript: the same install the production image runs (see /Dockerfile), then
 # both server apps (the ERP build also generates the MCP tool manifest), then the
 # unit tests. All of it, and the Rust dependency download, runs while the native
 # stages compile: OpenCASCADE is the longest step on a small machine.
-RUN corepack enable && pnpm --version
+RUN pnpm --version
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build:erp && pnpm run build:mes
 # Tests run offline. A failure is reported, never fatal.
 RUN timeout 1200 pnpm run test || echo "WARNING: unit tests reported failures"
-COPY --from=rust /usr/local/rustup /usr/local/rustup
-COPY --from=rust /usr/local/cargo /usr/local/cargo
+COPY --chown=node:node --from=rust /usr/local/rustup /usr/local/rustup
+COPY --chown=node:node --from=rust /usr/local/cargo /usr/local/cargo
 RUN cargo fetch --locked
 
 # Rust: the native libraries arrive here. A dev build keeps debug info for the auditor.
