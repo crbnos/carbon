@@ -72,6 +72,7 @@ export const TestRegistry = {
     "fixedAsset",
     "fixedAsset.capitalize",
     "fixedAsset.register",
+    "group",
     "inspectionPlan",
     "itemPostingGroup",
     "job",

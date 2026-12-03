@@ -72,6 +72,10 @@ export interface Ui {
   /** Taps the link or menu item that reads `name` and returns the file it
    *  downloads, as the person gets it. Fails when the download does. */
   download(name: string): Promise<{ name: string; text: string }>;
+  /** Types into the list labelled so to look for `text`, as a person does
+   *  in a picker that lists nothing they want until searched (the people
+   *  pickers). The list stays open; `press` picks from it. */
+  search(label: string, text: string): Promise<void>;
   /** Types into a cell of a grid, found as a reader finds it: the row that
    *  holds `row`, under the heading `column`. */
   enter(row: string, column: string, value: string | number): Promise<void>;
@@ -524,6 +528,12 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
         name: file.suggestedFilename(),
         text: await readFile(await file.path(), "utf8")
       };
+    },
+    async search(label, text) {
+      await idle();
+      const box = scope.getByRole("combobox", byName(labelled(label)));
+      await box.click();
+      await box.pressSequentially(text);
     },
     async enter(row, column, value) {
       await idle();

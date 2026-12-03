@@ -59,6 +59,7 @@ import {
   setLaborRates
 } from "./records/service/service-job.ts";
 import { companySettings } from "./records/settings/company-settings.ts";
+import { group } from "./records/users/group.ts";
 
 export { expect } from "@carbon/testing/helpers";
 
@@ -75,6 +76,7 @@ function bindRecords(context: Context) {
     demandForecast: bindCreate(demandForecast, context),
     depreciationRun: bindCreate(depreciationRun, context),
     fixedAsset: bindCreate(fixedAsset, context),
+    group: bindCreate(group, context),
     inspectionPlan: bindCreate(inspectionPlan, context),
     itemPostingGroup: bindCreate(itemPostingGroup, context),
     job: bindCreate(job, context),
