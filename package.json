@@ -24,7 +24,7 @@
     "supabase": "catalog:",
     "tinyglobby": "catalog:",
     "@oxc-node/cli": "catalog:",
-    "turbo": "2.11.7",
+    "turbo": "2.11.13",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"
