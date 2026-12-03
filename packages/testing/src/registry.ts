@@ -66,6 +66,7 @@ export const TestRegistry = {
     "customer",
     "customer.contact",
     "customer.location",
+    "customerPortal",
     "customerType",
     "demandForecast",
     "fixedAsset",

@@ -47,6 +47,7 @@ import { process } from "./records/resources/process.ts";
 import { training } from "./records/resources/training.ts";
 import { workCenter } from "./records/resources/work-center.ts";
 import { contract } from "./records/sales/contract.ts";
+import { customerPortal } from "./records/sales/customer-portal.ts";
 import { customerType } from "./records/sales/customer-type.ts";
 import { customer } from "./records/sales/customer.ts";
 import { quote } from "./records/sales/quote.ts";
@@ -69,6 +70,7 @@ function bindRecords(context: Context) {
     changeNotice: bindCreate(changeNotice, context),
     contract: bindCreate(contract, context),
     customer: bindCreate(customer, context),
+    customerPortal: bindCreate(customerPortal, context),
     customerType: bindCreate(customerType, context),
     demandForecast: bindCreate(demandForecast, context),
     depreciationRun: bindCreate(depreciationRun, context),
