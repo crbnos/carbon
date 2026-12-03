@@ -65,32 +65,49 @@ test.beforeAll(async ({ db }) => {
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
-    const child = { companyId: f.companyId, createdBy: USER };
-    const operation = await trx
-      .insertInto("methodOperation")
-      .values({
-        ...child,
-        makeMethodId: version1,
-        processId: `${f.prefix}-cut`,
-        description: "Cut"
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    await trx
-      .insertInto("methodMaterial")
-      .values({
-        ...child,
-        makeMethodId: version1,
-        methodOperationId: operation.id,
-        itemId: f.partId,
-        itemType: "Part",
-        methodType: "Pull from Inventory",
-        quantity: 2,
-        unitOfMeasureCode: "EA"
-      })
-      .execute();
+    await addRouting(trx, version1, "Cut", {
+      itemId: f.partId,
+      methodType: "Pull from Inventory",
+      quantity: 2
+    });
   });
 });
+
+/** One operation on a make method, with one BOM line consumed at it. */
+async function addRouting(
+  trx: Parameters<Parameters<typeof seed>[1]>[0],
+  makeMethodId: string,
+  description: string,
+  line: {
+    itemId: string;
+    methodType: "Pull from Inventory" | "Make to Order";
+    quantity: number;
+    materialMakeMethodId?: string;
+  }
+) {
+  const child = { companyId: f.companyId, createdBy: USER };
+  const operation = await trx
+    .insertInto("methodOperation")
+    .values({
+      ...child,
+      makeMethodId,
+      processId: `${f.prefix}-cut`,
+      description
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await trx
+    .insertInto("methodMaterial")
+    .values({
+      ...child,
+      ...line,
+      makeMethodId,
+      methodOperationId: operation.id,
+      itemType: "Part",
+      unitOfMeasureCode: "EA"
+    })
+    .execute();
+}
 
 const context = () =>
   createServiceContext({
@@ -174,4 +191,131 @@ test("a job made from version 1 saves back into the active version 2", async ({
 
   expect(await contents(version2.data!.id)).toEqual(before);
   expect(await contents(version1)).toEqual(before);
+});
+
+test("a sub-assembly saves into its own item's active method, with its job or alone", async ({
+  db
+}) => {
+  const subId = `${f.prefix}-sub`;
+  const topId = `${f.prefix}-top`;
+  const jobId = `${f.prefix}-job-top`;
+  let subVersion1 = "";
+  let topMethod = "";
+  await seed(f, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values(
+        [
+          { id: subId, name: "Bracket" },
+          { id: topId, name: "Frame" }
+        ].map((item) => ({
+          ...item,
+          readableId: item.id.toUpperCase(),
+          type: "Part" as const,
+          itemTrackingType: "Inventory" as const,
+          replenishmentSystem: "Make" as const,
+          unitOfMeasureCode: "EA",
+          companyId: f.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+    const activate = async (itemId: string) =>
+      (
+        await trx
+          .updateTable("makeMethod")
+          .set({ status: "Active" })
+          .where("itemId", "=", itemId)
+          .where("companyId", "=", f.companyId)
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    subVersion1 = await activate(subId);
+    topMethod = await activate(topId);
+    await addRouting(trx, subVersion1, "Weld", {
+      itemId: f.partId,
+      methodType: "Pull from Inventory",
+      quantity: 3
+    });
+    await addRouting(trx, topMethod, "Assemble", {
+      itemId: subId,
+      methodType: "Make to Order",
+      quantity: 1,
+      materialMakeMethodId: subVersion1
+    });
+    await trx
+      .insertInto("job")
+      .values({
+        id: jobId,
+        jobId: "J-top",
+        itemId: topId,
+        quantity: 1,
+        unitOfMeasureCode: "EA",
+        locationId: f.locationId,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+
+  await getMethod(context(), {
+    type: "itemToJob",
+    sourceId: topId,
+    targetId: jobId,
+    parts: ALL_PARTS
+  });
+  const top = await contents(topMethod);
+  const sub = await contents(subVersion1);
+  expect(top).toEqual({
+    operations: ["Assemble"],
+    materials: [{ itemId: subId, quantity: 1, atOwnOperation: true }]
+  });
+  expect(sub).toEqual({
+    operations: ["Weld"],
+    materials: [{ itemId: f.partId, quantity: 3, atOwnOperation: true }]
+  });
+
+  const subVersion2 = await createMakeMethodVersion(client, db, {
+    copyFromId: subVersion1,
+    version: 2,
+    companyId: f.companyId,
+    createdBy: USER
+  });
+  expect(subVersion2.error).toBeNull();
+  await f.db
+    .updateTable("makeMethod")
+    .set({ status: "Archived" })
+    .where("id", "=", subVersion1)
+    .execute();
+  await f.db
+    .updateTable("makeMethod")
+    .set({ status: "Active" })
+    .where("id", "=", subVersion2.data!.id)
+    .execute();
+
+  await getMethod(context(), {
+    type: "jobToItem",
+    sourceId: jobId,
+    targetId: topMethod,
+    parts: ALL_PARTS
+  });
+  expect(await contents(topMethod)).toEqual(top);
+  expect(await contents(subVersion2.data!.id)).toEqual(sub);
+  expect(await contents(subVersion1)).toEqual(sub);
+
+  // Saved on its own, the sub-assembly brings only its own operations.
+  const subLevel = await f.db
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", jobId)
+    .where("itemId", "=", subId)
+    .executeTakeFirstOrThrow();
+  await getMethod(context(), {
+    type: "jobMakeMethodToItem",
+    sourceId: subLevel.id,
+    targetId: subVersion2.data!.id,
+    parts: ALL_PARTS
+  });
+  expect(await contents(subVersion2.data!.id)).toEqual(sub);
+  expect(await contents(topMethod)).toEqual(top);
 });

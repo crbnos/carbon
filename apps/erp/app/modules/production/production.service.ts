@@ -16842,7 +16842,7 @@ export async function copyMethodCorrections(
     .where("companyId", "=", companyId)
     .execute();
   if (materials.length > 0) {
-    const materialIds = await newIds(trx, null, materials.length);
+    const materialIds = await newIds(trx, "mmat", materials.length);
     await trx
       .insertInto("methodMaterial")
       .values(
@@ -17694,7 +17694,7 @@ async function insertSavedBackMaterials(
     for (const row of rows) operationBySource[row.id] = row.operationId;
   }
 
-  const ids = await newIds(trx, null, lines.length);
+  const ids = await newIds(trx, "mmat", lines.length);
   const rows = lines.map(({ sourceId, ...row }, i) => {
     const sourceOperationId = operationBySource[sourceId];
     const operation = sourceOperationId
@@ -17760,17 +17760,31 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
     if (m.itemId && m.id) byItemId[m.itemId] = m.id;
   }
 
-  const byLevel = new Map<string, string>();
+  const byLevel = new Map<string, { itemId: string; target?: string }>();
   for (const node of levels) {
-    const target = node.data.isRoot
-      ? args.rootTarget
-      : byItemId[node.data.itemId];
-    if (!target) {
-      throw new Error(`No make method for item ${node.data.itemId}`);
-    }
-    byLevel.set(args.level(node), target);
+    byLevel.set(args.level(node), {
+      itemId: node.data.itemId,
+      target: node.data.isRoot ? args.rootTarget : byItemId[node.data.itemId]
+    });
   }
-  return { byLevel, byItemId };
+  return {
+    byItemId,
+    levels: [...byLevel.keys()],
+    // A level with nothing to save needs no method: an item that is not
+    // made, a Material say, has none.
+    methods: [
+      ...new Set([...byLevel.values()].flatMap(({ target }) => target ?? []))
+    ],
+    of(level: string) {
+      const entry = byLevel.get(level);
+      if (!entry?.target) {
+        throw new NotFoundError(
+          `No make method for item ${entry?.itemId ?? level}`
+        );
+      }
+      return entry.target;
+    }
+  };
 }
 
 /** Quote BOM lines with their part ↔ step links, already remapped onto the
@@ -18226,7 +18240,7 @@ export async function getMethod(
             []) as Database["public"]["Tables"]["methodMaterial"]["Row"][]
         ).filter((material) => !isZeroQuantity(material.quantity));
         if (parts.billOfMaterial && materialsToCopy.length > 0) {
-          const materialIds = await newIds(trx, null, materialsToCopy.length);
+          const materialIds = await newIds(trx, "mmat", materialsToCopy.length);
           await trx
             .insertInto("methodMaterial")
             .values(
@@ -21631,17 +21645,14 @@ export async function getMethod(
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) throw new NotFoundError("Job method tree not found");
 
-      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
-        db,
-        {
-          tree: jobMethodTree,
-          level: (node) => node.data.jobMaterialMakeMethodId,
-          rootTarget: makeMethod.data.id,
-          companyId
-        }
-      );
+      const targets = await saveBackTargets(db, {
+        tree: jobMethodTree,
+        level: (node) => node.data.jobMaterialMakeMethodId,
+        rootTarget: makeMethod.data.id,
+        companyId
+      });
 
-      // Only this job's levels, each placed by the map above.
+      // Only this job's levels, each placed by `targets`.
       const jobOperations = await many<
         "jobOperation",
         Tables["jobOperation"]["Row"] & {
@@ -21654,7 +21665,7 @@ export async function getMethod(
       >(
         db,
         "jobOperation",
-        { jobMakeMethodId: [...byLevel.keys()], companyId },
+        { jobMakeMethodId: targets.levels, companyId },
         {
           embed: {
             jobOperationTool: {
@@ -21684,7 +21695,7 @@ export async function getMethod(
       }
 
       await withTransaction(db, async (trx) => {
-        const makeMethodsToDelete = [...new Set(byLevel.values())];
+        const makeMethodsToDelete = targets.methods;
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -21702,8 +21713,8 @@ export async function getMethod(
             if (isZeroQuantity(child.data.quantity)) return;
             materialInserts.push({
               sourceId: child.data.methodMaterialId,
-              makeMethodId: byLevel.get(node.data.jobMaterialMakeMethodId)!,
-              materialMakeMethodId: makeMethodByItemId[child.data.itemId],
+              makeMethodId: targets.of(node.data.jobMaterialMakeMethodId),
+              materialMakeMethodId: targets.byItemId[child.data.itemId],
               itemId: child.data.itemId,
               itemType: child.data.itemType,
               kit: child.data.kit,
@@ -21751,7 +21762,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           jobOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: byLevel.get(op.jobMakeMethodId!)!,
+              makeMethodId: targets.of(op.jobMakeMethodId!),
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -21781,14 +21792,13 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts;
             const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
+              await newIds(trx, "mop", operationInserts.length)
             ).map((id) => ({ id }));
             await trx
               .insertInto("methodOperation")
               .values(
-                operationRows.map((row, i) => ({
+                operationInserts.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
                 })) as never
@@ -21799,7 +21809,7 @@ export async function getMethod(
               if (operation.id) {
                 operationIdMap[operation.id] = {
                   id: operationIds[i]!.id,
-                  makeMethodId: operationRows[i]!.makeMethodId
+                  makeMethodId: operationInserts[i]!.makeMethodId
                 };
               }
             });
@@ -21975,17 +21985,14 @@ export async function getMethod(
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) throw new NotFoundError("Method tree not found");
 
-      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
-        db,
-        {
-          tree: jobMethodTree,
-          level: (node) => node.data.jobMaterialMakeMethodId,
-          rootTarget: makeMethod.data.id,
-          companyId
-        }
-      );
+      const targets = await saveBackTargets(db, {
+        tree: jobMethodTree,
+        level: (node) => node.data.jobMaterialMakeMethodId,
+        rootTarget: makeMethod.data.id,
+        companyId
+      });
 
-      // Only this job's levels, each placed by the map above.
+      // Only this job's levels, each placed by `targets`.
       const jobOperations = await many<
         "jobOperation",
         Tables["jobOperation"]["Row"] & {
@@ -21998,7 +22005,7 @@ export async function getMethod(
       >(
         db,
         "jobOperation",
-        { jobMakeMethodId: [...byLevel.keys()], companyId },
+        { jobMakeMethodId: targets.levels, companyId },
         {
           embed: {
             jobOperationTool: {
@@ -22028,7 +22035,7 @@ export async function getMethod(
       }
 
       await withTransaction(db, async (trx) => {
-        const makeMethodsToDelete = [...new Set(byLevel.values())];
+        const makeMethodsToDelete = targets.methods;
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -22046,8 +22053,8 @@ export async function getMethod(
             if (isZeroQuantity(child.data.quantity)) return;
             materialInserts.push({
               sourceId: child.data.methodMaterialId,
-              makeMethodId: byLevel.get(node.data.jobMaterialMakeMethodId)!,
-              materialMakeMethodId: makeMethodByItemId[child.data.itemId],
+              makeMethodId: targets.of(node.data.jobMaterialMakeMethodId),
+              materialMakeMethodId: targets.byItemId[child.data.itemId],
               itemId: child.data.itemId,
               itemType: child.data.itemType,
               kit: child.data.kit,
@@ -22095,7 +22102,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           jobOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: byLevel.get(op.jobMakeMethodId!)!,
+              makeMethodId: targets.of(op.jobMakeMethodId!),
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -22126,14 +22133,13 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts;
             const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
+              await newIds(trx, "mop", operationInserts.length)
             ).map((id) => ({ id }));
             await trx
               .insertInto("methodOperation")
               .values(
-                operationRows.map((row, i) => ({
+                operationInserts.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
                 })) as never
@@ -22144,7 +22150,7 @@ export async function getMethod(
               if (operation.id) {
                 operationIdMap[operation.id] = {
                   id: operationIds[i]!.id,
-                  makeMethodId: operationRows[i]!.makeMethodId
+                  makeMethodId: operationInserts[i]!.makeMethodId
                 };
               }
             });
@@ -23305,7 +23311,7 @@ export async function getMethod(
         const materialIdMap = new Map<string, string>();
         if (parts.billOfMaterial && materialsToCopy.length > 0) {
           // Made before the insert: RETURNING has no order to pair them by.
-          const materialIds = await newIds(trx, null, materialsToCopy.length);
+          const materialIds = await newIds(trx, "mmat", materialsToCopy.length);
           materialsToCopy.forEach((material, i) => {
             materialIdMap.set(material.id, materialIds[i]!);
           });
@@ -23574,17 +23580,14 @@ export async function getMethod(
       const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
       if (!quoteMethodTree) throw new NotFoundError("Method tree not found");
 
-      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
-        db,
-        {
-          tree: quoteMethodTree,
-          level: (node) => node.data.quoteMaterialMakeMethodId,
-          rootTarget: makeMethod.data.id,
-          companyId
-        }
-      );
+      const targets = await saveBackTargets(db, {
+        tree: quoteMethodTree,
+        level: (node) => node.data.quoteMaterialMakeMethodId,
+        rootTarget: makeMethod.data.id,
+        companyId
+      });
 
-      // Only this quote's levels, each placed by the map above.
+      // Only this quote's levels, each placed by `targets`.
       const quoteOperations = await many<
         "quoteOperation",
         Tables["quoteOperation"]["Row"] & {
@@ -23597,7 +23600,7 @@ export async function getMethod(
       >(
         db,
         "quoteOperation",
-        { quoteMakeMethodId: [...byLevel.keys()], companyId },
+        { quoteMakeMethodId: targets.levels, companyId },
         {
           embed: {
             quoteOperationTool: {
@@ -23627,7 +23630,7 @@ export async function getMethod(
       }
 
       await withTransaction(db, async (trx) => {
-        const makeMethodsToDelete = [...new Set(byLevel.values())];
+        const makeMethodsToDelete = targets.methods;
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -23647,8 +23650,8 @@ export async function getMethod(
               if (isZeroQuantity(child.data.quantity)) return;
               materialInserts.push({
                 sourceId: child.data.methodMaterialId,
-                makeMethodId: byLevel.get(node.data.quoteMaterialMakeMethodId)!,
-                materialMakeMethodId: makeMethodByItemId[child.data.itemId],
+                makeMethodId: targets.of(node.data.quoteMaterialMakeMethodId),
+                materialMakeMethodId: targets.byItemId[child.data.itemId],
                 itemId: child.data.itemId,
                 itemType: child.data.itemType,
                 kit: child.data.kit,
@@ -23698,7 +23701,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           quoteOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: byLevel.get(op.quoteMakeMethodId!)!,
+              makeMethodId: targets.of(op.quoteMakeMethodId!),
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -23728,14 +23731,13 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts;
             const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
+              await newIds(trx, "mop", operationInserts.length)
             ).map((id) => ({ id }));
             await trx
               .insertInto("methodOperation")
               .values(
-                operationRows.map((row, i) => ({
+                operationInserts.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
                 })) as never
@@ -23746,7 +23748,7 @@ export async function getMethod(
               if (operation.id) {
                 operationIdMap[operation.id] = {
                   id: operationIds[i]!.id,
-                  makeMethodId: operationRows[i]!.makeMethodId
+                  makeMethodId: operationInserts[i]!.makeMethodId
                 };
               }
             });
@@ -23915,17 +23917,14 @@ export async function getMethod(
       if (!quoteMethodTree)
         throw new NotFoundError("Job method tree not found");
 
-      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
-        db,
-        {
-          tree: quoteMethodTree,
-          level: (node) => node.data.quoteMaterialMakeMethodId,
-          rootTarget: makeMethod.data.id,
-          companyId
-        }
-      );
+      const targets = await saveBackTargets(db, {
+        tree: quoteMethodTree,
+        level: (node) => node.data.quoteMaterialMakeMethodId,
+        rootTarget: makeMethod.data.id,
+        companyId
+      });
 
-      // Only this quote's levels, each placed by the map above.
+      // Only this quote's levels, each placed by `targets`.
       const quoteOperations = await many<
         "quoteOperation",
         Tables["quoteOperation"]["Row"] & {
@@ -23938,7 +23937,7 @@ export async function getMethod(
       >(
         db,
         "quoteOperation",
-        { quoteMakeMethodId: [...byLevel.keys()], companyId },
+        { quoteMakeMethodId: targets.levels, companyId },
         {
           embed: {
             quoteOperationTool: {
@@ -23968,7 +23967,7 @@ export async function getMethod(
       }
 
       await withTransaction(db, async (trx) => {
-        const makeMethodsToDelete = [...new Set(byLevel.values())];
+        const makeMethodsToDelete = targets.methods;
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -23988,8 +23987,8 @@ export async function getMethod(
               if (isZeroQuantity(child.data.quantity)) return;
               materialInserts.push({
                 sourceId: child.data.methodMaterialId,
-                makeMethodId: byLevel.get(node.data.quoteMaterialMakeMethodId)!,
-                materialMakeMethodId: makeMethodByItemId[child.data.itemId],
+                makeMethodId: targets.of(node.data.quoteMaterialMakeMethodId),
+                materialMakeMethodId: targets.byItemId[child.data.itemId],
                 itemId: child.data.itemId,
                 kit: child.data.kit,
                 itemType: child.data.itemType,
@@ -24033,7 +24032,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           quoteOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: byLevel.get(op.quoteMakeMethodId!)!,
+              makeMethodId: targets.of(op.quoteMakeMethodId!),
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -24063,14 +24062,13 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts;
             const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
+              await newIds(trx, "mop", operationInserts.length)
             ).map((id) => ({ id }));
             await trx
               .insertInto("methodOperation")
               .values(
-                operationRows.map((row, i) => ({
+                operationInserts.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
                 })) as never
@@ -24081,7 +24079,7 @@ export async function getMethod(
               if (operation.id) {
                 operationIdMap[operation.id] = {
                   id: operationIds[i]!.id,
-                  makeMethodId: operationRows[i]!.makeMethodId
+                  makeMethodId: operationInserts[i]!.makeMethodId
                 };
               }
             });
