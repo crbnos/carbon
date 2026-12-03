@@ -8,8 +8,7 @@
     "@carbon/config": "workspace:*",
     "@carbon/testing": "workspace:*",
     "@carbon/utils": "workspace:*",
-    "@e2e-dev/web": "0.17.0",
     "@internationalized/date": "catalog:",
-    "e2e": "0.25.0"
+    "@playwright/test": "1.65.1"
   }
 }

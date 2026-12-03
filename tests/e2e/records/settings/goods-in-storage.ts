@@ -11,7 +11,7 @@ export async function setGoodsInStorage(
   location: string,
   units: { inspection: string; rejected: string }
 ) {
-  await app.open("/x/settings/quality");
+  await app.goto("/x/settings/quality");
   await ui.choose(`${location} inspection storage unit`, units.inspection);
   await ui.choose(`${location} rejected storage unit`, units.rejected);
 }

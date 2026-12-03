@@ -9,6 +9,7 @@ import {
   test,
   type TestFormInput
 } from "@carbon/testing/helpers";
+import { sessionFile } from "./context.ts";
 import { activateAccounting } from "./records/accounting/activation.ts";
 import { storageUnit } from "./records/inventory/storage-unit.ts";
 import { onboard } from "./records/onboarding.ts";
@@ -23,28 +24,24 @@ const signIn = form<TestFormInput<typeof magicLinkValidator>>("login");
 // with accounting on, supplier approval required and goods-in storage set,
 // as a company sets them up.
 // The session is the MES's too.
-test.setup(
-  "sign in and onboard",
-  { sessions: ["user"] },
-  async ({ app, browser, session, ui }) => {
-    await app.open("/login");
-    await ui.save(signIn, { email: process.env.CARBON_TEST_EMAIL ?? "" });
-    const { company } = await onboard({ app, ui });
-    await expect
-      .poll(() => browser.evaluate(() => location.pathname), {
-        message: "onboarding did not end in the app",
-        timeout: 30_000
-      })
-      .toMatch(/^\/x(\/|$)/);
-    await activateAccounting({ app, ui }, company.name ?? "");
-    await requireSupplierApproval({ app, ui });
-    // Where received goods wait for an inspection, and where rejected ones go.
-    const inspection = await storageUnit.create({ app, ui });
-    const rejected = await storageUnit.create({ app, ui });
-    await setGoodsInStorage({ app, ui }, "Headquarters", {
-      inspection: inspection.name,
-      rejected: rejected.name
-    });
-    await session.save("user");
-  }
-);
+test("sign in and onboard", async ({ page, ui }) => {
+  await page.goto("/login");
+  await ui.save(signIn, { email: process.env.CARBON_TEST_EMAIL ?? "" });
+  const { company } = await onboard({ app: page, ui });
+  await expect
+    .poll(() => page.evaluate(() => location.pathname), {
+      message: "onboarding did not end in the app",
+      timeout: 30_000
+    })
+    .toMatch(/^\/x(\/|$)/);
+  await activateAccounting({ app: page, ui }, company.name ?? "");
+  await requireSupplierApproval({ app: page, ui });
+  // Where received goods wait for an inspection, and where rejected ones go.
+  const inspection = await storageUnit.create({ app: page, ui });
+  const rejected = await storageUnit.create({ app: page, ui });
+  await setGoodsInStorage({ app: page, ui }, "Headquarters", {
+    inspection: inspection.name,
+    rejected: rejected.name
+  });
+  await page.context().storageState({ path: sessionFile });
+});

@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("purchasing.supplier-quote", { session: "user" }, () => {
+test.describe("purchasing.supplier-quote", () => {
   test("a supplier's quote becomes a purchase order at its price", async ({
     carbon
   }) => {

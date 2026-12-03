@@ -97,13 +97,13 @@ export type Carbon = ReturnType<typeof bindRecords> & {
 /** `@carbon/testing`'s `test`, with the records as `carbon` in every test. */
 export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
   shared: [
-    // oxlint-disable-next-line no-empty-pattern -- e2e reads what a fixture needs from this pattern
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
     async ({}, use) => {
       await use({});
     },
     { scope: "worker" }
   ],
-  carbon: async ({ app, ui, shared, fakerSeed }, use) => {
+  carbon: async ({ page, ui, shared, fakerSeed }, use) => {
     /** Makes `name` once per worker; a failure lets the next test try again. */
     async function once<Name extends keyof Shared>(
       name: Name,
@@ -154,9 +154,9 @@ export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
           async () => (await records.storageUnit.create()).name
         )
     };
-    const records = bindRecords({ app, ui, setup });
+    const records = bindRecords({ app: page, ui, setup });
 
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- an e2e fixture hands its value to use(); it is not a React hook
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use({
       ...records,
       setup,

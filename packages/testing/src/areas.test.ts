@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { areasFilter, changeAreas, testAreas } from "./areas";
+import { changeAreas, reachedTests, testAreas } from "./areas";
 
 const layout = {
   suite: "tests/e2e",
@@ -95,39 +95,23 @@ describe("changeAreas", () => {
   });
 });
 
-describe("areasFilter", () => {
+describe("reachedTests", () => {
   const tests = [
-    { id: "setup", file: "sign-in.setup.e2e.ts", titlePath: [], tags: [] },
-    { id: "order", file: "sales/order.e2e.ts", titlePath: [], tags: [] },
-    {
-      id: "inspection",
-      file: "quality/inspection.e2e.ts",
-      titlePath: [],
-      tags: []
-    }
+    "tests/e2e/sales/order.e2e.ts",
+    "tests/e2e/quality/inspection.e2e.ts"
   ];
-  const run = (changed: string[]) =>
-    // The filter reads files by their absolute paths.
-    areasFilter(layout, (path) => read(path.replace("/repo/", ""))).filter(
-      tests,
-      {
-        projectRoot: "/repo/tests/e2e",
-        changes: { base: "abc", root: "/repo", files: changed },
-        signal: new AbortController().signal,
-        log: () => {},
-        redact: (text) => text
-      }
-    );
+  const run = (changed: string[]) => reachedTests(layout, changed, tests, read);
 
   it("leaves out a test the change does not reach", () => {
-    const result = run(["apps/erp/app/modules/inventory/receipt.ts"]);
-    expect(Object.keys(result.exclude)).toEqual(["inspection"]);
-    expect(result.relevance).toEqual({ order: 1 });
+    expect(run(["apps/erp/app/modules/inventory/receipt.ts"])).toEqual({
+      files: ["tests/e2e/sales/order.e2e.ts"],
+      note: "modules changed: inventory"
+    });
   });
 
   it("runs every test for a change in no one module", () => {
-    const result = run(["packages/react/src/Button.tsx"]);
-    expect(result.exclude).toEqual({});
-    expect(result.note).toContain("packages/react/src/Button.tsx");
+    expect(run(["packages/react/src/Button.tsx"])).toEqual({
+      note: "packages/react/src/Button.tsx is in no one module, so every test runs"
+    });
   });
 });

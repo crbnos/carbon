@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { WebApp } from "@e2e-dev/web";
+import type { Page } from "@playwright/test";
 import type { Ui } from "./ui.ts";
 
 /** What a record's functions get: `app` opens a page, `ui` uses what is on it. */
 export interface RecordContext {
-  app: WebApp;
+  app: Page;
   ui: Ui;
 }
 

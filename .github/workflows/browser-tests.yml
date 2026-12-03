@@ -32,7 +32,7 @@ on:
     paths:
       - ".github/workflows/browser-tests.yml"
       # The suite's settings (workers, timeouts) are this workflow's too.
-      - "tests/e2e/e2e.config.ts"
+      - "tests/e2e/playwright.config.ts"
   workflow_dispatch:
     inputs:
       pr:
@@ -308,7 +308,7 @@ jobs:
       contents: read
       packages: read
     # Four machines, each with its own stack and a quarter of the tests
-    # (`e2e run --shard`): the tests take ten minutes on one, the setup under
+    # (`playwright test --shard`): the tests take ten minutes on one, the setup under
     # two.
     strategy:
       fail-fast: false
@@ -448,7 +448,6 @@ jobs:
         with:
           name: browser-tests-${{ matrix.shard }}
           path: |
-            tests/e2e/.e2e/summary.md
             tests/e2e/.e2e/report.json
             tests/e2e/.e2e/results
             tests/e2e/.e2e/app.log
@@ -490,7 +489,6 @@ jobs:
           mkdir report
           node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
           node packages/testing/src/merge-results.ts --summary shards/*/report.json > report/comment.md
-          cat shards/*/summary.md > report/summary.md
       - uses: actions/upload-artifact@v4
         with:
           name: browser-tests

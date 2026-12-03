@@ -31,7 +31,7 @@ export const purchaseInvoice = defineRecord({
       supplier
     }: { supplier: { name: string; location: string; contact: string } }
   ) {
-    await app.open("/x/purchase-invoice/new");
+    await app.goto("/x/purchase-invoice/new");
     await ui.save(newInvoice, {
       supplierId: supplier.name,
       supplierReference: unique("INV").replace(" ", "-"),
@@ -50,20 +50,20 @@ export const purchaseInvoice = defineRecord({
         part,
         ...line
       }: Omit<LineInput, "itemId"> & { part: { readableId: string } }) {
-        await app.open(`/x/purchase-invoice/${invoice.id}/details`);
+        await app.goto(`/x/purchase-invoice/${invoice.id}/details`);
         await ui.press("Add Line Item");
         await ui.save(newLine, { itemId: part.readableId, ...line });
       },
 
       async post() {
-        await app.open(`/x/purchase-invoice/${invoice.id}/details`);
+        await app.goto(`/x/purchase-invoice/${invoice.id}/details`);
         await ui.action("purchaseInvoice.post").tap();
         await ui.dialog("purchaseInvoice.post").submit();
       },
 
       /** Starts a payment of what is owed. It stays a draft until posted. */
       async pay() {
-        await app.open(`/x/purchase-invoice/${invoice.id}/details`);
+        await app.goto(`/x/purchase-invoice/${invoice.id}/details`);
         await ui.action("purchaseInvoice.pay").tap();
         const entered = await ui.save(newPayment, paymentInput());
         const id = await ui.recordId("payments");
@@ -76,7 +76,7 @@ export const purchaseInvoice = defineRecord({
         hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
           expectJournal(context, `/x/purchase-invoice/${invoice.id}`, accounts),
         async hasStatus(status: string) {
-          await app.open(`/x/purchase-invoice/${invoice.id}`);
+          await app.goto(`/x/purchase-invoice/${invoice.id}`);
           await ui.status().sees(status);
         }
       }

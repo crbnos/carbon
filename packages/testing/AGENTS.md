@@ -17,6 +17,8 @@ cd packages/testing && pnpm exec vitest list
 - `ui` waits for the page to be idle before each step (`createUi`).
 - A press that saves fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
 - A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
+- A browser dialog (confirm, alert) the app opens fails the test (`page` in `src/helpers.ts`).
+- A control's name given as a string matches the whole name, case-sensitively, icon glyphs allowed (`byName` in `src/ui.ts`); a page's text is read as drawn (`textOf`).
 
 ## Where to start reading
 
@@ -34,7 +36,7 @@ cd packages/testing && pnpm exec vitest list
 - Assert — under `assert`, what a record's pages must show (`part.assert.hasName`). It reads the page, never the database.
 - Test id — `<record>.<verb>` under a kind (action, dialog, form). An id is for what a test fills, and for the few buttons no name singles out. A field is found by its validator key.
 - Press — a button, tab or radio is found by what it reads (`ui.press("Finalize")`). `saves: true` for the press that posts a form; a plain press for one that only opens a dialog or drawer.
-- Settings — `test` reads `CARBON_TEST_SEED`. `tests/e2e/e2e.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
+- Settings — `test` reads `CARBON_TEST_SEED`. `tests/e2e/playwright.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
 - A run makes new records with unique names and leaves them in the company.
 
 ## Never

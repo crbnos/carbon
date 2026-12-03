@@ -4,7 +4,7 @@
 
 import { formatDate } from "@carbon/utils/date";
 import { faker } from "@faker-js/faker/locale/en";
-import { expect, type Locator, type Screen } from "e2e";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { any, type FieldValue, type FieldValues, type Form } from "./form.ts";
 import { getTestId, type TestIdName } from "./registry.ts";
 
@@ -87,7 +87,7 @@ interface Scope extends Ui {
   fill(name: string, value: FieldValue | typeof any): Promise<FieldValue>;
 }
 
-type Role = Parameters<Screen["getByRole"]>[0];
+type Role = Parameters<Page["getByRole"]>[0];
 
 export interface Action {
   locator: Locator;
@@ -102,17 +102,6 @@ export interface Action {
     waitForSubmission?: boolean;
     waitForPage?: boolean;
   }): Promise<void>;
-}
-
-/**
- * What `ui` needs from e2e's `browser`: an element found by a CSS selector, a
- * function run in the page, and the page's address.
- */
-export interface Page {
-  locator(selector: string): Locator;
-  evaluate(fn: () => boolean): Promise<boolean>;
-  evaluate(fn: (arg: string) => string, arg: string): Promise<string>;
-  url(): Promise<string>;
 }
 
 /**
@@ -218,11 +207,7 @@ function isAppIdle(): boolean {
 const ANSWER_TIMEOUT = 30_000;
 
 /** `scope` narrows every lookup to a dialog or form. */
-export function createUi(
-  screen: Screen,
-  page: Page,
-  scope: Screen | Locator = screen
-): Scope {
+export function createUi(page: Page, scope: Page | Locator = page): Scope {
   // A loaded machine can take seconds to settle a page; waiting costs nothing
   // once it has.
   const settled = async (timeout = ANSWER_TIMEOUT) => {
@@ -235,23 +220,22 @@ export function createUi(
   };
   // A page's introduction, shown to a user until they dismiss it, lies over
   // the page's corner and what is under it. A person closes it and goes on.
-  const introduction = screen
-    .getByRole("complementary", "Introduction")
-    .getByRole("button", "Dismiss");
+  const introduction = page
+    .getByRole("complementary", byName("Introduction"))
+    .getByRole("button", byName("Dismiss"));
   const idle = async (timeout = ANSWER_TIMEOUT) => {
     await settled(timeout);
     if ((await introduction.count()) === 0) return;
-    await introduction.tap();
+    await introduction.click();
     await expect(introduction).toHaveCount(0);
     await settled(timeout);
   };
 
   /** Taps `control`, then waits for the save it starts and the reload after. */
   const answered = async (what: string, control: Locator) => {
-    // e2e's locator runs no code in the page, so the page finds the control
-    // from the tap's click.
+    // Set in the page before the tap, so it sees the tap's click first.
     await page.evaluate(watchSave);
-    await control.tap();
+    await control.click();
     await expect
       .poll(() => page.evaluate(saveEnded), {
         message: `${what} saved nothing (a field error?)`,
@@ -261,7 +245,7 @@ export function createUi(
     await idle();
   };
 
-  const within = (id: string) => createUi(screen, page, scope.getByTestId(id));
+  const within = (id: string) => createUi(page, scope.getByTestId(id));
 
   const action = (name: TestIdName<"action">): Action => {
     const id = getTestId("action", name);
@@ -275,8 +259,8 @@ export function createUi(
           `${id} needs an accessible name`
         ).toHaveAccessibleName(/\S/);
         if (options.waitForSubmission) return answered(id, locator);
-        const leaving = await page.url();
-        await locator.tap();
+        const leaving = page.url();
+        await locator.click();
         if (!options.waitForPage) return;
         await expect
           .poll(() => page.url(), {
@@ -304,56 +288,54 @@ export function createUi(
     form: (name) => within(getTestId("form", name)),
     in: (role, name) =>
       createUi(
-        screen,
         page,
         name === undefined
           ? scope.getByRole(role)
           : typeof name === "string"
-            ? scope.getByRole(role, name)
+            ? scope.getByRole(role, byName(name))
             : scope
                 .getByRole(role)
-                .filter({ has: screen.getByText(startsWith(name.holding)) })
+                .filter({ has: page.getByText(startsWith(name.holding)) })
       ),
-    status: () => createUi(screen, page, scope.getByRole("group", "Status")),
+    status: () => createUi(page, scope.getByRole("group", byName("Status"))),
     properties: () =>
-      createUi(screen, page, scope.getByRole("region", "Properties")),
+      createUi(page, scope.getByRole("region", byName("Properties"))),
     line: (text) =>
       createUi(
-        screen,
         page,
         scope
           .getByRole("listitem")
           .or(scope.getByRole("group"))
-          .filter({ has: screen.getByText(startsWith(text)) })
+          .filter({ has: page.getByText(startsWith(text)) })
       ),
     async press(name, { saves = false } = {}) {
       await idle();
       const read = withShortcut(name);
       const control = scope
-        .getByRole("button", read)
-        .or(scope.getByRole("link", read))
-        .or(scope.getByRole("menuitem", read))
-        .or(scope.getByRole("tab", read))
-        .or(scope.getByRole("radio", read))
-        .or(scope.getByRole("checkbox", read))
+        .getByRole("button", byName(read))
+        .or(scope.getByRole("link", byName(read)))
+        .or(scope.getByRole("menuitem", byName(read)))
+        .or(scope.getByRole("tab", byName(read)))
+        .or(scope.getByRole("radio", byName(read)))
+        .or(scope.getByRole("checkbox", byName(read)))
         // A field that opens a list, and an item of a tree list (the people pickers).
-        .or(scope.getByRole("combobox", read))
-        .or(scope.getByRole("treeitem", read))
+        .or(scope.getByRole("combobox", byName(read)))
+        .or(scope.getByRole("treeitem", byName(read)))
         // Two that read the same are the same to a reader, such as an empty
         // list's "Add Line Item" and the one below every list.
         .first();
       // A link that leads to another page: the next step waits until this
       // one is left, or it could press the same control again on it. The
       // link's own address can lag a step behind as the page redraws.
-      const leaving = new URL(await page.url()).pathname;
+      const leaving = new URL(page.url()).pathname;
       const href = await control.getAttribute("href");
       const leaves =
-        href !== null && new URL(href, await page.url()).pathname !== leaving;
+        href !== null && new URL(href, page.url()).pathname !== leaving;
       if (saves) await answered(name, control);
-      else await control.tap();
+      else await control.click();
       if (leaves) {
         await expect
-          .poll(async () => new URL(await page.url()).pathname, {
+          .poll(() => new URL(page.url()).pathname, {
             message: `${name} did not leave ${leaving}`,
             timeout: ANSWER_TIMEOUT
           })
@@ -364,8 +346,12 @@ export function createUi(
     async type(label, value) {
       await idle();
       if (isDate(String(value)))
-        return fillDate(scope.getByRole("group", label), String(value), label);
-      const box = scope.getByRole("textbox", labelled(label));
+        return fillDate(
+          scope.getByRole("group", byName(label)),
+          String(value),
+          label
+        );
+      const box = scope.getByRole("textbox", byName(labelled(label)));
       await box.fill(String(value));
       await box.press("Tab");
       // One that saves as it is left is busy until the answer lands.
@@ -373,7 +359,7 @@ export function createUi(
     },
     async choose(label, value) {
       await idle();
-      const trigger = scope.getByRole("combobox", labelled(label));
+      const trigger = scope.getByRole("combobox", byName(labelled(label)));
       await pick(page, trigger, value, label);
       // A list that takes several stays open.
       if ((await trigger.getAttribute("aria-expanded")) === "true") {
@@ -389,7 +375,7 @@ export function createUi(
       await idle();
       const headings = scope.getByRole("columnheader");
       const at = async () => {
-        const texts = await headings.allTextContents();
+        const texts = await headings.allInnerTexts();
         return texts.findIndex((text) => text.trim() === column);
       };
       await expect
@@ -397,16 +383,16 @@ export function createUi(
         .toBeGreaterThanOrEqual(0);
       const cell = scope
         .getByRole("row")
-        .filter({ has: screen.getByText(startsWith(row)) })
+        .filter({ has: page.getByText(startsWith(row)) })
         .getByRole("gridcell")
         .or(
           scope
             .getByRole("row")
-            .filter({ has: screen.getByText(startsWith(row)) })
+            .filter({ has: page.getByText(startsWith(row)) })
             .getByRole("cell")
         )
         .nth(await at());
-      await cell.tap();
+      await cell.click();
       const box = cell.getByRole("textbox");
       await box.fill(String(value));
       await box.press("Tab");
@@ -418,7 +404,7 @@ export function createUi(
         if (text === undefined) continue;
         const read = typeof text === "string" ? written(text) : text;
         await expect(
-          scope.getByText(read).first(),
+          scope.getByText(read, { exact: true }).first(),
           `the page does not show ${text}`
         ).toBeVisible();
       }
@@ -439,11 +425,13 @@ export function createUi(
     },
     async title() {
       await idle();
-      return (await scope.getByRole("heading").first().textContent()) ?? "";
+      return textOf(scope.getByRole("heading").first());
     },
     named(record) {
       const name = typeof record === "string" ? startsWith(record) : record;
-      return scope.getByRole("link", name).or(scope.getByRole("button", name));
+      return scope
+        .getByRole("link", byName(name))
+        .or(scope.getByRole("button", byName(name)));
     },
     fill,
     submit,
@@ -474,7 +462,7 @@ export function createUi(
     },
     async recordId(name) {
       await idle();
-      const { pathname } = new URL(await page.url());
+      const { pathname } = new URL(page.url());
       const opened = `/x/${name}/`;
       const [id] = pathname.slice(opened.length).split("/");
       if (!pathname.startsWith(opened) || !id || id === "new") {
@@ -522,7 +510,7 @@ async function fillField(
   if (value === any) throw new Error(`${label} is not a picker`);
   switch (role) {
     case "switch":
-      if ((await control.isChecked()) !== value) await control.tap();
+      if ((await control.isChecked()) !== value) await control.click();
       break;
     case "spinbutton":
       await fillDate(group, String(value), label);
@@ -540,7 +528,7 @@ async function readField(page: Page, group: Locator, like: FieldValue) {
   const [role] = await rolesIn(group);
   if (!role) {
     // Text beside its label, not a control: a date is as the app writes it.
-    const text = (await group.textContent()) ?? "";
+    const text = await textOf(group);
     return text.includes(written(String(like))) ? like : text;
   }
   const control = group.getByRole(role);
@@ -548,8 +536,8 @@ async function readField(page: Page, group: Locator, like: FieldValue) {
   if (role === "spinbutton") {
     const part = async (name: string) =>
       (
-        await group.getByRole(role, new RegExp(`^${name}`)).textContent()
-      )?.padStart(2, "0");
+        await textOf(group.getByRole(role, byName(new RegExp(`^${name}`))))
+      ).padStart(2, "0");
     return `${await part("year")}-${await part("month")}-${await part("day")}`;
   }
   const popoverId =
@@ -561,7 +549,7 @@ async function readField(page: Page, group: Locator, like: FieldValue) {
     ? await control.inputValue()
     : popoverId
       ? await page.evaluate(labelOf, popoverId)
-      : ((await control.textContent()) ?? "");
+      : await textOf(control);
   return typeof like === "number" ? Number(text.replace(/[^\d.-]/g, "")) : text;
 }
 
@@ -580,7 +568,7 @@ async function fillDate(group: Locator, date: string, label: string) {
     throw new Error(`${label} takes a YYYY-MM-DD date, not "${date}"`);
   for (const [part, value] of Object.entries({ month, day, year })) {
     await group
-      .getByRole("spinbutton", new RegExp(`^${part}`))
+      .getByRole("spinbutton", byName(new RegExp(`^${part}`)))
       .pressSequentially(value);
   }
 }
@@ -597,7 +585,7 @@ async function pick(
   // Read the name first: an open popover hides the rest of the page.
   const popoverId = await trigger.getAttribute("aria-controls");
   if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
-  await trigger.tap();
+  await trigger.click();
   const popover = page.locator(`[id="${popoverId}"]`);
   const search = popover.getByRole("combobox");
   const options = popover.getByRole("option");
@@ -641,7 +629,7 @@ async function pick(
         async () => {
           const at = (await listed()).findIndex(({ text }) => text === name);
           if (at < 0) return false;
-          await options.nth(at).tap();
+          await options.nth(at).click();
           return true;
         },
         { message: `${label} no longer lists ${name}` }
@@ -654,19 +642,19 @@ async function pick(
     // in its name; or by its name, as a line of help below it is in its text.
     const read = exactly(String(value));
     const option = popover
-      .getByRole("option", startsWith(String(value)))
+      .getByRole("option", byName(startsWith(String(value))))
       .or(options.filter({ hasText: read }))
-      .or(popover.getByRole("option", read))
+      .or(popover.getByRole("option", byName(read)))
       .first();
     // A list can close itself while the field's options load (a supplier's
     // contacts). A person opens it again.
     await expect
       .poll(
         async () => {
-          if ((await popover.count()) === 0) await trigger.tap();
+          if ((await popover.count()) === 0) await trigger.click();
           if ((await search.count()) > 0) await search.fill(String(value));
           if ((await option.count()) === 0) return false;
-          await option.tap();
+          await option.click();
           return true;
         },
         { message: `${label} does not list ${value}` }
@@ -728,6 +716,36 @@ function labelOf(popoverId: string): string {
   ))
     picture.remove();
   return label.textContent.trim();
+}
+
+/** Whitespace, or an icon font's glyph (a private-use code point). */
+const GLYPH_OR_SPACE = "[\\s\\p{Co}]";
+
+/**
+ * A control's name as a reader names it: a string matches the whole name,
+ * case-sensitively, with an icon's glyph allowed wherever the name has a
+ * space, begins or ends ("Login" names the button " Login").
+ * Playwright otherwise matches a string anywhere in the name. A quote or
+ * `>>` is escaped: under the `u` flag Playwright writes the pattern into its
+ * selector as it is.
+ */
+function byName(name: string | RegExp) {
+  if (name instanceof RegExp) return { name };
+  const body = name
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
+    .join(`${GLYPH_OR_SPACE}+`)
+    .replace(/["'`]/g, (quote) => `\\x${quote.charCodeAt(0).toString(16)}`)
+    .replace(/>>/g, ">\\x3e");
+  return {
+    name: new RegExp(`^${GLYPH_OR_SPACE}*${body}${GLYPH_OR_SPACE}*$`, "u")
+  };
+}
+
+/** A part's text as it is drawn (hidden placeholders left out), its spaces collapsed. */
+async function textOf(locator: Locator) {
+  return (await locator.innerText()).replace(/\s+/g, " ").trim();
 }
 
 /** A date as a form posts it. */

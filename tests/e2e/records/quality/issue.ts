@@ -13,20 +13,20 @@ export const issue = defineRecord({
     return {
       /** What becomes of the items it is about. */
       async dispose(disposition: "Use As Is") {
-        await app.open(page);
+        await app.goto(page);
         await ui.choose("Status", disposition);
       },
       async start() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Start", { saves: true });
       },
       async complete() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Complete", { saves: true });
       },
       assert: {
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }

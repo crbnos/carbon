@@ -10,9 +10,9 @@ import {
   createWriteStream,
   mkdirSync,
   readdirSync,
-  readFileSync,
   writeFileSync
 } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { intro, log as clackLog, outro } from "@clack/prompts";
@@ -302,14 +302,27 @@ async function integrationSuite(
   return passed;
 }
 
-/** The Playwright image of the version the e2e runner drives. */
-function runnerImage(root: string): string {
-  const fromE2e = createRequire(join(root, "tests/package.json"));
-  const fromWeb = createRequire(fromE2e.resolve("@e2e-dev/web"));
+/** The Playwright image of the version the browser tests run on. */
+async function runnerImage(root: string): Promise<string> {
+  const fromE2e = createRequire(join(root, "tests/e2e/package.json"));
   const { version } = JSON.parse(
-    readFileSync(fromWeb.resolve("playwright-core/package.json"), "utf8")
+    await readFile(fromE2e.resolve("@playwright/test/package.json"), "utf8")
   ) as { version: string };
   return `mcr.microsoft.com/playwright:v${version}-noble`;
+}
+
+/** Playwright's arguments, with `--changed-since <ref>`, which Playwright
+ *  does not know, taken out as the ref: the config picks the tests it reaches. */
+export function runnerArgs(args: readonly string[]): {
+  args: string[];
+  changedSince?: string;
+} {
+  const at = args.indexOf("--changed-since");
+  if (at < 0) return { args: [...args] };
+  const changedSince = args[at + 1];
+  if (!changedSince || changedSince.startsWith("-"))
+    throw new Error("--changed-since takes a git ref");
+  return { args: args.toSpliced(at, 2), changedSince };
 }
 
 /** Whether a container on the host network reaches this machine's ports:
@@ -361,7 +374,7 @@ async function e2eSuite(
   options: TestOptions,
   running: Running
 ): Promise<boolean> {
-  const image = runnerImage(root);
+  const image = await runnerImage(root);
   // Pulled first, with no time limit: the probe below runs the image and has
   // one, and a first pull can take longer than the probe may.
   if (!options.headed) {
@@ -430,11 +443,12 @@ async function e2eSuite(
   await waitForLogin(env.ERP_URL ?? "");
   log(`the apps answer in ${seconds(start)} (log: tests/e2e/.e2e/app.log)`);
 
+  const { args, changedSince } = runnerArgs(options.args);
   const runnerEnv = {
     CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
     CARBON_TEST_MES_URL: env.MES_URL ?? "",
     CARBON_TEST_EMAIL: TEST_USER_EMAIL,
-    E2E_TELEMETRY_DISABLED: "1",
+    ...(changedSince ? { CARBON_TEST_CHANGED_SINCE: changedSince } : {}),
     ...(process.env.CARBON_TEST_SOURCE_URL
       ? { CARBON_TEST_SOURCE_URL: process.env.CARBON_TEST_SOURCE_URL }
       : {}),
@@ -443,8 +457,8 @@ async function e2eSuite(
   const e2eDir = join(root, "tests/e2e");
   if (options.headed) {
     return runInherit(
-      join(e2eDir, "node_modules/.bin/e2e"),
-      ["run", "--headed", ...options.args],
+      join(e2eDir, "node_modules/.bin/playwright"),
+      ["test", "--headed", ...args],
       e2eDir,
       runnerEnv
     );
@@ -483,9 +497,9 @@ async function e2eSuite(
       "-w",
       e2eDir,
       image,
-      "node_modules/.bin/e2e",
-      "run",
-      ...options.args
+      "node_modules/.bin/playwright",
+      "test",
+      ...args
     ],
     root,
     runnerEnv

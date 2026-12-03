@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { test as base } from "@e2e-dev/web";
 import { faker } from "@faker-js/faker/locale/en";
+import { test as base } from "@playwright/test";
 import { createUi, type Ui } from "./ui.ts";
 
-export { expect } from "e2e";
+export { expect } from "@playwright/test";
 export { faker };
 export {
   bindCreate,
@@ -27,14 +27,14 @@ function setting(name: string): string {
 }
 
 /**
- * e2e's `test`, with `ui` ready in every test. A suite extends it with its own
+ * Playwright's `test`, with `ui` ready in every test. A suite extends it with its own
  * records: `test.extend({ carbon: … })` with `bindCreate`.
  */
 export const test = base.extend<{ fakerSeed: number; ui: Ui }>({
   // Every test starts the same sequence, so what it makes up depends on neither
   // the other tests nor the worker it runs in, and CARBON_TEST_SEED repeats it.
   fakerSeed: [
-    // oxlint-disable-next-line no-empty-pattern -- e2e reads what a fixture needs from this pattern
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
     async ({}, use) => {
       const seed = Number(setting("CARBON_TEST_SEED"));
       faker.seed(seed);
@@ -42,8 +42,20 @@ export const test = base.extend<{ fakerSeed: number; ui: Ui }>({
     },
     { auto: true }
   ],
-  ui: async ({ screen, browser }, use) => {
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- an e2e fixture hands its value to use(); it is not a React hook
-    await use(createUi(screen, browser));
+  ui: async ({ page }, use) => {
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
+    await use(createUi(page));
+  },
+  // No test answers a browser dialog (confirm, alert): one the app opens is
+  // dismissed and fails the test, where Playwright would dismiss it unseen.
+  page: async ({ page }, use) => {
+    const dialogs: string[] = [];
+    page.on("dialog", (dialog) => {
+      dialogs.push(`${dialog.type()} dialog: ${dialog.message()}`);
+      void dialog.dismiss();
+    });
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
+    await use(page);
+    if (dialogs.length > 0) throw new Error(`unhandled ${dialogs.join("; ")}`);
   }
 });
