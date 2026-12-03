@@ -65,8 +65,8 @@ export interface Ui {
    *  date is given as YYYY-MM-DD. */
   type(label: string, value: string | number): Promise<void>;
   /** Picks `value` from the list labelled so, for one that is in no form of
-   *  its own or that saves when it is picked. */
-  choose(label: string, value: string): Promise<void>;
+   *  its own or that saves when it is picked; `any` picks one it lists. */
+  choose(label: string, value: string | typeof any): Promise<void>;
   /** Picks `file` in the file box labelled so, from the chooser it opens. */
   upload(label: string, file: UploadFile): Promise<void>;
   /** Taps the link or menu item that reads `name` and returns the file it

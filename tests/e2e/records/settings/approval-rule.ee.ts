@@ -30,11 +30,22 @@ export async function requirePurchaseOrderApproval(
 ) {
   await app.goto("/x/settings/approval-rules/new?type=purchaseOrder");
   const rule = ui.form("approvalRule");
+  // The default approver before the approvers: the approvers' list stays open
+  // over the fields below it once a company has many groups.
+  await rule.choose("Default Approver", any);
   await rule.press("Who Can Approve");
   await rule.press("All Employees");
-  await ui.save(newRule, {
-    lowerBoundAmount: amount,
-    defaultApproverId: any,
-    enabled: true
-  });
+  await ui.save(newRule, { lowerBoundAmount: amount, enabled: true });
+}
+
+/** Deletes the rule whose card's heading reads `rule` ("Purchase Order over
+ *  $1.00M"), as its card's menu does. */
+export async function deleteApprovalRule(
+  { app, ui }: RecordContext,
+  rule: string
+) {
+  await app.goto("/x/settings/approval-rules");
+  await ui.in("group", rule).press("More options");
+  await ui.press("Delete Rule");
+  await ui.press("Delete", { saves: true });
 }

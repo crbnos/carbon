@@ -4,11 +4,16 @@
 
 import { createApp, expect, type App, type Ui } from "@carbon/testing/helpers";
 import type { Page } from "@playwright/test";
-import { requirePurchaseOrderApproval } from "../records/settings/approval-rule.ee.ts";
+import {
+  deleteApprovalRule,
+  requirePurchaseOrderApproval
+} from "../records/settings/approval-rule.ee.ts";
 import { test } from "../test.ts";
 
 /** Above what any other test orders, so only this test's order waits. */
 const APPROVAL_ABOVE = 1_000_000;
+/** The rule's card on the approval rules page, by its heading. */
+const RULE = "Purchase Order over $1.00M";
 
 /** Draws a signature on the profile's pad, a stroke a little different each
  *  time `seed` changes, and saves it. */
@@ -53,6 +58,8 @@ async function pdfImages(page: Page, app: App, ui: Ui, orderId: string) {
 }
 
 test.describe("purchasing.approval-signature", () => {
+  // Changes the company's purchasing settings and approval rules, so it runs
+  // alone (`*.settings.e2e.ts`) and puts them back.
   // Where the company asks for it, an approver signs: the order's PDF prints
   // the signature they had when they approved, whatever they sign later.
   test("an approval needs the approver's signature, and the order's PDF keeps the one it was approved with", async ({
@@ -67,46 +74,60 @@ test.describe("purchasing.approval-signature", () => {
     const required = page.getByRole("switch", {
       name: "Require a Signature to Approve Purchase Orders"
     });
-    if (!(await required.isChecked())) {
-      await ui.press("Require a Signature to Approve Purchase Orders");
-      await expect(required).toBeChecked();
+    const wasRequired = await required.isChecked();
+    let ruleMade = false;
+    try {
+      if (!wasRequired) {
+        await ui.press("Require a Signature to Approve Purchase Orders");
+        await expect(required).toBeChecked();
+      }
+      await requirePurchaseOrderApproval({ app, ui }, APPROVAL_ABOVE);
+      ruleMade = true;
+
+      const supplier = await carbon.approvedSupplier();
+      const part = await carbon.part.create();
+      const order = await carbon.purchaseOrder.create({ supplier });
+      await order.addLine({
+        part,
+        purchaseQuantity: 1000,
+        supplierUnitPrice: 2000
+      });
+      await order.finalize();
+      await order.assert.hasStatus("Needs Approval");
+
+      // With no signature, Approve asks for one instead of approving.
+      await app.goto(`/x/purchase-order/${order.id}/details`);
+      await ui.press("Approve");
+      await expect(
+        page.getByRole("dialog", { name: "Add your signature" })
+      ).toBeVisible();
+      await ui.press("Cancel");
+      await order.assert.hasStatus("Needs Approval");
+
+      await sign(page, app, ui, 1);
+      const unapproved = await pdfImages(page, app, ui, order.id);
+      await app.goto(`/x/purchase-order/${order.id}/details`);
+      await ui.press("Approve");
+      await ui.press("Approve", { saves: true });
+      await expect(
+        page.getByRole("group", { name: "Status" }).getByText("Needs Approval")
+      ).toHaveCount(0);
+
+      const approved = await pdfImages(page, app, ui, order.id);
+      // The signature and the mask of its transparent background.
+      expect(approved.length - unapproved.length).toBe(2);
+
+      await sign(page, app, ui, 3);
+      expect(await pdfImages(page, app, ui, order.id)).toEqual(approved);
+    } finally {
+      // The company as it was: no rule, and the switch as found. (The
+      // signature is the person's own, and asks nothing once not required.)
+      if (ruleMade) await deleteApprovalRule({ app, ui }, RULE);
+      await app.goto("/x/settings/purchasing");
+      if ((await required.isChecked()) !== wasRequired) {
+        await ui.press("Require a Signature to Approve Purchase Orders");
+        await expect(required).toBeChecked({ checked: wasRequired });
+      }
     }
-    await requirePurchaseOrderApproval({ app, ui }, APPROVAL_ABOVE);
-
-    const supplier = await carbon.approvedSupplier();
-    const part = await carbon.part.create();
-    const order = await carbon.purchaseOrder.create({ supplier });
-    await order.addLine({
-      part,
-      purchaseQuantity: 1000,
-      supplierUnitPrice: 2000
-    });
-    await order.finalize();
-    await order.assert.hasStatus("Needs Approval");
-
-    // With no signature, Approve asks for one instead of approving.
-    await app.goto(`/x/purchase-order/${order.id}/details`);
-    await ui.press("Approve");
-    await expect(
-      page.getByRole("dialog", { name: "Add your signature" })
-    ).toBeVisible();
-    await ui.press("Cancel");
-    await order.assert.hasStatus("Needs Approval");
-
-    await sign(page, app, ui, 1);
-    const unapproved = await pdfImages(page, app, ui, order.id);
-    await app.goto(`/x/purchase-order/${order.id}/details`);
-    await ui.press("Approve");
-    await ui.press("Approve", { saves: true });
-    await expect(
-      page.getByRole("group", { name: "Status" }).getByText("Needs Approval")
-    ).toHaveCount(0);
-
-    const approved = await pdfImages(page, app, ui, order.id);
-    // The signature and the mask of its transparent background.
-    expect(approved.length - unapproved.length).toBe(2);
-
-    await sign(page, app, ui, 3);
-    expect(await pdfImages(page, app, ui, order.id)).toEqual(approved);
   });
 });
