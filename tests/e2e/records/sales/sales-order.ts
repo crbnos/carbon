@@ -6,6 +6,7 @@ import {
   any,
   bindRecord,
   defineRecord,
+  expect,
   form,
   type TestFormInput,
   unique
@@ -133,6 +134,26 @@ export const salesOrder = defineRecord({
           await app.goto(page);
           await ui.named(part.readableId).click();
           await ui.sees("This date cannot be met", reason);
+        },
+
+        /** The line's form offers no earlier date: its promise can be met. */
+        async canMeetDate(part: { readableId: string }) {
+          await app.goto(page);
+          await ui.named(part.readableId).click();
+          await ui.form("salesOrder.line").idle();
+          await expect(ui.named(/^Use /)).toHaveCount(0);
+        },
+
+        /** The explorer marks the line's promise as one the lead time
+         *  misses: kept by a user, or not confirmed (from a quote). */
+        async hasMissedDate(
+          part: { readableId: string },
+          mark: "Date kept" | "Date not confirmed"
+        ) {
+          await app.goto(page);
+          await expect(
+            ui.named(new RegExp(`${part.readableId}\\b.*${mark}`))
+          ).toBeVisible();
         },
 
         /** The line is promised for `date`. */

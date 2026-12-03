@@ -91,6 +91,13 @@ export const part = defineRecord({
       await ui.save(planning, { deliveryDateControl: check });
     },
 
+    /** Leaves it to the company's check, which a new company sets to none. */
+    async clearDeliveryDateCheck() {
+      await app.goto(`/x/part/${part.id}/planning`);
+      await ui.form("part.planning").press("Clear Delivery Date Check");
+      await ui.form("part.planning").submit();
+    },
+
     /** Takes the only unit in stock out of it, to be rented out. */
     async capitalize({ serialNumber }: { serialNumber: string }) {
       await app.goto(`/x/part/${part.id}/inventory`);
