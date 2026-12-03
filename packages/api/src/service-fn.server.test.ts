@@ -2,6 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  Result as QueryResult,
+  toDatabaseError
+} from "@carbon/database/postgrest";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { anyOfRule, rowRule } from "./permissions";
@@ -17,6 +21,7 @@ import {
   toPublicResult,
   toResult
 } from "./service-fn.server";
+import { unwrap } from "./service-tools.server";
 
 const productionView = {
   "production.jobs": { view: ["company-1"], create: [], update: [], delete: [] }
@@ -473,6 +478,89 @@ describe("an internal failure's reason", () => {
       reason: { code: "raw", values: { text: "boom" } }
     });
   });
+});
+
+describe("a body that returns a query's Result", () => {
+  const returning = <R>(result: R) =>
+    defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run() {
+        return result;
+      }
+    });
+
+  const unwrapping = (error: unknown) =>
+    defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run(ctx) {
+        return unwrap(ctx, { data: null, error });
+      }
+    });
+
+  it("gives an Ok's value as the data", async () => {
+    const read = returning(QueryResult.ok({ id: "u1" }));
+    expectTypeOf<Awaited<ReturnType<typeof read>>["data"]>().toEqualTypeOf<{
+      id: string;
+    } | null>();
+    await expect(read(ctx, {})).resolves.toEqual({
+      data: { id: "u1" },
+      error: null
+    });
+  });
+
+  // The refusal a caller sees does not change when a building block moves
+  // from `{ data, error }` to a Result.
+  it.each([
+    [
+      "a duplicate",
+      {
+        code: "23505",
+        details: "Key (code)=(EA) already exists.",
+        message:
+          'duplicate key value violates unique constraint "unitOfMeasure_code_key"'
+      },
+      true
+    ],
+    [
+      "a read with no row",
+      {
+        code: "PGRST116",
+        details: "The result contains 0 rows",
+        message: "JSON object requested, multiple (or no) rows returned"
+      },
+      false
+    ],
+    [
+      "a write that changed no row",
+      {
+        code: "PGRST116",
+        details: "The result contains 0 rows",
+        message: "JSON object requested, multiple (or no) rows returned"
+      },
+      true
+    ],
+    [
+      "a RAISE in our SQL",
+      { code: "P0001", message: "Accounting period is closed" },
+      true
+    ],
+    [
+      "a failed request",
+      { code: "", message: "TypeError: fetch failed" },
+      false
+    ]
+  ])(
+    "refuses %s as unwrap does for the same response",
+    async (_, failure, write) => {
+      const error = toDatabaseError(failure, write);
+      const before = await unwrapping(error.cause)(ctx, {});
+      const after = await returning(QueryResult.err(error))(ctx, {});
+      expect(after).toEqual(before);
+      expect(after.error).toBeInstanceOf(CarbonError);
+    }
+  );
 });
 
 describe("originOf", () => {

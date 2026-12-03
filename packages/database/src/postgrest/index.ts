@@ -25,7 +25,14 @@ import {
 } from "./error.ts";
 import type { Fields, RelationName, RowOf } from "./select.ts";
 
-export { DatabaseError, type PostgrestFailure } from "./error.ts";
+// The Result a query gives, from the one copy of better-result the app has:
+// `instanceof Ok` and `instanceof Err` hold across packages.
+export { Err, Ok, Result } from "better-result";
+export {
+  DatabaseError,
+  type PostgrestFailure,
+  toDatabaseError
+} from "./error.ts";
 export type { Fields, RelationName, RowOf, SelectError } from "./select.ts";
 
 type Public = Database["public"];

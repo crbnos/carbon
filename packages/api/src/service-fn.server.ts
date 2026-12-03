@@ -10,6 +10,13 @@ import {
   type PageGate
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import {
+  type DatabaseClient,
+  DatabaseError,
+  database,
+  Err,
+  Ok
+} from "@carbon/database/postgrest";
 import type { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
@@ -22,7 +29,7 @@ import {
   withCallerValues,
   withConstraintColumns
 } from "./database-refusal";
-import { ForbiddenError, NotFoundError } from "./errors";
+import { ForbiddenError, NotFoundError, raisedMessage } from "./errors";
 import {
   type PermissionRule,
   type Requirement,
@@ -31,6 +38,7 @@ import {
   requirementOfRows,
   resolvePermissions
 } from "./permissions";
+import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
 const logger = getLogger("api", "service-fn");
 
@@ -131,6 +139,12 @@ export type ServiceContext = {
    * transaction: inside `ctx.transaction` reading it throws.
    */
   asCaller: { supabase: SupabaseClient<Database> };
+  /**
+   * The caller's PostgREST queries, each awaited to a `Result`
+   * (`@carbon/database/postgrest`): row-level security applies. Not part of a
+   * transaction, like `asCaller`.
+   */
+  db: DatabaseClient;
   /** Bypasses row-level security: every query scopes by `company.id` itself. */
   asSystem: {
     supabase: SupabaseClient<Database>;
@@ -266,6 +280,7 @@ class Context implements ServiceContext {
   readonly nested: boolean;
   private readonly handles: Handles;
   private readonly inTransaction: boolean;
+  private query?: DatabaseClient;
 
   constructor(handles: Handles, nested: boolean, inTransaction: boolean) {
     this.actor = handles.actor;
@@ -281,6 +296,11 @@ class Context implements ServiceContext {
 
   get kv() {
     return this.handles.kv();
+  }
+
+  get db() {
+    this.query ??= database(this.asCaller.supabase);
+    return this.query;
   }
 
   can(required: AccessRequirement): boolean {
@@ -471,9 +491,61 @@ function failed<R>(error: CarbonError) {
   return { data: null, error } as Outcome<R>;
 }
 
+/**
+ * The refusal a failed data-layer call stands for: a rule our SQL or a
+ * building block raised, a database refusal the caller can fix, else an
+ * internal error. `unwrap` gives it for a `{ data, error }`, and the gate for
+ * a query's `Err`.
+ */
+export function serviceRefusal(
+  ctx: ServiceContext,
+  error: unknown
+): CarbonError {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === SERVICE_RULE_ERROR_CODE
+  ) {
+    return ctx.error("rule", String((error as { message?: unknown }).message));
+  }
+  // A RAISE in our own SQL: its message was written for the person.
+  const raised = raisedMessage(error);
+  if (raised) return ctx.error("rule", raised, error);
+  const known = databaseRefusal(error);
+  return known
+    ? ctx.error(known.category, known.message, error)
+    : ctx.error("internal", "The operation could not be completed.", error);
+}
+
+/**
+ * A body that returns a query's `Result` returns its value, or the refusal
+ * its error stands for: for a `DatabaseError`, the one `unwrap` gave for the
+ * `{ data, error }` the query returned before.
+ */
+function settleQuery(ctx: ServiceContext, out: unknown): unknown {
+  if (out instanceof Ok) return out.value;
+  if (!(out instanceof Err)) return out;
+  const { error } = out;
+  if (error instanceof CarbonError) return error;
+  return serviceRefusal(
+    ctx,
+    error instanceof DatabaseError ? error.cause : error
+  );
+}
+
+/** What `run` returned, with a query's `Ok` read as its value. */
+type Value<R> =
+  R extends Ok<infer T, unknown>
+    ? T
+    : R extends Err<unknown, unknown> | CarbonError
+      ? never
+      : R;
+
 type Outcome<R> = Result<
-  Exclude<R, CarbonError>,
+  Value<R>,
   | Extract<R, CarbonError>
+  | (R extends Err<unknown, unknown> ? CarbonError : never)
   | CarbonError<"internal" | "validation" | "forbidden" | "notFound">
 >;
 
@@ -525,9 +597,12 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
     if (refusal) return failed(refusal);
 
     try {
-      const out = await definition.run(
-        ctx instanceof Context ? ctx.inside() : ctx,
-        parsed.data
+      const out = settleQuery(
+        ctx,
+        await definition.run(
+          ctx instanceof Context ? ctx.inside() : ctx,
+          parsed.data
+        )
       );
       if (!(out instanceof CarbonError)) {
         return { data: out, error: null } as Outcome<R>;

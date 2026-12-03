@@ -8,13 +8,12 @@
 // engine's throw into a refusal (`run`).
 
 import { failSpan, withSpan } from "@carbon/logger/span";
-import { databaseRefusal } from "./database-refusal";
-import { raisedMessage, ServerFnError, toServerFnError } from "./errors";
-import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
+import { ServerFnError, toServerFnError } from "./errors";
 import {
   CarbonError,
   type ErrorCategory,
-  type ServiceContext
+  type ServiceContext,
+  serviceRefusal
 } from "./service-fn.server";
 
 type StampField =
@@ -158,19 +157,6 @@ export function payload<T>(ctx: ServiceContext, value: T) {
     build: (): T => done([])
   };
   return builder;
-}
-
-function serviceRefusal(ctx: ServiceContext, error: unknown): CarbonError {
-  if (isRecord(error) && error.code === SERVICE_RULE_ERROR_CODE) {
-    return ctx.error("rule", String(error.message));
-  }
-  // A RAISE in our own SQL: its message was written for the person.
-  const raised = raisedMessage(error);
-  if (raised) return ctx.error("rule", raised, error);
-  const known = databaseRefusal(error);
-  return known
-    ? ctx.error(known.category, known.message, error)
-    : ctx.error("internal", "The operation could not be completed.", error);
 }
 
 const STATUS_CATEGORIES: Record<number, ErrorCategory> = {
