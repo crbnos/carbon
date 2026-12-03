@@ -847,7 +847,7 @@ export const createMaintenanceDispatch = defineServiceFn({
   permission: { "resources.dispatches": "Create" },
 
   async run(ctx, input) {
-    const content: Json | undefined = input.content;
+    const content: NonNullable<Json> | undefined = input.content ?? undefined;
 
     const result = await service.insertMaintenanceDispatch(
       ctx.asCaller.supabase,
