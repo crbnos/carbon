@@ -138,18 +138,21 @@ function watchSave(): boolean {
       });
     }
     // A dialog that closes in the same click (job release) can be gone before
-    // its button renders busy. A submission the router starts after the click
-    // shows the save started too.
+    // its button renders busy. So can a button that saves by opening a page
+    // whose loader creates the record (a purchase order's Invoice): the router
+    // renders a navigation in a transition, and a fast loader ends it before
+    // the busy state is drawn. What the router starts after the click shows the
+    // save started: a submission, or a navigation of either kind.
     const router = Reflect.get(window, "__reactRouterDataRouter");
     const unsubscribe = router?.subscribe(
       (state: {
         navigation: { state: string };
         fetchers: Map<string, { state: string }>;
       }) => {
-        const submitting =
-          state.navigation.state === "submitting" ||
+        const started =
+          state.navigation.state !== "idle" ||
           [...state.fetchers.values()].some((f) => f.state === "submitting");
-        if (!submitting) return;
+        if (!started) return;
         watch.started = true;
         unsubscribe?.();
       }
