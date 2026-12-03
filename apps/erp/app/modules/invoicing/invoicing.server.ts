@@ -11,7 +11,7 @@ import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import * as paymentRequests from "@carbon/database/payment-requests";
 import { deriveRate } from "@carbon/database/precision";
-import { isCompanyAdmin } from "@carbon/ee/approvals.server";
+import { getAdminApprovers, isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
   markFinancingRequestsPaid,
@@ -70,8 +70,12 @@ import {
 } from "~/modules/settings/settings.service";
 import {
   FORCE_DELETE_MIN_REASON_LENGTH,
+  FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   forceDeleteApprovalRefusal,
   forceDeleteDocumentLabel,
+  forceDeleteStatusRefusal,
   forceDeleteDocumentTypes,
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed
@@ -80,7 +84,11 @@ import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import * as accountingPostings from "../accounting/accounting.service";
 import * as purchasingPostings from "../purchasing/purchasing.service";
-import { fromServerFn, invokePosting } from "../shared/shared.service";
+import {
+  designatedApproverId,
+  fromServerFn,
+  invokePosting
+} from "../shared/shared.service";
 import {
   isMemoLocked,
   isPurchaseInvoiceLocked,
@@ -4024,31 +4032,53 @@ const forceDeleteRule = {
  * @remarks
  * An Admin override for a document the normal delete refuses (anything past
  * Draft). The caller must be an Admin, give a reason and type the document's
- * number. Nothing is deleted here: the request and its `approvalRequest`
- * (type `documentForceDelete`) are opened and the other Admins notified.
- * Another Admin approves it with `decideDocumentForceDelete`, which
+ * number. The request and its `approvalRequest` (type `documentForceDelete`)
+ * are opened and the other Admins notified; when the caller is the only Admin
+ * who can approve, it is approved at once. Approving
+ * (`decideDocumentForceDelete`)
  * unapplies what is applied to the document, voids it (or reverses it by
  * journal when the void refuses) and deletes it. Refused only while the
  * document is being posted. One open request per document.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `documentReadableId`.
  */
 export const requestDocumentForceDelete = defineServiceFn({
   input: z.object({
     documentType: forceDeleteDocumentType,
     documentId: z.string().min(1),
     reason: z.string().trim().min(FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
   permission: forceDeleteRule,
 
-  async run(ctx, { documentType, documentId, reason, confirmation }) {
+  async run(
+    ctx,
+    { documentType, documentId, reason, confirmation, approverId }
+  ) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    if (!(await isCompanyAdmin(ctx.asSystem.supabase, companyId, userId))) {
+    const { approverIds, isAdmin } = await getAdminApprovers(
+      ctx.asSystem.supabase,
+      companyId,
+      userId
+    );
+    if (!isAdmin) {
       return ctx.error("forbidden", NOT_ADMIN_DOCUMENT_FORCE_DELETE);
+    }
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return ctx.error("validation", FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE);
+    }
+    if (notified.length === 0) {
+      return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
     const document = await service.getForceDeleteDocument(db, {
@@ -4069,10 +4099,9 @@ export const requestDocumentForceDelete = defineServiceFn({
       );
     }
 
-    const refusal = await service.getForceDeleteRefusal(db, {
-      companyId,
-      document
-    });
+    const refusal =
+      forceDeleteStatusRefusal(document.status, document.readableId) ??
+      (await service.getForceDeleteRefusal(db, { companyId, document }));
     if (refusal) return ctx.error("rule", refusal);
 
     let requestId: string;
@@ -4099,6 +4128,7 @@ export const requestDocumentForceDelete = defineServiceFn({
             documentId: request.id,
             companyId,
             requestedBy: userId,
+            approverId: approverId ?? null,
             createdBy: userId
           })
           .execute();
@@ -4133,10 +4163,24 @@ export const requestDocumentForceDelete = defineServiceFn({
       documentType,
       documentId,
       requestId,
-      requestedBy: userId
+      requestedBy: userId,
+      approverIds: notified
     });
 
-    return { requestId };
+    if (notified[0] === userId) {
+      const decided = await decideDocumentForceDelete(ctx, {
+        documentType,
+        requestId,
+        decision: "approve"
+      });
+      return decided.error ?? decided.data;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      documentReadableId: document.readableId
+    };
   }
 });
 
@@ -4175,7 +4219,7 @@ export const decideDocumentForceDelete = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     const system = ctx.asSystem.pg;
-    const isAdmin = await isCompanyAdmin(
+    const { approverIds, isAdmin } = await getAdminApprovers(
       ctx.asSystem.supabase,
       companyId,
       userId
@@ -4199,7 +4243,8 @@ export const decideDocumentForceDelete = defineServiceFn({
           "documentType",
           "documentId",
           "documentReadableId",
-          "decidedBy"
+          "decidedBy",
+          designatedApproverId("documentForceDelete", "forceDeleteRequest.id")
         ])
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
@@ -4211,6 +4256,18 @@ export const decideDocumentForceDelete = defineServiceFn({
     // cannot run while step 1's void commits on its own. Any refusal or
     // failure after the claim gives it back (Pending) for another try.
     if (decision === "approve") {
+      const pending = await readRequest(system, false);
+      if (!pending) {
+        return ctx.error("notFound", "Force delete request not found");
+      }
+      const refusal = forceDeleteApprovalRefusal({
+        status: "Pending",
+        requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
+        userId,
+        approverIds
+      });
+      if (refusal) return ctx.error("rule", refusal);
       const claimed = await service.claimForceDeleteRequest(system, {
         companyId,
         requestId,
@@ -4227,8 +4284,9 @@ export const decideDocumentForceDelete = defineServiceFn({
           forceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
-            isAdmin
+            approverIds
           }) ?? "This force delete request can no longer be approved"
         );
       }
@@ -4337,8 +4395,9 @@ export const decideDocumentForceDelete = defineServiceFn({
           const refusal = forceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
-            isAdmin
+            approverIds
           });
           if (refusal) return ctx.error("rule", refusal);
         }

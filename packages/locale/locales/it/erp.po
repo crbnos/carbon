@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr ""
+
 msgid "{names} differs"
 msgstr "{names} differisce"
 
@@ -4406,6 +4409,12 @@ msgstr "Qualsiasi gruppo articoli"
 msgid "Any item type"
 msgstr "Qualsiasi tipo di articolo"
 
+msgid "Any of these Admins"
+msgstr ""
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Qualsiasi data promessa viene salvata senza avviso."
 
@@ -4640,8 +4649,8 @@ msgstr "Approvato da"
 msgid "Approved On"
 msgstr "Approvato il"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "L'approvazione storna anche le entrate merci {receipts}: la giacenza che hanno portato viene rimossa e le relative registrazioni vengono stornate. L'operazione viene rifiutata se da allora tale giacenza è stata utilizzata."
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "L'approvazione elimina ora {readableId}. Non è possibile tornare indietro."
@@ -14517,8 +14526,11 @@ msgstr "Elimina forzatamente {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Elimina forzatamente {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Eliminazione forzata in attesa dell'approvazione di un altro amministratore"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "Previsione"
@@ -16800,6 +16812,9 @@ msgstr "Segnalazioni aperte e chiuse per settimana"
 msgid "Issues: Hold Units"
 msgstr "Problemi: sospendere le unità"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Non è riuscito ad avviare. Riprova."
 
@@ -16809,8 +16824,8 @@ msgstr "Decide come il prezzo della riga è impostato."
 msgid "It decides what the next step asks for."
 msgstr "Decide cosa il passo successivo chiede."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "È {status}: l'approvazione lo storna prima, stornandone le registrazioni. Se lo storno viene rifiutato, le registrazioni vengono invece stornate tramite prima nota."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "È approvato ma non può essere applicato. Riaprilo, controlla queste righe, quindi invialo di nuovo."
@@ -16821,8 +16836,8 @@ msgstr "Sarà disponibile presto. Contatta Carbon per farla configurare per la t
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "È ancora utilizzato da un record \"{table}\"; rimuovi prima quello."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Non modifica mai il lato del fornitore nella contabilità. Storna prima le spedizioni e gli acconti dell'ordine e rimuovi le sue righe dalle fatture di acquisto. La richiesta viene rifiutata finché non lo fai."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Elimina definitivamente {readableId}, indipendentemente dal suo stato. Non è possibile tornare indietro."
@@ -21351,6 +21366,12 @@ msgstr "Sostituzione gratuita"
 msgid "No-charge Replacement"
 msgstr "Sostituzione Gratuita"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Nessuno è qualificato per {0}"
@@ -21608,11 +21629,8 @@ msgstr "Niente qui ancora"
 msgid "Nothing in the archive"
 msgstr "Niente nell'archivio"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Non viene ancora eliminato nulla. La richiesta passa alle approvazioni degli altri amministratori ed è eliminata quando uno di loro la approva."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Non è ancora stato eliminato nulla. La richiesta passa alle approvazioni degli altri amministratori e l'ordine viene eliminato quando uno di loro la approva."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nulla è dovuto. Le fatture vengono create automaticamente quando un periodo scade."
@@ -31586,6 +31604,9 @@ msgstr "L'azione che copia un metodo salvato (i suoi materiali, operazioni e ist
 msgid "The address must be listed in your GMail account's settings"
 msgstr "L'indirizzo deve essere elencato nelle impostazioni del tuo account Gmail"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "I valori consentiti per un attributo di tipo elenco; gli utenti scelgono tra questi anziché digitare liberamente."
 
@@ -34421,6 +34442,9 @@ msgstr "Prova un nome diverso."
 msgid "Try again"
 msgstr "Riprova"
 
+msgid "Try this first"
+msgstr ""
+
 msgid "Tuesday"
 msgstr "Martedì"
 
@@ -35762,6 +35786,9 @@ msgstr "Storna {0}"
 msgid "Void Charge"
 msgstr "Storna addebito"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "Storna fattura"
 
@@ -35788,6 +35815,9 @@ msgstr "Stornato <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Stornato <0/> da <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "L'annullamento di questa fattura di acquisto comporterà:"
@@ -36835,6 +36865,12 @@ msgstr "Tu"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Stai modificando la versione bozza {draftVersion}. Le sue modifiche arrivano ai nuovi ordini di produzione quando diventa la versione attiva."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Appartieni a più di un'azienda. Scegli dove lavorare."

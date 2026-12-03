@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   booleanField,
+  forceDeleteApproval,
+  forceDeleteNotifiedApproverIds,
   forceDeleteApprovalRefusal,
+  forceDeleteStatusRefusal,
   forceDeleteNotificationId,
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed,
@@ -357,20 +360,77 @@ describe("booleanField", () => {
 
 describe("force delete", () => {
   const base = { status: "Pending", requestedBy: "u1", isAdmin: true };
+  const approval = {
+    status: "Pending",
+    requestedBy: "u1",
+    approverId: null,
+    approverIds: ["u1", "u2"]
+  };
 
-  it("lets another Admin approve, never the one who asked", () => {
-    expect(forceDeleteApprovalRefusal({ ...base, userId: "u2" })).toBeNull();
-    expect(forceDeleteApprovalRefusal({ ...base, userId: "u1" })).toBe(
+  it("lets another approver approve, not the one who asked", () => {
+    expect(
+      forceDeleteApprovalRefusal({ ...approval, userId: "u2" })
+    ).toBeNull();
+    expect(forceDeleteApprovalRefusal({ ...approval, userId: "u1" })).toBe(
       "You asked for this force delete: another Admin must approve it"
     );
+    expect(forceDeleteApprovalRefusal({ ...approval, userId: "u3" })).toBe(
+      "Only one of the account's Admins can approve a force delete"
+    );
+  });
+
+  it("lets only the picked Admin approve", () => {
+    const picked = {
+      ...approval,
+      approverId: "u3",
+      approverIds: ["u1", "u2", "u3"]
+    };
+    expect(forceDeleteApprovalRefusal({ ...picked, userId: "u3" })).toBeNull();
+    expect(forceDeleteApprovalRefusal({ ...picked, userId: "u2" })).toBe(
+      "This force delete was sent to another Admin to approve"
+    );
     expect(
-      forceDeleteApprovalRefusal({ ...base, userId: "u2", isAdmin: false })
-    ).toBe("Only an Admin can approve a force delete");
+      forceDeleteApproval(
+        new Map([
+          ["u1", "Ann"],
+          ["u2", "Bo"],
+          ["u3", "Cy"]
+        ]),
+        "u1",
+        "u2",
+        "u3"
+      )
+    ).toEqual({
+      mode: "others",
+      approvers: [{ id: "u3", name: "Cy" }],
+      canApprove: false
+    });
+  });
+
+  it("lets the only approver approve their own request", () => {
     expect(
-      forceDeleteApprovalRefusal({ ...base, status: "Executed", userId: "u2" })
+      forceDeleteApprovalRefusal({
+        ...approval,
+        approverIds: ["u1"],
+        userId: "u1"
+      })
+    ).toBeNull();
+  });
+
+  it("refuses a request that is not Pending", () => {
+    expect(
+      forceDeleteApprovalRefusal({
+        ...approval,
+        status: "Executed",
+        userId: "u2"
+      })
     ).toBe("This force delete request is executed");
     expect(
-      forceDeleteApprovalRefusal({ ...base, status: "Approving", userId: "u2" })
+      forceDeleteApprovalRefusal({
+        ...approval,
+        status: "Approving",
+        userId: "u2"
+      })
     ).toBe("Another Admin is approving this force delete right now");
     expect(
       forceDeleteWithdrawRefusal({
@@ -380,6 +440,53 @@ describe("force delete", () => {
         userId: "u1"
       })
     ).toBe("Another Admin is approving this force delete right now");
+  });
+
+  it("works out who approves for the page", () => {
+    const names = new Map([
+      ["a", "Ann"],
+      ["b", "Bo"]
+    ]);
+    expect(forceDeleteApproval(names, "a", "a")).toEqual({
+      mode: "others",
+      approvers: [{ id: "b", name: "Bo" }],
+      canApprove: false
+    });
+    expect(forceDeleteApproval(names, "a", "b")).toEqual({
+      mode: "others",
+      approvers: [{ id: "b", name: "Bo" }],
+      canApprove: true
+    });
+    expect(forceDeleteApproval(new Map([["a", "Ann"]]), "a", "a")).toEqual({
+      mode: "self",
+      approvers: [{ id: "a", name: "Ann" }],
+      canApprove: true
+    });
+    expect(forceDeleteApproval(new Map(), "staff", "staff")).toEqual({
+      mode: "nobody",
+      approvers: [],
+      canApprove: false
+    });
+  });
+
+  it("notifies the picked approver only, if they can approve", () => {
+    const ids = ["a", "b", "c"];
+    expect(forceDeleteNotifiedApproverIds(ids, "a", undefined)).toEqual([
+      "b",
+      "c"
+    ]);
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "c")).toEqual(["c"]);
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "a")).toBeNull();
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "zz")).toBeNull();
+    expect(forceDeleteNotifiedApproverIds(["a"], "a", "a")).toEqual(["a"]);
+  });
+
+  it("refuses a Draft, which deletes normally", () => {
+    expect(forceDeleteStatusRefusal("Draft", "AR000001")).toBe(
+      "AR000001 is a Draft: delete it instead, no approval is needed"
+    );
+    expect(forceDeleteStatusRefusal("Posted", "AR000001")).toBeNull();
+    expect(forceDeleteStatusRefusal("Voided", "AR000001")).toBeNull();
   });
 
   it("lets only the requester cancel, any Admin reject", () => {

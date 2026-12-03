@@ -274,6 +274,7 @@ const PurchaseInvoiceHeader = () => {
       </DropdownMenuItem>
       <DocumentForceDeleteMenuItem
         forceDelete={routeData}
+        status={purchaseInvoice.status ?? "Draft"}
         onClick={forceDeleteModal.onOpen}
       />
     </>
@@ -465,6 +466,8 @@ const PurchaseInvoiceHeader = () => {
           documentId={invoiceId}
           readableId={purchaseInvoice.invoiceId ?? invoiceId}
           status={purchaseInvoice.status ?? "Draft"}
+          approval={routeData.forceDeleteApproval}
+          onVoid={canVoid ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

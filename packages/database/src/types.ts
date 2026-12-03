@@ -3427,6 +3427,7 @@ export type Database = {
       approvalRequest: {
         Row: {
           amount: number | null;
+          approverId: string | null;
           companyId: string;
           createdAt: string;
           createdBy: string;
@@ -3447,6 +3448,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           amount?: number | null;
+          approverId?: string | null;
           companyId: string;
           createdAt?: string;
           createdBy: string;
@@ -3466,6 +3468,7 @@ export type Database = {
         };
         Update: {
           amount?: number | null;
+          approverId?: string | null;
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
@@ -3484,6 +3487,41 @@ export type Database = {
           updatedBy?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "approvalRequest_approverId_fkey";
+            columns: ["approverId"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_approverId_fkey";
+            columns: ["approverId"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_approverId_fkey";
+            columns: ["approverId"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_approverId_fkey";
+            columns: ["approverId"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_approverId_fkey";
+            columns: ["approverId"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
           {
             foreignKeyName: "approvalRequest_companyId_fkey";
             columns: ["companyId"];

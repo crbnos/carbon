@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr "{names} can approve it."
+
 msgid "{names} differs"
 msgstr "{names} differs"
 
@@ -4406,6 +4409,12 @@ msgstr "Any item group"
 msgid "Any item type"
 msgstr "Any item type"
 
+msgid "Any of these Admins"
+msgstr "Any of these Admins"
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr "Any of these Admins can approve it: {names}."
+
 msgid "Any promised date saves without a warning."
 msgstr "Any promised date saves without a warning."
 
@@ -4640,8 +4649,8 @@ msgstr "Approved By"
 msgid "Approved On"
 msgstr "Approved On"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgid "Approver"
+msgstr "Approver"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Approving deletes {readableId} now. This cannot be undone."
@@ -14517,8 +14526,11 @@ msgstr "Force delete {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Force delete {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Force delete waiting for another Admin's approval"
+msgid "Force delete waiting for an Admin's approval"
+msgstr "Force delete waiting for an Admin's approval"
+
+msgid "Force delete waiting for the requester's approval"
+msgstr "Force delete waiting for the requester's approval"
 
 msgid "Forecast"
 msgstr "Forecast"
@@ -16800,6 +16812,9 @@ msgstr "Issues opened and closed by week"
 msgid "Issues: Hold Units"
 msgstr "Issues: Hold Units"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+
 msgid "It could not start. Try again."
 msgstr "It could not start. Try again."
 
@@ -16809,8 +16824,8 @@ msgstr "It decides how the line is priced."
 msgid "It decides what the next step asks for."
 msgstr "It decides what the next step asks for."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
@@ -16821,8 +16836,8 @@ msgstr "It is coming soon. Contact Carbon to have it set up for your company."
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "It is still used by a \"{table}\" record; remove that first."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "It permanently deletes {readableId}, whatever its status. It cannot be undone."
@@ -21351,6 +21366,12 @@ msgstr "No-charge replacement"
 msgid "No-charge Replacement"
 msgstr "No-charge Replacement"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Nobody is qualified for {0}"
@@ -21608,11 +21629,8 @@ msgstr "Nothing here yet"
 msgid "Nothing in the archive"
 msgstr "Nothing in the archive"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nothing is due. Invoices are created automatically when a period comes due."
@@ -31586,6 +31604,9 @@ msgstr "The action that copies a saved method (its materials, operations, and wo
 msgid "The address must be listed in your GMail account's settings"
 msgstr "The address must be listed in your GMail account's settings"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr "The Admin who asked is the only one who can approve it."
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 
@@ -34421,6 +34442,9 @@ msgstr "Try a different name."
 msgid "Try again"
 msgstr "Try again"
 
+msgid "Try this first"
+msgstr "Try this first"
+
 msgid "Tuesday"
 msgstr "Tuesday"
 
@@ -35762,6 +35786,9 @@ msgstr "Void {0}"
 msgid "Void Charge"
 msgstr "Void Charge"
 
+msgid "Void Instead"
+msgstr "Void Instead"
+
 msgid "Void Invoice"
 msgstr "Void Invoice"
 
@@ -35788,6 +35815,9 @@ msgstr "Voided <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Voided <0/> by <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Voiding this purchase invoice will:"
@@ -36835,6 +36865,12 @@ msgstr "You"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr "You are the only Admin, so you approve it yourself: Approve and Delete below."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "You belong to more than one company. Pick where to work."

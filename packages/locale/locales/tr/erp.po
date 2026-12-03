@@ -1268,6 +1268,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr ""
+
 msgid "{names} differs"
 msgstr "{names} farklıdır"
 
@@ -4406,6 +4409,12 @@ msgstr "Herhangi bir ürün grubu"
 msgid "Any item type"
 msgstr "Herhangi bir stok kartı türü"
 
+msgid "Any of these Admins"
+msgstr ""
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Herhangi bir taahhüt tarihi uyarı olmadan kaydedilir."
 
@@ -4640,8 +4649,8 @@ msgstr "Onaylayan"
 msgid "Approved On"
 msgstr "Onaylandı"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Onaylama ayrıca mal kabullerini {receipts} ters çevirir: bunların getirdiği stok kaldırılır ve kayıtları ters kayda alınır. O zamandan beri bu stok kullanılmışsa işlem reddedilir."
+msgid "Approver"
+msgstr ""
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Onaylamak {readableId} kaydını hemen siler. Bu işlem geri alınamaz."
@@ -14517,8 +14526,11 @@ msgstr "{purchaseOrderReadableId} kaydını zorla sil"
 msgid "Force delete {readableId}"
 msgstr "{readableId} kaydını zorla sil"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Başka bir yöneticinin onayını bekleyen zorla silme"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "Tahmin"
@@ -16800,6 +16812,9 @@ msgstr "Haftaya göre açılan ve kapatılan uygunsuzluklar"
 msgid "Issues: Hold Units"
 msgstr "Sorunlar: birimleri askıya al"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr ""
+
 msgid "It could not start. Try again."
 msgstr "Başlatılamadı. Yeniden deneyin."
 
@@ -16809,8 +16824,8 @@ msgstr "Satırın nasıl fiyatlandırıldığını belirler."
 msgid "It decides what the next step asks for."
 msgstr "Sonraki adımın ne istediğini belirler."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Kayıt {status} durumunda: onaylamak önce kaydı hükümsüz kılar, bu da muhasebeleştirmelerini ters kayıtla geri alır. Hükümsüz kılma reddedilirse, muhasebeleştirmeler bunun yerine muhasebe fişiyle ters kayıt yapılarak geri alınır."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Onaylandı ama uygulanamıyor. Yeniden açın, bu satırları kontrol edin, ardından yeniden gönderin."
@@ -16821,8 +16836,8 @@ msgstr "Yakında kullanıma sunulacak. Şirketiniz için kurulması için Carbon
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Yine de bir «{table}» kaydı tarafından kullanılıyor; önce bunu kaldırın."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Tedarikçi tarafındaki defterlere hiçbir zaman dokunmaz. Önce siparişin sevkiyatlarını ve avanslarını hükümsüz kılın ve satırlarını alış faturalarından kaldırın. Bunları yapana kadar istek reddedilir."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr ""
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Durumu ne olursa olsun {readableId} kaydını kalıcı olarak siler. Bu işlem geri alınamaz."
@@ -21351,6 +21366,12 @@ msgstr "Ücretsiz değiştirme"
 msgid "No-charge Replacement"
 msgstr "Ücretsiz Değiştirme"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "{0} için yeterli nitelikli kimse yok"
@@ -21608,11 +21629,8 @@ msgstr "Henüz hiçbir şey yok"
 msgid "Nothing in the archive"
 msgstr "Arşivde hiçbir şey yok"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Henüz hiçbir şey silinmedi. İstek diğer Yöneticilerin onaylarına gönderilir ve yöneticilerden biri onayladığında silinir."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Henüz bir şey silinmedi. Talep diğer yöneticilerin onayına gider ve yöneticilerden biri onayladığında sipariş silinir."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ödenmesi gereken bir şey yok. Bir dönem ödeme süresine girdiğinde faturalar otomatik olarak oluşturulur."
@@ -31586,6 +31604,9 @@ msgstr "Kayıtlı bir yöntemi (malzemeleri, operasyonları ve iş talimatların
 msgid "The address must be listed in your GMail account's settings"
 msgstr "Adres, GMail hesap ayarlarınızda listelenmelidir"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Bir liste türü özniteliği için izin verilen değerler; kullanıcılar serbest yazma yerine bunların arasından seçer."
 
@@ -34421,6 +34442,9 @@ msgstr "Farklı bir ad deneyin."
 msgid "Try again"
 msgstr "Tekrar deneyin"
 
+msgid "Try this first"
+msgstr ""
+
 msgid "Tuesday"
 msgstr "Salı"
 
@@ -35762,6 +35786,9 @@ msgstr "Hükümsüz Kıl {0}"
 msgid "Void Charge"
 msgstr "Harcamayı hükümsüz kıl"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "Faturayı hükümsüz kıl"
 
@@ -35788,6 +35815,9 @@ msgstr "Hükümsüz <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Hükümsüz <0/> (<1/> Tarafından)"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Bu alış faturasını hükümsüz kılmak şunları yapacaktır:"
@@ -36835,6 +36865,12 @@ msgstr "Sen"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Taslak sürüm {draftVersion} düzenleniyor. Değişiklikleri, bu sürüm aktif sürüm olduğunda yeni iş emirlerine yansır."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Birden fazla şirkete bağlısınız. Nerede çalışmak istediğinizi seçin."

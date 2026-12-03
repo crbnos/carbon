@@ -72,10 +72,10 @@ import {
   getPurchaseOrderDisplayId,
   type PurchaseOrderApproval
 } from "@carbon/documents/pdf";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import {
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
-  getCompanyAdminIds,
   getDocumentApproval,
   isApprovalRequired,
   rejectRequest
@@ -215,6 +215,7 @@ import {
   invokePosting,
   invokePostingOrThrow,
   isContactEmailRequired,
+  designatedApproverId,
   resolveAccountingPeriod,
   upsertExternalLink
 } from "../shared/shared.service";
@@ -10218,6 +10219,7 @@ export type PurchaseOrderForceDeleteRequest = {
   claimExpired: boolean;
   reason: string;
   requestedBy: string;
+  approverId: string | null;
   requestedAt: string;
   purchaseOrderStatus: string;
 };
@@ -10247,7 +10249,6 @@ export async function claimPurchaseOrderForceDeleteRequest(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("requestedBy", "<>", userId)
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -10318,6 +10319,10 @@ export async function getPendingPurchaseOrderForceDeleteRequest(
       "requestedBy",
       "requestedAt",
       "purchaseOrderStatus",
+      designatedApproverId(
+        "purchaseOrderForceDelete",
+        "purchaseOrderForceDeleteRequest.id"
+      ),
       sql<boolean>`coalesce("decidedAt" < now() - interval '10 minutes', false)`.as(
         "claimExpired"
       )
@@ -10343,19 +10348,21 @@ export async function notifyForceDelete(
     event,
     purchaseOrderId,
     requestId,
-    requestedBy
+    requestedBy,
+    approverIds
   }: {
     event: "Requested" | "Approved" | "Rejected";
     purchaseOrderId: string;
     requestId: string;
     requestedBy: string;
+    approverIds?: string[];
   }
 ) {
   const companyId = ctx.company.id;
   try {
     const userIds =
       event === "Requested"
-        ? (await getCompanyAdminIds(ctx.asSystem.supabase, companyId)).filter(
+        ? adminApprovalApproverIds(approverIds ?? [], requestedBy).filter(
             (id) => id !== requestedBy
           )
         : requestedBy === ctx.auditUserId
