@@ -160,7 +160,11 @@ export function PurchaseOrderForceDeleteModal({
                 variant="destructive"
                 isDisabled={fetcher.state !== "idle" || approval.blocked}
               >
-                <Trans>Request Force Delete</Trans>
+                {approval.immediate ? (
+                  <Trans>Force Delete</Trans>
+                ) : (
+                  <Trans>Request Force Delete</Trans>
+                )}
               </Submit>
             </HStack>
           </ModalFooter>

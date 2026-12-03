@@ -3990,14 +3990,16 @@ const forceDeleteRule = {
  * @remarks
  * An Admin override for a document the normal delete refuses (anything past
  * Draft). The caller must be an Admin, give a reason and type the document's
- * number. Nothing is deleted here: the request and its `approvalRequest`
- * (type `documentForceDelete`) are opened and the other Admins notified.
- * Another Admin approves it with `decideDocumentForceDelete`, which
+ * number. The request and its `approvalRequest` (type `documentForceDelete`)
+ * are opened and the other Admins notified; when the caller is the only Admin
+ * who can approve, it is approved at once. Approving
+ * (`decideDocumentForceDelete`)
  * unapplies what is applied to the document, voids it (or reverses it by
  * journal when the void refuses) and deletes it. Refused only while the
  * document is being posted. One open request per document.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `documentReadableId`.
  */
 export const requestDocumentForceDelete = defineServiceFn({
   input: z.object({
@@ -4021,7 +4023,8 @@ export const requestDocumentForceDelete = defineServiceFn({
     if (!isAdmin) {
       return ctx.error("forbidden", NOT_ADMIN_DOCUMENT_FORCE_DELETE);
     }
-    if (adminApprovalApproverIds(approverIds, userId).length === 0) {
+    const eligible = adminApprovalApproverIds(approverIds, userId);
+    if (eligible.length === 0) {
       return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
@@ -4110,7 +4113,20 @@ export const requestDocumentForceDelete = defineServiceFn({
       approverIds
     });
 
-    return { requestId };
+    if (eligible[0] === userId) {
+      const decided = await decideDocumentForceDelete(ctx, {
+        documentType,
+        requestId,
+        decision: "approve"
+      });
+      return decided.error ?? decided.data;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      documentReadableId: document.readableId
+    };
   }
 });
 

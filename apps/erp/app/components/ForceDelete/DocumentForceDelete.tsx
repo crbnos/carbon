@@ -73,8 +73,8 @@ export function useForceDeleteApprovalNote(approverIds: string[]) {
     </Trans>
   ) : selfApproves ? (
     <Trans>
-      Nothing is deleted yet. You are the only Admin, so nobody else can approve
-      it: once you send the request, approve it yourself from this page.
+      You are the only Admin who can approve it, so no approval is needed: it is
+      deleted as soon as you confirm.
     </Trans>
   ) : (
     <Trans>
@@ -82,7 +82,7 @@ export function useForceDeleteApprovalNote(approverIds: string[]) {
       it: {names}.
     </Trans>
   );
-  return { note, blocked: nobody };
+  return { note, blocked: nobody, immediate: selfApproves };
 }
 
 export function ForceDeleteWaitingOn({
@@ -315,7 +315,11 @@ export function DocumentForceDeleteModal({
                 variant="destructive"
                 isDisabled={fetcher.state !== "idle" || approval.blocked}
               >
-                <Trans>Request Force Delete</Trans>
+                {approval.immediate ? (
+                  <Trans>Force Delete</Trans>
+                ) : (
+                  <Trans>Request Force Delete</Trans>
+                )}
               </Submit>
             </HStack>
           </ModalFooter>

@@ -64,6 +64,11 @@ export async function action(args: ActionFunctionArgs) {
       reason: input.data.reason,
       confirmation: input.data.confirmation
     });
+    if (result.data?.status === "Executed") {
+      return respond(args.request, result).redirect(page.list, {
+        message: `${result.data.documentReadableId} was force deleted`
+      });
+    }
     return respond(args.request, result).redirect(page.details(documentId), {
       message: "Force delete requested. It waits for an Admin's approval."
     });

@@ -21623,9 +21623,6 @@ msgstr "Nada no arquivo"
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
 msgstr ""
 
-msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
-msgstr ""
-
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nada vence. As faturas são criadas automaticamente quando um período vence."
 
@@ -36859,6 +36856,9 @@ msgstr "Você"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Você está editando a versão rascunho {draftVersion}. As alterações chegam às novas ordens de produção quando ela for a versão ativa."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr ""

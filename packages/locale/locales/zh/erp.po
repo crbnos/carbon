@@ -21623,9 +21623,6 @@ msgstr "存档中没有任何内容"
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
 msgstr ""
 
-msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
-msgstr ""
-
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "当前没有应付款项。当到期期间来临时，发票会自动生成。"
 
@@ -36859,6 +36856,9 @@ msgstr "你"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "您正在编辑草稿版本 {draftVersion}。其更改将在它成为启用版本后应用于新工单。"
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr ""

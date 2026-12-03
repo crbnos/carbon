@@ -36,6 +36,11 @@ export async function action(args: ActionFunctionArgs) {
       reason: input.data.reason,
       confirmation: input.data.confirmation
     });
+    if (result.data?.status === "Executed") {
+      return respond(args.request, result).redirect(path.to.purchaseOrders, {
+        message: `${result.data.purchaseOrderReadableId} was force deleted`
+      });
+    }
     return respond(args.request, result).redirect(
       path.to.purchaseOrderDetails(orderId),
       {

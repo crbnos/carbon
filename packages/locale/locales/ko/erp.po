@@ -21623,9 +21623,6 @@ msgstr "보관함이 비어 있습니다"
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
 msgstr ""
 
-msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
-msgstr ""
-
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "기한이 없습니다. 송장은 기간이 도래하면 자동으로 생성됩니다."
 
@@ -36859,6 +36856,9 @@ msgstr "나"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "초안 버전 {draftVersion}을(를) 편집하고 있습니다. 변경 사항은 이 버전이 활성 버전이 된 후 새 작업 지시에 반영됩니다."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr ""
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr ""

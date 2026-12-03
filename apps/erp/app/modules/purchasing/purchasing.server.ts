@@ -2484,16 +2484,17 @@ const NOT_ADMIN_FORCE_DELETE =
  * @remarks
  * An Admin override for an order the normal delete refuses (a released
  * order, or one in approval the caller did not request). The caller must be
- * an Admin, give a reason and type the order's number. Nothing is deleted
- * here: the request and its `approvalRequest` (type
- * `purchaseOrderForceDelete`) are opened, and the other Admins are notified.
- * Another Admin approves it with `decidePurchaseOrderForceDelete`, which also
+ * an Admin, give a reason and type the order's number. The request and its
+ * `approvalRequest` (type `purchaseOrderForceDelete`) are opened and the
+ * other Admins notified; when the caller is the only Admin who can approve,
+ * it is approved at once. Approving (`decidePurchaseOrderForceDelete`) also
  * reverses the order's receipts. Refused while a shipment, invoice or
  * prepayment still names the order (`purchaseOrderForceDeleteBlockerMessage`),
  * while a receipt is being posted, or when stock a receipt brought in was
  * since used (it cannot be un-received). One open request per order.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `purchaseOrderReadableId`.
  */
 export const requestPurchaseOrderForceDelete = defineServiceFn({
   input: z.object({
@@ -2517,7 +2518,8 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       userId
     );
     if (!isAdmin) return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
-    if (adminApprovalApproverIds(approverIds, userId).length === 0) {
+    const eligible = adminApprovalApproverIds(approverIds, userId);
+    if (eligible.length === 0) {
       return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
@@ -2619,7 +2621,19 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       approverIds
     });
 
-    return { requestId };
+    if (eligible[0] === userId) {
+      const decided = await decidePurchaseOrderForceDelete(ctx, {
+        requestId,
+        decision: "approve"
+      });
+      return decided.error ?? decided.data;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      purchaseOrderReadableId: order.purchaseOrderId
+    };
   }
 });
 
