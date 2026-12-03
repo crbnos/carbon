@@ -2,11 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { readFileSync } from "node:fs";
 import { faker } from "@faker-js/faker/locale/en";
 import {
   type BrowserContext,
-  type Cookie,
   type Dialog,
   test as base
 } from "@playwright/test";
@@ -39,16 +37,22 @@ function setting(name: string): string {
  */
 export const test = base.extend<
   { fakerSeed: number; ui: Ui },
-  { workerContext: { context: BrowserContext; signedIn: Cookie[] } }
+  {
+    workerContext: {
+      context: BrowserContext;
+      saved: Parameters<BrowserContext["setStorageState"]>[0];
+    };
+  }
 >({
   // One browser context per worker, and a new tab per test: the browser keeps
   // the app's code in its cache, which halved a run (7.1 to 3.3 min for 47
   // tests). A fresh context per test, or Playwright's reuseContext (which
   // clears the cache), downloaded and parsed it again for every test.
-  // Each test starts with the saved session's cookies, whoever a test before
-  // it signed in or out (accepting an invite signs its page in as the invited
-  // person). Local storage is shared, so a test never relies on it being
-  // empty. A second person: `carbon.someoneElse()`.
+  // Each test starts from the saved session (cookies, local storage,
+  // IndexedDB), whatever a test before it signed in or stored: accepting an
+  // invite signs its page in as the invited person, and the dashboard opens
+  // the last page a test visited. Only the cache carries over. A second
+  // person: `carbon.someoneElse()`.
   workerContext: [
     async ({ browser }, use, workerInfo) => {
       const {
@@ -67,18 +71,16 @@ export const test = base.extend<
       });
       context.setDefaultTimeout(actionTimeout ?? 0);
       context.setDefaultNavigationTimeout(navigationTimeout ?? 0);
-      const saved =
-        typeof storageState === "string"
-          ? JSON.parse(readFileSync(storageState, "utf8"))
-          : storageState;
-      await use({ context, signedIn: saved?.cookies ?? [] });
+      await use({
+        context,
+        saved: storageState ?? { cookies: [], origins: [] }
+      });
       await context.close();
     },
     { scope: "worker" }
   ],
-  context: async ({ workerContext: { context, signedIn } }, use) => {
-    await context.clearCookies();
-    await context.addCookies(signedIn);
+  context: async ({ workerContext: { context, saved } }, use) => {
+    await context.setStorageState(saved);
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use(context);
   },
