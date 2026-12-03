@@ -7,6 +7,7 @@ import type { Database } from "@carbon/database";
 import {
   getOnshapeClient,
   getOnshapeIntegration,
+  isOnshapeAssetSyncOn,
   type OnshapeRevision
 } from "@carbon/ee/onshape";
 import { getLogger } from "@carbon/logger";
@@ -97,13 +98,7 @@ export async function isOnshapeAssetSyncEnabled(
 ): Promise<boolean> {
   // Either Onshape connection — the public app or a Government private app.
   const integration = await getOnshapeIntegration(carbon, companyId);
-  const metadata = (integration.data?.metadata ?? {}) as Record<
-    string,
-    unknown
-  >;
-  return (
-    Boolean(integration.data?.active) && metadata.assetSyncEnabled === true
-  );
+  return isOnshapeAssetSyncOn(integration.data);
 }
 
 export async function resolveOnshapeCompanyId(

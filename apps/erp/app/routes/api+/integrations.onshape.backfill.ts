@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { getOnshapeIntegration } from "@carbon/ee/onshape";
+import {
+  getOnshapeIntegration,
+  isOnshapeAssetSyncOn
+} from "@carbon/ee/onshape";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -35,8 +38,7 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  const metadata = (integration.data.metadata ?? {}) as Record<string, unknown>;
-  if (metadata.assetSyncEnabled !== true) {
+  if (!isOnshapeAssetSyncOn(integration.data)) {
     return data(
       {
         error:
