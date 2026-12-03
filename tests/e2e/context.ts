@@ -26,6 +26,8 @@ export interface Setup {
   workCenter(): Promise<{ name: string; process: string }>;
   /** A storage unit at the user's location. */
   storageUnit(): Promise<string>;
+  /** The company's service labor rates per hour, `laborRates`. */
+  laborRates(): Promise<{ cost: number; bill: number }>;
 }
 
 /** What a record's functions get in this suite: `app`, `ui`, and `setup`. */

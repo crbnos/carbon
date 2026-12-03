@@ -48,6 +48,11 @@ import { customer } from "./records/sales/customer.ts";
 import { quote } from "./records/sales/quote.ts";
 import { rentalAgreement } from "./records/sales/rental-agreement.ts";
 import { salesOrder } from "./records/sales/sales-order.ts";
+import {
+  laborRates,
+  serviceJob,
+  setLaborRates
+} from "./records/service/service-job.ts";
 import { companySettings } from "./records/settings/company-settings.ts";
 
 export { expect } from "@carbon/testing/helpers";
@@ -85,6 +90,7 @@ function bindRecords(context: Context) {
     salesOrder: bindCreate(salesOrder, context),
     service: bindCreate(service, context),
     settings: companySettings(context),
+    serviceJob: bindCreate(serviceJob, context),
     storageUnit: bindCreate(storageUnit, context),
     supplier: bindCreate(supplier, context),
     supplierQuote: bindCreate(supplierQuote, context),
@@ -196,7 +202,13 @@ export const test = base.extend<
         once(
           "storageUnit",
           async () => (await records.storageUnit.create()).name
-        )
+        ),
+      laborRates: () =>
+        once("laborRates", async () => {
+          const app = createApp(page, baseURL ?? "");
+          await setLaborRates({ app, ui }, laborRates);
+          return laborRates;
+        })
     };
     const records = bindRecords({
       app: createApp(page, baseURL ?? ""),

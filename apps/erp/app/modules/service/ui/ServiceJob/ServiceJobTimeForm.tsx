@@ -16,6 +16,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
@@ -74,6 +75,7 @@ const ServiceJobTimeForm = ({
       <DrawerContent>
         <ValidatedForm
           defaultValues={initialValues}
+          data-testid={getTestId("form", "serviceJob.time")}
           validator={serviceJobTimeValidator}
           method="post"
           action={

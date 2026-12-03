@@ -15,6 +15,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
+import { getTestId } from "@carbon/testing";
 import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -91,6 +92,7 @@ const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "serviceJob")}
         validator={serviceJobValidator}
         method="post"
         action={path.to.newServiceJob}
