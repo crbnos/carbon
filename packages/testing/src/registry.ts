@@ -61,6 +61,7 @@ export const TestRegistry = {
     "customer.contact",
     "customer.location",
     "customerType",
+    "demandForecast",
     "fixedAsset",
     "fixedAsset.capitalize",
     "fixedAsset.register",

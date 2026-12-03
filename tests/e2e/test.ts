@@ -22,6 +22,7 @@ import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
 import { itemPostingGroup } from "./records/items/item-posting-group.ts";
 import { part } from "./records/items/part.ts";
 import { service } from "./records/items/service.ts";
+import { demandForecast } from "./records/production/demand-forecast.ts";
 import { bulkJobs, job } from "./records/production/job.ts";
 import { operationBatch } from "./records/production/operation-batch.ts";
 import { operation } from "./records/production/operation.ts";
@@ -50,6 +51,7 @@ function bindRecords(context: Context) {
     contract: bindCreate(contract, context),
     customer: bindCreate(customer, context),
     customerType: bindCreate(customerType, context),
+    demandForecast: bindCreate(demandForecast, context),
     depreciationRun: bindCreate(depreciationRun, context),
     fixedAsset: bindCreate(fixedAsset, context),
     inspectionPlan: bindCreate(inspectionPlan, context),

@@ -22,6 +22,7 @@ import {
 } from "@carbon/react";
 import type { ChartConfig } from "@carbon/react/Chart";
 import { ChartContainer, ChartTooltip } from "@carbon/react/Chart";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { TEXT_SIZES } from "@carbon/utils/ui-scale";
 import {
@@ -260,6 +261,7 @@ const DemandProjectionsForm = ({
           defaultValues={initialValues}
           fetcher={fetcher}
           className="flex flex-col h-full"
+          data-testid={getTestId("form", "demandForecast")}
         >
           <DrawerHeader>
             <DrawerTitle asChild>
