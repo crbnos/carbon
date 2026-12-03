@@ -219,7 +219,9 @@ export async function exportListRows<
 >(
   definition: ListDefinition<TRow, TOut>,
   rows: TRow[],
-  context: ListRowsContext
+  context: ListRowsContext,
+  /** The file's column keys; the default id-name lookups skip the rest. */
+  columns?: readonly string[]
 ): Promise<Record<string, unknown>[]> {
   const listRows = definition.rows
     ? await definition.rows(rows, context)
@@ -231,7 +233,8 @@ export async function exportListRows<
     exportRows,
     definition.exportNames,
     new Set(Object.keys(definition.exportValues ?? {})),
-    context
+    context,
+    columns
   )) as TOut[];
   return definition.exportValues
     ? withExportValues(withRows, definition.exportValues)
@@ -325,11 +328,7 @@ export function searchList<
   params?: Record<string, ParamReader>;
   rows?: (rows: TRow[], context: ListRowsContext) => Promise<TOut[]>;
   exportNames?: ExportNames;
-  // The row also holds the names `exportNames` wrote, under their keys.
-  exportValues?: Record<
-    string,
-    (row: TOut & Record<string, unknown>) => unknown
-  >;
+  exportValues?: Record<string, (row: TOut) => unknown>;
 }): ListDefinition<TRow, TOut> {
   return {
     key,

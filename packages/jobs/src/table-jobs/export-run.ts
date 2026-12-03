@@ -75,6 +75,7 @@ export async function writeExportPart(
     rowsBefore: args.rowsBefore,
     maxRows: MAX_EXPORT_ROWS,
     forExport: true,
+    exportColumns: args.columns.map((column) => column.key),
     onPage: (rows) => {
       const lines = encodeExportRows(rows, args.columns);
       if (lines) add(`\r\n${lines}`);

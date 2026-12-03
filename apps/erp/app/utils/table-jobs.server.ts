@@ -139,7 +139,12 @@ async function fetchPage(
   listKey: string,
   { companyId, userId }: TableJobContext,
   search: string,
-  page: { cursor: string | null; limit: number; forExport?: boolean }
+  page: {
+    cursor: string | null;
+    limit: number;
+    forExport?: boolean;
+    exportColumns?: string[];
+  }
 ) {
   const definition = getListDefinition(listKey);
   if (!definition) {
@@ -166,11 +171,12 @@ async function fetchPage(
   // match the table's. A failed lookup fails the page, not a blank column.
   try {
     return {
-      rows: await exportListRows(definition, result.rows, {
-        client,
-        companyId,
-        userId
-      }),
+      rows: await exportListRows(
+        definition,
+        result.rows,
+        { client, companyId, userId },
+        page.exportColumns
+      ),
       nextCursor: result.nextCursor
     };
   } catch (error) {

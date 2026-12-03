@@ -176,11 +176,12 @@ export async function loadInvoiceExportTable(
       }
     );
     if (page.error) throw page.error;
-    const enriched = await exportListRows(list, page.rows, {
-      client,
-      companyId,
-      userId
-    });
+    const enriched = await exportListRows(
+      list,
+      page.rows,
+      { client, companyId, userId },
+      columns.map(({ key }) => key)
+    );
     if (
       side === "purchase" &&
       columns.some(

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getLogger } from "@carbon/logger";
 import {
   CONSOLE_OPERATORS_PAGING,
   EMPLOYEE_TYPES_PAGING,
@@ -12,6 +13,8 @@ import {
   getUsersWithVerifiedMfa
 } from "~/modules/users/users.service";
 import type { ListDefinition, ListRowsContext } from "./index.server";
+
+const logger = getLogger("erp", "list-registry");
 import { searchList } from "./index.server";
 
 /** Each row's MFA status, for the column shown when the company requires it.
@@ -21,7 +24,14 @@ async function withMfaStatus<T extends { id?: string | null }>(
   { client, companyId }: ListRowsContext
 ) {
   const enrolled = await getUsersWithVerifiedMfa(client, companyId);
-  if (enrolled.error) throw enrolled.error;
+  if (enrolled.error) {
+    // As the route does: a missing status must not stop the whole export.
+    logger.error("Failed to load MFA status for an employee export", {
+      companyId,
+      error: enrolled.error
+    });
+    return rows;
+  }
   const ids = new Set(
     ((enrolled.data ?? []) as { userId: string }[]).map((row) => row.userId)
   );

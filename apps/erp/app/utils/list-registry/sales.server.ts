@@ -35,6 +35,7 @@ import {
   CUSTOMER_PORTALS_PAGING,
   getCustomerPortals
 } from "~/modules/shared/shared.service";
+import { exportName } from "./export-names.server";
 import type { ListDefinition } from "./index.server";
 import { searchList } from "./index.server";
 
@@ -177,8 +178,16 @@ export const pricingRulesList = searchList({
     itemNames: { source: "item", from: "itemIds" }
   },
   exportValues: {
-    customerScope: (row) => joinScope(row.customerNames, row.customerTypeNames),
-    itemScope: (row) => joinScope(row.itemPostingGroupName, row.itemNames),
+    customerScope: (row) =>
+      joinScope(
+        exportName(row, "customerNames"),
+        exportName(row, "customerTypeNames")
+      ),
+    itemScope: (row) =>
+      joinScope(
+        exportName(row, "itemPostingGroupName"),
+        exportName(row, "itemNames")
+      ),
     // Plain ISO dates, as the background export writes every date.
     dates: (row) =>
       row.validFrom || row.validTo
@@ -187,10 +196,8 @@ export const pricingRulesList = searchList({
   }
 });
 
-function joinScope(...names: unknown[]): string {
-  const named = names.filter(
-    (name): name is string => typeof name === "string" && name.length > 0
-  );
+function joinScope(...names: (string | null)[]): string {
+  const named = names.filter((name): name is string => name !== null);
   return named.length === 0 ? "All" : named.join(", ");
 }
 

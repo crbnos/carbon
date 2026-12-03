@@ -81,7 +81,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const uncovered = uncoveredExportColumns(definition, columns);
   if (uncovered.length > 0) {
     // The file still goes out, with the raw value in these columns.
-    logger.error("Background export has columns its list cannot compute", {
+    logger.warning("Background export has columns its list cannot compute", {
       listKey,
       columns: uncovered
     });

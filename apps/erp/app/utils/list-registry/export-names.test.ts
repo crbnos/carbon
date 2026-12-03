@@ -81,6 +81,29 @@ describe("names in the background CSV export", () => {
     expect(row).toMatchObject({ customerId: "cus_1" });
   });
 
+  it("looks up a default id column only when the file has it", async () => {
+    const queries: string[] = [];
+    const [row] = await withExportNames(
+      [{ supplierId: "sup_1" }],
+      undefined,
+      new Set(),
+      context(queries),
+      ["name"]
+    );
+    expect(row).toMatchObject({ supplierId: "sup_1" });
+    expect(queries).toEqual([]);
+  });
+
+  it("keeps a value that holds no id", async () => {
+    const [row] = await withExportNames(
+      [{ code: 42 }],
+      { code: "supplier" },
+      new Set(),
+      context()
+    );
+    expect(row).toMatchObject({ code: 42 });
+  });
+
   it("reads each name table once per page", async () => {
     const queries: string[] = [];
     await withExportNames(
@@ -144,6 +167,10 @@ describe("timecard duration", () => {
     expect(
       timecardDuration("2026-12-03T08:00:00+00:00", "2026-12-03T16:45:00+00:00")
     ).toBe("8h 45m");
+  });
+
+  it("is a dash for a time it cannot read", () => {
+    expect(timecardDuration("2026-12-03 08:00:00", null)).toBe("—");
   });
 
   it("is a dash without a clock-in", () => {

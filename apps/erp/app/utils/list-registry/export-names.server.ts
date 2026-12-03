@@ -30,6 +30,13 @@ export type NameSource = keyof typeof NAME_SOURCES;
  * Column key → the names to write under it. `from` is the row field holding
  * the id or ids (an array joins as "a, b"); it defaults to the key.
  */
+/** A name `exportNames` wrote under `key`, read from an `exportValues`
+ *  function: the list's row type does not declare it. */
+export function exportName(row: object, key: string): string | null {
+  const value = (row as Record<string, unknown>)[key];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
 export type ExportNames = Record<
   string,
   NameSource | { source: NameSource; from: string }
@@ -91,13 +98,16 @@ export async function withExportNames(
   rows: Record<string, unknown>[],
   exportNames: ExportNames | undefined,
   skip: ReadonlySet<string>,
-  { client, companyId }: ListRowsContext
+  { client, companyId }: ListRowsContext,
+  requested?: readonly string[]
 ): Promise<Record<string, unknown>[]> {
   const first = rows[0];
   if (!first) return rows;
   const columns = Object.entries({
     ...Object.fromEntries(
-      Object.entries(DEFAULT_EXPORT_NAMES).filter(([key]) => key in first)
+      Object.entries(DEFAULT_EXPORT_NAMES).filter(
+        ([key]) => key in first && (!requested || requested.includes(key))
+      )
     ),
     ...exportNames
   })
@@ -138,9 +148,14 @@ export async function withExportNames(
         out[key] = null;
         continue;
       }
+      const ids = idsOf(value);
+      if (ids.length === 0 && !Array.isArray(value)) {
+        out[key] = value;
+        continue;
+      }
       const names = namesBySource.get(source)!;
-      const named = idsOf(value).map((id) => names.get(id) ?? id);
-      out[key] = Array.isArray(value) ? named.join(", ") : (named[0] ?? null);
+      const named = ids.map((id) => names.get(id) ?? id);
+      out[key] = Array.isArray(value) ? named.join(", ") : named[0];
     }
     return out;
   });

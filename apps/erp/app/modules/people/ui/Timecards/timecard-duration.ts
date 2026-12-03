@@ -11,8 +11,14 @@ export function timecardDuration(
   clockOut: string | null | undefined
 ): string {
   if (!clockIn) return "—";
-  const end = clockOut ? parseAbsolute(clockOut, "UTC") : now("UTC");
-  const ms = end.compare(parseAbsolute(clockIn, "UTC"));
+  let ms: number;
+  try {
+    const end = clockOut ? parseAbsolute(clockOut, "UTC") : now("UTC");
+    ms = end.compare(parseAbsolute(clockIn, "UTC"));
+  } catch {
+    // Not an ISO time with an offset: show nothing rather than break the row.
+    return "—";
+  }
   // Whole minutes, then whole hours: integer division by remainder.
   const totalMinutes = (ms - (ms % 60_000)) / 60_000;
   const minutes = totalMinutes % 60;

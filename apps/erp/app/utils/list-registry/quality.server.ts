@@ -28,6 +28,7 @@ import {
   REQUIRED_ACTIONS_PAGING,
   RISKS_PAGING
 } from "~/modules/quality/quality.service";
+import { exportName } from "./export-names.server";
 import type { ListDefinition } from "./index.server";
 import { searchList } from "./index.server";
 
@@ -105,7 +106,7 @@ export const inspectionsList = searchList({
   },
   exportValues: {
     itemId: (row) =>
-      (row.itemReadableIdWithRevision as string | null) ??
+      exportName(row, "itemReadableIdWithRevision") ??
       row.itemReadableId ??
       null,
     itemName: (row) => row.item?.name ?? null,
