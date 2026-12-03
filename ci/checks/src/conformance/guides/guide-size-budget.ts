@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineCheck, type Violation } from "../../check";
-import { isFeatureDoc, loadGuides } from "../../sources/guides";
+import { isContractDoc, isFeatureDoc, loadGuides } from "../../sources/guides";
 
 /**
  * The most bytes one file may hold: root guide, other guide, rule or feature
@@ -25,7 +25,7 @@ export const FEATURE_DOCS_PER_GUIDE_LIMIT = 48_000;
 export const guideSizeBudget = defineCheck({
   id: "guide-size-budget",
   description:
-    "The root AGENTS.md is at most 10,000 bytes, any other AGENTS.md 8,000, and a .claude/rules file or a feature doc (<folder>/docs/<name>.md) 12,000. The feature docs nearest one AGENTS.md are together at most 48,000.",
+    "The root AGENTS.md is at most 10,000 bytes, any other AGENTS.md 8,000, and a .claude/rules file or a feature doc (<folder>/docs/<name>.md) 12,000, as is BACKWARD_COMPATIBILITY.md. The feature docs nearest one AGENTS.md are together at most 48,000.",
   provenance: {
     deprecates: "a guide or rule that grows into a manual",
     replacedBy: "a short map, with detail in doc comments and tests",
@@ -41,7 +41,11 @@ export const guideSizeBudget = defineCheck({
     const limitOf = (file: string): number | undefined => {
       if (file === "AGENTS.md") return GUIDE_LIMITS.root;
       if (file.endsWith("/AGENTS.md")) return GUIDE_LIMITS.guide;
-      if (file.startsWith(".claude/rules/") || isFeatureDoc(file)) {
+      if (
+        file.startsWith(".claude/rules/") ||
+        isFeatureDoc(file) ||
+        isContractDoc(file)
+      ) {
         return GUIDE_LIMITS.rule;
       }
       return undefined;

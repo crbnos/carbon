@@ -94,7 +94,7 @@ const database = {
   }
 };
 
-// `--changed` (CI's Database tests on a pull request) runs only the test
+// `--changed` (CI's Integration tests on a pull request) runs only the test
 // files that import a changed file. A database test's result also depends on
 // files it never imports; a change to one of these runs every test file.
 // Vitest matches these globs against absolute paths.
@@ -116,7 +116,7 @@ const filesEveryTestDependsOn = [
   // How the Lingui plugin compiles the messages of the modules under test.
   "lingui.config.js",
   // How CI builds the database and runs the tests.
-  ".github/workflows/database-tests.yml"
+  ".github/workflows/integration-tests.yml"
 ];
 
 /**

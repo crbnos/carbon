@@ -79,8 +79,8 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Mark a test that creates or drops a trigger or policy `ALONE` in `tests/vitest.config.ts`.
 - Put what Postgres alone decides, row-level security above all, in `tests/integration/sql/*.test.sql`. A row it looks up belongs in `tests/integration/sql/setup.sql` or in the test.
 - Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the stack reads) to `forceRerunTriggers` in `tests/vitest.config.ts`.
-- Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack.
-- Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS it needs host networking (Docker Desktop, or OrbStack). Two e2e runs in one checkout share `apps/*/build` and `tests/e2e/.e2e`: run one at a time.
+- Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack. The stack's Postgres starts from a snapshot image of the migrated database, built when a migration, the authz rules or `init.sql` change; CI saves it from main (`.github/workflows/test-snapshot.yml`) and `crbn test --snapshot` builds it alone. On a pull request, CI posts the run's summary as one comment, edited by each run (`.github/workflows/integration-tests.yml`); the run's page lists every test.
+- Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS it needs host networking (Docker Desktop, or OrbStack). Two e2e runs in one checkout share `apps/*/build` and `tests/e2e/.e2e`: run one at a time. CI builds the apps once per run, or takes the build of the same files from the Actions cache, and its test machines start it with `--built` (`.github/workflows/browser-tests.yml`).
 
 ## Never
 
@@ -122,5 +122,5 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 
 ## See also
 
-- `.github/workflows/database-tests.yml` and `packages/dev/src/commands/test.ts` (how CI and `crbn test` run the suites)
+- `.github/workflows/integration-tests.yml` and `packages/dev/src/commands/test.ts` (how CI and `crbn test` run the suites)
 - `.claude/skills/test-driven-development/SKILL.md`, `tests/e2e/README.md`

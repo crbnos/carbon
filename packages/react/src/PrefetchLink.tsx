@@ -18,6 +18,12 @@ const ABSOLUTE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
  * press is a commitment: it costs one request, and the page gets the time
  * between press and release as a head start.
  *
+ * Predicting the click (ForesightJS: the mouse heading for a link) was tried
+ * and removed: every link the mouse passed near counted as a prediction, and
+ * each one adds the page's data and about 270 module and style tags. Eight
+ * seconds of moving over the accounting sidebar prefetched 12 pages and added
+ * 3,300 tags.
+ *
  * The click reuses the prefetched response only because
  * `prefetchCacheMiddleware` (`@carbon/utils`) lets the browser keep it for a
  * few seconds. Without that header both requests reach the server, and the

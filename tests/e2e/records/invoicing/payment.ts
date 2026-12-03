@@ -33,19 +33,19 @@ export const payment = defineRecord({
     const page = `/x/payments/${payment.id}`;
     return {
       async post() {
-        await app.open(`/x/payments/${payment.id}`);
+        await app.goto(`/x/payments/${payment.id}`);
         await ui.action("payment.post").tap({ waitForSubmission: true });
       },
       /** Voids it: what it paid is owed again. */
       async void() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("More options");
         await ui.press("Void");
         await ui.press("Void", { saves: true });
       },
       /** Opens the void dialog and leaves it by Cancel. */
       async startToVoid() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("More options");
         await ui.press("Void");
         await ui.press("Cancel");
@@ -53,14 +53,14 @@ export const payment = defineRecord({
       /** What its pages must show. */
       assert: {
         async matchesEntered() {
-          await app.open(`/x/payments/${payment.id}`);
+          await app.goto(`/x/payments/${payment.id}`);
           await ui.form("payment").shows(payment.entered);
         },
         /** What it put in the general ledger, by account number. */
         hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
           expectJournal(context, `/x/payments/${payment.id}`, accounts),
         async hasStatus(status: string) {
-          await app.open(`/x/payments/${payment.id}`);
+          await app.goto(`/x/payments/${payment.id}`);
           await ui.status().sees(status);
         }
       }

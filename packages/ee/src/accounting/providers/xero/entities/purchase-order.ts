@@ -725,17 +725,15 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
           createdBy: po.createdBy,
           description: line.description,
           purchaseQuantity: line.quantity,
-          unitPrice: line.unitPrice,
+          // unitPrice, taxAmount and the extended prices are generated from
+          // the supplier's amounts and the exchange rate.
           supplierUnitPrice: line.unitPrice,
           itemId,
           accountId: line.accountNumber
             ? (accountIdMap.get(line.accountNumber) ?? null)
             : null,
           taxPercent: line.taxPercent,
-          taxAmount: line.taxAmount,
           supplierTaxAmount: line.taxAmount ?? 0,
-          extendedPrice: line.totalAmount,
-          supplierExtendedPrice: line.totalAmount,
           exchangeRate: po.exchangeRate ?? 1,
           purchaseOrderLineType: itemId ? "Part" : "G/L Account",
           supplierShippingCost: 0,

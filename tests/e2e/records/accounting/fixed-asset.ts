@@ -25,7 +25,7 @@ export const fixedAsset = defineRecord({
 
   /** A draft until it is registered. */
   async create({ app, ui }, input: { usefulLifeMonths: number }) {
-    await app.open("/x/accounting/fixed-assets/new");
+    await app.goto("/x/accounting/fixed-assets/new");
     const entered = await ui.save(newAsset, {
       name: unique(faker.commerce.productName()),
       fixedAssetClassId: any,
@@ -43,23 +43,23 @@ export const fixedAsset = defineRecord({
     return {
       /** Records it as bought before, for `acquisitionCost`. */
       async register(input: RegisterInput) {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Register");
         await ui.save(registration, input);
       },
       assert: {
         /** Its form shows what was `entered`. */
         async matchesEntered() {
-          await app.open(`${page}/details`);
+          await app.goto(`${page}/details`);
           await ui.form("fixedAsset").shows(asset.entered);
         },
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         },
         /** What has been depreciated of it. */
         async hasDepreciated(amount: number) {
-          await app.open(page);
+          await app.goto(page);
           await ui.in("group", "Accum. Depreciation").sees(usd(amount));
         }
       }

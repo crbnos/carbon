@@ -68,8 +68,9 @@ COPY patches ./patches
 # migration does not reinstall.
 COPY --parents packages/config/package.json packages/database/package.json ./
 # --ignore-scripts keeps the root postinstall out (it needs turbo and the whole
-# repo); the rebuild then runs the dependencies' own install scripts, which is
-# where the supabase CLI binary is downloaded.
+# repo); the rebuild then runs the dependencies' own install scripts. The
+# supabase CLI's binary is an optional dependency for each platform
+# (@supabase/cli-linux-x64…), installed like any package.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @carbon/database --ignore-scripts \
     && pnpm --filter @carbon/database rebuild
@@ -151,7 +152,7 @@ FROM bootstrap AS ops
 # --- Runtime dependency tree ----------------------------------------------
 # The app's production dependencies, installed on their own: what the built
 # server loads from node_modules. The bundle inlines everything else, so that
-# is @carbon/serve, which `pnpm start` runs from source, and whatever the
+# is @carbon/serve, which the start script runs from source, and whatever the
 # bundle leaves external (erp's AI SDK). @carbon/database's too: the chart's
 # wait-for-migrations init container runs this image in packages/database
 # and loads pg from there. Every package lists in
@@ -170,32 +171,34 @@ RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' \
         find node_modules -type f -name '*.map' -delete 2>/dev/null || true ; \
     fi
 
-FROM node:24.22.1-slim AS runner
+# Debian slim with only the Node binary of the node image: the same glibc
+# build, without the npm, corepack, yarn and headers that image adds around it.
+FROM debian:bookworm-slim AS runner
 ARG APP
+# The node user matches the official image, for a deployment that runs as uid 1000.
+RUN groupadd --gid 1000 node \
+    && useradd --uid 1000 --gid node --shell /bin/sh --create-home node
+COPY --from=node:24.22.1-slim /usr/local/bin/node /usr/local/bin/node
 WORKDIR /repo
-RUN corepack enable
-# The base image's npm is unused (corepack/pnpm only) and vendors the last Trivy CRITICALs.
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
-# Pre-seeded corepack cache: the start command is a pnpm script, and fetching
-# pnpm then would make a container's start wait on npmjs.
-COPY --from=prod-deps /root/.cache/node/corepack /root/.cache/node/corepack
 ENV NODE_ENV=production
 ENV PORT=3000
 # Date derivation assumes UTC until company/location timezones are threaded everywhere
 ENV TZ=UTC
 # Least-changing first: dependencies, then source, then the build.
-COPY --from=prod-deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.yaml ./
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=prod-deps /repo/packages ./packages
 COPY --from=prod-deps /repo/apps/${APP} ./apps/${APP}
-# The server bundle inlines every other workspace package, so only the two
-# that run from source ship: @carbon/serve (`pnpm start`) and @carbon/database
-# (the wait-for-migrations init container, which loads pg from there; plain
-# node cannot load its TypeScript modules, so no other source is needed).
+# The server bundle inlines every other workspace package, so three things
+# ship as source: @carbon/serve and the app's server entry, which the start
+# script runs, and the migration files, whose names the wait-for-migrations
+# init container reads (it loads pg from packages/database).
 COPY packages/serve ./packages/serve
-COPY packages/database ./packages/database
-COPY apps/${APP} ./apps/${APP}
+COPY packages/database/supabase/migrations ./packages/database/supabase/migrations
+COPY apps/${APP}/server ./apps/${APP}/server
 COPY --from=build /repo/apps/${APP}/build ./apps/${APP}/build
 EXPOSE 3000
 WORKDIR /repo/apps/${APP}
-CMD ["pnpm","run","start"]
+# The start script's own command (apps/*/package.json), run by Node as the
+# container's first process, so a stop signal reaches the server and it closes
+# cleanly. A script runner in between (pnpm, node --run) swallows the signal.
+CMD ["node","./server/node.ts"]

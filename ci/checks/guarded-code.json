@@ -59,7 +59,7 @@
       "file": "packages/ee/src/accounting/core/operations.ts",
       "functions": ["completeOperation", "failOperation"],
       "tests": [
-        "packages/jobs/src/inngest/functions/integrations/accounting-sync-retries.database.test.ts"
+        "tests/integration/integrations/accounting-sync-retries.test.ts"
       ]
     },
     {
@@ -120,6 +120,11 @@
         "insertTypedItem"
       ],
       "tests": ["tests/integration/items/item-write-transactions.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/items/items.service.ts",
+      "functions": ["updateChangeNoticeAffectedItemChangeType"],
+      "tests": ["tests/integration/items/change-notice-draft-discard.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/settings/settings.service.ts",

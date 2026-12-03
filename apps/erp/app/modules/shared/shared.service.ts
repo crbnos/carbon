@@ -5699,7 +5699,7 @@ export async function importStockQuantities(
           quantity: row.quantity,
           status: "Available" as const,
           expirationDate,
-          attributes: attributes as unknown as Json,
+          attributes: attributes as unknown as NonNullable<Json>,
           companyId,
           createdBy: userId
         };
@@ -14927,7 +14927,7 @@ export async function createDocument(
             };
             shipmentEntityUpdates.push({
               id: entity.id,
-              data: { attributes: attrs as Json }
+              data: { attributes: attrs as NonNullable<Json> }
             });
           }
         }

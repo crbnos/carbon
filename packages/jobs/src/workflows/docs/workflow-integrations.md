@@ -10,7 +10,7 @@ cd packages/jobs && pnpm exec vitest list src/workflows/integrations src/workflo
 # Connections: identity, expiry, scopes, health
 cd packages/ee && pnpm exec vitest list src/integrations src/workflows/runtime/integration
 # Who reads the token, against a database. Every pull request
-cd e2e && pnpm exec vitest list database/workflows/piece-auth
+cd tests && pnpm exec vitest list integration/workflows/piece-auth
 ```
 
 - The OAuth state binding is tested in `packages/auth/src/lib/oauth-state.server.test.ts`.
