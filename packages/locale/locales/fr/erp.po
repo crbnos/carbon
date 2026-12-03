@@ -1877,6 +1877,9 @@ msgstr "La production d'un ordre de fabrication terminé, reçue en stocks au co
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Un consommable est un article physique utilisé pour fabriquer une pièce qui peut être utilisé dans plusieurs ordres de fabrication."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Un conteneur de pièces en vrac, mises au rebut une à une"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Un numéro d'article contractuel sur une ligne de contrat : 4 chiffres, comme 0001. Une facture de facturation de projet affiche un montant séparé par CLIN."
 
@@ -18201,6 +18204,9 @@ msgstr "Horizon prévisionnel (semaines)"
 
 msgid "Look back (weeks)"
 msgstr "Historique (semaines)"
+
+msgid "Loose Kit"
+msgstr "Kit en vrac"
 
 msgid "Loss on Disposal"
 msgstr "Perte à la cession"

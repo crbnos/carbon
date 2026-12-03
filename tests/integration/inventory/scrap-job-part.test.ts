@@ -8,6 +8,7 @@
 // tube's shelf bin, posted to the scrap account, booked once however often
 // the request is retried.
 
+import { getScrappableParts } from "@carbon/database/scrappable-parts";
 import {
   type Company,
   createCompany,
@@ -24,27 +25,33 @@ import { invokePosting } from "~/modules/shared/shared.service";
 describe("scrap job part", () => {
   let f: Company;
   let kitItemId: string;
+  /** A kit by its own flag (`looseKit`), on the ordinary tube shelf. */
+  let flaggedKitItemId: string;
   let shelfId: string;
   let reasonId: string;
 
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
     kitItemId = `${f.prefix}-kit`;
+    flaggedKitItemId = `${f.prefix}-kit-flag`;
     shelfId = `${f.prefix}-shelf`;
     const rackId = `${f.prefix}-rack`;
     await seed(f, async (trx) => {
       await trx
         .insertInto("item")
-        .values({
-          id: kitItemId,
-          readableId: `${f.prefix}-KIT`,
-          name: "Fuel injector kit",
-          type: "Part",
-          itemTrackingType: "Inventory",
-          replenishmentSystem: "Make",
-          companyId: f.companyId,
-          createdBy: USER
-        })
+        .values(
+          [kitItemId, flaggedKitItemId].map((id) => ({
+            id,
+            readableId: id.toUpperCase(),
+            name: "Fuel injector kit",
+            type: "Part" as const,
+            itemTrackingType: "Inventory" as const,
+            replenishmentSystem: "Make" as const,
+            looseKit: id === flaggedKitItemId,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
         .execute();
       await trx
         .insertInto("storageUnit")
@@ -76,13 +83,13 @@ describe("scrap job part", () => {
             companyId: f.companyId,
             createdBy: USER
           },
-          {
-            itemId: f.partId,
+          ...[f.partId, flaggedKitItemId].map((itemId) => ({
+            itemId,
             locationId: f.locationId,
             defaultStorageUnitId: shelfId,
             companyId: f.companyId,
             createdBy: USER
-          }
+          }))
         ])
         .onConflict((oc) =>
           oc.columns(["itemId", "locationId"]).doUpdateSet((eb) => ({
@@ -98,29 +105,32 @@ describe("scrap job part", () => {
         .execute();
     });
 
-    const method =
-      (await f.db
-        .selectFrom("makeMethod")
-        .select("id")
-        .where("itemId", "=", kitItemId)
-        .executeTakeFirst()) ??
-      (await f.db
-        .insertInto("makeMethod")
-        .values({ itemId: kitItemId, companyId: f.companyId, createdBy: USER })
-        .returning("id")
-        .executeTakeFirstOrThrow());
-    await f.db
-      .insertInto("methodMaterial")
-      .values({
-        makeMethodId: method.id,
-        itemId: f.partId,
-        methodType: "Pull from Inventory",
-        quantity: 5,
-        unitOfMeasureCode: "EA",
-        companyId: f.companyId,
-        createdBy: USER
-      })
-      .execute();
+    // Each kit holds five tubes.
+    for (const itemId of [kitItemId, flaggedKitItemId]) {
+      const method =
+        (await f.db
+          .selectFrom("makeMethod")
+          .select("id")
+          .where("itemId", "=", itemId)
+          .executeTakeFirst()) ??
+        (await f.db
+          .insertInto("makeMethod")
+          .values({ itemId, companyId: f.companyId, createdBy: USER })
+          .returning("id")
+          .executeTakeFirstOrThrow());
+      await f.db
+        .insertInto("methodMaterial")
+        .values({
+          makeMethodId: method.id,
+          itemId: f.partId,
+          methodType: "Pull from Inventory",
+          quantity: 5,
+          unitOfMeasureCode: "EA",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    }
 
     reasonId = (
       await f.db
@@ -132,7 +142,7 @@ describe("scrap job part", () => {
   });
 
   /** A job that pulls one kit at its operation. */
-  async function jobWithKit(key: string) {
+  async function jobWithKit(key: string, itemId = kitItemId) {
     const job = await createJob(f, key);
     const makeMethod = await f.db
       .selectFrom("jobMakeMethod")
@@ -145,7 +155,7 @@ describe("scrap job part", () => {
         jobId: job.jobId,
         jobMakeMethodId: makeMethod.id,
         jobOperationId: job.operationId,
-        itemId: kitItemId,
+        itemId,
         itemType: "Part",
         methodType: "Pull from Inventory",
         description: "Fuel injector kit",
@@ -238,6 +248,33 @@ describe("scrap job part", () => {
       .where("id", "=", job.kitMaterialId)
       .executeTakeFirstOrThrow();
     expect(Number(kit.quantityIssued ?? 0)).toBe(0);
+  });
+
+  test("lists and scraps the parts of a kit flagged on the item, on an ordinary shelf", async () => {
+    const job = await jobWithKit("flag", flaggedKitItemId);
+    const listed = await getScrappableParts(f.db, {
+      companyId: f.companyId,
+      jobOperationId: job.operationId
+    });
+    const kit = listed?.materials.find((m) => m.id === job.kitMaterialId);
+    expect(kit?.isKit).toBe(true);
+    expect(kit?.parts.map((p) => [p.itemId, p.perKit, p.quantity])).toEqual([
+      [f.partId, 5, 5]
+    ]);
+
+    const result = await scrap({
+      jobOperationId: job.operationId,
+      materialId: job.kitMaterialId,
+      itemId: f.partId,
+      quantity: 2,
+      replacement: "Shelf",
+      idempotencyKey: `${f.prefix}-flag`
+    });
+    expect(result.error).toBeNull();
+    const rows = await scrapRows(job.jobId);
+    expect(rows.map((r) => [Number(r.quantity), r.storageUnitId])).toEqual([
+      [-2, shelfId]
+    ]);
   });
 
   test("asks the water spider for the replacements", async () => {

@@ -1877,6 +1877,9 @@ msgstr "완료된 작업의 산출물로, 해당 작업에 누적된 실제 재�
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "소모품은 여러 작업 지시에 걸쳐 사용할 수 있는 부품을 만드는 데 사용되는 물리적 항목입니다."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "낱개 부품이 담긴 용기, 하나씩 스크랩 처리"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "계약 라인의 계약 라인 항목 번호: 0001과 같은 4자리 번호입니다. 프로젝트 청구 송장에는 CLIN당 별도의 금액이 표시됩니다."
 
@@ -18201,6 +18204,9 @@ msgstr "향후 조회 (주)"
 
 msgid "Look back (weeks)"
 msgstr "이전 조회 (주)"
+
+msgid "Loose Kit"
+msgstr "낱개 키트"
 
 msgid "Loss on Disposal"
 msgstr "처분 손실"

@@ -35,6 +35,7 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { TrackingTypeIcon } from "~/components";
 import {
+  Boolean,
   CustomFormFields,
   DefaultMethodType,
   Hidden,
@@ -336,6 +337,11 @@ const PartForm = ({
                   label={t`Tracking Type`}
                   termId="item-tracking-type"
                   options={itemTrackingTypeOptions}
+                />
+                <Boolean
+                  name="looseKit"
+                  label={t`Loose Kit`}
+                  description={t`A container of loose parts, scrapped one by one`}
                 />
                 <DefaultMethodType
                   name="defaultMethodType"

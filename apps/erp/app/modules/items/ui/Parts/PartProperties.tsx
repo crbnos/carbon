@@ -140,6 +140,7 @@ const PartProperties = ({
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    looseKit?: boolean;
     partSummary: PartSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -218,6 +219,7 @@ const PartProperties = ({
       field:
         | "active"
         | "taxable"
+        | "looseKit"
         | "defaultMethodType"
         | "sourcingType"
         | "itemTrackingType"
@@ -635,6 +637,25 @@ const PartProperties = ({
           }}
         />
       </ValidatedForm>
+
+      {!embedded && (
+        <ValidatedForm
+          defaultValues={{ looseKit: routeDataFromRoute?.looseKit ?? false }}
+          validator={z.object({ looseKit: zfd.checkbox() })}
+          className="w-full"
+          isReadOnly={isReadOnly}
+        >
+          <Boolean
+            label={t`Loose Kit`}
+            name="looseKit"
+            variant="small"
+            description={t`A container of loose parts, scrapped one by one`}
+            onChange={(value) => {
+              onUpdate("looseKit", value ? "on" : "off");
+            }}
+          />
+        </ValidatedForm>
+      )}
 
       <ValidatedForm
         defaultValues={{

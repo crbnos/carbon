@@ -1124,15 +1124,18 @@ export async function getItem(client: SupabaseClient<Database>, id: string) {
   return client.from("item").select("*").eq("id", id).single();
 }
 
-/** Whether sales and purchase lines for the item take tax (`item.taxable`). */
-export async function getItemTaxable(
+/**
+ * The item's flags: whether sales and purchase lines for it take tax
+ * (`taxable`), and whether it is a kit of loose parts (`looseKit`).
+ */
+export async function getItemFlags(
   client: SupabaseClient<Database>,
   itemId: string,
   companyId: string
 ) {
   return client
     .from("item")
-    .select("taxable")
+    .select("taxable, looseKit")
     .eq("id", itemId)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -4021,6 +4024,7 @@ type NewTypedItem = Pick<
   revision?: string;
   modelUploadId?: string;
   lotSize?: number;
+  looseKit?: boolean;
   customFields?: NonNullable<Json>;
   companyId: string;
   createdBy: string;
@@ -4068,6 +4072,7 @@ export async function insertTypedItem(
           defaultMethodType: item.defaultMethodType,
           itemTrackingType: item.itemTrackingType,
           unitOfMeasureCode: item.unitOfMeasureCode,
+          looseKit: item.looseKit ?? false,
           active: true,
           modelUploadId: item.modelUploadId,
           companyId,
@@ -4368,6 +4373,7 @@ export async function upsertPart(
         defaultMethodType: part.defaultMethodType,
         itemTrackingType: part.itemTrackingType,
         unitOfMeasureCode: part.unitOfMeasureCode,
+        looseKit: part.looseKit ?? false,
         active: true,
         modelUploadId: part.modelUploadId,
         companyId: part.companyId,
@@ -4457,7 +4463,8 @@ export async function upsertPart(
       replenishmentSystem: part.replenishmentSystem,
       defaultMethodType: part.defaultMethodType,
       itemTrackingType: part.itemTrackingType,
-      unitOfMeasureCode: part.unitOfMeasureCode
+      unitOfMeasureCode: part.unitOfMeasureCode,
+      looseKit: part.looseKit ?? false
     },
     typed: { customFields: part.customFields }
   });

@@ -1877,6 +1877,9 @@ msgstr "Tamamlanan iş emrinin çıktısı, iş emrinin gerçek birikmiş yarı 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Sarf malzemesi, bir Parça yapmak için kullanılan ve birden fazla İş emirlerine göre kullanılabilen fiziksel bir Stok kartıdır."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Gevşek parçalar içeren, tek tek hurdaya ayrılan bir kap"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Bir sözleşme satırında bir sözleşme satır öğesi numarası: 0001 gibi 4 hane. Bir proje faturalandırma faturası CLIN başına ayrı bir tutarı gösterir."
 
@@ -18201,6 +18204,9 @@ msgstr "İleri Görüş (haftalar)"
 
 msgid "Look back (weeks)"
 msgstr "Geriye Görüş (haftalar)"
+
+msgid "Loose Kit"
+msgstr "Gevşek Set"
 
 msgid "Loss on Disposal"
 msgstr "Elden Çıkarmada Zarar"

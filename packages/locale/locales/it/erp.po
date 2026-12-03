@@ -1877,6 +1877,9 @@ msgstr "L'output di un lavoro completato, ricevuto in inventario al costo WIP ac
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Un materiale di consumo è un articolo fisico utilizzato per realizzare un componente che può essere utilizzato su più ordini di produzione"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Un contenitore di componenti sfusi, scartati uno alla volta"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Un numero di articolo di riga contrattuale su una riga di contratto: 4 cifre, come 0001. Una fattura di fatturazione del progetto mostra un importo separato per CLIN."
 
@@ -18201,6 +18204,9 @@ msgstr "Sguardo in Avanti (settimane)"
 
 msgid "Look back (weeks)"
 msgstr "Sguardo Indietro (settimane)"
+
+msgid "Loose Kit"
+msgstr "Kit sfuso"
 
 msgid "Loss on Disposal"
 msgstr "Perdita sulla Dismissione"
