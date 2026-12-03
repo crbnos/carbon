@@ -1004,26 +1004,36 @@ describe("purchase order force delete", () => {
       status: "Pending",
       requestedBy: "requester",
       userId: "admin-1",
-      isAdmin: true
+      approverIds: ["requester", "admin-1"]
     };
 
-    it("lets another Admin approve", () => {
+    it("lets another approver approve", () => {
       expect(purchaseOrderForceDeleteApprovalRefusal(base)).toBeNull();
     });
 
-    it("refuses a non-Admin", () => {
+    it("refuses someone who is not an approver", () => {
       expect(
-        purchaseOrderForceDeleteApprovalRefusal({ ...base, isAdmin: false })
-      ).toMatch(/Only an Admin/);
+        purchaseOrderForceDeleteApprovalRefusal({ ...base, userId: "staff" })
+      ).toMatch(/Only one of the account's Admins/);
     });
 
-    it("refuses the Admin who asked", () => {
+    it("refuses the Admin who asked while another can approve", () => {
       expect(
         purchaseOrderForceDeleteApprovalRefusal({
           ...base,
           userId: "requester"
         })
       ).toMatch(/another Admin must approve/);
+    });
+
+    it("lets the only approver approve their own request", () => {
+      expect(
+        purchaseOrderForceDeleteApprovalRefusal({
+          ...base,
+          approverIds: ["requester"],
+          userId: "requester"
+        })
+      ).toBeNull();
     });
 
     it.each(["Executed", "Rejected", "Cancelled"])(

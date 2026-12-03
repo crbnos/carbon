@@ -32,6 +32,8 @@ export type ApprovalRequestForApproveCheck = {
   amount: number | null;
   documentType: ApprovalDocumentType;
   companyId: string;
+  /** Needed for `adminApprovedDocumentTypes`, whose requester may not approve while another Admin can. */
+  requestedBy?: string;
 };
 
 export type ApprovalRequestForCancelCheck = {

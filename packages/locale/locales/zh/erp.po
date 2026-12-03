@@ -4406,6 +4406,9 @@ msgstr "任何项目组"
 msgid "Any item type"
 msgstr "任何物料类型"
 
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "任何承诺日期都会直接保存，不发出警告。"
 
@@ -10665,6 +10668,9 @@ msgstr "删除检验"
 msgid "Delete Inspection Plan"
 msgstr "删除检验计划"
 
+msgid "Delete Instead"
+msgstr ""
+
 msgid "Delete Instruction"
 msgstr "删除说明"
 
@@ -14517,8 +14523,11 @@ msgstr "强制删除 {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "强制删除{readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "强制删除等待其他管理员审批"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "预测"
@@ -16811,6 +16820,9 @@ msgstr "它决定下一步骤需要什么。"
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "当前状态为{status}：审批时会先作废该记录，并冲销其过账。若作废被拒绝，则改为通过凭证冲销其过账。"
+
+msgid "It is a Draft, so you can delete it now without an approval."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "已审批但无法应用。重新打开它，检查这些行，然后再次提交。"
@@ -21351,6 +21363,12 @@ msgstr "无偿更换"
 msgid "No-charge Replacement"
 msgstr "无偿更换"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "没有人有资质执行 {0}"
@@ -21608,11 +21626,11 @@ msgstr "暂无内容"
 msgid "Nothing in the archive"
 msgstr "存档中没有任何内容"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "目前尚未删除任何内容。该请求将提交至其他管理员审批，经其中一位审批通过后将被删除。"
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "尚未删除。该请求将提交给其他管理员审批，待其中一位审批通过后即会删除该订单。"
+msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "当前没有应付款项。当到期期间来临时，发票会自动生成。"
@@ -31586,6 +31604,9 @@ msgstr "将保存的方法（其原材料、工序和作业指导书）复制到
 msgid "The address must be listed in your GMail account's settings"
 msgstr "该地址必须在您的 GMail 帐户设置中列出"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "列表类型属性的允许值；用户从这些值中选择而不是自由输入。"
 
@@ -34421,6 +34442,9 @@ msgstr "请尝试其他名称。"
 msgid "Try again"
 msgstr "重试"
 
+msgid "Try this first"
+msgstr ""
+
 msgid "Tuesday"
 msgstr "星期二"
 
@@ -35762,6 +35786,9 @@ msgstr "作废 {0}"
 msgid "Void Charge"
 msgstr "作废卡消费"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "作废发票"
 
@@ -35788,6 +35815,9 @@ msgstr "已作废<0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "已作废<0/>，由<1/>操作"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "作废此采购发票将："
@@ -36835,6 +36865,9 @@ msgstr "你"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "您正在编辑草稿版本 {draftVersion}。其更改将在它成为启用版本后应用于新工单。"
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "您属于多个公司。选择在哪个公司工作。"

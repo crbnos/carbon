@@ -1334,6 +1334,13 @@ async function buildEventContent(
             {
               label: "Status when requested",
               value: request.data.documentStatus
+            },
+            {
+              label: "What approving does",
+              value:
+                outcome === "requested"
+                  ? `An Admin asked to permanently delete this ${label}, which its normal delete refuses. Approving it from the ${label}'s page unapplies any payments, voids it if it is posted (reversing its postings), then deletes it. It cannot be undone. If it should only be reversed, reject the request and void the ${label} instead.`
+                  : null
             }
           ])
         };
@@ -1387,6 +1394,13 @@ async function buildEventContent(
             {
               label: "Status when requested",
               value: request.data.purchaseOrderStatus
+            },
+            {
+              label: "What approving does",
+              value:
+                outcome === "requested"
+                  ? "An Admin asked to permanently delete this purchase order and its lines, which its normal delete refuses. Approving it from the order's page reverses its receipts, then deletes it. It cannot be undone. If it should only be stopped, reject the request and close the order instead."
+                  : null
             }
           ])
         };

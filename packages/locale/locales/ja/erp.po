@@ -4406,6 +4406,9 @@ msgstr "任意のアイテムグループ"
 msgid "Any item type"
 msgstr "任意の品目タイプ"
 
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "約束日はすべて警告なしで保存されます。"
 
@@ -10665,6 +10668,9 @@ msgstr "検査を削除"
 msgid "Delete Inspection Plan"
 msgstr "検査計画を削除"
 
+msgid "Delete Instead"
+msgstr ""
+
 msgid "Delete Instruction"
 msgstr "組立指示を削除"
 
@@ -14517,8 +14523,11 @@ msgstr "{purchaseOrderReadableId} を強制削除"
 msgid "Force delete {readableId}"
 msgstr "{readableId} を強制削除"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "強制削除は別の管理者の承認を待っています"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "予測"
@@ -16811,6 +16820,9 @@ msgstr "次のステップの要件を決定します。"
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "現在のステータスは {status} です。承認すると、まず取消され、その転記が取り消されます。取消が拒否された場合は、代わりに仕訳によって転記が取り消されます。"
+
+msgid "It is a Draft, so you can delete it now without an approval."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "承認済ですが適用できません。再オープンしてこれらの行を確認してから、もう一度提出してください。"
@@ -21351,6 +21363,12 @@ msgstr "無償交換"
 msgid "No-charge Replacement"
 msgstr "無償交換"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "{0} 向けの適格者がいません"
@@ -21608,11 +21626,11 @@ msgstr "ここにはまだ何もありません"
 msgid "Nothing in the archive"
 msgstr "アーカイブに何もありません"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "まだ何も削除されません。依頼は他の管理者の承認に回され、いずれかの管理者が承認した時点で削除されます。"
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "まだ削除されていません。リクエストは他の管理者の承認に回され、そのうちの1人が承認すると注文が削除されます。"
+msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "期限が来ていません。期間が到来すると請求書が自動作成されます。"
@@ -31586,6 +31604,9 @@ msgstr "保存された製法（その材料、工程、および作業手順書
 msgid "The address must be listed in your GMail account's settings"
 msgstr "そのアドレスは Gmail アカウントの設定に登録されている必要があります"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "リスト型属性の許可された値。ユーザーは自由入力ではなくこれらの中から選択します。"
 
@@ -34421,6 +34442,9 @@ msgstr "別の名前を試してください。"
 msgid "Try again"
 msgstr "もう一度お試しください"
 
+msgid "Try this first"
+msgstr ""
+
 msgid "Tuesday"
 msgstr "火曜日"
 
@@ -35762,6 +35786,9 @@ msgstr "取消 {0}"
 msgid "Void Charge"
 msgstr "カード請求を取消"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "請求書を取消"
 
@@ -35788,6 +35815,9 @@ msgstr "取消済 <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "取消済 <0/>（<1/>による）"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "この仕入先請求書を取消すると："
@@ -36835,6 +36865,9 @@ msgstr "あなた"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "下書きバージョン {draftVersion} を編集しています。変更は、このバージョンが有効になった後の新しい製造指図に反映されます。"
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "複数の会社に属しています。作業する会社を選択してください。"

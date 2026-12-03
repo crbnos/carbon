@@ -4406,6 +4406,9 @@ msgstr "Beliebige Artikelgruppe"
 msgid "Any item type"
 msgstr "Beliebiger Artikeltyp"
 
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Jedes zugesagte Datum wird ohne Warnung gespeichert."
 
@@ -10665,6 +10668,9 @@ msgstr "Prüfung löschen"
 msgid "Delete Inspection Plan"
 msgstr "Prüfplan löschen"
 
+msgid "Delete Instead"
+msgstr ""
+
 msgid "Delete Instruction"
 msgstr "Anweisung löschen"
 
@@ -14517,8 +14523,11 @@ msgstr "{purchaseOrderReadableId} zwangslöschen"
 msgid "Force delete {readableId}"
 msgstr "{readableId} zwangslöschen"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Zwangslöschen wartet auf die Genehmigung durch einen anderen Administrator"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "Prognose"
@@ -16811,6 +16820,9 @@ msgstr "Es entscheidet, was der nächste Schritt anfordert."
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "Die Bestellung ist {status}: Beim Genehmigen wird sie zuerst storniert, wodurch ihre Buchungen umgekehrt werden. Wird die Stornierung abgelehnt, werden ihre Buchungen stattdessen über einen Buchungssatz umgekehrt."
+
+msgid "It is a Draft, so you can delete it now without an approval."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Es ist genehmigt, kann aber nicht angewendet werden. Öffnen Sie es erneut, überprüfen Sie diese Zeilen und reichen Sie es erneut ein."
@@ -21351,6 +21363,12 @@ msgstr "Kostenlos Austausch"
 msgid "No-charge Replacement"
 msgstr "Kostenlos Austausch"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Niemand ist für {0} qualifiziert"
@@ -21608,11 +21626,11 @@ msgstr "Noch nichts hier"
 msgid "Nothing in the archive"
 msgstr "Nichts im Archiv"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Noch wird nichts gelöscht. Die Anfrage geht an die Genehmigungen der anderen Admins und wird gelöscht, sobald einer von ihnen dies genehmigt."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Noch nichts gelöscht. Die Anfrage geht an die Genehmigung durch die anderen Administratoren, und die Bestellung wird gelöscht, sobald einer von ihnen sie genehmigt."
+msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nichts ist fällig. Rechnungen werden automatisch erstellt, wenn ein Zeitraum fällig wird."
@@ -31586,6 +31604,9 @@ msgstr "Die Aktion, die eine gespeicherte Methode (ihre Werkstoffe, Arbeitsgäng
 msgid "The address must be listed in your GMail account's settings"
 msgstr "Die Adresse muss in den Einstellungen Ihres GMail-Kontos aufgeführt sein"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Die zulässigen Werte für ein listenartiges Attribut; Benutzer wählen aus diesen anstelle von frei tippseln."
 
@@ -34421,6 +34442,9 @@ msgstr "Versuchen Sie einen anderen Namen."
 msgid "Try again"
 msgstr "Versuchen Sie es erneut"
 
+msgid "Try this first"
+msgstr ""
+
 msgid "Tuesday"
 msgstr "Dienstag"
 
@@ -35762,6 +35786,9 @@ msgstr "Stornieren {0}"
 msgid "Void Charge"
 msgstr "Belastung stornieren"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "Rechnung stornieren"
 
@@ -35788,6 +35815,9 @@ msgstr "Storniert <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Storniert <0/> von <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Das Stornieren dieser Eingangsrechnung wird:"
@@ -36835,6 +36865,9 @@ msgstr "Du"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Sie bearbeiten die Entwurfsversion {draftVersion}. Ihre Änderungen gelten für neue Fertigungsaufträge, sobald sie die aktive Version ist."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Du gehörst mehr als einem Unternehmen an. Wähle aus, wo du arbeiten möchtest."

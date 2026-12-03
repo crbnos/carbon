@@ -23,10 +23,14 @@ import {
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
-import { approvalDecisionValidator } from "@carbon/ee/approvals";
+import {
+  adminApprovalApproverIds,
+  approvalDecisionValidator
+} from "@carbon/ee/approvals";
 import {
   approveRequest,
   canApproveRequest,
+  getAdminApprovers,
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
   getLatestApprovalRequestForDocument,
@@ -110,6 +114,7 @@ import {
   getCompanySettings
 } from "~/modules/settings/settings.service";
 import {
+  FORCE_DELETE_NO_APPROVER_MESSAGE,
   incoterms,
   optionalTiptapDoc,
   purchaseOrderExternalNotesNote,
@@ -2481,8 +2486,9 @@ const NOT_ADMIN_FORCE_DELETE =
  * order, or one in approval the caller did not request). The caller must be
  * an Admin, give a reason and type the order's number. Nothing is deleted
  * here: the request and its `approvalRequest` (type
- * `purchaseOrderForceDelete`) are opened, and the other Admins are notified.
- * Another Admin approves it with `decidePurchaseOrderForceDelete`, which also
+ * `purchaseOrderForceDelete`) are opened, and its approvers notified
+ * (`adminApprovalApproverIds`; refused when nobody can approve). An approver
+ * approves it with `decidePurchaseOrderForceDelete`, which also
  * reverses the order's receipts. Refused while a shipment, invoice or
  * prepayment still names the order (`purchaseOrderForceDeleteBlockerMessage`),
  * while a receipt is being posted, or when stock a receipt brought in was
@@ -2506,8 +2512,14 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    if (!(await isCompanyAdmin(ctx.asSystem.supabase, companyId, userId))) {
-      return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const { approverIds, isAdmin } = await getAdminApprovers(
+      ctx.asSystem.supabase,
+      companyId,
+      userId
+    );
+    if (!isAdmin) return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    if (adminApprovalApproverIds(approverIds, userId).length === 0) {
+      return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
     const order = await db
@@ -2604,7 +2616,8 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       event: "Requested",
       purchaseOrderId,
       requestId,
-      requestedBy: userId
+      requestedBy: userId,
+      approverIds
     });
 
     return { requestId };
@@ -2615,7 +2628,8 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
  * Approve or reject a purchase order force delete.
  *
  * @remarks
- * Admins only, and never the Admin who asked. Approving reverses the order's
+ * The request's approvers only (`forceDeleteApprovalRefusal`): never the
+ * Admin who asked while another Admin can approve. Approving reverses the order's
  * receipts, then deletes the order:
  *
  * 1. Each posted receipt is voided (`postReceipt`), which reverses it exactly
@@ -2647,7 +2661,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
   async run(ctx, { requestId, decision, notes }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-    const isAdmin = await isCompanyAdmin(
+    const { approverIds, isAdmin } = await getAdminApprovers(
       ctx.asSystem.supabase,
       companyId,
       userId
@@ -2680,27 +2694,37 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
       });
     };
     if (decision === "approve") {
+      const readPending = () =>
+        system
+          .selectFrom("purchaseOrderForceDeleteRequest")
+          .select(["status", "requestedBy", "purchaseOrderId"])
+          .where("id", "=", requestId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+      const pending = await readPending();
+      if (!pending) {
+        return ctx.error("notFound", "Force delete request not found");
+      }
+      const refusal = purchaseOrderForceDeleteApprovalRefusal({
+        status: "Pending",
+        requestedBy: pending.requestedBy,
+        userId,
+        approverIds
+      });
+      if (refusal) return ctx.error("rule", refusal);
       const claimed = await service.claimPurchaseOrderForceDeleteRequest(
         system,
         { companyId, requestId, userId }
       );
-      const pending = await system
-        .selectFrom("purchaseOrderForceDeleteRequest")
-        .select(["status", "requestedBy", "purchaseOrderId"])
-        .where("id", "=", requestId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirst();
-      if (!pending) {
-        return ctx.error("notFound", "Force delete request not found");
-      }
       if (!claimed) {
+        const current = (await readPending()) ?? pending;
         return ctx.error(
           "rule",
           purchaseOrderForceDeleteApprovalRefusal({
-            status: pending.status,
-            requestedBy: pending.requestedBy,
+            status: current.status,
+            requestedBy: current.requestedBy,
             userId,
-            isAdmin
+            approverIds
           }) ?? "This force delete request can no longer be approved"
         );
       }
@@ -2783,7 +2807,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             status: request.status,
             requestedBy: request.requestedBy,
             userId,
-            isAdmin
+            approverIds
           });
           if (refusal) return ctx.error("rule", refusal);
         }

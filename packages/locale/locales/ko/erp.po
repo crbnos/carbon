@@ -4406,6 +4406,9 @@ msgstr "모든 품목 그룹"
 msgid "Any item type"
 msgstr "모든 품목 유형"
 
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "모든 약속일이 경고 없이 저장됩니다."
 
@@ -10665,6 +10668,9 @@ msgstr "검사 삭제"
 msgid "Delete Inspection Plan"
 msgstr "검사 계획 삭제"
 
+msgid "Delete Instead"
+msgstr ""
+
 msgid "Delete Instruction"
 msgstr "지시 삭제"
 
@@ -14517,8 +14523,11 @@ msgstr "{purchaseOrderReadableId} 강제 삭제"
 msgid "Force delete {readableId}"
 msgstr "{readableId} 강제 삭제"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "다른 관리자의 승인을 기다리는 중 강제 삭제"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "예측"
@@ -16811,6 +16820,9 @@ msgstr "다음 단계가 요청하는 것을 결정합니다."
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "현재 상태는 {status}입니다. 승인하면 먼저 무효 처리되어 전기가 역분개됩니다. 무효 처리가 거부되면 대신 전표로 전기가 역분개됩니다."
+
+msgid "It is a Draft, so you can delete it now without an approval."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "승인되었지만 적용할 수 없습니다. 다시 열어 이 행을 확인한 후 다시 제출하세요."
@@ -21351,6 +21363,12 @@ msgstr "무상 교체"
 msgid "No-charge Replacement"
 msgstr "무상 교체"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "{0}에 대해 숙련된 사람이 없습니다"
@@ -21608,11 +21626,11 @@ msgstr "아직 없음"
 msgid "Nothing in the archive"
 msgstr "보관함이 비어 있습니다"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "아직 아무것도 삭제되지 않습니다. 요청은 다른 관리자들의 승인 목록으로 전달되며, 그중 한 명이 승인하면 삭제됩니다."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "아직 삭제되지 않았습니다. 요청은 다른 관리자의 승인 대기로 넘어가며, 관리자 중 한 명이 승인하면 주문이 삭제됩니다."
+msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "기한이 없습니다. 송장은 기간이 도래하면 자동으로 생성됩니다."
@@ -31586,6 +31604,9 @@ msgstr "저장된 방법(자재, 공정 및 작업 표준서)을 작업 지시 �
 msgid "The address must be listed in your GMail account's settings"
 msgstr "주소는 GMail 계정 설정에 나열되어야 합니다"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "목록형 속성에 허용되는 값으로, 사용자는 직접 입력하는 대신 이 중에서 선택합니다."
 
@@ -34421,6 +34442,9 @@ msgstr "다른 이름을 시도하세요."
 msgid "Try again"
 msgstr "다시 시도"
 
+msgid "Try this first"
+msgstr ""
+
 msgid "Tuesday"
 msgstr "화요일"
 
@@ -35762,6 +35786,9 @@ msgstr "{0} 무효 처리"
 msgid "Void Charge"
 msgstr "청구 무효 처리"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "송장 무효 처리"
 
@@ -35788,6 +35815,9 @@ msgstr "무효 처리됨 <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "무효 처리됨 <0/> - <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "이 매입 송장을 무효 처리하면:"
@@ -36835,6 +36865,9 @@ msgstr "나"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "초안 버전 {draftVersion}을(를) 편집하고 있습니다. 변경 사항은 이 버전이 활성 버전이 된 후 새 작업 지시에 반영됩니다."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "둘 이상의 회사에 속해 있습니다. 작업할 회사를 선택하세요."

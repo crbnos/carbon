@@ -146,10 +146,8 @@ import {
 } from "@carbon/database/tax-ledger";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
-import {
-  getCompanyAdminIds,
-  isCompanyAdmin
-} from "@carbon/ee/approvals.server";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
+import { getAdminApprovers } from "@carbon/ee/approvals.server";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import {
   dedupeViolations,
@@ -21489,7 +21487,8 @@ export async function deleteForceDeleteDocument(
  * cancel or reject cannot run while its void commits. A claim the same Admin
  * left, or one older than ten minutes (a failed approval that never released
  * it), is taken again. Returns false when the request is not claimable; the
- * caller reads it again for the reason.
+ * caller reads it again for the reason. The caller has already checked that
+ * `userId` may approve it (`forceDeleteApprovalRefusal`).
  */
 export async function claimForceDeleteRequest(
   db: Kysely<KyselyDatabase>,
@@ -21517,7 +21516,6 @@ export async function claimForceDeleteRequest(
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
     .where("documentType", "=", documentType)
-    .where("requestedBy", "<>", userId)
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -21630,8 +21628,9 @@ export async function getPendingForceDeleteRequest(
 }
 
 /**
- * Tells about a document force delete: `Requested` goes to every Admin but
- * the one who asked; `Approved` / `Rejected` go to the one who asked. Never
+ * Tells about a document force delete: `Requested` goes to the Admins who
+ * can approve it (`adminApprovalApproverIds`; none when the one who asked
+ * approves it alone); `Approved` / `Rejected` go to the one who asked. Never
  * throws.
  */
 export async function notifyDocumentForceDelete(
@@ -21641,20 +21640,23 @@ export async function notifyDocumentForceDelete(
     documentType,
     documentId,
     requestId,
-    requestedBy
+    requestedBy,
+    approverIds
   }: {
     event: "Requested" | "Approved" | "Rejected";
     documentType: ForceDeleteDocumentType;
     documentId: string;
     requestId: string;
     requestedBy: string;
+    /** The company's approvers (`getAdminApprovers`), for `Requested`. */
+    approverIds?: string[];
   }
 ) {
   const companyId = ctx.company.id;
   try {
     const userIds =
       event === "Requested"
-        ? (await getCompanyAdminIds(ctx.asSystem.supabase, companyId)).filter(
+        ? adminApprovalApproverIds(approverIds ?? [], requestedBy).filter(
             (id) => id !== requestedBy
           )
         : requestedBy === ctx.auditUserId
@@ -21713,8 +21715,8 @@ export async function auditDocumentForceDelete(
 
 /**
  * What a document's page loads for the force delete override: whether the
- * user is an Admin (who sees the menu item) and the open request (the
- * banner).
+ * user is an Admin (who sees the menu item), the company's approvers (who
+ * the request waits on) and the open request (the banner).
  */
 export async function getDocumentForceDeleteData(
   client: SupabaseClient<Database>,
@@ -21727,23 +21729,24 @@ export async function getDocumentForceDeleteData(
   }
 ): Promise<{
   isAdmin: boolean;
+  approverIds: string[];
   forceDeleteRequest: DocumentForceDeleteRequest | null;
 }> {
   // The override is an extra on the page: a failed lookup leaves it off
   // rather than failing the document's page.
   try {
-    const [isAdmin, forceDeleteRequest] = await Promise.all([
-      isCompanyAdmin(client, args.companyId, args.userId),
+    const [approvers, forceDeleteRequest] = await Promise.all([
+      getAdminApprovers(client, args.companyId, args.userId),
       getPendingForceDeleteRequest(db, args)
     ]);
-    return { isAdmin, forceDeleteRequest };
+    return { ...approvers, forceDeleteRequest };
   } catch (error) {
     logger.error("Failed to load the force delete override", {
       documentType: args.documentType,
       documentId: args.documentId,
       error
     });
-    return { isAdmin: false, forceDeleteRequest: null };
+    return { isAdmin: false, approverIds: [], forceDeleteRequest: null };
   }
 }
 

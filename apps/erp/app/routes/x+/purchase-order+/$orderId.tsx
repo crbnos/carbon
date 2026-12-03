@@ -12,8 +12,8 @@ import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import {
   canApproveRequest,
   canCancelRequest,
-  getLatestApprovalRequestForDocument,
-  isCompanyAdmin
+  getAdminApprovers,
+  getLatestApprovalRequestForDocument
 } from "@carbon/ee/approvals.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -173,7 +173,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     companySettings,
     approval,
     currency,
-    isAdmin,
+    adminApprovers,
     forceDeleteRequest,
     forceDeleteReceipts,
     resolvedTax
@@ -211,7 +211,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         )
       : null,
     // The Admin force-delete override (`$orderId.force-delete.tsx`).
-    isCompanyAdmin(serviceRole, companyId, userId),
+    getAdminApprovers(serviceRole, companyId, userId).catch(() => ({
+      isAdmin: false,
+      approverIds: [] as string[]
+    })),
     getPendingPurchaseOrderForceDeleteRequest(db, {
       companyId,
       purchaseOrderId: orderId
@@ -351,7 +354,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     approvalNeedsSignature,
     canReopen,
     canDelete,
-    isAdmin,
+    ...adminApprovers,
     forceDeleteRequest,
     // A failed read must not show an Admin "no receipts to reverse".
     forceDeleteReceipts: dataOrThrow(forceDeleteReceipts).map(

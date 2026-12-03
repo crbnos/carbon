@@ -4406,6 +4406,9 @@ msgstr "Any item group"
 msgid "Any item type"
 msgstr "Any item type"
 
+msgid "Any of these Admins can approve it: {names}."
+msgstr "Any of these Admins can approve it: {names}."
+
 msgid "Any promised date saves without a warning."
 msgstr "Any promised date saves without a warning."
 
@@ -10665,6 +10668,9 @@ msgstr "Delete Inspection"
 msgid "Delete Inspection Plan"
 msgstr "Delete Inspection Plan"
 
+msgid "Delete Instead"
+msgstr "Delete Instead"
+
 msgid "Delete Instruction"
 msgstr "Delete Instruction"
 
@@ -14517,8 +14523,11 @@ msgstr "Force delete {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Force delete {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Force delete waiting for another Admin's approval"
+msgid "Force delete waiting for an Admin's approval"
+msgstr "Force delete waiting for an Admin's approval"
+
+msgid "Force delete waiting for the requester's approval"
+msgstr "Force delete waiting for the requester's approval"
 
 msgid "Forecast"
 msgstr "Forecast"
@@ -16811,6 +16820,9 @@ msgstr "It decides what the next step asks for."
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+
+msgid "It is a Draft, so you can delete it now without an approval."
+msgstr "It is a Draft, so you can delete it now without an approval."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
@@ -21351,6 +21363,12 @@ msgstr "No-charge replacement"
 msgid "No-charge Replacement"
 msgstr "No-charge Replacement"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+msgstr "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+
+msgid "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+msgstr "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Nobody is qualified for {0}"
@@ -21608,11 +21626,11 @@ msgstr "Nothing here yet"
 msgid "Nothing in the archive"
 msgstr "Nothing in the archive"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
+msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
+msgstr "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nothing is due. Invoices are created automatically when a period comes due."
@@ -31586,6 +31604,9 @@ msgstr "The action that copies a saved method (its materials, operations, and wo
 msgid "The address must be listed in your GMail account's settings"
 msgstr "The address must be listed in your GMail account's settings"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr "The Admin who asked is the only one who can approve it."
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 
@@ -34421,6 +34442,9 @@ msgstr "Try a different name."
 msgid "Try again"
 msgstr "Try again"
 
+msgid "Try this first"
+msgstr "Try this first"
+
 msgid "Tuesday"
 msgstr "Tuesday"
 
@@ -35762,6 +35786,9 @@ msgstr "Void {0}"
 msgid "Void Charge"
 msgstr "Void Charge"
 
+msgid "Void Instead"
+msgstr "Void Instead"
+
 msgid "Void Invoice"
 msgstr "Void Invoice"
 
@@ -35788,6 +35815,9 @@ msgstr "Voided <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Voided <0/> by <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Voiding this purchase invoice will:"
@@ -36835,6 +36865,9 @@ msgstr "You"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr "You are the only Admin, so you approve it yourself: Approve and Delete below."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "You belong to more than one company. Pick where to work."

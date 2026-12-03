@@ -9,6 +9,7 @@ import type {
   SupplierPriceBreak,
   SupplierPriceMap
 } from "@carbon/database/supplier-part-price";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import { TiptapText } from "@carbon/files/markdown";
 import { photoCapturesSchema } from "@carbon/utils/photo-captures";
 import { z } from "zod";
@@ -692,28 +693,38 @@ export const forceDeleteDecisionValidator = z.object({
 export const FORCE_DELETE_APPROVING_MESSAGE =
   "Another Admin is approving this force delete right now";
 
-/** Why `userId` cannot approve this request, or null. */
+/**
+ * Why `userId` cannot approve this request, or null. `approverIds` are the
+ * company's approvers (`getAdminApprovers`): another Admin approves, or the
+ * Admin who asked when nobody else can (`adminApprovalApproverIds`).
+ */
 export function forceDeleteApprovalRefusal({
   status,
   requestedBy,
   userId,
-  isAdmin
+  approverIds
 }: {
   status: string;
   requestedBy: string;
   userId: string;
-  isAdmin: boolean;
+  approverIds: string[];
 }): string | null {
   if (status === "Approving") return FORCE_DELETE_APPROVING_MESSAGE;
   if (status !== "Pending") {
     return `This force delete request is ${status.toLowerCase()}`;
   }
-  if (!isAdmin) return "Only an Admin can approve a force delete";
+  if (adminApprovalApproverIds(approverIds, requestedBy).includes(userId)) {
+    return null;
+  }
   if (requestedBy === userId) {
     return "You asked for this force delete: another Admin must approve it";
   }
-  return null;
+  return "Only one of the account's Admins can approve a force delete";
 }
+
+/** Asking is refused when nobody could approve the request. */
+export const FORCE_DELETE_NO_APPROVER_MESSAGE =
+  "Nobody in this account can approve a force delete: it needs an active Admin";
 
 /**
  * Why `userId` cannot reject or cancel this request, or null. Any Admin may

@@ -357,20 +357,49 @@ describe("booleanField", () => {
 
 describe("force delete", () => {
   const base = { status: "Pending", requestedBy: "u1", isAdmin: true };
+  const approval = {
+    status: "Pending",
+    requestedBy: "u1",
+    approverIds: ["u1", "u2"]
+  };
 
-  it("lets another Admin approve, never the one who asked", () => {
-    expect(forceDeleteApprovalRefusal({ ...base, userId: "u2" })).toBeNull();
-    expect(forceDeleteApprovalRefusal({ ...base, userId: "u1" })).toBe(
+  it("lets another approver approve, not the one who asked", () => {
+    expect(
+      forceDeleteApprovalRefusal({ ...approval, userId: "u2" })
+    ).toBeNull();
+    expect(forceDeleteApprovalRefusal({ ...approval, userId: "u1" })).toBe(
       "You asked for this force delete: another Admin must approve it"
     );
+    // Staff and other non-approvers are left out of approverIds.
+    expect(forceDeleteApprovalRefusal({ ...approval, userId: "u3" })).toBe(
+      "Only one of the account's Admins can approve a force delete"
+    );
+  });
+
+  it("lets the only approver approve their own request", () => {
     expect(
-      forceDeleteApprovalRefusal({ ...base, userId: "u2", isAdmin: false })
-    ).toBe("Only an Admin can approve a force delete");
+      forceDeleteApprovalRefusal({
+        ...approval,
+        approverIds: ["u1"],
+        userId: "u1"
+      })
+    ).toBeNull();
+  });
+
+  it("refuses a request that is not Pending", () => {
     expect(
-      forceDeleteApprovalRefusal({ ...base, status: "Executed", userId: "u2" })
+      forceDeleteApprovalRefusal({
+        ...approval,
+        status: "Executed",
+        userId: "u2"
+      })
     ).toBe("This force delete request is executed");
     expect(
-      forceDeleteApprovalRefusal({ ...base, status: "Approving", userId: "u2" })
+      forceDeleteApprovalRefusal({
+        ...approval,
+        status: "Approving",
+        userId: "u2"
+      })
     ).toBe("Another Admin is approving this force delete right now");
     expect(
       forceDeleteWithdrawRefusal({

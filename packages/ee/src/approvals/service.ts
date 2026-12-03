@@ -11,6 +11,7 @@ import {
 } from "@carbon/database/client";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
+import { isInternalEmail } from "@carbon/utils/const";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { getPurchaseOrderStatus } from "@carbon/utils/status";
 import { sanitize } from "@carbon/utils/supabase";
@@ -18,6 +19,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "../entitlements.server";
 import { companyHasFeature } from "../plan.server";
 import {
+  adminApprovalApproverIds,
   adminApprovedDocumentTypes,
   type approvalDocumentType
 } from "./models";
@@ -45,10 +47,10 @@ const ADMIN_APPROVED_DECISION_ERROR =
   "This request is approved or rejected on its document, not here";
 
 /**
- * The approvers of `adminApprovedDocumentTypes`, as user ids (one user when
- * `userId` is given): employees whose type is the company's Admin type, by the
- * access system's own rule (`isAdminType`). Force delete adds one condition of
- * its own that page access does not have: the employee must be active.
+ * The company's active Admins, as user ids (one user when `userId` is
+ * given), by the access system's own rule (`isAdminType`). Force delete adds
+ * one condition of its own that page access does not have: the employee must
+ * be active.
  */
 async function readCompanyAdminIds(
   client: SupabaseClient<Database>,
@@ -73,7 +75,7 @@ async function readCompanyAdminIds(
   };
 }
 
-/** Whether the user approves `adminApprovedDocumentTypes` (`readCompanyAdminIds`). */
+/** Whether the user is an active Admin, who may ask for an Admin-approved request. */
 export async function isCompanyAdmin(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -83,14 +85,49 @@ export async function isCompanyAdmin(
   return !error && ids.length > 0;
 }
 
-/** Every approver of `adminApprovedDocumentTypes` in the company (`readCompanyAdminIds`). */
-export async function getCompanyAdminIds(
+/**
+ * Who approves `adminApprovedDocumentTypes` in the company: its active
+ * Admins, less Carbon's own people (`isInternalEmail`), who are Admins in a
+ * customer's account to set it up and never decide its requests.
+ * `adminApprovalApproverIds` narrows them to one request. `isAdmin` says
+ * whether `userId` is an Admin at all (staff included), from the same read.
+ */
+export async function getAdminApprovers(
   client: SupabaseClient<Database>,
-  companyId: string
-): Promise<string[]> {
-  const { ids, error } = await readCompanyAdminIds(client, companyId);
-  if (error) throw error;
-  return ids;
+  companyId: string,
+  userId?: string
+): Promise<{ approverIds: string[]; isAdmin: boolean }> {
+  const admins = await readCompanyAdminIds(client, companyId);
+  if (admins.error) throw admins.error;
+  const isAdmin = !!userId && admins.ids.includes(userId);
+  if (admins.ids.length === 0) return { approverIds: [], isAdmin };
+  const users = await client
+    .from("user")
+    .select("id, email")
+    .in("id", admins.ids);
+  if (users.error) throw users.error;
+  return {
+    approverIds: users.data
+      .filter((u) => !isInternalEmail(u.email))
+      .map((u) => u.id),
+    isAdmin
+  };
+}
+
+/** Whether `userId` may approve this Admin-approved request (`adminApprovalApproverIds`). */
+async function canApproveAdminRequest(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  requestedBy: string | undefined,
+  userId: string
+): Promise<boolean> {
+  if (!requestedBy) return false;
+  try {
+    const { approverIds } = await getAdminApprovers(client, companyId);
+    return adminApprovalApproverIds(approverIds, requestedBy).includes(userId);
+  } catch {
+    return false;
+  }
 }
 
 export async function approveRequest(
@@ -326,7 +363,12 @@ export async function canApproveRequest(
   userId: string
 ): Promise<boolean> {
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
-    return isCompanyAdmin(client, approvalRequest.companyId, userId);
+    return canApproveAdminRequest(
+      client,
+      approvalRequest.companyId,
+      approvalRequest.requestedBy,
+      userId
+    );
   }
   const rules = await getApprovalRulesForApprover(
     client,
@@ -387,7 +429,12 @@ export async function canApproveRequestInWindow(
   userId: string
 ): Promise<boolean> {
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
-    return isCompanyAdmin(client, approvalRequest.companyId, userId);
+    return canApproveAdminRequest(
+      client,
+      approvalRequest.companyId,
+      approvalRequest.requestedBy,
+      userId
+    );
   }
   const rule = await getApprovalRuleByAmount(
     client,
@@ -485,7 +532,8 @@ export async function canViewApprovalRequest(
     {
       amount: approvalRequest.amount,
       documentType: approvalRequest.documentType,
-      companyId: approvalRequest.companyId
+      companyId: approvalRequest.companyId,
+      requestedBy: approvalRequest.requestedBy
     },
     userId
   );
@@ -789,7 +837,8 @@ export async function getApprovalsForUser(
       {
         amount: approval.amount,
         documentType: approval.documentType,
-        companyId: approval.companyId
+        companyId: approval.companyId,
+        requestedBy: approval.requestedBy
       },
       userId
     );
@@ -964,17 +1013,11 @@ export async function getPendingApprovalsForApprover(
     feature: "APPROVAL_RULES"
   });
   const canApprovePromises = pendingWithReadableFields.map(async (approval) => {
-    // An Admin-approved request needs an Admin other than the one who asked.
-    if (
-      adminApprovedDocumentTypes.includes(approval.documentType) &&
-      approval.requestedBy === userId
-    ) {
-      return null;
-    }
     const approvalCheck = {
       amount: approval.amount,
       documentType: approval.documentType,
-      companyId: approval.companyId
+      companyId: approval.companyId,
+      requestedBy: approval.requestedBy
     };
     const canApprove = approvalRulesEnabled
       ? await canApproveRequestInWindow(client, approvalCheck, userId)

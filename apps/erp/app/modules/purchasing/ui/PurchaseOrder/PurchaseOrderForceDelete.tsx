@@ -22,6 +22,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LuShieldAlert, LuTriangleAlert } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
+import {
+  ForceDeleteWaitingOn,
+  useForceDeleteApprovalNote
+} from "~/components/ForceDelete/DocumentForceDelete";
 import { Input, Submit, TextArea } from "~/components/Form";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useRouteData, useUser } from "~/hooks";
@@ -34,6 +38,8 @@ import type { PurchaseOrderForceDeleteRequest } from "../../purchasing.service";
 
 type ForceDeleteRouteData = {
   isAdmin: boolean;
+  /** The company's approvers (`getAdminApprovers`). */
+  approverIds: string[];
   forceDeleteRequest: PurchaseOrderForceDeleteRequest | null;
   /** The receipts approving reverses (not Voided), by number. */
   forceDeleteReceipts: string[];
@@ -62,6 +68,7 @@ export function PurchaseOrderForceDeleteModal({
     path.to.purchaseOrder(orderId)
   );
   const receipts = (routeData?.forceDeleteReceipts ?? []).join(", ");
+  const approval = useForceDeleteApprovalNote(routeData?.approverIds ?? []);
 
   return (
     <Modal
@@ -106,13 +113,7 @@ export function PurchaseOrderForceDeleteModal({
                         undone.
                       </Trans>
                     </li>
-                    <li>
-                      <Trans>
-                        Nothing is deleted yet. The request goes to the other
-                        Admins' approvals, and the order is deleted when one of
-                        them approves it.
-                      </Trans>
-                    </li>
+                    <li>{approval.note}</li>
                     {receipts && (
                       <li>
                         <Trans>
@@ -158,7 +159,7 @@ export function PurchaseOrderForceDeleteModal({
               </Button>
               <Submit
                 variant="destructive"
-                isDisabled={fetcher.state !== "idle"}
+                isDisabled={fetcher.state !== "idle" || approval.blocked}
               >
                 <Trans>Request Force Delete</Trans>
               </Submit>
@@ -172,7 +173,7 @@ export function PurchaseOrderForceDeleteModal({
 
 /**
  * The order's pending force delete: who asked and why, with Approve / Reject
- * for the other Admins and Cancel for the one who asked.
+ * for its approvers and Cancel for the one who asked.
  */
 export function PurchaseOrderForceDeleteBanner() {
   const { orderId } = useParams();
@@ -189,13 +190,14 @@ export function PurchaseOrderForceDeleteBanner() {
   const receipts = (routeData?.forceDeleteReceipts ?? []).join(", ");
 
   const isAdmin = routeData?.isAdmin ?? false;
+  const approverIds = routeData?.approverIds ?? [];
   const isRequester = request.requestedBy === user.id;
   const canApprove =
     purchaseOrderForceDeleteApprovalRefusal({
       status: "Pending",
       requestedBy: request.requestedBy,
       userId: user.id,
-      isAdmin
+      approverIds
     }) === null;
   // Another Admin's approval is running: nothing to decide until it ends.
   // A claim older than ten minutes is an approval that stopped: approving
@@ -213,9 +215,10 @@ export function PurchaseOrderForceDeleteBanner() {
   return (
     <Alert variant="destructive">
       <LuShieldAlert />
-      <AlertTitle>
-        <Trans>Force delete waiting for another Admin's approval</Trans>
-      </AlertTitle>
+      <ForceDeleteWaitingOn
+        approverIds={approverIds}
+        requestedBy={request.requestedBy}
+      />
       <AlertDescription>
         <VStack spacing={2} className="w-full">
           <HStack spacing={2} className="text-sm">

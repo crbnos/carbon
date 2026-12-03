@@ -465,6 +465,13 @@ const PurchaseInvoiceHeader = () => {
           documentId={invoiceId}
           readableId={purchaseInvoice.invoiceId ?? invoiceId}
           status={purchaseInvoice.status ?? "Draft"}
+          approverIds={routeData.approverIds}
+          onVoid={canVoid ? voidModal.onOpen : undefined}
+          onDelete={
+            isPurchaseInvoiceLocked(purchaseInvoice.status)
+              ? undefined
+              : deleteModal.onOpen
+          }
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

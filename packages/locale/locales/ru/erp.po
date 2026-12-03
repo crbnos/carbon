@@ -4406,6 +4406,9 @@ msgstr "Любая группа товаров"
 msgid "Any item type"
 msgstr "Любой тип номенклатуры"
 
+msgid "Any of these Admins can approve it: {names}."
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Любая обещанная дата сохраняется без предупреждения."
 
@@ -10665,6 +10668,9 @@ msgstr "Удалить контроль"
 msgid "Delete Inspection Plan"
 msgstr "Удалить план контроля"
 
+msgid "Delete Instead"
+msgstr ""
+
 msgid "Delete Instruction"
 msgstr "Удалить инструкцию"
 
@@ -14517,8 +14523,11 @@ msgstr "Принудительно удалить {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Принудительно удалить {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Принудительное удаление ожидает утверждения другим администратором"
+msgid "Force delete waiting for an Admin's approval"
+msgstr ""
+
+msgid "Force delete waiting for the requester's approval"
+msgstr ""
 
 msgid "Forecast"
 msgstr "Прогноз"
@@ -16811,6 +16820,9 @@ msgstr "Это определяет, что просит следующий ша
 
 msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 msgstr "Документ в статусе {status}: утверждение сначала аннулирует его, сторнируя проводки. Если аннулирование отклонено, проводки сторнируются операцией."
+
+msgid "It is a Draft, so you can delete it now without an approval."
+msgstr ""
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Оно утверждено, но не может быть применено. Откройте его заново, проверьте эти строки, затем отправьте снова."
@@ -21351,6 +21363,12 @@ msgstr "Бесплатная замена"
 msgid "No-charge Replacement"
 msgstr "Бесплатная замена"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested: it needs an active Admin."
+msgstr ""
+
+msgid "Nobody in this account can approve it now. Cancel it, or make someone an Admin."
+msgstr ""
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Никто не имеет навыка {0}"
@@ -21608,11 +21626,11 @@ msgstr "Ничего здесь пока"
 msgid "Nothing in the archive"
 msgstr "Ничего в архиве"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Пока ничего не удалено. Запрос отправляется на утверждение другим администраторам, и он будет удалён, когда один из них его утвердит."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr ""
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Пока ничего не удалено. Запрос отправляется на утверждение другим администраторам, и заказ будет удалён, когда один из них его утвердит."
+msgid "Nothing is deleted yet. You are the only Admin, so nobody else can approve it: once you send the request, approve it yourself from this page."
+msgstr ""
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ничего не требуется. Счета-фактуры создаются автоматически при наступлении периода."
@@ -31586,6 +31604,9 @@ msgstr "Действие копирования сохраненного мет�
 msgid "The address must be listed in your GMail account's settings"
 msgstr "Адрес должен быть указан в настройках вашего аккаунта GMail"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr ""
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Разрешенные значения для атрибута типа списка; пользователи выбирают из них вместо свободного ввода текста."
 
@@ -34421,6 +34442,9 @@ msgstr "Попробуйте другое имя."
 msgid "Try again"
 msgstr "Повторить попытку"
 
+msgid "Try this first"
+msgstr ""
+
 msgid "Tuesday"
 msgstr "Вторник"
 
@@ -35762,6 +35786,9 @@ msgstr "Аннулировать {0}"
 msgid "Void Charge"
 msgstr "Аннулировать списание"
 
+msgid "Void Instead"
+msgstr ""
+
 msgid "Void Invoice"
 msgstr "Аннулировать счет-фактуру"
 
@@ -35788,6 +35815,9 @@ msgstr "Аннулировано <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Аннулировано <0/> пользователем <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr ""
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Аннулирование этой счет-фактуры полученной приведет к:"
@@ -36835,6 +36865,9 @@ msgstr "Вы"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Вы редактируете черновую версию {draftVersion}. Её изменения попадут в новые производственные заказы, когда она станет активной версией."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr ""
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Вы принадлежите более чем одной организации. Выберите, где работать."

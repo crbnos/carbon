@@ -169,6 +169,9 @@ const PaymentHeader = () => {
           documentId={payment.id}
           readableId={payment.paymentId ?? payment.id}
           status={status ?? "Draft"}
+          approverIds={routeData.approverIds}
+          onVoid={isPosted && canMutate ? voidModal.onOpen : undefined}
+          onDelete={isDraft && canDelete ? deleteModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

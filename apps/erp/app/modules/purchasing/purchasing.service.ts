@@ -72,10 +72,10 @@ import {
   getPurchaseOrderDisplayId,
   type PurchaseOrderApproval
 } from "@carbon/documents/pdf";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import {
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
-  getCompanyAdminIds,
   getDocumentApproval,
   isApprovalRequired,
   rejectRequest
@@ -10247,7 +10247,6 @@ export async function claimPurchaseOrderForceDeleteRequest(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("requestedBy", "<>", userId)
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -10332,8 +10331,9 @@ export async function getPendingPurchaseOrderForceDeleteRequest(
 }
 
 /**
- * Tells about a force delete: `Requested` goes to every Admin but the one who
- * asked; `Approved` / `Rejected` go to the one who asked. The notice names
+ * Tells about a force delete: `Requested` goes to the Admins who can approve
+ * it (`adminApprovalApproverIds`; none when the one who asked approves it
+ * alone); `Approved` / `Rejected` go to the one who asked. The notice names
  * the order and the request (`purchaseOrderForceDeleteNotificationId`), so its
  * content and link still work once the order is deleted. Never throws.
  */
@@ -10343,19 +10343,22 @@ export async function notifyForceDelete(
     event,
     purchaseOrderId,
     requestId,
-    requestedBy
+    requestedBy,
+    approverIds
   }: {
     event: "Requested" | "Approved" | "Rejected";
     purchaseOrderId: string;
     requestId: string;
     requestedBy: string;
+    /** The company's approvers (`getAdminApprovers`), for `Requested`. */
+    approverIds?: string[];
   }
 ) {
   const companyId = ctx.company.id;
   try {
     const userIds =
       event === "Requested"
-        ? (await getCompanyAdminIds(ctx.asSystem.supabase, companyId)).filter(
+        ? adminApprovalApproverIds(approverIds ?? [], requestedBy).filter(
             (id) => id !== requestedBy
           )
         : requestedBy === ctx.auditUserId
