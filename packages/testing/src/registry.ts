@@ -79,6 +79,7 @@ export const TestRegistry = {
     "group",
     "inspectionPlan",
     "inventoryAdjustment",
+    "issue.association",
     "itemPostingGroup",
     "job",
     "job.bulk",

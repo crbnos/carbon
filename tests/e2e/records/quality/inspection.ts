@@ -9,7 +9,7 @@ import { issue } from "./issue.ts";
 export const inspection = defineRecord({
   name: "inspection",
 
-  actions: (inspection: { id: string }, context) => {
+  actions: (inspection: { id: string; readableId: string }, context) => {
     const { app, ui } = context;
     const page = `/x/inspection/${inspection.id}`;
     return {
@@ -23,6 +23,12 @@ export const inspection = defineRecord({
             await ui.enter(String(c + 1), String(s + 1), value);
           }
         }
+      },
+      /** Accepts the whole lot, once its samples are recorded. */
+      async accept() {
+        await app.goto(page);
+        await ui.press("Accept Lot");
+        await ui.in("dialog").press("Accept Lot", { saves: true });
       },
       /** Rejects the whole lot, which opens an issue to decide what becomes of it. */
       async reject() {

@@ -24,6 +24,12 @@ export const stockTransfer = defineRecord({
         await app.goto(page);
         await ui.press("Pick", { saves: true });
       },
+      /** Picks `quantity` of the line of `part`, by its name. */
+      async pickPart(part: { entered: { name?: string } }, quantity: number) {
+        await app.goto(page);
+        await ui.type(`Quantity to pick of ${part.entered.name}`, quantity);
+        await ui.press("Pick", { saves: true });
+      },
       /** Lets it be picked. */
       async release() {
         await app.goto(page);

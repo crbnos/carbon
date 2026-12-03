@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createApp } from "@carbon/testing/helpers";
+import { createApp, unique } from "@carbon/testing/helpers";
 import { setGoodsInStorage } from "../records/settings/goods-in-storage.ts";
 import { type Carbon, test } from "../test.ts";
 
@@ -108,17 +108,81 @@ test.describe("quality.inspection", () => {
     await transfer.assert.hasStatus("Completed");
     await receipt.assert.hasStatus("Put Away");
   });
+
+  test("a receipt is voided with its put away, until the put away is picked", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create();
+    const unpicked = await receiveInspected(carbon, 2, part, true);
+    await unpicked.post();
+    const passed = await unpicked.inspect();
+    await passed.measure([[10, 10]]);
+    await passed.accept();
+    await unpicked.putAway();
+    await unpicked.void();
+    await unpicked.assert.hasStatus("Voided");
+
+    const picked = await receiveInspected(carbon, 2, part, true);
+    await picked.post();
+    const inspection = await picked.inspect();
+    await inspection.measure([[10, 10]]);
+    await inspection.accept();
+    const transfer = await picked.putAway();
+    await transfer.pickPart(part, 1);
+    await picked.assert.cannotVoid(
+      /^Cannot void: Put Away ST\d+ has picked stock\. Unpick it first\.$/
+    );
+  });
+
+  test("an issue holding a lot accepted in part takes no other lot", async ({
+    ui,
+    carbon
+  }) => {
+    const partial = await receiveInspected(carbon, 5);
+    await partial.post();
+    const issue = await (await partial.inspect()).acceptPart(4);
+    const other = await receiveInspected(carbon, 2);
+    await other.post();
+    const otherLot = await other.inspect();
+
+    await issue.associate(otherLot);
+
+    await ui.sees(
+      `A Partial inspection lot must be the only lot on its NCR. Lot ${otherLot.readableId} cannot join this NCR.`
+    );
+  });
+
+  test("splitting part of a rejected lot off its issue line makes a lot of its own", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ itemTrackingType: "Batch" });
+    const batch = unique("LOT");
+    const receipt = await receiveInspected(carbon, 8, part);
+    await receipt.enterBatch(part, batch);
+    await receipt.post();
+    const issue = await (await receipt.inspect()).reject();
+
+    await issue.splitLine(3);
+
+    await part.assert.hasLots(batch, [
+      { quantity: 5, status: "Rejected" },
+      { quantity: 3, status: "Rejected" }
+    ]);
+  });
 });
 
 /** A draft receipt of `quantity` of a part inspected when it is received. */
 async function receiveInspected(
   carbon: Carbon,
   quantity: number,
-  part?: Awaited<ReturnType<Carbon["part"]["create"]>>
+  part?: Awaited<ReturnType<Carbon["part"]["create"]>>,
+  /** A characteristic measured on every sample, 10 give or take 1. */
+  measured = false
 ) {
   const supplier = await carbon.approvedSupplier();
   const inspected = part ?? (await carbon.part.create());
   const plan = await carbon.inspectionPlan.create({ part: inspected });
+  if (measured) await plan.addCharacteristic({ nominal: 10, tolerance: 1 });
   await inspected.requireReceiptInspection(plan);
   const order = await carbon.purchaseOrder.create({ supplier });
   await order.addLine({

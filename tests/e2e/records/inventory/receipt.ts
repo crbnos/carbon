@@ -24,6 +24,11 @@ export const receipt = defineRecord({
           );
         }
       },
+      /** The batch number a line of a batch part is received as. */
+      async enterBatch(part: { readableId: string }, batch: string) {
+        await app.goto(`/x/receipt/${receipt.id}/details`);
+        await ui.type(`Batch number for ${part.readableId}`, batch);
+      },
       async post() {
         await app.goto(`/x/receipt/${receipt.id}/details`);
         await ui.action("receipt.post").tap();
@@ -34,7 +39,9 @@ export const receipt = defineRecord({
         await app.goto(`/x/receipt/${receipt.id}/details`);
         await ui.named("Inspection").click();
         const id = await ui.recordId("inspection");
-        return bindRecord(inspection, { id }, context);
+        // Its number, as an issue's pickers list it.
+        const readableId = await ui.title();
+        return bindRecord(inspection, { id, readableId }, context);
       },
       /** Starts a transfer of what may leave inspection to its own bins. */
       async putAway() {
@@ -42,6 +49,13 @@ export const receipt = defineRecord({
         await ui.press("Put Away", { saves: true });
         const id = await ui.recordId("stock-transfer");
         return bindRecord(stockTransfer, { id }, context);
+      },
+      /** Undoes the receipt: what it put in stock and the ledger is reversed. */
+      async void() {
+        await app.goto(`/x/receipt/${receipt.id}/details`);
+        await ui.press("More options");
+        await ui.press("Void");
+        await ui.in("dialog").press("Void Receipt", { saves: true });
       },
       /** What its pages must show. */
       assert: {
