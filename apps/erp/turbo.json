@@ -15,15 +15,9 @@
     },
     "typecheck": {
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/tests/*.ts",
-        "$TURBO_ROOT$/tests/integration/**/*.ts",
-        "$TURBO_ROOT$/tests/helpers/**/*.ts",
-        "$TURBO_ROOT$/tests/e2e/**/*.ts",
-        "$TURBO_ROOT$/tests/package.json",
-        "$TURBO_ROOT$/tests/e2e/package.json"
-      ],
+      // tests/ typechecks itself (@carbon/tests); the app's own tests import
+      // these helpers.
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/tests/helpers/**/*.ts"],
       "outputs": [".react-router/types/**", ".cache/typecheck.tsbuildinfo"]
     }
   }

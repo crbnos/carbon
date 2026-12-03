@@ -4104,9 +4104,15 @@ importers:
       '@types/pg':
         specifier: 8.15.6
         version: 8.15.6
+      erp:
+        specifier: workspace:*
+        version: link:../apps/erp
       kysely:
         specifier: 'catalog:'
         version: 0.28.17
+      mes:
+        specifier: workspace:*
+        version: link:../apps/mes
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
