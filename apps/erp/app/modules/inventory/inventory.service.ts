@@ -31353,7 +31353,8 @@ async function consumeTrackedEntitiesIntoOperation(
       splitEntities.push({
         originalId: trackedEntityId,
         newId: consumedChildId,
-        readableId: trackedEntity.sourceDocumentReadableId ?? "",
+        // The lot's own number, which the MES names in its confirmation.
+        readableId: trackedEntity.readableId ?? "",
         quantity,
         remainingQuantity: split.parentUpdate.quantity
       });
