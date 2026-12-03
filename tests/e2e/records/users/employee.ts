@@ -5,19 +5,22 @@
 import {
   any,
   defineRecord,
+  expect,
   faker,
   form,
   type RecordContext,
   type TestFormInput
 } from "@carbon/testing/helpers";
+import type { Page } from "@playwright/test";
 import type { createEmployeeValidator } from "~/modules/users/users.models";
+import { newestMail } from "../../mail.ts";
 
 type Input = TestFormInput<typeof createEmployeeValidator>;
 
 const newEmployee = form<Input>("employee");
 
-/** A person invited to the company. No mail leaves a run, so the invite
- *  waits: the person is an employee of the company, not yet signed in. */
+/** A person invited to the company: an employee of it, not signed in until
+ *  they join from the invite mailed to them. */
 export const employee = defineRecord({
   name: "employee",
 
@@ -41,5 +44,49 @@ export const employee = defineRecord({
     };
   },
 
-  actions: () => ({ assert: {} })
+  actions: (person) => ({
+    /** The link of the invite mailed to them. */
+    async inviteLink() {
+      const mail = await newestMail(
+        person.entered.email ?? "",
+        /^You have been invited to join /
+      );
+      const [link] = mail.text.match(/https?:\/\/\S+\/invite\/[\w-]+/) ?? [];
+      if (!link) throw new Error(`the invite to ${person.name} has no link`);
+      return link;
+    },
+    assert: {}
+  })
 });
+
+/**
+ * Joins the company from an invite's link in `page`, as its person does.
+ * Where someone else is signed in, Join signs them out and opens the invite
+ * again; Join then signs the invited person in.
+ */
+export async function join(
+  page: Page,
+  link: string,
+  { someoneElseSignedIn = false } = {}
+) {
+  await page.goto(link);
+  const joinButton = page.getByRole("button", { name: /^Join / });
+  if (someoneElseSignedIn) {
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          new URL(response.url()).pathname.startsWith("/invite/")
+      ),
+      joinButton.click()
+    ]);
+    await expect(joinButton).toBeVisible();
+  }
+  await joinButton.click();
+  await expect
+    .poll(() => new URL(page.url()).pathname, {
+      message: "joining did not sign the person in",
+      timeout: 30_000
+    })
+    .toMatch(/^\/x(\/|$)/);
+}

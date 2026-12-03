@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { expect } from "@carbon/testing/helpers";
+import { join } from "../records/users/employee.ts";
+import { test } from "../test.ts";
+
+test.describe("users.accept-invite", () => {
+  // Someone else signed in where the invite is opened (a shared machine, an
+  // admin trying the link) is signed out, and the invited person joins.
+  test("an invite opened where someone else is signed in signs them out, and joining signs the invited person in", async ({
+    carbon,
+    page
+  }) => {
+    const person = await carbon.employee.create();
+    const link = await person.inviteLink();
+
+    await join(page, link, { someoneElseSignedIn: true });
+
+    await page.goto("/x?account=profile");
+    await expect(page.getByRole("textbox", { name: "First Name" })).toHaveValue(
+      person.entered.firstName ?? ""
+    );
+    // The link is spent.
+    await page.goto(link);
+    await expect(
+      page.getByRole("heading", { name: "Invalid Invite" })
+    ).toBeVisible();
+  });
+
+  // The inviter sends the invite, and the invitee joins in a browser of their
+  // own: the inviter stays signed in and sees them join.
+  test("an invited person joins from the mailed link, and the inviter sees them active", async ({
+    carbon,
+    page,
+    ui
+  }) => {
+    const person = await carbon.employee.create();
+    const them = await carbon.someoneElse();
+
+    await join(them.page, await person.inviteLink());
+
+    await them.app.goto("/x?account=profile");
+    await expect(
+      them.page.getByRole("textbox", { name: "First Name" })
+    ).toHaveValue(person.entered.firstName ?? "");
+    await page.goto("/x/users/employees");
+    await ui.in("row", { holding: person.name }).sees("Active");
+  });
+});
