@@ -226,7 +226,7 @@ jobs:
         run: echo "key=e2e-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
       - name: Look for the build in the cache
         id: cached
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/e2e-apps.tar.zst
           key: ${{ steps.key.outputs.key }}
@@ -252,12 +252,12 @@ jobs:
       - if: >-
           ${{ steps.cached.outputs.cache-hit != 'true'
           && (github.event_name == 'push' || github.ref_name != github.event.repository.default_branch) }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/e2e-apps.tar.zst
           key: ${{ steps.key.outputs.key }}
       - if: steps.cached.outputs.cache-hit != 'true' && github.event_name != 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-apps
           path: ${{ runner.temp }}/e2e-apps.tar.zst
@@ -319,7 +319,7 @@ jobs:
         id: snapshot
         # While the tools and the workspace install; waited for before the load.
         background: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
           key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
@@ -342,12 +342,12 @@ jobs:
       - name: Restore the apps' build
         id: apps
         if: ${{ !inputs.images }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/e2e-apps.tar.zst
           key: ${{ needs.build.outputs.key }}
       - if: ${{ !inputs.images && steps.apps.outputs.cache-hit != 'true' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: e2e-apps
           path: ${{ runner.temp }}
@@ -406,7 +406,7 @@ jobs:
             docker save "$image" | zstd -T0 -3 -q -o "$RUNNER_TEMP/crbn-test-db.tar.zst"
             echo "saved=1" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.save-snapshot.outputs.saved == '1'
         with:
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
@@ -414,7 +414,7 @@ jobs:
 
       - name: Keep the summary and the traces
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-tests-${{ matrix.shard }}
           path: |
@@ -447,7 +447,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: browser-tests-*
           path: shards
@@ -455,11 +455,13 @@ jobs:
       - name: Make the table
         env:
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
+        # --machines: the test job's four shards, so one that sent no report
+        # is named, not left out.
         run: |
           mkdir report
-          node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
-          node packages/testing/src/merge-results.ts --summary shards/*/report.json > report/comment.md
-      - uses: actions/upload-artifact@v4
+          node packages/testing/src/merge-results.ts --machines 4 shards/*/report.json > report/results.md
+          node packages/testing/src/merge-results.ts --summary --machines 4 shards/*/report.json > report/comment.md
+      - uses: actions/upload-artifact@v7
         with:
           name: browser-tests
           path: report
@@ -487,7 +489,7 @@ jobs:
       MARKED: ${{ needs.start.outputs.marked }}
     steps:
       # The summary the tests wrote: posted as text, never run.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: browser-tests

@@ -70,8 +70,18 @@ export function testAreas(
       if (module) areas.add(module);
     for (const [, path] of source.matchAll(/from\s*"(\.\.?\/[^"]+\.ts)"/g))
       if (path) visit(normalize(join(dirname(file), path)));
+    visitSetup(source);
+  };
+  // `setup.workCenter()`, in a test (`carbon.setup.…`) or a record's create:
+  // the record of that name, which the first test of a worker makes.
+  const visitSetup = (source: string) => {
+    for (const [, name] of source.matchAll(/\bsetup\.(\w+)\(/g)) {
+      const file = recordFiles.get(name ?? "");
+      if (file) visit(file);
+    }
   };
   const test = read(testFile);
+  visitSetup(test);
   for (const [, record] of test.matchAll(/\bcarbon\.(\w+)/g)) {
     // `carbon.approvedSupplier()` is a supplier, made once per worker.
     const name = record === "approvedSupplier" ? "supplier" : record;

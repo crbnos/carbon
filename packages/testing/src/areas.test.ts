@@ -17,7 +17,18 @@ const files: Record<string, string> = {
     import { receipt } from "./records/inventory/receipt.ts";
     import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
     import { supplier } from "./records/purchasing/supplier.ts";
-    import { inspection } from "./records/quality/inspection.ts";`,
+    import { inspection } from "./records/quality/inspection.ts";
+    import { workCenter } from "./records/resources/work-center.ts";
+    import { itemPostingGroup } from "./records/items/item-posting-group.ts";
+    import { part } from "./records/items/part.ts";`,
+  "tests/e2e/records/resources/work-center.ts": `
+    import type { w } from "~/modules/resources/resources.models";`,
+  "tests/e2e/records/items/item-posting-group.ts": "",
+  "tests/e2e/records/items/part.ts": `
+    const postingGroupId = await setup.itemPostingGroup();`,
+  "tests/e2e/production/job.e2e.ts": `
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const workCenter = await carbon.setup.workCenter();`,
   "tests/e2e/records/purchasing/purchase-order.ts": `
     import type { x } from "~/modules/purchasing/purchasing.models";
     import { receipt } from "../inventory/receipt.ts";
@@ -51,6 +62,14 @@ describe("testAreas", () => {
   it("takes its folder and every module its records reach", () => {
     expect(testAreas(layout, "tests/e2e/sales/order.e2e.ts", read)).toEqual(
       new Set(["sales", "purchasing", "inventory", "accounting"])
+    );
+  });
+});
+
+describe("testAreas through setup", () => {
+  it("reaches the records a test or a record makes through setup", () => {
+    expect(testAreas(layout, "tests/e2e/production/job.e2e.ts", read)).toEqual(
+      new Set(["production", "items", "resources"])
     );
   });
 });
