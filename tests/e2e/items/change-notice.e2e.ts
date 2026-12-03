@@ -2,12 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect } from "@carbon/testing/helpers";
 import { test } from "../test.ts";
 
 test.describe("items.changeNotice", () => {
   test("a new part's line drafts its properties and method, and supersedes nothing", async ({
-    page,
     carbon
   }) => {
     const notice = await carbon.changeNotice.create();
@@ -22,9 +20,7 @@ test.describe("items.changeNotice", () => {
       /^Bill of Process/
     );
     // A new part has no predecessor, so there is no cutover to set.
-    await expect(
-      page.getByText("Part Supersession", { exact: true })
-    ).toHaveCount(0);
+    await notice.assert.supersedesNothing(affectedId);
   });
 
   test("a new part goes on the notice's bills of material while inactive, and the release activates it", async ({

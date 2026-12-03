@@ -151,6 +151,13 @@ export const changeNotice = defineRecord({
           await ui.sees(...texts);
         },
 
+        /** The affected item's page has no card to set a cutover from a
+         *  part it supersedes. */
+        async supersedesNothing(affectedId: string) {
+          await app.goto(affected(affectedId));
+          await ui.lacks("Part Supersession");
+        },
+
         /** The bill of material the affected item drafts lists `component`. */
         async hasMaterial(
           affectedId: string,
