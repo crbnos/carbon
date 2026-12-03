@@ -123,7 +123,6 @@ export default function GaugeRoute() {
   return (
     <GaugeForm
       key={id}
-      // @ts-expect-error
       initialValues={initialValues}
       records={records}
       gaugeTypes={routeData?.gaugeTypes ?? []}

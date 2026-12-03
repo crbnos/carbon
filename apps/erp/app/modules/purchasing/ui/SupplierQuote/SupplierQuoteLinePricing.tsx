@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -57,6 +58,11 @@ import type {
 } from "../../types";
 
 const logger = getLogger("erp", "supplierquotelinepricing");
+
+type PriceInsert =
+  Database["public"]["Tables"]["supplierQuoteLinePrice"]["Insert"];
+type PriceUpdate =
+  Database["public"]["Tables"]["supplierQuoteLinePrice"]["Update"];
 
 const SupplierQuoteLinePricing = ({
   line,
@@ -125,25 +131,30 @@ const SupplierQuoteLinePricing = ({
    *  moved, so they live here once; callers say WHAT changed, not how to save
    *  it. */
   const onUpdateFields = useCallback(
-    async (quantity: number, patch: Partial<SupplierQuoteLinePrice>) => {
+    async (quantity: number, patch: PriceUpdate) => {
       const hasPrice = !!editableFields.prices[quantity];
 
       const oldPrices = { ...editableFields.prices };
       const newPrices = { ...oldPrices };
+      // The new break's own columns: the database computes the rest (the
+      // extended price, the converted amounts) and refuses a value for them.
+      const created: PriceInsert = {
+        supplierQuoteId: id,
+        supplierQuoteLineId: lineId,
+        quantity,
+        leadTime: 0,
+        exchangeRate: exchangeRate ?? 1,
+        supplierUnitPrice: 0,
+        supplierShippingCost: 0,
+        supplierTaxAmount: 0,
+        taxCodeId: defaultTaxCodeId,
+        taxPercent: defaultTaxPercent,
+        createdBy: userId,
+        ...patch,
+        companyId: company.id
+      };
       if (!hasPrice) {
-        newPrices[quantity] = {
-          supplierQuoteId: id,
-          supplierQuoteLineId: lineId,
-          quantity,
-          leadTime: 0,
-          exchangeRate: exchangeRate ?? 1,
-          supplierUnitPrice: 0,
-          supplierShippingCost: 0,
-          supplierTaxAmount: 0,
-          taxCodeId: defaultTaxCodeId,
-          taxPercent: defaultTaxPercent,
-          createdBy: userId
-        } as unknown as SupplierQuoteLinePrice;
+        newPrices[quantity] = created as unknown as SupplierQuoteLinePrice;
       }
       newPrices[quantity] = { ...newPrices[quantity], ...patch };
       // A supplier charges no tax on a reverse charge; posting refuses it.
@@ -206,7 +217,8 @@ const SupplierQuoteLinePricing = ({
       } else {
         const insert = await save(async () =>
           carbon?.from("supplierQuoteLinePrice").insert({
-            ...newPrices[quantity],
+            ...created,
+            supplierTaxAmount: newPrices[quantity].supplierTaxAmount,
             supplierQuoteLineId: lineId,
             quantity
           })
@@ -230,6 +242,7 @@ const SupplierQuoteLinePricing = ({
       lineId,
       exchangeRate,
       userId,
+      company.id,
       carbon,
       save,
       keepEdit,

@@ -153,7 +153,6 @@ const ReceiptLines = () => {
   }>(path.to.receipt(receiptId));
 
   const receiptsById = new Map<string, ReceiptLine>(
-    // @ts-expect-error
     routeData?.receiptLines.map((line) => [line.id, line])
   );
   const pendingReceiptLines = usePendingReceiptLines();
