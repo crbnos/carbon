@@ -17722,6 +17722,57 @@ async function insertSavedBackMaterials(
   });
 }
 
+type SaveBackNode<N> = {
+  data: { itemId: string; methodType: string; isRoot: boolean };
+  children: N[];
+};
+
+/**
+ * Where a job or quote saved back to an item writes each of its make method
+ * levels (job or quote make method id -> item make method id): the root into
+ * the target, a sub-assembly into its item's active method. Operations and BOM
+ * lines are both placed by level, so they land in the same method whichever
+ * version the job or quote was made from.
+ */
+async function saveBackTargets<N extends SaveBackNode<N>>(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    tree: N;
+    level: (node: N) => string;
+    rootTarget: string;
+    companyId: string;
+  }
+) {
+  const levels: N[] = [];
+  const walk = (node: N) => {
+    if (node.data.methodType === "Make to Order") levels.push(node);
+    node.children.forEach(walk);
+  };
+  walk(args.tree);
+
+  const active = await many(db, "activeMakeMethods", {
+    itemId: [...new Set(levels.map((node) => node.data.itemId))],
+    companyId: args.companyId
+  });
+  if (active.error) throw new Error("Failed to get make methods");
+  const byItemId: Record<string, string> = {};
+  for (const m of active.data ?? []) {
+    if (m.itemId && m.id) byItemId[m.itemId] = m.id;
+  }
+
+  const byLevel = new Map<string, string>();
+  for (const node of levels) {
+    const target = node.data.isRoot
+      ? args.rootTarget
+      : byItemId[node.data.itemId];
+    if (!target) {
+      throw new Error(`No make method for item ${node.data.itemId}`);
+    }
+    byLevel.set(args.level(node), target);
+  }
+  return { byLevel, byItemId };
+}
+
 /** Quote BOM lines with their part ↔ step links, already remapped onto the
  *  quote's steps (`__stepLinks`, never a column). */
 async function insertQuoteMaterials(
@@ -21547,52 +21598,10 @@ export async function getMethod(
 
       const itemId = makeMethod.data?.itemId;
 
-      const [job, jobOperations, itemReplenishment] = await inOrder([
+      const [job, itemReplenishment] = await inOrder([
         () => single(db, "job", { id: jobMakeMethod.data.jobId, companyId }),
-        () =>
-          many<
-            "jobOperationsWithMakeMethods",
-            Views["jobOperationsWithMakeMethods"]["Row"] & {
-              jobOperationTool: (Tables["jobOperationTool"]["Row"] & {
-                jobOperationToolStep: { jobOperationStepId: string }[];
-              })[];
-              jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
-              jobOperationStep: Tables["jobOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "jobOperationsWithMakeMethods",
-            { jobId: jobMakeMethod.data.jobId, companyId },
-            {
-              embed: {
-                jobOperationTool: {
-                  table: "jobOperationTool",
-                  on: "operationId",
-                  embed: {
-                    jobOperationToolStep: {
-                      table: "jobOperationToolStep",
-                      on: "jobOperationToolId",
-                      columns: ["jobOperationStepId"]
-                    }
-                  }
-                },
-                jobOperationParameter: {
-                  table: "jobOperationParameter",
-                  on: "operationId"
-                },
-                jobOperationStep: {
-                  table: "jobOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
         () => single(db, "itemReplenishment", { itemId, companyId })
       ]);
-
-      if (jobOperations.error) {
-        throw new Error("Failed to get job operations");
-      }
 
       if (itemReplenishment.error) {
         throw new Error("Failed to get item replenishment");
@@ -21622,32 +21631,60 @@ export async function getMethod(
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) throw new NotFoundError("Job method tree not found");
 
-      const madeItemIds: string[] = [];
-
-      traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-        if (node.data.itemId && node.data.methodType === "Make to Order") {
-          madeItemIds.push(node.data.itemId);
+      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
+        db,
+        {
+          tree: jobMethodTree,
+          level: (node) => node.data.jobMaterialMakeMethodId,
+          rootTarget: makeMethod.data.id,
+          companyId
         }
-      });
+      );
 
-      // The active version, as jobToItem reads it: with every version, the
-      // last one read could miss the job's operations, which were then
-      // written into the version the job was made from.
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
+      // Only this job's levels, each placed by the map above.
+      const jobOperations = await many<
+        "jobOperation",
+        Tables["jobOperation"]["Row"] & {
+          jobOperationTool: (Tables["jobOperationTool"]["Row"] & {
+            jobOperationToolStep: { jobOperationStepId: string }[];
+          })[];
+          jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
+          jobOperationStep: Tables["jobOperationStep"]["Row"][];
+        }
+      >(
+        db,
+        "jobOperation",
+        { jobMakeMethodId: [...byLevel.keys()], companyId },
+        {
+          embed: {
+            jobOperationTool: {
+              table: "jobOperationTool",
+              on: "operationId",
+              embed: {
+                jobOperationToolStep: {
+                  table: "jobOperationToolStep",
+                  on: "jobOperationToolId",
+                  columns: ["jobOperationStepId"]
+                }
+              }
+            },
+            jobOperationParameter: {
+              table: "jobOperationParameter",
+              on: "operationId"
+            },
+            jobOperationStep: {
+              table: "jobOperationStep",
+              on: "operationId"
+            }
+          }
+        }
+      );
+      if (jobOperations.error) {
+        throw new Error("Failed to get job operations");
       }
 
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId && m.id) makeMethodByItemId[m.itemId] = m.id;
-      });
-
       await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
+        const makeMethodsToDelete = [...new Set(byLevel.values())];
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -21660,16 +21697,12 @@ export async function getMethod(
           [];
 
         traverseJobMethod(jobMethodTree!, (node: JobMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-          }
-
           node.children.forEach((child) => {
             // A zero-quantity BOM line is dropped from the saved method.
             if (isZeroQuantity(child.data.quantity)) return;
             materialInserts.push({
               sourceId: child.data.methodMaterialId,
-              makeMethodId: makeMethodByItemId[node.data.itemId]!,
+              makeMethodId: byLevel.get(node.data.jobMaterialMakeMethodId)!,
               materialMakeMethodId: makeMethodByItemId[child.data.itemId],
               itemId: child.data.itemId,
               itemType: child.data.itemType,
@@ -21691,11 +21724,6 @@ export async function getMethod(
         });
 
         if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[jobMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
           await Promise.all([
             parts.billOfMaterial
               ? trx
@@ -21723,7 +21751,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           jobOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: op.makeMethodId!,
+              makeMethodId: byLevel.get(op.jobMakeMethodId!)!,
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -21753,14 +21781,7 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
+            const operationRows = operationInserts;
             const operationIds = (
               await newIds(trx, "mop", operationRows.length)
             ).map((id) => ({ id }));
@@ -21892,11 +21913,6 @@ export async function getMethod(
             lines: materialInserts.map((insert) => ({
               ...insert,
               productionQuantity: undefined,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId,
               itemId:
                 insert.itemId === jobMakeMethod.data.itemId
                   ? itemId
@@ -21918,7 +21934,7 @@ export async function getMethod(
       }
       const makeMethodId = targetId;
 
-      const [makeMethod, jobMakeMethod, jobOperations, job] = await inOrder([
+      const [makeMethod, jobMakeMethod, job] = await inOrder([
         () => single(db, "makeMethod", { id: makeMethodId, companyId }),
         () =>
           single(db, "jobMakeMethod", {
@@ -21926,44 +21942,6 @@ export async function getMethod(
             parentMaterialId: isNull,
             companyId
           }),
-        () =>
-          many<
-            "jobOperationsWithMakeMethods",
-            Views["jobOperationsWithMakeMethods"]["Row"] & {
-              jobOperationTool: (Tables["jobOperationTool"]["Row"] & {
-                jobOperationToolStep: { jobOperationStepId: string }[];
-              })[];
-              jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
-              jobOperationStep: Tables["jobOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "jobOperationsWithMakeMethods",
-            { jobId, companyId },
-            {
-              embed: {
-                jobOperationTool: {
-                  table: "jobOperationTool",
-                  on: "operationId",
-                  embed: {
-                    jobOperationToolStep: {
-                      table: "jobOperationToolStep",
-                      on: "jobOperationToolId",
-                      columns: ["jobOperationStepId"]
-                    }
-                  }
-                },
-                jobOperationParameter: {
-                  table: "jobOperationParameter",
-                  on: "operationId"
-                },
-                jobOperationStep: {
-                  table: "jobOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
         () => single(db, "job", { id: jobId, companyId })
       ]);
 
@@ -21973,10 +21951,6 @@ export async function getMethod(
 
       if (jobMakeMethod.error) {
         throw new Error("Failed to get job make method");
-      }
-
-      if (jobOperations.error) {
-        throw new Error("Failed to get job operations");
       }
 
       const itemId = makeMethod.data?.itemId;
@@ -22001,32 +21975,60 @@ export async function getMethod(
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) throw new NotFoundError("Method tree not found");
 
-      const madeItemIds: string[] = [];
-
-      traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-        if (node.data.itemId && node.data.methodType === "Make to Order") {
-          madeItemIds.push(node.data.itemId);
+      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
+        db,
+        {
+          tree: jobMethodTree,
+          level: (node) => node.data.jobMaterialMakeMethodId,
+          rootTarget: makeMethod.data.id,
+          companyId
         }
-      });
+      );
 
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
+      // Only this job's levels, each placed by the map above.
+      const jobOperations = await many<
+        "jobOperation",
+        Tables["jobOperation"]["Row"] & {
+          jobOperationTool: (Tables["jobOperationTool"]["Row"] & {
+            jobOperationToolStep: { jobOperationStepId: string }[];
+          })[];
+          jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
+          jobOperationStep: Tables["jobOperationStep"]["Row"][];
+        }
+      >(
+        db,
+        "jobOperation",
+        { jobMakeMethodId: [...byLevel.keys()], companyId },
+        {
+          embed: {
+            jobOperationTool: {
+              table: "jobOperationTool",
+              on: "operationId",
+              embed: {
+                jobOperationToolStep: {
+                  table: "jobOperationToolStep",
+                  on: "jobOperationToolId",
+                  columns: ["jobOperationStepId"]
+                }
+              }
+            },
+            jobOperationParameter: {
+              table: "jobOperationParameter",
+              on: "operationId"
+            },
+            jobOperationStep: {
+              table: "jobOperationStep",
+              on: "operationId"
+            }
+          }
+        }
+      );
+      if (jobOperations.error) {
+        throw new Error("Failed to get job operations");
       }
 
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          // @ts-expect-error - itemId is not null
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
       await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
+        const makeMethodsToDelete = [...new Set(byLevel.values())];
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -22039,16 +22041,12 @@ export async function getMethod(
           [];
 
         traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-          }
-
           node.children.forEach((child) => {
             // A zero-quantity BOM line is dropped from the saved method.
             if (isZeroQuantity(child.data.quantity)) return;
             materialInserts.push({
               sourceId: child.data.methodMaterialId,
-              makeMethodId: makeMethodByItemId[node.data.itemId]!,
+              makeMethodId: byLevel.get(node.data.jobMaterialMakeMethodId)!,
               materialMakeMethodId: makeMethodByItemId[child.data.itemId],
               itemId: child.data.itemId,
               itemType: child.data.itemType,
@@ -22070,11 +22068,6 @@ export async function getMethod(
         });
 
         if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[jobMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
           await Promise.all([
             parts.billOfMaterial
               ? trx
@@ -22102,7 +22095,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           jobOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: op.makeMethodId!,
+              makeMethodId: byLevel.get(op.jobMakeMethodId!)!,
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -22133,14 +22126,7 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
+            const operationRows = operationInserts;
             const operationIds = (
               await newIds(trx, "mop", operationRows.length)
             ).map((id) => ({ id }));
@@ -22270,11 +22256,6 @@ export async function getMethod(
             lines: materialInserts.map((insert) => ({
               ...insert,
               productionQuantity: undefined,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId,
               itemId:
                 insert.itemId === jobMakeMethod.data.itemId
                   ? itemId
@@ -23552,52 +23533,14 @@ export async function getMethod(
       }
       const makeMethodId = targetId;
 
-      const [makeMethod, quoteMakeMethod, quoteOperations] = await inOrder([
+      const [makeMethod, quoteMakeMethod] = await inOrder([
         () => single(db, "makeMethod", { id: makeMethodId, companyId }),
         () =>
           single(db, "quoteMakeMethod", {
             quoteLineId,
             parentMaterialId: isNull,
             companyId
-          }),
-        () =>
-          many<
-            "quoteOperationsWithMakeMethods",
-            Views["quoteOperationsWithMakeMethods"]["Row"] & {
-              quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
-                quoteOperationToolStep: { quoteOperationStepId: string }[];
-              })[];
-              quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
-              quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "quoteOperationsWithMakeMethods",
-            { quoteLineId, companyId },
-            {
-              embed: {
-                quoteOperationTool: {
-                  table: "quoteOperationTool",
-                  on: "operationId",
-                  embed: {
-                    quoteOperationToolStep: {
-                      table: "quoteOperationToolStep",
-                      on: "quoteOperationToolId",
-                      columns: ["quoteOperationStepId"]
-                    }
-                  }
-                },
-                quoteOperationParameter: {
-                  table: "quoteOperationParameter",
-                  on: "operationId"
-                },
-                quoteOperationStep: {
-                  table: "quoteOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          )
+          })
       ]);
 
       if (makeMethod.error) {
@@ -23606,10 +23549,6 @@ export async function getMethod(
 
       if (quoteMakeMethod.error) {
         throw new Error("Failed to get quote make method");
-      }
-
-      if (quoteOperations.error) {
-        throw new Error("Failed to get quote operations");
       }
 
       const itemId = makeMethod.data?.itemId;
@@ -23635,35 +23574,60 @@ export async function getMethod(
       const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
       if (!quoteMethodTree) throw new NotFoundError("Method tree not found");
 
-      const madeItemIds: string[] = [];
-
-      await traverseQuoteMethod(
-        quoteMethodTree,
-        (node: QuoteMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            madeItemIds.push(node.data.itemId);
-          }
+      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
+        db,
+        {
+          tree: quoteMethodTree,
+          level: (node) => node.data.quoteMaterialMakeMethodId,
+          rootTarget: makeMethod.data.id,
+          companyId
         }
       );
 
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
+      // Only this quote's levels, each placed by the map above.
+      const quoteOperations = await many<
+        "quoteOperation",
+        Tables["quoteOperation"]["Row"] & {
+          quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+            quoteOperationToolStep: { quoteOperationStepId: string }[];
+          })[];
+          quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
+          quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
+        }
+      >(
+        db,
+        "quoteOperation",
+        { quoteMakeMethodId: [...byLevel.keys()], companyId },
+        {
+          embed: {
+            quoteOperationTool: {
+              table: "quoteOperationTool",
+              on: "operationId",
+              embed: {
+                quoteOperationToolStep: {
+                  table: "quoteOperationToolStep",
+                  on: "quoteOperationToolId",
+                  columns: ["quoteOperationStepId"]
+                }
+              }
+            },
+            quoteOperationParameter: {
+              table: "quoteOperationParameter",
+              on: "operationId"
+            },
+            quoteOperationStep: {
+              table: "quoteOperationStep",
+              on: "operationId"
+            }
+          }
+        }
+      );
+      if (quoteOperations.error) {
+        throw new Error("Failed to get quote operations");
       }
 
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          // @ts-expect-error - itemId is not null
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
       await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
+        const makeMethodsToDelete = [...new Set(byLevel.values())];
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -23678,16 +23642,12 @@ export async function getMethod(
         await traverseQuoteMethod(
           quoteMethodTree,
           (node: QuoteMethodTreeItem) => {
-            if (node.data.itemId && node.data.methodType === "Make to Order") {
-              makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-            }
-
             node.children.forEach((child) => {
               // A zero-quantity BOM line is dropped from the saved method.
               if (isZeroQuantity(child.data.quantity)) return;
               materialInserts.push({
                 sourceId: child.data.methodMaterialId,
-                makeMethodId: makeMethodByItemId[node.data.itemId]!,
+                makeMethodId: byLevel.get(node.data.quoteMaterialMakeMethodId)!,
                 materialMakeMethodId: makeMethodByItemId[child.data.itemId],
                 itemId: child.data.itemId,
                 itemType: child.data.itemType,
@@ -23711,11 +23671,6 @@ export async function getMethod(
         );
 
         if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[quoteMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
           await Promise.all([
             parts.billOfMaterial
               ? trx
@@ -23743,7 +23698,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           quoteOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: op.makeMethodId!,
+              makeMethodId: byLevel.get(op.quoteMakeMethodId!)!,
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -23773,14 +23728,7 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
+            const operationRows = operationInserts;
             const operationIds = (
               await newIds(trx, "mop", operationRows.length)
             ).map((id) => ({ id }));
@@ -23900,11 +23848,6 @@ export async function getMethod(
             lines: materialInserts.map((insert) => ({
               ...insert,
               productionQuantity: undefined,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId,
               itemId:
                 insert.itemId === quoteMakeMethod.data.itemId
                   ? itemId
@@ -23939,51 +23882,9 @@ export async function getMethod(
 
       const itemId = makeMethod.data?.itemId;
 
-      const [quoteOperations, itemReplenishment] = await inOrder([
-        () =>
-          many<
-            "quoteOperationsWithMakeMethods",
-            Views["quoteOperationsWithMakeMethods"]["Row"] & {
-              quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
-                quoteOperationToolStep: { quoteOperationStepId: string }[];
-              })[];
-              quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
-              quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "quoteOperationsWithMakeMethods",
-            { quoteLineId: quoteMakeMethod.data.quoteLineId, companyId },
-            {
-              embed: {
-                quoteOperationTool: {
-                  table: "quoteOperationTool",
-                  on: "operationId",
-                  embed: {
-                    quoteOperationToolStep: {
-                      table: "quoteOperationToolStep",
-                      on: "quoteOperationToolId",
-                      columns: ["quoteOperationStepId"]
-                    }
-                  }
-                },
-                quoteOperationParameter: {
-                  table: "quoteOperationParameter",
-                  on: "operationId"
-                },
-                quoteOperationStep: {
-                  table: "quoteOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
+      const [itemReplenishment] = await inOrder([
         () => single(db, "itemReplenishment", { itemId, companyId })
       ]);
-
-      if (quoteOperations.error) {
-        throw new Error("Failed to get quote operations");
-      }
 
       if (itemReplenishment.error) {
         throw new Error("Failed to get item replenishment");
@@ -24014,38 +23915,60 @@ export async function getMethod(
       if (!quoteMethodTree)
         throw new NotFoundError("Job method tree not found");
 
-      const madeItemIds: string[] = [];
-
-      // Awaited: the walk is async, and without it only the root had been
-      // visited when the make methods below were read, so a sub-assembly
-      // inside this one had no make method to save its materials under.
-      await traverseQuoteMethod(
-        quoteMethodTree,
-        (node: QuoteMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            madeItemIds.push(node.data.itemId);
-          }
+      const { byLevel, byItemId: makeMethodByItemId } = await saveBackTargets(
+        db,
+        {
+          tree: quoteMethodTree,
+          level: (node) => node.data.quoteMaterialMakeMethodId,
+          rootTarget: makeMethod.data.id,
+          companyId
         }
       );
 
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
+      // Only this quote's levels, each placed by the map above.
+      const quoteOperations = await many<
+        "quoteOperation",
+        Tables["quoteOperation"]["Row"] & {
+          quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+            quoteOperationToolStep: { quoteOperationStepId: string }[];
+          })[];
+          quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
+          quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
+        }
+      >(
+        db,
+        "quoteOperation",
+        { quoteMakeMethodId: [...byLevel.keys()], companyId },
+        {
+          embed: {
+            quoteOperationTool: {
+              table: "quoteOperationTool",
+              on: "operationId",
+              embed: {
+                quoteOperationToolStep: {
+                  table: "quoteOperationToolStep",
+                  on: "quoteOperationToolId",
+                  columns: ["quoteOperationStepId"]
+                }
+              }
+            },
+            quoteOperationParameter: {
+              table: "quoteOperationParameter",
+              on: "operationId"
+            },
+            quoteOperationStep: {
+              table: "quoteOperationStep",
+              on: "operationId"
+            }
+          }
+        }
+      );
+      if (quoteOperations.error) {
+        throw new Error("Failed to get quote operations");
       }
 
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          // @ts-expect-error - itemId is not null
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
       await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
+        const makeMethodsToDelete = [...new Set(byLevel.values())];
         const materialInserts: Parameters<
           typeof insertSavedBackMaterials
         >[1]["lines"] = [];
@@ -24060,16 +23983,12 @@ export async function getMethod(
         await traverseQuoteMethod(
           quoteMethodTree!,
           (node: QuoteMethodTreeItem) => {
-            if (node.data.itemId && node.data.methodType === "Make to Order") {
-              makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-            }
-
             node.children.forEach((child) => {
               // A zero-quantity BOM line is dropped from the saved method.
               if (isZeroQuantity(child.data.quantity)) return;
               materialInserts.push({
                 sourceId: child.data.methodMaterialId,
-                makeMethodId: makeMethodByItemId[node.data.itemId]!,
+                makeMethodId: byLevel.get(node.data.quoteMaterialMakeMethodId)!,
                 materialMakeMethodId: makeMethodByItemId[child.data.itemId],
                 itemId: child.data.itemId,
                 kit: child.data.kit,
@@ -24087,11 +24006,6 @@ export async function getMethod(
         );
 
         if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[quoteMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
           await Promise.all([
             parts.billOfMaterial
               ? trx
@@ -24119,7 +24033,7 @@ export async function getMethod(
         if (parts.billOfProcess) {
           quoteOperations.data?.forEach((op) => {
             operationInserts.push({
-              makeMethodId: op.makeMethodId!,
+              makeMethodId: byLevel.get(op.quoteMakeMethodId!)!,
               processId: op.processId!,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
@@ -24149,14 +24063,7 @@ export async function getMethod(
           });
 
           if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
+            const operationRows = operationInserts;
             const operationIds = (
               await newIds(trx, "mop", operationRows.length)
             ).map((id) => ({ id }));
@@ -24276,11 +24183,6 @@ export async function getMethod(
             lines: materialInserts.map((insert) => ({
               ...insert,
               productionQuantity: undefined,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId,
               itemId:
                 insert.itemId === quoteMakeMethod.data.itemId
                   ? itemId
@@ -26483,8 +26385,6 @@ function getMethodTreeArrayToTree(items: Method[]): MethodTreeItem[] {
 }
 
 type Tables = Database["public"]["Tables"];
-
-type Views = Database["public"]["Views"];
 
 /** A method operation with its tools (and their step links), parameters and steps. */
 type MethodOperationRow = Tables["methodOperation"]["Row"] & {

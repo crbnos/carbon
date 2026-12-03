@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// A job saved back to its item writes its operations and BOM lines into the
+// same method, the target, even when the job was made from an older version.
+
+import {
+  type Actor,
+  createServiceContext
+} from "@carbon/api/service-fn.server";
+import {
+  type Company,
+  createCompany,
+  createJob,
+  seed,
+  USER
+} from "@tests/helpers/company";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
+import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
+import { createMakeMethodVersion } from "~/modules/items/items.service";
+import { getMethod } from "~/modules/production/production.service";
+
+const client = getTestServiceRoleClient();
+const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
+
+const ALL_PARTS = {
+  billOfMaterial: true,
+  billOfProcess: true,
+  parameters: true,
+  tools: true,
+  steps: true,
+  workInstructions: true
+};
+
+let f: Company;
+let version1: string;
+
+test.beforeAll(async ({ db }) => {
+  if (!client) return;
+  f = await createCompany(db);
+  await seed(f, async (trx) => {
+    await trx
+      .updateTable("item")
+      .set({ unitOfMeasureCode: "EA" })
+      .where("id", "=", f.partId)
+      .execute();
+    await trx
+      .insertInto("process")
+      .values({
+        id: `${f.prefix}-cut`,
+        name: "Cut",
+        defaultStandardFactor: "Hours/Piece",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    version1 = (
+      await trx
+        .updateTable("makeMethod")
+        .set({ status: "Active" })
+        .where("itemId", "=", f.assemblyId)
+        .where("companyId", "=", f.companyId)
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const child = { companyId: f.companyId, createdBy: USER };
+    const operation = await trx
+      .insertInto("methodOperation")
+      .values({
+        ...child,
+        makeMethodId: version1,
+        processId: `${f.prefix}-cut`,
+        description: "Cut"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("methodMaterial")
+      .values({
+        ...child,
+        makeMethodId: version1,
+        methodOperationId: operation.id,
+        itemId: f.partId,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        quantity: 2,
+        unitOfMeasureCode: "EA"
+      })
+      .execute();
+  });
+});
+
+const context = () =>
+  createServiceContext({
+    actor: SYSTEM,
+    company: { id: f.companyId, groupId: f.groupId },
+    caller: client,
+    system: () => client,
+    pg: () => f.db,
+    kv: () => {
+      throw new Error("No operation here reads the cache");
+    }
+  });
+
+/** A method's operations, and its BOM lines with whether each is consumed
+ *  at one of the method's own operations. */
+async function contents(makeMethodId: string) {
+  const { rows: operations } = await sql<{ description: string }>`
+    SELECT "description" FROM "methodOperation"
+    WHERE "makeMethodId" = ${makeMethodId}
+    ORDER BY "description"
+  `.execute(f.db);
+  const { rows: materials } = await sql<{
+    itemId: string;
+    quantity: number;
+    atOwnOperation: boolean;
+  }>`
+    SELECT m."itemId", m."quantity"::float AS "quantity",
+      op."makeMethodId" IS NOT DISTINCT FROM m."makeMethodId" AS "atOwnOperation"
+    FROM "methodMaterial" m
+    LEFT JOIN "methodOperation" op ON op."id" = m."methodOperationId"
+    WHERE m."makeMethodId" = ${makeMethodId}
+    ORDER BY m."itemId"
+  `.execute(f.db);
+  return {
+    operations: operations.map((operation) => operation.description),
+    materials
+  };
+}
+
+test("a job made from version 1 saves back into the active version 2", async ({
+  db
+}) => {
+  const { jobId } = await createJob(f, "v1");
+  await getMethod(context(), {
+    type: "itemToJob",
+    sourceId: f.assemblyId,
+    targetId: jobId,
+    parts: ALL_PARTS
+  });
+  const before = await contents(version1);
+  expect(before).toEqual({
+    operations: ["Cut"],
+    materials: [{ itemId: f.partId, quantity: 2, atOwnOperation: true }]
+  });
+
+  const version2 = await createMakeMethodVersion(client, db, {
+    copyFromId: version1,
+    version: 2,
+    companyId: f.companyId,
+    createdBy: USER
+  });
+  expect(version2.error).toBeNull();
+  // As activating version 2 does: the old Active version is archived.
+  await f.db
+    .updateTable("makeMethod")
+    .set({ status: "Archived" })
+    .where("id", "=", version1)
+    .execute();
+  await f.db
+    .updateTable("makeMethod")
+    .set({ status: "Active" })
+    .where("id", "=", version2.data!.id)
+    .execute();
+
+  await getMethod(context(), {
+    type: "jobToItem",
+    sourceId: jobId,
+    targetId: version2.data!.id,
+    parts: ALL_PARTS
+  });
+
+  expect(await contents(version2.data!.id)).toEqual(before);
+  expect(await contents(version1)).toEqual(before);
+});
