@@ -3142,6 +3142,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "Ajouter"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr ""
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "Ajouter {0} opérations"
@@ -7348,6 +7352,9 @@ msgstr "Choisir un numéro de lot"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Choisissez un processus regroupable pour voir les opérations qui peuvent s'exécuter ensemble."
+
+msgid "Choose a CSV file"
+msgstr ""
 
 msgid "Choose a customer"
 msgstr "Choisir un client"

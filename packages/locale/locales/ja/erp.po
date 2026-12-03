@@ -3142,6 +3142,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "追加"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr ""
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "{0} 工程を追加"
@@ -7348,6 +7352,9 @@ msgstr "バッチ番号を選択"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "バッチ可能な工法を選択して、一緒に実行できる工程を確認してください。"
+
+msgid "Choose a CSV file"
+msgstr ""
 
 msgid "Choose a customer"
 msgstr "得意先を選択"

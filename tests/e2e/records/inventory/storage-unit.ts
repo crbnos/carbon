@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  bindRecord,
   defineRecord,
   form,
   type RecordContext,
@@ -56,6 +57,11 @@ export const storageUnit = defineRecord({
 
   actions: (unit, context) => ({
     assert: {
+      /** Its form shows these values. */
+      async shows(values: TestFormInput<typeof storageUnitValidator>) {
+        await openUnit(context, unit.name);
+        await context.ui.form("storageUnit").shows(values);
+      },
       /** Its form says why its stock is left out of planning. */
       async isNonNettable(reason: string) {
         await openUnit(context, unit.name);
@@ -63,4 +69,50 @@ export const storageUnit = defineRecord({
       }
     }
   })
+});
+
+/** A row of a storage units CSV: a cell left out is blank. */
+export interface StorageUnitRow {
+  id: string;
+  name: string;
+  location: string;
+  nonNettable?: "yes" | "no";
+}
+
+/** Storage units made or changed from a CSV, through the list's Import: the
+ *  importer takes two rows at least. Returns the first. */
+export const storageUnitImport = defineRecord({
+  name: "storageUnitImport",
+
+  async create(
+    context: RecordContext,
+    row: StorageUnitRow,
+    ...others: StorageUnitRow[]
+  ) {
+    const { app, ui } = context;
+    const csv = [
+      "Unique ID,Name,Location,Non-nettable",
+      ...[row, ...others].map((each) =>
+        [each.id, each.name, each.location, each.nonNettable ?? ""].join(",")
+      )
+    ].join("\n");
+    await app.goto("/x/inventory/storage-units");
+    await ui.press("Table actions");
+    await ui.press("Import Storage Units CSV");
+    await ui.in("dialog").attach("Choose a CSV file", {
+      name: "storage-units.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv)
+    });
+    // The columns map by their headers; the location by its name.
+    await ui.in("dialog").press("Next");
+    await ui.in("dialog").press("Confirm Import", { saves: true });
+    await ui.sees("Every row was imported successfully.");
+    const { name } = row;
+    return {
+      unit: bindRecord(storageUnit, { name, entered: { name } }, context)
+    };
+  },
+
+  actions: () => ({ assert: {} })
 });

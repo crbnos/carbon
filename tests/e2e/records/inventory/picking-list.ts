@@ -55,6 +55,18 @@ export const pickingList = defineRecord({
         await ui.press(`Unpick ${batch}`, { saves: true });
       },
       assert: {
+        /** Its first line is picked from these storage units, as it lists them. */
+        async picksFrom(storageUnits: string) {
+          await app.goto(page);
+          await ui.sees(storageUnits);
+        },
+        /** The lot picker of its first tracked line has no lot to offer. */
+        async offersNoLot() {
+          await app.goto(page);
+          await ui.press("Scan");
+          await ui.in("dialog").press("Select");
+          await ui.in("dialog").sees("No available tracked entities found");
+        },
         async hasStatus(status: string) {
           await app.goto(page);
           await ui.status().sees(status);
