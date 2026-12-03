@@ -6,9 +6,9 @@
 // Entry posts on the date it is given, keeps each line's dimensions, and
 // refuses a date the entry cannot be reversed on.
 
+import { parseDate } from "@internationalized/date";
 import { type Company, seed, stampCutover, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
-import { parseDate } from "@internationalized/date";
 import {
   copyJournalEntry,
   reverseJournalEntry as reverseJournalEntryOperation
