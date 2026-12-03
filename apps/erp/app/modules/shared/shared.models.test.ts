@@ -371,7 +371,6 @@ describe("force delete", () => {
     expect(forceDeleteApprovalRefusal({ ...approval, userId: "u1" })).toBe(
       "You asked for this force delete: another Admin must approve it"
     );
-    // Staff and other non-approvers are left out of approverIds.
     expect(forceDeleteApprovalRefusal({ ...approval, userId: "u3" })).toBe(
       "Only one of the account's Admins can approve a force delete"
     );

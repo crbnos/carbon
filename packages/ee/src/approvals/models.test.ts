@@ -15,7 +15,6 @@ describe("adminApprovalApproverIds", () => {
   });
 
   it("is nobody when the one who asked is not an approver either", () => {
-    // Carbon staff are Admins but never approvers.
     expect(adminApprovalApproverIds([], "staff")).toEqual([]);
   });
 

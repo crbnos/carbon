@@ -693,11 +693,7 @@ export const forceDeleteDecisionValidator = z.object({
 export const FORCE_DELETE_APPROVING_MESSAGE =
   "Another Admin is approving this force delete right now";
 
-/**
- * Why `userId` cannot approve this request, or null. `approverIds` are the
- * company's approvers (`getAdminApprovers`): another Admin approves, or the
- * Admin who asked when nobody else can (`adminApprovalApproverIds`).
- */
+/** Why `userId` cannot approve this request, or null. */
 export function forceDeleteApprovalRefusal({
   status,
   requestedBy,
@@ -722,11 +718,6 @@ export function forceDeleteApprovalRefusal({
   return "Only one of the account's Admins can approve a force delete";
 }
 
-/**
- * Why a document cannot be force deleted at its status, or null. A Draft
- * deletes with its own Delete, with no approval: force delete is for what
- * that refuses.
- */
 export function forceDeleteStatusRefusal(
   status: string,
   readableId: string
@@ -736,7 +727,6 @@ export function forceDeleteStatusRefusal(
     : null;
 }
 
-/** Asking is refused when nobody could approve the request. */
 export const FORCE_DELETE_NO_APPROVER_MESSAGE =
   "Nobody in this account can approve a force delete. Carbon staff do not approve them: one of the company's own Admins must ask";
 

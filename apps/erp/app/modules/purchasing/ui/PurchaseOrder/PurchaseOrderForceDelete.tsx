@@ -38,7 +38,6 @@ import type { PurchaseOrderForceDeleteRequest } from "../../purchasing.service";
 
 type ForceDeleteRouteData = {
   isAdmin: boolean;
-  /** The company's approvers (`getAdminApprovers`). */
   approverIds: string[];
   forceDeleteRequest: PurchaseOrderForceDeleteRequest | null;
   /** The receipts approving reverses (not Voided), by number. */
@@ -173,7 +172,7 @@ export function PurchaseOrderForceDeleteModal({
 
 /**
  * The order's pending force delete: who asked and why, with Approve / Reject
- * for its approvers and Cancel for the one who asked.
+ * for the other Admins and Cancel for the one who asked.
  */
 export function PurchaseOrderForceDeleteBanner() {
   const { orderId } = useParams();

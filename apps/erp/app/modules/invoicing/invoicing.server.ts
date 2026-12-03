@@ -3989,12 +3989,10 @@ const forceDeleteRule = {
  *
  * @remarks
  * An Admin override for a document the normal delete refuses (anything past
- * Draft; a Draft is refused here and deleted normally). The caller must be an Admin, give a reason and type the document's
+ * Draft). The caller must be an Admin, give a reason and type the document's
  * number. Nothing is deleted here: the request and its `approvalRequest`
- * (type `documentForceDelete`) are opened and its approvers notified
- * (`adminApprovalApproverIds`: the other Admins, Carbon staff aside, or the
- * caller alone when there are none; refused when nobody can approve). An
- * approver approves it with `decideDocumentForceDelete`, which
+ * (type `documentForceDelete`) are opened and the other Admins notified.
+ * Another Admin approves it with `decideDocumentForceDelete`, which
  * unapplies what is applied to the document, voids it (or reverses it by
  * journal when the void refuses) and deletes it. Refused only while the
  * document is being posted. One open request per document.
@@ -4120,8 +4118,7 @@ export const requestDocumentForceDelete = defineServiceFn({
  * Approve or reject a document force delete.
  *
  * @remarks
- * The request's approvers only (`forceDeleteApprovalRefusal`): never the
- * Admin who asked while another Admin can approve. Approving:
+ * Admins only, and never the Admin who asked. Approving:
  *
  * 1. A posted document is voided through its own void, which reverses its
  *    postings exactly; its refusal stops the approval and the request stays

@@ -5,8 +5,8 @@ Sales invoices, purchase invoices, credit and debit memos, payments, card charge
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/invoicing
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/invoicing
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/invoicing
 ```
@@ -16,7 +16,6 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Charges and reimbursements post from accounting: `tests/integration/accounting/post-charge/`, `tests/integration/accounting/post-reimbursement-transaction.test.ts`.
 - Rounding adjustment: `tests/integration/purchasing/purchase-invoice-rounding.test.ts`.
 - Two posts of one document at once: `tests/integration/platform/document-posting-concurrency.test.ts`.
-- Who approves a force delete (another Admin, or the requester when nobody else can; never Carbon staff): `packages/ee/src/approvals/models.test.ts`, `apps/erp/app/modules/shared/shared.models.test.ts`.
 - SQL reads: `tests/integration/sql/invoice-line-gl-codes.test.sql`, `tests/integration/sql/sales-invoice-customer-names.test.sql`.
 
 ## Rules no test proves yet

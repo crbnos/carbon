@@ -2486,9 +2486,8 @@ const NOT_ADMIN_FORCE_DELETE =
  * order, or one in approval the caller did not request). The caller must be
  * an Admin, give a reason and type the order's number. Nothing is deleted
  * here: the request and its `approvalRequest` (type
- * `purchaseOrderForceDelete`) are opened, and its approvers notified
- * (`adminApprovalApproverIds`; refused when nobody can approve). An approver
- * approves it with `decidePurchaseOrderForceDelete`, which also
+ * `purchaseOrderForceDelete`) are opened, and the other Admins are notified.
+ * Another Admin approves it with `decidePurchaseOrderForceDelete`, which also
  * reverses the order's receipts. Refused while a shipment, invoice or
  * prepayment still names the order (`purchaseOrderForceDeleteBlockerMessage`),
  * while a receipt is being posted, or when stock a receipt brought in was
@@ -2628,8 +2627,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
  * Approve or reject a purchase order force delete.
  *
  * @remarks
- * The request's approvers only (`forceDeleteApprovalRefusal`): never the
- * Admin who asked while another Admin can approve. Approving reverses the order's
+ * Admins only, and never the Admin who asked. Approving reverses the order's
  * receipts, then deletes the order:
  *
  * 1. Each posted receipt is voided (`postReceipt`), which reverses it exactly

@@ -10331,9 +10331,8 @@ export async function getPendingPurchaseOrderForceDeleteRequest(
 }
 
 /**
- * Tells about a force delete: `Requested` goes to the Admins who can approve
- * it (`adminApprovalApproverIds`; none when the one who asked approves it
- * alone); `Approved` / `Rejected` go to the one who asked. The notice names
+ * Tells about a force delete: `Requested` goes to every Admin but the one who
+ * asked; `Approved` / `Rejected` go to the one who asked. The notice names
  * the order and the request (`purchaseOrderForceDeleteNotificationId`), so its
  * content and link still work once the order is deleted. Never throws.
  */
@@ -10350,7 +10349,6 @@ export async function notifyForceDelete(
     purchaseOrderId: string;
     requestId: string;
     requestedBy: string;
-    /** The company's approvers (`getAdminApprovers`), for `Requested`. */
     approverIds?: string[];
   }
 ) {

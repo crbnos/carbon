@@ -40,15 +40,10 @@ import { path } from "~/utils/path";
 /** What a document's page loads for the override. */
 export type DocumentForceDeleteData = {
   isAdmin: boolean;
-  /** The company's approvers (`getAdminApprovers`). */
   approverIds: string[];
   forceDeleteRequest: DocumentForceDeleteRequest | null;
 };
 
-/**
- * Who a request by `requestedBy` waits on, by name. A UI hint only: the
- * service decides (`forceDeleteApprovalRefusal`).
- */
 function useForceDeleteApprovers(approverIds: string[], requestedBy: string) {
   const [people] = usePeople();
   const ids = adminApprovalApproverIds(approverIds, requestedBy);
@@ -64,10 +59,6 @@ function useForceDeleteApprovers(approverIds: string[], requestedBy: string) {
   };
 }
 
-/**
- * What the request modal says about its approval, for the Admin asking.
- * `blocked` when nobody could approve it (the service refuses it too).
- */
 export function useForceDeleteApprovalNote(approverIds: string[]) {
   const user = useUser();
   const { names, nobody, selfApproves } = useForceDeleteApprovers(
@@ -94,7 +85,6 @@ export function useForceDeleteApprovalNote(approverIds: string[]) {
   return { note, blocked: nobody };
 }
 
-/** The pending request's title and who it waits on, for its banner. */
 export function ForceDeleteWaitingOn({
   approverIds,
   requestedBy
@@ -141,10 +131,6 @@ export function ForceDeleteWaitingOn({
   );
 }
 
-/**
- * What to try before a force delete: voiding keeps the record and reverses
- * its postings, with no approval.
- */
 export function ForceDeleteAlternatives({ onVoid }: { onVoid?: () => void }) {
   if (!onVoid) return null;
   return (
@@ -183,10 +169,9 @@ function isPosted(status: string) {
 }
 
 /**
- * "Force Delete (Admin)" for a document header's menu: Admins only, never on
- * a Draft (its own Delete needs no approval; `forceDeleteStatusRefusal`), and
- * disabled while a request is open. An Admin holds Full on every page, so it
- * needs no delete check of its own.
+ * "Force Delete (Admin)" for a document header's menu: Admins only, disabled
+ * while a request is open. An Admin holds Full on every page, so it needs no
+ * delete check of its own.
  */
 export function DocumentForceDeleteMenuItem({
   forceDelete,
@@ -194,7 +179,6 @@ export function DocumentForceDeleteMenuItem({
   onClick
 }: {
   forceDelete: DocumentForceDeleteData | undefined;
-  /** The document's status now. */
   status: string;
   onClick: () => void;
 }) {
@@ -227,7 +211,6 @@ export function DocumentForceDeleteModal({
   onClose
 }: DocumentRef & {
   approverIds: string[];
-  /** Opens the document's own void, offered instead (`ForceDeleteAlternatives`). */
   onVoid?: () => void;
   open: boolean;
   onClose: () => void;
@@ -344,7 +327,7 @@ export function DocumentForceDeleteModal({
 
 /**
  * The document's pending force delete: who asked and why, with Approve /
- * Reject for its approvers and Cancel for the one who asked.
+ * Reject for the other Admins and Cancel for the one who asked.
  */
 export function DocumentForceDeleteBanner({
   documentType,

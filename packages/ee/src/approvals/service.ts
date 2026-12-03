@@ -47,10 +47,10 @@ const ADMIN_APPROVED_DECISION_ERROR =
   "This request is approved or rejected on its document, not here";
 
 /**
- * The company's active Admins, as user ids (one user when `userId` is
- * given), by the access system's own rule (`isAdminType`). Force delete adds
- * one condition of its own that page access does not have: the employee must
- * be active.
+ * The approvers of `adminApprovedDocumentTypes`, as user ids (one user when
+ * `userId` is given): employees whose type is the company's Admin type, by the
+ * access system's own rule (`isAdminType`). Force delete adds one condition of
+ * its own that page access does not have: the employee must be active.
  */
 async function readCompanyAdminIds(
   client: SupabaseClient<Database>,
@@ -75,7 +75,7 @@ async function readCompanyAdminIds(
   };
 }
 
-/** Whether the user is an active Admin, who may ask for an Admin-approved request. */
+/** Whether the user approves `adminApprovedDocumentTypes` (`readCompanyAdminIds`). */
 export async function isCompanyAdmin(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -85,13 +85,7 @@ export async function isCompanyAdmin(
   return !error && ids.length > 0;
 }
 
-/**
- * Who approves `adminApprovedDocumentTypes` in the company: its active
- * Admins, less Carbon's own people (`isInternalEmail`), who are Admins in a
- * customer's account to set it up and never decide its requests.
- * `adminApprovalApproverIds` narrows them to one request. `isAdmin` says
- * whether `userId` is an Admin at all (staff included), from the same read.
- */
+/** Every approver of `adminApprovedDocumentTypes` in the company (`readCompanyAdminIds`). */
 export async function getAdminApprovers(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -114,7 +108,6 @@ export async function getAdminApprovers(
   };
 }
 
-/** Whether `userId` may approve this Admin-approved request (`adminApprovalApproverIds`). */
 async function canApproveAdminRequest(
   client: SupabaseClient<Database>,
   companyId: string,

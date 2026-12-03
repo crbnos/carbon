@@ -21487,8 +21487,7 @@ export async function deleteForceDeleteDocument(
  * cancel or reject cannot run while its void commits. A claim the same Admin
  * left, or one older than ten minutes (a failed approval that never released
  * it), is taken again. Returns false when the request is not claimable; the
- * caller reads it again for the reason. The caller has already checked that
- * `userId` may approve it (`forceDeleteApprovalRefusal`).
+ * caller reads it again for the reason.
  */
 export async function claimForceDeleteRequest(
   db: Kysely<KyselyDatabase>,
@@ -21628,9 +21627,8 @@ export async function getPendingForceDeleteRequest(
 }
 
 /**
- * Tells about a document force delete: `Requested` goes to the Admins who
- * can approve it (`adminApprovalApproverIds`; none when the one who asked
- * approves it alone); `Approved` / `Rejected` go to the one who asked. Never
+ * Tells about a document force delete: `Requested` goes to every Admin but
+ * the one who asked; `Approved` / `Rejected` go to the one who asked. Never
  * throws.
  */
 export async function notifyDocumentForceDelete(
@@ -21648,7 +21646,6 @@ export async function notifyDocumentForceDelete(
     documentId: string;
     requestId: string;
     requestedBy: string;
-    /** The company's approvers (`getAdminApprovers`), for `Requested`. */
     approverIds?: string[];
   }
 ) {
@@ -21715,8 +21712,8 @@ export async function auditDocumentForceDelete(
 
 /**
  * What a document's page loads for the force delete override: whether the
- * user is an Admin (who sees the menu item), the company's approvers (who
- * the request waits on) and the open request (the banner).
+ * user is an Admin (who sees the menu item) and the open request (the
+ * banner).
  */
 export async function getDocumentForceDeleteData(
   client: SupabaseClient<Database>,

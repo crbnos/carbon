@@ -41,19 +41,14 @@ export const approvalDocumentTypeLabel: Record<ApprovalDocumentType, string> = {
 };
 
 /**
- * Document types approved by the company's Admins instead of an approval
- * rule's groups (`adminApprovalApproverIds`). No rule is configured for them.
+ * Document types approved by the company's Admins (other than the one who
+ * asked) instead of an approval rule's groups. No rule is configured for them.
  */
 export const adminApprovedDocumentTypes: ApprovalDocumentType[] = [
   "purchaseOrderForceDelete",
   "documentForceDelete"
 ];
 
-/**
- * Who may approve an Admin-approved request, from the company's approvers
- * (`getAdminApproverIds`): every one but the Admin who asked, or that Admin
- * alone when nobody else can. Empty when nobody can.
- */
 export function adminApprovalApproverIds(
   approverIds: string[],
   requestedBy: string
