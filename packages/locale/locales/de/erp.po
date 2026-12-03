@@ -903,6 +903,9 @@ msgstr "{assigned, plural, one {Zugewiesen für # Arbeitstag} other {Zugewiesen 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {Zugewiesen für # Arbeitstag} other {Zugewiesen für # Arbeitstage}}; {skipped, plural, one {# Tag bereits gebucht oder frei wurde beibehalten} other {# Tage bereits gebucht oder frei wurden beibehalten}}"
 
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr ""
+
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {Hinter dem Ziel um # Tag} other {Hinter dem Ziel um # Tage}}"
 

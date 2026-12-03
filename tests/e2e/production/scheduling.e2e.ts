@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { inDays } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
 // What the scheduler decides from these settings is proven beside it, in
@@ -40,5 +41,37 @@ test.describe("production.scheduling", () => {
     await job.release();
 
     await job.assert.hasBestCase();
+  });
+
+  test("an operation shows the day it is projected to finish, and says when that is past its target", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const workCenter = await carbon.setup.workCenter();
+    const onTime = await carbon.job.create({
+      part,
+      quantity: 5,
+      dueDate: inDays(90)
+    });
+    const late = await carbon.job.create({
+      part,
+      quantity: 5,
+      dueDate: inDays(-1)
+    });
+    const onTimeOperation = await carbon.operation.create({
+      job: onTime,
+      workCenter
+    });
+    const lateOperation = await carbon.operation.create({
+      job: late,
+      workCenter
+    });
+
+    // Releasing schedules the job's location.
+    await onTime.release();
+    await late.release();
+
+    await onTimeOperation.assert.isProjected({ behindTarget: false });
+    await lateOperation.assert.isProjected({ behindTarget: true });
   });
 });

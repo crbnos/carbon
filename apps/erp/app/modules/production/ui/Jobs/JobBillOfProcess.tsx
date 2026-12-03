@@ -381,7 +381,19 @@ function makeItem(
                 <TooltipTrigger asChild>
                   <Badge variant="red" className="gap-1">
                     <LuSquareChartGantt className="size-3 shrink-0" />
+                    <span className="sr-only">
+                      <Trans>Projected</Trans>{" "}
+                    </span>
                     {formatDate(projectedDate, undefined, locale)}
+                    {/* Red alone says nothing to a screen reader. */}
+                    <span className="sr-only">
+                      ,{" "}
+                      <Plural
+                        value={behindDays}
+                        one="behind target by # day"
+                        other="behind target by # days"
+                      />
+                    </span>
                   </Badge>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -397,6 +409,9 @@ function makeItem(
             ) : (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
                 <LuSquareChartGantt className="size-3 shrink-0" />
+                <span className="sr-only">
+                  <Trans>Projected</Trans>{" "}
+                </span>
                 {formatDate(projectedDate, undefined, locale)}
               </span>
             ))}

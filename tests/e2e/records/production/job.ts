@@ -25,6 +25,8 @@ export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */
   part: { readableId: string };
   quantity: number;
+  /** The day it must be done by; a later date if not said. */
+  dueDate?: string;
 }
 
 export const job = defineRecord({
@@ -36,7 +38,7 @@ export const job = defineRecord({
       itemId: input.part.readableId,
       quantity: input.quantity,
       deadlineType: "Soft Deadline",
-      dueDate: laterDate()
+      dueDate: input.dueDate ?? laterDate()
     });
     return {
       id: await ui.recordId("job"),

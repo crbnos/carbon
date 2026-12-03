@@ -23,6 +23,9 @@ export interface OperationInput {
   workCenter: { name: string; process: string };
 }
 
+/** A date as the app writes it: "Dec 5, 2026". */
+const DATE = "[A-Z][a-z]{2} \\d{1,2}, \\d{4}";
+
 /** A job's operation: planned in the ERP, worked in the MES. */
 export const operation = defineRecord({
   name: "operation",
@@ -75,6 +78,19 @@ export const operation = defineRecord({
       },
       /** What its pages must show. */
       assert: {
+        /** Its line on the job shows the day it is projected to finish
+         *  (once the job is released and scheduled), and whether that is
+         *  later than the day it must be done by. */
+        async isProjected({ behindTarget }: { behindTarget: boolean }) {
+          await app.goto(jobPage);
+          await ui
+            .line(operation.entered.description ?? "")
+            .sees(
+              behindTarget
+                ? new RegExp(`^Projected ${DATE}, behind target by \\d+ days?$`)
+                : new RegExp(`^Projected ${DATE}$`)
+            );
+        },
         /** Its form on the job shows what was `entered`. */
         async matchesEntered() {
           await app.goto(jobPage);
