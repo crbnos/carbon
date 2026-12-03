@@ -103,10 +103,11 @@ export async function withExportNames(
 ): Promise<Record<string, unknown>[]> {
   const first = rows[0];
   if (!first) return rows;
+  const requestedKeys = requested ? new Set(requested) : null;
   const columns = Object.entries({
     ...Object.fromEntries(
       Object.entries(DEFAULT_EXPORT_NAMES).filter(
-        ([key]) => key in first && (!requested || requested.includes(key))
+        ([key]) => key in first && (!requestedKeys || requestedKeys.has(key))
       )
     ),
     ...exportNames
