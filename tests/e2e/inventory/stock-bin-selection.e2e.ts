@@ -65,4 +65,27 @@ test.describe("inventory.stock-bin-selection", () => {
 
     await material.assert.holds(stocked, "8");
   });
+
+  test("a quote won for a part in stock is ordered from the storage unit that holds it", async ({
+    carbon
+  }) => {
+    const customer = await carbon.customer.create();
+    const part = await carbon.part.create({ defaultStorageUnitId: undefined });
+    const stocked = (await carbon.storageUnit.create()).name;
+    await part.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: stocked,
+      quantity: 10
+    });
+    const quote = await carbon.quote.create({ customer });
+    await quote.addLine({ part, unitPrice: 9, leadTime: 14 });
+    await quote.finalize();
+
+    const order = await quote.win({ poNumber: "PO-1001" });
+
+    await order.assert.hasLine({
+      part,
+      entered: { saleQuantity: 1, storageUnitId: stocked }
+    });
+  });
 });
