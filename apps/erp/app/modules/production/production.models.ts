@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+// A namespace: this module exports its own `jobStatus` (the enum list).
+import * as lifecycle from "@carbon/database/lifecycle";
 import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
@@ -109,7 +111,10 @@ export const planningActionStatus = ["Open", "Dismissed", "Actioned"] as const;
  * and the ones a person holds (Firm). A Converted row is the history of its
  * job or PO line, which is where a change goes.
  */
-export const PLANNED_ORDER_EDITABLE_STATUSES = ["Planned", "Firm"] as const;
+export const PLANNED_ORDER_EDITABLE_STATUSES =
+  lifecycle.plannedOrderStatus.states.filter((status) =>
+    lifecycle.plannedOrderStatus.is("editable", status)
+  );
 
 export function isPlannedOrderEditable(status: string | null | undefined) {
   return (PLANNED_ORDER_EDITABLE_STATUSES as readonly string[]).includes(
@@ -162,7 +167,9 @@ export {
  * order drawer's inline edits. An allowlist on purpose — a job past Planned is
  * on the floor, finished, closed or cancelled, and is reviewed on the job.
  */
-export const PLANNING_EDITABLE_JOB_STATUSES = ["Draft", "Planned"] as const;
+export const PLANNING_EDITABLE_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("planningEditable", status)
+);
 
 export function isJobEditableFromPlanning(
   status: Database["public"]["Enums"]["jobStatus"] | null | undefined
@@ -301,12 +308,9 @@ export { isJobLocked, JOB_LOCKED_STATUSES } from "@carbon/utils/job-status";
 /** The statuses a job can be deleted in (`deleteJobs`, and every Delete
  *  menu). "Due Today" and "Overdue" are deprecated statuses that old jobs
  *  can still hold. */
-export const JOB_DELETABLE_STATUSES = [
-  "Draft",
-  "Planned",
-  "Due Today",
-  "Overdue"
-] as const;
+export const JOB_DELETABLE_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("deletable", status)
+);
 
 export function isJobDeletable(status: string | null | undefined): boolean {
   return JOB_DELETABLE_STATUSES.some((allowed) => allowed === status);
@@ -334,13 +338,9 @@ export const JOB_LOCKED_MESSAGE =
   "Cannot modify a locked job. Reopen it first.";
 
 /** The statuses a job can be cancelled from. */
-export const CANCELLABLE_JOB_STATUSES = [
-  "Draft",
-  "Planned",
-  "Ready",
-  "In Progress",
-  "Paused"
-] as const;
+export const CANCELLABLE_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("cancellable", status)
+);
 
 export const DATE_COLUMN_SENTINELS = [
   "unscheduled",
@@ -2132,8 +2132,9 @@ export const ACTIVE_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] = [
  * The jobs the scheduler places (`runLocationSchedule`): a change to any other
  * job moves nothing on the schedule.
  */
-export const SCHEDULED_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] =
-  ["Ready", "In Progress", "Paused"];
+export const SCHEDULED_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("active", status)
+);
 
 // Explicit list, not the complement of ACTIVE_JOB_STATUSES — active-but-late
 // states like Overdue still surface indicators.

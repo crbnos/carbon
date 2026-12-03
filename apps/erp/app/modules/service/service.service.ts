@@ -29,6 +29,7 @@ import {
   resolveDefaultAccount,
   type OptionalDefaultRole
 } from "@carbon/database/journal-posting-status";
+import { serviceJobStatus } from "@carbon/database/lifecycle";
 import { EPSILON, round } from "@carbon/database/precision";
 import { inOrder, maybeSingle, rpcValue } from "@carbon/database/rows";
 import { getNextSequence } from "@carbon/database/sequence";
@@ -125,7 +126,10 @@ const CUSTOMER_ASSET_COLUMNS =
  * `CUSTOMER_ASSET_COLUMNS` filters `openServiceJobs` on them, so the embedded
  * count is the asset's open jobs only.
  */
-const CLOSED_SERVICE_JOB_STATUSES = '("Completed","Invoiced","Cancelled")';
+const CLOSED_SERVICE_JOB_STATUSES = `(${serviceJobStatus.states
+  .filter((status) => serviceJobStatus.is("locked", status))
+  .map((status) => `"${status}"`)
+  .join(",")})`;
 
 /**
  * Lists the company's customer assets. Filters: customer, item, the
@@ -2575,12 +2579,6 @@ async function refuseReopenOfDepartedUnit(
   }
 }
 
-const COMPLETABLE_STATUSES: ReadonlySet<string> = new Set([
-  "Open",
-  "In Progress",
-  "On Hold"
-]);
-
 /**
  * Completes, reopens or changes the coverage of a service job, or posts its
  * time, in one transaction with the job row locked.
@@ -2623,7 +2621,7 @@ export async function postServiceJob(
           serviceJobId: input.serviceJobId,
           companyId
         });
-        if (!COMPLETABLE_STATUSES.has(job.status)) {
+        if (!serviceJobStatus.is("completable", job.status)) {
           throw new InvalidInputError(
             `A job that is ${job.status} cannot be completed.`
           );
@@ -2666,6 +2664,7 @@ export async function postServiceJob(
           })
           .where("id", "=", job.id)
           .where("companyId", "=", companyId)
+          .where("status", "in", serviceJobStatus.from("Completed"))
           .execute();
 
         await refreshJobReturnOrder(
@@ -2711,6 +2710,11 @@ export async function postServiceJob(
           })
           .where("id", "=", job.id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            serviceJobStatus.from("In Progress", ["Completed"])
+          )
           .execute();
 
         await refreshJobReturnOrder(
@@ -3125,6 +3129,7 @@ export async function createServiceInvoice(
       })
       .where("id", "=", job.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", serviceJobStatus.from("Invoiced", ["Completed"]))
       .execute();
 
     return {

@@ -4,6 +4,12 @@
 
 import type { Database } from "@carbon/database";
 import { anyOf, type PageGate } from "@carbon/database/access";
+import {
+  quoteStatus,
+  salesOrderStatus,
+  salesReturnOrderStatus,
+  salesRfqStatus
+} from "@carbon/database/lifecycle";
 import { equals, round } from "@carbon/database/precision";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import {
@@ -930,15 +936,7 @@ export const salesOrderStatusType = [
  * Invoiced, Cancelled, Closed) are excluded. Used when offering sales order
  * lines to link a job to (see getOpenSalesOrderLinesForItem).
  */
-export const OPEN_SALES_ORDER_STATUSES = [
-  "Draft",
-  "Needs Approval",
-  "Confirmed",
-  "In Progress",
-  "To Ship and Invoice",
-  "To Ship",
-  "To Invoice"
-] as const;
+export const OPEN_SALES_ORDER_STATUSES = salesOrderStatus.sets.open;
 
 /**
  * True for terminal statuses (Completed, Invoiced, Cancelled, Closed) — and for
@@ -1276,19 +1274,10 @@ export const deliveryDateCheckValidator = z.object({
   promisedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
 
-export const SALES_ORDER_LOCKED_STATUSES = [
-  "To Ship and Invoice",
-  "To Ship",
-  "To Invoice",
-  "Completed",
-  "Cancelled",
-  "Closed"
-] as const;
+export const SALES_ORDER_LOCKED_STATUSES = salesOrderStatus.sets.locked;
 
 export function isSalesOrderLocked(status: string | null | undefined): boolean {
-  return SALES_ORDER_LOCKED_STATUSES.includes(
-    status as (typeof SALES_ORDER_LOCKED_STATUSES)[number]
-  );
+  return salesOrderStatus.is("locked", status);
 }
 
 /**
@@ -1300,11 +1289,11 @@ export const salesRuleAcknowledgementValidator = z.object({
 });
 
 export function isSalesRfqLocked(status: string | null | undefined): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return salesRfqStatus.is("locked", status);
 }
 
 export function isQuoteLocked(status: string | null | undefined): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return quoteStatus.is("locked", status);
 }
 
 // -----------------------------------------------------------------------------
@@ -1421,17 +1410,13 @@ export const salesReturnDispositionType = [
   "Use As Is"
 ] as const;
 
-export const SALES_RETURN_ORDER_LOCKED_STATUSES = [
-  "Completed",
-  "Cancelled"
-] as const;
+export const SALES_RETURN_ORDER_LOCKED_STATUSES =
+  salesReturnOrderStatus.sets.locked;
 
 export function isSalesReturnOrderLocked(
   status: string | null | undefined
 ): boolean {
-  return SALES_RETURN_ORDER_LOCKED_STATUSES.includes(
-    status as (typeof SALES_RETURN_ORDER_LOCKED_STATUSES)[number]
-  );
+  return salesReturnOrderStatus.is("locked", status);
 }
 
 export const returnReasonValidator = z.object({

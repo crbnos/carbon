@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants } from "@carbon/database";
+import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { isUnsafeStoragePath } from "@carbon/files";
 import {
   type BatchRules,
@@ -201,7 +202,7 @@ export const MaintenanceKPIs = [
   }
 ] as const;
 
-export const maintenanceDispatchStatus = [
+export const maintenanceDispatchStatuses = [
   "Open",
   "Assigned",
   "In Progress",
@@ -209,22 +210,18 @@ export const maintenanceDispatchStatus = [
   "Cancelled"
 ] as const;
 
-export const MAINTENANCE_DISPATCH_LOCKED_STATUSES = [
-  "Completed",
-  "Cancelled"
-] as const;
+export const MAINTENANCE_DISPATCH_LOCKED_STATUSES =
+  maintenanceDispatchStatus.sets.locked;
 
 export function isMaintenanceDispatchLocked(
   status: string | null | undefined
 ): boolean {
-  return MAINTENANCE_DISPATCH_LOCKED_STATUSES.includes(
-    status as (typeof MAINTENANCE_DISPATCH_LOCKED_STATUSES)[number]
-  );
+  return maintenanceDispatchStatus.is("locked", status);
 }
 
 export const maintenanceDispatchValidator = z.object({
   id: zfd.text(z.string().optional()),
-  status: z.enum(maintenanceDispatchStatus),
+  status: z.enum(maintenanceDispatchStatuses),
   priority: z.enum(maintenanceDispatchPriority),
   severity: z
     .enum([

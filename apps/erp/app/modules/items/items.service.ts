@@ -33,6 +33,11 @@ import {
 } from "@carbon/database/client";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { toJson } from "@carbon/database/json";
+import {
+  changeOrderActionTaskStatus,
+  changeOrderStatus,
+  makeMethodStatus
+} from "@carbon/database/lifecycle";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
@@ -122,7 +127,6 @@ import {
   EACH_UNIT_OF_MEASURE_CODE,
   type getMethodValidator,
   inspectionFailedResult,
-  isAllowedChangeNoticeTransition,
   type itemCostValidator,
   type itemManufacturingValidator,
   type itemPlanningValidator,
@@ -5027,7 +5031,7 @@ export async function createMakeMethodVersion(
           .set({ status: "Active" })
           .where("id", "=", copyFromId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Draft")
+          .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
           .execute();
       }
 
@@ -7533,7 +7537,7 @@ export async function deleteChangeNotice(
 
 // -----------------------------------------------------------------------------
 // Stage transition — the single guarded writer (G8), a compare-and-swap (G2).
-// Forward-only (isAllowedChangeNoticeTransition).
+// Forward-only (changeOrderStatus).
 // -----------------------------------------------------------------------------
 export const changeNoticeUpdatedElsewhere =
   "The change notice was updated by someone else. Refresh and try again.";
@@ -7564,10 +7568,10 @@ export async function updateChangeNoticeStatus(
       error: ruleError("A change notice is completed only by its release")
     };
   }
-  if (!isAllowedChangeNoticeTransition(fromStatus, toStatus)) {
+  if (fromStatus === toStatus || !changeOrderStatus.can(fromStatus, toStatus)) {
     return {
       data: null,
-      error: ruleError(`Cannot change status from ${fromStatus} to ${toStatus}`)
+      error: ruleError(changeOrderStatus.refusal(fromStatus, toStatus))
     };
   }
 
@@ -7587,7 +7591,7 @@ export async function updateChangeNoticeStatus(
     .update(payload)
     .eq("id", id)
     .eq("companyId", companyId)
-    .eq("status", fromStatus)
+    .in("status", changeOrderStatus.from(toStatus, [fromStatus]))
     .select("id, status")
     .maybeSingle();
 
@@ -8994,6 +8998,7 @@ export async function updateChangeNoticeActionStatus(
     })
     .eq("id", input.id)
     .eq("companyId", input.companyId)
+    .in("status", changeOrderActionTaskStatus.from(input.status))
     .select("id")
     .single();
 }
@@ -11132,7 +11137,11 @@ export async function applyChangeNotice(
         .set({ status: "Done", updatedBy: userId })
         .where("id", "=", changeNoticeId)
         .where("companyId", "=", companyId)
-        .where("status", "=", "Implementation")
+        .where(
+          "status",
+          "in",
+          changeOrderStatus.from("Done", ["Implementation"])
+        )
         .executeTakeFirst();
       return Number(res.numUpdatedRows);
     });

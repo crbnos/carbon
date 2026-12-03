@@ -52,6 +52,12 @@ import {
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import {
+  inspectionDocumentStatus,
+  nonConformanceStatus,
+  qualityDocumentStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import {
   keepInspectionHeldStock,
   planHeldStockDraw
 } from "@carbon/database/picked-consumption";
@@ -104,7 +110,6 @@ import type {
   itemInspectionDocumentAssignmentValidator,
   nonConformanceApprovalRequirement,
   nonConformanceReviewerValidator,
-  nonConformanceStatus,
   qualityDocumentValidator,
   riskRegisterValidator,
   riskSource,
@@ -1450,7 +1455,7 @@ export async function updateIssueStatus(
   update: {
     id: string;
     companyId: string;
-    status: (typeof nonConformanceStatus)[number];
+    status: Database["public"]["Enums"]["nonConformanceStatus"];
     assignee: string | null | undefined;
     closeDate: string | null | undefined;
     updatedBy: string;
@@ -1462,6 +1467,7 @@ export async function updateIssueStatus(
     .update(row)
     .eq("id", id)
     .eq("companyId", companyId)
+    .in("status", nonConformanceStatus.from(row.status))
     .select("id");
 }
 
@@ -3488,7 +3494,11 @@ async function releaseAcceptedUnits(
     .set({ status: "Available" })
     .where("id", "in", releasable)
     .where("companyId", "=", companyId)
-    .where("status", "in", ["On Hold", "Rejected"])
+    .where(
+      "status",
+      "in",
+      trackedEntityStatus.from("Available", ["On Hold", "Rejected"])
+    )
     .returning("id")
     .execute();
   return released.map((row) => row.id);
@@ -4160,6 +4170,11 @@ export async function activateInspectionDocumentVersion(
         .set({ status: "Archived", updatedBy: userId, updatedAt: now })
         .where("id", "in", archivedIds)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          inspectionDocumentStatus.from("Archived", ["Active"])
+        )
         .execute();
     }
     await trx
@@ -4167,6 +4182,7 @@ export async function activateInspectionDocumentVersion(
       .set({ status: "Active", updatedBy: userId, updatedAt: now })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", inspectionDocumentStatus.from("Active"))
       .execute();
 
     let assignments = 0;
@@ -6147,6 +6163,7 @@ export async function closeIssue(
           })
           .where("id", "=", nonConformanceId)
           .where("companyId", "=", companyId)
+          .where("status", "in", nonConformanceStatus.from("Closed"))
           .returning(["id"])
           .executeTakeFirstOrThrow()
       );
@@ -6346,6 +6363,7 @@ export async function closeIssue(
               .set({ status: "Available" })
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Available"))
               .where((eb) =>
                 eb.not(
                   eb.exists(
@@ -6399,6 +6417,7 @@ export async function closeIssue(
               .set({ status: "Rejected" })
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Rejected"))
               .execute();
           }
         }
@@ -7487,7 +7506,8 @@ export async function activateQualityDocuments(
         .from("qualityDocument")
         .update({ status: "Draft", ...audit })
         .in("id", archivedToDraft)
-        .eq("companyId", companyId);
+        .eq("companyId", companyId)
+        .in("status", qualityDocumentStatus.from("Draft", ["Archived"]));
     }
   }
 
@@ -7497,7 +7517,8 @@ export async function activateQualityDocuments(
       .from("qualityDocument")
       .update({ status: "Active", ...audit })
       .in("id", activate)
-      .eq("companyId", companyId);
+      .eq("companyId", companyId)
+      .in("status", qualityDocumentStatus.from("Active"));
     if (update.error) {
       return ctx.error(
         "internal",

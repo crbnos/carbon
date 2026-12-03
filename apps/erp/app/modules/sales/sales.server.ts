@@ -12,6 +12,11 @@ import {
 } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { suggestContractType } from "@carbon/database/contract-schedule";
+import {
+  quoteStatus,
+  salesOrderStatus,
+  salesRfqStatus
+} from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
@@ -423,6 +428,9 @@ export const setSalesRfqStatus = defineServiceFn({
     });
     if (update.error) {
       return ctx.error("internal", "Failed to update RFQ status", update.error);
+    }
+    if (update.data.length === 0) {
+      return ctx.error("rule", salesRfqStatus.refusal(null, status));
     }
     return { id, status };
   }
@@ -1244,6 +1252,9 @@ export const finalizeAndSendQuote = defineServiceFn({
     if (quote.error) {
       return ctx.error("internal", "Failed to get quote", quote.error);
     }
+    if (quote.data.status && !quoteStatus.can(quote.data.status, "Sent")) {
+      return ctx.error("rule", quoteStatus.refusal(quote.data.status, "Sent"));
+    }
 
     // A customer with no reachable contact cannot be created at a connected
     // platform, so its documents are rejected there long after anyone is
@@ -1863,20 +1874,22 @@ export const rejectDigitalQuote = defineServiceFn({
     const quote = await service.sentQuote(ctx, quoteId);
     if (quote instanceof Error) return quote;
 
-    const rejected = await requireAffected(
-      ctx.asSystem.supabase
-        .from("quote")
-        .update({
-          status: "Lost",
-          digitalQuoteRejectedBy: rejectedBy,
-          digitalQuoteRejectedByEmail: rejectedByEmail
-        })
-        .eq("id", quoteId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
+    const rejected = await ctx.asSystem.supabase
+      .from("quote")
+      .update({
+        status: "Lost",
+        digitalQuoteRejectedBy: rejectedBy,
+        digitalQuoteRejectedByEmail: rejectedByEmail
+      })
+      .eq("id", quoteId)
+      .eq("companyId", ctx.company.id)
+      .in("status", quoteStatus.from("Lost", ["Sent"]))
+      .select("id");
     if (rejected.error) {
       return ctx.error("internal", "Failed to reject quote", rejected.error);
+    }
+    if (rejected.data.length === 0) {
+      return ctx.error("rule", quoteStatus.refusal(quote.status, "Lost"));
     }
 
     await service.notifyDigitalQuoteResponse(ctx, quoteId);
@@ -1891,18 +1904,6 @@ export const rejectDigitalQuote = defineServiceFn({
  * sales rules first: an error-severity rule the document breaks refuses it.
  * Warnings pass (a status change has no acknowledgment step).
  */
-const NON_ADVANCING_QUOTE_STATUSES = new Set([
-  "Draft",
-  "Lost",
-  "Cancelled",
-  "Expired"
-]);
-const NON_ADVANCING_SALES_ORDER_STATUSES = new Set([
-  "Draft",
-  "Needs Approval",
-  "Cancelled",
-  "Closed"
-]);
 /**
  * Set a quote's status.
  *
@@ -1919,7 +1920,7 @@ export const setQuoteStatus = defineServiceFn({
   async run(ctx, { quoteId, status }) {
     const refused = await refuseUnlessOwned(ctx, "quote", { id: quoteId });
     if (refused) return refused;
-    if (!NON_ADVANCING_QUOTE_STATUSES.has(status)) {
+    if (!quoteStatus.is("nonAdvancing", status)) {
       const blocked = await service.advancingStatusRefusal(
         ctx,
         "quote",
@@ -1939,6 +1940,9 @@ export const setQuoteStatus = defineServiceFn({
         "Failed to update quote status",
         update.error
       );
+    }
+    if (update.data.length === 0) {
+      return ctx.error("rule", quoteStatus.refusal(null, status));
     }
     return { quoteId, status };
   }
@@ -1964,7 +1968,7 @@ export const updateQuoteDetails = defineServiceFn({
   async run(ctx, { id, customFields, ...quote }) {
     const unlocked = await service.unlockedQuote(ctx, id);
     if (unlocked instanceof CarbonError) return unlocked;
-    if (quote.status && !NON_ADVANCING_QUOTE_STATUSES.has(quote.status)) {
+    if (quote.status && !quoteStatus.is("nonAdvancing", quote.status)) {
       const blocked = await service.advancingStatusRefusal(ctx, "quote", id);
       if (blocked) return blocked;
     }
@@ -2031,7 +2035,7 @@ export const setSalesOrderStatus = defineServiceFn({
       return { salesOrderId, status, message: result.message };
     }
 
-    if (!NON_ADVANCING_SALES_ORDER_STATUSES.has(status)) {
+    if (!salesOrderStatus.is("nonAdvancing", status)) {
       const blocked = await service.advancingStatusRefusal(
         ctx,
         "salesOrder",
@@ -2051,6 +2055,9 @@ export const setSalesOrderStatus = defineServiceFn({
         "Failed to update sales order status",
         update.error
       );
+    }
+    if (update.data.length === 0) {
+      return ctx.error("rule", salesOrderStatus.refusal(null, status));
     }
     return { salesOrderId, status, message: "Updated sales order status" };
   }
@@ -2363,27 +2370,32 @@ export const confirmSalesOrder = defineServiceFn({
 
     const lines = await service.getSalesOrderLines(serviceRole, salesOrderId);
     const { status } = getSalesOrderStatus(lines.data || []);
-    const confirmed = await requireAffected(
-      client
-        .from("salesOrder")
-        .update({
-          status,
-          orderDate:
-            order.data.orderDate ??
-            datetime
-              .today(await getCompanyTimeZone(client, companyId))
-              .toString(),
-          updatedAt: datetime.timestamp(),
-          updatedBy: userId
-        })
-        .eq("id", salesOrderId)
-        .select("id")
-    );
+    const confirmed = await client
+      .from("salesOrder")
+      .update({
+        status,
+        orderDate:
+          order.data.orderDate ??
+          datetime
+            .today(await getCompanyTimeZone(client, companyId))
+            .toString(),
+        updatedAt: datetime.timestamp(),
+        updatedBy: userId
+      })
+      .eq("id", salesOrderId)
+      .in("status", salesOrderStatus.from(status))
+      .select("id");
     if (confirmed.error) {
       return ctx.error(
         "internal",
         "Failed to confirm sales order",
         confirmed.error
+      );
+    }
+    if (confirmed.data.length === 0) {
+      return ctx.error(
+        "rule",
+        salesOrderStatus.refusal(order.data.status, status)
       );
     }
 
@@ -2440,7 +2452,7 @@ export const updateSalesOrderDetails = defineServiceFn({
       "Cannot modify a locked sales order. Reopen it first."
     );
     if (locked) return locked;
-    if (order.status && !NON_ADVANCING_SALES_ORDER_STATUSES.has(order.status)) {
+    if (order.status && !salesOrderStatus.is("nonAdvancing", order.status)) {
       const blocked = await service.advancingStatusRefusal(
         ctx,
         "salesOrder",

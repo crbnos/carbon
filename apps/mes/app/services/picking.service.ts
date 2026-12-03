@@ -4,6 +4,10 @@
 
 import type { Database } from "@carbon/database";
 import { fetchAllRecords } from "@carbon/database";
+import {
+  pickingListLineStatus,
+  pickingListStatus
+} from "@carbon/database/lifecycle";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -161,6 +165,7 @@ export async function updatePickingListStatus(
       })
       .eq("id", pickingListId)
       .eq("companyId", companyId)
+      .in("status", pickingListStatus.from(status))
       .select("id")
   );
 }
@@ -320,20 +325,26 @@ export async function setPickingListLineQuantity(
 
   // Short overrides the status the posting derived from quantities.
   if (args.markShort) {
-    const update = await requireAffected(
-      client
-        .from("pickingListLine")
-        .update({
-          status: "Short",
-          quantityPicked: target,
-          updatedBy: args.userId,
-          updatedAt: new Date().toISOString()
-        })
-        .eq("id", args.pickingListLineId)
-        .select("id")
-    );
+    const update = await client
+      .from("pickingListLine")
+      .update({
+        status: "Short",
+        quantityPicked: target,
+        updatedBy: args.userId,
+        updatedAt: new Date().toISOString()
+      })
+      .eq("id", args.pickingListLineId)
+      .eq("companyId", args.companyId)
+      .in("status", pickingListLineStatus.from("Short"))
+      .select("id");
     if (update.error) {
       return { data: null, error: update.error };
+    }
+    if (update.data.length === 0) {
+      return {
+        data: null,
+        error: pickingListLineStatus.refusal(null, "Short")
+      };
     }
   }
 

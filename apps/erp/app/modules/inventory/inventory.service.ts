@@ -60,6 +60,25 @@ import {
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import {
+  customerAssetStatus,
+  inspectionStatus,
+  inventoryCountStatus,
+  jobOperationStatus,
+  jobStatus,
+  pickingListLineStatus,
+  pickingListStatus,
+  purchaseOrderStatus,
+  purchaseReturnOrderStatus,
+  receiptStatus,
+  rentalAgreementLineStatus,
+  salesOrderStatus,
+  serviceJobStatus,
+  shipmentStatus,
+  stockTransferStatus,
+  trackedEntityStatus,
+  warehouseTransferStatus
+} from "@carbon/database/lifecycle";
+import {
   allocateAcrossBudgets,
   type BinStock,
   chooseSourceBin,
@@ -144,6 +163,7 @@ import {
   settleQuantity,
   statusAfterQuantityChange
 } from "@carbon/utils/entity-drain";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { isJobLocked } from "@carbon/utils/job-status";
 import { groupBy } from "@carbon/utils/object";
@@ -1363,6 +1383,7 @@ export async function saveReceiptSerialBox(
           .set({ quantity: 1, status: "On Hold" })
           .where("id", "=", plan.targetId)
           .where("companyId", "=", companyId)
+          .where("status", "in", trackedEntityStatus.from("On Hold"))
           .execute();
       }
 
@@ -4446,21 +4467,27 @@ export async function updateInventoryCountStatus(
     companyId: string;
     status: Database["public"]["Enums"]["inventoryCountStatus"];
     updatedBy: string;
-    // When set, the transition only applies if the row is still in this status.
-    // The `.eq("status", expectedStatus)` makes the read-then-write atomic, so a
-    // concurrent transition can't be clobbered (0 rows matched → `.single()`
-    // errors and the caller surfaces a failure).
+    // When set, the transition only applies if the row is still in this status,
+    // so a concurrent transition can't be clobbered (0 rows matched →
+    // `.single()` errors and the caller surfaces a failure).
     expectedStatus?: Database["public"]["Enums"]["inventoryCountStatus"];
   }
 ) {
   const { id, companyId, status, updatedBy, expectedStatus } = args;
-  let query = client
+  return client
     .from("inventoryCount")
     .update({ status, updatedBy, updatedAt: new Date().toISOString() })
     .eq("id", id)
-    .eq("companyId", companyId);
-  if (expectedStatus) query = query.eq("status", expectedStatus);
-  return query.select("id").single();
+    .eq("companyId", companyId)
+    .in(
+      "status",
+      inventoryCountStatus.from(
+        status,
+        expectedStatus ? [expectedStatus] : undefined
+      )
+    )
+    .select("id")
+    .single();
 }
 
 export async function updateBatchPropertyOrder(
@@ -4510,6 +4537,7 @@ export async function updateStockTransferStatus(
         updatedBy
       })
       .eq("id", id)
+      .in("status", stockTransferStatus.from(status))
       .select("id")
   );
 }
@@ -4534,9 +4562,11 @@ export async function completeStockTransfer(
       .forUpdate()
       .executeTakeFirst();
     if (!transfer) return "notFound";
-    if (transfer.status !== "Released" && transfer.status !== "In Progress") {
-      return "status";
-    }
+    const completable = stockTransferStatus.from("Completed", [
+      "Released",
+      "In Progress"
+    ]);
+    if (!completable.includes(transfer.status)) return "status";
     const picked = await trx
       .selectFrom("stockTransferLine")
       .select("id")
@@ -5010,6 +5040,7 @@ export async function updateWarehouseTransferStatus(
         updatedAt: new Date().toISOString()
       })
       .eq("id", transferId)
+      .in("status", warehouseTransferStatus.from(status))
       .select("id")
   );
 }
@@ -5798,6 +5829,7 @@ export async function cancelOpenPickingListsForJob(
           lines.map((line) => line.id)
         )
         .where("companyId", "=", args.companyId)
+        .where("status", "in", pickingListLineStatus.from("Cancelled"))
         .execute();
 
       const pickingListIds = Array.from(
@@ -5819,6 +5851,7 @@ export async function cancelOpenPickingListsForJob(
         .set({ status: "Cancelled", updatedBy: args.userId, updatedAt: now })
         .where("id", "in", emptied)
         .where("companyId", "=", args.companyId)
+        .where("status", "in", pickingListStatus.from("Cancelled"))
         .execute();
     });
     return { error: null };
@@ -5843,6 +5876,7 @@ export async function updatePickingListStatus(
         updatedAt: new Date().toISOString()
       })
       .eq("id", pickingListId)
+      .in("status", pickingListStatus.from(status))
       .select("id")
   );
 }
@@ -7022,10 +7056,17 @@ export async function pickPickingListLine(
         })
         .eq("id", line.id)
         .eq("companyId", args.companyId)
+        .in("status", pickingListLineStatus.from("Short"))
         .select("id")
     );
     if (update.error) {
-      return { data: null, error: update.error };
+      return {
+        data: null,
+        error:
+          update.error.code === NOT_APPLIED_CODE
+            ? pickingListLineStatus.refusal(line.status, "Short")
+            : update.error
+      };
     }
   }
 
@@ -7688,19 +7729,19 @@ async function restateOutsideOperations(
     trx,
     "jobOperation",
     companyId,
-    rows
-      .filter(
-        (row) =>
-          row.status !== "Canceled" &&
-          !(keepLockedJobs && isJobLocked(row.jobStatus))
-      )
-      .map((row) => ({
-        id: row.id,
-        data: {
-          status: row.lines > 0 && row.complete ? "Done" : "In Progress",
-          quantityComplete: round(row.received)
-        }
-      }))
+    rows.flatMap((row) => {
+      const status: Database["public"]["Enums"]["jobOperationStatus"] =
+        row.lines > 0 && row.complete ? "Done" : "In Progress";
+      if (
+        !jobOperationStatus.can(row.status, status) ||
+        (keepLockedJobs && isJobLocked(row.jobStatus))
+      ) {
+        return [];
+      }
+      return [
+        { id: row.id, data: { status, quantityComplete: round(row.received) } }
+      ];
+    })
   );
 }
 
@@ -12016,6 +12057,13 @@ export async function postInventoryCount(
             [line.id]
           );
         }
+        const currentStatus = entity?.status ?? "Available";
+        if (!trackedEntityStatus.can(currentStatus, settled.status)) {
+          throw new InvalidLinesError(
+            trackedEntityStatus.refusal(currentStatus, settled.status),
+            [line.id]
+          );
+        }
         entityState.set(trackedEntityId, {
           quantity: settled.quantity,
           status: settled.status,
@@ -12116,12 +12164,12 @@ export async function postInventoryCount(
       })
       .where("id", "=", inventoryCountId)
       .where("companyId", "=", companyId)
-      .where("status", "=", "Pending")
+      .where("status", "in", inventoryCountStatus.from("Posted", ["Pending"]))
       .returning(["id"])
       .executeTakeFirst();
 
     if (!posted) {
-      throw new Error("Inventory count is no longer pending");
+      throw new Error(inventoryCountStatus.refusal(null, "Posted"));
     }
   });
 
@@ -12272,10 +12320,16 @@ async function lockStockTransferForPick(
       .where("pickedQuantity", ">", 0)
       .limit(1)
       .executeTakeFirst();
+    const reopenTo = otherPicked ? "In Progress" : "Released";
+    if (!stockTransferStatus.can(transfer.status, reopenTo)) {
+      throw new InvalidInputError(
+        stockTransferStatus.refusal(transfer.status, reopenTo)
+      );
+    }
     await trx
       .updateTable("stockTransfer")
       .set({
-        status: otherPicked ? "In Progress" : "Released",
+        status: reopenTo,
         completedAt: null
       })
       .where("id", "=", input.stockTransferId)
@@ -13274,6 +13328,7 @@ export async function postStockTransfer(
             })
             .where("id", "=", trackedEntityId)
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("Consumed"))
             .execute();
 
           itemLedgerInserts.push(
@@ -13371,6 +13426,7 @@ export async function postStockTransfer(
             })
             .where("id", "=", legacyRemainderId)
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("Consumed"))
             .execute();
 
           // Mark the split entity as consumed (don't delete it)
@@ -13756,7 +13812,7 @@ export async function postStockMovementCorrection(
     }
   }
 
-  let trackedEntityStatus: string | null = null;
+  let entityStatus: string | null = null;
   if (root.trackedEntityId) {
     const entity = await maybeSingle(
       db,
@@ -13767,8 +13823,8 @@ export async function postStockMovementCorrection(
     if (entity.error || !entity.data) {
       throw new Error("Failed to fetch tracked entity");
     }
-    trackedEntityStatus = entity.data.status;
-    if (trackedEntityStatus === "Consumed") {
+    entityStatus = entity.data.status;
+    if (entityStatus === "Consumed") {
       throw new InvalidInputError(
         "Cannot correct a movement of a consumed tracked entity"
       );
@@ -13888,6 +13944,7 @@ export async function postStockMovementCorrection(
           .set({ status: settledStatus })
           .where("id", "=", root.trackedEntityId!)
           .where("companyId", "=", companyId)
+          .where("status", "in", trackedEntityStatus.from(settledStatus))
           .execute();
       }
     }
@@ -14694,12 +14751,17 @@ export async function postRentalReceipt(
 
     const receipt = await trx
       .selectFrom("receipt")
-      .select(["id", "receiptId", "sourceDocumentId", "locationId"])
+      .select(["id", "receiptId", "sourceDocumentId", "locationId", "status"])
       .where("id", "=", receiptId)
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
     if (!receipt) throw new NotFoundError("Receipt not found");
+    if (!receiptStatus.can(receipt.status, "Posted")) {
+      throw new InvalidInputError(
+        receiptStatus.refusal(receipt.status, "Posted")
+      );
+    }
 
     const assetLines = await trx
       .selectFrom("receiptFixedAssetLine")
@@ -15705,15 +15767,19 @@ export async function postReceipt(
             const voidActivityId = voidActivity[0]?.id;
 
             const receiptLineTrackingEntities = receiptLineTracking.data ?? [];
-            await updateRowsById(
-              trx,
-              "trackedEntity",
-              companyId,
-              receiptLineTrackingEntities.map((entity) => ({
-                id: entity.id,
-                data: { status: "Consumed" }
-              }))
-            );
+            if (receiptLineTrackingEntities.length > 0) {
+              await trx
+                .updateTable("trackedEntity")
+                .set({ status: "Consumed" })
+                .where(
+                  "id",
+                  "in",
+                  receiptLineTrackingEntities.map((entity) => entity.id)
+                )
+                .where("companyId", "=", companyId)
+                .where("status", "in", trackedEntityStatus.from("Consumed"))
+                .execute();
+            }
             if (voidActivityId) {
               const activityRows = receiptLineTrackingEntities.map(
                 (entity) => ({
@@ -15733,7 +15799,7 @@ export async function postReceipt(
               }
             }
 
-            await trx
+            const receiptVoided = await trx
               .updateTable("receipt")
               .set({
                 status: "Voided",
@@ -15742,7 +15808,14 @@ export async function postReceipt(
               })
               .where("id", "=", receiptId)
               .where("companyId", "=", companyId)
-              .execute();
+              .where("status", "in", receiptStatus.from("Voided"))
+              .returning("id")
+              .executeTakeFirst();
+            if (!receiptVoided) {
+              throw new InvalidInputError(
+                receiptStatus.refusal(receiptHeader.status, "Voided")
+              );
+            }
           })
         );
 
@@ -16082,7 +16155,11 @@ export async function postReceipt(
               .where("companyId", "=", companyId)
               .where("sourceDocument", "=", "Receipt")
               .where("sourceDocumentId", "=", receiptId)
-              .where("status", "in", ["Pending", "In Progress"])
+              .where(
+                "status",
+                "in",
+                inspectionStatus.from("Cancelled", ["Pending", "In Progress"])
+              )
               .execute()
           );
           const receiptCostLedger = await trx
@@ -16186,7 +16263,14 @@ export async function postReceipt(
             .set({ status: purchaseOrderStatusVoid })
             .where("id", "=", receiptHeader.sourceDocumentId!)
             .where("companyId", "=", companyId)
-            .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+            .where(
+              "status",
+              "in",
+              purchaseOrderStatus.from(
+                purchaseOrderStatusVoid,
+                PURCHASE_ORDER_RELEASED_STATUSES
+              )
+            )
             .execute();
 
           for (const [assetId, acquisitionCost] of cipAssetUpdatesVoid) {
@@ -16333,7 +16417,7 @@ export async function postReceipt(
             }
           }
 
-          await trx
+          const receiptVoided = await trx
             .updateTable("receipt")
             .set({
               status: "Voided",
@@ -16342,7 +16426,14 @@ export async function postReceipt(
             })
             .where("id", "=", receiptId)
             .where("companyId", "=", companyId)
-            .execute();
+            .where("status", "in", receiptStatus.from("Voided"))
+            .returning("id")
+            .executeTakeFirst();
+          if (!receiptVoided) {
+            throw new InvalidInputError(
+              receiptStatus.refusal(receiptHeader.status, "Voided")
+            );
+          }
           await sql`SELECT public.refresh_receipt_inspection_status(${receiptId})`.execute(
             trx
           );
@@ -17850,7 +17941,11 @@ export async function postReceipt(
             })
             .where("id", "=", purchaseOrder.data.id)
             .where("companyId", "=", companyId)
-            .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+            .where(
+              "status",
+              "in",
+              purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+            )
             .execute();
 
           await trx
@@ -18029,7 +18124,7 @@ export async function postReceipt(
             }
           }
 
-          await trx
+          const receiptPosted = await trx
             .updateTable("receipt")
             .set({
               status: "Posted",
@@ -18038,7 +18133,14 @@ export async function postReceipt(
             })
             .where("id", "=", receiptId)
             .where("companyId", "=", companyId)
-            .execute();
+            .where("status", "in", receiptStatus.from("Posted"))
+            .returning("id")
+            .executeTakeFirst();
+          if (!receiptPosted) {
+            throw new InvalidInputError(
+              receiptStatus.refusal(receiptHeader.status, "Posted")
+            );
+          }
 
           if (Object.keys(trackedEntityUpdates).length > 0) {
             const trackedActivity = await trx
@@ -18113,6 +18215,7 @@ export async function postReceipt(
               .set({ quantity: 0, status: "Consumed" })
               .where("id", "in", projectConsumedEntityIds)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Consumed"))
               .execute();
           }
 
@@ -18746,7 +18849,7 @@ export async function postReceipt(
               .execute();
           }
 
-          await trx
+          const receiptPosted = await trx
             .updateTable("receipt")
             .set({
               status: "Posted",
@@ -18755,7 +18858,14 @@ export async function postReceipt(
             })
             .where("id", "=", receiptId)
             .where("companyId", "=", companyId)
-            .execute();
+            .where("status", "in", receiptStatus.from("Posted"))
+            .returning("id")
+            .executeTakeFirst();
+          if (!receiptPosted) {
+            throw new InvalidInputError(
+              receiptStatus.refusal(receiptHeader.status, "Posted")
+            );
+          }
 
           if (Object.keys(trackedEntityUpdates).length > 0) {
             const trackedActivity = await trx
@@ -19047,6 +19157,7 @@ export async function postReceipt(
             })
             .where("id", "=", warehouseTransfer.data.id)
             .where("companyId", "=", companyId)
+            .where("status", "in", warehouseTransferStatus.from(newStatus))
             .execute();
 
           // Create journal entries if there are any
@@ -19158,7 +19269,7 @@ export async function postReceipt(
           }
 
           // Update receipt status
-          await trx
+          const receiptPosted = await trx
             .updateTable("receipt")
             .set({
               status: "Posted",
@@ -19167,7 +19278,14 @@ export async function postReceipt(
             })
             .where("id", "=", receiptId)
             .where("companyId", "=", companyId)
-            .execute();
+            .where("status", "in", receiptStatus.from("Posted"))
+            .returning("id")
+            .executeTakeFirst();
+          if (!receiptPosted) {
+            throw new InvalidInputError(
+              receiptStatus.refusal(receiptHeader.status, "Posted")
+            );
+          }
         });
 
         break;
@@ -19197,7 +19315,11 @@ export async function postReceipt(
         db,
         "receipt",
         { status: "Draft" },
-        { id: receiptId, companyId, status: "Pending" }
+        {
+          id: receiptId,
+          companyId,
+          status: [...receiptStatus.from("Draft", ["Pending"])]
+        }
       );
     }
     throw err;
@@ -19558,6 +19680,11 @@ export async function postRentalShipment(
       .forUpdate()
       .executeTakeFirst();
     if (!shipment) throw new NotFoundError("Shipment not found");
+    if (!shipmentStatus.can(shipment.status, "Posted")) {
+      throw new InvalidInputError(
+        shipmentStatus.refusal(shipment.status, "Posted")
+      );
+    }
 
     const assetLines = await trx
       .selectFrom("shipmentFixedAssetLine")
@@ -19603,7 +19730,10 @@ export async function postRentalShipment(
       if (!line || line.rentalAgreementId !== agreement.id) {
         throw new NotFoundError("Rental agreement line not found");
       }
-      if (line.status !== "Pending") {
+      const deliverable = rentalAgreementLineStatus.from("On Rent", [
+        "Pending"
+      ]);
+      if (!deliverable.includes(line.status)) {
         throw new InvalidInputError(
           `${label} is ${line.status}; only a Pending unit can be delivered`
         );
@@ -19679,12 +19809,17 @@ export async function voidRentalShipment(
   await db.transaction().execute(async (trx) => {
     const shipment = await trx
       .selectFrom("shipment")
-      .select(["id", "shipmentId", "sourceDocumentId"])
+      .select(["id", "shipmentId", "sourceDocumentId", "status"])
       .where("id", "=", shipmentId)
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
     if (!shipment) throw new NotFoundError("Shipment not found");
+    if (!shipmentStatus.can(shipment.status, "Voided")) {
+      throw new InvalidInputError(
+        shipmentStatus.refusal(shipment.status, "Voided")
+      );
+    }
 
     const assetLines = await trx
       .selectFrom("shipmentFixedAssetLine")
@@ -19753,6 +19888,14 @@ export async function voidRentalShipment(
 
     const blocker = rentalShipmentVoidBlocker(units);
     if (blocker) throw new InvalidInputError(blocker);
+    const stuck = units.find(
+      ({ line }) => !rentalAgreementLineStatus.can(line.status, "Pending")
+    );
+    if (stuck) {
+      throw new InvalidInputError(
+        rentalAgreementLineStatus.refusal(stuck.line.status, "Pending")
+      );
+    }
 
     if (lineIds.length > 0) {
       await trx
@@ -20504,6 +20647,7 @@ export async function postShipment(
               string,
               Database["public"]["Tables"]["job"]["Update"]
             > = {};
+            const completedJobIds = new Set<string>();
 
             const serialNumbersConsumed: string[] = [];
 
@@ -20592,10 +20736,11 @@ export async function postShipment(
                   });
 
                   jobUpdates[jobId] = {
-                    status: newStatus,
                     quantityComplete: newQuantityComplete,
                     quantityShipped: newQuantityShipped
                   };
+                  if (newStatus === "Completed") completedJobIds.add(jobId);
+                  else completedJobIds.delete(jobId);
                 } else {
                   const newQuantityShipped =
                     currentQuantityShipped + shippedQuantity;
@@ -20622,10 +20767,11 @@ export async function postShipment(
                   });
 
                   jobUpdates[jobId] = {
-                    status: newStatus,
                     quantityComplete: newQuantityComplete,
                     quantityShipped: newQuantityShipped
                   };
+                  if (newStatus === "Completed") completedJobIds.add(jobId);
+                  else completedJobIds.delete(jobId);
                 }
               }
 
@@ -21084,9 +21230,10 @@ export async function postShipment(
                 })
                 .where("id", "=", salesOrder.data.id)
                 .where("companyId", "=", companyId)
+                .where("status", "in", salesOrderStatus.from(status))
                 .execute();
 
-              await trx
+              const shipmentPosted = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
@@ -21095,7 +21242,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Posted"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentPosted) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Posted")
+                );
+              }
 
               if (
                 Object.keys(trackedEntityUpdates).length > 0 ||
@@ -21325,6 +21479,16 @@ export async function postShipment(
                   companyId,
                   Object.entries(jobUpdates).map(([id, data]) => ({ id, data }))
                 );
+                // A Closed or Cancelled job keeps its status.
+                if (completedJobIds.size > 0) {
+                  await trx
+                    .updateTable("job")
+                    .set({ status: "Completed" })
+                    .where("id", "in", [...completedJobIds])
+                    .where("companyId", "=", companyId)
+                    .where("status", "in", jobStatus.from("Completed"))
+                    .execute();
+                }
               }
 
               // Relieve each item's cost, then write the journal.
@@ -21413,10 +21577,7 @@ export async function postShipment(
             });
             if (supplier.error) throw new Error("Failed to fetch supplier");
 
-            const jobOperationsUpdates: Record<
-              string,
-              Database["public"]["Tables"]["jobOperation"]["Update"]
-            > = {};
+            const shippedJobOperationIds = new Set<string>();
 
             for await (const shipmentLine of shipmentLines.data) {
               const purchaseOrderLine = purchaseOrderLines.data.find(
@@ -21428,11 +21589,7 @@ export async function postShipment(
                 purchaseOrderLine.jobOperationId
               ) {
                 // Update quantity shipped on job, accumulating totals from multiple shipments
-                const jobOperationId = purchaseOrderLine.jobOperationId;
-
-                jobOperationsUpdates[jobOperationId] = {
-                  status: "In Progress"
-                };
+                shippedJobOperationIds.add(purchaseOrderLine.jobOperationId);
                 continue;
               }
             }
@@ -21599,7 +21756,7 @@ export async function postShipment(
                 }))
               );
 
-              await trx
+              const shipmentPosted = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
@@ -21608,7 +21765,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Posted"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentPosted) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Posted")
+                );
+              }
 
               if (
                 Object.keys(trackedEntityUpdates).length > 0 ||
@@ -21788,19 +21952,17 @@ export async function postShipment(
                 }
               }
 
-              if (Object.keys(jobOperationsUpdates).length > 0) {
+              if (shippedJobOperationIds.size > 0) {
                 logger.info("Applying the final job operation updates", {
-                  jobOperationsUpdates
+                  jobOperationIds: [...shippedJobOperationIds]
                 });
-                await updateRowsById(
-                  trx,
-                  "jobOperation",
-                  companyId,
-                  Object.entries(jobOperationsUpdates).map(([id, data]) => ({
-                    id,
-                    data
-                  }))
-                );
+                await trx
+                  .updateTable("jobOperation")
+                  .set({ status: "In Progress" })
+                  .where("id", "in", [...shippedJobOperationIds])
+                  .where("companyId", "=", companyId)
+                  .where("status", "in", jobOperationStatus.from("In Progress"))
+                  .execute();
               }
             });
             break;
@@ -21932,6 +22094,7 @@ export async function postShipment(
                 })
                 .where("id", "=", warehouseTransfer.data.id)
                 .where("companyId", "=", companyId)
+                .where("status", "in", warehouseTransferStatus.from(newStatus))
                 .execute();
 
               // A warehouse transfer line names no stripe: it moves common
@@ -21945,7 +22108,7 @@ export async function postShipment(
               }
 
               // Update shipment status
-              await trx
+              const shipmentPosted = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
@@ -21953,7 +22116,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Posted"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentPosted) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Posted")
+                );
+              }
             });
 
             break;
@@ -22364,6 +22534,7 @@ export async function postShipment(
                   })
                   .where("trackedEntityId", "in", returnedEntityIds)
                   .where("companyId", "=", companyId)
+                  .where("status", "in", customerAssetStatus.from("In Service"))
                   .execute();
               }
 
@@ -22384,7 +22555,7 @@ export async function postShipment(
                 userId
               );
 
-              await trx
+              const shipmentPosted = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
@@ -22393,7 +22564,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Posted"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentPosted) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Posted")
+                );
+              }
             });
 
             break;
@@ -23050,6 +23228,11 @@ export async function postShipment(
                 .set({ status: returnStatus, updatedBy: userId })
                 .where("id", "=", purchaseReturnOrderId)
                 .where("companyId", "=", companyId)
+                .where(
+                  "status",
+                  "in",
+                  purchaseReturnOrderStatus.from(returnStatus)
+                )
                 .execute();
 
               if (
@@ -23124,7 +23307,7 @@ export async function postShipment(
                 }
               }
 
-              await trx
+              const shipmentPosted = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
@@ -23133,7 +23316,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Posted"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentPosted) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Posted")
+                );
+              }
             });
 
             break;
@@ -23247,6 +23437,7 @@ export async function postShipment(
               string,
               Database["public"]["Tables"]["job"]["Update"]
             > = {};
+            const reopenedJobIds = new Set<string>();
 
             // Put each serial or batch back in the bin its posting took it
             // from, which is not always the line's bin.
@@ -23337,10 +23528,11 @@ export async function postShipment(
                 }
 
                 jobUpdates[jobId] = {
-                  status: newStatus,
                   quantityComplete: newQuantityComplete,
                   quantityShipped: newQuantityShipped
                 };
+                if (newStatus === "In Progress") reopenedJobIds.add(jobId);
+                else reopenedJobIds.delete(jobId);
               }
 
               const itemTrackingType =
@@ -23627,10 +23819,11 @@ export async function postShipment(
                 })
                 .where("id", "=", salesOrder.data.id)
                 .where("companyId", "=", companyId)
+                .where("status", "in", salesOrderStatus.from(status))
                 .execute();
 
               // Update shipment status to Voided
-              await trx
+              const shipmentVoided = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
@@ -23639,7 +23832,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Voided"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentVoided) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Voided")
+                );
+              }
 
               // The units this shipment created or last moved are back.
               await trx
@@ -23651,6 +23851,7 @@ export async function postShipment(
                 })
                 .where("shipmentId", "=", shipmentId)
                 .where("companyId", "=", companyId)
+                .where("status", "in", customerAssetStatus.from("Returned"))
                 .execute();
 
               // Restore tracked entities to available status
@@ -23725,6 +23926,19 @@ export async function postShipment(
                   companyId,
                   Object.entries(jobUpdates).map(([id, data]) => ({ id, data }))
                 );
+                if (reopenedJobIds.size > 0) {
+                  await trx
+                    .updateTable("job")
+                    .set({ status: "In Progress" })
+                    .where("id", "in", [...reopenedJobIds])
+                    .where("companyId", "=", companyId)
+                    .where(
+                      "status",
+                      "in",
+                      jobStatus.from("In Progress", ["Completed"])
+                    )
+                    .execute();
+                }
               }
 
               // Create reversing journal entries
@@ -23790,10 +24004,7 @@ export async function postShipment(
             });
             if (supplier.error) throw new Error("Failed to fetch supplier");
 
-            const jobOperationsUpdates: Record<
-              string,
-              Database["public"]["Tables"]["jobOperation"]["Update"]
-            > = {};
+            const shippedJobOperationIds = new Set<string>();
 
             for await (const shipmentLine of shipmentLines.data) {
               const purchaseOrderLine = purchaseOrderLines.data.find(
@@ -23805,11 +24016,7 @@ export async function postShipment(
                 purchaseOrderLine.jobOperationId
               ) {
                 // Reset job operation status when voiding
-                const jobOperationId = purchaseOrderLine.jobOperationId;
-
-                jobOperationsUpdates[jobOperationId] = {
-                  status: "Ready"
-                };
+                shippedJobOperationIds.add(purchaseOrderLine.jobOperationId);
                 continue;
               }
             }
@@ -23921,7 +24128,7 @@ export async function postShipment(
               );
 
               // Update shipment status to Voided
-              await trx
+              const shipmentVoided = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
@@ -23930,7 +24137,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Voided"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentVoided) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Voided")
+                );
+              }
 
               // Restore tracked entities
               if (Object.keys(trackedEntityUpdates).length > 0) {
@@ -23985,19 +24199,17 @@ export async function postShipment(
               }
 
               // Update job operations to reset status
-              if (Object.keys(jobOperationsUpdates).length > 0) {
+              if (shippedJobOperationIds.size > 0) {
                 logger.info("Applying the final job operation void updates", {
-                  jobOperationsUpdates
+                  jobOperationIds: [...shippedJobOperationIds]
                 });
-                await updateRowsById(
-                  trx,
-                  "jobOperation",
-                  companyId,
-                  Object.entries(jobOperationsUpdates).map(([id, data]) => ({
-                    id,
-                    data
-                  }))
-                );
+                await trx
+                  .updateTable("jobOperation")
+                  .set({ status: "Ready" })
+                  .where("id", "in", [...shippedJobOperationIds])
+                  .where("companyId", "=", companyId)
+                  .where("status", "in", jobOperationStatus.from("Ready"))
+                  .execute();
               }
             });
             break;
@@ -24132,6 +24344,7 @@ export async function postShipment(
                 })
                 .where("id", "=", warehouseTransfer.data.id)
                 .where("companyId", "=", companyId)
+                .where("status", "in", warehouseTransferStatus.from(newStatus))
                 .execute();
 
               // Reversing rows: the transfer moved common stock.
@@ -24144,7 +24357,7 @@ export async function postShipment(
               }
 
               // Update shipment status to Voided
-              await trx
+              const shipmentVoided = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
@@ -24153,7 +24366,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Voided"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentVoided) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Voided")
+                );
+              }
             });
 
             break;
@@ -24462,7 +24682,7 @@ export async function postShipment(
                 userId
               );
 
-              await trx
+              const shipmentVoided = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
@@ -24471,7 +24691,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Voided"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentVoided) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Voided")
+                );
+              }
             });
 
             break;
@@ -24824,6 +25051,11 @@ export async function postShipment(
                 .set({ status: returnStatus, updatedBy: userId })
                 .where("id", "=", purchaseReturnOrderId)
                 .where("companyId", "=", companyId)
+                .where(
+                  "status",
+                  "in",
+                  purchaseReturnOrderStatus.from(returnStatus)
+                )
                 .execute();
 
               const voidActivity = await trx
@@ -24848,15 +25080,19 @@ export async function postShipment(
 
               const shipmentLineTrackingEntities =
                 shipmentLineTracking.data ?? [];
-              await updateRowsById(
-                trx,
-                "trackedEntity",
-                companyId,
-                shipmentLineTrackingEntities.map((entity) => ({
-                  id: entity.id,
-                  data: { status: "Available" }
-                }))
-              );
+              if (shipmentLineTrackingEntities.length > 0) {
+                await trx
+                  .updateTable("trackedEntity")
+                  .set({ status: "Available" })
+                  .where(
+                    "id",
+                    "in",
+                    shipmentLineTrackingEntities.map((entity) => entity.id)
+                  )
+                  .where("companyId", "=", companyId)
+                  .where("status", "in", trackedEntityStatus.from("Available"))
+                  .execute();
+              }
               if (voidActivityId) {
                 const activityRows = shipmentLineTrackingEntities.map(
                   (entity) => ({
@@ -24876,7 +25112,7 @@ export async function postShipment(
                 }
               }
 
-              await trx
+              const shipmentVoided = await trx
                 .updateTable("shipment")
                 .set({
                   status: "Voided",
@@ -24885,7 +25121,14 @@ export async function postShipment(
                 })
                 .where("id", "=", shipmentId)
                 .where("companyId", "=", companyId)
-                .execute();
+                .where("status", "in", shipmentStatus.from("Voided"))
+                .returning("id")
+                .executeTakeFirst();
+              if (!shipmentVoided) {
+                throw new InvalidInputError(
+                  shipmentStatus.refusal(shipmentHeader.status, "Voided")
+                );
+              }
             });
 
             break;
@@ -24926,7 +25169,11 @@ export async function postShipment(
         db,
         "shipment",
         { status: "Draft" },
-        { id: shipmentId, companyId, status: "Pending" }
+        {
+          id: shipmentId,
+          companyId,
+          status: [...shipmentStatus.from("Draft", ["Pending"])]
+        }
       );
     }
     throw err;
@@ -25826,6 +26073,7 @@ async function postScrap(
         .set({ status: "Scrapped" })
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
+        .where("status", "in", trackedEntityStatus.from("Scrapped"))
         .execute();
     }
 
@@ -26065,6 +26313,7 @@ async function postUnscrap(
       .set({ status: "Available" })
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Available"))
       .execute();
 
     const unscrapActivityId = nanoid();
@@ -26325,10 +26574,11 @@ async function adjustOnHand(
       // takes an arbitrary trackedEntityId from the payload, so it is the
       // one that can land on a Scrapped lot — settleQuantity preserves it.
       // Settled on the lot's total, so stock in another bin keeps it open.
-      const entityUpdate: Record<string, unknown> = settleQuantity({
+      const settled = settleQuantity({
         quantity: lotOnHandAfter(namedLot.rows, signedQuantity),
         status: namedLot.status
       });
+      const entityUpdate: Record<string, unknown> = { ...settled };
       if (readableId !== undefined && readableId !== null) {
         entityUpdate.readableId = readableId;
       }
@@ -26337,6 +26587,7 @@ async function adjustOnHand(
         .set(entityUpdate)
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
+        .where("status", "in", trackedEntityStatus.from(settled.status))
         .execute();
       await applyExpirationOverride(trx, trackedEntityId);
     } else {
@@ -26559,16 +26810,16 @@ async function reduceResolvedLot(
       "Insufficient quantity for negative adjustment"
     );
   }
+  const settled = settleQuantity({
+    quantity: lotOnHandAfter(lot.rows, -adjustmentQuantity),
+    status: lot.status
+  });
   await trx
     .updateTable("trackedEntity")
-    .set(
-      settleQuantity({
-        quantity: lotOnHandAfter(lot.rows, -adjustmentQuantity),
-        status: lot.status
-      })
-    )
+    .set(settled)
     .where("id", "=", lotId)
     .where("companyId", "=", companyId)
+    .where("status", "in", trackedEntityStatus.from(settled.status))
     .execute();
   const booked = await bookAdjustment(trx, {
     ledger: {
@@ -26840,6 +27091,11 @@ export async function postPicking(
           .values(withStripe(inserts, line.projectId ?? null))
           .execute();
 
+        if (!pickingListLineStatus.can(line.status, "Picked")) {
+          throw new InvalidInputError(
+            pickingListLineStatus.refusal(line.status, "Picked")
+          );
+        }
         await trx
           .updateTable("pickingListLine")
           .set({
@@ -26981,6 +27237,11 @@ export async function postPicking(
           .values(withStripe(inserts, line.projectId ?? null))
           .execute();
 
+        if (!pickingListLineStatus.can(line.status, "Pending")) {
+          throw new InvalidInputError(
+            pickingListLineStatus.refusal(line.status, "Pending")
+          );
+        }
         await trx
           .updateTable("pickingListLine")
           .set({
@@ -27118,6 +27379,11 @@ export async function postPicking(
           .values(withStripe(inserts, line.projectId ?? null))
           .execute();
 
+        if (!pickingListLineStatus.can(line.status, "Picked")) {
+          throw new InvalidInputError(
+            pickingListLineStatus.refusal(line.status, "Picked")
+          );
+        }
         await trx
           .updateTable("pickingListLine")
           .set({
@@ -27401,6 +27667,11 @@ export async function postPicking(
           .values(withStripe(inserts, line.projectId ?? null))
           .execute();
 
+        if (!pickingListLineStatus.can(line.status, "Picked")) {
+          throw new InvalidInputError(
+            pickingListLineStatus.refusal(line.status, "Picked")
+          );
+        }
         await trx
           .updateTable("pickingListLine")
           .set({
@@ -27542,6 +27813,11 @@ export async function postPicking(
           .where("companyId", "=", companyId)
           .execute();
 
+        if (!pickingListLineStatus.can(line.status, "Pending")) {
+          throw new InvalidInputError(
+            pickingListLineStatus.refusal(line.status, "Pending")
+          );
+        }
         await trx
           .updateTable("pickingListLine")
           .set({
@@ -27720,6 +27996,11 @@ export async function postPicking(
               .set(childSettled)
               .where("id", "=", trackedEntityId)
               .where("companyId", "=", companyId)
+              .where(
+                "status",
+                "in",
+                trackedEntityStatus.from(childSettled.status)
+              )
               .execute();
 
             // Net out the original split pair at the source bin. Keep the
@@ -27792,6 +28073,11 @@ export async function postPicking(
           .where("companyId", "=", companyId)
           .execute();
 
+        if (!pickingListLineStatus.can(line.status, "Pending")) {
+          throw new InvalidInputError(
+            pickingListLineStatus.refusal(line.status, "Pending")
+          );
+        }
         await trx
           .updateTable("pickingListLine")
           .set({
@@ -28809,7 +29095,7 @@ export async function applyScrapReplacement(
     })
     .where("jobMakeMethodId", "=", jobMakeMethodId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Done")
+    .where("status", "in", jobOperationStatus.from("Ready", ["Done"]))
     .execute();
 
   let addedQuantity = 0;
@@ -31437,6 +31723,7 @@ async function consumeTrackedEntitiesIntoOperation(
       })
       .where("id", "=", consumedEntityId)
       .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Consumed"))
       .execute();
 
     trackedActivityInputs.push({
@@ -31775,6 +32062,7 @@ async function produceBatchOutput(
       })
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Available"))
       .execute();
   }
 }
@@ -31977,6 +32265,7 @@ async function scrapConsumedEntity(
       .set({ status: "Scrapped" })
       .where("id", "=", current.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Scrapped"))
       .execute();
   }
 
@@ -32738,6 +33027,7 @@ export async function issueMaterial(
           })
           .where("id", "=", trackedEntityId)
           .where("companyId", "=", companyId)
+          .where("status", "in", trackedEntityStatus.from("Available"))
           .execute();
 
         // An unsplit seed is cut to one unit above; its other units go to the
@@ -33174,6 +33464,7 @@ export async function issueMaterial(
             })
             .where("id", "=", scrapEntityId)
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("Scrapped"))
             .execute();
         }
 
@@ -34589,6 +34880,7 @@ export async function issueMaterial(
           })
           .where("id", "=", trackedEntityId)
           .where("companyId", "=", companyId)
+          .where("status", "in", trackedEntityStatus.from("Scrapped"))
           .execute();
 
         const consumedItemId = entity.sourceDocumentId ?? material.itemId!;
@@ -35486,10 +35778,7 @@ export async function issueMaterial(
           [];
 
         // Process each child tracked entity
-        const trackedEntityUpdates: {
-          id: string;
-          data: Database["public"]["Tables"]["trackedEntity"]["Update"];
-        }[] = [];
+        const unconsumedEntityIds: string[] = [];
         for (const child of children) {
           const trackedEntity = trackedEntities.find(
             (entity) => entity.id === child.trackedEntityId
@@ -35498,13 +35787,7 @@ export async function issueMaterial(
             throw new NotFoundError("Tracked entity not found");
           }
           const { trackedEntityId, quantity } = child;
-          // Update tracked entity status back to Available
-          trackedEntityUpdates.push({
-            id: trackedEntityId,
-            data: {
-              status: "Available"
-            }
-          });
+          unconsumedEntityIds.push(trackedEntityId);
 
           trackedActivityOutputs.push({
             trackedActivityId: activityId,
@@ -35541,12 +35824,15 @@ export async function issueMaterial(
             });
           }
         }
-        await updateRowsById(
-          trx,
-          "trackedEntity",
-          companyId,
-          trackedEntityUpdates
-        );
+        if (unconsumedEntityIds.length > 0) {
+          await trx
+            .updateTable("trackedEntity")
+            .set({ status: "Available" })
+            .where("id", "in", unconsumedEntityIds)
+            .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("Available"))
+            .execute();
+        }
 
         if (trackedActivityOutputs.length > 0) {
           await trx
@@ -36309,6 +36595,7 @@ export async function issueMaterial(
               })
               .where("id", "=", consumedEntityId)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Consumed"))
               .execute();
 
             trackedActivityInputs.push({
@@ -36512,6 +36799,7 @@ export async function issueMaterial(
             })
             .where("id", "=", trackedEntityId)
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("Available"))
             .execute();
 
           trackedActivityOutputs.push({
@@ -36742,6 +37030,7 @@ export async function issueMaterial(
               .set({ status: "Available" })
               .where("id", "in", availableEntityIds)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Available"))
               .execute();
           }
 
@@ -37280,6 +37569,7 @@ export async function issueMaterial(
             })
             .where("id", "=", consumedEntityId)
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("Consumed"))
             .execute();
 
           trackedActivityInputs.push({
@@ -37520,6 +37810,7 @@ export async function issueMaterial(
               units.map((unit) => unit.trackedEntityId)
             )
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from("Available"))
             .execute();
 
           await trx
@@ -38221,6 +38512,11 @@ export async function postContractShipment(
       .forUpdate()
       .executeTakeFirst();
     if (!shipment) throw new NotFoundError("Shipment not found");
+    if (!shipmentStatus.can(shipment.status, "Posted")) {
+      throw new InvalidInputError(
+        shipmentStatus.refusal(shipment.status, "Posted")
+      );
+    }
     if (!shipment.sourceDocumentId) {
       throw new NotFoundError("Contract not found");
     }
@@ -38400,6 +38696,11 @@ export async function voidContractShipment(
       .forUpdate()
       .executeTakeFirst();
     if (!shipment) throw new NotFoundError("Shipment not found");
+    if (!shipmentStatus.can(shipment.status, "Voided")) {
+      throw new InvalidInputError(
+        shipmentStatus.refusal(shipment.status, "Voided")
+      );
+    }
     if (!shipment.sourceDocumentId) {
       throw new NotFoundError("Contract not found");
     }
@@ -38634,6 +38935,7 @@ export async function shipServiceUnits(
         serials.map((unit) => unit.trackedEntityId!)
       )
       .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Consumed"))
       .execute();
     const activity = await trx
       .insertInto("trackedActivity")
@@ -38688,7 +38990,11 @@ export async function shipServiceUnits(
       })
       .where("id", "in", assetIds)
       .where("companyId", "=", companyId)
-      .where("status", "=", "At Depot")
+      .where(
+        "status",
+        "in",
+        customerAssetStatus.from("In Service", ["At Depot"])
+      )
       .executeTakeFirst();
     if (Number(shipped.numUpdatedRows) !== new Set(assetIds).size) {
       throw new InvalidInputError(
@@ -38726,6 +39032,7 @@ export async function unshipServiceUnits(
         .$narrowType<{ customerAssetId: string }>()
     )
     .where("companyId", "=", args.companyId)
+    .where("status", "in", customerAssetStatus.from("At Depot"))
     .execute();
 }
 
@@ -39026,6 +39333,7 @@ export async function createServiceJobsForReturn(
       .set({ status: "Available" })
       .where("id", "in", receivedSerialIds)
       .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Available"))
       .execute();
   }
 
@@ -39070,6 +39378,7 @@ export async function createServiceJobsForReturn(
       })
       .where("id", "in", assetIds)
       .where("companyId", "=", companyId)
+      .where("status", "in", customerAssetStatus.from("At Depot"))
       .execute();
   }
 
@@ -39305,6 +39614,7 @@ export async function voidServiceJobsForReturn(
     .set({ status: "Cancelled", updatedBy: userId, updatedAt: now })
     .where("id", "in", jobIds)
     .where("companyId", "=", companyId)
+    .where("status", "in", serviceJobStatus.from("Cancelled", ["Open"]))
     .execute();
   const assetIds = jobs.flatMap((job) => job.customerAssetId ?? []);
   if (assetIds.length > 0) {
@@ -39312,7 +39622,11 @@ export async function voidServiceJobsForReturn(
       .updateTable("customerAsset")
       .set({ status: "In Service", updatedBy: userId, updatedAt: now })
       .where("id", "in", assetIds)
-      .where("status", "=", "At Depot")
+      .where(
+        "status",
+        "in",
+        customerAssetStatus.from("In Service", ["At Depot"])
+      )
       .where("companyId", "=", companyId)
       .execute();
   }

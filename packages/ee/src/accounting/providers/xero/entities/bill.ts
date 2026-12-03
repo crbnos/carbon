@@ -7,6 +7,7 @@ import {
   toBaseAmount
 } from "@carbon/database/accounting-currency";
 import type { KyselyTx } from "@carbon/database/client";
+import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
 import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import {
@@ -684,7 +685,7 @@ export class BillSyncer extends BaseEntitySyncer<
 
     if (existingLocalId) {
       // Update existing purchase invoice (mapping is handled by linkEntities in base class)
-      await tx
+      const mirrored = await tx
         .updateTable("purchaseInvoice")
         .set({
           supplierId,
@@ -703,7 +704,18 @@ export class BillSyncer extends BaseEntitySyncer<
         })
         .where("id", "=", existingLocalId)
         .where("companyId", "=", this.companyId)
-        .execute();
+        .where(
+          "status",
+          "in",
+          data.status
+            ? purchaseInvoiceStatus.from(data.status)
+            : purchaseInvoiceStatus.states
+        )
+        .returning("id")
+        .executeTakeFirst();
+      // The remote moved it where Carbon's lifecycle refuses (reopened a
+      // document Carbon voided or closed): Carbon's state stands.
+      if (!mirrored) return existingLocalId;
 
       // Update lines - delete existing and recreate
       await this.upsertLines(tx, existingLocalId, data.lines ?? []);

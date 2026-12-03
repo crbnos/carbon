@@ -5,6 +5,12 @@
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import {
+  purchaseOrderStatus,
+  purchaseReturnOrderStatus,
+  purchasingRfqStatus,
+  supplierQuoteStatus
+} from "@carbon/database/lifecycle";
+import {
   EPSILON,
   equals,
   RoundingMode,
@@ -140,7 +146,7 @@ export const supplierQuoteStatusType = [
 export function isSupplierQuoteLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return supplierQuoteStatus.is("locked", status);
 }
 
 export const externalSupplierQuoteValidator = z.object({
@@ -922,19 +928,12 @@ export const purchasingRfqFinalizeValidator = z.object({
   partFiles: z.array(z.string()).optional()
 });
 
-export const PURCHASING_RFQ_EDITABLE_STATUSES = ["Draft"] as const;
-export const PURCHASING_RFQ_LOCKED_STATUSES = ["Requested", "Closed"] as const;
-
 export function isRfqEditable(status: string | null | undefined): boolean {
-  return PURCHASING_RFQ_EDITABLE_STATUSES.includes(
-    status as (typeof PURCHASING_RFQ_EDITABLE_STATUSES)[number]
-  );
+  return purchasingRfqStatus.is("editable", status);
 }
 
 export function isRfqLocked(status: string | null | undefined): boolean {
-  return PURCHASING_RFQ_LOCKED_STATUSES.includes(
-    status as (typeof PURCHASING_RFQ_LOCKED_STATUSES)[number]
-  );
+  return purchasingRfqStatus.is("locked", status);
 }
 
 // Purchase Order Locked Status Validation
@@ -944,30 +943,13 @@ export function isRfqLocked(status: string | null | undefined): boolean {
  * terminal (Completed, Rejected, Closed). The purchasing mirror of
  * OPEN_SALES_ORDER_STATUSES.
  */
-export const OPEN_PURCHASE_ORDER_STATUSES = [
-  "Draft",
-  "Planned",
-  "Needs Approval",
-  "To Review",
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice"
-] as const;
+export const OPEN_PURCHASE_ORDER_STATUSES = purchaseOrderStatus.sets.open;
 
 /**
  * Purchase Order statuses that indicate the PO has been finalized/approved
  * and is now "locked" - meaning only privileged users can make limited edits
  */
-export const PURCHASE_ORDER_LOCKED_STATUSES = [
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice",
-  "Completed",
-  "Closed"
-] as const;
-
-export type PurchaseOrderLockedStatus =
-  (typeof PURCHASE_ORDER_LOCKED_STATUSES)[number];
+export const PURCHASE_ORDER_LOCKED_STATUSES = purchaseOrderStatus.sets.locked;
 
 /**
  * Check if a PO status is "locked" (finalized/approved)
@@ -975,60 +957,42 @@ export type PurchaseOrderLockedStatus =
 export function isPurchaseOrderLocked(
   status: (typeof purchaseOrderStatusType)[number] | string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_LOCKED_STATUSES.includes(
-    status as PurchaseOrderLockedStatus
-  );
+  return purchaseOrderStatus.is("locked", status);
 }
 
 /**
  * Released statuses: the approval (or finalize, when no rule applied) is done,
  * so goods may be received and invoiced against the order.
  */
-export const PURCHASE_ORDER_RELEASED_STATUSES = [
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice",
-  "Completed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
+export const PURCHASE_ORDER_RELEASED_STATUSES =
+  purchaseOrderStatus.sets.released;
 
 /**
  * Released statuses an order may still be edited in. An edit keeps the order
  * released while its total stays within the approved amount; above it the
  * order goes back to Needs Approval (`settlePurchaseOrderAmendment`).
  */
-export const PURCHASE_ORDER_AMENDABLE_STATUSES = [
-  "To Receive",
-  "To Receive and Invoice",
-  "To Invoice"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
+export const PURCHASE_ORDER_AMENDABLE_STATUSES =
+  purchaseOrderStatus.sets.amendable;
 
 /**
  * Statuses an order may be invoiced in: the released ones and Closed. A
  * closed order takes nothing more from the supplier, but what it already
  * received under its approval is still billed.
  */
-export const PURCHASE_ORDER_INVOICEABLE_STATUSES = [
-  ...PURCHASE_ORDER_RELEASED_STATUSES,
-  "Closed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
-
-/** Statuses no edit may change: waiting for an approver, or finished. */
-export const PURCHASE_ORDER_EDIT_LOCKED_STATUSES = [
-  "Needs Approval",
-  "Completed",
-  "Closed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
+export const PURCHASE_ORDER_INVOICEABLE_STATUSES =
+  purchaseOrderStatus.sets.invoiceable;
 
 export function isPurchaseOrderReleased(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_RELEASED_STATUSES.some((s) => s === status);
+  return purchaseOrderStatus.is("released", status);
 }
 
 export function isPurchaseOrderAmendable(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_AMENDABLE_STATUSES.some((s) => s === status);
+  return purchaseOrderStatus.is("amendable", status);
 }
 
 /**
@@ -1039,7 +1003,7 @@ export function isPurchaseOrderAmendable(
 export function isPurchaseOrderEditLocked(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_ORDER_EDIT_LOCKED_STATUSES.some((s) => s === status);
+  return purchaseOrderStatus.is("editLocked", status);
 }
 
 /**
@@ -1387,19 +1351,10 @@ export function isPurchaseOrderBulkDeletable(
   return status === "Draft" || status === "Planned";
 }
 
-/** Statuses reached once every line is received; the promised date locks here. */
-export const PURCHASE_ORDER_RECEIVED_STATUSES = [
-  "To Invoice",
-  "Completed",
-  "Closed"
-] as const satisfies readonly (typeof purchaseOrderStatusType)[number][];
-
 export function isPurchaseOrderPromisedDateEditable(
   status: (typeof purchaseOrderStatusType)[number] | string | null | undefined
 ): boolean {
-  return !PURCHASE_ORDER_RECEIVED_STATUSES.some(
-    (received) => received === status
-  );
+  return !purchaseOrderStatus.is("received", status);
 }
 
 /** Why an order's status refuses a promised date, or null when it allows one.
@@ -1564,17 +1519,13 @@ export const purchaseOrderLineDateValidator = z.object({
  * is reviewed on the PO. Matches MRP's own `isCommittedPurchaseOrderStatus`
  * (`@carbon/planning`), which offers "Review on PO" for every other status.
  */
-export const PLANNING_EDITABLE_PURCHASE_ORDER_STATUSES = [
-  "Draft",
-  "Planned"
-] as const;
+export const PLANNING_EDITABLE_PURCHASE_ORDER_STATUSES =
+  purchaseOrderStatus.sets.planningEditable;
 
 export function isPurchaseOrderEditableFromPlanning(
   status: Database["public"]["Enums"]["purchaseOrderStatus"] | null | undefined
 ): boolean {
-  return PLANNING_EDITABLE_PURCHASE_ORDER_STATUSES.some(
-    (editable) => editable === status
-  );
+  return purchaseOrderStatus.is("planningEditable", status);
 }
 
 /**
@@ -1951,7 +1902,7 @@ export const PURCHASE_ORDER_REOPEN_STATUSES = ["Draft", "Planned"] as const;
 export function isPurchaseOrderReopenStatus(
   status: string | null | undefined
 ): status is (typeof PURCHASE_ORDER_REOPEN_STATUSES)[number] {
-  return PURCHASE_ORDER_REOPEN_STATUSES.some((reopen) => reopen === status);
+  return purchaseOrderStatus.is("reopenTo", status);
 }
 
 /**
@@ -2222,17 +2173,10 @@ export const purchaseReturnOrderStatusType = [
   "Cancelled"
 ] as const;
 
-export const PURCHASE_RETURN_ORDER_LOCKED_STATUSES = [
-  "Completed",
-  "Cancelled"
-] as const;
-
 export function isPurchaseReturnOrderLocked(
   status: string | null | undefined
 ): boolean {
-  return PURCHASE_RETURN_ORDER_LOCKED_STATUSES.includes(
-    status as (typeof PURCHASE_RETURN_ORDER_LOCKED_STATUSES)[number]
-  );
+  return purchaseReturnOrderStatus.is("locked", status);
 }
 
 export const purchaseReturnOrderValidator = z.object({

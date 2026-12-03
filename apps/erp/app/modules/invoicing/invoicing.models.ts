@@ -5,6 +5,11 @@
 import type { Database } from "@carbon/database";
 import { type PageId, pageOfTable } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
+import {
+  purchaseInvoiceStatus,
+  reimbursementStatus,
+  salesInvoiceStatus
+} from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { moneyFormatOptions } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
@@ -57,7 +62,7 @@ export const purchaseInvoiceStatusType = [
 export function isPurchaseInvoiceLocked(
   status: (typeof purchaseInvoiceStatusType)[number] | string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return purchaseInvoiceStatus.is("locked", status);
 }
 
 export const salesInvoiceLineType = [
@@ -90,7 +95,7 @@ export const salesInvoiceStatusType = [
 export function isSalesInvoiceLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return salesInvoiceStatus.is("locked", status);
 }
 
 type InvoiceCurrency = { currencyCode: string; exchangeRate: number };
@@ -714,13 +719,13 @@ export type ChargeStatusType = (typeof chargeStatus)[number];
 // then editable in Carbon while Draft; never hand-created)
 // ----------------------------------------------------------------------
 
-export const reimbursementStatus = ["Draft", "Posted", "Voided"] as const;
-export type ReimbursementStatusType = (typeof reimbursementStatus)[number];
+export const reimbursementStatuses = ["Draft", "Posted", "Voided"] as const;
+export type ReimbursementStatusType = (typeof reimbursementStatuses)[number];
 
 export function isReimbursementLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return reimbursementStatus.is("locked", status);
 }
 
 /** Header edit. No create counterpart by design. */

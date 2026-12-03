@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { pickingListStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { parseAbsolute } from "@internationalized/date";
@@ -56,7 +57,7 @@ export const jobOperationStatus = [
   "Canceled"
 ] as const;
 
-export const pickingListStatus = [
+export const pickingListStatuses = [
   "Draft",
   "In Progress",
   "Completed",
@@ -85,9 +86,7 @@ export const pickQuantityValidator = z.object({
 export function isPickingListLocked(
   status: string | null | undefined
 ): boolean {
-  return (
-    status === "Completed" || status === "Partial" || status === "Cancelled"
-  );
+  return pickingListStatus.is("locked", status);
 }
 
 export const maintenanceDispatchPriority = [

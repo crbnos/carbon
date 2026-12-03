@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { erpPosting } from "#/services/erp";
@@ -190,7 +191,7 @@ export async function updateMaintenanceDispatchStatus(
     companyId: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("maintenanceDispatch")
     .update({
       status: args.status,
@@ -201,8 +202,16 @@ export async function updateMaintenanceDispatchStatus(
     })
     .eq("id", args.dispatchId)
     .eq("companyId", args.companyId)
+    .in("status", maintenanceDispatchStatus.from(args.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!updated.error && !updated.data) {
+    return {
+      data: null,
+      error: { message: maintenanceDispatchStatus.refusal(null, args.status) }
+    };
+  }
+  return updated;
 }
 
 export async function assignMaintenanceDispatch(
@@ -214,7 +223,7 @@ export async function assignMaintenanceDispatch(
     companyId: string;
   }
 ) {
-  return client
+  const assigned = await client
     .from("maintenanceDispatch")
     .update({
       assignee: args.assignee,
@@ -223,8 +232,16 @@ export async function assignMaintenanceDispatch(
     })
     .eq("id", args.dispatchId)
     .eq("companyId", args.companyId)
+    .in("status", maintenanceDispatchStatus.from("Assigned"))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!assigned.error && !assigned.data) {
+    return {
+      data: null,
+      error: { message: maintenanceDispatchStatus.refusal(null, "Assigned") }
+    };
+  }
+  return assigned;
 }
 
 export async function getMaintenanceDispatchEvents(

@@ -51,6 +51,14 @@ import {
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
+import {
+  projectBillableItemStatus,
+  projectBorrowStatus,
+  projectChangeRequestStatus,
+  projectStatus,
+  projectStockTransferStatus,
+  timesheetEntryStatus
+} from "@carbon/database/lifecycle";
 import { planReturnToDrawnBins } from "@carbon/database/picked-consumption";
 import {
   equals,
@@ -544,7 +552,7 @@ export async function updateProjectStatus(
     });
   }
 
-  return client
+  const updated = await client
     .from("project")
     .update({
       status: args.status,
@@ -553,8 +561,13 @@ export async function updateProjectStatus(
     })
     .eq("id", args.id)
     .eq("companyId", args.companyId)
-    .select("id")
-    .single();
+    .in("status", projectStatus.from(args.status))
+    .select("id");
+  if (updated.error) return updated;
+  if (updated.data.length === 0) {
+    return refusal(projectStatus.refusal(null, args.status));
+  }
+  return updated;
 }
 
 /**
@@ -580,12 +593,15 @@ export async function closeProject(
     return await db.transaction().execute(async (trx) => {
       const project = await trx
         .selectFrom("project")
-        .select(["id", "identifier", "costTreatment", "fixedAssetId"])
+        .select(["id", "status", "identifier", "costTreatment", "fixedAssetId"])
         .where("id", "=", args.id)
         .where("companyId", "=", companyId)
         .forUpdate()
         .executeTakeFirst();
       if (!project) return refusal("The project was not found");
+      if (!projectStatus.next(project.status).includes("Closed")) {
+        return refusal(projectStatus.refusal(project.status, "Closed"));
+      }
 
       const refused = await projectCloseRefusal(trx, {
         companyId,
@@ -618,6 +634,7 @@ export async function closeProject(
         })
         .where("id", "=", project.id)
         .where("companyId", "=", companyId)
+        .where("status", "in", projectStatus.from("Closed"))
         .execute();
       return {
         data: { id: project.id, journalId: relief?.journalId ?? null },
@@ -3766,7 +3783,7 @@ export async function approveTimesheetEntries(
     })
     .in("id", args.ids)
     .eq("companyId", args.companyId)
-    .eq("status", "Submitted")
+    .in("status", timesheetEntryStatus.from("Approved", ["Submitted"]))
     .select("id");
 }
 
@@ -3786,7 +3803,7 @@ export async function reopenUnpostedApprovals(
     })
     .in("id", args.ids)
     .eq("companyId", args.companyId)
-    .eq("status", "Approved")
+    .in("status", timesheetEntryStatus.from("Submitted", ["Approved"]))
     .is("postedAt", null);
 }
 
@@ -3807,7 +3824,7 @@ export async function rejectTimesheetEntries(
     })
     .in("id", args.ids)
     .eq("companyId", args.companyId)
-    .eq("status", "Submitted")
+    .in("status", timesheetEntryStatus.from("Rejected", ["Submitted"]))
     .select("id");
 }
 
@@ -4266,6 +4283,11 @@ export async function acceptTimesheetReview(
       .set({ status: "Draft", updatedBy: args.userId, updatedAt: now })
       .where("id", "in", args.ids)
       .where("companyId", "=", args.companyId)
+      .where(
+        "status",
+        "in",
+        timesheetEntryStatus.from("Draft", ["Pending Employee Review"])
+      )
       .execute();
     await trx
       .insertInto("timesheetEntryRevision")
@@ -4788,7 +4810,13 @@ export async function updateProjectStockTransferStatus(
       })
       .eq("id", args.id)
       .eq("companyId", args.companyId)
-      .in("status", projectStockTransferActionFrom.cancel)
+      .in(
+        "status",
+        projectStockTransferStatus.from(
+          "Cancelled",
+          projectStockTransferActionFrom.cancel
+        )
+      )
       .select("id")
       .single();
   }
@@ -4850,7 +4878,13 @@ export async function updateProjectStockTransferStatus(
     })
     .eq("id", args.id)
     .eq("companyId", args.companyId)
-    .eq("status", "Draft")
+    .in(
+      "status",
+      projectStockTransferStatus.from(
+        "Approved",
+        projectStockTransferActionFrom.approve
+      )
+    )
     .select("id")
     .single();
 }
@@ -5707,7 +5741,7 @@ export async function submitTimesheetWeek(
         "in",
         drafts.map((entry) => entry.id)
       )
-      .where("status", "=", "Draft")
+      .where("status", "in", timesheetEntryStatus.from("Submitted", ["Draft"]))
       .returning("id")
       .execute();
     return { entryIds: submitted.map((row) => row.id), warnings };
@@ -6034,6 +6068,11 @@ async function save(
 
   // 5. A change to a saved entry.
   if (!reason) throw new TimesheetRefusal(TIMESHEET_CHANGE_REASON_REQUIRED);
+  if (!timesheetEntryStatus.can(current.status, next)) {
+    throw new TimesheetRefusal(
+      timesheetEntryStatus.refusal(current.status, next)
+    );
+  }
   const before = revisionFields(current);
 
   // 7. Zero hours deletes the entry; the revision is written first.
@@ -6405,7 +6444,11 @@ async function saveStandard(
     })
     .where("id", "=", editable.id)
     .where("companyId", "=", companyId)
-    .where("status", "in", ["Draft", "Rejected"])
+    .where(
+      "status",
+      "in",
+      timesheetEntryStatus.from("Draft", ["Draft", "Rejected"])
+    )
     .execute();
   return { entryId: editable.id, status: "Draft" };
 }
@@ -8762,18 +8805,24 @@ export async function postProjectStockTransfer(
             })
             .execute();
           const borrowed = ordered.find((b) => b.id === settlement.borrowId)!;
+          const borrowStatus = settlement.paidBack ? "Paid Back" : "Open";
           await trx
             .updateTable("projectBorrow")
             .set({
               quantityPaidBack: round(
                 Number(borrowed.quantityPaidBack) + settlement.quantity
               ),
-              status: settlement.paidBack ? "Paid Back" : "Open",
+              status: borrowStatus,
               updatedBy: userId,
               updatedAt: datetime.timestamp()
             })
             .where("id", "=", settlement.borrowId)
             .where("companyId", "=", companyId)
+            .where(
+              "status",
+              "in",
+              projectBorrowStatus.from(borrowStatus, ["Open"])
+            )
             .execute();
           variance += paybackVariance(
             settlement.borrowedUnitCost,
@@ -8874,6 +8923,14 @@ export async function postProjectStockTransfer(
       })
       .where("id", "=", header.id)
       .where("companyId", "=", companyId)
+      .where(
+        "status",
+        "in",
+        projectStockTransferStatus.from(
+          "Posted",
+          projectStockTransferActionFrom.post
+        )
+      )
       .execute();
 
     return {
@@ -11013,7 +11070,7 @@ export async function setChangeRequestStatus(
     .where("id", "=", args.changeRequestId)
     .where("projectId", "=", args.projectId)
     .where("companyId", "=", args.companyId)
-    .where("status", "in", [...args.from])
+    .where("status", "in", projectChangeRequestStatus.from(args.to, args.from))
     .returning("id")
     .executeTakeFirst();
   return Boolean(row);
@@ -11097,6 +11154,11 @@ export async function reopenChangeRequest(
       })
       .where("id", "=", args.changeRequestId)
       .where("companyId", "=", args.companyId)
+      .where(
+        "status",
+        "in",
+        projectChangeRequestStatus.from("Draft", ["Rejected", "Approved"])
+      )
       .execute();
     return { dropped: drop.length };
   });
@@ -11418,7 +11480,11 @@ export async function applyChangeRequest(
       })
       .where("id", "=", args.changeRequestId)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Approved")
+      .where(
+        "status",
+        "in",
+        projectChangeRequestStatus.from("Applied", ["Approved"])
+      )
       .returning("id")
       .executeTakeFirst();
     if (!applied) throw new Error("The change request is no longer Approved");
@@ -18183,7 +18249,11 @@ async function writeContractBillableItems(
       })
       .where("companyId", "=", companyId)
       .where("id", "in", writeOffIds)
-      .where("status", "in", ["Unbilled", "On Hold"])
+      .where(
+        "status",
+        "in",
+        projectBillableItemStatus.from("Written Off", ["Unbilled", "On Hold"])
+      )
       .executeTakeFirst();
     if (Number(writtenOff.numUpdatedRows) !== new Set(writeOffIds).size) {
       throw new Error(

@@ -72,6 +72,24 @@ import {
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import {
+  customerAssetStatus,
+  customerContractInvoiceStatus,
+  customerContractStatus,
+  fixedAssetStatus,
+  jobStatus,
+  projectBillableItemStatus,
+  quoteLineStatus,
+  quoteStatus,
+  rentalAgreementLineStatus,
+  rentalAgreementStatus,
+  rentalBillingPeriodStatus,
+  salesOrderStatus,
+  salesReturnOrderStatus,
+  salesRfqStatus,
+  serviceJobStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import {
   assertBalanced,
   distributeRoundingResidual,
   equals,
@@ -2650,6 +2668,7 @@ export async function finalizeQuote(
         updatedBy: userId
       })
       .eq("id", quoteId)
+      .in("status", quoteStatus.from("Sent"))
       .select("id")
   );
 
@@ -2664,7 +2683,14 @@ export async function finalizeQuote(
       updatedAt: datetime.timestamp(),
       updatedBy: userId
     })
-    .neq("status", "No Quote")
+    .in(
+      "status",
+      quoteLineStatus.from("Complete", [
+        "Not Started",
+        "In Progress",
+        "Complete"
+      ])
+    )
     .eq("quoteId", quoteId);
 
   // Gated on the quote reaching 'Sent' (the early return above), not on the
@@ -4118,9 +4144,12 @@ export async function updateSalesRFQStatus(
       : {})
   };
 
-  return requireAffected(
-    client.from("salesRfq").update(updateData).eq("id", update.id).select("id")
-  );
+  return client
+    .from("salesRfq")
+    .update(updateData)
+    .eq("id", update.id)
+    .in("status", salesRfqStatus.from(status))
+    .select("id");
 }
 
 export async function updateQuoteMaterialOrder(
@@ -4168,9 +4197,12 @@ export async function updateQuoteStatus(
     ...rest,
     ...(status === "Sent" ? { completedDate: datetime.timestamp() } : {})
   };
-  return requireAffected(
-    client.from("quote").update(updateData).eq("id", update.id).select("id")
-  );
+  return client
+    .from("quote")
+    .update(updateData)
+    .eq("id", update.id)
+    .in("status", quoteStatus.from(status))
+    .select("id");
 }
 
 export async function upsertMakeMethodFromQuoteLine(
@@ -6299,13 +6331,12 @@ export async function updateSalesOrderStatus(
       : {})
   };
 
-  return requireAffected(
-    client
-      .from("salesOrder")
-      .update(updateData)
-      .eq("id", update.id)
-      .select("id")
-  );
+  return client
+    .from("salesOrder")
+    .update(updateData)
+    .eq("id", update.id)
+    .in("status", salesOrderStatus.from(status))
+    .select("id");
 }
 
 export async function insertSalesOrder(
@@ -6591,6 +6622,13 @@ export async function cancelSalesOrder(
       cancelledJobIds: []
     };
   }
+  if (orderUpdate.data.length === 0) {
+    return {
+      success: false,
+      message: salesOrderStatus.refusal(null, "Cancelled"),
+      cancelledJobIds: []
+    };
+  }
 
   // Resolve the set of job ids to cancel.
   let jobIdsToCancel: string[];
@@ -6627,7 +6665,7 @@ export async function cancelSalesOrder(
     .from("job")
     .update({ status: "Cancelled", updatedBy: args.userId })
     .in("id", jobIdsToCancel)
-    .in("status", LIVE_JOB_STATUSES)
+    .in("status", jobStatus.from("Cancelled", LIVE_JOB_STATUSES))
     .select("id");
 
   if (jobUpdate.error) {
@@ -7950,6 +7988,7 @@ export async function confirmSalesReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", salesReturnOrderStatus.from(status))
       .execute();
   });
 }
@@ -8014,6 +8053,11 @@ export async function reopenSalesReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where(
+        "status",
+        "in",
+        salesReturnOrderStatus.from("Draft", ["To Receive", "Cancelled"])
+      )
       .execute();
   });
 }
@@ -8031,7 +8075,7 @@ export async function cancelSalesReturnOrder(
       .forUpdate()
       .executeTakeFirst();
     if (!order) throw new Error("Return order not found");
-    if (["Completed", "Cancelled"].includes(order.status)) {
+    if (salesReturnOrderStatus.is("locked", order.status)) {
       throw new Error(`Cannot cancel a return order in ${order.status} status`);
     }
 
@@ -8070,6 +8114,7 @@ export async function cancelSalesReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", salesReturnOrderStatus.from("Cancelled"))
       .execute();
 
     return { id };
@@ -8160,14 +8205,18 @@ export async function refreshSalesReturnOrderStatus(
     }))
   );
 
-  if (status !== order.status) {
-    await trx
-      .updateTable("salesReturnOrder")
-      .set({ status, updatedBy: userId, updatedAt: datetime.timestamp() })
-      .where("id", "=", salesReturnOrderId)
-      .where("companyId", "=", companyId)
-      .execute();
+  if (
+    status === order.status ||
+    !salesReturnOrderStatus.can(order.status, status)
+  ) {
+    return order.status;
   }
+  await trx
+    .updateTable("salesReturnOrder")
+    .set({ status, updatedBy: userId, updatedAt: datetime.timestamp() })
+    .where("id", "=", salesReturnOrderId)
+    .where("companyId", "=", companyId)
+    .execute();
   return status;
 }
 
@@ -9099,7 +9148,11 @@ export async function setSalesReturnOrderLineDisposition(
         .set({ status: "Available" })
         .where("id", "in", entityIds)
         .where("companyId", "=", companyId)
-        .where("status", "=", "On Hold")
+        .where(
+          "status",
+          "in",
+          trackedEntityStatus.from("Available", ["On Hold"])
+        )
         .returning(["id"])
         .execute();
       const flippedIds = new Set(flipped.map((row) => row.id));
@@ -9409,7 +9462,7 @@ export async function scrapServiceReturnLine(
     if (line.disposition === "Scrap") {
       throw new InvalidInputError("The unit is already scrapped");
     }
-    if (job && !["Completed", "Invoiced", "Cancelled"].includes(job.status)) {
+    if (job && !serviceJobStatus.is("locked", job.status)) {
       throw new InvalidInputError(
         `Complete service job ${job.serviceJobId} before scrapping the unit`
       );
@@ -9430,6 +9483,7 @@ export async function scrapServiceReturnLine(
         .set({ status: "Returned", updatedBy: userId, updatedAt: now })
         .where("id", "=", assetId)
         .where("companyId", "=", companyId)
+        .where("status", "in", customerAssetStatus.from("Returned"))
         .execute();
     }
 
@@ -9440,6 +9494,7 @@ export async function scrapServiceReturnLine(
         .set({ status: "Scrapped" })
         .where("id", "=", serialId)
         .where("companyId", "=", companyId)
+        .where("status", "in", trackedEntityStatus.from("Scrapped"))
         .returning(["id", "quantity"])
         .executeTakeFirst();
       if (scrapped) {
@@ -12332,24 +12387,11 @@ const METHOD_TYPES = [
 
 type MethodType = (typeof METHOD_TYPES)[number];
 
-const LINE_STATUSES = [
-  "Not Started",
-  "In Progress",
-  "Complete",
-  "No Quote"
-] as const;
+const LINE_STATUSES = quoteLineStatus.states;
 
 type LineStatus = (typeof LINE_STATUSES)[number];
 
-const QUOTE_STATUSES = [
-  "Draft",
-  "Sent",
-  "Ordered",
-  "Partial",
-  "Lost",
-  "Cancelled",
-  "Expired"
-] as const;
+const QUOTE_STATUSES = quoteStatus.states;
 
 type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 
@@ -14113,6 +14155,7 @@ async function releaseRecurringInvoiceStamps(
     })
     .where("companyId", "=", companyId)
     .where("salesInvoiceLineId", "in", salesInvoiceLineIds)
+    .where("status", "in", rentalBillingPeriodStatus.from("Pending"))
     .execute();
 
   await trx
@@ -14157,7 +14200,11 @@ async function releaseRecurringInvoiceStamps(
     })
     .where("companyId", "=", companyId)
     .where("id", "in", plannedInvoiceIds)
-    .where("status", "=", "Invoiced")
+    .where(
+      "status",
+      "in",
+      customerContractInvoiceStatus.from("Planned", ["Invoiced"])
+    )
     .where((eb) =>
       eb.not(
         eb.exists(
@@ -14196,6 +14243,7 @@ async function releaseProjectBillableItemStamps(
     })
     .where("companyId", "=", companyId)
     .where("salesInvoiceLineId", "in", salesInvoiceLineIds)
+    .where("status", "in", projectBillableItemStatus.from("Unbilled"))
     .execute();
 }
 
@@ -14226,7 +14274,7 @@ export async function releaseServiceJobInvoiceStamps(
       updatedAt: sql`now()`
     })
     .where("companyId", "=", companyId)
-    .where("status", "=", "Invoiced")
+    .where("status", "in", serviceJobStatus.from("Completed", ["Invoiced"]))
     .where((eb) =>
       serviceJobIds.length > 0
         ? eb.or([
@@ -14382,6 +14430,7 @@ export async function deleteRentalCreditMemoReleasingPeriods(
       })
       .where("companyId", "=", companyId)
       .where("memoId", "=", memoId)
+      .where("status", "in", rentalBillingPeriodStatus.from("Pending"))
       .execute();
     await trx
       .deleteFrom("memo")
@@ -14885,6 +14934,7 @@ export async function createContractFromSalesOrder(
         .set({ status, updatedBy: userId, updatedAt: sql`now()` })
         .where("id", "=", order.id)
         .where("companyId", "=", companyId)
+        .where("status", "in", salesOrderStatus.from(status))
         .execute();
     }
 
@@ -14964,6 +15014,7 @@ async function releaseContractSalesOrderLines(
       .set({ status, updatedBy: userId, updatedAt: sql`now()` })
       .where("companyId", "=", companyId)
       .where("id", "in", ids)
+      .where("status", "in", salesOrderStatus.from(status))
       .execute();
   }
 }
@@ -17981,6 +18032,7 @@ async function insertRentalCreditMemo(
       "in",
       credit.adjustments.map((row) => row.id)
     )
+    .where("status", "in", rentalBillingPeriodStatus.from("Invoiced"))
     .execute();
 
   return memo.id;
@@ -18089,6 +18141,7 @@ async function insertRentalInvoice(
     .whereRef("sil.companyId", "=", "p.companyId")
     .where("sil.invoiceId", "=", invoice.id)
     .where("p.companyId", "=", companyId)
+    .where("p.status", "in", rentalBillingPeriodStatus.from("Invoiced"))
     .execute();
 
   await trx
@@ -19163,6 +19216,11 @@ export async function returnRentalUnit(
     })
     .where("id", "=", line.id)
     .where("companyId", "=", companyId)
+    .where(
+      "status",
+      "in",
+      rentalAgreementLineStatus.from("Returned", [...RETURNABLE_LINE_STATUSES])
+    )
     .execute();
 
   // A sales-type unit's closing net investment moves back onto the books
@@ -19488,6 +19546,7 @@ async function returnResidual(
         })
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
+        .where("status", "in", trackedEntityStatus.from("Consumed"))
         .execute();
       await insertUnitActivity(trx, {
         type: "Capitalize",
@@ -19713,7 +19772,11 @@ export const CLOSABLE_LINE_STATUSES: ReadonlySet<
  *  the view's `fleetStatus` alone reads a Draft asset as Available). */
 export const RENTABLE_ASSET_STATUSES: ReadonlySet<
   validatorsEnums["fixedAssetStatus"]
-> = new Set(["Active", "Fully Depreciated"] as const);
+> = new Set(
+  fixedAssetStatus.states.filter((status) =>
+    fixedAssetStatus.is("rentable", status)
+  )
+);
 
 /** What `fleetAssets` says about one unit a line names. */
 export type FleetUnit = {
@@ -20033,6 +20096,7 @@ async function activate(
       .selectFrom("rentalAgreementLine")
       .select([
         "id",
+        "status",
         "fixedAssetId",
         "itemId",
         "trackedEntityId",
@@ -20101,6 +20165,13 @@ async function activate(
         continue;
       }
       const name = unit.fixedAssetId ?? unit.id ?? "A fleet unit";
+      const lineStatus = line.deliveredAt ? "On Rent" : "Pending";
+      if (!rentalAgreementLineStatus.can(line.status, lineStatus)) {
+        problems.push(
+          rentalAgreementLineStatus.refusal(line.status, lineStatus)
+        );
+        continue;
+      }
       const unavailable = unitAvailabilityError(
         {
           fixedAssetId: name,
@@ -20285,6 +20356,7 @@ async function activate(
       })
       .where("id", "=", agreement.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", rentalAgreementStatus.from("Active", ["Draft"]))
       .execute();
 
     return { id: agreement.id };
@@ -20456,7 +20528,11 @@ async function commenceSalesTypeLines(
       })
       .where("id", "=", asset.id)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...RENTABLE_ASSET_STATUSES])
+      .where(
+        "status",
+        "in",
+        fixedAssetStatus.from("Disposed", [...RENTABLE_ASSET_STATUSES])
+      )
       .executeTakeFirst();
     if (!disposed.numUpdatedRows) {
       throw new InvalidInputError(
@@ -20492,6 +20568,7 @@ async function commenceSalesTypeLines(
         })
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
+        .where("status", "in", trackedEntityStatus.from("Consumed"))
         .execute();
       await insertUnitActivity(trx, {
         type: "Lease Commencement",
@@ -20846,6 +20923,7 @@ async function close(
       })
       .where("id", "=", agreement.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", rentalAgreementStatus.from("Closed", ["Active"]))
       .execute();
 
     return { id: agreement.id };
@@ -20926,6 +21004,7 @@ async function cancel(
       })
       .where("id", "=", agreement.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", rentalAgreementStatus.from("Cancelled"))
       .execute();
 
     return { id: agreement.id };
@@ -22786,6 +22865,7 @@ async function confirm(
       })
       .where("id", "=", contract.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", customerContractStatus.from("Active", ["Draft"]))
       .execute();
 
     // 6. Bill the work posted before the contract was confirmed (P15).
@@ -24723,6 +24803,7 @@ async function processContract(
         })
         .where("id", "=", contract.id)
         .where("companyId", "=", companyId)
+        .where("status", "in", customerContractStatus.from("Ended", ["Active"]))
         .execute();
     }
   }
@@ -25448,6 +25529,7 @@ async function insertContractInvoice(
     .where("id", "=", args.plannedInvoiceId)
     .where("customerContractId", "=", contract.id)
     .where("companyId", "=", companyId)
+    .where("status", "in", customerContractInvoiceStatus.from("Invoiced"))
     .execute();
 
   await trx

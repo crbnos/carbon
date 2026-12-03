@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Gate } from "@carbon/database/access";
+import { projectStatus } from "@carbon/database/lifecycle";
 import { EPSILON, equals, round } from "@carbon/database/precision";
 import {
   isPlanLayerField,
@@ -262,25 +263,15 @@ export const projectValidator = z
   );
 
 /**
- * The status changes the project header offers, by current status. Release
- * opens a Draft project to charges; Close is final.
+ * Whether the project header offers a change from `from` to `to`: a move of
+ * the project's machine. Release opens a Draft project to charges; Close is
+ * final.
  */
-export const projectStatusTransitions: Record<
-  ProjectStatus,
-  readonly ProjectStatus[]
-> = {
-  Draft: ["Released"],
-  Released: ["On Hold", "Technically Complete"],
-  "On Hold": ["Released", "Technically Complete"],
-  "Technically Complete": ["Released", "Closed"],
-  Closed: []
-};
-
 export function canChangeProjectStatus(
   from: ProjectStatus,
   to: ProjectStatus
 ): boolean {
-  return projectStatusTransitions[from].includes(to);
+  return projectStatus.next(from).includes(to);
 }
 
 /**

@@ -3,6 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { GateLevel } from "@carbon/database/access";
+import {
+  pickingListStatus,
+  stockTransferStatus,
+  warehouseTransferStatus
+} from "@carbon/database/lifecycle";
 import { equals, round } from "@carbon/database/precision";
 import { getFieldDef } from "@carbon/utils/field-registry";
 import {
@@ -591,7 +596,7 @@ export const warehouseTransferStatusType = [
 export function isWarehouseTransferLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return warehouseTransferStatus.is("locked", status);
 }
 
 export type ReceiptSerialEntity = {
@@ -767,7 +772,7 @@ export function inventoryCountStatusFrom(to: "Draft" | "Pending"): {
 export function isStockTransferLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return stockTransferStatus.is("locked", status);
 }
 
 export const SAME_STORAGE_UNIT_MESSAGE =
@@ -948,9 +953,7 @@ export const pickingListLineStatusType = [
 export function isPickingListLocked(
   status: string | null | undefined
 ): boolean {
-  return (
-    status === "Completed" || status === "Partial" || status === "Cancelled"
-  );
+  return pickingListStatus.is("locked", status);
 }
 
 /**

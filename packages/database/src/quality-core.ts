@@ -6,6 +6,7 @@
 // engine (`./quality.ts`) shares.
 import type { Transaction } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
+import { inspectionStatus } from "./lifecycle/index.ts";
 
 type Ok<T> = { data: T; error: null };
 type Err = {
@@ -44,12 +45,7 @@ export type InspectionSource = "Receipt" | "Job Operation" | "Manual";
  * Cancelled is a manual lot taken off the queue with no verdict, or the lot
  * of a voided receipt.
  */
-export const INSPECTION_CLOSED_STATUSES = [
-  "Passed",
-  "Failed",
-  "Partial",
-  "Cancelled"
-] as const;
+export const INSPECTION_CLOSED_STATUSES = inspectionStatus.sets.closed;
 
 export function isInspectionClosed(status: string): boolean {
   return (INSPECTION_CLOSED_STATUSES as readonly string[]).includes(status);

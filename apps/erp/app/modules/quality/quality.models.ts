@@ -49,7 +49,7 @@ export const nonConformanceApprovalRequirement = ["MRB"] as const;
 
 export const nonConformanceSource = ["Internal", "External"] as const;
 
-export const nonConformanceStatus = [
+export const nonConformanceStatuses = [
   "Registered",
   "In Progress",
   "Closed"
@@ -87,8 +87,6 @@ export const nonConformanceAssociationType = [
   "trackedEntities",
   "inspections"
 ] as const;
-
-export const qualityDocumentStatus = ["Draft", "Active", "Archived"] as const;
 
 export const inspectionDocumentStatus = [
   "Draft",

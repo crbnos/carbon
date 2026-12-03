@@ -92,6 +92,12 @@ import { toJson } from "@carbon/database/json";
 import type { AccountType } from "@carbon/database/ledger";
 import { accountTypeFromClass, isAccountClass } from "@carbon/database/ledger";
 import {
+  makeMethodStatus,
+  quoteStatus,
+  salesRfqStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import {
   type BinStock,
   chooseHeldStockBin,
   chooseSourceBin,
@@ -9715,8 +9721,12 @@ export async function convertDocument(
           itemIds: [itemId],
           companyId
         });
-        if (!versions.some((version) => version.id === makeMethodId)) {
-          throw new NotFoundError("Make method not found");
+        const current = versions.find((version) => version.id === makeMethodId);
+        if (!current) throw new NotFoundError("Make method not found");
+        if (!makeMethodStatus.can(current.status, "Active")) {
+          throw new InvalidInputError(
+            makeMethodStatus.refusal(current.status, "Active")
+          );
         }
         const others = versions.filter(
           (version) => version.id !== makeMethodId
@@ -9737,7 +9747,11 @@ export async function convertDocument(
             .set({ status: "Archived" })
             .where("id", "in", activeMakeMethodIds)
             .where("companyId", "=", companyId)
-            .where("status", "=", "Active")
+            .where(
+              "status",
+              "in",
+              makeMethodStatus.from("Archived", ["Active"])
+            )
             .execute();
         }
 
@@ -10356,7 +10370,7 @@ export async function convertDocument(
             digitalQuoteAcceptedByEmail: digitalQuoteAcceptedByEmail ?? null
           })
           .where("id", "=", quote.data.id)
-          .where("status", "=", "Sent")
+          .where("status", "in", quoteStatus.from(newQuoteStatus, ["Sent"]))
           .where("companyId", "=", companyId)
           .executeTakeFirst();
 
@@ -10938,13 +10952,22 @@ export async function convertDocument(
             .execute();
         }
 
-        // update salesRfq status
-        await trx
+        const claimed = await trx
           .updateTable("salesRfq")
           .set({ status: "Ready for Quote" })
           .where("id", "=", id)
           .where("companyId", "=", companyId)
-          .execute();
+          .where(
+            "status",
+            "in",
+            salesRfqStatus.from("Ready for Quote", ["Ready for Quote"])
+          )
+          .executeTakeFirst();
+        if (Number(claimed.numUpdatedRows ?? 0) === 0) {
+          throw new InvalidInputError(
+            salesRfqStatus.refusal(null, "Ready for Quote")
+          );
+        }
 
         const rfqCustomerPartSeen = new Set<string>();
         const customerPartToItemInserts = salesRfqLinesWithItemIds
@@ -10982,6 +11005,11 @@ export async function convertDocument(
           })
           .where("id", "=", id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            salesRfqStatus.from("Quoted", ["Ready for Quote"])
+          )
           .execute();
 
         const updatedItemModels = salesRfqLinesWithItemIds
@@ -14097,18 +14125,21 @@ export async function createDocument(
               expirationDate: entity.expirationDate
             });
 
-            shrunkEntities.push({
-              id: entity.id,
-              // A parent drained to zero by the split is Consumed, not a
-              // zero-quantity Available husk; a Scrapped parent stays so.
-              // The Math.max clamp is kept deliberately: a receipt-line
-              // split over the parent's quantity has always clamped here
-              // rather than refused, and that is not this change to make.
-              data: settleQuantity({
-                quantity: Math.max(0, (entity.quantity ?? 0) - quantity),
-                status: entity.status
-              })
+            // A parent drained to zero by the split is Consumed, not a
+            // zero-quantity Available husk; a Scrapped parent stays so.
+            // The Math.max clamp is kept deliberately: a receipt-line
+            // split over the parent's quantity has always clamped here
+            // rather than refused, and that is not this change to make.
+            const settled = settleQuantity({
+              quantity: Math.max(0, (entity.quantity ?? 0) - quantity),
+              status: entity.status
             });
+            if (!trackedEntityStatus.can(entity.status, settled.status)) {
+              throw new InvalidInputError(
+                trackedEntityStatus.refusal(entity.status, settled.status)
+              );
+            }
+            shrunkEntities.push({ id: entity.id, data: settled });
           }
           for (const rows of chunked(splitEntities)) {
             await trx.insertInto("trackedEntity").values(rows).execute();

@@ -53,6 +53,16 @@ import {
 } from "@carbon/database/journal-posting-status";
 import { toJson, toJsonColumns } from "@carbon/database/json";
 import {
+  assemblyInstructionStatus,
+  assemblyInstructionStepStatus,
+  jobOperationBatchStatus,
+  jobOperationStatus,
+  jobStatus,
+  plannedOrderStatus,
+  planningActionStatus,
+  timesheetEntryStatus
+} from "@carbon/database/lifecycle";
+import {
   calculateQuoteLinePrices,
   getJobMethodTree,
   getQuoteMethodTree,
@@ -227,7 +237,7 @@ import {
   listCount,
   setGenericQueryFilters
 } from "~/utils/query";
-import { sanitize } from "~/utils/supabase";
+import { ruleError, sanitize } from "~/utils/supabase";
 import * as inventoryPostings from "../inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "../inventory/inventory.utils";
 import { getEmployeeJob } from "../people/people.service";
@@ -259,7 +269,7 @@ import {
   JOB_SUPPLY_STATUS_PRIORITY,
   type jobMaterialValidator,
   type jobOperationValidator,
-  type jobStatus,
+  type jobStatus as jobStatuses,
   type jobValidator,
   makeToAssetReleaseError,
   motionSchema,
@@ -3862,7 +3872,7 @@ export type JobReleaseReadiness = {
   jobs: {
     id: string;
     jobId: string;
-    status: (typeof jobStatus)[number] | null;
+    status: (typeof jobStatuses)[number] | null;
     manufacturingBlocked: boolean;
     // Quantity and scrap are both 0: the job page disables Release for it.
     nothingToMake: boolean;
@@ -4206,14 +4216,14 @@ export async function updateJobStatus(
   params: {
     id: string;
     companyId: string;
-    status: (typeof jobStatus)[number];
+    status: (typeof jobStatuses)[number];
     assignee?: string | null;
     updatedBy: string;
     // Flip only from one of these statuses. A release reads the status, then
     // runs for a while (recalculate, MRP) before it writes; a job someone
     // cancelled in between must not come back as Ready. `updated` is false
     // when the row no longer matched.
-    fromStatuses?: (typeof jobStatus)[number][];
+    fromStatuses?: (typeof jobStatuses)[number][];
   },
   { source = "erp" }: { source?: JobSource } = {}
 ) {
@@ -4234,7 +4244,8 @@ export async function updateJobStatus(
     .eq("companyId", companyId)
     .maybeSingle();
 
-  const update = client
+  const allowed = jobStatus.from(status);
+  const result = await client
     .from("job")
     .update({
       status,
@@ -4244,12 +4255,15 @@ export async function updateJobStatus(
       ...(clearsCompletion ? { completedDate: null } : {})
     })
     .eq("id", id)
-    .eq("companyId", companyId);
-  const result = fromStatuses
-    ? await update.in("status", fromStatuses).select("id")
-    : await update;
-  const updated =
-    !result.error && (!fromStatuses || (result.data?.length ?? 0) > 0);
+    .eq("companyId", companyId)
+    .in(
+      "status",
+      fromStatuses
+        ? allowed.filter((from) => fromStatuses.includes(from))
+        : allowed
+    )
+    .select("id");
+  const updated = !result.error && result.data.length > 0;
 
   if (prior.data) {
     const moment = jobStatusMoment({
@@ -4289,8 +4303,8 @@ export async function updateJobStatus(
  */
 export function jobStatusMoment(change: {
   updated: boolean;
-  priorStatus: (typeof jobStatus)[number];
-  status: (typeof jobStatus)[number];
+  priorStatus: (typeof jobStatuses)[number];
+  status: (typeof jobStatuses)[number];
 }): "production.jobReleased" | "production.jobHeld" | null {
   const { updated, priorStatus, status } = change;
   if (!updated || priorStatus === status) return null;
@@ -4574,7 +4588,7 @@ export async function insertJob(
     dueDate?: string;
     startDate?: string;
     priority?: number;
-    status?: (typeof jobStatus)[number];
+    status?: (typeof jobStatuses)[number];
     deadlineType?: (typeof deadlineTypes)[number];
     storageUnitId?: string;
     unitOfMeasureCode?: string;
@@ -5057,7 +5071,7 @@ export async function updateJob(
     quantity?: number;
     dueDate?: string | null;
     startDate?: string | null;
-    status?: (typeof jobStatus)[number];
+    status?: (typeof jobStatuses)[number];
     priority?: number;
     deadlineType?: (typeof deadlineTypes)[number];
     locationId?: string;
@@ -5273,7 +5287,7 @@ export async function upsertJob(
         updatedBy: string;
         customFields?: NonNullable<Json>;
       }),
-  status?: (typeof jobStatus)[number]
+  status?: (typeof jobStatuses)[number]
 ) {
   if ("updatedBy" in job) {
     return client
@@ -8916,7 +8930,7 @@ export async function updateAssemblyInstructionStatus(
   // copyAssemblyInstructionAsVersion), not bumped on publish. Activating a
   // version goes through activateAssemblyInstructionVersion; this remains for
   // any direct status write.
-  return client
+  const updated = await client
     .from("assemblyInstruction")
     .update({
       status: data.status,
@@ -8926,8 +8940,14 @@ export async function updateAssemblyInstructionStatus(
       updatedAt: new Date().toISOString()
     })
     .eq("id", id)
+    .in("status", assemblyInstructionStatus.from(data.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (updated.error || updated.data) return updated;
+  return {
+    data: null,
+    error: ruleError(assemblyInstructionStatus.refusal(null, data.status))
+  };
 }
 
 /**
@@ -9140,7 +9160,8 @@ export async function activateAssemblyInstructionVersion(
       .in(
         "id",
         previouslyActive.map((v) => v.id)
-      );
+      )
+      .in("status", assemblyInstructionStatus.from("Archived", ["Published"]));
     if (archive.error) return archive;
   }
 
@@ -9154,6 +9175,7 @@ export async function activateAssemblyInstructionVersion(
       updatedAt: now
     })
     .eq("id", id)
+    .in("status", assemblyInstructionStatus.from("Published"))
     .select("id")
     .single();
   if (publish.error) return publish;
@@ -10295,7 +10317,7 @@ export async function updateAssemblyInstructionStepStatus(
     updatedBy: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("assemblyInstructionStep")
     .update({
       status: data.status,
@@ -10303,8 +10325,14 @@ export async function updateAssemblyInstructionStepStatus(
       updatedAt: new Date().toISOString()
     })
     .eq("id", id)
+    .in("status", assemblyInstructionStepStatus.from(data.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (updated.error || updated.data) return updated;
+  return {
+    data: null,
+    error: ruleError(assemblyInstructionStepStatus.refusal(null, data.status))
+  };
 }
 
 /**
@@ -12516,7 +12544,7 @@ export async function dismissPlanningActions(
       })
       .where("id", "in", args.ids)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Open")
+      .where("status", "in", planningActionStatus.from("Dismissed", ["Open"]))
       .where(inPlanningWorklist(args.kind))
       .returning("id")
       .execute()
@@ -12543,7 +12571,7 @@ export async function markPlanningActionsActioned(
       })
       .where("id", "in", args.ids)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Open")
+      .where("status", "in", planningActionStatus.from("Actioned", ["Open"]))
       // The suggestion as it is at the claim — see claimPlanningActions.
       .returning(["id", "suggestedQuantity", "suggestedDate"])
       .execute()
@@ -13481,7 +13509,7 @@ export async function firmPlannedOrder(
       })
       .where("id", "=", args.id)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Planned")
+      .where("status", "in", plannedOrderStatus.from("Firm", ["Planned"]))
       .returning("id")
       .execute();
     return rows.length > 0;
@@ -14017,7 +14045,7 @@ export async function reopenPlanningActions(
     .update({ status: "Open" as const, updatedBy: args.userId })
     .in("id", args.ids)
     .eq("companyId", args.companyId)
-    .eq("status", "Actioned");
+    .in("status", planningActionStatus.from("Open", ["Actioned"]));
 }
 
 /**
@@ -14075,7 +14103,7 @@ export async function reopenDismissedPlanningActions(
       })
       .where("id", "in", args.ids)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Dismissed")
+      .where("status", "in", planningActionStatus.from("Open", ["Dismissed"]))
       .where(inPlanningWorklist(args.kind))
       .returning("id")
       .execute()
@@ -15101,7 +15129,7 @@ export async function stampSupplierChoices(
     : null;
 }
 
-export type JobStatus = (typeof jobStatus)[number];
+export type JobStatus = (typeof jobStatuses)[number];
 
 /**
  * Move a job from one of `from` to `to`, as one guarded UPDATE: the job must be
@@ -28308,6 +28336,11 @@ async function syncShopTimesheet(
       })
       .where("id", "=", kept.id)
       .where("companyId", "=", companyId)
+      .where(
+        "status",
+        "in",
+        timesheetEntryStatus.from("Draft", ["Draft", "Rejected"])
+      )
       .execute();
     return;
   }
@@ -31147,7 +31180,11 @@ async function completeBatch(
       .set({ status: "Completing", updatedBy: userId, updatedAt: now })
       .where("id", "=", batchId)
       .where("companyId", "=", companyId)
-      .where("status", "=", "Active")
+      .where(
+        "status",
+        "in",
+        jobOperationBatchStatus.from("Completing", ["Active"])
+      )
       .returning("id")
       .executeTakeFirst();
     if (!marked) throw new Error("Only an active batch can be completed");
@@ -31269,6 +31306,7 @@ async function completeBatch(
         .where("jobOperationBatchId", "=", batchId)
         .where("companyId", "=", companyId)
         .where("status", "!=", "Done")
+        .where("status", "in", jobOperationStatus.from("Done"))
         .execute();
     });
   }
@@ -31305,7 +31343,11 @@ async function completeBatch(
       .set({ status: "Completed", updatedBy: userId, updatedAt: now })
       .where("id", "=", batchId)
       .where("companyId", "=", companyId)
-      .where("status", "=", "Completing")
+      .where(
+        "status",
+        "in",
+        jobOperationBatchStatus.from("Completed", ["Completing"])
+      )
       .execute();
     if (partialOperations.length) {
       await trx
@@ -31736,7 +31778,11 @@ export async function batchOperation(
           })
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Planned")
+          .where(
+            "status",
+            "in",
+            jobOperationBatchStatus.from("Active", ["Planned"])
+          )
           .returning("id")
           .executeTakeFirst();
         if (!released) {
@@ -31785,7 +31831,11 @@ export async function batchOperation(
           })
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Active")
+          .where(
+            "status",
+            "in",
+            jobOperationBatchStatus.from("Planned", ["Active"])
+          )
           .returning("id")
           .executeTakeFirst();
         if (!unreleased) {
@@ -32538,7 +32588,7 @@ export async function claimPlanningActions(
     .set({ status: "Actioned", updatedBy: args.userId, updatedAt: args.now })
     .where("id", "in", args.ids)
     .where("companyId", "=", args.companyId)
-    .where("status", "=", "Open")
+    .where("status", "in", planningActionStatus.from("Actioned", ["Open"]))
     .returning(["id", "suggestedDate", "suggestedQuantity"])
     .execute();
   return new Map(

@@ -14,6 +14,7 @@
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { toJson } from "@carbon/database/json";
+import { projectStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { datetime } from "@carbon/utils/datetime";
 import { formatMoney } from "@carbon/utils/format";
@@ -1111,7 +1112,7 @@ export async function stopWork(
     return refuse("Only a Released project can stop work.");
   }
 
-  return client
+  const stopped = await client
     .from("project")
     .update({
       status: "On Hold",
@@ -1121,8 +1122,13 @@ export async function stopWork(
     })
     .eq("id", projectId)
     .eq("companyId", companyId)
+    .in("status", projectStatus.from("On Hold", ["Released"]))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!stopped.error && !stopped.data) {
+    return refuse(projectStatus.refusal(null, "On Hold"));
+  }
+  return stopped;
 }
 
 /**
@@ -1137,7 +1143,7 @@ export async function resumeWork(
   const { companyId, userId, projectId } = args;
   const project = await client
     .from("project")
-    .select("id, stopWorkDate")
+    .select("id, status, stopWorkDate")
     .eq("id", projectId)
     .eq("companyId", companyId)
     .single();
@@ -1146,7 +1152,7 @@ export async function resumeWork(
     return refuse("This project has no stop-work order.");
   }
 
-  return client
+  const resumed = await client
     .from("project")
     .update({
       status: "Released",
@@ -1156,6 +1162,11 @@ export async function resumeWork(
     })
     .eq("id", projectId)
     .eq("companyId", companyId)
+    .in("status", projectStatus.from("Released"))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!resumed.error && !resumed.data) {
+    return refuse(projectStatus.refusal(project.data.status, "Released"));
+  }
+  return resumed;
 }

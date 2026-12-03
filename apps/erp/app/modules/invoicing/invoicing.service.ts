@@ -84,6 +84,26 @@ import {
   debitSigned,
   isAccountClass
 } from "@carbon/database/ledger";
+import {
+  customerContractInvoiceStatus,
+  fixedAssetStatus,
+  forceDeleteRequestStatus,
+  inspectionStatus,
+  leasePaymentStatus,
+  memoStatus,
+  paymentStatus,
+  projectBillableItemStatus,
+  purchaseInvoiceStatus,
+  purchaseOrderStatus,
+  receiptStatus,
+  rentalAgreementLineStatus,
+  rentalBillingPeriodStatus,
+  salesInvoiceStatus,
+  salesOrderStatus,
+  serviceJobStatus,
+  shipmentStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
 import {
   createAutomaticPaymentRequest,
@@ -11489,6 +11509,7 @@ export async function postSalesInvoice(
               })
               .where("id", "=", salesOrderId)
               .where("companyId", "=", companyId)
+              .where("status", "in", salesOrderStatus.from(status))
               .execute();
           }
 
@@ -11739,7 +11760,11 @@ export async function postSalesInvoice(
               .where("companyId", "=", companyId)
               .where("id", "in", soldAgreementLineIds)
               .where("lessorClassification", "=", "Sale")
-              .where("status", "=", "On Rent")
+              .where(
+                "status",
+                "in",
+                rentalAgreementLineStatus.from("Sold", ["On Rent"])
+              )
               .executeTakeFirst();
             if (Number(sold.numUpdatedRows) !== soldAgreementLineIds.length) {
               throw new Error(
@@ -11946,7 +11971,10 @@ export async function postSalesInvoice(
               .execute();
           }
           if (journal.directDisposals.length > 0) {
-            await trx
+            const disposedIds = new Set(
+              journal.directDisposals.map((entry) => entry.assetId)
+            );
+            const disposed = await trx
               .updateTable("fixedAsset")
               .set({
                 status: "Disposed",
@@ -11954,13 +11982,15 @@ export async function postSalesInvoice(
                 disposalMethod: "Sale",
                 updatedBy: userId
               })
-              .where(
-                "id",
-                "in",
-                journal.directDisposals.map((entry) => entry.assetId)
-              )
+              .where("id", "in", [...disposedIds])
               .where("companyId", "=", companyId)
-              .execute();
+              .where("status", "in", fixedAssetStatus.from("Disposed"))
+              .executeTakeFirst();
+            if (Number(disposed.numUpdatedRows) !== disposedIds.size) {
+              throw new InvalidInputError(
+                fixedAssetStatus.refusal(null, "Disposed")
+              );
+            }
             await trx
               .insertInto("fixedAssetDisposal")
               .values(
@@ -11994,7 +12024,7 @@ export async function postSalesInvoice(
             (backdatedTo && invoiceHeader.dateDue) ||
             calculateDueDate(dateIssued, paymentTerm);
 
-          await trx
+          const submitted = await trx
             .updateTable("salesInvoice")
             .set({
               dateIssued,
@@ -12004,7 +12034,17 @@ export async function postSalesInvoice(
             })
             .where("id", "=", invoiceId)
             .where("companyId", "=", companyId)
-            .execute();
+            .where(
+              "status",
+              "in",
+              salesInvoiceStatus.from("Submitted", ["Draft", "Pending"])
+            )
+            .executeTakeFirst();
+          if (!submitted.numUpdatedRows) {
+            throw new InvalidInputError(
+              salesInvoiceStatus.refusal(null, "Submitted")
+            );
+          }
         });
         break;
       }
@@ -12235,6 +12275,11 @@ export async function postSalesInvoice(
           if (locked?.status === "Voided") {
             throw new InvalidInputError("Sales invoice is already voided");
           }
+          if (locked && !salesInvoiceStatus.can(locked.status, "Voided")) {
+            throw new InvalidInputError(
+              salesInvoiceStatus.refusal(locked.status, "Voided")
+            );
+          }
           await refuseVoidOfSettledInvoice(trx, "sales", {
             companyId,
             invoiceId,
@@ -12390,6 +12435,7 @@ export async function postSalesInvoice(
               })
               .where("companyId", "=", companyId)
               .where("salesInvoiceLineId", "in", rentalLineIds)
+              .where("status", "in", rentalBillingPeriodStatus.from("Pending"))
               .execute();
             await trx
               .updateTable("rentalAgreementCharge")
@@ -12422,7 +12468,11 @@ export async function postSalesInvoice(
                 .set({ status: "On Rent", updatedBy: userId, updatedAt })
                 .where("companyId", "=", companyId)
                 .where("id", "in", soldAgreementLineIds)
-                .where("status", "=", "Sold")
+                .where(
+                  "status",
+                  "in",
+                  rentalAgreementLineStatus.from("On Rent", ["Sold"])
+                )
                 .execute();
             }
           }
@@ -12455,6 +12505,11 @@ export async function postSalesInvoice(
             })
             .where("companyId", "=", companyId)
             .where("salesInvoiceId", "=", invoiceId)
+            .where(
+              "status",
+              "in",
+              customerContractInvoiceStatus.from("Planned")
+            )
             .execute();
 
           // A project billing or service order invoice: its billable items
@@ -12472,7 +12527,11 @@ export async function postSalesInvoice(
               })
               .where("companyId", "=", companyId)
               .where("salesInvoiceLineId", "in", invoiceLineIds)
-              .where("status", "=", "Billed")
+              .where(
+                "status",
+                "in",
+                projectBillableItemStatus.from("Unbilled", ["Billed"])
+              )
               .execute();
           }
 
@@ -12494,7 +12553,11 @@ export async function postSalesInvoice(
               updatedAt: datetime.timestamp()
             })
             .where("companyId", "=", companyId)
-            .where("status", "=", "Invoiced")
+            .where(
+              "status",
+              "in",
+              serviceJobStatus.from("Completed", ["Invoiced"])
+            )
             .where((eb) =>
               voidedServiceJobIds.length > 0
                 ? eb.or([
@@ -12576,6 +12639,7 @@ export async function postSalesInvoice(
               })
               .where("id", "=", salesOrderId)
               .where("companyId", "=", companyId)
+              .where("status", "in", salesOrderStatus.from(status))
               .execute();
           }
 
@@ -12783,22 +12847,22 @@ export async function postSalesInvoice(
 
           // Delete invoice-created shipments
           if (invoiceShipments && invoiceShipments.length > 0) {
-            const shipmentUpdates: {
-              id: string;
-              data: Database["public"]["Tables"]["shipment"]["Update"];
-            }[] = [];
-            for (const shipment of invoiceShipments) {
-              shipmentUpdates.push({
-                id: shipment.id,
-                data: {
-                  invoiced: false,
-                  status: "Voided",
-                  updatedAt: today,
-                  updatedBy: userId
-                }
-              });
-            }
-            await updateRowsById(trx, "shipment", companyId, shipmentUpdates);
+            await trx
+              .updateTable("shipment")
+              .set({
+                invoiced: false,
+                status: "Voided",
+                updatedAt: today,
+                updatedBy: userId
+              })
+              .where(
+                "id",
+                "in",
+                invoiceShipments.map((shipment) => shipment.id)
+              )
+              .where("companyId", "=", companyId)
+              .where("status", "in", shipmentStatus.from("Voided"))
+              .execute();
           }
 
           // Remove invoiced flag from related shipment if it exists
@@ -12823,6 +12887,7 @@ export async function postSalesInvoice(
             })
             .where("id", "=", invoiceId)
             .where("companyId", "=", companyId)
+            .where("status", "in", salesInvoiceStatus.from("Voided"))
             .execute();
         });
 
@@ -12841,7 +12906,11 @@ export async function postSalesInvoice(
         db,
         "salesInvoice",
         { status: "Draft" },
-        { id: invoiceId, companyId }
+        {
+          id: invoiceId,
+          companyId,
+          status: [...salesInvoiceStatus.from("Draft", ["Pending"])]
+        }
       );
     }
     throw err;
@@ -13505,6 +13574,7 @@ export function postMemoTransaction(
           })
           .where("companyId", "=", companyId)
           .where("memoId", "=", memoId)
+          .where("status", "in", rentalBillingPeriodStatus.from("Pending"))
           .execute();
       }
       await trx
@@ -13518,6 +13588,7 @@ export function postMemoTransaction(
         })
         .where("id", "=", memoId)
         .where("companyId", "=", companyId)
+        .where("status", "in", memoStatus.from("Voided", ["Posted"]))
         .execute();
       return { journalId };
     }
@@ -13906,6 +13977,7 @@ export function postMemoTransaction(
       })
       .where("id", "=", memoId)
       .where("companyId", "=", companyId)
+      .where("status", "in", memoStatus.from("Posted", ["Draft"]))
       .execute();
     return { journalId };
   });
@@ -15738,6 +15810,7 @@ export function postPaymentTransaction(
         })
         .where("id", "=", paymentId)
         .where("companyId", "=", companyId)
+        .where("status", "in", paymentStatus.from("Voided", ["Posted"]))
         .execute();
       // The requests it settled are unpaid again, with the void or not at all.
       await releasePaymentRequestsOfPayment(trx, {
@@ -16616,6 +16689,7 @@ export function postPaymentTransaction(
       })
       .where("id", "=", paymentId)
       .where("companyId", "=", companyId)
+      .where("status", "in", paymentStatus.from("Posted", ["Draft"]))
       .execute();
     return { journalId };
   });
@@ -19117,6 +19191,11 @@ export async function postPurchaseInvoice(
         if (locked?.status === "Voided") {
           throw new InvalidInputError("Purchase invoice is already voided");
         }
+        if (locked && !purchaseInvoiceStatus.can(locked.status, "Voided")) {
+          throw new InvalidInputError(
+            purchaseInvoiceStatus.refusal(locked.status, "Voided")
+          );
+        }
         await refuseVoidOfSettledInvoice(trx, "purchase", {
           companyId,
           invoiceId,
@@ -19201,7 +19280,11 @@ export async function postPurchaseInvoice(
             .set({ status })
             .where("id", "in", ids)
             .where("companyId", "=", companyId)
-            .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+            .where(
+              "status",
+              "in",
+              purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+            )
             .execute();
         }
 
@@ -19430,6 +19513,7 @@ export async function postPurchaseInvoice(
             })
             .where("purchaseInvoiceLineId", "in", leaseLineIds)
             .where("companyId", "=", companyId)
+            .where("status", "in", leasePaymentStatus.from("Pending"))
             .execute();
         }
 
@@ -19442,6 +19526,7 @@ export async function postPurchaseInvoice(
           })
           .where("id", "=", invoiceId)
           .where("companyId", "=", companyId)
+          .where("status", "in", purchaseInvoiceStatus.from("Voided"))
           .execute();
       });
 
@@ -20667,7 +20752,11 @@ export async function postPurchaseInvoice(
           })
           .where("id", "=", purchaseOrderId)
           .where("companyId", "=", companyId)
-          .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+          .where(
+            "status",
+            "in",
+            purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+          )
           .execute();
       }
 
@@ -21059,6 +21148,11 @@ export async function postPurchaseInvoice(
         })
         .where("id", "=", invoiceId)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          purchaseInvoiceStatus.from("Open", ["Draft", "Pending"])
+        )
         .execute();
 
       // In this transaction, after the invoice is Open: a failed post leaves
@@ -21086,7 +21180,11 @@ export async function postPurchaseInvoice(
         db,
         "purchaseInvoice",
         { status: "Draft" },
-        { id: invoiceId, companyId, status: "Pending" }
+        {
+          id: invoiceId,
+          companyId,
+          status: [...purchaseInvoiceStatus.from("Draft", ["Pending"])]
+        }
       );
     }
     throw err;
@@ -21602,7 +21700,7 @@ export async function deleteForceDeleteDocument(
         .where("companyId", "=", companyId)
         .where("sourceDocument", "=", "Purchase Invoice")
         .where("sourceDocumentId", "=", document.id)
-        .where("status", "=", "Posted")
+        .where("status", "in", receiptStatus.from("Voided", ["Posted"]))
         .execute();
       await deletePurchaseInvoiceReleasingLeases(trx, {
         companyId,
@@ -21748,6 +21846,7 @@ export async function claimForceDeleteRequest(
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
     .where("documentType", "=", documentType)
+    .where("status", "in", forceDeleteRequestStatus.from("Approving"))
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -21778,7 +21877,11 @@ export async function releaseExpiredForceDeleteClaim(
     .set({ status: "Pending", decidedBy: null, decidedAt: null })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      forceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedAt", "<", sql<string>`now() - interval '10 minutes'`)
     .execute();
 }
@@ -21803,7 +21906,11 @@ export async function releaseForceDeleteClaim(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      forceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedBy", "=", userId)
     .execute();
 }
@@ -22523,7 +22630,7 @@ async function reverseDocumentStock(
         .where("companyId", "=", companyId)
         .where("sourceDocument", "=", "Receipt")
         .where("sourceDocumentId", "=", document.id)
-        .where("status", "<>", "Cancelled")
+        .where("status", "in", inspectionStatus.from("Cancelled"))
         .execute();
     }
     if (rows.length === 0) return;
@@ -22657,7 +22764,16 @@ async function reverseDocumentStock(
         .set({ quantity: 0, status: "Consumed" })
         .where("companyId", "=", companyId)
         .where("id", "in", trackedIds)
-        .where("status", "not in", ["Scrapped", "Rejected"])
+        .where(
+          "status",
+          "in",
+          trackedEntityStatus.from("Consumed", [
+            "Available",
+            "Reserved",
+            "On Hold",
+            "Consumed"
+          ])
+        )
         .execute();
       await tx
         .updateTable("trackedEntity")
@@ -22842,7 +22958,11 @@ async function restorePurchaseOrderInvoiced(
       .set({ status, updatedBy: userId, updatedAt: now })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+      .where(
+        "status",
+        "in",
+        purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+      )
       .execute();
   }
 }
@@ -22898,6 +23018,7 @@ async function restoreSalesOrderInvoiced(
     .where("companyId", "=", companyId)
     .where("sourceDocument", "=", "Sales Invoice")
     .where("sourceDocumentId", "=", invoiceId)
+    .where("status", "in", shipmentStatus.from("Voided"))
     .execute();
   if (invoice?.shipmentId) {
     await tx
@@ -22996,6 +23117,7 @@ async function restoreSalesOrderInvoiced(
       .set({ status, updatedBy: userId, updatedAt: now })
       .where("id", "=", salesOrderId)
       .where("companyId", "=", companyId)
+      .where("status", "in", salesOrderStatus.from(status))
       .execute();
   }
 }

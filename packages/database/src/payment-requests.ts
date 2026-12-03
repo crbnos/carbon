@@ -10,9 +10,8 @@
 
 import { type Kysely, sql } from "kysely";
 import type { KyselyDatabase, KyselyTx } from "./client.ts";
+import { paymentRequestStatus } from "./lifecycle/index.ts";
 import {
-  canTransitionPaymentRequest,
-  EDITABLE_PAYMENT_REQUEST_STATUSES,
   OPEN_PAYMENT_REQUEST_STATUSES,
   type PaymentRequestStatus
 } from "./payment-request-lifecycle.ts";
@@ -393,11 +392,7 @@ export async function updatePaymentRequest(
   // Document first, then the request: the same lock order as create.
   const document = await lockPaymentRequestTarget(db, companyId, target);
   refuseUnlessTakesRequests(document);
-  if (
-    !(EDITABLE_PAYMENT_REQUEST_STATUSES as readonly string[]).includes(
-      current.status
-    )
-  ) {
+  if (!paymentRequestStatus.is("editable", current.status)) {
     throw new PaymentRequestRefusal(
       `A ${current.status} request can no longer be edited`
     );
@@ -503,7 +498,7 @@ export async function releasePaymentRequestsOfPayment(
     })
     .where("companyId", "=", args.companyId)
     .where("paymentId", "=", args.paymentId)
-    .where("status", "=", "Paid")
+    .where("status", "in", paymentRequestStatus.from("Planned", ["Paid"]))
     .execute();
 }
 
@@ -529,14 +524,13 @@ export async function transitionPaymentRequest(
 ) {
   const from = args.from.filter((status) =>
     status === args.to
-      ? (EDITABLE_PAYMENT_REQUEST_STATUSES as readonly string[]).includes(
-          status
-        )
-      : canTransitionPaymentRequest(status, args.to)
+      ? paymentRequestStatus.is("editable", status)
+      : paymentRequestStatus.can(status, args.to)
   );
+  const current = args.from.length === 1 ? (args.from[0] ?? null) : null;
   if (!from.length) {
     throw new PaymentRequestRefusal(
-      `A request cannot move to ${args.to} from ${args.from.join(" or ")}`
+      paymentRequestStatus.refusal(current, args.to)
     );
   }
   const row = await db
@@ -554,7 +548,7 @@ export async function transitionPaymentRequest(
     .executeTakeFirst();
   if (!row) {
     throw new PaymentRequestRefusal(
-      "This request changed. Reload and try again."
+      paymentRequestStatus.refusal(null, args.to)
     );
   }
   return row;

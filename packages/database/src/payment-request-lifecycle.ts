@@ -14,7 +14,11 @@ export const paymentRequestStatusTypes = [
 ] as const;
 export type PaymentRequestStatus = (typeof paymentRequestStatusTypes)[number];
 
-/** The statuses each status may move to. The service is the only writer. */
+/**
+ * The moves a person makes from the payment request list. Each is a move of
+ * `paymentRequestStatus`, which also holds the moves only the system makes
+ * (a released payment sets Paid back to Planned).
+ */
 export const paymentRequestTransitions: Record<
   PaymentRequestStatus,
   readonly PaymentRequestStatus[]

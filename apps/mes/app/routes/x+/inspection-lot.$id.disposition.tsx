@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
@@ -345,7 +346,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
         .from("trackedEntity")
         .update({ status: "Rejected" })
         .in("id", scrapEntityIds)
-        .eq("companyId", companyId);
+        .eq("companyId", companyId)
+        .in("status", trackedEntityStatus.from("Rejected"));
       if (flip.error) {
         warnings.push("failed to mark scrapped units Rejected");
       }

@@ -17,6 +17,13 @@ import {
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import {
+  approvalRequestStatus,
+  purchaseOrderForceDeleteRequestStatus,
+  purchaseOrderStatus,
+  supplierQuoteStatus,
+  supplierSupplierStatus
+} from "@carbon/database/lifecycle";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
 import {
   convertUnitPrice,
@@ -366,7 +373,8 @@ export const cancelPurchasingRfq = defineServiceFn({
         .from("supplierQuote")
         .update({ status: "Cancelled", updatedBy: ctx.auditUserId })
         .in("id", quoteIds)
-        .eq("companyId", ctx.company.id);
+        .eq("companyId", ctx.company.id)
+        .in("status", supplierQuoteStatus.from("Cancelled"));
       if (quotes.error) {
         logger.error("Failed to cancel the RFQ's supplier quotes", {
           companyId: ctx.company.id,
@@ -1091,28 +1099,33 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       return ctx.error("internal", "Failed to save quote prices", failed.error);
     }
 
-    const submitted = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Active",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            lastSubmittedBy: submittedBy,
-            lastSubmittedByEmail: submittedByEmail,
-            lastSubmittedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const submitted = await client
+      .from("supplierQuote")
+      .update({
+        status: "Active",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          lastSubmittedBy: submittedBy,
+          lastSubmittedByEmail: submittedByEmail,
+          lastSubmittedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", companyId)
+      .in("status", supplierQuoteStatus.from("Active"))
+      .select("id");
     if (submitted.error) {
       return ctx.error(
         "internal",
         "Failed to submit the quote",
         submitted.error
+      );
+    }
+    if (submitted.data.length === 0) {
+      return ctx.error(
+        "rule",
+        supplierQuoteStatus.refusal(quote.status, "Active")
       );
     }
 
@@ -1169,29 +1182,34 @@ export const declineDigitalSupplierQuote = defineServiceFn({
     if (quote instanceof CarbonError) return quote;
 
     const now = datetime.timestamp();
-    const declined = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Declined",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            declineNote: note ?? null,
-            declinedBy: submittedBy,
-            declinedByEmail: submittedByEmail,
-            declinedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
+    const declined = await client
+      .from("supplierQuote")
+      .update({
+        status: "Declined",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          declineNote: note ?? null,
+          declinedBy: submittedBy,
+          declinedByEmail: submittedByEmail,
+          declinedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", ctx.company.id)
+      .in("status", supplierQuoteStatus.from("Declined"))
+      .select("id");
     if (declined.error) {
       return ctx.error(
         "internal",
         "Failed to decline the quote",
         declined.error
+      );
+    }
+    if (declined.data.length === 0) {
+      return ctx.error(
+        "rule",
+        supplierQuoteStatus.refusal(quote.status, "Declined")
       );
     }
 
@@ -1297,6 +1315,7 @@ export const requestSupplierApproval = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Pending"))
         .select("id")
     );
     if (update.error) {
@@ -1363,6 +1382,7 @@ export const deactivateSupplier = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Inactive"))
         .select("id")
     );
     if (update.error) {
@@ -2969,6 +2989,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           })
           .where("id", "=", approval.id)
           .where("companyId", "=", companyId)
+          .where("status", "in", approvalRequestStatus.from(decided))
           .execute();
         await db
           .updateTable("purchaseOrderForceDeleteRequest")
@@ -2982,6 +3003,13 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           })
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            purchaseOrderForceDeleteRequestStatus.from(
+              decision === "approve" ? "Executed" : "Rejected"
+            )
+          )
           .execute();
 
         if (decision === "approve" && request.purchaseOrderId) {
@@ -3090,6 +3118,11 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         })
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          purchaseOrderForceDeleteRequestStatus.from("Cancelled")
+        )
         .execute();
       await db
         .updateTable("approvalRequest")
@@ -3097,7 +3130,11 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         .where("documentType", "=", "purchaseOrderForceDelete")
         .where("documentId", "=", requestId)
         .where("companyId", "=", companyId)
-        .where("status", "=", "Pending")
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Cancelled", ["Pending"])
+        )
         .execute();
       return request;
     });
@@ -3233,14 +3270,19 @@ export const reopenPurchaseOrder = defineServiceFn({
           });
         }
         if (!createRevision) {
-          await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+          const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
             id: purchaseOrderId,
             companyId,
             status,
             assignee: undefined,
             updatedBy: userId
           });
-          return false;
+          return rows === 0
+            ? tx.error(
+                "rule",
+                purchaseOrderStatus.refusal(currentStatus, status)
+              )
+            : false;
         }
         const rows = await service.reopenPurchaseOrderAsRevision(
           tx.asSystem.pg,
@@ -3309,19 +3351,23 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
           userId: ctx.auditUserId,
           purchaseOrderIds: [purchaseOrderId]
         });
-        await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+        const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
           id: purchaseOrderId,
           companyId: ctx.company.id,
           status: "Closed",
           assignee: null,
           updatedBy: ctx.auditUserId
         });
+        if (rows === 0) {
+          return tx.error("rule", purchaseOrderStatus.refusal(null, "Closed"));
+        }
         return requests.length;
       })
       .catch((err) =>
         ctx.error("internal", "Failed to update purchasing order status", err)
       );
     if (closed instanceof CarbonError) return closed;
+    if (closed.error) return closed.error;
     if (closed.data) {
       logger.info("Cancelled pending approval requests when closing", {
         companyId: ctx.company.id,
@@ -3544,10 +3590,10 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           })
         )
         .catch((err) =>
-          ctx.error(
-            "internal",
-            "Failed to submit the purchase order for approval",
-            err
+          service.refusedBy(
+            ctx,
+            err,
+            "Failed to submit the purchase order for approval"
           )
         );
       if (submitted instanceof CarbonError) return submitted;
@@ -3591,10 +3637,10 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       userId
     );
     if (finalize.error) {
-      return ctx.error(
-        "internal",
-        "Failed to finalize purchase order",
-        finalize.error
+      return service.refusedBy(
+        ctx,
+        finalize.error,
+        "Failed to finalize purchase order"
       );
     }
     trackWorkEvent(

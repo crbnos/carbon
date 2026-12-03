@@ -9,6 +9,14 @@ import {
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
+import {
+  approvalRequestStatus,
+  changeOrderStatus,
+  projectChangeRequestStatus,
+  purchaseOrderStatus,
+  qualityDocumentStatus,
+  supplierSupplierStatus
+} from "@carbon/database/lifecycle";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import { isInternalEmail } from "@carbon/utils/const";
@@ -207,8 +215,17 @@ export async function approveRequest(
           updatedAt: now
         })
         .where("id", "=", id)
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Approved", ["Pending"])
+        )
         .returning(["id", "documentType", "documentId"])
-        .executeTakeFirstOrThrow();
+        .executeTakeFirst();
+
+      if (!updatedApproval) {
+        throw new Error(approvalRequestStatus.refusal(null, "Approved"));
+      }
 
       // 2. Update document status based on type
       if (documentType === "purchaseOrder") {
@@ -226,7 +243,6 @@ export async function approveRequest(
 
         const { status: calculatedStatus } = getPurchaseOrderStatus(lines);
 
-        // Update PO status (only if currently "Needs Approval")
         const poUpdate = await trx
           .updateTable("purchaseOrder")
           .set({
@@ -236,14 +252,16 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Needs Approval")
+          .where(
+            "status",
+            "in",
+            purchaseOrderStatus.from(calculatedStatus, ["Needs Approval"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!poUpdate) {
-          throw new Error(
-            "Failed to update purchase order status - it may no longer be in 'Needs Approval' state"
-          );
+          throw new Error(purchaseOrderStatus.refusal(null, calculatedStatus));
         }
       } else if (documentType === "qualityDocument") {
         const qdUpdate = await trx
@@ -255,11 +273,12 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
+          .where("status", "in", qualityDocumentStatus.from("Active"))
           .returning(["id"])
           .executeTakeFirst();
 
         if (!qdUpdate) {
-          throw new Error("Failed to update quality document status");
+          throw new Error(qualityDocumentStatus.refusal(null, "Active"));
         }
       } else if (documentType === "supplier") {
         const supplierUpdate = await trx
@@ -271,11 +290,12 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
+          .where("supplierStatus", "in", supplierSupplierStatus.from("Active"))
           .returning(["id"])
           .executeTakeFirst();
 
         if (!supplierUpdate) {
-          throw new Error("Failed to update supplier status");
+          throw new Error(supplierSupplierStatus.refusal(null, "Active"));
         }
       } else if (documentType === "projectChangeRequest") {
         // Only the status moves here. The ERP route applies the change
@@ -292,14 +312,16 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "In Review")
+          .where(
+            "status",
+            "in",
+            projectChangeRequestStatus.from("Approved", ["In Review"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!changeRequestUpdate) {
-          throw new Error(
-            "Failed to update change request status - it may no longer be 'In Review'"
-          );
+          throw new Error(projectChangeRequestStatus.refusal(null, "Approved"));
         }
       } else if (documentType === "changeOrder") {
         // Approval is the gate on Engineering Complete -> Implementation, so
@@ -313,14 +335,16 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Engineering Complete")
+          .where(
+            "status",
+            "in",
+            changeOrderStatus.from("Implementation", ["Engineering Complete"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!changeOrderUpdate) {
-          throw new Error(
-            "Failed to update change notice status - it may no longer be in 'Engineering Complete' state"
-          );
+          throw new Error(changeOrderStatus.refusal(null, "Implementation"));
         }
       }
 
@@ -509,7 +533,7 @@ export async function cancelApprovalRequest(
     };
   }
 
-  return client
+  const cancelled = await client
     .from("approvalRequest")
     .update({
       status: "Cancelled",
@@ -517,8 +541,17 @@ export async function cancelApprovalRequest(
       updatedAt: new Date().toISOString()
     })
     .eq("id", id)
+    .in("status", approvalRequestStatus.from("Cancelled", ["Pending"]))
     .select("id")
-    .single();
+    .maybeSingle();
+
+  if (!cancelled.error && !cancelled.data) {
+    return {
+      error: { message: approvalRequestStatus.refusal(null, "Cancelled") },
+      data: null
+    };
+  }
+  return cancelled;
 }
 
 export async function canViewApprovalRequest(
@@ -1168,8 +1201,17 @@ export async function rejectRequest(
           updatedAt: now
         })
         .where("id", "=", id)
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Rejected", ["Pending"])
+        )
         .returning(["id", "documentType", "documentId"])
-        .executeTakeFirstOrThrow();
+        .executeTakeFirst();
+
+      if (!updatedApproval) {
+        throw new Error(approvalRequestStatus.refusal(null, "Rejected"));
+      }
 
       // 2. Update document status based on type
       if (documentType === "purchaseOrder") {
@@ -1182,14 +1224,16 @@ export async function rejectRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Needs Approval")
+          .where(
+            "status",
+            "in",
+            purchaseOrderStatus.from("Rejected", ["Needs Approval"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!poUpdate) {
-          throw new Error(
-            "Failed to update purchase order status - it may no longer be in 'Needs Approval' state"
-          );
+          throw new Error(purchaseOrderStatus.refusal(null, "Rejected"));
         }
       }
       // Note: qualityDocument rejection doesn't change status (stays Draft),
@@ -1205,11 +1249,16 @@ export async function rejectRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
+          .where(
+            "supplierStatus",
+            "in",
+            supplierSupplierStatus.from("Rejected")
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!supplierUpdate) {
-          throw new Error("Failed to update supplier status");
+          throw new Error(supplierSupplierStatus.refusal(null, "Rejected"));
         }
       }
 
@@ -1226,14 +1275,16 @@ export async function rejectRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "In Review")
+          .where(
+            "status",
+            "in",
+            projectChangeRequestStatus.from("Rejected", ["In Review"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!changeRequestUpdate) {
-          throw new Error(
-            "Failed to update change request status - it may no longer be 'In Review'"
-          );
+          throw new Error(projectChangeRequestStatus.refusal(null, "Rejected"));
         }
       }
 

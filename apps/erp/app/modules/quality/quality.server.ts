@@ -7,6 +7,7 @@ import { rejectInspectionInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { qualityDocumentStatus } from "@carbon/database/lifecycle";
 import { EPSILON, round } from "@carbon/database/precision";
 import * as engine from "@carbon/database/quality";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
@@ -69,9 +70,8 @@ import {
   issueValidator,
   issueWorkflowRequiredActionIdsInput,
   nonConformanceAssociationType,
-  nonConformanceStatus,
+  nonConformanceStatuses,
   nonConformanceTaskStatus,
-  qualityDocumentStatus,
   riskRegisterValidator
 } from "./quality.models";
 import type {
@@ -377,7 +377,7 @@ export const updateIssueField = defineServiceFn({
 export const setIssueStatus = defineServiceFn({
   input: z.object({
     id: z.string(),
-    status: z.enum(nonConformanceStatus).exclude(["Closed"])
+    status: z.enum(nonConformanceStatuses).exclude(["Closed"])
   }),
   permission: { "quality.issues": "Edit" },
 
@@ -2248,8 +2248,8 @@ export const updateQualityDocumentField = defineServiceFn({
       );
     }
 
-    const status = value as (typeof qualityDocumentStatus)[number];
-    if (!qualityDocumentStatus.includes(status)) {
+    const status = value as (typeof qualityDocumentStatus.states)[number];
+    if (!qualityDocumentStatus.states.includes(status)) {
       return ctx.error("validation", "Invalid status");
     }
     // These documents drive service-role approval writes below — this
@@ -2289,6 +2289,7 @@ export const updateQualityDocumentField = defineServiceFn({
         .update({ status, ...audit })
         .in("id", ids)
         .eq("companyId", companyId)
+        .in("status", qualityDocumentStatus.from(status))
     );
   }
 });

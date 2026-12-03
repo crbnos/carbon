@@ -12,6 +12,7 @@ import {
   getCompanyTimeZone
 } from "@carbon/database";
 import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
+import { fixedAssetStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -1533,7 +1534,6 @@ export const returnFixedAssetToService = defineServiceFn({
 // cost, so it can still be purchased while Under Construction; receipt and
 // invoice posting add a CIP cost row and leave its status alone.
 const PURCHASABLE_ASSET_STATUSES: string[] = ["Draft", "Under Construction"];
-const SELLABLE_ASSET_STATUSES: string[] = ["Active", "Fully Depreciated"];
 
 /**
  * Buy a fixed asset: a Draft purchase order with one Fixed Asset line.
@@ -1661,7 +1661,7 @@ export const sellFixedAsset = defineServiceFn({
     if (asset.error || !asset.data) {
       return ctx.error("notFound", "Failed to get fixed asset", asset.error);
     }
-    if (!SELLABLE_ASSET_STATUSES.includes(asset.data.status)) {
+    if (!fixedAssetStatus.is("sellable", asset.data.status)) {
       return ctx.error("rule", "Only active assets can be sold");
     }
 
@@ -1758,7 +1758,7 @@ export const disposeFixedAsset = defineServiceFn({
     if (asset.error || !asset.data.fixedAssetClass) {
       return ctx.error("notFound", "Failed to get asset", asset.error);
     }
-    if (!SELLABLE_ASSET_STATUSES.includes(asset.data.status)) {
+    if (!fixedAssetStatus.next(asset.data.status).includes("Disposed")) {
       return ctx.error(
         "rule",
         "Only Active or Fully Depreciated assets can be disposed"

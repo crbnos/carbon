@@ -2,8 +2,12 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SyncOperationStatusSchema } from "./models";
+import {
+  SYNC_OPERATION_ALLOWED_TRANSITIONS,
+  SyncOperationStatusSchema
+} from "./models";
 import {
   getClaimEntityTypeExclusion,
   getClaimEntityTypeFilterError,
@@ -17,6 +21,18 @@ import {
 import type { SyncOperationStatus, SyncOperationTrigger } from "./types";
 
 const ALL_STATUSES = SyncOperationStatusSchema.options;
+
+describe("SYNC_OPERATION_ALLOWED_TRANSITIONS", () => {
+  it("every action is a move accountingSyncOperationStatus allows", () => {
+    const machine = accountingSyncOperationStatus;
+    const refused = machine.states.flatMap((from) =>
+      SYNC_OPERATION_ALLOWED_TRANSITIONS[from]
+        .filter((to) => !machine.can(from, to))
+        .map((to) => `${from} → ${to}`)
+    );
+    expect(refused).toEqual([]);
+  });
+});
 
 describe("getSyncOperationTransitionError", () => {
   // Retry (Failed/Warning/Skipped → Pending — Skipped covers both a human

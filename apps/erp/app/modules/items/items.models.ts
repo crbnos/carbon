@@ -1325,24 +1325,6 @@ export const changeNoticeStatusTransitions: Record<
   Cancelled: ["Draft"]
 };
 
-export function isAllowedChangeNoticeTransition(
-  from: string | null | undefined,
-  to: string | null | undefined
-): boolean {
-  if (!from || !to || from === to) return false;
-  const allowed =
-    changeNoticeStatusTransitions[from as (typeof changeNoticeStatus)[number]];
-  if (!allowed) return false;
-  return (allowed as readonly string[]).includes(to);
-}
-
-/** The stages that notify the CO assignee + action-task assignees on entry. */
-export const changeNoticeNotifyStages: (typeof changeNoticeStatus)[number][] = [
-  "Start",
-  "Implementation",
-  "Done"
-];
-
 /**
  * "Open" = every stage before the record is closed at Done. Used by the item
  * open-CO alert and the single-open-CO guard.

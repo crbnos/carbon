@@ -51,7 +51,7 @@ import type {
   maintenanceDispatchCommentValidator,
   maintenanceDispatchEventValidator,
   maintenanceDispatchPriority,
-  maintenanceDispatchStatus,
+  maintenanceDispatchStatuses,
   maintenanceScheduleValidator,
   partnerValidator,
   processValidator,
@@ -2112,7 +2112,7 @@ export async function insertMaintenanceDispatch(
     companyId: string;
     createdBy: string;
     maintenanceDispatchId?: string;
-    status?: (typeof maintenanceDispatchStatus)[number];
+    status?: (typeof maintenanceDispatchStatuses)[number];
     priority?: (typeof maintenanceDispatchPriority)[number];
     severity?:
       | "Preventive"

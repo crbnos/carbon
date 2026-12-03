@@ -20,11 +20,11 @@ import {
   deriveSampleStatus,
   valuateMeasurement
 } from "./inspection-verdict.ts";
+import { inspectionSampleStatus, inspectionStatus } from "./lifecycle/index.ts";
 import {
   assertReceiptNotVoided,
   engineErrResult,
   errResult,
-  INSPECTION_CLOSED_STATUSES,
   type InspectionSource,
   isInspectionClosed,
   type Result
@@ -459,7 +459,7 @@ export async function upsertInspectionSample(
           })
           .where("id", "=", sample.inspectionId)
           .where("companyId", "=", sample.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 
@@ -664,6 +664,8 @@ export async function upsertInspectionMeasurement(
             updatedAt: nowIso
           })
           .where("id", "=", sample.id)
+          .where("companyId", "=", args.companyId)
+          .where("status", "in", inspectionSampleStatus.from(derivedStatus))
           .execute();
 
         if (
@@ -702,7 +704,7 @@ export async function upsertInspectionMeasurement(
           })
           .where("id", "=", args.inspectionId)
           .where("companyId", "=", args.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 

@@ -35,6 +35,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
 import { single } from "@carbon/database/rows";
 import {
   accountDefaults,
@@ -130,15 +131,12 @@ import {
   buildXeroTrackingTarget,
   getAccountingIntegration,
   getProviderIntegration,
-  getSyncOperationTransitionError,
   isAccountingSyncEnabled,
   ProviderID,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
   type RilletProvider,
-  SYNC_OPERATION_ALLOWED_TRANSITIONS,
-  SyncOperationStatusSchema,
   TAX_DIRECTIONS,
   type TaxDirection,
   type TaxRateOption,
@@ -3067,16 +3065,12 @@ export async function transitionSyncOperations(
   | { moved: 0; failures: []; error: PostgrestError }
 > {
   const { ids, companyId, to, userId } = args;
-  const from = SyncOperationStatusSchema.options.filter((status) =>
-    SYNC_OPERATION_ALLOWED_TRANSITIONS[status].includes(to)
-  );
-
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
     .in("id", ids)
-    .in("status", from)
+    .in("status", accountingSyncOperationStatus.from(to))
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
@@ -3102,8 +3096,9 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : (getSyncOperationTransitionError(status, to) ??
-            `Sync operation ${id} changed while it was being updated`)
+          : accountingSyncOperationStatus.can(status, to)
+            ? `Sync operation ${id} changed while it was being updated`
+            : accountingSyncOperationStatus.refusal(status, to)
     };
   });
   return { moved: moved.size, failures, error: null };

@@ -125,6 +125,18 @@ import {
   REBUILT_DISPOSAL_METHOD,
   shipmentCostRows
 } from "@carbon/database/legacy-documents";
+import {
+  accountingPeriodCloseStatus,
+  chargeStatus,
+  customerContractRevenueStatus,
+  fixedAssetStatus,
+  journalStatus,
+  purchaseInvoiceStatus,
+  reimbursementStatus,
+  revenueRecognitionScheduleStatus,
+  salesInvoiceStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
 import {
   assertBalanced,
@@ -3595,7 +3607,7 @@ async function setPeriodCloseStatus(
     })
     .eq("id", args.periodId)
     .eq("companyId", args.companyId)
-    .eq("closeStatus", move.from)
+    .in("closeStatus", accountingPeriodCloseStatus.from(move.to, [move.from]))
     .select("id")
     .maybeSingle();
   if (result.error) return { data: null, error: result.error };
@@ -3752,6 +3764,11 @@ export async function closeAccountingPeriod(
         })
         .where("id", "=", args.periodId)
         .where("companyId", "=", args.companyId)
+        .where(
+          "closeStatus",
+          "in",
+          accountingPeriodCloseStatus.from("Closed", ["Locked"])
+        )
         .execute();
 
       // Write the per-account cumulative GL balance snapshot for this period
@@ -3879,6 +3896,11 @@ export async function reopenAccountingPeriod(
         })
         .where("id", "=", args.periodId)
         .where("companyId", "=", args.companyId)
+        .where(
+          "closeStatus",
+          "in",
+          accountingPeriodCloseStatus.from("Open", ["Closed"])
+        )
         .execute();
       return { data: { id: args.periodId }, error: null };
     });
@@ -8124,7 +8146,7 @@ export async function postJournalEntry(
   }
 
   // 3. Flip status — lines are already in journalLine, no copying needed
-  return client
+  const posted = await client
     .from("journal")
     .update({
       status: "Posted" as const,
@@ -8135,8 +8157,17 @@ export async function postJournalEntry(
       updatedBy: userId
     })
     .eq("id", id)
+    .in("status", journalStatus.from("Posted", ["Draft"]))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (posted.error) return { data: null, error: posted.error };
+  if (!posted.data) {
+    return {
+      data: null,
+      error: { message: journalStatus.refusal(entry.data.status, "Posted") }
+    };
+  }
+  return { data: posted.data, error: null };
 }
 
 export async function reverseJournalEntry(
@@ -11409,7 +11440,7 @@ export async function postDisposal(
       })
       .execute();
 
-    await trx
+    const disposed = await trx
       .updateTable("fixedAsset")
       .set({
         status: "Disposed",
@@ -11420,7 +11451,11 @@ export async function postDisposal(
       })
       .where("id", "=", fixedAssetId)
       .where("companyId", "=", companyId)
-      .execute();
+      .where("status", "in", fixedAssetStatus.from("Disposed"))
+      .executeTakeFirst();
+    if (!disposed.numUpdatedRows) {
+      throw new Error(fixedAssetStatus.refusal(null, "Disposed"));
+    }
   });
 }
 
@@ -11593,7 +11628,7 @@ export async function postAssetRegistration(
         updatedBy: userId
       })
       .where("id", "=", fixedAssetId)
-      .where("status", "=", "Draft")
+      .where("status", "in", fixedAssetStatus.from(status, ["Draft"]))
       .where("companyId", "=", companyId)
       .executeTakeFirst();
 
@@ -12428,6 +12463,7 @@ export async function postRevenueRecognitionRun(
         .set({ journalId: inserted.id, status: "Posted", updatedBy: userId })
         .where("id", "in", journal.scheduleIds)
         .where("companyId", "=", companyId)
+        .where("status", "in", revenueRecognitionScheduleStatus.from("Posted"))
         .execute();
       // Each contract row's Recognition ledger entry records the journal
       // that posted it.
@@ -12491,6 +12527,7 @@ export async function postRevenueRecognitionRun(
         .set({ status: "Recognized", updatedBy: userId, updatedAt: now })
         .where("id", "in", recognizedRevenueIds)
         .where("companyId", "=", companyId)
+        .where("status", "in", customerContractRevenueStatus.from("Recognized"))
         .execute();
     }
 
@@ -12780,7 +12817,7 @@ async function writeJournalReversals(
       reversals.map((reversal) => reversal.journal.id)
     )
     .where("companyId", "=", companyId)
-    .where("status", "=", "Posted")
+    .where("status", "in", journalStatus.from("Reversed", ["Posted"]))
     .returning(["id"])
     .execute();
   if (flipped.length !== reversals.length) {
@@ -12946,6 +12983,7 @@ export async function reverseRevenueRecognitionRun(
         .set({ status: "Planned", journalId: null, updatedBy: userId })
         .where("id", "in", scheduleIds)
         .where("companyId", "=", companyId)
+        .where("status", "in", revenueRecognitionScheduleStatus.from("Planned"))
         .execute();
       await trx
         .updateTable("customerContractLedgerEntry")
@@ -13010,6 +13048,7 @@ export async function reverseRevenueRecognitionRun(
         .set({ status: "Planned", updatedBy: userId, updatedAt: now })
         .where("id", "in", contractRevenueIds)
         .where("companyId", "=", companyId)
+        .where("status", "in", customerContractRevenueStatus.from("Planned"))
         .execute();
     }
 
@@ -13567,16 +13606,6 @@ export function resolveCapitalizationStock(
 export const CLOSED_JOB_STATUSES: ReadonlySet<
   Database["public"]["Enums"]["jobStatus"]
 > = new Set(["Completed", "Cancelled", "Closed"] as const);
-
-/** Asset statuses a unit can be returned to inventory from. */
-export const RETURNABLE_ASSET_STATUSES: ReadonlySet<
-  Database["public"]["Enums"]["fixedAssetStatus"]
-> = new Set(["Active", "Fully Depreciated"] as const);
-
-/** Asset statuses whose cost can be adjusted. */
-export const ADJUSTABLE_ASSET_STATUSES: ReadonlySet<
-  Database["public"]["Enums"]["fixedAssetStatus"]
-> = new Set(["Active", "Fully Depreciated"] as const);
 
 /**
  * The cost a unit is capitalized at: what inventory carries it at, or — only
@@ -14336,7 +14365,7 @@ async function capitalize(
 
     // The unit is consumed into the asset: no longer stock, and the asset id
     // on its attributes is how the fleet finds it again.
-    await trx
+    const consumed = await trx
       .updateTable("trackedEntity")
       .set({
         status: "Consumed",
@@ -14346,7 +14375,17 @@ async function capitalize(
       })
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
-      .execute();
+      .where(
+        "status",
+        "in",
+        trackedEntityStatus.from("Consumed", ["Available"])
+      )
+      .executeTakeFirst();
+    if (!consumed.numUpdatedRows) {
+      throw new InvalidInputError(
+        trackedEntityStatus.refusal(null, "Consumed")
+      );
+    }
     await insertAssetActivity(trx, {
       type: "Capitalize",
       direction: "input",
@@ -14380,7 +14419,7 @@ async function returnToInventory(
   const { companyId, userId, locationId } = payload;
 
   const asset = await getAsset(db, companyId, payload.fixedAssetId);
-  if (!RETURNABLE_ASSET_STATUSES.has(asset.status)) {
+  if (!fixedAssetStatus.is("returnable", asset.status)) {
     throw new InvalidInputError(
       `Asset ${asset.fixedAssetId} is ${asset.status}; only an Active or Fully Depreciated asset can be returned to inventory`
     );
@@ -14558,7 +14597,11 @@ async function returnToInventory(
       })
       .where("id", "=", asset.id)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...RETURNABLE_ASSET_STATUSES])
+      .where(
+        "status",
+        "in",
+        fixedAssetStatus.from("Disposed", fixedAssetStatus.sets.returnable)
+      )
       .executeTakeFirst();
     if (!disposed.numUpdatedRows) {
       throw new InvalidInputError(
@@ -14582,7 +14625,7 @@ async function returnToInventory(
 
     // The return inspection already happened on the agreement, so the unit
     // comes back Available (an RMA reactivates to On Hold because none has).
-    await trx
+    const released = await trx
       .updateTable("trackedEntity")
       .set({
         status: "Available",
@@ -14592,7 +14635,17 @@ async function returnToInventory(
       })
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
-      .execute();
+      .where(
+        "status",
+        "in",
+        trackedEntityStatus.from("Available", ["Consumed"])
+      )
+      .executeTakeFirst();
+    if (!released.numUpdatedRows) {
+      throw new InvalidInputError(
+        trackedEntityStatus.refusal(null, "Available")
+      );
+    }
     await insertAssetActivity(trx, {
       type: "Return to Inventory",
       direction: "output",
@@ -14830,7 +14883,14 @@ async function attachJob(
       })
       .where("id", "=", asset.id)
       .where("companyId", "=", companyId)
-      .where("status", "in", ["Draft", "Under Construction"])
+      .where(
+        "status",
+        "in",
+        fixedAssetStatus.from("Under Construction", [
+          "Draft",
+          "Under Construction"
+        ])
+      )
       .executeTakeFirst();
     if (!swept.numUpdatedRows) {
       throw new InvalidInputError(
@@ -15001,7 +15061,11 @@ async function capitalizeCip(
       })
       .where("id", "=", asset.id)
       .where("companyId", "=", companyId)
-      .where("status", "=", "Under Construction")
+      .where(
+        "status",
+        "in",
+        fixedAssetStatus.from("Active", ["Under Construction"])
+      )
       .executeTakeFirst();
     if (!capitalized.numUpdatedRows) {
       throw new InvalidInputError(
@@ -15033,7 +15097,7 @@ async function adjustCost(
   const { companyId, userId, locationId } = payload;
 
   const asset = await getAsset(db, companyId, payload.fixedAssetId);
-  if (!ADJUSTABLE_ASSET_STATUSES.has(asset.status)) {
+  if (!fixedAssetStatus.is("adjustable", asset.status)) {
     throw new InvalidInputError(
       `Asset ${asset.fixedAssetId} is ${asset.status}; only an Active or Fully Depreciated asset's cost can be adjusted`
     );
@@ -15076,7 +15140,7 @@ async function adjustCost(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirstOrThrow();
-    if (!ADJUSTABLE_ASSET_STATUSES.has(current.status)) {
+    if (!fixedAssetStatus.is("adjustable", current.status)) {
       throw new InvalidInputError(
         `Asset ${asset.fixedAssetId} is ${current.status}; only an Active or Fully Depreciated asset's cost can be adjusted`
       );
@@ -15132,23 +15196,28 @@ async function adjustCost(
 
     // Depreciation already taken stays; the next run catches a Straight Line
     // asset up on the months it took at the old cost (buildDepreciationLines).
+    const status = statusAfterCostAdjustment({
+      status: current.status,
+      acquisitionCost,
+      accumulatedDepreciation: Number(current.accumulatedDepreciation),
+      residualValuePercent: Number(current.residualValuePercent)
+    });
     const adjusted = await trx
       .updateTable("fixedAsset")
       .set({
         acquisitionCost,
-        status: statusAfterCostAdjustment({
-          status: current.status,
-          acquisitionCost,
-          accumulatedDepreciation: Number(current.accumulatedDepreciation),
-          residualValuePercent: Number(current.residualValuePercent)
-        }),
+        status,
         locationId: asset.locationId ?? locationId,
         updatedAt: datetime.timestamp(),
         updatedBy: userId
       })
       .where("id", "=", asset.id)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...ADJUSTABLE_ASSET_STATUSES])
+      .where(
+        "status",
+        "in",
+        fixedAssetStatus.from(status, fixedAssetStatus.sets.adjustable)
+      )
       .executeTakeFirst();
     if (!adjusted.numUpdatedRows) {
       throw new InvalidInputError(
@@ -16493,6 +16562,7 @@ export async function postChargeJournal(
     })
     .where("id", "=", charge.id)
     .where("companyId", "=", companyId)
+    .where("status", "in", chargeStatus.from("Posted", ["Draft"]))
     .execute();
   return { journalId };
 }
@@ -16736,6 +16806,7 @@ export async function voidCharge(
     })
     .where("id", "=", charge.id)
     .where("companyId", "=", companyId)
+    .where("status", "in", chargeStatus.from("Voided", ["Posted"]))
     .execute();
   return { journalId: charge.journalId };
 }
@@ -17415,6 +17486,7 @@ export async function postReimbursementJournal(
     })
     .where("id", "=", reimbursement.id)
     .where("companyId", "=", companyId)
+    .where("status", "in", reimbursementStatus.from("Posted", ["Draft"]))
     .execute();
   return { journalId };
 }
@@ -17696,6 +17768,7 @@ export async function voidReimbursement(
     })
     .where("id", "=", reimbursement.id)
     .where("companyId", "=", companyId)
+    .where("status", "in", reimbursementStatus.from("Voided", ["Posted"]))
     .execute();
   return { journalId: reimbursement.journalId };
 }
@@ -22007,6 +22080,7 @@ export async function promoteJournals(
     })
     .where("companyId", "=", companyId)
     .where("id", "in", scopedJournals(trx, companyId, scope))
+    .where("status", "in", journalStatus.from("Posted", ["Provisional"]))
     .execute();
 }
 const RECOST_DESCRIPTION = "Cutover recost";
@@ -23025,7 +23099,11 @@ export async function activateAccounting(
         .updateTable("journal")
         .set({ status: "Superseded", updatedBy: userId, updatedAt: now })
         .where("companyId", "=", companyId)
-        .where("status", "=", "Provisional")
+        .where(
+          "status",
+          "in",
+          journalStatus.from("Superseded", ["Provisional"])
+        )
         .where("postingDate", "<", cutoverDate)
         .execute();
 
@@ -23041,7 +23119,11 @@ export async function activateAccounting(
           updatedAt: now
         })
         .where("companyId", "=", companyId)
-        .where("status", "=", "Planned")
+        .where(
+          "status",
+          "in",
+          revenueRecognitionScheduleStatus.from("Posted", ["Planned"])
+        )
         .where("scheduledDate", "<", cutoverDate)
         .execute();
 
@@ -23178,6 +23260,11 @@ export async function activateAccounting(
             "in",
             periodsToClose.map((period) => period.id)
           )
+          .where(
+            "closeStatus",
+            "in",
+            accountingPeriodCloseStatus.from("Closed")
+          )
           .execute();
         // The snapshot takes one period; the periods are few (at most
         // three before the current one, plus the opening journal's).
@@ -23260,6 +23347,7 @@ async function markIgnoredInvoicesPaid(
       .set(set)
       .where("companyId", "=", companyId)
       .where("id", "in", ids)
+      .where("status", "in", salesInvoiceStatus.from("Paid"))
       .execute();
   }
   for (const ids of chunkArray(purchaseInvoiceIds, ROWS_PER_STATEMENT)) {
@@ -23268,6 +23356,7 @@ async function markIgnoredInvoicesPaid(
       .set(set)
       .where("companyId", "=", companyId)
       .where("id", "in", ids)
+      .where("status", "in", purchaseInvoiceStatus.from("Paid"))
       .execute();
   }
   await sql`SELECT set_config('app.sync_in_progress', ${previous}, true)`.execute(

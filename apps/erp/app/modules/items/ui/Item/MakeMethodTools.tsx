@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { makeMethodStatus } from "@carbon/database/lifecycle";
 import { Number, SelectControlled, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -334,7 +335,9 @@ const MakeMethodTools = ({
                         >
                           <DropdownMenuItem
                             disabled={
-                              makeMethod.status === "Active" ||
+                              !makeMethodStatus
+                                .next(makeMethod.status)
+                                .includes("Active") ||
                               isChangeNoticeLocked ||
                               !permissions.has({
                                 [ITEM_TYPE_PAGES[type]]: "Edit"

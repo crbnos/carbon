@@ -8,6 +8,7 @@ import type { Insertable, Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
 import { withTransaction } from "./client.ts";
+import { inspectionStatus, trackedEntityStatus } from "./lifecycle/index.ts";
 import { EPSILON, round } from "./precision.ts";
 import {
   assertReceiptNotVoided,
@@ -492,6 +493,9 @@ export async function dispositionInspection(
           break;
       }
 
+      if (!inspectionStatus.can(inspection.status, lotStatus)) {
+        throw new Error(inspectionStatus.refusal(inspection.status, lotStatus));
+      }
       const wasOpen = !isInspectionClosed(inspection.status);
 
       const isUntracked = item?.itemTrackingType === "Inventory";
@@ -790,6 +794,7 @@ export async function dispositionInspection(
             .set({ status: flip.status })
             .where("id", "in", flip.ids)
             .where("companyId", "=", args.companyId)
+            .where("status", "in", trackedEntityStatus.from(flip.status))
             .execute();
         }
       }
