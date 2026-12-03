@@ -1274,8 +1274,9 @@ export const quoteDeliveryDateCheckValidator = z.object({
       z.object({
         quoteLineId: z.string().min(1),
         quantity: z.number().positive(),
-        // The lead time as the quote shows it; omitted, the saved one.
-        leadTime: z.number().min(0).max(3650).optional()
+        // The lead time as the quote shows it; omitted, the saved one. Bounded
+        // by what `quoteLinePrice.leadTime`, NUMERIC(10,5), can store.
+        leadTime: z.number().min(0).lt(100_000).optional()
       })
     )
     .min(1)

@@ -60,7 +60,8 @@ export function useQuoteDeliveryDateCheck({
     keepPreviousData: true
   });
   const failed = query.isError || Boolean(query.data?.error);
-  const checks = failed ? [] : (query.data?.data?.checks ?? []);
+  // Switched off, the query still holds the previous answer.
+  const checks = url === null || failed ? [] : (query.data?.data?.checks ?? []);
 
   const showSpinner = useSpinDelay(query.isFetching, {
     delay: SPINNER_DELAY_MS
@@ -76,6 +77,8 @@ export function useQuoteDeliveryDateCheck({
           check.quoteLineId === quoteLineId && check.quantity === quantity
       ) ?? null,
     failed: failed && !query.isFetching,
+    /** the answer shown is for an earlier lead time, or a check is slow */
+    isUpdating: url !== askedUrl || query.isPlaceholderData || showSpinner,
     showSpinner
   };
 }

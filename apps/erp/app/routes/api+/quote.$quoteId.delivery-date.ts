@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import { cachedClientLoader } from "@carbon/query/cache";
-import type { LoaderFunctionArgs } from "react-router";
+import { data, type LoaderFunctionArgs } from "react-router";
 import { quoteDeliveryDateCheckValidator } from "~/modules/sales/sales.models";
 
 const logger = getLogger("erp", "quote-delivery-date");
@@ -31,10 +31,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       quoteId,
       issues: input.error.issues
     });
-    return {
-      data: null,
-      error: { message: "The quote has nothing the check can read" }
-    };
+    throw data(
+      { error: "Each entry is quoteLineId:quantity[:leadTime]" },
+      { status: 400 }
+    );
   }
 
   const { api } = await authorize(request);

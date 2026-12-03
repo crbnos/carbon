@@ -541,13 +541,11 @@ const LinePricingOptions = ({
   // in the URL, so a lead time changed since the last check is asked again.
   const delivery = useQuoteDeliveryDateCheck({
     quoteId: line.quoteId ?? "",
-    entries: (options ?? [])
-      .filter((option) => line.quantity?.includes(option.quantity))
-      .map((option) => ({
-        quoteLineId: line.id!,
-        quantity: option.quantity,
-        leadTime: option.leadTime
-      })),
+    entries: (options ?? []).map((option) => ({
+      quoteLineId: line.id!,
+      quantity: option.quantity,
+      leadTime: option.leadTime
+    })),
     enabled: Boolean(line.id && line.quoteId)
   });
   const [showOverride, setShowOverride] = useState(false);
@@ -765,7 +763,7 @@ const LinePricingOptions = ({
                                 line.id!,
                                 option.quantity
                               )}
-                              isUpdating={delivery.showSpinner}
+                              isUpdating={delivery.isUpdating}
                             />
                           ) : (
                             delivery.showSpinner && (

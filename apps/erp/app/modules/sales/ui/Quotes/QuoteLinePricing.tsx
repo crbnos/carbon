@@ -1125,7 +1125,7 @@ const QuoteLinePricing = ({
                     <Td key={quantity.toString()}>
                       <QuoteDeliveryDateBadge
                         check={delivery.checkFor(lineId, quantity)}
-                        isUpdating={delivery.showSpinner}
+                        isUpdating={delivery.isUpdating}
                       />
                     </Td>
                   ))
