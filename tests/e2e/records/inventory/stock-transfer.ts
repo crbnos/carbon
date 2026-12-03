@@ -22,6 +22,11 @@ export const stockTransfer = defineRecord({
         await ui.press("Unpick", { saves: true });
       },
       assert: {
+        /** Its page shows these: its notes, the kanban that started it. */
+        async shows(...texts: (string | RegExp)[]) {
+          await app.goto(page);
+          await ui.sees(...texts);
+        },
         async hasStatus(status: string) {
           await app.goto(page);
           await ui.status().sees(status);

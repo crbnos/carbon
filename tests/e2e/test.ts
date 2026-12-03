@@ -21,6 +21,7 @@ import {
   leaseRun,
   revenueRun
 } from "./records/accounting/period-run.ts";
+import { kanban } from "./records/inventory/kanban.ts";
 import { pickingList } from "./records/inventory/picking-list.ts";
 import { storageUnit } from "./records/inventory/storage-unit.ts";
 import { warehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
@@ -91,6 +92,7 @@ function bindRecords(context: Context) {
     inspectionPlan: bindCreate(inspectionPlan, context),
     itemPostingGroup: bindCreate(itemPostingGroup, context),
     job: bindCreate(job, context),
+    kanban: bindCreate(kanban, context),
     lease: bindCreate(lease, context),
     leaseRun: bindCreate(leaseRun, context),
     location: bindCreate(location, context),

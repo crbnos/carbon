@@ -85,6 +85,7 @@ export const TestRegistry = {
     "job.complete",
     "job.material",
     "job.operation",
+    "kanban",
     "lease",
     "lease.asset",
     "location",
