@@ -11,7 +11,7 @@ import {
   unique
 } from "@carbon/testing/helpers";
 import type { paymentValidator } from "~/modules/invoicing/invoicing.models";
-import { expectJournal } from "../journal.ts";
+import { expectLines } from "../journal.ts";
 
 type PaymentInput = TestFormInput<typeof paymentValidator>;
 
@@ -97,8 +97,13 @@ export const payment = defineRecord({
           await expect(ui.named("Save applications")).toBeDisabled();
         },
         /** What it put in the general ledger, by account number. */
-        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
-          expectJournal(context, `/x/payments/${payment.id}`, accounts),
+        async hasJournal(accounts: Parameters<typeof expectLines>[1]) {
+          await app.goto(page);
+          // Its own entry, which its page lists beside what it settles: the
+          // page's first heading can be an invoice it settles.
+          await ui.named("JE-").click();
+          await expectLines(context, accounts);
+        },
         async hasStatus(status: string) {
           await app.goto(`/x/payments/${payment.id}`);
           await ui.status().sees(status);

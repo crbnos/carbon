@@ -23,6 +23,12 @@ test.describe("invoicing.payment", () => {
     await payment.post();
 
     await invoice.assert.hasStatus("Paid");
+    // The supplier is owed nothing: 99.00 of cash and 1.00 of discount.
+    await payment.assert.hasJournal({
+      "2010": { debit: 100 },
+      "1010": { credit: 99 },
+      "5080": { credit: 1 }
+    });
   });
 
   test("a payment of part of an invoice leaves the rest of it owed", async ({

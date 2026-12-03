@@ -90,5 +90,12 @@ test.describe("invoicing.purchase-invoice", () => {
     await payment.post();
 
     await invoice.assert.hasStatus("Paid");
+    // 100.00 owed: 90.00 of cash, 5.00 of discount and 5.00 written off.
+    await payment.assert.hasJournal({
+      "2010": { debit: 100 },
+      "1010": { credit: 90 },
+      "5080": { credit: 5 },
+      "4130": { credit: 5 }
+    });
   });
 });
