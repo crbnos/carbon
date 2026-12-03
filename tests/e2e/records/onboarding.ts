@@ -17,9 +17,16 @@ const user =
 const company =
   form<TestFormInput<typeof addressValidator>>("onboarding.company");
 
-/** The steps a new user takes to their first company, with no demo data.
- *  It starts on the first step, where signing in sends a user with none. */
-export async function onboard({ ui }: RecordContext) {
+/** The steps a new user takes to their first company. It starts on the
+ *  first step, where signing in sends a user with none; `chooseData` answers
+ *  what the company starts with, no demo data unless told. */
+export async function onboard(
+  { ui }: RecordContext,
+  chooseData = async () => {
+    await ui.press("I don't need data");
+    await ui.press("Next", { saves: true });
+  }
+) {
   await ui.press("Next", { saves: true });
   const person = await ui.save(user, {
     firstName: faker.person.firstName(),
@@ -32,7 +39,6 @@ export async function onboard({ ui }: RecordContext) {
     website: website(),
     baseCurrencyCode: "US Dollar"
   });
-  await ui.press("I don't need data");
-  await ui.press("Next", { saves: true });
+  await chooseData();
   return { user: person, company: entered };
 }
