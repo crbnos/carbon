@@ -79,7 +79,7 @@ pnpm db:check:backups        # would customer backups still restore
 
 - The pre-commit hook (`scripts/git-hooks/pre-commit`) runs CI's conformance gate: a new violation blocks the commit. Fix the code, never the baseline. `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
 - Both `db:check:*` commands read the live local schema and run from that hook: run `pnpm db:migrate` first.
-- Turborepo caches by a package's files, workspace dependencies and lockfile; other paths a task reads go in its `turbo.json`.
+- Turborepo caches by a package's files, workspace dependencies and lockfile, less guides and READMEs (and tests, for a build); other paths a task reads go in its `turbo.json`.
 
 ## Task Router
 
