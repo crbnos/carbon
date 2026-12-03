@@ -278,8 +278,11 @@ import {
 } from "~/modules/sales/sales.service";
 import { getCompanySettings } from "~/modules/settings/settings.service";
 import {
+  type ForceDeleteApproval,
   type ForceDeleteDocumentType,
-  forceDeleteNotificationId
+  forceDeleteApproval,
+  forceDeleteNotificationId,
+  NO_FORCE_DELETE_APPROVAL
 } from "~/modules/shared/shared.models";
 import {
   type AverageCostChange,
@@ -21726,24 +21729,36 @@ export async function getDocumentForceDeleteData(
   }
 ): Promise<{
   isAdmin: boolean;
-  approverIds: string[];
+  forceDeleteApproval: ForceDeleteApproval;
   forceDeleteRequest: DocumentForceDeleteRequest | null;
 }> {
   // The override is an extra on the page: a failed lookup leaves it off
   // rather than failing the document's page.
   try {
-    const [approvers, forceDeleteRequest] = await Promise.all([
+    const [{ names, isAdmin }, forceDeleteRequest] = await Promise.all([
       getAdminApprovers(client, args.companyId, args.userId),
       getPendingForceDeleteRequest(db, args)
     ]);
-    return { ...approvers, forceDeleteRequest };
+    return {
+      isAdmin,
+      forceDeleteApproval: forceDeleteApproval(
+        names,
+        forceDeleteRequest?.requestedBy ?? args.userId,
+        args.userId
+      ),
+      forceDeleteRequest
+    };
   } catch (error) {
     logger.error("Failed to load the force delete override", {
       documentType: args.documentType,
       documentId: args.documentId,
       error
     });
-    return { isAdmin: false, approverIds: [], forceDeleteRequest: null };
+    return {
+      isAdmin: false,
+      forceDeleteApproval: NO_FORCE_DELETE_APPROVAL,
+      forceDeleteRequest: null
+    };
   }
 }
 

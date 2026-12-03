@@ -47,6 +47,7 @@ import {
   PurchaseOrderProperties
 } from "~/modules/purchasing/ui/PurchaseOrder";
 import { getCompanySettings } from "~/modules/settings/settings.service";
+import { forceDeleteApproval } from "~/modules/shared/shared.models";
 import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
@@ -213,7 +214,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // The Admin force-delete override (`$orderId.force-delete.tsx`).
     getAdminApprovers(serviceRole, companyId, userId).catch(() => ({
       isAdmin: false,
-      approverIds: [] as string[]
+      names: new Map<string, string>()
     })),
     getPendingPurchaseOrderForceDeleteRequest(db, {
       companyId,
@@ -354,7 +355,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     approvalNeedsSignature,
     canReopen,
     canDelete,
-    ...adminApprovers,
+    isAdmin: adminApprovers.isAdmin,
+    forceDeleteApproval: forceDeleteApproval(
+      adminApprovers.names,
+      forceDeleteRequest?.requestedBy ?? userId,
+      userId
+    ),
     forceDeleteRequest,
     // A failed read must not show an Admin "no receipts to reverse".
     forceDeleteReceipts: dataOrThrow(forceDeleteReceipts).map(

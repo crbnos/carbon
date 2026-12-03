@@ -90,22 +90,25 @@ export async function getAdminApprovers(
   client: SupabaseClient<Database>,
   companyId: string,
   userId?: string
-): Promise<{ approverIds: string[]; isAdmin: boolean }> {
+): Promise<{
+  approverIds: string[];
+  names: Map<string, string>;
+  isAdmin: boolean;
+}> {
   const admins = await readCompanyAdminIds(client, companyId);
   if (admins.error) throw admins.error;
   const isAdmin = !!userId && admins.ids.includes(userId);
-  if (admins.ids.length === 0) return { approverIds: [], isAdmin };
+  const names = new Map<string, string>();
+  if (admins.ids.length === 0) return { approverIds: [], names, isAdmin };
   const users = await client
     .from("user")
-    .select("id, email")
+    .select("id, email, fullName")
     .in("id", admins.ids);
   if (users.error) throw users.error;
-  return {
-    approverIds: users.data
-      .filter((u) => !isInternalEmail(u.email))
-      .map((u) => u.id),
-    isAdmin
-  };
+  for (const u of users.data) {
+    if (!isInternalEmail(u.email)) names.set(u.id, u.fullName ?? u.email);
+  }
+  return { approverIds: [...names.keys()], names, isAdmin };
 }
 
 async function canApproveAdminRequest(

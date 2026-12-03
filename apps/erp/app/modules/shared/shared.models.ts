@@ -718,6 +718,32 @@ export function forceDeleteApprovalRefusal({
   return "Only one of the account's Admins can approve a force delete";
 }
 
+export type ForceDeleteApproval = {
+  mode: "others" | "self" | "nobody";
+  approverNames: string[];
+  canApprove: boolean;
+};
+
+export const NO_FORCE_DELETE_APPROVAL: ForceDeleteApproval = {
+  mode: "nobody",
+  approverNames: [],
+  canApprove: false
+};
+
+export function forceDeleteApproval(
+  names: Map<string, string>,
+  requestedBy: string,
+  userId: string
+): ForceDeleteApproval {
+  const ids = adminApprovalApproverIds([...names.keys()], requestedBy);
+  return {
+    mode:
+      ids.length === 0 ? "nobody" : ids[0] === requestedBy ? "self" : "others",
+    approverNames: ids.map((id) => names.get(id) ?? ""),
+    canApprove: ids.includes(userId)
+  };
+}
+
 export function forceDeleteStatusRefusal(
   status: string,
   readableId: string

@@ -613,7 +613,7 @@ const SalesInvoiceHeader = () => {
           documentId={invoiceId}
           readableId={salesInvoice.invoiceId ?? invoiceId}
           status={salesInvoice.status ?? "Draft"}
-          approverIds={routeData.approverIds}
+          approval={routeData.forceDeleteApproval}
           onVoid={isPosted && !isVoided ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}

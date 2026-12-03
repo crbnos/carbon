@@ -170,7 +170,7 @@ const PaymentHeader = () => {
           documentId={payment.id}
           readableId={payment.paymentId ?? payment.id}
           status={status ?? "Draft"}
-          approverIds={routeData.approverIds}
+          approval={routeData.forceDeleteApproval}
           onVoid={isPosted && canMutate ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}

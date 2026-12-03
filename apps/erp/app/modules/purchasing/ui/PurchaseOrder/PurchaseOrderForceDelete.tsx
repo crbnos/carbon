@@ -23,22 +23,23 @@ import { LuShieldAlert, LuTriangleAlert } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import {
-  ForceDeleteWaitingOn,
-  useForceDeleteApprovalNote
+  ForceDeleteApprovalNote,
+  ForceDeleteWaitingOn
 } from "~/components/ForceDelete/DocumentForceDelete";
 import { Input, Submit, TextArea } from "~/components/Form";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useRouteData, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
-  purchaseOrderForceDeleteApprovalRefusal,
-  purchaseOrderForceDeleteRequestValidator
-} from "../../purchasing.models";
+  type ForceDeleteApproval,
+  NO_FORCE_DELETE_APPROVAL
+} from "~/modules/shared/shared.models";
+import { path } from "~/utils/path";
+import { purchaseOrderForceDeleteRequestValidator } from "../../purchasing.models";
 import type { PurchaseOrderForceDeleteRequest } from "../../purchasing.service";
 
 type ForceDeleteRouteData = {
   isAdmin: boolean;
-  approverIds: string[];
+  forceDeleteApproval: ForceDeleteApproval;
   forceDeleteRequest: PurchaseOrderForceDeleteRequest | null;
   /** The receipts approving reverses (not Voided), by number. */
   forceDeleteReceipts: string[];
@@ -67,7 +68,7 @@ export function PurchaseOrderForceDeleteModal({
     path.to.purchaseOrder(orderId)
   );
   const receipts = (routeData?.forceDeleteReceipts ?? []).join(", ");
-  const approval = useForceDeleteApprovalNote(routeData?.approverIds ?? []);
+  const approval = routeData?.forceDeleteApproval ?? NO_FORCE_DELETE_APPROVAL;
 
   return (
     <Modal
@@ -112,7 +113,9 @@ export function PurchaseOrderForceDeleteModal({
                         undone.
                       </Trans>
                     </li>
-                    <li>{approval.note}</li>
+                    <li>
+                      <ForceDeleteApprovalNote approval={approval} />
+                    </li>
                     {receipts && (
                       <li>
                         <Trans>
@@ -157,9 +160,11 @@ export function PurchaseOrderForceDeleteModal({
               </Button>
               <Submit
                 variant="destructive"
-                isDisabled={fetcher.state !== "idle" || approval.blocked}
+                isDisabled={
+                  fetcher.state !== "idle" || approval.mode === "nobody"
+                }
               >
-                {approval.immediate ? (
+                {approval.mode === "self" ? (
                   <Trans>Force Delete</Trans>
                 ) : (
                   <Trans>Request Force Delete</Trans>
@@ -192,15 +197,8 @@ export function PurchaseOrderForceDeleteBanner() {
   const receipts = (routeData?.forceDeleteReceipts ?? []).join(", ");
 
   const isAdmin = routeData?.isAdmin ?? false;
-  const approverIds = routeData?.approverIds ?? [];
+  const approval = routeData.forceDeleteApproval;
   const isRequester = request.requestedBy === user.id;
-  const canApprove =
-    purchaseOrderForceDeleteApprovalRefusal({
-      status: "Pending",
-      requestedBy: request.requestedBy,
-      userId: user.id,
-      approverIds
-    }) === null;
   // Another Admin's approval is running: nothing to decide until it ends.
   // A claim older than ten minutes is an approval that stopped: approving
   // again is allowed (the service decides).
@@ -217,10 +215,7 @@ export function PurchaseOrderForceDeleteBanner() {
   return (
     <Alert variant="destructive">
       <LuShieldAlert />
-      <ForceDeleteWaitingOn
-        approverIds={approverIds}
-        requestedBy={request.requestedBy}
-      />
+      <ForceDeleteWaitingOn approval={approval} isRequester={isRequester} />
       <AlertDescription>
         <VStack spacing={2} className="w-full">
           <HStack spacing={2} className="text-sm">
@@ -237,7 +232,7 @@ export function PurchaseOrderForceDeleteBanner() {
           )}
           {isAdmin && (
             <HStack spacing={2}>
-              {canApprove && (
+              {approval.canApprove && (
                 <Button
                   variant="destructive"
                   isDisabled={busy}

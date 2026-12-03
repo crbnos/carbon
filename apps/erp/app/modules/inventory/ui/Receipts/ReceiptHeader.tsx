@@ -338,7 +338,7 @@ const ReceiptHeader = () => {
           documentId={receiptId}
           readableId={receipt.receiptId ?? receiptId}
           status={receipt.status ?? "Draft"}
-          approverIds={routeData.approverIds}
+          approval={routeData.forceDeleteApproval}
           onVoid={
             isPosted && isVoidable && !isInvoiced ? voidModal.onOpen : undefined
           }

@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import { Hidden, ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -30,48 +29,32 @@ import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useUser } from "~/hooks";
 import type { DocumentForceDeleteRequest } from "~/modules/invoicing/invoicing.service";
 import {
+  type ForceDeleteApproval,
   type ForceDeleteDocumentType,
-  forceDeleteApprovalRefusal,
   forceDeleteRequestValidator
 } from "~/modules/shared/shared.models";
-import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 
 /** What a document's page loads for the override. */
 export type DocumentForceDeleteData = {
   isAdmin: boolean;
-  approverIds: string[];
+  forceDeleteApproval: ForceDeleteApproval;
   forceDeleteRequest: DocumentForceDeleteRequest | null;
 };
 
-function useForceDeleteApprovers(approverIds: string[], requestedBy: string) {
-  const [people] = usePeople();
-  const ids = adminApprovalApproverIds(approverIds, requestedBy);
-  const wanted = new Set(ids);
-  const names = people
-    .filter((p) => wanted.has(p.id))
-    .map((p) => p.name)
-    .join(", ");
-  return {
-    names,
-    nobody: ids.length === 0,
-    selfApproves: ids.length === 1 && ids[0] === requestedBy
-  };
-}
-
-export function useForceDeleteApprovalNote(approverIds: string[]) {
-  const user = useUser();
-  const { names, nobody, selfApproves } = useForceDeleteApprovers(
-    approverIds,
-    user.id
-  );
-  const note = nobody ? (
+export function ForceDeleteApprovalNote({
+  approval
+}: {
+  approval: ForceDeleteApproval;
+}) {
+  const names = approval.approverNames.join(", ");
+  return approval.mode === "nobody" ? (
     <Trans>
       Nobody in this account can approve a force delete, so it cannot be
       requested. Carbon staff do not approve them: one of the company's own
       Admins must ask.
     </Trans>
-  ) : selfApproves ? (
+  ) : approval.mode === "self" ? (
     <Trans>
       You are the only Admin who can approve it, so no approval is needed: it is
       deleted as soon as you confirm.
@@ -82,25 +65,20 @@ export function useForceDeleteApprovalNote(approverIds: string[]) {
       it: {names}.
     </Trans>
   );
-  return { note, blocked: nobody, immediate: selfApproves };
 }
 
 export function ForceDeleteWaitingOn({
-  approverIds,
-  requestedBy
+  approval,
+  isRequester
 }: {
-  approverIds: string[];
-  requestedBy: string;
+  approval: ForceDeleteApproval;
+  isRequester: boolean;
 }) {
-  const user = useUser();
-  const { names, nobody, selfApproves } = useForceDeleteApprovers(
-    approverIds,
-    requestedBy
-  );
+  const names = approval.approverNames.join(", ");
   return (
     <>
       <AlertTitle>
-        {selfApproves ? (
+        {approval.mode === "self" ? (
           <Trans>Force delete waiting for the requester's approval</Trans>
         ) : (
           <Trans>Force delete waiting for an Admin's approval</Trans>
@@ -108,17 +86,17 @@ export function ForceDeleteWaitingOn({
       </AlertTitle>
       <AlertDescription>
         <p className="text-sm">
-          {nobody ? (
+          {approval.mode === "nobody" ? (
             <Trans>
               Nobody in this account can approve it now. Cancel it, or make one
               of the company's own people an Admin.
             </Trans>
-          ) : selfApproves && requestedBy === user.id ? (
+          ) : approval.mode === "self" && isRequester ? (
             <Trans>
               You are the only Admin, so you approve it yourself: Approve and
               Delete below.
             </Trans>
-          ) : selfApproves ? (
+          ) : approval.mode === "self" ? (
             <Trans>
               The Admin who asked is the only one who can approve it.
             </Trans>
@@ -205,19 +183,18 @@ export function DocumentForceDeleteModal({
   documentId,
   readableId,
   status,
-  approverIds,
+  approval,
   onVoid,
   open,
   onClose
 }: DocumentRef & {
-  approverIds: string[];
+  approval: ForceDeleteApproval;
   onVoid?: () => void;
   open: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher<{}>();
-  const approval = useForceDeleteApprovalNote(approverIds);
   const voidInstead = onVoid
     ? () => {
         onClose();
@@ -275,7 +252,9 @@ export function DocumentForceDeleteModal({
                         status. It cannot be undone.
                       </Trans>
                     </li>
-                    <li>{approval.note}</li>
+                    <li>
+                      <ForceDeleteApprovalNote approval={approval} />
+                    </li>
                     {isPosted(status) && (
                       <li>
                         <Trans>
@@ -313,9 +292,11 @@ export function DocumentForceDeleteModal({
               </Button>
               <Submit
                 variant="destructive"
-                isDisabled={fetcher.state !== "idle" || approval.blocked}
+                isDisabled={
+                  fetcher.state !== "idle" || approval.mode === "nobody"
+                }
               >
-                {approval.immediate ? (
+                {approval.mode === "self" ? (
                   <Trans>Force Delete</Trans>
                 ) : (
                   <Trans>Request Force Delete</Trans>
@@ -347,16 +328,9 @@ export function DocumentForceDeleteBanner({
   const request = forceDelete?.forceDeleteRequest;
   if (!request) return null;
 
-  const isAdmin = forceDelete?.isAdmin ?? false;
-  const approverIds = forceDelete?.approverIds ?? [];
+  const isAdmin = forceDelete.isAdmin;
+  const approval = forceDelete.forceDeleteApproval;
   const isRequester = request.requestedBy === user.id;
-  const canApprove =
-    forceDeleteApprovalRefusal({
-      status: "Pending",
-      requestedBy: request.requestedBy,
-      userId: user.id,
-      approverIds
-    }) === null;
   // Another Admin's approval is running: nothing to decide until it ends.
   // A claim older than ten minutes is an approval that stopped: approving
   // again is allowed (the service decides).
@@ -374,10 +348,7 @@ export function DocumentForceDeleteBanner({
   return (
     <Alert variant="destructive">
       <LuShieldAlert />
-      <ForceDeleteWaitingOn
-        approverIds={approverIds}
-        requestedBy={request.requestedBy}
-      />
+      <ForceDeleteWaitingOn approval={approval} isRequester={isRequester} />
       <AlertDescription>
         <VStack spacing={2} className="w-full">
           <HStack spacing={2} className="text-sm">
@@ -394,7 +365,7 @@ export function DocumentForceDeleteBanner({
           )}
           {isAdmin && (
             <HStack spacing={2}>
-              {canApprove && (
+              {approval.canApprove && (
                 <Button
                   variant="destructive"
                   isDisabled={busy}

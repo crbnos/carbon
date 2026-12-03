@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   booleanField,
+  forceDeleteApproval,
   forceDeleteApprovalRefusal,
   forceDeleteStatusRefusal,
   forceDeleteNotificationId,
@@ -409,6 +410,33 @@ describe("force delete", () => {
         userId: "u1"
       })
     ).toBe("Another Admin is approving this force delete right now");
+  });
+
+  it("works out who approves for the page", () => {
+    const names = new Map([
+      ["a", "Ann"],
+      ["b", "Bo"]
+    ]);
+    expect(forceDeleteApproval(names, "a", "a")).toEqual({
+      mode: "others",
+      approverNames: ["Bo"],
+      canApprove: false
+    });
+    expect(forceDeleteApproval(names, "a", "b")).toEqual({
+      mode: "others",
+      approverNames: ["Bo"],
+      canApprove: true
+    });
+    expect(forceDeleteApproval(new Map([["a", "Ann"]]), "a", "a")).toEqual({
+      mode: "self",
+      approverNames: ["Ann"],
+      canApprove: true
+    });
+    expect(forceDeleteApproval(new Map(), "staff", "staff")).toEqual({
+      mode: "nobody",
+      approverNames: [],
+      canApprove: false
+    });
   });
 
   it("refuses a Draft, which deletes normally", () => {
