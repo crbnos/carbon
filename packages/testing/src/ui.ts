@@ -377,6 +377,14 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
   const idle = async (timeout = ANSWER_TIMEOUT) => {
     await settled(timeout);
     if ((await introduction.count()) === 0) return;
+    // A toast can lie over its Dismiss, and one the mouse rests on never
+    // times out: close them first, as a person would.
+    await page.evaluate(() => {
+      for (const close of document.querySelectorAll<HTMLElement>(
+        "[data-sonner-toast] [data-close-button]"
+      ))
+        close.click();
+    });
     await introduction.click();
     await expect(introduction).toHaveCount(0);
     await settled(timeout);
