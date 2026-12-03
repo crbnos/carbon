@@ -80,7 +80,6 @@ import * as service from "./items.service";
 export const getItems = defineServiceFn({
   publish: true,
   title: "List items",
-  output: z.array(rows.item),
   input: z.object({ search: z.string().optional().describe("Matches the name") }),
   permission: { "parts.parts": "View" },
   async run(ctx, input) {

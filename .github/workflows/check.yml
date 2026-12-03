@@ -93,28 +93,22 @@ jobs:
       # Built here, not restored from Turborepo's cache: an input missing
       # from the task's list (turbo.json) would hide a stale digest.
       # Catalog reads the manifest this writes, so it is built once.
-      - name: Manifest digest
+      # The operation facts (what only the type checker knows of each
+      # published operation) and the manifest digest (the runtime catalog,
+      # one line per operation) are generated and committed.
+      - name: Generated operation facts and manifest digest
         if: ${{ !cancelled() }}
         run: |
-          digest=apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
-          if ! git cat-file -e "HEAD:$digest"; then
-            echo "::error::The API manifest digest must be committed. Run pnpm generate:mcp and commit $digest." >&2
-            exit 1
-          fi
           pnpm run generate:mcp
-          if ! git diff --quiet HEAD -- "$digest"; then
-            git --no-pager diff HEAD -- "$digest" | head -200
-            echo "::error::The committed API manifest digest is stale. Run pnpm generate:mcp and commit $digest." >&2
+          generated="apps/erp/app/routes/api+/v1+/lib/operation-facts.generated.server.ts apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json"
+          if ! git diff --quiet HEAD -- $generated || [ -n "$(git status --porcelain -- $generated)" ]; then
+            git --no-pager diff HEAD -- $generated | head -200
+            echo "::error::The generated operation facts or manifest digest are stale. Run pnpm generate:mcp and commit them." >&2
             exit 1
           fi
       - name: Catalog
         if: ${{ !cancelled() }}
         run: pnpm exec oxnode scripts/check-workflow-catalog.ts
-      # Every published service function declares `output`; the generator
-      # reflects the real return type. They must agree, operation by operation.
-      - name: Declared outputs match the reflected return types
-        if: ${{ !cancelled() }}
-        run: pnpm --filter erp exec vitest run app/routes/api+/mcp+/lib/declared-outputs.test.ts
       - name: Audit
         if: ${{ !cancelled() }}
         run: pnpm audit --audit-level=critical

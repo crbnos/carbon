@@ -26,7 +26,6 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import type { ManifestEntry } from "../../packages/api/src/manifest-types";
 import { parse } from "libpg-query";
 import {
   getDbForeignKeys,
@@ -35,7 +34,13 @@ import {
 } from "./db-types";
 import type { Program } from "typescript/sync";
 import { type QueriedRelations, queriedRelations, runOf } from "./service-ast";
-import type { ServiceFnLeaf } from "./service-fn-metadata";
+import type { ReflectedOperation, ServiceFnLeaf } from "./service-fn-metadata";
+
+/** What the lookups read of an operation. */
+type LookupTool = Pick<
+  ReflectedOperation,
+  "name" | "classification" | "paginates" | "schema" | "responseSchema"
+>;
 
 const MIGRATIONS = path.resolve(
   import.meta.dirname,
@@ -250,7 +255,7 @@ function isIdField(name: string, schema: Schema): boolean {
 
 export interface LookupInputs {
   program: Program;
-  tools: ManifestEntry[];
+  tools: LookupTool[];
   /** Each tool's run, as router leaves; matched to tools by name. */
   leaves: ServiceFnLeaf[];
   tables: Set<string>;
@@ -267,7 +272,7 @@ interface Reads extends QueriedRelations {
 }
 
 interface ListCandidate {
-  tool: ManifestEntry;
+  tool: LookupTool;
   /** The relations it reads, as one key: two lists of one view are one source. */
   via: string;
   /** The view's `col = 'text'` filters on the table, when it reads one view. */
@@ -275,13 +280,13 @@ interface ListCandidate {
 }
 
 /** Fewest required inputs, then a `…List` (made for picking), then paged, then shortest. */
-const rank = (tool: ManifestEntry) => [
+const rank = (tool: LookupTool) => [
   ((tool.schema as Schema).required ?? []).length,
   tool.name.endsWith("List") ? 0 : 1,
   tool.paginates ? 0 : 1,
   tool.name.length
 ];
-const compare = (a: ManifestEntry, b: ManifestEntry) => {
+const compare = (a: LookupTool, b: LookupTool) => {
   const [x, y] = [rank(a), rank(b)];
   const i = x.findIndex((v, k) => v !== y[k]);
   return i < 0 ? a.name.localeCompare(b.name) : x[i]! - y[i]!;
@@ -427,43 +432,19 @@ export function resolveIdLookups({
   return out;
 }
 
-/** The sentence a looked-up field's description carries. */
-export function lookupSentence(lookups: string[]): string {
-  const names =
-    lookups.length > 1
-      ? `${lookups.slice(0, -1).join(", ")} or ${lookups[lookups.length - 1]}`
-      : lookups[0];
-  return `See ${names}.`;
-}
-
-/** Writes each lookup onto its tool: `lookups`, and a sentence on the field. */
-export async function linkIdLookups(
-  tools: ManifestEntry[],
+/** Each operation's id lookups: operation → field → the lists of its ids. */
+export async function idLookups(
+  tools: LookupTool[],
   leaves: ServiceFnLeaf[],
   program: Program
-): Promise<void> {
+): Promise<Map<string, Map<string, string[]>>> {
   const tables = getDbRelationNames("Tables");
-  const viewBases = await viewBaseTables(tables, getDbRelationNames("Views"));
-  const resolved = resolveIdLookups({
+  return resolveIdLookups({
     program,
     tools,
     leaves,
     tables,
-    viewBases,
+    viewBases: await viewBaseTables(tables, getDbRelationNames("Views")),
     foreignKeys: getDbForeignKeys()
   });
-  for (const tool of tools) {
-    const lookups = resolved.get(tool.name);
-    if (!lookups) continue;
-    const properties = (tool.schema as Schema).properties!;
-    for (const [field, lookup] of lookups) {
-      const property = properties[field]!;
-      const text = property.description?.trim();
-      const sentence = lookupSentence(lookup);
-      property.description = text
-        ? `${/[.!?]$/.test(text) ? text : `${text}.`} ${sentence}`
-        : sentence;
-    }
-    tool.lookups = Object.fromEntries(lookups);
-  }
 }

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { blankComments } from "./comments";
+import { type Node, parseTypescript } from "./syntax";
 import { IDENT_PART, IDENT_START } from "./text";
 /**
  * The row writes and row locks a TypeScript file makes, read from its text,
@@ -506,63 +507,72 @@ function rowWrites(text: string, regions: Region[]): RowWrite[] {
   return writes.sort((a, b) => a.index - b.index);
 }
 
-const DECLARATION =
-  /^(?:export\s+)?(?:default\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\*?\s+([\w$]+)|(?:const|let|var)\s+([\w$]+)|class\s+([\w$]+)|([\w$]+))/;
-
-/** A class member at oxfmt's two-space indent: `  async name(`, `  name = (`. */
-const METHOD =
-  /^ {2}(?:(?:public|private|protected|static|async|override|readonly|get|set)\s+)*([\w$]+)\s*(?:<[^>]*>)?\s*(?:\(|=\s*(?:async\s*)?\()/;
+/** What a top-level statement names: its declaration, or the function a call statement calls (`describe`). */
+function declaredName(node: Node): string | undefined {
+  if (node.type === "ExpressionStatement") {
+    const call = node.expression;
+    return call.type === "CallExpression" && call.callee.type === "Identifier"
+      ? call.callee.name
+      : undefined;
+  }
+  if (
+    node.type === "TSTypeAliasDeclaration" ||
+    node.type === "TSInterfaceDeclaration" ||
+    node.type === "TSEnumDeclaration"
+  ) {
+    return node.id.name;
+  }
+  if (
+    (node.type === "FunctionDeclaration" ||
+      node.type === "ClassDeclaration" ||
+      node.type === "TSDeclareFunction") &&
+    node.id
+  ) {
+    return node.id.name;
+  }
+  if (node.type === "VariableDeclaration") {
+    const id = node.declarations[0]?.id;
+    return id?.type === "Identifier" ? id.name : undefined;
+  }
+  return undefined;
+}
 
 /**
- * The file's top-level statements, each named by what it declares or calls.
- * A class is split into its methods (`Class.method`), so a lock in one method
- * never stands for a write in another.
+ * The file's top-level statements, each named by what it declares or calls. A class is split into its methods
+ * (`Class.method`), so a lock in one method never stands for a write in
+ * another. Read from the parsed tree, so a string that wraps to column 0 is
+ * not mistaken for a declaration.
  */
-export function topLevelRegions(text: string): Region[] {
+export function topLevelRegions(text: string, file = "regions.ts"): Region[] {
+  // Parse the source itself: blanking comments can break a regex literal
+  // (`/a\/\//`), and a file that does not parse has no regions to name.
   const regions: Region[] = [];
-  let offset = 0;
-  let className: string | null = null;
   const open = (start: number, name: string) => {
     const previous = regions[regions.length - 1];
     if (previous) previous.end = start;
     regions.push({ start, end: text.length, name });
   };
-  let inTemplate = false;
-  for (const line of text.split("\n")) {
-    // A template literal's text wraps to column 0 (`description: \`…\n
-    // warehouse; …\``); that line declares nothing.
-    const continues = inTemplate;
-    inTemplate = endsInTemplate(line, inTemplate);
-    if (continues) {
-      offset += line.length + 1;
-      continue;
+  for (const statement of parseTypescript(file, text).program.body) {
+    const declaration =
+      (statement.type === "ExportNamedDeclaration" ||
+        statement.type === "ExportDefaultDeclaration") &&
+      statement.declaration
+        ? (statement.declaration as Node)
+        : statement;
+    open(statement.start, declaredName(declaration) ?? "<top level>");
+    if (declaration.type !== "ClassDeclaration" || !declaration.id) continue;
+    for (const member of declaration.body.body) {
+      const callable =
+        member.type === "MethodDefinition" ||
+        (member.type === "PropertyDefinition" &&
+          (member.value?.type === "ArrowFunctionExpression" ||
+            member.value?.type === "FunctionExpression"));
+      if (callable && member.key.type === "Identifier") {
+        open(member.start, `${declaration.id.name}.${member.key.name}`);
+      }
     }
-    if (/^[A-Za-z_$@]/.test(line)) {
-      const m = DECLARATION.exec(line);
-      className = m?.[3] ?? null;
-      open(offset, m?.[1] ?? m?.[2] ?? m?.[3] ?? m?.[4] ?? "<top level>");
-    } else if (className) {
-      const method = METHOD.exec(line)?.[1];
-      if (method) open(offset, `${className}.${method}`);
-    }
-    offset += line.length + 1;
   }
   return regions;
-}
-
-/** Whether a template literal is still open at the end of `line`. */
-function endsInTemplate(line: string, open: boolean): boolean {
-  let quote: string | null = open ? "`" : null;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quote) {
-      if (ch === "\\") i++;
-      else if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-    }
-  }
-  return quote === "`";
 }
 
 export function regionOf(regions: Region[], index: number): Region | undefined {
@@ -838,7 +848,10 @@ export function namesColumn(
 }
 
 /** What the two concurrency checks read in a file; no writes when it makes no UPDATE. */
-export function readRowWrites(contents: string): {
+export function readRowWrites(
+  contents: string,
+  file?: string
+): {
   text: string;
   regions: Region[];
   locks: RowLock[];
@@ -848,7 +861,7 @@ export function readRowWrites(contents: string): {
     return { text: contents, regions: [], locks: [], writes: [] };
   }
   const text = blankComments(contents);
-  const regions = topLevelRegions(text);
+  const regions = topLevelRegions(contents, file);
   return {
     text,
     regions,

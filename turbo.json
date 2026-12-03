@@ -79,10 +79,14 @@
         "packages/*/package.json",
         "packages/{account,api,auth,database,documents,ee,env,files,form,jobs,kv,lib,locale,logger,notifications,onboarding,planning,printing,react,stripe,utils}/src/**",
         "packages/database/supabase/migrations/**",
+        "apps/erp/app/routes/api+/**",
+        "!apps/erp/app/routes/api+/v1+/lib/operation-facts.generated.server.ts",
+        "!apps/erp/app/routes/api+/mcp+/lib/tool-*.json",
         "scripts/generate-mcp.ts",
         "scripts/lib/**"
       ],
       "outputs": [
+        "apps/erp/app/routes/api+/v1+/lib/operation-facts.generated.server.ts",
         "apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json",
         "apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json"
       ]

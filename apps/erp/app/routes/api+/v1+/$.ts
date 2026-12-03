@@ -25,8 +25,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
   // Loaded per request rather than at module scope (Node caches it after the
   // first): the handler builds the router over the whole operation catalog
-  // (tool-metadata.json, ~20 MB), and the dev server evaluates every route
-  // module up front.
+  // (every service module and its generated facts), and the dev server
+  // evaluates every route module up front.
   const { openApiHandler } = await import("./lib/handler.server");
 
   const { matched, response } = await openApiHandler.handle(request, {

@@ -4,10 +4,12 @@
 
 // The operation catalog, built from the service-function registry at runtime:
 // one entry per `defineServiceFn` const with `publish` set. The HTTP router, the
-// MCP tool list and the OpenAPI document are views of this list. Nothing here
-// reads generated output: the name comes from the router, the input schema
-// from the function's own zod validator, the classification from its
-// permission literal, the title and description from the definition.
+// MCP tool list, the OpenAPI document and the committed manifest digest are
+// views of this list. The name comes from the router; the input schema from
+// the function's own zod validator; the classification from its permission;
+// the title and description from the definition. What only the type checker
+// knows (the output, whether it pages, where its ids come from) comes from
+// the generated operation facts (`OperationFacts`).
 
 import {
   ACTIONS,
@@ -37,6 +39,17 @@ export type Operation = ManifestEntry & {
   publish: Publish;
 };
 
+/**
+ * What `pnpm generate:mcp` reflects of one operation's TYPE: its output (as a
+ * zod schema, built on first use), whether it pages itself (`paged()`), and the
+ * lists that hold the ids its inputs take.
+ */
+export type OperationFacts = {
+  paginates?: true;
+  lookups?: Record<string, string[]>;
+  output?: () => z.ZodType;
+};
+
 /** A module namespace as `router.server.ts` exports it: service functions by const name. */
 export type ServiceRegistry = Record<string, Record<string, unknown>>;
 
@@ -50,6 +63,7 @@ function isServiceFn(value: unknown): value is ServiceFn<z.ZodType, unknown> {
 }
 
 type Entry = [page: string, level: string];
+type Published = { published: ToolPermission; actions: PermissionAction[] };
 
 const GATE_LEVELS: readonly string[] = LEVELS.filter(
   (level) => level !== "None"
@@ -76,6 +90,9 @@ function checkedEntry(name: string, [page, level]: Entry): Entry {
 const entriesOf = (gate: object) =>
   Object.entries(gate).filter(([, level]) => level !== undefined) as Entry[];
 
+const actionsAt = (level: string) =>
+  ACTIONS.filter((action) => levelHolds(level as Level, action));
+
 /** A gate as the alternatives of which any one passes, each as its entries. */
 function alternativesOf(gate: AnyGate): Entry[][] {
   const list =
@@ -88,9 +105,9 @@ function publishChoice(
   name: string,
   kind: "anyOf" | "row",
   gates: Entry[][]
-): { published: ToolPermission; actions: PermissionAction[] } {
+): Published {
   const levels = new Set<string>();
-  const pages: string[] = [];
+  const pages = new Set<string>();
   for (const gate of gates) {
     const [entry, ...more] = gate;
     if (!entry || more.length > 0) {
@@ -100,7 +117,7 @@ function publishChoice(
     }
     const [page, level] = checkedEntry(name, entry);
     levels.add(level);
-    if (!pages.includes(page)) pages.push(page);
+    pages.add(page);
   }
   const [level] = levels;
   if (!level || levels.size > 1) {
@@ -108,79 +125,40 @@ function publishChoice(
       `${name}: a published ${kind} rule names its pages at one level`
     );
   }
-  pages.sort(byRegistry);
+  const sorted = [...pages].sort(byRegistry);
   const by =
     kind === "row"
       ? [
           ...new Set(
-            pages.flatMap((page) => {
+            sorted.flatMap((page) => {
               const shared = pageById(page)?.where;
               return shared ? [`${shared.table}.${shared.column}`] : [];
             })
           )
         ]
       : [];
-  const actions = ACTIONS.filter((action) =>
-    levelHolds(level as Level, action)
-  );
-  const modules = new Set(pages.map(moduleOf));
+  const actions = actionsAt(level);
+  const modules = new Set(sorted.map(moduleOf));
   const [module] = modules;
+  const single = modules.size === 1 && module;
   return {
     published: {
-      module: modules.size === 1 && module ? module : null,
-      actions: modules.size === 1 ? actions : [],
-      oneOf: { pages, level, by }
+      module: single ? module : null,
+      actions: single ? actions : [],
+      oneOf: { pages: sorted, level, by }
     },
     actions
   };
 }
 
 /**
- * The permission as the catalog publishes it, from the rule as written: the
- * module of its pages, the page when the gate names one, and every action its
- * levels hold. The same reading `scripts/lib/service-fn-metadata.ts` makes of
- * the source, so the generated manifest and this catalog agree (checked in
- * `mcp-declared-outputs.test.ts`). `"employee"` and `"authenticated"` publish
- * no page; `"system"` cannot be published.
+ * Page gates, one for a plain rule or one per value of a keyed rule: the
+ * module of their pages (with the pages a one-page read widens to, as
+ * `readGate` checks it), the page when there is one, and every action their
+ * levels hold. One gate over several modules publishes each page as `allOf`.
  */
-export function publishedPermission(
-  name: string,
-  permission: unknown
-): { published: ToolPermission; actions: PermissionAction[] } {
-  if (permission === "employee" || permission === "authenticated") {
-    return { published: { module: null, actions: [] }, actions: [] };
-  }
-  if (typeof permission !== "object" || permission === null) {
-    throw new Error(
-      `${name}: a published service function names its permission ({ "<page>": "<Level>" }), not ${String(permission)}`
-    );
-  }
-  if ("anyOf" in permission) {
-    return publishChoice(
-      name,
-      "anyOf",
-      alternativesOf(readGate(permission as AnyOfGate))
-    );
-  }
-  if ("row" in permission) {
-    const { cases } = (permission as { row: RowSpec }).row;
-    return publishChoice(
-      name,
-      "row",
-      cases.map((c) => entriesOf(c.then))
-    );
-  }
-
-  // A keyed rule publishes every page its rules name: the gate picks one
-  // rule by the input, the manifest describes them all.
-  const keyed = "by" in permission && "rules" in permission;
-  const gates = keyed
-    ? Object.values((permission as { rules: Record<string, unknown> }).rules)
-    : [permission];
-  if (
-    !gates.length ||
-    !gates.every((g) => typeof g === "object" && g !== null)
-  ) {
+function publishGates(name: string, gates: unknown[]): Published {
+  if (!gates.length || !gates.every((g) => typeof g === "object" && g)) {
     throw new Error(
       `${name}: a published keyed permission names a page gate for every value`
     );
@@ -188,17 +166,8 @@ export function publishedPermission(
   const entries = (gates as object[]).map((gate) =>
     entriesOf(gate).map((entry) => checkedEntry(name, entry))
   );
-  const asGate = (e: Entry[]) => Object.fromEntries(e) as PageGate;
-  const read = readGate(
-    keyed
-      ? {
-          by: "value",
-          rules: Object.fromEntries(entries.map((e, i) => [i, asGate(e)]))
-        }
-      : asGate(entries[0]!)
-  );
-  const reads = ("rules" in read ? Object.values(read.rules) : [read]).map(
-    (gate) => alternativesOf(gate as AnyGate)
+  const reads = entries.map((gate) =>
+    alternativesOf(readGate(Object.fromEntries(gate) as PageGate) as AnyGate)
   );
   if (reads.length === 1 && reads[0]!.length > 1) {
     return publishChoice(name, "anyOf", reads[0]!);
@@ -207,36 +176,27 @@ export function publishedPermission(
   const modules = new Set<string>();
   const pages = new Set<string>();
   const held = new Set<PermissionAction>();
-  for (const alternatives of reads) {
-    if (alternatives.length < 2) continue;
-    for (const gate of alternatives) {
-      const page = gate[0]?.[0];
-      if (!page) continue;
-      modules.add(moduleOf(page));
-      pages.add(page);
-    }
-  }
-  for (const [page, level] of entries.flat()) {
+  const add = (page: string) => {
     modules.add(moduleOf(page));
     pages.add(page);
-    for (const action of ACTIONS) {
-      if (levelHolds(level as Level, action)) held.add(action);
-    }
+  };
+  for (const alternatives of reads) {
+    if (alternatives.length < 2) continue;
+    for (const [entry] of alternatives) if (entry) add(entry[0]);
+  }
+  for (const [page, level] of entries.flat()) {
+    add(page);
+    for (const action of actionsAt(level)) held.add(action);
   }
   const actions = ACTIONS.filter((action) => held.has(action));
   const [module] = modules;
   const [page] = pages;
   if (modules.size === 1 && module) {
     return {
-      published: {
-        module,
-        ...(pages.size === 1 && page ? { page } : {}),
-        actions
-      },
+      published: { module, ...(pages.size === 1 ? { page } : {}), actions },
       actions
     };
   }
-  // One gate over pages of several modules needs every entry: publish them all.
   if (entries.length === 1) {
     const allOf = [...entries[0]!]
       .sort(([a], [b]) => byRegistry(a, b))
@@ -244,6 +204,45 @@ export function publishedPermission(
     return { published: { module: null, actions, allOf }, actions };
   }
   return { published: { module: null, actions: [] }, actions };
+}
+
+/**
+ * The permission as the catalog publishes it, from the rule as written.
+ * `"employee"` and `"authenticated"` publish no page; `"system"` cannot be
+ * published. The generator classifies with this same function, so the two
+ * cannot disagree.
+ */
+export function publishedPermission(name: string, rule: unknown): Published {
+  if (rule === "employee" || rule === "authenticated") {
+    return { published: { module: null, actions: [] }, actions: [] };
+  }
+  if (typeof rule !== "object" || rule === null) {
+    throw new Error(
+      `${name}: a published service function names its permission ({ "<page>": "<Level>" }), not ${String(rule)}`
+    );
+  }
+  if ("anyOf" in rule) {
+    return publishChoice(
+      name,
+      "anyOf",
+      alternativesOf(readGate(rule as AnyOfGate))
+    );
+  }
+  if ("row" in rule) {
+    const { cases } = (rule as { row: RowSpec }).row;
+    return publishChoice(
+      name,
+      "row",
+      cases.map((c) => entriesOf(c.then))
+    );
+  }
+  if ("by" in rule && "rules" in rule) {
+    return publishGates(
+      name,
+      Object.values((rule as { rules: Record<string, unknown> }).rules)
+    );
+  }
+  return publishGates(name, [rule]);
 }
 
 /** READ when only `view` is required, DESTRUCTIVE when anything is deleted, else WRITE. */
@@ -352,21 +351,6 @@ function withListFilters(
   return schema;
 }
 
-/** Whether the input declares both `limit` and `offset`: the MCP then pages the call. */
-function declaresPaging(input: z.ZodType): boolean {
-  if (input instanceof z.ZodObject) {
-    const keys = Object.keys(input.shape);
-    return keys.includes("limit") && keys.includes("offset");
-  }
-  const properties = inputJsonSchema(input).properties;
-  return (
-    typeof properties === "object" &&
-    properties !== null &&
-    "limit" in properties &&
-    "offset" in properties
-  );
-}
-
 /**
  * The response JSON Schema of a declared `output`, as the API sends it. The
  * row schemas' `meta` (`table`, `view`) and zod's `additionalProperties: false`
@@ -403,40 +387,6 @@ export function outputJsonSchema(output: z.ZodType): Record<string, unknown> {
   return schema;
 }
 
-/** The schema inside `.nullable()` / `.optional()` wrappers. */
-function unwrapped(schema: z.ZodType): z.ZodType {
-  let inner: z.ZodType = schema;
-  while (inner instanceof z.ZodNullable || inner instanceof z.ZodOptional) {
-    inner = inner.unwrap() as z.ZodType;
-  }
-  return inner;
-}
-
-/** The table a row schema's `id` belongs to (`meta.table` of `rows.*`), if any. */
-function tableOfRow(schema: z.ZodType): string | undefined {
-  const table = unwrapped(schema).meta()?.table;
-  return typeof table === "string" ? table : undefined;
-}
-
-/**
- * What a declared output says about the table it returns: the row's table,
- * and whether it is a list of rows carrying an `id`.
- */
-function outputRows(
-  output: z.ZodType | undefined
-): { table: string; list: boolean; hasId: boolean } | undefined {
-  if (!output) return undefined;
-  const inner = unwrapped(output);
-  const list = inner instanceof z.ZodArray;
-  const row = unwrapped(list ? (inner.element as z.ZodType) : inner);
-  const table = tableOfRow(row);
-  if (!table) return undefined;
-  const hasId = row instanceof z.ZodObject && "id" in row.shape;
-  return { table, list, hasId };
-}
-
-const ID_FIELD = /^(.*?)(Id|Ids)$/;
-
 /** The sentence a looked-up field gets: `See sales_getCustomersList.` */
 export function lookupSentence(lookups: string[]): string {
   const names =
@@ -444,92 +394,6 @@ export function lookupSentence(lookups: string[]): string {
       ? `${lookups.slice(0, -1).join(", ")} or ${lookups[lookups.length - 1]}`
       : lookups[0];
   return `See ${names}.`;
-}
-
-/**
- * The READ list that returns a table's ids, for every table one does: a
- * general list — paged, a `…List`, or needing no input but parent ids —
- * whose output is an array of that table's rows with an `id`. The best is one
- * named after the table (`getProjectElements` over `getRdComponents`, which
- * lists a selection of them), then the fewest required inputs, then a
- * `…List`, then a paged one, then the shortest name.
- */
-function listsByTable(operations: Operation[]): Map<string, string> {
-  const candidates = new Map<
-    string,
-    {
-      name: string;
-      required: number;
-      list: boolean;
-      paged: boolean;
-      named: boolean;
-    }[]
-  >();
-  for (const op of operations) {
-    if (op.classification !== "READ") continue;
-    const rows = outputRows(op.fn.output);
-    if (!rows?.list || !rows.hasId) continue;
-    const required = (
-      (inputJsonSchema(op.fn.input).required as string[] | undefined) ?? []
-    ).filter((field) => !["limit", "offset"].includes(field));
-    const general =
-      op.paginates ||
-      op.name.endsWith("List") ||
-      required.every((field) => ID_FIELD.test(field));
-    if (!general) continue;
-    const entry = candidates.get(rows.table) ?? [];
-    candidates.set(rows.table, entry);
-    entry.push({
-      name: op.name,
-      required: required.length,
-      list: op.name.endsWith("List"),
-      paged: op.paginates,
-      named: op.name.toLowerCase().includes(rows.table.toLowerCase())
-    });
-  }
-  const best = new Map<string, string>();
-  for (const [table, entries] of candidates) {
-    entries.sort(
-      (a, b) =>
-        Number(b.named) - Number(a.named) ||
-        a.required - b.required ||
-        Number(b.list) - Number(a.list) ||
-        Number(b.paged) - Number(a.paged) ||
-        a.name.length - b.name.length ||
-        a.name.localeCompare(b.name)
-    );
-    best.set(table, entries[0]!.name);
-  }
-  return best;
-}
-
-/**
- * Each operation's id lookups: an input `fooId` / `fooIds` points at the list
- * of table `foo`; `id` / `ids` at the list of the operation's own row table
- * (its output). Written as `lookups`, and as `See …` on the field when its
- * schema is built.
- */
-function linkLookups(operations: Operation[]): void {
-  const lists = listsByTable(operations);
-  if (lists.size === 0) return;
-  for (const op of operations) {
-    const input = op.fn.input;
-    const fields =
-      input instanceof z.ZodObject
-        ? Object.keys(input.shape)
-        : Object.keys(
-            (inputJsonSchema(input).properties as object | undefined) ?? {}
-          );
-    const own = outputRows(op.fn.output)?.table;
-    const lookups: Record<string, string[]> = {};
-    for (const field of fields) {
-      const table =
-        field === "id" || field === "ids" ? own : ID_FIELD.exec(field)?.[1];
-      const list = table ? lists.get(table) : undefined;
-      if (list && list !== op.name) lookups[field] = [list];
-    }
-    if (Object.keys(lookups).length > 0) op.lookups = lookups;
-  }
 }
 
 /** Appends each looked-up field's `See …` sentence to its description. */
@@ -564,12 +428,17 @@ export function operationDescription(
 }
 
 /**
- * Every published operation of a registry, in router order. Throws on a
- * definition that cannot be published (no title, a system or keyed
- * permission, a `"read"` that writes), so a bad definition fails the first
- * boot rather than a caller's request.
+ * Every published operation of a registry, in router order, with its
+ * generated facts. Throws on a definition that cannot be published (no title,
+ * a system permission, a `"read"` that writes), so a bad definition fails the
+ * first boot rather than a caller's request. An operation the facts do not
+ * name yet (`pnpm generate:mcp` not run) publishes no output and no lookups;
+ * CI fails on the stale file.
  */
-export function buildOperationCatalog(registry: ServiceRegistry): Operation[] {
+export function buildOperationCatalog(
+  registry: ServiceRegistry,
+  facts: Readonly<Record<string, OperationFacts>> = {}
+): Operation[] {
   const operations: Operation[] = [];
   for (const [module, namespace] of Object.entries(registry)) {
     if (typeof namespace !== "object" || namespace === null) continue;
@@ -581,48 +450,40 @@ export function buildOperationCatalog(registry: ServiceRegistry): Operation[] {
         throw new Error(`${name}: a published service function needs a title`);
       }
       const { published, actions } = publishedPermission(name, value.rule);
-      const classification = classify(name, value.publish, actions);
+      const { paginates = false, lookups, output } = facts[name] ?? {};
       const input = value.input;
-      const output = value.output;
-      const paginates = declaresPaging(input);
       let schema: Record<string, unknown> | undefined;
       let responseSchema: Record<string, unknown> | undefined;
       const operation = {
         name,
         module,
-        classification,
+        classification: classify(name, value.publish, actions),
         title,
         description: operationDescription(title, value.description?.trim()),
         permission: published,
         paginates,
+        ...(lookups ? { lookups } : {}),
         serviceFn: { path: [module, constName] },
         fn: value,
         publish: value.publish
       } as Operation;
-      // Lazy: 1786 conversions take about 100 ms, but nothing needs them before
-      // the first OpenAPI render or MCP describe.
+      // Lazy: about 1,900 conversions, and nothing needs them before the
+      // first OpenAPI render or MCP describe.
       Object.defineProperty(operation, "schema", {
         enumerable: true,
-        get: () => {
-          schema ??= withLookupSentences(
+        get: () =>
+          (schema ??= withLookupSentences(
             withListFilters(inputJsonSchema(input), paginates),
-            operation.lookups
-          );
-          return schema;
-        }
+            lookups
+          ))
       });
-      // The declared output, as the wire sees it; absent when none is declared.
       Object.defineProperty(operation, "responseSchema", {
         enumerable: true,
-        get: () => {
-          if (!output) return undefined;
-          responseSchema ??= outputJsonSchema(output);
-          return responseSchema;
-        }
+        get: () =>
+          output ? (responseSchema ??= outputJsonSchema(output())) : undefined
       });
       operations.push(operation);
     }
   }
-  linkLookups(operations);
   return operations;
 }

@@ -155,7 +155,7 @@ export const mesUnitWriteResolvesUnit = defineCheck({
     const scan = (file: string, contents: string) => {
       const code = blankComments(contents);
       const masked = maskCommentsAndStrings(contents);
-      const regions = topLevelRegions(masked);
+      const regions = topLevelRegions(contents, file);
       const keyOf = (region?: Region) => `${file}#${region?.name ?? "<top>"}`;
 
       const resolving = new Set<Region>();

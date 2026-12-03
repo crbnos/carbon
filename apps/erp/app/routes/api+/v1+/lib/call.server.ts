@@ -60,7 +60,7 @@ export async function callOperation(
 
   // Validation runs before the permission check, so a malformed call gets a
   // 400 before a 403, as over HTTP.
-  const parsed = op.fn.input.safeParse(args ?? {});
+  const parsed = op.fn.safeParse(args ?? {});
   if (!parsed.success) {
     return {
       success: false,
@@ -72,7 +72,7 @@ export async function callOperation(
 
   try {
     const result = await traceOperation(op, () =>
-      callServiceFn(op.fn, context, args ?? {})
+      callServiceFn(op.fn, context, parsed.data)
     );
     return {
       success: true,

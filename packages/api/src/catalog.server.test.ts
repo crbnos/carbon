@@ -64,7 +64,10 @@ const sales = {
 };
 
 describe("buildOperationCatalog", () => {
-  const catalog = buildOperationCatalog({ sales });
+  const catalog = buildOperationCatalog(
+    { sales },
+    { sales_getCustomers: { paginates: true } }
+  );
   const byName = new Map(catalog.map((op) => [op.name, op]));
 
   it("publishes only the functions with `publish`, named module_const", () => {
@@ -124,11 +127,6 @@ describe("buildOperationCatalog", () => {
     expect(byName.get("sales_deleteQuote")?.description).toBe(
       "Delete a quote."
     );
-  });
-
-  it("reads paginates from a limit + offset input", () => {
-    expect(byName.get("sales_getCustomers")?.paginates).toBe(true);
-    expect(byName.get("sales_deleteQuote")?.paginates).toBe(false);
   });
 
   it("derives the input schema from the validator, lazily", () => {
@@ -207,34 +205,28 @@ describe("inputJsonSchema", () => {
   });
 });
 
-describe("buildOperationCatalog: declared outputs", () => {
+describe("buildOperationCatalog: generated facts", () => {
   const customerRow = z
     .object({ id: z.string(), name: z.string(), notes: z.string().nullable() })
     .meta({ table: "customer" });
-  const customersView = z
-    .object({ id: z.string(), name: z.string() })
-    .meta({ table: "customer", view: "customers" });
+  const paging = z.looseObject({
+    limit: z.number().int().optional(),
+    offset: z.number().int().optional()
+  });
   const registry = {
     sales: {
       getCustomers: defineServiceFn({
         publish: true,
         title: "Get customers",
-        input: z.looseObject({
-          limit: z.number().int().optional(),
-          offset: z.number().int().optional()
-        }),
+        input: paging,
         permission: { "sales.customers": "View" },
-        output: z.array(customersView),
         run: noop
       }),
-      getCustomersList: defineServiceFn({
+      resolvePriceList: defineServiceFn({
         publish: true,
-        title: "Get the customer list",
-        input: z.object({}),
+        title: "Resolve a price list",
+        input: paging,
         permission: { "sales.customers": "View" },
-        output: z.array(
-          customerRow.pick({ id: true, name: true }).meta({ table: "customer" })
-        ),
         run: noop
       }),
       getCustomer: defineServiceFn({
@@ -242,34 +234,24 @@ describe("buildOperationCatalog: declared outputs", () => {
         title: "Get a customer",
         input: z.object({ id: z.string().describe("The customer") }),
         permission: { "sales.customers": "View" },
-        output: customerRow.nullable(),
-        run: noop
-      }),
-      createQuote: defineServiceFn({
-        publish: true,
-        title: "Create a quote",
-        input: z.object({
-          customerId: z.string(),
-          notes: z.string().optional()
-        }),
-        permission: { "sales.customers": "Create" },
-        output: z.object({ id: z.string() }),
-        run: noop
-      }),
-      countQuotes: defineServiceFn({
-        publish: true,
-        title: "Count quotes",
-        input: z.object({}),
-        permission: { "sales.customers": "View" },
         run: noop
       })
     }
   };
   const byName = new Map(
-    buildOperationCatalog(registry).map((op) => [op.name, op])
+    buildOperationCatalog(registry, {
+      sales_getCustomers: {
+        paginates: true,
+        output: () => z.array(customerRow.pick({ id: true, name: true }))
+      },
+      sales_getCustomer: {
+        lookups: { id: ["sales_getCustomers"] },
+        output: () => customerRow.nullable()
+      }
+    }).map((op) => [op.name, op])
   );
 
-  it("publishes the declared output as the response schema, without source meta", () => {
+  it("publishes the generated output as the response schema, without source meta", () => {
     expect(byName.get("sales_getCustomer")?.responseSchema).toEqual({
       anyOf: [
         {
@@ -284,34 +266,31 @@ describe("buildOperationCatalog: declared outputs", () => {
         { type: "null" }
       ]
     });
-    expect(byName.get("sales_getCustomers")?.responseSchema).toEqual({
-      type: "array",
-      items: {
-        type: "object",
-        properties: { id: { type: "string" }, name: { type: "string" } },
-        required: ["id", "name"]
-      }
-    });
-    expect(byName.get("sales_countQuotes")?.responseSchema).toBeUndefined();
+    expect(
+      byName.get("sales_resolvePriceList")?.responseSchema
+    ).toBeUndefined();
   });
 
-  it("points an id input at the list that returns that table's ids", () => {
-    // A `…List` with no inputs outranks the paged list for the same table.
-    expect(byName.get("sales_createQuote")?.lookups).toEqual({
-      customerId: ["sales_getCustomersList"]
+  it("pages only what the facts say pages, whatever the input takes", () => {
+    expect(byName.get("sales_getCustomers")?.paginates).toBe(true);
+    // `limit` and `offset` in the input do not make a paged list.
+    expect(byName.get("sales_resolvePriceList")?.paginates).toBe(false);
+    expect(byName.get("sales_getCustomers")?.schema).toMatchObject({
+      properties: { filters: { type: "array" }, sorts: { type: "array" } }
     });
-    // `id` is the operation's own row table.
+    expect(
+      byName.get("sales_resolvePriceList")?.schema.properties
+    ).not.toHaveProperty("filters");
+  });
+
+  it("names the list an id input comes from on the field", () => {
     expect(byName.get("sales_getCustomer")?.lookups).toEqual({
-      id: ["sales_getCustomersList"]
+      id: ["sales_getCustomers"]
     });
-    expect(byName.get("sales_getCustomersList")?.lookups).toBeUndefined();
     expect(byName.get("sales_getCustomer")?.schema).toMatchObject({
       properties: {
-        id: { description: "The customer. See sales_getCustomersList." }
+        id: { description: "The customer. See sales_getCustomers." }
       }
-    });
-    expect(byName.get("sales_createQuote")?.schema).toMatchObject({
-      properties: { customerId: { description: "See sales_getCustomersList." } }
     });
   });
 });

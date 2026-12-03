@@ -492,23 +492,18 @@ export type ServiceFnDocs = {
   title: string;
   /** What it does, refuses and returns, for the agent and the API docs. */
   description?: string;
-  /**
-   * The shape of what `run` returns, as the API sends it: a row schema from
-   * `@carbon/database/row-schemas` (`rows.customer`, `z.array(rows.customer)`
-   * for a list, including a `paged()` one, whose `{ results, count }` envelope
-   * is the dispatcher's), a `.pick()` or `.extend()` of one, or a zod schema
-   * of a custom shape. The catalog publishes it as the operation's response
-   * schema (`describe_tool`'s Returns, the OpenAPI response) and reads the
-   * table a list returns from the row schema's `meta.table`, which is how it
-   * tells callers where an id comes from. CI checks it against the real return
-   * type. Left out when `run` returns nothing.
-   */
-  output?: z.ZodType;
 };
 
 export type ServiceFn<I extends z.ZodType, R> = {
   (ctx: ServiceContext, input: z.input<I>): Promise<Outcome<R>>;
   input: I;
+  /** The input validator, compiled on first use: what the call itself parses with. */
+  safeParse(input: unknown): z.ZodSafeParseResult<z.output<I>>;
+  /**
+   * The call for an input `safeParse` already accepted: the gate and `run`,
+   * without parsing again (a transform must not run twice).
+   */
+  callParsed(ctx: ServiceContext, input: z.output<I>): Promise<Outcome<R>>;
   /** The gate as `defineServiceFn` checks it: `rule` with its reads widened (`readGate`). */
   permission: PermissionRule<z.output<I>>;
   /** The permission as written, which the catalog publishes. */
@@ -516,7 +511,6 @@ export type ServiceFn<I extends z.ZodType, R> = {
   publish?: Publish;
   title?: string;
   description?: string;
-  output?: z.ZodType;
 };
 
 /**
@@ -545,18 +539,28 @@ export function defineServiceFn<I extends z.ZodType, R>(
   let schema: I | undefined;
   const permission = readGate(definition.permission);
 
+  const safeParse = (input: unknown) =>
+    (schema ??= z.compile(definition.input)).safeParse(input);
+
   const call = async (
     ctx: ServiceContext,
     input: z.input<I>
   ): Promise<Outcome<R>> => {
-    schema ??= z.compile(definition.input);
-    const parsed = schema.safeParse(input);
+    const parsed = safeParse(input);
     if (!parsed.success) {
       return failed(
         new CarbonError("validation", z.prettifyError(parsed.error))
       );
     }
+    return callParsed(ctx, parsed.data, input);
+  };
 
+  const callParsed = async (
+    ctx: ServiceContext,
+    data: z.output<I>,
+    input: unknown = data
+  ): Promise<Outcome<R>> => {
+    const parsed = { data };
     const refusal = await gate(
       ctx,
       permission,
@@ -618,12 +622,14 @@ export function defineServiceFn<I extends z.ZodType, R>(
 
   return Object.assign(call, {
     input: definition.input,
+    safeParse,
+    callParsed: (ctx: ServiceContext, data: z.output<I>) =>
+      callParsed(ctx, data),
     permission,
     rule: definition.permission,
     publish: definition.publish,
     title: definition.title,
-    description: definition.description,
-    output: definition.output
+    description: definition.description
   });
 }
 

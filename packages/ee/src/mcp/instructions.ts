@@ -4,8 +4,8 @@
 
 // The MCP server's connect-time instructions, in their own module so they are
 // testable without server.ts's import chain (callOperation → auth → env). The
-// tool catalog is passed in (the generated `tool-metadata.json` lives in the app,
-// derived from its `~/modules/*`), never imported here.
+// tool catalog is passed in (the operation catalog lives in the app, built
+// from its `~/modules/*`), never imported here.
 import type { ManifestEntry } from "@carbon/api";
 import {
   MCP_DEFAULT_LIMIT,

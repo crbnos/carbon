@@ -3,52 +3,29 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /**
- * Manifest entries for the service functions (`defineServiceFn`) that the ERP
- * router publishes. The router (`apps/erp/app/modules/router.server.ts`) is the
- * source: a leaf is published when its definition sets `publish`, with its
- * `title` and `description` beside it, the values the runtime catalog
- * (`packages/api/src/catalog.server.ts`) reads. Input and response schemas come from the leaf's
- * TYPE, through the same reflection the legacy tools use.
+ * What the type checker knows about the service functions the ERP router
+ * publishes, and the runtime cannot: what each returns, whether it pages
+ * itself, and (with `id-lookups.ts`) where its id inputs come from. The rest of
+ * an operation (title, description, permission, input schema) is read at
+ * runtime from its definition (`packages/api/src/catalog.server.ts`); the
+ * permission is read here only to classify the operation, through the
+ * catalog's own `publishedPermission` and `classify`.
  */
 
-import type {
-  ManifestEntry,
-  PermissionAction,
-  ToolPermission
-} from "../../packages/api/src/manifest-types";
+import type { Classification } from "../../packages/api/src/manifest-types";
 import {
   classify,
-  GENERIC_FILTERS_SCHEMA,
-  GENERIC_SORTS_SCHEMA,
-  operationDescription
+  publishedPermission
 } from "../../packages/api/src/catalog.server";
-import { readGate } from "../../packages/api/src/permissions";
 import type { Publish } from "../../packages/api/src/service-fn.server";
-import {
-  ACTIONS,
-  type AnyGate,
-  type Level,
-  LEVELS,
-  levelHolds,
-  moduleOf,
-  PAGES,
-  type PageGate,
-  pageById
-} from "../../packages/database/src/access";
 import {
   type CallExpression,
   formatSyntaxKind,
-  isArrayLiteralExpression,
-  isAsExpression,
   isCallExpression,
   isIdentifier,
   isInterfaceDeclaration,
-  isJSDoc,
-  isNoSubstitutionTemplateLiteral,
   isObjectLiteralExpression,
-  isPropertyAccessExpression,
   isPropertyAssignment,
-  isSatisfiesExpression,
   isShorthandPropertyAssignment,
   isSourceFile,
   isSpreadAssignment,
@@ -64,15 +41,14 @@ import {
   type Program,
   type Symbol as TsSymbol,
   type Type,
+  type TypeReference,
   TypeFlags
 } from "typescript/sync";
-import { appliesGenericFilters, inputFieldDescriptions } from "./input-docs";
+import { appliesGenericFilters } from "./list-filters";
 import { canonicalJson } from "./manifest-digest";
 import {
   checkerOf,
   declarationOf,
-  definitionOf,
-  propertyOf,
   ROUTER_FILE,
   unaliased,
   valueOf
@@ -82,17 +58,6 @@ import {
   typeToJsonSchema,
   unwrapResponseType
 } from "./response-schema";
-
-const GATE_LEVELS: readonly string[] = LEVELS.filter(
-  (level) => level !== "None"
-);
-
-/** A property's name as written: `"inventory.receipts"` or `documents`. */
-function literalName(entry: Node): string | undefined {
-  if (!isPropertyAssignment(entry)) return undefined;
-  const { name } = entry;
-  return isStringLiteral(name) || isIdentifier(name) ? name.text : undefined;
-}
 
 export interface ServiceFnLeaf {
   path: string[];
@@ -196,440 +161,97 @@ export function routerLeaves(
   return leaves;
 }
 
-export interface LeafPublication {
-  publish: Publish | undefined;
-  title: string;
-  description: string | undefined;
-}
-
-const literalText = (node: Node | undefined) =>
-  node && (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node))
-    ? node.text
-    : undefined;
-
 /**
- * `publish`, `title` and `description` as written on the definition, the
- * values the runtime catalog reads. A doc block may stay for anything else;
- * a leftover `@mcp` or `@param` tag is the old channel and fails.
+ * `publish` as written on the definition. A spread could hide it, so the
+ * definition must be an object literal without one.
  */
-export function leafPublication(leaf: ServiceFnLeaf): LeafPublication {
+export function leafPublish(leaf: ServiceFnLeaf): Publish | undefined {
   const where = `router.${leaf.path.join(".")}`;
   const definition = leaf.call.arguments[0];
   if (!definition || !isObjectLiteralExpression(definition)) {
     throw new Error(`${where}: the definition must be an object literal`);
   }
-  // The runtime reads the evaluated definition; this reads the source. A
-  // value it cannot read would leave the manifest short of an operation the
-  // API publishes, so it fails here instead.
-  for (const entry of definition.properties) {
-    if (isSpreadAssignment(entry)) {
-      throw new Error(
-        `${where}: the definition spreads ${entry.expression.getText()}; write publish, title and description as literal properties`
-      );
-    }
-    if (
-      isShorthandPropertyAssignment(entry) &&
-      ["publish", "title", "description"].includes(entry.name.getText())
-    ) {
-      throw new Error(
-        `${where}: \`${entry.name.getText()}\` must be a literal property, not a shorthand`
-      );
-    }
-  }
-  const tags = (leaf.declaration.parent.parent.jsDoc ?? [])
-    .filter(isJSDoc)
-    .flatMap((doc) => (doc.tags ?? []).map((tag) => tag.tagName.text));
-  for (const tag of ["mcp", "param"]) {
-    if (tags.includes(tag)) {
-      throw new Error(
-        `${where}: @${tag} is no longer read; publish with \`publish\`, \`title\` and \`description\` on the definition and \`.describe()\` on the field`
-      );
-    }
-  }
-  const publishNode = valueOf(definition, "publish");
-  let publish: Publish | undefined;
-  if (publishNode) {
-    const value = literalText(publishNode);
-    if (publishNode.getText() === "true") publish = true;
-    else if (value === "read" || value === "destructive") publish = value;
-    else {
-      throw new Error(
-        `${where}: publish takes true, "read" or "destructive", not ${publishNode.getText()}`
-      );
-    }
-  }
-  const titleNode = valueOf(definition, "title");
-  if (titleNode && literalText(titleNode) === undefined) {
-    throw new Error(`${where}: \`title\` must be a string literal`);
-  }
-  const title = literalText(titleNode)?.trim() ?? "";
-  if (publish && !title) {
+  const spread = definition.properties.find(isSpreadAssignment);
+  if (spread) {
     throw new Error(
-      `${where}: a published service function needs a literal \`title\``
+      `${where}: the definition spreads ${spread.expression.getText()}; write publish as a literal property`
     );
   }
-  // A title someone cut short: it is the tool's title and description.
-  if (
-    /(…|\.\.\.)$/.test(title) ||
-    (title.match(/`/g)?.length ?? 0) % 2 === 1 ||
-    (title.match(/\(/g)?.length ?? 0) !== (title.match(/\)/g)?.length ?? 0)
-  ) {
-    throw new Error(`${where}: the title is cut off: "${title}"`);
+  const node = valueOf(definition, "publish");
+  if (!node) return undefined;
+  if (node.getText() === "true") return true;
+  if (isStringLiteral(node) && (node.text === "read" || node.text === "destructive")) {
+    return node.text;
   }
-  const descriptionNode = valueOf(definition, "description");
-  if (descriptionNode && literalText(descriptionNode) === undefined) {
-    throw new Error(
-      `${where}: \`description\` must be a string or template literal without substitutions`
-    );
-  }
-  return {
-    publish,
-    title,
-    description: literalText(descriptionNode)?.trim() || undefined
-  };
-}
-
-function stringsOf(node: Node | undefined): string[] | null {
-  if (!node) return null;
-  if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node))
-    return [node.text];
-  if (isArrayLiteralExpression(node)) {
-    const values = node.elements.map((element) => stringsOf(element));
-    return values.every((v) => v?.length === 1)
-      ? values.map((v) => v![0]!)
-      : null;
-  }
-  return null;
+  throw new Error(
+    `${where}: publish takes true, "read" or "destructive", not ${node.getText()}`
+  );
 }
 
 /**
- * The permission's object literal: written in place, or a constant it names
- * (`service.closeJobPermission`, the one a ported posting body shares with
- * its callers), through `satisfies` / `as const`.
+ * Every value a type describes, where it pins them: literals, objects and
+ * arrays of them. A union is each of its members, and an object with a union
+ * property is one object per member (`{ then: A | B }` is `{ then: A }` and
+ * `{ then: B }`), which is how a row rule's cases read once the checker has
+ * merged them. A property the type does not pin (`string`) is left out. A
+ * permission is data (`PermissionRule`), so this reads it whether it is
+ * written in place, named by a constant or built by a helper
+ * (`itemRule("Edit", { id: "itemId" })`).
  */
-function permissionLiteral(
-  program: Program,
-  node: Node | undefined
-): Node | undefined {
-  let current = node;
-  for (let hops = 0; current && hops < 4; hops++) {
-    if (isSatisfiesExpression(current) || isAsExpression(current)) {
-      current = current.expression;
-      continue;
-    }
-    if (isIdentifier(current) || isPropertyAccessExpression(current)) {
-      const name: Node = isIdentifier(current) ? current : current.name;
-      const declaration = definitionOf(program, name);
-      current =
-        declaration && isVariableDeclaration(declaration)
-          ? declaration.initializer
-          : undefined;
-      continue;
-    }
-    return current;
-  }
-  return current;
-}
-
-/** A union's members, or the type itself. */
-function membersOf(type: Type): readonly Type[] {
-  return type.isUnionType() ? type.getTypes() : [type];
-}
-
-/** The page gates a type lists: one object per gate, each `{ page: level }`. */
-function gatesOfType(
+export function valuesOfType(
   checker: Checker,
   type: Type,
-  at: Node
-): [string, string][][] {
-  return membersOf(type).map((gate) =>
-    gate.getProperties().flatMap((property) => {
-      const level = checker
-        .getTypeOfSymbolAtLocation(property, at)
-        .getNonNullableType();
-      // An array literal's union gives each member the others' keys as `?: undefined`.
-      if (level.flags & (TypeFlags.Never | TypeFlags.Undefined)) return [];
-      return [
-        [property.name, level.isStringLiteralType() ? level.value : ""] as [
-          string,
-          string
-        ]
-      ];
-    })
-  );
-}
-
-/**
- * An `anyOf` or row rule, read off its TYPE: a helper call
- * (`itemRule("Edit", { id: "itemId" })`) and a constant read like a literal.
- * The gates are each branch's `then` (a row rule) or entry (`anyOf`).
- */
-function choiceGates(
-  checker: Checker,
-  node: Node
-): { kind: "anyOf" | "row"; gates: [string, string][][] } | null {
-  const propertyType = (type: Type | undefined, name: string) => {
-    const property = type?.getProperty(name);
-    return property && checker.getTypeOfSymbolAtLocation(property, node);
-  };
-  const type = checker.getTypeAtLocation(node);
-  const anyOf = propertyType(type, "anyOf");
-  if (anyOf) {
-    const entry = anyOf.getNumberIndexType();
-    return { kind: "anyOf", gates: entry ? gatesOfType(checker, entry, node) : [] };
+  at: Node,
+  depth = 0
+): unknown[] {
+  if (depth > 8) return [undefined];
+  if (type.isStringLiteralType() || type.isNumberLiteralType()) return [type.value];
+  if (type.flags & TypeFlags.BooleanLiteral) return [checker.typeToString(type) === "true"];
+  const values = (member: Type) => valuesOfType(checker, member, at, depth + 1);
+  if (type.isUnionType()) {
+    return type
+      .getTypes()
+      .filter((member) => !(member.flags & (TypeFlags.Undefined | TypeFlags.Null)))
+      .flatMap(values);
   }
-  const row = propertyType(type, "row");
-  if (!row) return null;
-  const rowCase = propertyType(row, "cases")?.getNumberIndexType();
-  const gates = rowCase
-    ? membersOf(rowCase).flatMap((member) => {
-        const then = propertyType(member, "then");
-        return then ? gatesOfType(checker, then, node) : [];
-      })
-    : [];
-  return { kind: "row", gates };
-}
-
-/**
- * A rule that picks one page per call, as the manifest publishes it: every
- * page its branches name at one level, and what picks (`item.type`).
- */
-function publishChoice(
-  where: string,
-  { kind, gates }: { kind: "anyOf" | "row"; gates: [string, string][][] }
-): { permission: ToolPermission; actions: PermissionAction[] } {
-  const levels = new Set<string>();
-  const pages: string[] = [];
-  for (const gate of gates) {
-    const [entry, ...more] = gate;
-    if (!entry || more.length > 0) {
-      throw new Error(
-        `${where}: each branch of a published ${kind} rule names one page`
-      );
-    }
-    const [page, level] = checkedEntry(where, entry);
-    levels.add(level);
-    if (!pages.includes(page)) pages.push(page);
+  if (checker.isTupleType(type)) {
+    return [checker.getTypeArguments(type as TypeReference).map((t) => values(t)[0])];
   }
-  const [level] = levels;
-  if (!level || levels.size > 1) {
-    throw new Error(
-      `${where}: a published ${kind} rule names its pages at one level`
+  if (checker.isArrayType(type)) {
+    const element = type.getNumberIndexType();
+    return [element ? values(element) : []];
+  }
+  if (!(type.flags & TypeFlags.Object) || type.getCallSignatures().length > 0) {
+    return [undefined];
+  }
+  let objects: Record<string, unknown>[] = [{}];
+  for (const symbol of type.getProperties()) {
+    const property = checker.getTypeOfSymbolAtLocation(symbol, at);
+    // An array literal's union gives each member the others' keys as `?: undefined`.
+    if (property.flags & (TypeFlags.Undefined | TypeFlags.Never)) continue;
+    const options = values(property).filter((v) => v !== undefined);
+    if (options.length === 0) continue;
+    objects = objects.flatMap((object) =>
+      options.map((option) => ({ ...object, [symbol.name]: option }))
     );
   }
-  // Registry order: a union's member order moves with the checker's type ids.
-  const order = PAGES.map((page) => page.id as string);
-  pages.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const by =
-    kind === "row"
-      ? [
-          ...new Set(
-            pages.flatMap((page) => {
-              const shared = pageById(page)?.where;
-              return shared ? [`${shared.table}.${shared.column}`] : [];
-            })
-          )
-        ]
-      : [];
-  const actions = ACTIONS.filter((action) =>
-    levelHolds(level as Level, action)
-  );
-  const modules = new Set(pages.map(moduleOf));
-  const [module] = modules;
-  return {
-    permission: {
-      module: modules.size === 1 && module ? module : null,
-      actions: modules.size === 1 ? actions : [],
-      oneOf: { pages, level, by }
-    },
-    actions
-  };
+  return objects;
 }
 
-/**
- * The API gate's view of the declared permission: the module of its pages,
- * the page when the gate names one, and every action its levels hold. A gate
- * of pages of several modules publishes module `null` and each page and level
- * as `allOf`; a keyed rule over several modules publishes module `null` alone.
- * `"employee"` (any employee of the company) and `"authenticated"` (any caller
- * signed in) publish no page. A keyed rule publishes every
- * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`.
- * `"system"` is refused.
- */
-export function leafPermission(
-  program: Program,
-  leaf: ServiceFnLeaf
-): {
-  permission: ToolPermission;
-  actions: PermissionAction[];
-} {
+/** The permission rule as the value its type describes (`valuesOfType`). */
+export function leafRule(program: Program, leaf: ServiceFnLeaf): unknown {
   const where = `router.${leaf.path.join(".")}`;
-  const definition = leaf.call.arguments[0];
-  const value = permissionLiteral(
-    program,
-    definition && isObjectLiteralExpression(definition)
-      ? valueOf(definition, "permission")
-      : undefined
-  );
-  if (!value) throw new Error(`${where}: no literal \`permission\``);
-
-  // `"employee"`: any employee of the company, or a key holding some grant
-  // there (`admits`). No page to publish.
-  if (
-    isStringLiteral(value) &&
-    (value.text === "employee" || value.text === "authenticated")
-  ) {
-    return { permission: { module: null, actions: [] }, actions: [] };
-  }
-
-  const choice = choiceGates(checkerOf(program), value);
-  if (choice)
-    return publishChoice(
-      where,
-      choice.kind === "anyOf"
-        ? {
-            kind: "anyOf",
-            gates: alternativesOf(
-              readGate({ anyOf: choice.gates.map(asGate) })
-            )
-          }
-        : choice
-    );
-
-  if (!isObjectLiteralExpression(value)) {
+  const definition = leaf.call.arguments[0] as ObjectLiteralExpression;
+  const node = valueOf(definition, "permission");
+  if (!node) throw new Error(`${where}: no \`permission\``);
+  const checker = checkerOf(program);
+  const rules = valuesOfType(checker, checker.getTypeAtLocation(node), node);
+  if (rules.length !== 1) {
     throw new Error(
-      `${where}: a published service function names its permission ({ "<page>": "<Level>" }), not ${value.getText()}`
+      `${where}: the permission's type names ${rules.length} rules; write one`
     );
   }
-  // A keyed rule publishes every page its rules name: the gate picks one
-  // rule by the input, the manifest describes them all.
-  let gates = [value];
-  if (propertyOf(value, "by")) {
-    const literal = permissionLiteral(program, valueOf(value, "rules"));
-    const values =
-      literal && isObjectLiteralExpression(literal)
-        ? literal.properties.map((rule) =>
-            isPropertyAssignment(rule)
-              ? permissionLiteral(program, rule.initializer)
-              : undefined
-          )
-        : [];
-    if (
-      !values.length ||
-      !values.every((v) => v !== undefined && isObjectLiteralExpression(v))
-    ) {
-      throw new Error(
-        `${where}: a published keyed permission names a literal page gate for every value, not ${value.getText()}`
-      );
-    }
-    gates = values as ObjectLiteralExpression[];
-  }
-
-  // Publish what `defineServiceFn` checks: the rule as its read (`readGate`),
-  // every page a widened read admits.
-  const entries = gates.map((gate) => entriesOf(where, gate));
-  const asRule = entries.map(asGate);
-  const read = readGate(
-    gates.length === 1 && !propertyOf(value, "by")
-      ? asRule[0]!
-      : {
-          by: "value",
-          rules: Object.fromEntries(asRule.map((gate, i) => [i, gate]))
-        }
-  );
-  const reads = ("rules" in read ? Object.values(read.rules) : [read]).map(
-    (gate) => alternativesOf(gate as AnyGate)
-  );
-  if (reads.length === 1 && reads[0]!.length > 1)
-    return publishChoice(where, { kind: "anyOf", gates: reads[0]! });
-
-  const modules = new Set<string>();
-  const pages = new Set<string>();
-  const actions = new Set<PermissionAction>();
-  for (const read of reads) {
-    if (read.length < 2) continue;
-    for (const gate of read as [string, string][][]) {
-      const page = gate[0]?.[0];
-      if (!page) continue;
-      modules.add(moduleOf(page));
-      pages.add(page);
-    }
-  }
-  for (const [page, level] of entries.flat()) {
-    modules.add(moduleOf(page));
-    pages.add(page);
-    for (const action of ACTIONS) {
-      if (levelHolds(level as Level, action)) actions.add(action);
-    }
-  }
-  const held = ACTIONS.filter((action) => actions.has(action));
-  const [module] = modules;
-  const [page] = pages;
-  if (modules.size === 1 && module) {
-    return {
-      permission: {
-        module,
-        ...(pages.size === 1 && page ? { page } : {}),
-        actions: held
-      },
-      actions: held
-    };
-  }
-  // One gate over pages of several modules needs every entry: publish them all.
-  if (entries.length === 1) {
-    const order = PAGES.map((page) => page.id as string);
-    const allOf = [...entries[0]!]
-      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
-      .map(([page, level]) => ({ page, level }));
-    return { permission: { module: null, actions: held, allOf }, actions: held };
-  }
-  return { permission: { module: null, actions: [] }, actions: held };
-}
-
-/** A gate literal's `[page, level]` entries, each checked (`checkedEntry`). */
-function entriesOf(
-  where: string,
-  gate: ObjectLiteralExpression
-): [string, string][] {
-  return gate.properties.map((entry) => {
-    const page = literalName(entry);
-    const level = isPropertyAssignment(entry)
-      ? stringsOf(entry.initializer)
-      : null;
-    return checkedEntry(where, [
-      page ?? entry.getText(),
-      level?.length === 1 ? level[0]! : ""
-    ]);
-  });
-}
-
-/** `[page, level]` when the page is the registry's and the level a gate level; else throws. */
-function checkedEntry(
-  where: string,
-  [page, level]: [string, string]
-): [string, string] {
-  if (!pageById(page)) {
-    throw new Error(
-      `${where}: permission names a page of the registry ({ "inventory.receipts": "Edit" }), not ${page}`
-    );
-  }
-  if (!GATE_LEVELS.includes(level)) {
-    throw new Error(
-      `${where}: permission.${page} must be one of ${GATE_LEVELS.join(", ")}`
-    );
-  }
-  return [page, level];
-}
-
-const asGate = (entries: [string, string][]) =>
-  Object.fromEntries(entries) as PageGate;
-
-/** A gate as the alternatives of which any one passes, each as its entries. */
-function alternativesOf(gate: AnyGate): [string, string][][] {
-  const list = "anyOf" in gate ? gate.anyOf : Array.isArray(gate) ? gate : [gate];
-  return list.map(
-    (alternative: PageGate) => Object.entries(alternative) as [string, string][]
-  );
+  return rules[0];
 }
 
 /**
@@ -713,23 +335,30 @@ function pagedRows(response: JsonSchema | undefined): JsonSchema | undefined {
   return properties.rows;
 }
 
-/** The published leaves as manifest entries. */
-export function buildServiceFnTools(
+/** What the generator reflects of one published operation. */
+export interface ReflectedOperation {
+  name: string;
+  classification: Classification;
+  paginates: boolean;
+  /** The input as its TYPE says, for the lookups; the catalog publishes the validator's. */
+  schema: JsonSchema;
+  responseSchema?: JsonSchema;
+}
+
+/** The published leaves, as the type checker sees them. */
+export function reflectOperations(
   program: Program,
   routerFile = ROUTER_FILE,
   leaves = routerLeaves(program, routerFile)
-): ManifestEntry[] {
+): ReflectedOperation[] {
   return leaves.flatMap((leaf) => {
-    const docs = leafPublication(leaf);
-    if (!docs.publish) return [];
+    const publish = leafPublish(leaf);
+    if (!publish) return [];
     const where = `router.${leaf.path.join(".")}`;
     if (leaf.path.length < 2) {
       throw new Error(`${where}: a published leaf needs a module namespace`);
     }
     const name = leaf.path.join("_");
-    const { permission, actions } = leafPermission(program, leaf);
-    // The same rule the runtime catalog applies (a "read" that writes throws).
-    const classification = classify(name, docs.publish, actions);
     const { input, response: returned } = schemasOf(program, leaf);
     const rows = pagedRows(returned);
     if (rows && ![rows.type].flat().includes("array")) {
@@ -738,35 +367,29 @@ export function buildServiceFnTools(
       );
     }
     const response = rows ?? returned;
+    // A loose input that reaches `setGenericQueryFilters` takes the list
+    // filters: the lookups count such a read as a general list.
     const properties = (input as { properties?: Record<string, JsonSchema> })
       .properties;
-    for (const [name, text] of inputFieldDescriptions(program, leaf.call)) {
-      const property = properties?.[name];
-      if (property && !property.description) property.description = text;
-    }
-    // A loose input that reaches `setGenericQueryFilters` takes the list
-    // filters too; they were accepted but published nowhere.
     if (
       properties &&
       (input as { additionalProperties?: unknown }).additionalProperties !==
         undefined &&
       appliesGenericFilters(leaf.call)
     ) {
-      properties.filters ??= GENERIC_FILTERS_SCHEMA as JsonSchema;
-      properties.sorts ??= GENERIC_SORTS_SCHEMA as JsonSchema;
+      properties.filters ??= { type: "array" };
     }
     return [
       {
         name,
-        module: leaf.path[0]!,
-        classification,
-        title: docs.title,
-        description: operationDescription(docs.title, docs.description),
-        permission,
+        classification: classify(
+          name,
+          publish,
+          publishedPermission(name, leafRule(program, leaf)).actions
+        ),
         paginates: rows !== undefined,
         schema: input,
-        ...(response ? { responseSchema: response } : {}),
-        serviceFn: { path: leaf.path }
+        ...(response ? { responseSchema: response } : {})
       }
     ];
   });

@@ -52,13 +52,16 @@ export function contextFromAuthed(context: AuthedContext): ServiceContext {
   });
 }
 
-/** Run the operation's service function; a refusal becomes an `ORPCError`. */
+/**
+ * Run the operation's service function on an input its `safeParse` accepted;
+ * a refusal becomes an `ORPCError`.
+ */
 export async function callServiceFn<I extends z.ZodType>(
   fn: ServiceFn<I, unknown>,
   context: AuthedContext,
-  input: z.input<I>
+  input: z.output<I>
 ): Promise<DispatchResult> {
-  const result = await fn(contextFromAuthed(context), input);
+  const result = await fn.callParsed(contextFromAuthed(context), input);
   if (result.error) {
     const { category, message, status } = result.error;
     throw new ORPCError(CODES[category], {

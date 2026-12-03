@@ -81,10 +81,10 @@ export function buildProcedure(
         summary: op.title,
         description: op.description
       })
-      // Input validates with the function's own validator; output does NOT —
-      // shapeHttpBody rewrites the body, so a correct response does not match
-      // the declared response schema.
-      .input(zodInput(op.fn.input, () => op.schema))
+      // Input validates with the function's own validator, once; output does
+      // NOT — shapeHttpBody rewrites the body, so a correct response does not
+      // match the declared response schema.
+      .input(zodInput(op.fn.safeParse, () => op.schema))
       .output(jsonSchema(outputSchema(op)))
       .handler(({ input, context }) =>
         traceOperation(op, async () =>

@@ -29,7 +29,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Publish an operation (`publish: true`) only when it is safe with nothing but its input. The API runs the gate and `run`, nothing the route does around the call.
 - Use `publish: "read"` only on a read gated on `"employee"`. Use `publish: "destructive"` to force DESTRUCTIVE.
 - Give a published operation a `title` (a plain sentence, no trailing period), a `description` for what it does, refuses and returns, and `.describe("…")` on an input field that needs explaining. No `@mcp` or `@param` TSDoc: the generator refuses them.
-- Declare `output` on a published operation whose `run` returns a value: a row schema from `@carbon/database/row-schemas` (`rows.customer`, `z.array(rows.customer)` for a list or a `paged()` one, a `.pick()` or `.extend()` of one), or a zod schema of a custom shape with `.meta({ table })` on its rows. `declared-outputs.test.ts` checks it against the real return type.
+- Declare no `output`. `pnpm generate:mcp` reflects what `run` returns into `operation-facts.generated.server.ts` (as `rows.*` schemas where a row matches), and whether a list pages (`paged()`); commit the regenerated file with the change.
 - Give a building block the client as its first argument: `client: SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>` for a transaction.
 - Return the raw supabase `{ data, error }` from a building block. No `try/catch`, no `if (error) throw`.
 - Use `.single()` when exactly one row is expected and `.maybeSingle()` for zero or one.

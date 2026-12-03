@@ -31,7 +31,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
   - A schema or migration change: `pnpm run generate:types`, then the `@carbon/database` typecheck.
   - ERP code: the `erp` typecheck.
 - Only the main agent runs the `erp` typecheck, once, after subagents finish: it takes 5 to 6 GB and 1 to 2 minutes. A subagent never runs it, nor raw `tsc` in `apps/erp`.
-- `packages/dev/bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across worktrees; never wrap one in it yourself.
+- `packages/dev/bin/heavy-lock` runs the `erp` typecheck and `generate:mcp` one at a time across worktrees; never wrap one in it yourself.
 - Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.

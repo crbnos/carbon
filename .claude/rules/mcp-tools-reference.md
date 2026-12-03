@@ -5,13 +5,14 @@ paths:
   - "packages/ee/src/mcp/**"
   - "scripts/generate-mcp.ts"
   - "scripts/lib/service-fn-metadata.ts"
-  - "scripts/lib/build-manifest.ts"
+  - "scripts/lib/operation-facts.ts"
+  - "scripts/lib/output-schemas.ts"
   - "scripts/lib/id-lookups.ts"
 ---
 
 # Carbon ERP MCP Server
 
-The ERP publishes its service functions as MCP tools and as the HTTP API. One generated manifest describes both; one oRPC procedure per operation runs both. The protocol engine is commercial (`packages/ee/src/mcp/`); the dispatch and the manifest stay in the app and are passed to it.
+The ERP publishes its service functions as MCP tools and as the HTTP API. One runtime catalog describes both; one oRPC procedure per operation runs both. The protocol engine is commercial (`packages/ee/src/mcp/`); the dispatch and the manifest stay in the app and are passed to it.
 
 ## The rules are the test titles
 
@@ -41,14 +42,15 @@ cd e2e && pnpm exec vitest list database/platform/service-fn
 
 - The route: `apps/erp/app/routes/api+/mcp+/_index.ts`, then `serveMcpRequest` (`packages/ee/src/mcp/server.ts`).
 - One entry for every server-side caller (MCP, the in-app agent, workflows): `callOperation` (`apps/erp/app/routes/api+/v1+/lib/call.server.ts`), then `callServiceFn`.
-- The catalog the API and MCP run from: `buildOperationCatalog` (`packages/api/src/catalog.server.ts`), built at startup from the router as `OPERATIONS` (`apps/erp/app/routes/api+/v1+/lib/operations.server.ts`). Nothing at runtime reads the generated manifest.
-- The generator (docs, digest, the declared-output check): `buildServiceFnTools` (`scripts/lib/service-fn-metadata.ts`), `linkIdLookups` (`scripts/lib/id-lookups.ts`).
+- The catalog the API and MCP run from: `buildOperationCatalog` (`packages/api/src/catalog.server.ts`), built at startup from the router and `OPERATION_FACTS` as `OPERATIONS` (`apps/erp/app/routes/api+/v1+/lib/operations.server.ts`).
+- The generator: `buildOperationFacts` (`scripts/lib/operation-facts.ts`) reflects what only the type checker knows (each output, whether a list pages, where an id input comes from) into `operation-facts.generated.server.ts`, with `reflectOperations` (`scripts/lib/service-fn-metadata.ts`), `idLookups` (`scripts/lib/id-lookups.ts`) and `outputSource` (`scripts/lib/output-schemas.ts`).
 - Search and output: `createNameComparator`, `formatMcpResult`, `unknownArguments`.
 
 ## Domain terms
 
 - Published — a `defineServiceFn` const in a `<module>.server.ts` whose definition sets `publish`. Its tool name is <module>_<constName>; its HTTP path is `POST /api/v1/<module>/<constName>`. Renaming or moving the const renames the tool, with no alias.
-- Manifest — `apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json`, gitignored output of `pnpm generate:mcp`. The committed record, beside it, is `tool-manifest.digest.json`: one line per operation, so a contract change is one line in review. `pnpm check:manifest` fails when it is stale.
+- Operation facts — `apps/erp/app/routes/api+/v1+/lib/operation-facts.generated.server.ts`, written by `pnpm generate:mcp`. A service function declares no `output`: its response schema is generated from what `run` returns, written as `rows.*` schemas where a row matches.
+- Manifest — the runtime catalog, snapshotted by `tool-manifest.test.ts` into `tool-manifest.digest.json`: one line per operation, so a contract change is one line in review. `pnpm generate:mcp` rewrites the facts and the digest; CI fails when either is stale.
 - Classification — View alone is READ, Full is DESTRUCTIVE, anything else is WRITE. `publish: "read"` and `publish: "destructive"` override it.
 - The four meta-tools — `search_tools`, `describe_tool`, `call_tool`, `call_destructive_tool`. Every operation is reached through them; each call tool refuses the other's tools, so a client can ask before a delete.
 - Auth — an OAuth bearer token, or an API key (`crbn_…`). `companyId` and `userId` always come from the credential. An OAuth connector's calls run on its user's live permissions in the token's company; an API key acts as its creator, within its scopes.

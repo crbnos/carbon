@@ -5,9 +5,10 @@
 // The operation catalog for the Carbon API v1 surface, built from the
 // service-function registry at startup (`buildOperationCatalog`): every
 // `defineServiceFn` with `publish` set, its input schema from its own zod
-// validator, its title and description from its definition. The oRPC router,
-// the MCP bridge and the OpenAPI document are views of this one list; nothing
-// here reads generated output.
+// validator, its title and description from its definition, and what only the
+// type checker knows (output, paging, id lookups) from the generated facts.
+// The oRPC router, the MCP bridge and the OpenAPI document are views of this
+// one list.
 
 import type { ManifestEntry } from "@carbon/api";
 import {
@@ -16,11 +17,15 @@ import {
 } from "@carbon/api/catalog.server";
 import { COMPANY_TABLES as companyTables } from "@carbon/database/company-tables";
 import { router as services } from "~/modules/router.server";
+import { OPERATION_FACTS } from "./operation-facts.generated.server";
 
 export type { Operation };
 
 /** Every published operation, in router order. */
-export const OPERATIONS: Operation[] = buildOperationCatalog(services);
+export const OPERATIONS: Operation[] = buildOperationCatalog(
+  services,
+  OPERATION_FACTS
+);
 
 /**
  * Every table with a `companyId` column, from the generated database types.

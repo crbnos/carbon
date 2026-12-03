@@ -12,7 +12,6 @@ import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { deactivateUser } from "@carbon/auth/users.server";
 import { LEVELS, pageById } from "@carbon/database/access";
-import { rows } from "@carbon/database/row-schemas";
 import { generateConsolePin, setEmployeePin } from "@carbon/ee/console.server";
 import {
   ACCESS_READER_GATE,
@@ -86,9 +85,6 @@ must attest the person is a U.S. person (a \`validation\` error otherwise).
 Once SSO is on, an email outside its domains is refused (a \`rule\` error). A
 deactivated or still-invited person is invited again: a new code, and the
 link already sent stops working. Returns the new employee's user id.`,
-  output: z.object({
-    userId: z.string()
-  }),
   input: z.object({
     email: z
       .string()
@@ -206,9 +202,6 @@ already has an account or a pending invite in the company is refused (a
 person whose account was deactivated is invited again. The account is
 written under the caller's permissions, so the caller also needs Edit on
 Customers. Returns the new account's user id.`,
-  output: z.object({
-    userId: z.string()
-  }),
   input: z.object({
     customerContactId: z
       .string()
@@ -265,9 +258,6 @@ already has an account or a pending invite in the company is refused (a
 person whose account was deactivated is invited again. The account is
 written under the caller's permissions, so the caller also needs Edit on
 Suppliers. Returns the new account's user id.`,
-  output: z.object({
-    userId: z.string()
-  }),
   input: z.object({
     supplierContactId: z
       .string()
@@ -330,9 +320,6 @@ or supplier contact whose account was deactivated (a \`rule\` error; invite
 that contact again with users_inviteCustomerContact or
 users_inviteSupplierContact). An invite revoked after this call read it is
 not sent (a \`conflict\` error for one user; the job skips it for several).`,
-  output: z.object({
-    queued: z.boolean()
-  }),
   input: z.object({
     userIds: z
       .array(z.string().min(1))
@@ -448,9 +435,6 @@ it, or could not be queued, leaves the invite revoked, and the job or a
 revoke sent again finishes it. Each revocation that stands is written to
 the audit log when the company keeps one. Returns how many invites this
 call revoked.`,
-  output: z.object({
-    revoked: z.number()
-  }),
   input: z.object({
     userIds: z
       .array(z.string().min(1))
@@ -522,10 +506,6 @@ the company (a \`notFound\` error). One user is deactivated at once, and
 send the invite again (users_resendInvites); a customer or supplier
 contact is invited again with users_inviteCustomerContact or
 users_inviteSupplierContact.`,
-  output: z.object({
-    queued: z.boolean(),
-    message: z.string().nullable()
-  }),
   input: z.object({
     userIds: z
       .array(z.string().min(1))
@@ -853,11 +833,6 @@ export const createGroup = defineServiceFn({
 (\`user_<id>\`) and groups (\`group_<id>\`), each the company's (a \`notFound\`
 error otherwise); a member sent twice is saved once. The group and its
 members are saved together, or neither is.`,
-  output: z
-    .object({
-      id: z.string()
-    })
-    .meta({ table: "group" }),
   input: z.object({
     name: z.string().trim().min(1).describe("The group's name."),
     selections: groupMembers.describe(
@@ -891,11 +866,6 @@ had, in one write with the name. Each member must be the company's (a
 \`notFound\` error otherwise) and a group is never its own member (a
 \`validation\` error); a member sent twice is saved once. Refused when the
 group is not the company's.`,
-  output: z
-    .object({
-      id: z.string()
-    })
-    .meta({ table: "group" }),
   input: z.object({
     id: z.string().min(1).describe("The group. See users_getGroups."),
     name: z.string().trim().min(1).describe("The group's name."),
@@ -1125,10 +1095,6 @@ export const getItarCertificationStatus = defineServiceFn({
   publish: "read",
   title:
     "The ITAR gate: does a valid, unexpired entity Rider acceptance exist for this company, and a valid user attestation for this user",
-  output: z.object({
-    entityCertified: z.boolean(),
-    userCertified: z.boolean()
-  }),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.itarCertifications": "View" },
   async run(ctx) {
@@ -1144,15 +1110,6 @@ export const getItarEntityCertification = defineServiceFn({
   publish: "read",
   title:
     "The company's latest entity Rider acceptance, or null when nobody has accepted one yet",
-  output: z.object({
-    userId: z.string(),
-    fullLegalName: z.string(),
-    title: z.string().nullable(),
-    complianceContact: z.string().nullable(),
-    docVersion: z.string(),
-    certifiedAt: z.string(),
-    expiresAt: z.string()
-  }),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -1170,16 +1127,6 @@ export const getItarCertificationReport = defineServiceFn({
   publish: "read",
   title:
     "Compliance report source: every active employee with their latest ITAR certification (version / date / expiry)",
-  output: z.array(
-    z.object({
-      id: z.string().nullable(),
-      name: z.string().nullable(),
-      email: z.string().nullable(),
-      certVersion: z.string().nullable(),
-      certifiedAt: z.string().nullable(),
-      expiresAt: z.string().nullable()
-    })
-  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.itarCertifications": "View" },
   async run(ctx) {
@@ -1196,7 +1143,6 @@ export const getItarCertificationReport = defineServiceFn({
 export const deleteGroup = defineServiceFn({
   publish: "destructive",
   title: "Delete group",
-  output: z.array(rows.group.pick({ id: true }).meta({ table: "group" })),
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.groups": "Full" },
   async run(ctx, input) {
@@ -1210,29 +1156,6 @@ export const deleteGroup = defineServiceFn({
 export const getCustomers = defineServiceFn({
   publish: "read",
   title: "Get customers",
-  output: z
-    .array(
-      z.object({
-        active: z.boolean(),
-        user: z.object({
-          id: z.string(),
-          fullName: z.string().nullable(),
-          firstName: z.string(),
-          lastName: z.string(),
-          email: z.string(),
-          avatarUrl: z.string().nullable()
-        }),
-        customer: z.object({
-          name: z.string(),
-          customerType: z
-            .object({
-              name: z.string()
-            })
-            .nullable()
-        })
-      })
-    )
-    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1258,7 +1181,6 @@ export const getCustomers = defineServiceFn({
 export const getEmployee = defineServiceFn({
   publish: "read",
   title: "Get employee",
-  output: rows.employees,
   input: z.looseObject({ id: z.string() }),
   permission: { "users.accounts": "View" },
   async run(ctx, input) {
@@ -1276,7 +1198,6 @@ export const getEmployee = defineServiceFn({
 export const getUnrevokedInviteEmails = defineServiceFn({
   publish: "read",
   title: "Get unrevoked invite emails",
-  output: z.array(rows.invite.pick({ email: true }).meta({ table: "invite" })),
   input: z.record(z.string(), z.unknown()),
   permission: { "users.accounts": "View" },
   async run(ctx) {
@@ -1293,11 +1214,6 @@ export const getUnrevokedInviteEmails = defineServiceFn({
 export const getUsersWithVerifiedMfa = defineServiceFn({
   publish: "read",
   title: "User ids in this company with a verified authenticator",
-  output: z.array(
-    z.object({
-      userId: z.string()
-    })
-  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "users.accounts": "View" },
   async run(ctx) {
@@ -1314,7 +1230,6 @@ export const getUsersWithVerifiedMfa = defineServiceFn({
 export const getEmployees = defineServiceFn({
   publish: "read",
   title: "Get employees",
-  output: z.array(rows.employees).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1340,7 +1255,6 @@ export const getEmployees = defineServiceFn({
 export const getConsoleOperators = defineServiceFn({
   publish: "read",
   title: "Gets console operators (users with @console.internal emails)",
-  output: z.array(rows.employees).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1366,7 +1280,6 @@ export const getConsoleOperators = defineServiceFn({
 export const getEmployeeType = defineServiceFn({
   publish: "read",
   title: "Get employee type",
-  output: rows.employeeType,
   input: z.looseObject({ employeeTypeId: z.string() }),
   permission: { "users.employeeTypes": "View" },
   async run(ctx, input) {
@@ -1383,7 +1296,6 @@ export const getEmployeeType = defineServiceFn({
 export const getEmployeeTypes = defineServiceFn({
   publish: "read",
   title: "Get employee types",
-  output: z.array(rows.employeeType).nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1410,7 +1322,6 @@ export const getEmployeeTypes = defineServiceFn({
 export const getInvitable = defineServiceFn({
   publish: "read",
   title: "Get invitable",
-  output: z.array(rows.employeesAcrossCompanies),
   input: z.record(z.string(), z.unknown()),
   permission: { "users.accounts": "View" },
   async run(ctx) {
@@ -1424,28 +1335,6 @@ export const getInvitable = defineServiceFn({
 export const getModules = defineServiceFn({
   publish: "read",
   title: "Get modules",
-  output: z.array(
-    z.object({
-      name: z.enum([
-        "Accounting",
-        "Documents",
-        "Inventory",
-        "Invoicing",
-        "Parts",
-        "People",
-        "Production",
-        "Projects",
-        "Purchasing",
-        "Quality",
-        "Resources",
-        "Sales",
-        "Service",
-        "Settings",
-        "Users",
-        "Workflows"
-      ])
-    })
-  ),
   input: z.record(z.string(), z.unknown()),
   permission: { "users.employeeTypes": "View" },
   async run() {
@@ -1456,7 +1345,6 @@ export const getModules = defineServiceFn({
 export const getGroup = defineServiceFn({
   publish: "read",
   title: "Get group",
-  output: rows.group.pick({ id: true, name: true }).meta({ table: "group" }),
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1470,16 +1358,6 @@ export const getGroup = defineServiceFn({
 export const getGroupMembers = defineServiceFn({
   publish: "read",
   title: "Get group members",
-  output: z.array(
-    rows.groupMembers
-      .pick({
-        name: true,
-        groupId: true,
-        memberGroupId: true,
-        memberUserId: true
-      })
-      .meta({ table: "membership" })
-  ),
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1496,52 +1374,6 @@ export const getGroupMembers = defineServiceFn({
 export const getGroups = defineServiceFn({
   publish: "read",
   title: "Get groups",
-  output: z
-    .array(
-      rows.group
-        .pick({
-          id: true,
-          isCustomerOrgGroup: true,
-          isCustomerTypeGroup: true,
-          isEmployeeTypeGroup: true,
-          isSupplierOrgGroup: true,
-          isSupplierTypeGroup: true,
-          name: true
-        })
-        .extend({
-          companyId: z.string(),
-          parentId: z.string(),
-          users: z.union([
-            z.string(),
-            z.number(),
-            z.boolean(),
-            z.record(
-              z.string(),
-              z.union([
-                z.string(),
-                z.number(),
-                z.boolean(),
-                z.record(z.string(), z.unknown()),
-                z.array(z.unknown()),
-                z.null()
-              ])
-            ),
-            z.array(
-              z.union([
-                z.string(),
-                z.number(),
-                z.boolean(),
-                z.record(z.string(), z.unknown()),
-                z.array(z.unknown()),
-                z.null()
-              ])
-            ),
-            z.null()
-          ])
-        })
-        .meta({ table: "group" })
-    )
-    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -1568,7 +1400,6 @@ export const getGroups = defineServiceFn({
 export const getGroupEmails = defineServiceFn({
   publish: "read",
   title: "Get group emails",
-  output: z.array(z.string()),
   input: z.looseObject({ groupIds: z.array(z.string()) }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1582,24 +1413,6 @@ export const getGroupEmails = defineServiceFn({
 export const getUserSelectGroups = defineServiceFn({
   publish: "read",
   title: "Get user select groups",
-  output: z.array(
-    rows.group
-      .pick({
-        id: true,
-        isCustomerOrgGroup: true,
-        isCustomerTypeGroup: true,
-        isEmployeeTypeGroup: true,
-        isSupplierOrgGroup: true,
-        isSupplierTypeGroup: true,
-        name: true
-      })
-      .extend({
-        groupCount: z.number(),
-        isRoot: z.boolean(),
-        userCount: z.number()
-      })
-      .meta({ table: "group" })
-  ),
   input: z.looseObject({
     type: z.string().optional(),
     search: z.string().optional(),
@@ -1622,32 +1435,6 @@ export const getUserSelectGroups = defineServiceFn({
 export const getUserSelectGroupMembers = defineServiceFn({
   publish: "read",
   title: "Get user select group members",
-  output: z.object({
-    groups: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        isEmployeeTypeGroup: z.boolean(),
-        isCustomerOrgGroup: z.boolean(),
-        isCustomerTypeGroup: z.boolean(),
-        isSupplierOrgGroup: z.boolean(),
-        isSupplierTypeGroup: z.boolean(),
-        userCount: z.number(),
-        groupCount: z.number(),
-        isRoot: z.boolean().nullable().optional()
-      })
-    ),
-    users: z.array(
-      z.object({
-        id: z.string(),
-        firstName: z.string(),
-        lastName: z.string(),
-        fullName: z.string(),
-        email: z.string(),
-        avatarUrl: z.string().nullable()
-      })
-    )
-  }),
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.accounts": "View" },
   async run(ctx, input) {
@@ -1665,38 +1452,6 @@ export const getUserSelectGroupMembers = defineServiceFn({
 export const searchUsersForSelect = defineServiceFn({
   publish: "read",
   title: "Search users for select",
-  output: z.array(
-    z.object({
-      memberUserId: z.string(),
-      user: z.union([
-        z.string(),
-        z.number(),
-        z.boolean(),
-        z.record(
-          z.string(),
-          z.union([
-            z.string(),
-            z.number(),
-            z.boolean(),
-            z.record(z.string(), z.unknown()),
-            z.array(z.unknown()),
-            z.null()
-          ])
-        ),
-        z.array(
-          z.union([
-            z.string(),
-            z.number(),
-            z.boolean(),
-            z.record(z.string(), z.unknown()),
-            z.array(z.unknown()),
-            z.null()
-          ])
-        ),
-        z.null()
-      ])
-    })
-  ),
   input: z.looseObject({
     q: z.string(),
     type: z.string().optional(),
@@ -1719,76 +1474,6 @@ export const searchUsersForSelect = defineServiceFn({
 export const resolveUserSelectIds = defineServiceFn({
   publish: true,
   title: "Resolve user select ids",
-  output: z.object({
-    users: z.union([
-      z.object({
-        success: z.boolean(),
-        error: z.object({
-          details: z.string(),
-          hint: z.string(),
-          code: z.string(),
-          toJSON: z.record(z.string(), z.unknown()),
-          name: z.string(),
-          message: z.string(),
-          stack: z.string().nullable().optional(),
-          cause: z.unknown().optional()
-        }),
-        data: z.null(),
-        count: z.null(),
-        status: z.number(),
-        statusText: z.string()
-      }),
-      z.object({
-        success: z.boolean(),
-        error: z.null(),
-        data: z.array(
-          z.object({
-            id: z.string(),
-            firstName: z.string(),
-            lastName: z.string(),
-            fullName: z.string().nullable(),
-            email: z.string(),
-            avatarUrl: z.string().nullable()
-          })
-        ),
-        count: z.number().nullable(),
-        status: z.number(),
-        statusText: z.string()
-      })
-    ]),
-    groups: z.union([
-      z.object({
-        success: z.boolean(),
-        error: z.object({
-          details: z.string(),
-          hint: z.string(),
-          code: z.string(),
-          toJSON: z.record(z.string(), z.unknown()),
-          name: z.string(),
-          message: z.string(),
-          stack: z.string().nullable().optional(),
-          cause: z.unknown().optional()
-        }),
-        data: z.null(),
-        count: z.null(),
-        status: z.number(),
-        statusText: z.string()
-      }),
-      z.object({
-        success: z.boolean(),
-        error: z.null(),
-        data: z.array(
-          z.object({
-            id: z.string(),
-            name: z.string()
-          })
-        ),
-        count: z.number().nullable(),
-        status: z.number(),
-        statusText: z.string()
-      })
-    ])
-  }),
   input: z.looseObject({ ids: z.array(z.string()) }),
   permission: { "users.accounts": "Edit" },
   async run(ctx, input) {
@@ -1803,29 +1488,6 @@ export const resolveUserSelectIds = defineServiceFn({
 export const getSuppliers = defineServiceFn({
   publish: "read",
   title: "Get suppliers",
-  output: z
-    .array(
-      z.object({
-        active: z.boolean(),
-        user: z.object({
-          id: z.string(),
-          fullName: z.string().nullable(),
-          firstName: z.string(),
-          lastName: z.string(),
-          email: z.string(),
-          avatarUrl: z.string().nullable()
-        }),
-        supplier: z.object({
-          name: z.string(),
-          supplierType: z
-            .object({
-              name: z.string()
-            })
-            .nullable()
-        })
-      })
-    )
-    .nullable(),
   input: z.looseObject({
     limit: z
       .number()
@@ -2065,11 +1727,6 @@ export const setOwnFlag = defineServiceFn({
 export const getNotificationPreferences = defineServiceFn({
   publish: "read",
   title: "Get notification preferences",
-  output: z.array(
-    rows.notificationPreference
-      .pick({ topic: true, channel: true, enabled: true })
-      .meta({ table: "notificationPreference" })
-  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -2087,7 +1744,6 @@ export const getNotificationPreferences = defineServiceFn({
 export const upsertNotificationPreference = defineServiceFn({
   publish: true,
   title: "Upsert notification preference",
-  output: z.null(),
   input: z.looseObject({
     topic: z.string(),
     channel: z.enum(["email", "slack"]),
@@ -2108,7 +1764,6 @@ export const upsertNotificationPreference = defineServiceFn({
 export const getAccount = defineServiceFn({
   publish: "read",
   title: "Get account",
-  output: rows.user,
   input: z.looseObject({ id: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -2122,16 +1777,6 @@ export const getAccount = defineServiceFn({
 export const getCurrentUser = defineServiceFn({
   publish: "read",
   title: "Return the connected user's own profile (id, email, name)",
-  output: rows.user
-    .pick({
-      id: true,
-      email: true,
-      firstName: true,
-      lastName: true,
-      fullName: true,
-      avatarUrl: true
-    })
-    .meta({ table: "user" }),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -2145,42 +1790,6 @@ export const getCurrentUser = defineServiceFn({
 export const getAllAttributeCategories = defineServiceFn({
   publish: "read",
   title: "Get all attribute categories",
-  output: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      emoji: z.string().nullable(),
-      companyId: z.string().nullable(),
-      userAttribute: z.array(
-        z.object({
-          id: z.string(),
-          name: z.string(),
-          listOptions: z.array(z.string()).nullable(),
-          canSelfManage: z.boolean().nullable(),
-          attributeDataType: z.object({
-            id: z.number(),
-            isBoolean: z.boolean(),
-            isDate: z.boolean(),
-            isNumeric: z.boolean(),
-            isText: z.boolean(),
-            isUser: z.boolean(),
-            isFile: z.boolean()
-          }),
-          userAttributeValue: z.array(
-            z.object({
-              id: z.string(),
-              valueBoolean: z.boolean().nullable(),
-              valueDate: z.string().nullable(),
-              valueNumeric: z.number().nullable(),
-              valueText: z.string().nullable(),
-              valueUser: z.string().nullable(),
-              valueFile: z.string().nullable()
-            })
-          )
-        })
-      )
-    })
-  ),
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -2198,41 +1807,6 @@ export const getAllAttributeCategories = defineServiceFn({
 export const getAttributeCategoryWithValues = defineServiceFn({
   publish: "read",
   title: "Get attribute category with values",
-  output: z.object({
-    id: z.string(),
-    name: z.string(),
-    emoji: z.string().nullable(),
-    companyId: z.string().nullable(),
-    public: z.boolean().nullable(),
-    userAttribute: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        listOptions: z.array(z.string()).nullable(),
-        canSelfManage: z.boolean().nullable(),
-        attributeDataType: z.object({
-          id: z.number(),
-          isBoolean: z.boolean(),
-          isDate: z.boolean(),
-          isNumeric: z.boolean(),
-          isText: z.boolean(),
-          isUser: z.boolean(),
-          isFile: z.boolean()
-        }),
-        userAttributeValue: z.array(
-          z.object({
-            id: z.string(),
-            valueBoolean: z.boolean().nullable(),
-            valueDate: z.string().nullable(),
-            valueNumeric: z.number().nullable(),
-            valueText: z.string().nullable(),
-            valueUser: z.string().nullable(),
-            valueFile: z.string().nullable()
-          })
-        )
-      })
-    )
-  }),
   input: z.looseObject({ categoryId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -2251,11 +1825,6 @@ export const getAttributeCategoryWithValues = defineServiceFn({
 export const updatePublicAccount = defineServiceFn({
   publish: true,
   title: "Update public account",
-  output: z.array(
-    z.object({
-      id: z.string()
-    })
-  ),
   input: z.looseObject({
     id: z.string(),
     firstName: z.string(),

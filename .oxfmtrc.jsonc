@@ -68,6 +68,7 @@
     "packages/database/src/constants.ts",
     "packages/database/src/company-tables.ts",
     "packages/database/src/row-schemas.ts",
+    "apps/erp/app/routes/api+/v1+/lib/operation-facts.generated.server.ts",
     "**/mcp*/lib/tools/",
     "**/mcp*/lib/server.ts",
     "**/mcp*/lib/tool-metadata.json",

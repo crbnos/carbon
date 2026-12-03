@@ -26,7 +26,7 @@ import type { AuthedContext } from "../v1+/lib/base.server";
 //
 // They load on the first MCP request, not at module scope. The dev server
 // evaluates every route module on its first request, and the manifest
-// (tool-metadata.json, ~20 MB of JSON) plus the dispatcher it pulls in were
+// (the operation catalog over every service module) plus the dispatcher were
 // among the largest things it held — for a route most sessions never call.
 type McpDeps = McpServerDeps<AuthedContext>;
 let mcpDeps: Promise<McpDeps> | undefined;
