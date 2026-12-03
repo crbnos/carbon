@@ -182,6 +182,12 @@ export const part = defineRecord({
         });
       },
 
+      /** Runs planning again, as Recalculate on a planning page does. */
+      async recalculatePlanning() {
+        await app.goto("/x/purchasing/planning");
+        await ui.press("Recalculate", { saves: true });
+      },
+
       async setLeadTime(days: number) {
         await app.goto(`/x/part/${part.id}/purchasing`);
         await ui.save(purchasing, { leadTime: days });
@@ -261,6 +267,18 @@ export const part = defineRecord({
           await ui
             .in("listitem", { holding: predecessor.readableId })
             .sees(mode);
+        },
+
+        /** A planning page proposes `action` for it ("Order 10 …"). */
+        async isPlanned(where: "purchasing" | "production", action: RegExp) {
+          await app.goto(`/x/${where}/planning?search=${part.readableId}`);
+          await ui.sees(action);
+        },
+
+        /** A planning page lists nothing of it. */
+        async isNotPlanned(where: "purchasing" | "production") {
+          await app.goto(`/x/${where}/planning?search=${part.readableId}`);
+          await ui.sees("No data exists");
         },
 
         /** What one storage unit holds of it: lots and quantities. */

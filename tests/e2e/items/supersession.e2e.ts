@@ -42,4 +42,32 @@ test.describe("items.supersession", () => {
 
     await job.assert.takes(successor, retired);
   });
+
+  test("planning orders and makes the successor for what is sold of a superseded part", async ({
+    carbon
+  }) => {
+    const customer = await carbon.customer.create();
+    const retired = await carbon.part.create();
+    const successor = await carbon.part.create();
+    await retired.supersede({ successor, conversionFactor: 2 });
+    const retiredMade = await carbon.part.create({
+      replenishmentSystem: "Make"
+    });
+    const successorMade = await carbon.part.create({
+      replenishmentSystem: "Make"
+    });
+    await retiredMade.supersede({ successor: successorMade });
+    const order = await carbon.salesOrder.create({ customer });
+    await order.addLine({ part: retired, saleQuantity: 10, unitPrice: 9 });
+    await order.addLine({ part: retiredMade, saleQuantity: 4, unitPrice: 9 });
+    await order.confirm();
+
+    await retired.recalculatePlanning();
+
+    // 10 of the old part are 20 of its successor.
+    await successor.assert.isPlanned("purchasing", /^Order 20\b/);
+    await retired.assert.isNotPlanned("purchasing");
+    await successorMade.assert.isPlanned("production", /^Make 4\b/);
+    await retiredMade.assert.isNotPlanned("production");
+  });
 });
