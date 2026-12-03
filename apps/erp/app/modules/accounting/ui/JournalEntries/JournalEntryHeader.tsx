@@ -30,156 +30,171 @@ import JournalEntryReverseForm from "./JournalEntryReverseForm";
 import JournalEntryStatus from "./JournalEntryStatus";
 
 const JournalEntryHeader = () => {
-  const { t } = useLingui();
   const { journalEntryId } = useParams();
   if (!journalEntryId) throw new Error("journalEntryId not found");
 
   const routeData = useRouteData<{ journalEntry: JournalEntry }>(
     path.to.journalEntry(journalEntryId)
   );
-
-  const permissions = usePermissions();
-  const navigation = useNavigation();
-  const reverseModal = useDisclosure();
-  const deleteModal = useDisclosure();
-  const copyFetcher = useFetcher();
-  // The lines are edited in the form; it reports whether they balance.
-  const canPost = useJournalEntryCanPost(journalEntryId);
-
   const journalEntry = routeData?.journalEntry;
   if (!journalEntry)
     throw new Error("Could not find journal entry in routeData");
 
-  const status = journalEntry.status;
-  const isDraft = status === "Draft";
-  const isPosted = status === "Posted";
-
-  // A run's journal is reversed through its run (Reverse Run), not here.
-  // Edit, as the reverseJournalEntry operation requires.
-  const canReverse =
-    isPosted &&
-    permissions.has({ "accounting.journalEntries": "Edit" }) &&
-    !RUN_JOURNAL_SOURCES[journalEntry.sourceType ?? ""];
-  const canCopy = permissions.has({ "accounting.journalEntries": "Edit" });
-  const isCopying = copyFetcher.state !== "idle";
+  const menu = useJournalEntryMenu(journalEntryId, journalEntry);
+  const isDraft = journalEntry.status === "Draft";
 
   return (
     <>
       <DocumentPageHeader
         title={journalEntry.journalEntryId}
-        status={<JournalEntryStatus status={status} />}
+        status={<JournalEntryStatus status={journalEntry.status} />}
         meta={[
-          journalEntry.createdBy ? (
-            <Trans key="created">
-              Created{" "}
-              <DateTime value={journalEntry.createdAt} variant="relative" /> by{" "}
-              <EmployeeAvatar employeeId={journalEntry.createdBy} />
-            </Trans>
-          ) : (
-            <Trans key="created">
-              Created{" "}
-              <DateTime value={journalEntry.createdAt} variant="relative" />
-            </Trans>
-          ),
-          isDraft ? null : journalEntry.postedBy ? (
-            <Trans key="posted">
-              Posted{" "}
-              <DateTime
-                value={journalEntry.postedAt ?? journalEntry.postingDate}
-                variant="date"
-              />{" "}
-              by <EmployeeAvatar employeeId={journalEntry.postedBy} />
-            </Trans>
-          ) : (
-            <Trans key="posted">
-              Posted{" "}
-              <DateTime
-                value={journalEntry.postedAt ?? journalEntry.postingDate}
-                variant="date"
-              />
-            </Trans>
+          <CreatedMeta key="created" journalEntry={journalEntry} />,
+          isDraft ? null : (
+            <PostedMeta key="posted" journalEntry={journalEntry} />
           )
         ]}
-        menuItems={
-          canReverse || canCopy || isDraft ? (
-            <>
-              {canCopy && (
-                <DropdownMenuItem
-                  disabled={isCopying}
-                  onClick={() =>
-                    copyFetcher.submit(null, {
-                      method: "post",
-                      action: path.to.copyJournalEntry(journalEntryId)
-                    })
-                  }
-                >
-                  <DropdownMenuIcon icon={<LuCopy />} />
-                  <Trans>Copy Entry</Trans>
-                </DropdownMenuItem>
-              )}
-              {canReverse && (
-                <DropdownMenuItem destructive onClick={reverseModal.onOpen}>
-                  <DropdownMenuIcon icon={<LuRotateCcw />} />
-                  <Trans>Reverse Entry</Trans>
-                </DropdownMenuItem>
-              )}
-              {isDraft && (
-                <DropdownMenuItem
-                  shortcut={MENU_ITEM_SHORTCUTS.delete}
-                  disabled={
-                    !permissions.has({ "accounting.journalEntries": "Full" }) ||
-                    !permissions.is("employee")
-                  }
-                  destructive
-                  onClick={deleteModal.onOpen}
-                >
-                  <DropdownMenuIcon icon={<LuTrash />} />
-                  <Trans>Delete Journal Entry</Trans>
-                </DropdownMenuItem>
-              )}
-            </>
-          ) : undefined
-        }
-        actions={
-          isDraft &&
-          permissions.has({ "accounting.journalEntries": "Edit" }) && (
-            <>
-              {/* Both submit the lines form below by its id. */}
-              <Button
-                type="submit"
-                form={journalEntryFormId}
-                name="intent"
-                value="save"
-                variant="secondary"
-                leftIcon={<LuSave />}
-                isLoading={
-                  navigation.state !== "idle" &&
-                  navigation.formData?.get("intent") === "save"
-                }
-              >
-                <Trans>Save Draft</Trans>
-              </Button>
-              {/* Saves the form's lines, then posts them. */}
-              <Button
-                type="submit"
-                form={journalEntryFormId}
-                name="intent"
-                value="post"
-                variant="primary"
-                leftIcon={<LuCheckCheck />}
-                isDisabled={!canPost}
-                isLoading={
-                  navigation.state !== "idle" &&
-                  navigation.formData?.get("intent") === "post"
-                }
-              >
-                <Trans>Post</Trans>
-              </Button>
-            </>
-          )
-        }
+        menuItems={menu.items}
+        actions={isDraft && <DraftActions journalEntryId={journalEntryId} />}
       />
+      {menu.dialogs}
+    </>
+  );
+};
 
+const CreatedMeta = ({ journalEntry }: { journalEntry: JournalEntry }) =>
+  journalEntry.createdBy ? (
+    <Trans>
+      Created <DateTime value={journalEntry.createdAt} variant="relative" /> by{" "}
+      <EmployeeAvatar employeeId={journalEntry.createdBy} />
+    </Trans>
+  ) : (
+    <Trans>
+      Created <DateTime value={journalEntry.createdAt} variant="relative" />
+    </Trans>
+  );
+
+const PostedMeta = ({ journalEntry }: { journalEntry: JournalEntry }) => {
+  const postedAt = journalEntry.postedAt ?? journalEntry.postingDate;
+  return journalEntry.postedBy ? (
+    <Trans>
+      Posted <DateTime value={postedAt} variant="date" /> by{" "}
+      <EmployeeAvatar employeeId={journalEntry.postedBy} />
+    </Trans>
+  ) : (
+    <Trans>
+      Posted <DateTime value={postedAt} variant="date" />
+    </Trans>
+  );
+};
+
+/** Save Draft and Post: both submit the lines form below by its id. */
+const DraftActions = ({ journalEntryId }: { journalEntryId: string }) => {
+  const permissions = usePermissions();
+  const navigation = useNavigation();
+  // The lines are edited in the form; it reports whether they balance.
+  const canPost = useJournalEntryCanPost(journalEntryId);
+  if (!permissions.has({ "accounting.journalEntries": "Edit" })) return null;
+
+  const submitting = (intent: string) =>
+    navigation.state !== "idle" &&
+    navigation.formData?.get("intent") === intent;
+
+  return (
+    <>
+      <Button
+        type="submit"
+        form={journalEntryFormId}
+        name="intent"
+        value="save"
+        variant="secondary"
+        leftIcon={<LuSave />}
+        isLoading={submitting("save")}
+      >
+        <Trans>Save Draft</Trans>
+      </Button>
+      {/* Saves the form's lines, then posts them. */}
+      <Button
+        type="submit"
+        form={journalEntryFormId}
+        name="intent"
+        value="post"
+        variant="primary"
+        leftIcon={<LuCheckCheck />}
+        isDisabled={!canPost}
+        isLoading={submitting("post")}
+      >
+        <Trans>Post</Trans>
+      </Button>
+    </>
+  );
+};
+
+/**
+ * The header menu (Copy, Reverse, Delete) and the dialogs it opens. The
+ * dialogs render outside the menu, which closes when an item is chosen.
+ */
+function useJournalEntryMenu(
+  journalEntryId: string,
+  journalEntry: JournalEntry
+) {
+  const { t } = useLingui();
+  const permissions = usePermissions();
+  const reverseModal = useDisclosure();
+  const deleteModal = useDisclosure();
+  const copyFetcher = useFetcher();
+
+  const canEdit = permissions.has({ "accounting.journalEntries": "Edit" });
+  const isDraft = journalEntry.status === "Draft";
+  // A run's journal is reversed through its run (Reverse Run), not here.
+  // Edit, as the reverseJournalEntry operation requires.
+  const canReverse =
+    canEdit &&
+    journalEntry.status === "Posted" &&
+    !RUN_JOURNAL_SOURCES[journalEntry.sourceType ?? ""];
+  const canDelete =
+    permissions.has({ "accounting.journalEntries": "Full" }) &&
+    permissions.is("employee");
+
+  const items =
+    canEdit || isDraft ? (
+      <>
+        {canEdit && (
+          <DropdownMenuItem
+            disabled={copyFetcher.state !== "idle"}
+            onClick={() =>
+              copyFetcher.submit(null, {
+                method: "post",
+                action: path.to.copyJournalEntry(journalEntryId)
+              })
+            }
+          >
+            <DropdownMenuIcon icon={<LuCopy />} />
+            <Trans>Copy Entry</Trans>
+          </DropdownMenuItem>
+        )}
+        {canReverse && (
+          <DropdownMenuItem destructive onClick={reverseModal.onOpen}>
+            <DropdownMenuIcon icon={<LuRotateCcw />} />
+            <Trans>Reverse Entry</Trans>
+          </DropdownMenuItem>
+        )}
+        {isDraft && (
+          <DropdownMenuItem
+            shortcut={MENU_ITEM_SHORTCUTS.delete}
+            disabled={!canDelete}
+            destructive
+            onClick={deleteModal.onOpen}
+          >
+            <DropdownMenuIcon icon={<LuTrash />} />
+            <Trans>Delete Journal Entry</Trans>
+          </DropdownMenuItem>
+        )}
+      </>
+    ) : undefined;
+
+  const dialogs = (
+    <>
       {reverseModal.isOpen && (
         <JournalEntryReverseForm
           action={path.to.reverseJournalEntry(journalEntryId)}
@@ -198,6 +213,8 @@ const JournalEntryHeader = () => {
       />
     </>
   );
-};
+
+  return { items, dialogs };
+}
 
 export default JournalEntryHeader;
