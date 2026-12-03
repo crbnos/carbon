@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, refusalReason, userActor } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -38,7 +38,6 @@ import {
 } from "@carbon/react";
 import { fromLocalDateTime, toLocalDateTime } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
-import { gateReason } from "@carbon/utils/needs-access";
 import { redirect } from "@carbon/utils/redirect";
 import type { CalendarDateTime } from "@internationalized/date";
 import {
@@ -110,9 +109,12 @@ function formatDay(dateStr: string, locale: string) {
 const TIMECARDS_VIEW = { "people.timecards": "View" } as const;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api, permissions } = await authorize(request, {
-    "people.employees": "View"
-  });
+  const { client, companyId, api, permissions, role } = await authorize(
+    request,
+    {
+      "people.employees": "View"
+    }
+  );
   const canViewTimecards = holdsGate(permissions, TIMECARDS_VIEW, companyId);
 
   const { personId } = params;
@@ -177,7 +179,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   return {
-    needsAccess: canViewTimecards ? null : gateReason(TIMECARDS_VIEW),
+    needsAccess: canViewTimecards
+      ? null
+      : refusalReason(
+          TIMECARDS_VIEW,
+          userActor({ role, permissions }),
+          companyId
+        ),
     entries: entries?.data ?? [],
     openEntry: openEntry?.data ?? null,
     weekOffset,

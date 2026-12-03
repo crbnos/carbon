@@ -11,6 +11,7 @@ const base = {
   SUPABASE_URL: "http://localhost:54321",
   SUPABASE_ANON_KEY: "anon",
   SUPABASE_SERVICE_ROLE_KEY: "service",
+  SUPABASE_JWT_SECRET: "jwt",
   SESSION_SECRET: "session",
   REDIS_URL: "redis://localhost:6379",
   INNGEST_DEV: "1"
@@ -29,6 +30,15 @@ describe("validateEnv", () => {
     expect(text).toContain("✗ SESSION_SECRET");
     expect(text).toContain("missing: signs the session cookie");
     expect(text).toContain("✗ REDIS_URL");
+  });
+
+  // Console mode cannot sign an operator's session without it.
+  it("warns, without stopping startup, when SUPABASE_JWT_SECRET is missing", () => {
+    const report = validateEnv({ ...base, SUPABASE_JWT_SECRET: "" });
+    expect({
+      fatal: report.fatal,
+      problems: report.problems.map((p) => [p.name, p.level])
+    }).toEqual({ fatal: false, problems: [["SUPABASE_JWT_SECRET", "warn"]] });
   });
 
   it("names an invalid type", () => {

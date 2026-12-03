@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  ForbiddenError,
   InvalidInputError,
   isDataLayerError,
   NotFoundError,
@@ -13102,7 +13101,8 @@ export async function deleteRevenueRecognitionRun(
 }
 
 /** A refusal a building block returned or threw ("Only open periods can be
- *  locked"): its own message, unless it came from the data layer. */
+ *  locked"): its own message, unless it came from the data layer. An access
+ *  refusal rides along as the cause, which the service function returns. */
 export function refusal(
   ctx: ServiceContext,
   err: unknown,
@@ -15007,8 +15007,8 @@ export async function postAssetTransfer(
   switch (input.type) {
     case "capitalize":
       // An entered cost puts a number of the caller's own on the books.
-      if (input.cost != null && !ctx.can({ "accounting.assets": "Edit" })) {
-        throw new ForbiddenError();
+      if (input.cost != null) {
+        ctx.requireAccess({ "accounting.assets": "Edit" });
       }
       return capitalize(db, { ...input, companyId, userId });
     case "return":

@@ -80,7 +80,7 @@ BEGIN
   -- Only a corrupt or forged row points at another company's type.
   INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES
     (foreign_admin, role_type, company_a, true);
-  -- The composite FK (20261202123347) now refuses another company's type; replica
+  -- The composite FK (20261203093347) now refuses another company's type; replica
   -- mode writes the row a database from before it may still hold.
   PERFORM set_config('session_replication_role', 'replica', true);
   UPDATE employee SET "employeeTypeId" = admin_type_b WHERE id = foreign_admin AND "companyId" = company_a;

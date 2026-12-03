@@ -38,11 +38,12 @@ import {
   MODULES,
   type ModuleEnum,
   PAGES,
-  type PageGate,
   type PageId,
   type PortalKey
 } from "@carbon/database/access";
 import {
+  accessVersion,
+  accessVersionExtra,
   readCompanyGrants,
   readGrants,
   subjectTypeOfRow
@@ -59,8 +60,11 @@ import { accessSubject, subjectGates } from "@carbon/ee/permission-grants";
 import {
   type AccessChange,
   grantWriteRefusal,
+  type PeopleAccessWrite,
+  type PersonAccessWrite,
   saveEmployeeType,
-  writeAccessGrants
+  writeAccessGrants,
+  writePeopleAccess
 } from "@carbon/ee/permissions.server";
 import {
   emailDomain,
@@ -98,10 +102,8 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import type { z } from "zod";
-import { getAttribute } from "~/modules/people/people.service";
 import { getSupplierContact } from "~/modules/purchasing/purchasing.service";
 import { getCustomerContact } from "~/modules/sales/sales.service";
-import { refuseKeyWithout } from "~/modules/shared/shared.service";
 import type { EmployeeInsert, InviteInsert, User } from "~/modules/users/types";
 import {
   type BulkUserAction,
@@ -113,6 +115,11 @@ import {
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
+import type { TableJobRefusal } from "~/utils/table-jobs";
+import type {
+  BulkActionParams,
+  UsersBulkActionKey
+} from "~/utils/table-jobs.server";
 import { insertEmployeeJob } from "../people/people.service";
 import type { UserSelectGroupMembers } from "./types";
 
@@ -2434,26 +2441,6 @@ export async function emailAccountInvite(
   return { userId: account.userId };
 }
 
-/**
- * A write whose gate is narrower than what it needs: before it left the
- * caller's client, row-level security asked for `required`. Every actor must
- * hold it; an API key gets `refuseKeyWithout`'s message.
- */
-export function refuseUnlessCan(
-  ctx: ServiceContext,
-  required: PageGate
-): CarbonError | null {
-  const keyRefused = refuseKeyWithout(ctx, required);
-  if (keyRefused) return keyRefused;
-  if (ctx.can(required)) return null;
-  return ctx.error(
-    "forbidden",
-    `You need ${Object.entries(required)
-      .map(([page, level]) => `${page}: ${level}`)
-      .join(", ")} to do this`
-  );
-}
-
 type AccountRole = Database["public"]["Enums"]["role"];
 
 /** A user and their ties to the company: what Revoke, Resend and Deactivate decide on. */
@@ -3098,16 +3085,50 @@ export async function refuseUninvitableContact(
   return null;
 }
 
-export function readAccessGrants(
+/** A subject's grants and the `accessVersion` a save sends back as `expectedVersion`. */
+export async function readAccessGrants(
   ctx: ServiceContext,
   subjectType: AccessSubjectType,
   subjectId: string
 ) {
-  return readGrants(
-    ctx.asSystem.pg,
-    ctx.company.id,
-    accessSubject(subjectType, subjectId)
-  );
+  const subject = accessSubject(subjectType, subjectId);
+  const [grants, extra] = await Promise.all([
+    readGrants(ctx.asSystem.pg, ctx.company.id, subject),
+    readAccessVersionExtra(ctx.asSystem.pg, ctx.company.id, subject)
+  ]);
+  return {
+    grants,
+    accessVersion: accessVersion(grants, accessVersionExtra(subject, extra))
+  };
+}
+
+/** The row `accessVersionExtra` reads: a person's employee type, a role's name. */
+async function readAccessVersionExtra(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  subject: ReturnType<typeof accessSubject>
+): Promise<{ employeeTypeId?: string | null; name?: string | null }> {
+  if ("userId" in subject) {
+    return (
+      (await db
+        .selectFrom("employee")
+        .select("employeeTypeId")
+        .where("id", "=", subject.userId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst()) ?? {}
+    );
+  }
+  if ("employeeTypeId" in subject) {
+    return (
+      (await db
+        .selectFrom("employeeType")
+        .select("name")
+        .where("id", "=", subject.employeeTypeId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst()) ?? {}
+    );
+  }
+  return {};
 }
 
 type GrantRow = Awaited<ReturnType<typeof readCompanyGrants>>[number];
@@ -3387,6 +3408,80 @@ export async function readRoleOverridePeople(
     name: row.fullName ?? row.id,
     avatarUrl: row.avatarUrl
   }));
+}
+
+/** The ids of a role's active members with their own settings: whom "Reset all to role" resets. */
+export async function readRoleOverrideIds(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  employeeTypeId: string
+): Promise<string[]> {
+  const rows = await activeMembersWithOwnSettings(db, companyId)
+    .select("employee.id")
+    .where("employee.employeeTypeId", "=", employeeTypeId)
+    .orderBy("employee.id")
+    .execute();
+  return rows.map((row) => row.id);
+}
+
+/** "Reset to role": clears the own settings of each person still on `employeeTypeId` when their write runs. */
+export function resetPeopleToRole(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  {
+    employeeTypeId,
+    ...write
+  }: Omit<PeopleAccessWrite, "change" | "reason" | "expectedType"> & {
+    employeeTypeId: string;
+  }
+): Promise<PersonAccessWrite[]> {
+  return writePeopleAccess(client, db, {
+    ...write,
+    change: { set: [] },
+    expectedType: employeeTypeId,
+    reason: "role-reset"
+  });
+}
+
+/** The error a refused bulk start answers. */
+const BULK_START_REFUSAL = {
+  busy: "conflict",
+  full: "unavailable",
+  "row-limit": "rule",
+  "not-supported": "validation",
+  "no-permission": "forbidden",
+  "not-started": "internal"
+} as const satisfies Record<TableJobRefusal["code"], ErrorCategory>;
+
+/**
+ * Starts an Employees table bulk action on `userIds` in the background, as
+ * the caller, the job the table's routes start. The job acts as a person, so
+ * an API key may not start it. Returns how many people it was started for.
+ */
+export async function startUsersBulkAction<K extends UsersBulkActionKey>(
+  ctx: ServiceContext,
+  actionKey: K,
+  userIds: string[],
+  params: BulkActionParams<K>
+): Promise<{ count: number } | CarbonError> {
+  if (ctx.actor.type === "apiKey") {
+    return ctx.error(
+      "forbidden",
+      "An API key cannot start a background bulk action"
+    );
+  }
+  // Lazy: table-jobs.server imports this module's operations.
+  const { startBulkActionFor } = await import("~/utils/table-jobs.server");
+  const started = await startBulkActionFor(
+    { companyId: ctx.company.id, userId: ctx.auditUserId },
+    actionKey,
+    userIds,
+    params
+  );
+  if (!started.success) {
+    return ctx.error(BULK_START_REFUSAL[started.refusal.code], started.message);
+  }
+  return { count: userIds.length };
 }
 
 export async function readRoleGrants(ctx: ServiceContext) {
@@ -4012,24 +4107,32 @@ export async function getCachedChangelogPanelEntry(): Promise<ChangelogPanelEntr
 }
 
 /**
- * Whether the caller may change `userId`'s value of an attribute: anyone with
- * resources update may change anyone's; others only their own, of an
- * attribute people manage themselves.
+ * Refuses unless the caller may change `userId`'s value of an attribute:
+ * anyone with Edit on Attributes may change anyone's; others only their own,
+ * of an attribute people manage themselves. Throws the access refusal
+ * (`ctx.requireAccess`); returns a failed read of the attribute.
  */
-export async function refuseAttributeValueChange(
+export async function requireAttributeValueChange(
   ctx: ServiceContext,
   userId: string,
-  userAttributeId: string,
-  refusal: string
+  userAttributeId: string
 ) {
-  if (ctx.can({ "people.attributes": "Edit" })) return null;
-  if (ctx.auditUserId !== userId) return ctx.error("forbidden", refusal);
-
-  const attribute = await getAttribute(ctx.asCaller.supabase, userAttributeId);
-  if (attribute.error) {
-    return ctx.error("internal", "Failed to get attribute", attribute.error);
+  const gate = { "people.attributes": "Edit" } as const;
+  // The self-managed exception matters only to a caller the gate refuses.
+  if (ctx.auditUserId === userId && !ctx.can(gate)) {
+    // Row security hides a managed attribute from this caller: no row means not self-managed.
+    const attribute = await ctx.asCaller.supabase
+      .from("userAttribute")
+      .select("canSelfManage")
+      .eq("id", userAttributeId)
+      .eq("active", true)
+      .maybeSingle();
+    if (attribute.error) {
+      return ctx.error("internal", "Failed to get attribute", attribute.error);
+    }
+    if (attribute.data?.canSelfManage) return null;
   }
-  if (!attribute.data?.canSelfManage) return ctx.error("forbidden", refusal);
+  ctx.requireAccess(gate);
   return null;
 }
 

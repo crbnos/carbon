@@ -324,7 +324,7 @@ function permissionLiteral(
   node: Node | undefined
 ): Node | undefined {
   let current = node;
-  for (let hops = 0; current && hops < 4; hops++) {
+  for (let hops = 0; current && hops < 8; hops++) {
     if (isSatisfiesExpression(current) || isAsExpression(current)) {
       current = current.expression;
       continue;

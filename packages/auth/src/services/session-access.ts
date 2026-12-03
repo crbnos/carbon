@@ -3,14 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  type AccessActor,
   admits,
   type Claims,
   type Gate,
-  type PageGate,
+  refusalReason,
   userActor
 } from "@carbon/database/access";
 import type { FailureReason } from "@carbon/utils/error-reason";
-import { gateReason } from "@carbon/utils/needs-access";
 
 /** What a session gate reads of a user's claims: `getUserClaims` returns it. */
 export type SessionClaims = Pick<Claims, "permissions" | "role">;
@@ -46,15 +46,27 @@ export function staysOnForm(request: Request): boolean {
   }
 }
 
+/** A POST sent from a page (a form or a fetcher in a dialog), so a refusal can go back to that page. */
+export function postedFromPage(request: Request): boolean {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+  const referer = request.headers.get("Referer");
+  if (!referer) return false;
+  try {
+    return new URL(referer).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 export function refusalOutcome(input: {
   method: string;
-  staysOnForm: boolean;
+  fromPage: boolean;
   inPlace: boolean;
-}): "in-place-403" | "stay-on-form" | "redirect" {
+}): "in-place-403" | "back-to-page" | "redirect" {
   if (input.inPlace && (input.method === "GET" || input.method === "HEAD")) {
     return "in-place-403";
   }
-  if (input.staysOnForm) return "stay-on-form";
+  if (input.fromPage) return "back-to-page";
   return "redirect";
 }
 
@@ -63,11 +75,12 @@ const FORBIDDEN: FailureReason = { code: "forbidden", values: {} };
 /** The terminal account refused on `{}`, or a gate naming no page, keeps the plain `forbidden` reason. */
 export function routeRefusalReason(
   gate: Gate,
-  held: (gate: PageGate) => boolean,
+  refused: AccessActor,
+  companyId: string,
   consoleAccount: boolean
 ): FailureReason {
   if (consoleAccount) return FORBIDDEN;
-  return gateReason(gate, held) ?? FORBIDDEN;
+  return refusalReason(gate, refused, companyId) ?? FORBIDDEN;
 }
 
 /**

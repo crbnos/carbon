@@ -2,17 +2,19 @@
 -- grants a new role gets (CONSOLE_OPERATOR_GRANTS, packages/ee/src/console-grants.ts):
 -- Resources › Dispatches and Service › Jobs at Edit. Without them, their operators
 -- lose maintenance and service job actions on the shop floor once this release deploys.
--- A role that already names the page keeps its own choice. A role that holds the module
--- at Edit or Full already has the access, and a page row would lower it (a role's page
--- row beats its module row).
+-- A role that already names the page keeps its own choice. So does a role whose module
+-- row is not the default one (Resources at View, no Service row): a page row beats its
+-- module row, so Edit would lower a module an admin raised to Full or lift one an admin
+-- set to None. Any Service module row is an admin's choice.
 DO $$
 DECLARE
   added INT;
 BEGIN
-  WITH grants(module, page) AS (
+  -- defaultLevel: the module row CONSOLE_OPERATOR_GRANTS gives the role, if any.
+  WITH grants(module, page, "defaultLevel") AS (
     VALUES
-      ('Resources'::"module", 'resources.dispatches'),
-      ('Service'::"module", 'service.jobs')
+      ('Resources'::"module", 'resources.dispatches', 'View'::"permissionLevel"),
+      ('Service'::"module", 'service.jobs', NULL::"permissionLevel")
   ),
   inserted AS (
     INSERT INTO "permission" ("companyId", "employeeTypeId", "module", "page", "level", "createdBy")
@@ -34,7 +36,7 @@ BEGIN
           AND p."companyId" = et."companyId"
           AND p.module = g.module
           AND p.page IS NULL
-          AND p.level IN ('Edit', 'Full')
+          AND p.level IS DISTINCT FROM g."defaultLevel"
       )
     ON CONFLICT DO NOTHING
     RETURNING 1

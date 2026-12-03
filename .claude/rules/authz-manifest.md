@@ -83,7 +83,7 @@ Move every caller first (rules through `authz migration`; storage policies and f
 - `no-module-permission-key`: a `<module>_<action>` key in a function file or migration.
 - `registry-helpers-fresh`: a stale `util.module_pages`, `util.page_max_level` or `util.action_levels` file.
 - `moved-tables-covered`: a moved table whose old module lost its read or write.
-- `journal-reads-reviewed`: a read of journal records outside a Journal Entries gate needs a reviewed entry in `ci/checks/src/conformance/authz/journal-reads.json`. A function that writes or locks them needs none.
+- `journal-reads-reviewed`: a function that reads journal records needs a reviewed entry, with its reason, in `ci/checks/src/conformance/authz/journal-reads.json`. A function whose own gate names `accounting.journalEntries`, or that writes or locks journal records, needs none; a gate set by a caller is not seen.
 - Tests in `packages/database/src/authz/`: `rules.test.ts` (no SELECT cycle, no write that reads back), `migration.test.ts` (every rule shipped), `registry.test.ts` in `src/access/` (every checked key is a page).
 
 ## Copy from

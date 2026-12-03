@@ -16864,9 +16864,6 @@ export async function refuseUnlessQuoteMethodRows(
 
 // --- Contracts --------------------------------------------------------------
 
-export const forbidden = (ctx: ServiceContext) =>
-  ctx.error("forbidden", "You do not have permission to do this");
-
 /** Today in the company's timezone: the date a contract or rental acts on. */
 export async function companyToday(ctx: ServiceContext) {
   return datetime
@@ -17571,10 +17568,6 @@ async function draftAgreementInvoices(
 /** A refusal of an early invoice, written for the person. */
 export class RentalEarlyInvoiceRefusal extends Error {}
 
-/** An early invoice refused because its credit memo needs a permission the
- *  caller lacks. */
-export class RentalCreditMemoForbidden extends Error {}
-
 export type EarlyRentalInvoicePreview = {
   lines: LineValues[];
   subtotal: number;
@@ -17812,13 +17805,13 @@ export async function previewEarlyRentalInvoice(
 
 /** Drafts the early invoice, held so the daily automation never posts it,
  *  whatever the mode or who drafted it. With an early-return credit due it
- *  also drafts the credit memo, and refuses, writing nothing, unless
- *  `canDraftCreditMemo`. */
+ *  also drafts the credit memo, and refuses, writing nothing, when
+ *  `requireCreditMemoAccess` throws. */
 export async function draftEarlyRentalInvoice(
   db: Kysely<KyselyDatabase>,
   args: EarlyRentalInvoiceArgs & {
-    /** The caller may create credit memos (`invoicing.creditMemos`). */
-    canDraftCreditMemo: boolean;
+    /** Throws unless the caller may create credit memos (`ctx.requireAccess`). */
+    requireCreditMemoAccess: () => void;
   }
 ): Promise<
   EarlyRentalInvoicePreview & {
@@ -17839,11 +17832,7 @@ export async function draftEarlyRentalInvoice(
       true
     );
     // Before anything is written, so a refusal also rolls back the cut periods.
-    if (credit.adjustments.length > 0 && !args.canDraftCreditMemo) {
-      throw new RentalCreditMemoForbidden(
-        "An early-return credit is due on this agreement. Drafting its credit memo needs permission to create credit memos"
-      );
-    }
+    if (credit.adjustments.length > 0) args.requireCreditMemoAccess();
     const generation = {
       companyId: args.companyId,
       userId: args.userId,
@@ -17869,7 +17858,8 @@ export async function draftEarlyRentalInvoice(
 }
 
 /** Runs `draftEarlyRentalInvoice` or its preview for a service function: a
- *  refusal written for the person is a `rule` error. */
+ *  refusal written for the person is a `rule` error; an access refusal rides
+ *  along as the cause, which the service function returns. */
 export async function earlyRentalInvoice<T>(
   ctx: ServiceContext,
   args: Omit<EarlyRentalInvoiceArgs, "companyId" | "userId" | "today">,
@@ -17888,9 +17878,6 @@ export async function earlyRentalInvoice<T>(
   } catch (err) {
     if (err instanceof RentalEarlyInvoiceRefusal) {
       return ctx.error("rule", err.message);
-    }
-    if (err instanceof RentalCreditMemoForbidden) {
-      return ctx.error("forbidden", err.message);
     }
     return ctx.error("internal", "Failed to invoice the rental agreement", err);
   }

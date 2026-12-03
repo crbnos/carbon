@@ -874,14 +874,17 @@ msgstr "接続中"
 msgid "Console Mode"
 msgstr "コンソールモード"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
 msgid "Console mode is unavailable"
 msgstr "コンソールモードは利用できません"
 
 msgid "Console mode is unavailable: the server is missing a setting."
 msgstr "コンソールモードは利用できません: サーバーに設定がありません."
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "コンソールモードには、このサーバーでSUPABASE_JWT_SECRETが必要です."
+msgid "Console mode was not changed"
+msgstr ""
 
 msgid "Consumed"
 msgstr "消費済み"
@@ -2577,6 +2580,12 @@ msgstr "{substitutedFrom}の代わりにピッキング、当ジョブ上の品�
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "{substitutedAssemblies}個のアセンブリ分、{substitutedFrom}の代わりにピッキング、当ジョブ上の品目"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "ピン留めまたはピン留め解除"
 
@@ -3249,6 +3258,9 @@ msgstr "二要素認証を設定"
 msgid "Set when the batch was planned."
 msgstr "バッチが計画されたときに設定します。"
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "段取り"
 
@@ -3618,6 +3630,9 @@ msgstr "このバッチには作業手順書がありません。"
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "このブラウザは共有端末になります. 終了するには、コンソールのPINが必要です."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "この情報はすべてのユーザーに表示されるため、共有内容に注意してください。"

@@ -181,45 +181,49 @@ export async function companyAdminTypeId(
 
 /**
  * Locks the Admin role's employees in id order, so two writes that would each remove a different last
- * admin serialize. Only `employee` rows are locked: ending a membership or user another way bypasses it.
+ * admin serialize, and returns the active ones. One statement; `FOR NO KEY UPDATE` lets a foreign-key
+ * check on the rows pass. Only `employee` rows are locked: ending a membership or user another way bypasses it.
  */
 export async function lockActiveAdmins(
   tx: KyselyTx,
   companyId: string
-): Promise<{ adminTypeId: string | null; active: string[] }> {
-  const adminTypeId = await companyAdminTypeId(tx, companyId);
-  if (!adminTypeId) return { adminTypeId, active: [] };
-  const locked = await tx
+): Promise<string[]> {
+  const rows = await tx
     .selectFrom("employee")
-    .select("employee.id")
-    .where("employee.companyId", "=", companyId)
-    .where("employee.employeeTypeId", "=", adminTypeId)
-    .orderBy("employee.id")
-    .forUpdate()
-    .execute();
-  if (!locked.length) return { adminTypeId, active: [] };
-
-  const active = await tx
-    .selectFrom("employee")
-    .innerJoin("userToCompany", (join) =>
+    .innerJoin("employeeType", (join) =>
+      join
+        .onRef("employeeType.id", "=", "employee.employeeTypeId")
+        .onRef("employeeType.companyId", "=", "employee.companyId")
+    )
+    .innerJoin("user", "user.id", "employee.id")
+    .leftJoin("userToCompany", (join) =>
       join
         .onRef("userToCompany.userId", "=", "employee.id")
         .onRef("userToCompany.companyId", "=", "employee.companyId")
     )
-    .innerJoin("user", "user.id", "employee.id")
-    .select("employee.id")
+    .select((eb) => [
+      "employee.id",
+      eb
+        .and([
+          eb("employee.active", "=", true),
+          eb("user.active", "=", true),
+          eb("userToCompany.role", "=", "employee")
+        ])
+        .as("active")
+    ])
     .where("employee.companyId", "=", companyId)
-    .where("employee.employeeTypeId", "=", adminTypeId)
-    .where("employee.active", "=", true)
-    .where("userToCompany.role", "=", "employee")
-    .where("user.active", "=", true)
+    .where("employeeType.systemType", "=", "Admin")
     .orderBy("employee.id")
+    .forNoKeyUpdate("employee")
     .execute();
-  return { adminTypeId, active: active.map((row) => row.id) };
+  return rows.flatMap((row) => (row.active === true ? [row.id] : []));
 }
 
 export const LAST_ADMIN_MESSAGE =
   "This is the last active Admin. Make someone else an Admin first.";
+
+export const ADMIN_TYPE_CHANGED_MESSAGE =
+  "Someone changed this person's employee type at the same time. Reload and try again.";
 
 /** `activeAdmins` is `lockActiveAdmins`'s list, read under its lock. */
 export function lastAdminRefusal(
@@ -231,7 +235,90 @@ export function lastAdminRefusal(
     : null;
 }
 
-/** The grants' version an editor sends back on save; row order is ignored, `extra` counts. */
+/** Whether moving a person from type `from` to `to` (null: removing them) puts them on or takes them off Admin. */
+export function changesAdmin(
+  adminTypeId: string | null,
+  from: string | null,
+  to: string | null
+): boolean {
+  if (!adminTypeId || from === to) return false;
+  return from === adminTypeId || to === adminTypeId;
+}
+
+/** The company's Admin type and, when `lockAdminsIfChanged` took the lock, its active Admins. */
+export type AdminLock = { adminTypeId: string | null; active: string[] | null };
+
+/**
+ * Takes the Admin lock (`lockActiveAdmins`) only when moving `userId` to `to` (null: removing them)
+ * changes Admin, read without a lock first so other person writes never wait on it. Call before the
+ * person's row lock, then `refuseLastAdmin` with the type read under it.
+ */
+export async function lockAdminsIfChanged(
+  tx: KyselyTx,
+  companyId: string,
+  userId: string,
+  to: string | null
+): Promise<AdminLock> {
+  const { adminTypeId, from } = await tx
+    .selectNoFrom((eb) => [
+      companyAdminType(tx, companyId).as("adminTypeId"),
+      eb
+        .selectFrom("employee")
+        .select("employee.employeeTypeId")
+        .where("employee.id", "=", userId)
+        .where("employee.companyId", "=", companyId)
+        .as("from")
+    ])
+    .executeTakeFirstOrThrow();
+  return {
+    adminTypeId: adminTypeId ?? null,
+    active: changesAdmin(adminTypeId ?? null, from ?? null, to)
+      ? await lockActiveAdmins(tx, companyId)
+      : null
+  };
+}
+
+/**
+ * Why moving `userId` from `from` (read under their row lock) to `to` (null: removing them) is refused:
+ * they are the last active Admin, or their type changed since `lockAdminsIfChanged` decided not to lock.
+ */
+export async function refuseLastAdmin(
+  tx: KyselyTx,
+  companyId: string,
+  admins: AdminLock,
+  {
+    userId,
+    from,
+    to
+  }: { userId: string; from: string | null; to: string | null }
+): Promise<{ code: "forbidden" | "conflict"; message: string } | null> {
+  if (!changesAdmin(admins.adminTypeId, from, to)) return null;
+  if (!admins.active) {
+    return { code: "conflict", message: ADMIN_TYPE_CHANGED_MESSAGE };
+  }
+  if (from !== admins.adminTypeId) return null;
+  // Moved onto Admin after the lock: the other Admin rows are already ours, so locking again cannot deadlock.
+  const active = admins.active.includes(userId)
+    ? admins.active
+    : await lockActiveAdmins(tx, companyId);
+  const refusal = lastAdminRefusal(active, userId);
+  return refusal ? { code: "forbidden", message: refusal } : null;
+}
+
+/** What `accessVersion` counts beside the grants: a person's employee type, a role's name, nothing for a key. */
+export function accessVersionExtra(
+  subject: GrantSubject,
+  row: { employeeTypeId?: string | null; name?: string | null }
+): string | null {
+  if ("userId" in subject) return row.employeeTypeId ?? null;
+  if ("employeeTypeId" in subject) return row.name ?? null;
+  return null;
+}
+
+/**
+ * The version an editor sends back on save (`expectedVersion`): the grants, row order ignored, and
+ * `extra` (`accessVersionExtra`), so a person's type move or a role's rename changes it too.
+ */
 export function accessVersion(
   rows: readonly { module: string; page: string | null; level: string }[],
   extra: string | null

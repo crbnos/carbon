@@ -9,15 +9,16 @@
 // posted.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
-import type { PageGate } from "@carbon/database/access";
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { withRefusedWrites } from "@e2e/helpers/database";
 import { interceptErpPostings } from "@e2e/helpers/erp-postings";
 import { receivedEvents } from "@e2e/helpers/inngest-receiver";
 import { holdUnits, raiseIssue } from "@e2e/helpers/job-unit-hold";
 import { addActivity, mesFloor } from "@e2e/helpers/mes-floor";
+import { employeeSession } from "@e2e/helpers/session";
 import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
+import { action as eventRoute } from "@mes/routes/x+/event";
 import {
   completeOperationQuantity,
   scrapOperationQuantity
@@ -122,7 +123,6 @@ async function setUp(client: Client, company: Company, floor: Floor) {
       serviceRole,
       post: post as never,
       db: () => company.db,
-      permitted: async (_gate: PageGate) => true,
       numberUnit: async ({ trackedEntityId }: { trackedEntityId: string }) => {
         numbered.push(trackedEntityId);
       }
@@ -419,16 +419,19 @@ test("a kanban Start scan starts no timer on a unit on hold", async ({
   expect(location(thrown)).toContain(`/x/operation/${op}`);
 });
 
-const start = ({ deps, caller, op }: Scene, fields = {}) =>
-  productionEventAction(deps, {
-    ...caller,
-    request: form({
-      jobOperationId: op,
-      action: "Start",
-      type: "Labor",
-      ...fields
-    })
+const start = async ({ deps, caller, op }: Scene, fields = {}) => {
+  const request = form({
+    jobOperationId: op,
+    action: "Start",
+    type: "Labor",
+    ...fields
   });
+  return productionEventAction(deps, {
+    ...caller,
+    request,
+    formData: await request.formData()
+  });
+};
 
 test("Start runs a later operation's timer on no unit when none was picked", async ({
   client,
@@ -485,21 +488,38 @@ test("Start runs no timer on a unit of another job", async ({
   expect(await toast(response)).toMatch(/not part of this job/);
 });
 
-test("Start runs no labor timer for an operator who cannot create jobs", async ({
+// The route's gate is the timer's only page check: the shared timer trusts it.
+test("the event route runs no timer for an operator who cannot create jobs", async ({
   client,
   company
 }) => {
   const scene = await createScene(client, company, FIRST);
-  const asked: PageGate[] = [];
-  const permitted = async (gate: PageGate) => {
-    asked.push(gate);
-    return false;
-  };
-  await refused(scene, () =>
-    start({ ...scene, deps: { ...scene.deps, permitted } })
-  );
-  expect(asked).toEqual([{ "production.jobs": "Create" }]);
-  expect(scene.numbered).toEqual([]);
+  const viewer = await employeeSession(company, [
+    { module: "Production", page: "production.jobs", level: "View" }
+  ]);
+  const url = new URL("/x/event", "http://mes.test");
+  const body = new FormData();
+  body.set("jobOperationId", scene.op);
+  body.set("action", "Start");
+  body.set("type", "Labor");
+  const refusal = await eventRoute({
+    params: {},
+    url,
+    pattern: "/x/event",
+    context: {},
+    request: new Request(url, {
+      method: "POST",
+      headers: {
+        ...viewer.headers,
+        Referer: `http://mes.test/x/operation/${scene.op}`
+      },
+      body
+    })
+  } as never).catch((thrown: unknown) => thrown);
+  // Back on the operation screen, not home or the sign-in page.
+  expect((refusal as Response).status).toBe(302);
+  expect(location(refusal)).toBe(`/x/operation/${scene.op}`);
+  expect((await scene.rows()).timers).toEqual([]);
 });
 
 test("Start runs on no unit, and says so, when every unit is done", async ({
@@ -524,7 +544,6 @@ const complete = (
 ) =>
   completeOperationQuantity(deps, {
     ...caller,
-    permissions: {},
     request: form({ jobOperationId: op, quantity: "1", ...fields })
   });
 

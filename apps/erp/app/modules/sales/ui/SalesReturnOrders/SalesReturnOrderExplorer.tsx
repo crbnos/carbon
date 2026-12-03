@@ -67,6 +67,7 @@ import {
   isSalesReturnOrderLocked,
   isServiceReturnLine,
   liveServiceJob,
+  isEscalatedDisposition,
   returnLineEscalateGate,
   salesReturnDispositionType,
   type salesReturnOrderNextStepActions
@@ -366,7 +367,7 @@ function SalesReturnOrderLineItem({
     !["Completed", "Invoiced", "Cancelled"].includes(serviceJob.status);
 
   // Scrap and Rework open a quality Issue, so they need the escalate gate too.
-  const escalates = (value: string) => value === "Scrap" || value === "Rework";
+  const escalates = isEscalatedDisposition;
   const canEscalate = permissions.has(returnLineEscalateGate);
 
   const onDisposition = (value: string) => {

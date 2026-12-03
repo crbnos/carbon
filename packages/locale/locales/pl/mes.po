@@ -874,14 +874,17 @@ msgstr "Łączenie"
 msgid "Console Mode"
 msgstr "Tryb konsoli"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
 msgid "Console mode is unavailable"
 msgstr "Tryb konsoli jest niedostępny"
 
 msgid "Console mode is unavailable: the server is missing a setting."
 msgstr "Tryb konsoli jest niedostępny: na serwerze brakuje ustawienia."
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "Tryb konsoli wymaga SUPABASE_JWT_SECRET na tym serwerze."
+msgid "Console mode was not changed"
+msgstr ""
 
 msgid "Consumed"
 msgstr "Zużyte"
@@ -2577,6 +2580,12 @@ msgstr "kompletacja zamiast {substitutedFrom}, artykułu w zleceniu produkcyjnym
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "kompletacja zamiast {substitutedFrom}, artykułu w zleceniu produkcyjnym, dla {substitutedAssemblies} montaży"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "Przypnij lub odepnij"
 
@@ -3249,6 +3258,9 @@ msgstr "Skonfiguruj uwierzytelnianie dwuskładnikowe"
 msgid "Set when the batch was planned."
 msgstr "Ustawiono, gdy partia produkcyjna została zaplanowana."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "Ustawienie"
 
@@ -3618,6 +3630,9 @@ msgstr "Ta partia produkcyjna nie ma instrukcji roboczych."
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "Ta przeglądarka stanie się wspólnym terminalem. Aby z niego wyjść, potrzebujesz kodu PIN konsoli."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Te informacje będą widoczne dla wszystkich użytkowników, więc uważaj, co udostępniasz."

@@ -8292,8 +8292,8 @@ msgstr "Le mode console est désactivé"
 msgid "Console mode is enabled"
 msgstr "Le mode console est activé"
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "Le mode console nécessite SUPABASE_JWT_SECRET sur ce serveur."
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
 
 msgid "Console mode settings updated"
 msgstr "Paramètres du mode console mis à jour"
@@ -23625,6 +23625,9 @@ msgstr "Épingler"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "Épingler {0}"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "Épingler ou dépingler"

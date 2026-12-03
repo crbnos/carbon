@@ -26,18 +26,20 @@ import {
   type Level
 } from "@carbon/database/access";
 import {
+  type AdminLock,
   companyAdminType,
   companyAdminTypeId,
   type GrantInput,
   type GrantSubject,
-  lastAdminRefusal,
-  lockActiveAdmins,
+  lockAdminsIfChanged,
   readGrants,
+  refuseLastAdmin,
   removeGrant,
   replaceGrants,
   type StoredGrant
 } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   type AdminTypeId,
@@ -45,12 +47,12 @@ import {
   Refusal,
   refuseAdminRole,
   refuseKeyAboveActor,
+  refuseOtherType,
   refuseSelfLockout,
   refuseStaleVersion,
   refuseUnentitledSet,
   selfAccessBefore
 } from "./access-write-guards.server";
-import { EntitlementError, requireEntitlement } from "./entitlements.server";
 import {
   bulkEditGrants,
   claimsMayEditAccounts,
@@ -59,6 +61,9 @@ import {
   SUBJECT_RULES,
   subjectTypeOf
 } from "./permission-grants";
+import { companyFeatureState } from "./plan.server";
+
+const logger = getLogger("ee", "permissions");
 
 /**
  * Gated to the Business plan via each subject's feature (`SUBJECT_RULES`);
@@ -156,21 +161,23 @@ export async function grantWriteRefusal(
 }
 
 /**
- * The entitlement lock (`requireEntitlement`) for a subject type, as a returned
- * refusal: every refusal of a grant write is returned, none thrown.
+ * The entitlement lock for a subject type, as a returned refusal: every refusal
+ * of a grant write is returned, none thrown. A failed plan read is `internal`,
+ * never "not entitled".
  */
 export async function subjectEntitlement(
-  client: SupabaseClient<Database>,
+  _client: SupabaseClient<Database>,
   companyId: string,
   type: AccessSubjectType
 ): Promise<AccessWriteError | null> {
-  try {
-    await requireEntitlement(client, companyId, SUBJECT_RULES[type].feature);
-    return null;
-  } catch (err) {
-    if (!(err instanceof EntitlementError)) throw err;
-    return { code: "entitlement", message: SUBJECT_RULES[type].refusal };
+  const state = await companyFeatureState(companyId, {
+    feature: SUBJECT_RULES[type].feature
+  });
+  if (state === true) return null;
+  if (state === null) {
+    return { code: "internal", message: "Failed to read the company's plan" };
   }
+  return { code: "entitlement", message: SUBJECT_RULES[type].refusal };
 }
 
 async function auditedClaims(userId: string, companyId: string) {
@@ -288,6 +295,37 @@ export async function adminTypeChangeRefusal(
   };
 }
 
+/** What `writeAccessGrants` takes. */
+export type AccessWrite = {
+  companyId: string;
+  subject: GrantSubject;
+  change: AccessChange;
+  /** A person only: the employee type to move them to. */
+  employeeType?: string;
+  /** A person only: refused (`conflict`) unless they are on this employee type under the lock. */
+  expectedType?: string;
+  subjectRow?: (tx: KyselyTx) => Promise<unknown>;
+  /** The `accessVersion` the editor showed; a write over a changed subject is refused. */
+  expectedVersion?: string;
+  /** Who writes, as the request authorised them. Setting a key's grants needs it. */
+  actor?: Actor;
+  actorId: string;
+  ip?: string;
+  /** A person only: why, on their `permission_changed` event. */
+  reason?: string;
+};
+
+type AccessWriteResult =
+  | { error: AccessWriteError; changed?: never }
+  | { error: null; changed: boolean };
+
+/** What the writes of one batch read once (`writePeopleAccess`): the plan, the Admin type, each role's grants. */
+type SharedReads = {
+  entitlement?: Promise<AccessWriteError | null>;
+  adminTypeId?: string | null;
+  roles: Map<string, StoredGrant[]>;
+};
+
 /**
  * Write the grants of a role, a person or an API key in the company: the one
  * grant write. It checks the entitlement (`SUBJECT_RULES[…].feature`; an
@@ -298,20 +336,115 @@ export async function adminTypeChangeRefusal(
  * reaches (the person's claims, every member of the role, the key's record);
  * and writes the audit event: `permission_changed` with the claim keys before
  * and after for a person, `role_access_changed` with the grant changes for a
- * role, and `permission_changed` with the grant changes for a key.
+ * role, and `permission_changed` with the grant changes for a key. The cache
+ * clear and the audit run after the commit and are best-effort: a failure is
+ * logged and the committed write stands.
  *
- * Lock order: `lockActiveAdmins` (a person write that can move a type), then the subject row, then the guards.
+ * Lock order: `lockAdminsIfChanged` (a person write that moves them onto or off Admin), then the subject row, then the guards.
  *
  * A person can be moved to another employee type of the company in the same
  * transaction (`employeeType`); onto or off the Admin type only by an Admin
  * (`adminTypeChangeRefusal`). `{ keep: true }` moves them and leaves their
  * grants alone, and needs no plan feature, as choosing a type on invite or
- * convert never did. `subjectRow` writes the subject's own row in
- * that transaction too, before the grants: an API key is created or renamed
- * with its grants, or not at all. A new subject's row is written before the
- * lock; an existing one's after the guards, so the Admin role is never renamed.
+ * convert never did; any other change that moves them needs it. `subjectRow`
+ * writes the subject's own row in that transaction too, before the grants: an
+ * API key is created or renamed with its grants, or not at all. A new
+ * subject's row is written before the lock; an existing one's after the
+ * guards, so the Admin role is never renamed.
  */
-export async function writeAccessGrants(
+export function writeAccessGrants(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  write: AccessWrite
+): Promise<AccessWriteResult> {
+  return writeAccess(client, db, write, { roles: new Map() });
+}
+
+/** One person's outcome in `writePeopleAccess`. */
+export type PersonAccessWrite = { userId: string } & AccessWriteResult;
+
+/** What `writePeopleAccess` takes: one change for every person in `userIds`, as one actor. */
+export type PeopleAccessWrite = Omit<
+  AccessWrite,
+  "subject" | "subjectRow" | "expectedVersion" | "actor"
+> & {
+  userIds: readonly string[];
+  /** The actor's claims in the company, read fresh for this batch. */
+  actorClaims: Pick<Claims, "role" | "permissions">;
+};
+
+/**
+ * `writeAccessGrants` for each person in `userIds` as the actor of
+ * `actorClaims`, one transaction each, so a refusal or failure stays with its
+ * person. The actor is authorized once on those claims (Users → Accounts at
+ * Edit): a job that reads them fresh per step writes no one after the actor
+ * lost it. The plan, the Admin type and each role's grants are read once for
+ * the whole list.
+ */
+export async function writePeopleAccess(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  { userIds, actorClaims, ...write }: PeopleAccessWrite
+): Promise<PersonAccessWrite[]> {
+  if (!claimsMayEditAccounts(actorClaims, write.companyId)) {
+    const error: AccessWriteError = {
+      code: "forbidden",
+      message: "You do not have permission to update permissions"
+    };
+    return userIds.map((userId) => ({ userId, error }));
+  }
+  // The actor as their claims give them, so their own row keeps their access.
+  const actor = claimsActor(write.actorId, actorClaims);
+  const shared: SharedReads = { roles: new Map() };
+  const results: PersonAccessWrite[] = [];
+  for (const userId of userIds) {
+    const result = await writeAccess(
+      client,
+      db,
+      { ...write, actor, subject: { userId } },
+      shared
+    );
+    results.push({ userId, ...result });
+  }
+  return results;
+}
+
+/**
+ * "Edit permissions" for each person in `userIds`: the same levels over their
+ * own and their role's (`bulkEditGrants`), merged under each person's lock.
+ */
+export function bulkEditPeople(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  {
+    grants,
+    addOnly,
+    ...write
+  }: Omit<PeopleAccessWrite, "change" | "reason" | "expectedType"> & {
+    /** A module by any name `toModule` reads, as `bulkEditGrants` takes it. */
+    grants: readonly {
+      module: string;
+      page: string | null;
+      level: Level | null;
+    }[];
+    addOnly: boolean;
+  }
+): Promise<PersonAccessWrite[]> {
+  // A grant with no level stores nothing (`GrantInput`), and a bulk edit sets levels only.
+  const levels = grants.flatMap((grant) =>
+    grant.level === null ? [] : [{ ...grant, level: grant.level }]
+  );
+  return writePeopleAccess(client, db, {
+    ...write,
+    change: {
+      merge: (own, role, admin) =>
+        bulkEditGrants({ grants: levels, own, role, admin, addOnly })
+    },
+    reason: addOnly ? "bulk-add" : "bulk-edit"
+  });
+}
+
+async function writeAccess(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   {
@@ -319,32 +452,16 @@ export async function writeAccessGrants(
     subject,
     change,
     employeeType,
+    expectedType,
     subjectRow,
     expectedVersion,
     actor,
     actorId,
     ip,
     reason
-  }: {
-    companyId: string;
-    subject: GrantSubject;
-    change: AccessChange;
-    /** A person only: the employee type to move them to. */
-    employeeType?: string;
-    subjectRow?: (tx: KyselyTx) => Promise<unknown>;
-    /** The `accessVersion` the editor showed; a write over a changed subject is refused. */
-    expectedVersion?: string;
-    /** Who writes, as the request authorised them. Setting a key's grants needs it. */
-    actor?: Actor;
-    actorId: string;
-    ip?: string;
-    /** A person only: why, on their `permission_changed` event. */
-    reason?: string;
-  }
-): Promise<
-  | { error: AccessWriteError; changed?: never }
-  | { error: null; changed: boolean }
-> {
+  }: AccessWrite,
+  shared: SharedReads
+): Promise<AccessWriteResult> {
   const type = subjectTypeOf(subject);
   // A person's `set` on a plan without the feature: allowed only if it removes, checked under the lock.
   let unentitledSet: AccessWriteError | null = null;
@@ -368,9 +485,14 @@ export async function writeAccessGrants(
         }
       };
     }
-    const unentitled = await subjectEntitlement(client, companyId, type);
+    shared.entitlement ??= subjectEntitlement(client, companyId, type);
+    const unentitled = await shared.entitlement;
     if (unentitled) {
-      if (!("userId" in subject) || "merge" in change) {
+      if (
+        unentitled.code !== "entitlement" ||
+        !("userId" in subject) ||
+        "merge" in change
+      ) {
         return { error: unentitled };
       }
       if ("set" in change) unentitledSet = unentitled;
@@ -409,11 +531,13 @@ export async function writeAccessGrants(
         subject,
         change,
         employeeType,
+        expectedType,
         subjectRow,
         expectedVersion,
         actor,
         actorId,
-        unentitledSet
+        unentitledSet,
+        shared
       })
     );
   } catch (err) {
@@ -428,33 +552,86 @@ export async function writeAccessGrants(
   }
   const changes = grantChanges(written.before, written.after);
 
-  let affected = 0;
-  if (userId) {
-    await clearClaims([userId]);
-  } else if ("employeeTypeId" in subject) {
-    const employees = await db
-      .selectFrom("employee")
-      .select("id")
-      .where("companyId", "=", companyId)
-      .where("employeeTypeId", "=", subject.employeeTypeId)
-      .execute();
-    affected = employees.length;
-    await clearClaims(employees.map((e) => e.id));
-  } else if (written.keyHash) {
-    await bustApiKeyCache(written.keyHash);
+  // After the commit: a failure here must not turn a committed write into an error.
+  try {
+    await clearAfterWrite(subject, written);
+  } catch (error) {
+    logger.error("Failed to clear the caches after a grant write", {
+      companyId,
+      subject,
+      error
+    });
+  }
+  try {
+    await auditWrite({
+      companyId,
+      subject,
+      actorId,
+      ip,
+      changes,
+      affected: written.members.length,
+      claimsBefore,
+      reason: reason ?? (written.moveTo ? "Employee type changed" : undefined)
+    });
+  } catch (error) {
+    logger.error("Failed to audit a grant write", {
+      companyId,
+      subject,
+      error
+    });
   }
 
-  // NIST 800-171 3.3.1/3.3.2: who changed whose access, from what to what.
-  // Each subject keeps the event its log consumers match on.
-  if (userId) {
+  // A type move changes what the person holds even when their own grants do not.
+  return { error: null, changed: !!written.moveTo || changes.length > 0 };
+}
+
+/** The caches a grant write reaches: the person's claims, every member of the role, the key's record. */
+async function clearAfterWrite(
+  subject: GrantSubject,
+  { members, keyHash }: Pick<Written, "members" | "keyHash">
+) {
+  if ("userId" in subject) {
+    await clearClaims([subject.userId]);
+  } else if ("employeeTypeId" in subject) {
+    await clearClaims(members);
+  } else if (keyHash) {
+    await bustApiKeyCache(keyHash);
+  }
+}
+
+/**
+ * NIST 800-171 3.3.1/3.3.2: who changed whose access, from what to what. Each
+ * subject keeps the event its log consumers match on.
+ */
+async function auditWrite({
+  companyId,
+  subject,
+  actorId,
+  ip,
+  changes,
+  affected,
+  claimsBefore,
+  reason
+}: {
+  companyId: string;
+  subject: GrantSubject;
+  actorId: string;
+  ip?: string;
+  changes: ReturnType<typeof grantChanges>;
+  /** A role only: how many people it reaches. */
+  affected: number;
+  claimsBefore: Awaited<ReturnType<typeof auditedClaims>>;
+  reason?: string;
+}) {
+  if ("userId" in subject) {
     logPermissionChange({
       actor: actorId,
-      targetUserId: userId,
+      targetUserId: subject.userId,
       companyId,
       ip,
       before: claimsBefore,
-      after: await auditedClaims(userId, companyId),
-      reason: reason ?? (written.moveTo ? "Employee type changed" : undefined)
+      after: await auditedClaims(subject.userId, companyId),
+      reason
     });
   } else if ("employeeTypeId" in subject) {
     logRoleAccessChange({
@@ -465,7 +642,7 @@ export async function writeAccessGrants(
       changes,
       affected
     });
-  } else if ("apiKeyId" in subject) {
+  } else {
     logApiKeyAccessChange({
       actor: actorId,
       apiKeyId: subject.apiKeyId,
@@ -474,9 +651,6 @@ export async function writeAccessGrants(
       changes
     });
   }
-
-  // A type move changes what the person holds even when their own grants do not.
-  return { error: null, changed: !!written.moveTo || changes.length > 0 };
 }
 
 type Written = {
@@ -484,6 +658,8 @@ type Written = {
   before: StoredGrant[];
   after: StoredGrant[];
   moveTo: string | null;
+  /** A role only: the people on it, whose claims the write changed. */
+  members: string[];
 };
 
 /** Every guard throws a `Refusal`, so the type move and the grants roll back together. */
@@ -494,36 +670,44 @@ async function writeInTransaction(
     subject,
     change,
     employeeType,
+    expectedType,
     subjectRow,
     expectedVersion,
     actor,
     actorId,
-    unentitledSet
-  }: {
-    companyId: string;
-    subject: GrantSubject;
-    change: AccessChange;
-    employeeType?: string;
-    subjectRow?: (tx: KyselyTx) => Promise<unknown>;
-    expectedVersion?: string;
-    actor?: Actor;
-    actorId: string;
-    /** A person's `set` on a plan without the feature: it may only remove. */
+    unentitledSet,
+    shared
+  }: Pick<
+    AccessWrite,
+    | "companyId"
+    | "subject"
+    | "change"
+    | "employeeType"
+    | "expectedType"
+    | "subjectRow"
+    | "expectedVersion"
+    | "actor"
+    | "actorId"
+  > & {
+    /** A person's `set` on a plan without the feature: it may only remove, and never move them. */
     unentitledSet: AccessWriteError | null;
+    shared: SharedReads;
   }
 ): Promise<Written> {
   const type = subjectTypeOf(subject);
   const userId = "userId" in subject ? subject.userId : null;
-  // Before the subject, in id order as a deactivation takes it: two writes
-  // that could each remove a different last Admin wait, never deadlock.
+  // Only for a move onto or off Admin; before the subject, as a deactivation takes it, so two
+  // writes that could each remove a different last Admin wait, never deadlock.
   const admins =
-    userId && employeeType ? await lockActiveAdmins(tx, companyId) : null;
-  let adminType: Promise<string | null> | undefined;
-  const adminTypeId: AdminTypeId = () => {
-    adminType ??= admins
-      ? Promise.resolve(admins.adminTypeId)
-      : companyAdminTypeId(tx, companyId);
-    return adminType;
+    userId && employeeType
+      ? await lockAdminsIfChanged(tx, companyId, userId, employeeType)
+      : null;
+  const adminTypeId: AdminTypeId = async () => {
+    if (admins) return admins.adminTypeId;
+    if (shared.adminTypeId === undefined) {
+      shared.adminTypeId = await companyAdminTypeId(tx, companyId);
+    }
+    return shared.adminTypeId;
   };
 
   let owned = await ownedSubject(tx, companyId, subject);
@@ -534,9 +718,10 @@ async function writeInTransaction(
   }
   if (!owned) throw new Refusal("notFound", SUBJECT_RULES[type].notFound);
   refuseAdminRole(owned);
+  refuseOtherType(owned, expectedType);
 
   const before = await readGrants(tx, companyId, subject);
-  refuseStaleVersion(before, owned, { person: !!userId, expectedVersion });
+  refuseStaleVersion(before, owned, { subject, expectedVersion });
   refuseUnentitledSet(unentitledSet, change, before);
   if (!isNew) await subjectRow?.(tx);
 
@@ -550,14 +735,18 @@ async function writeInTransaction(
   const from = owned.employeeTypeId ?? null;
   const moveTo =
     userId && employeeType && employeeType !== from ? employeeType : null;
-  if (userId && moveTo) {
+  if (userId && moveTo && admins) {
+    // Without the feature only `{ keep: true }` moves a person.
+    if (unentitledSet) {
+      throw new Refusal(unentitledSet.code, unentitledSet.message);
+    }
     await moveEmployee(tx, {
       companyId,
       userId,
       from,
       to: moveTo,
       actor,
-      admins: admins ?? (await lockActiveAdmins(tx, companyId))
+      admins
     });
   }
 
@@ -573,9 +762,7 @@ async function writeInTransaction(
     await removeGrant(tx, { companyId, subject, ...change.remove });
   } else if ("merge" in change) {
     const roleId = moveTo ?? from;
-    const role = roleId
-      ? await readGrants(tx, companyId, { employeeTypeId: roleId })
-      : [];
+    const role = roleId ? await roleGrants(tx, companyId, roleId, shared) : [];
     const admin = !!roleId && roleId === (await adminTypeId());
     const grants = change.merge(before, role, admin);
     const refused = refusedModules(type, grants);
@@ -591,10 +778,36 @@ async function writeInTransaction(
   await refuseSelfLockout(tx, companyId, self, adminTypeId);
 
   const after = await readGrants(tx, companyId, subject);
-  return { keyHash: owned.keyHash ?? null, before, after, moveTo };
+  const members =
+    "employeeTypeId" in subject
+      ? (
+          await tx
+            .selectFrom("employee")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("employeeTypeId", "=", subject.employeeTypeId)
+            .execute()
+        ).map((e) => e.id)
+      : [];
+  return { keyHash: owned.keyHash ?? null, before, after, moveTo, members };
 }
 
-/** Runs under the Admin lock `admins` holds. */
+/** A role's grants, read once per batch (`SharedReads`). */
+async function roleGrants(
+  tx: KyselyTx,
+  companyId: string,
+  roleId: string,
+  shared: SharedReads
+): Promise<StoredGrant[]> {
+  let grants = shared.roles.get(roleId);
+  if (!grants) {
+    grants = await readGrants(tx, companyId, { employeeTypeId: roleId });
+    shared.roles.set(roleId, grants);
+  }
+  return grants;
+}
+
+/** Runs under the person's row lock; `admins` is what `lockAdminsIfChanged` took before it. */
 async function moveEmployee(
   tx: KyselyTx,
   {
@@ -610,7 +823,7 @@ async function moveEmployee(
     from: string | null;
     to: string;
     actor?: Actor;
-    admins: Awaited<ReturnType<typeof lockActiveAdmins>>;
+    admins: AdminLock;
   }
 ) {
   const ownType = await tx
@@ -626,15 +839,12 @@ async function moveEmployee(
     typeIds: [from, to]
   });
   if (adminRefusal) throw new Refusal(adminRefusal.code, adminRefusal.message);
-  if (from && from === admins.adminTypeId) {
-    // Moved onto Admin after the lock: the other Admin rows are already ours,
-    // so locking again cannot deadlock.
-    const { active } = admins.active.includes(userId)
-      ? admins
-      : await lockActiveAdmins(tx, companyId);
-    const refusal = lastAdminRefusal(active, userId);
-    if (refusal) throw new Refusal("forbidden", refusal);
-  }
+  const lastAdmin = await refuseLastAdmin(tx, companyId, admins, {
+    userId,
+    from,
+    to
+  });
+  if (lastAdmin) throw new Refusal(lastAdmin.code, lastAdmin.message);
   await tx
     .updateTable("employee")
     .set({ employeeTypeId: to })
@@ -708,7 +918,7 @@ export type BulkPermissionResult =
   | (Result & { success: false; code: AccessWriteError["code"] });
 
 /** The one place a job's user actor is built from claims. */
-export function claimsActor(
+function claimsActor(
   userId: string,
   claims: Pick<Claims, "role" | "permissions">
 ): Extract<Actor, { type: "user" }> {
@@ -721,8 +931,8 @@ export function claimsActor(
 }
 
 /**
- * The bulk edit for one person. Runs as the service role, so it authorizes the actor: they must hold
- * Users → Accounts at Edit in the company.
+ * TRANSITIONAL: `bulkEditPeople` for one person, for the `update-permissions`
+ * job's events queued before the deploy, as the actor's claims read now.
  */
 export async function updatePermissions(
   client: SupabaseClient<Database>,
@@ -733,7 +943,6 @@ export async function updatePermissions(
     companyId,
     addOnly = false,
     actorId,
-    actorClaims,
     ip
   }: {
     id: string;
@@ -741,47 +950,33 @@ export async function updatePermissions(
     companyId: string;
     addOnly?: boolean;
     actorId: string;
-    /** The actor's claims in the company (`claimsFor`), read once for a whole bulk. */
-    actorClaims?: Pick<Claims, "role" | "permissions">;
     ip?: string;
   }
 ): Promise<BulkPermissionResult> {
-  let claims = actorClaims;
-  if (!claims) {
-    const read = await getClaims(getCarbonServiceRole(), actorId, companyId);
-    if (read.error || read.data === null) {
-      return {
-        ...error(read.error, "Failed to read the claims of the actor", {
-          companyId,
-          actorId
-        }),
-        success: false,
-        code: "internal"
-      };
-    }
-    claims = claimsFor(read.data, companyId);
-  }
-  if (!claimsMayEditAccounts(claims, companyId)) {
+  const read = await getClaims(getCarbonServiceRole(), actorId, companyId);
+  if (read.error || read.data === null) {
     return {
+      ...error(read.error, "Failed to read the claims of the actor", {
+        companyId,
+        actorId
+      }),
       success: false,
-      message: "You do not have permission to update permissions",
-      code: "forbidden"
+      code: "internal"
     };
   }
 
-  const written = await writeAccessGrants(client, db, {
-    companyId,
-    subject: { userId: id },
-    change: {
-      merge: (own, role, admin) =>
-        bulkEditGrants({ grants, own, role, admin, addOnly })
-    },
-    // The actor as their claims give them, so their own row keeps their access.
-    actor: claimsActor(actorId, claims),
-    actorId,
-    ip,
-    reason: addOnly ? "bulk-add" : "bulk-edit"
-  });
+  // One person in, one result out.
+  const written = (
+    await bulkEditPeople(client, db, {
+      companyId,
+      userIds: [id],
+      grants,
+      addOnly,
+      actorId,
+      actorClaims: claimsFor(read.data, companyId),
+      ip
+    })
+  )[0]!;
   if (written.error) {
     const { code, message, cause } = written.error;
     return code === "internal"

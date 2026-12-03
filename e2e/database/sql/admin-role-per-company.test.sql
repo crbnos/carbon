@@ -1,4 +1,4 @@
--- The Admin role migration (migrations/20261202123346_admin-role-per-company.sql), run twice
+-- The Admin role migration (migrations/20261203093346_admin-role-per-company.sql), run twice
 -- over a renamed admin role, a company with no "All Employees" group, and stray owners and roles.
 -- Run from the repository root as supabase_admin, as CI does (replica mode needs it):
 -- psql "${SUPABASE_DB_URL/postgres:/supabase_admin:}" -X -v ON_ERROR_STOP=1 -f e2e/database/sql/admin-role-per-company.test.sql
@@ -70,7 +70,7 @@ BEGIN
   INSERT INTO "employeeType" (name, "companyId") VALUES ('Planner', other), ('PLANNER', other);
   INSERT INTO "employeeType" (name, "companyId") VALUES ('Sales', company) RETURNING id INTO sales;
   INSERT INTO "employeeType" (name, "companyId") VALUES ('Planner', company) RETURNING id INTO planner;
-  -- People left on another company's role. The composite FK (20261202123347) refuses
+  -- People left on another company's role. The composite FK (20261203093347) refuses
   -- that now; replica mode writes the rows production had before it.
   PERFORM set_config('session_replication_role', 'replica', true);
   INSERT INTO employee (id, "companyId", "employeeTypeId", active) VALUES
@@ -109,7 +109,7 @@ BEGIN
 END
 $fixtures$;
 
-\i packages/database/supabase/migrations/20261202123346_admin-role-per-company.sql
+\i packages/database/supabase/migrations/20261203093346_admin-role-per-company.sql
 
 DO $first_run$
 DECLARE
@@ -203,7 +203,7 @@ END
 $first_run$;
 
 -- A replay creates nothing, so it moves nobody.
-\i packages/database/supabase/migrations/20261202123346_admin-role-per-company.sql
+\i packages/database/supabase/migrations/20261203093346_admin-role-per-company.sql
 
 DO $replay$
 DECLARE

@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import { ForbiddenError, InvalidInputError, NotFoundError } from "./errors";
 import {
   anyOfRule,
-  needsAccessOf,
   type PermissionRule,
   readGate,
   requirementOfRows,
@@ -237,57 +236,5 @@ describe("readGate", () => {
     const units = claimsFor("parts.units", "view");
     expect(holdsGate(units, list as never, "c1")).toBe(false);
     expect(holdsGate(units, readGate(list) as never, "c1")).toBe(true);
-  });
-});
-
-describe("needsAccessOf", () => {
-  it("names the pages of a gate the caller lacks", () => {
-    const gate = {
-      "parts.parts": "Create",
-      "inventory.receipts": "Full"
-    } as const;
-    const held = (one: object) => "inventory.receipts" in one;
-    expect(needsAccessOf(gate, undefined, held)).toEqual({
-      code: "needsAccess",
-      values: { pages: "parts.parts", level: "Create" }
-    });
-  });
-
-  it("names every page of an anyOf", () => {
-    expect(
-      needsAccessOf({
-        anyOf: [{ "parts.parts": "Edit" }, { "parts.tools": "Edit" }]
-      })
-    ).toEqual({
-      code: "needsAccess",
-      values: { pages: "parts.parts|parts.tools", level: "Edit" }
-    });
-  });
-
-  it("names the page a row rule's row resolved to, with that case's level", () => {
-    const rule = rowRule("item", "Edit", { id: "itemId" });
-    expect(needsAccessOf(rule, { "parts.tools": "Edit" })).toEqual({
-      code: "needsAccess",
-      values: { pages: "parts.tools", level: "Edit" }
-    });
-  });
-
-  it("names every case page of a row rule no row resolved", () => {
-    const rule = rowRule("memo", "Edit", { id: "memoId" });
-    expect(needsAccessOf(rule)).toEqual({
-      code: "needsAccess",
-      values: {
-        pages: "invoicing.supplierCredits|invoicing.creditMemos",
-        level: "Edit"
-      }
-    });
-  });
-
-  it("gives no reason for system, employee or a keyed rule", () => {
-    expect(needsAccessOf("system")).toBeNull();
-    expect(needsAccessOf("employee")).toBeNull();
-    expect(
-      needsAccessOf({ by: "type", rules: { post: { "parts.parts": "View" } } })
-    ).toBeNull();
   });
 });

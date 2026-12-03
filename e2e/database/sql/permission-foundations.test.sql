@@ -245,11 +245,14 @@ BEGIN
   SELECT count(*) INTO n FROM "customerPartToItem" WHERE id = customer_part;
   IF n <> 1 THEN RAISE EXCEPTION 'Customers: Edit must read a customer part number, read %', n; END IF;
 
-  -- An Admin renames another role through the API, never the Admin role.
+  -- A role is renamed by the server only (updateEmployeeType), even by an Admin: the
+  -- API roles hold no UPDATE on employeeType.name.
   PERFORM pg_temp.act_as(admin);
-  UPDATE "employeeType" SET name = 'Role A renamed' WHERE id = role_a;
-  GET DIAGNOSTICS n = ROW_COUNT;
-  IF n <> 1 THEN RAISE EXCEPTION 'an Admin must rename another role, renamed %', n; END IF;
+  BEGIN
+    UPDATE "employeeType" SET name = 'Role A renamed' WHERE id = role_a;
+    RAISE EXCEPTION 'the API must not rename a role';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   BEGIN
     UPDATE "employeeType" SET name = 'Owners' WHERE id = admin_role;
     RAISE EXCEPTION 'the API must not rename the Admin role';

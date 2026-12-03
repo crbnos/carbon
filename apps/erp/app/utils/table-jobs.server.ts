@@ -12,7 +12,7 @@ import {
 import type { Gate } from "@carbon/database/access";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { adminsAmong, isCompanyAdmin } from "@carbon/ee/permissions.server";
-import { companyHasFeature } from "@carbon/ee/plan.server";
+import { companyFeatureState } from "@carbon/ee/plan.server";
 import { trigger } from "@carbon/jobs";
 import {
   releaseTableJobLock,
@@ -498,9 +498,12 @@ const BULK_ACTIONS = {
 
 export type TableBulkActionKey = keyof typeof BULK_ACTIONS;
 
-type BulkActionParams<K extends TableBulkActionKey> = z.input<
+export type BulkActionParams<K extends TableBulkActionKey> = z.input<
   (typeof BULK_ACTIONS)[K]["params"]
 >;
+
+/** The Employees table's permission actions, which an operation also starts (`startUsersBulkAction`). */
+export type UsersBulkActionKey = "users.permissions" | "users.resetToRole";
 
 function getBulkAction(key: string): BulkActionDefinition<unknown> | undefined {
   const actions: Record<string, BulkActionDefinition<unknown>> = BULK_ACTIONS;
@@ -567,11 +570,19 @@ async function canRunBulkAction(
   ) {
     return false;
   }
-  return bulkAction.feature
-    ? companyHasFeature(context.companyId, {
-        feature: bulkAction.feature
-      })
-    : true;
+  if (!bulkAction.feature) return true;
+  const entitled = await companyFeatureState(context.companyId, {
+    feature: bulkAction.feature
+  });
+  // A failed plan read is a failure to start or retry, never "no permission".
+  if (entitled === null) {
+    logger.error("Failed to read the plan of a bulk action's company", {
+      companyId: context.companyId,
+      actionKey: action.key
+    });
+    throw new Error("Failed to read the plan of a bulk action's company");
+  }
+  return entitled;
 }
 
 async function runBulkAction(
@@ -766,6 +777,28 @@ export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
   );
 }
 
+/**
+ * Starts a bulk action on selected ids for a caller an operation authenticated
+ * (`startUsersBulkAction`). The start checks the action's gate and feature as
+ * a route's does.
+ */
+export function startBulkActionFor<K extends TableBulkActionKey>(
+  { companyId, userId }: TableJobContext,
+  actionKey: K,
+  ids: string[],
+  params: BulkActionParams<K>
+): Promise<BulkActionStart> {
+  return startBulkRun({
+    companyId,
+    userId,
+    actionKey,
+    params,
+    listKey: BULK_ACTIONS[actionKey].lists[0]!,
+    search: "",
+    ids
+  });
+}
+
 async function startBulkRun({
   companyId,
   userId,
@@ -822,7 +855,7 @@ async function startBulkRun({
       context
     );
   } catch {
-    // `readClaims` logged it.
+    // `readClaims` or the plan read logged it.
     return {
       success: false,
       message: "The bulk action could not start",

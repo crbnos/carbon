@@ -15,11 +15,7 @@ import { datetime } from "@carbon/utils/datetime";
 import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";
 import { z } from "zod";
 import * as inventoryPostings from "../inventory/inventory.service";
-import {
-  invokePosting,
-  refuseKeyWithout,
-  refuseUnlessOwned
-} from "../shared/shared.service";
+import { invokePosting, refuseUnlessOwned } from "../shared/shared.service";
 import {
   customerAssetPatchValidator,
   customerAssetValidator,
@@ -1243,9 +1239,10 @@ export const setServiceJobDayHours = defineServiceFn({
   permission: "employee",
 
   async run(ctx, input) {
-    const refused =
-      refuseKeyWithout(ctx, { "service.jobs": "Edit" }) ??
-      (await service.refuseWithoutLaborCostRate(ctx));
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({ "service.jobs": "Edit" });
+    }
+    const refused = await service.refuseWithoutLaborCostRate(ctx);
     if (refused) return refused;
     return run(ctx, "setServiceJobDayHours", () =>
       service.setServiceJobDayHours(ctx.asSystem.pg, {

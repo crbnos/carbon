@@ -204,6 +204,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+  // `{}`, as the ERP's My Time: every write here is the person's own time.
   const { client, companyId, userId } = await authorize(request, {});
 
   const formData = await request.formData();

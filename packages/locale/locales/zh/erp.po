@@ -8292,8 +8292,8 @@ msgstr "控制台模式已禁用"
 msgid "Console mode is enabled"
 msgstr "控制台模式已启用"
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "控制台模式需要此服务器上配置 SUPABASE_JWT_SECRET。"
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
 
 msgid "Console mode settings updated"
 msgstr "控制台模式设置已更新"
@@ -23625,6 +23625,9 @@ msgstr "固定"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "固定{0}"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "固定或取消固定"

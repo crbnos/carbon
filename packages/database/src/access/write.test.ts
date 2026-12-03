@@ -3,7 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { accessVersion, LAST_ADMIN_MESSAGE, lastAdminRefusal } from "./write";
+import {
+  accessVersion,
+  accessVersionExtra,
+  changesAdmin,
+  LAST_ADMIN_MESSAGE,
+  lastAdminRefusal
+} from "./write";
 
 const rows = [
   { module: "sales", page: "sales.quotes", level: "Edit" },
@@ -62,5 +68,46 @@ describe("lastAdminRefusal", () => {
 
   it("allows it when the company has no active Admin to keep", () => {
     expect(lastAdminRefusal([], "usr_a")).toBeNull();
+  });
+});
+
+// Only these moves take the Admin lock: every other person save runs without waiting on it.
+describe("changesAdmin", () => {
+  it.each([
+    ["moves onto Admin", "et_staff", "et_admin"],
+    ["moves off Admin", "et_admin", "et_staff"],
+    ["removes an Admin", "et_admin", null]
+  ])("is true when a person %s", (_, from, to) => {
+    expect(changesAdmin("et_admin", from, to)).toBe(true);
+  });
+
+  it.each([
+    ["keeps their type", "et_admin", "et_admin"],
+    ["moves between other types", "et_staff", "et_sales"],
+    ["is removed off another type", "et_staff", null],
+    ["is removed with no type", null, null]
+  ])("is false when a person %s", (_, from, to) => {
+    expect(changesAdmin("et_admin", from, to)).toBe(false);
+  });
+
+  it("is false in a company with no Admin type", () => {
+    expect(changesAdmin(null, "et_staff", null)).toBe(false);
+  });
+});
+
+// The version must count what the editor shows beside the grants, or a client gets a conflict every time.
+describe("accessVersionExtra", () => {
+  const row = { employeeTypeId: "et_1", name: "Sales" };
+
+  it("is a person's employee type", () => {
+    expect(accessVersionExtra({ userId: "usr_1" }, row)).toBe("et_1");
+  });
+
+  it("is a role's name", () => {
+    expect(accessVersionExtra({ employeeTypeId: "et_1" }, row)).toBe("Sales");
+  });
+
+  it("is nothing for an API key", () => {
+    expect(accessVersionExtra({ apiKeyId: "key_1" }, row)).toBeNull();
   });
 });

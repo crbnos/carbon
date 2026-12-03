@@ -80,7 +80,11 @@ export async function renderMigration(
 ): Promise<string> {
   const parts = [
     GENERATED_HEADER,
-    "-- Ships these rules to databases where `authz sync` does not run after migrations yet."
+    "-- Ships these rules to databases where `authz sync` does not run after migrations yet.",
+    // A policy swap or a trigger takes ACCESS EXCLUSIVE on its table until commit.
+    // Behind a long transaction it would wait while every read of the tables
+    // already locked queues behind it: fail instead, and run the migration again.
+    LOCK_TIMEOUT
   ];
 
   for (const helper of helpers) parts.push(helper.sql.trim());
@@ -111,18 +115,14 @@ export async function renderMigration(
     parts.push(
       [
         "-- event triggers (packages/database/src/event-system/attachments.ts)",
-        // Creating a trigger locks its table against writes. Behind a long
-        // transaction it would wait, and every writer would queue behind it:
-        // fail instead, and let the migration be run again.
-        LOCK_TIMEOUT,
         ...attached.tables.map((table) =>
           renderFor(attached.attachments, table)
-        ),
-        "RESET lock_timeout;"
+        )
       ].join("\n")
     );
   }
 
+  parts.push("RESET lock_timeout;");
   return `${parts.join("\n\n")}\n`;
 }
 

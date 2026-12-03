@@ -48,7 +48,7 @@ import {
   requestFetch
 } from "../lib/supabase/client.server";
 import type { AuthSession, CompanyRole, Permission } from "../types";
-import { consoleUnpinnedBody } from "../utils/console-unpinned";
+import { consoleRefusalBody } from "../utils/console-refusal";
 import { allowsBypassSignIn } from "../utils/dev-bypass";
 import { path } from "../utils/path";
 import { error } from "../utils/result";
@@ -61,10 +61,10 @@ import { logAuthEvent } from "./auth-events.server";
 import { getCompanyPlanId, isCarbonOwnedCompany } from "./company.server";
 import { resolveConsolePinIn } from "./console-pin.server";
 import {
+  postedFromPage,
   refusalOutcome,
   routeRefusalReason,
   sessionAccess,
-  staysOnForm,
   unpinnedRefusal
 } from "./session-access";
 import {
@@ -277,21 +277,34 @@ export function makeAuthSession(
   };
 }
 
+let missingSecretLogged = false;
+
 /**
  * Console mode is read from the auth session; the pin-in from the SIGNED
  * `console-pin-{companyId}` cookie, re-validated against the database on every
  * request (`resolveConsolePinIn`): a forged, legacy, stale or foreign cookie,
  * a pinned user who is not an active employee of this company, or console mode
  * switched off for the company all read as nobody pinned in. Without
- * `SUPABASE_JWT_SECRET` no operator client can be signed, so nobody is pinned in.
+ * `SUPABASE_JWT_SECRET` no operator client can be signed: `"unavailable"`.
  */
 async function getPinnedOperator(
   request: Request,
   companyId: string,
   sessionUserId: string,
   consoleMode: boolean
-): Promise<string | null> {
-  if (!consoleMode || !SUPABASE_JWT_SECRET) return null;
+): Promise<string | null | "unavailable"> {
+  if (!consoleMode) return null;
+  if (!SUPABASE_JWT_SECRET) {
+    // Logged once per process: every request of a terminal lands here.
+    if (!missingSecretLogged) {
+      missingSecretLogged = true;
+      log.error(
+        "Console mode is on but SUPABASE_JWT_SECRET is not set: no operator can pin in",
+        { companyId }
+      );
+    }
+    return "unavailable";
+  }
   const pinIn = await resolveConsolePinIn(request, companyId, sessionUserId);
   return pinIn?.userId ?? null;
 }
@@ -401,10 +414,11 @@ async function requirePermissions(
   addLogContext({ companyId, userId });
   const consoleMode = authSession.console === companyId;
 
-  const [sessionClaims, pinnedOperator] = await Promise.all([
+  const [sessionClaims, pinned] = await Promise.all([
     getUserClaims(userId, companyId),
     getPinnedOperator(request, companyId, userId, consoleMode)
   ]);
+  const pinnedOperator = pinned === "unavailable" ? null : pinned;
   const effectiveUserId = pinnedOperator ?? userId;
 
   if (
@@ -414,8 +428,13 @@ async function requirePermissions(
       optedIn: options.consoleUnpinned === true
     })
   ) {
-    // A 403, never a sign-out: the terminal stays signed in and the MES shell shows the PIN pad.
-    throw data(consoleUnpinnedBody(), { status: 403 });
+    // A 403, never a sign-out: the terminal stays signed in and the MES shell shows the PIN pad, or why it cannot.
+    throw data(
+      consoleRefusalBody(
+        pinned === "unavailable" ? "consoleUnavailable" : "consoleUnpinned"
+      ),
+      { status: 403 }
+    );
   }
 
   const { claims: myClaims, refusedBy } = sessionAccess(
@@ -454,17 +473,15 @@ async function requirePermissions(
     }
     const reason = routeRefusalReason(
       gate,
-      (page) =>
-        admits(userActor(refusedBy), companyId, page, {
-          allowPortalAccounts: options.allowPortalAccounts
-        }),
+      userActor(refusedBy),
+      companyId,
       // The terminal's own account refused on `{}`: no page would help.
       effectiveUserId !== userId && refusedBy === sessionClaims
     );
     switch (
       refusalOutcome({
         method: request.method,
-        staysOnForm: staysOnForm(request),
+        fromPage: postedFromPage(request),
         inPlace: loaderRefusal === "in-place"
       })
     ) {
@@ -474,8 +491,8 @@ async function requirePermissions(
           status: 403,
           headers: { "Content-Type": "text/plain; charset=utf-8" }
         });
-      case "stay-on-form": {
-        // A thrown non-redirect would replace the form with the error boundary, so redirect back.
+      case "back-to-page": {
+        // A thrown non-redirect would replace the page with the error boundary, so go back to it.
         const page = new URL(request.headers.get("Referer")!);
         throw redirect(
           `${page.pathname}${page.search}`,

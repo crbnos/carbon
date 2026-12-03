@@ -2,12 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { needsAccessOf } from "@carbon/api/permissions";
+import { combineGates, postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
-import { holdsGate, type PageGate } from "@carbon/database/access";
+import {
+  holdsGate,
+  type PageGate,
+  refusalReason,
+  userActor
+} from "@carbon/database/access";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import { reasonText } from "@carbon/utils/reason-text";
@@ -43,9 +48,12 @@ import { path } from "#/utils/path";
 // only. The disposition is one-shot (requireOpen): postings can never re-run.
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, permissions } = await authorize(request, {
-    "quality.inspections": "Edit"
-  });
+  const { client, companyId, userId, permissions, role } = await authorize(
+    request,
+    {
+      "quality.inspections": "Edit"
+    }
+  );
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -232,17 +240,45 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  // The postings below run as the operator, after the lot closes. Refuse
-  // before the close an operator who may not make them.
-  const postingGate: PageGate =
-    completionQuantity > 0 &&
-    state.requiresBatchTracking &&
-    state.batchTrackedEntityId
-      ? { "production.jobs": "Edit", "production.batches": "Edit" }
-      : { "production.jobs": "Edit" };
-  if (postedTotal > 0 && !holdsGate(permissions, postingGate, companyId)) {
-    const reason = needsAccessOf(postingGate, undefined, (gate) =>
-      holdsGate(permissions, gate, companyId)
+  // The postings below run after the lot closes, which cannot be undone.
+  // Refuse before the close an operator who may not make every one of them:
+  // the gate is built from the postings' own rules (`postingGate`).
+  const scrapping = scrapTotal > 0 && !!scrapReasonId;
+  const reworking = reworkTotal > 0 && !!targetOperationId && !!reworkReason;
+  const gates: PageGate[] = [
+    ...(completionQuantity > 0 || scrapping
+      ? [postingGate("issue", "jobOperationDryRun")]
+      : []),
+    ...(completionQuantity > 0
+      ? [
+          postingGate(
+            "issue",
+            state.requiresSerialTracking
+              ? "jobOperationSerialComplete"
+              : state.requiresBatchTracking && state.batchTrackedEntityId
+                ? "jobOperationBatchComplete"
+                : "jobOperation"
+          )
+        ]
+      : []),
+    ...(scrapping ? [postingGate("issue", "jobOperation")] : []),
+    ...(reworking
+      ? [
+          postingGate(
+            correctionIdOfTarget(targetOperationId!) !== null
+              ? "trigger-correction"
+              : "trigger-rework"
+          ),
+          postingGate("recalculate")
+        ]
+      : [])
+  ];
+  const postingsGate = combineGates(...gates);
+  if (!holdsGate(permissions, postingsGate, companyId)) {
+    const reason = refusalReason(
+      postingsGate,
+      userActor({ role, permissions }),
+      companyId
     );
     return fail(
       null,

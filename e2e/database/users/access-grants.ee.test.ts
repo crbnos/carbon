@@ -10,7 +10,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { getPermissionCacheKey } from "@carbon/auth/users.server";
-import { pagesOf } from "@carbon/database/access";
+import { claimsFor, pagesOf } from "@carbon/database/access";
 import {
   accessVersion,
   readGrants,
@@ -19,8 +19,8 @@ import {
 import type { KyselyTx } from "@carbon/database/client";
 import {
   adminRemovalRefusal,
+  bulkEditPeople,
   saveEmployeeType,
-  updatePermissions,
   writeAccessGrants
 } from "@carbon/ee/permissions.server";
 import { redis } from "@carbon/kv";
@@ -517,10 +517,13 @@ describe("a bulk edit beside a single-person save", () => {
       actorId: ids.user
     });
     expect(actor.error).toBeNull();
+    const { rows } = await sql<{ claims: unknown }>`
+      SELECT get_claims(${ids.user}, ${ids.ours}) AS claims
+    `.execute(db);
 
     const holder = await connect();
     const bulkDb = await connect();
-    let bulk: ReturnType<typeof updatePermissions> | undefined;
+    let bulk: ReturnType<typeof bulkEditPeople> | undefined;
     try {
       const [holderPid, bulkPid] = await Promise.all([
         backendPid(holder),
@@ -535,11 +538,14 @@ describe("a bulk edit beside a single-person save", () => {
           .where("companyId", "=", ids.ours)
           .forUpdate()
           .execute();
-        bulk = updatePermissions({} as never, bulkDb, {
-          id: ids.mover,
+        // The table job's "Edit permissions" step, as the actor's claims give them.
+        bulk = bulkEditPeople({} as never, bulkDb, {
           companyId: ids.ours,
+          userIds: [ids.mover],
           grants: [{ module: "Purchasing", page: null, level: "View" }],
-          actorId: ids.user
+          addOnly: false,
+          actorId: ids.user,
+          actorClaims: claimsFor(rows[0]?.claims, ids.ours)
         }).finally(() => {
           finished = true;
         });
@@ -552,7 +558,9 @@ describe("a bulk edit beside a single-person save", () => {
           userId: ids.user
         });
       });
-      expect(await bulk).toMatchObject({ success: true, changed: true });
+      expect(await bulk).toEqual([
+        { userId: ids.mover, error: null, changed: true }
+      ]);
       expect(await moverGrants()).toEqual(
         expect.arrayContaining([
           { module: "Sales", page: "sales.quotes", level: "Full" },

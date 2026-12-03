@@ -5,9 +5,13 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize, logAuthEvent } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { setConsolePinIn } from "@carbon/auth/console-pin.server";
+import {
+  loadPinEligibility,
+  setConsolePinIn
+} from "@carbon/auth/console-pin.server";
 import { verifyEmployeePin } from "@carbon/ee/console.server";
 import { AccountLockout, Ratelimit, redis } from "@carbon/kv";
+import { getLogger } from "@carbon/logger";
 import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -39,6 +43,8 @@ const terminalRatelimit = new Ratelimit({
   limiter: Ratelimit.slidingWindow(30, "15 m"),
   prefix: "@carbon/console-pin:terminal"
 });
+
+const log = getLogger("mes", "console-pin-in");
 
 const GENERIC_PIN_ERROR = "Incorrect PIN";
 const LOCKED_PIN_ERROR =
@@ -85,44 +91,35 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return data({ error: LOCKED_PIN_ERROR }, { status: 429 });
   }
 
-  const serviceRole = getCarbonServiceRole();
+  // The rule every later request re-checks (`resolveConsolePinIn`), so a pin-in that passes here stands.
+  const eligible = await loadPinEligibility(
+    getCarbonServiceRole(),
+    userId,
+    companyId
+  );
 
-  // `employees` only lists users whose `user.active` is true; `employee.active`
-  // is false once the person is deactivated in this company.
-  const [employee, membership] = await Promise.all([
-    serviceRole
-      .from("employees")
-      .select("id, name, avatarUrl")
-      .eq("id", userId)
-      .eq("companyId", companyId)
-      .eq("active", true)
-      .maybeSingle(),
-    // `resolveConsolePinIn` drops a pin-in without this row, so refuse it here.
-    serviceRole
-      .from("userToCompany")
-      .select("userId")
-      .eq("userId", userId)
-      .eq("companyId", companyId)
-      .eq("role", "employee")
-      .maybeSingle()
-  ]);
-
-  if (employee.error || !employee.data || membership.error) {
+  if (eligible.error) {
     // Not a PIN guess: give the terminal's attempt back.
     await terminalRatelimit.refund(terminalKey);
+    log.error("Failed to check a console pin-in", {
+      companyId,
+      userId,
+      error: eligible.error
+    });
     return data(
-      { error: "Employee not found in this company" },
-      { status: 400 }
+      { error: "Could not check this person. Try again." },
+      { status: 503 }
     );
   }
 
-  if (!membership.data) {
+  if (!eligible.data) {
     await terminalRatelimit.refund(terminalKey);
     return data(
-      { error: "This person is not set up in this company. Ask an admin." },
+      { error: "This person cannot pin in here. Ask an admin." },
       { status: 400 }
     );
   }
+  const operator = eligible.data;
 
   // Counts this attempt against the operator. Same atomic window, so a burst
   // gets at most `maxAttempts` PIN checks; the one after engages the lock.
@@ -198,8 +195,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
           userId,
           // From the database, never the form: the cookie is signed, so what it
           // says about the operator must be what we looked up.
-          name: employee.data.name ?? "",
-          avatarUrl: employee.data.avatarUrl ?? null,
+          name: operator.name,
+          avatarUrl: operator.avatarUrl,
           pinnedAt: Date.now()
         })
       }

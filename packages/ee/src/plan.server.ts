@@ -177,6 +177,10 @@ export async function requirePlan({
  * on Community — RBAC authoring, console/kiosk mode — rather than merely paywalled
  * on Cloud. `companyHasPlan` deliberately returns true for every non-Cloud edition
  * (a self-hosted feature toggle), which is wrong for these.
+ *
+ * A failed plan read answers false, so a runtime path degrades. A lock that
+ * must report a failed read as an error, not as "not entitled", reads
+ * `companyFeatureState` (`subjectEntitlement`, `canRunBulkAction`).
  */
 export async function companyHasFeature(
   companyId: string,

@@ -8292,8 +8292,8 @@ msgstr "कंसोल मोड अक्षम है"
 msgid "Console mode is enabled"
 msgstr "कंसोल मोड सक्षम है"
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "कंसोल मोड के लिए इस सर्वर पर SUPABASE_JWT_SECRET चाहिए।"
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
 
 msgid "Console mode settings updated"
 msgstr "कंसोल मोड सेटिंग्स अपडेट की गईं"
@@ -23625,6 +23625,9 @@ msgstr "पिन"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "{0} को पिन करें"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "पिन करें या अनपिन करें"

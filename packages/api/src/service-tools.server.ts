@@ -14,6 +14,7 @@ import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 import {
   CarbonError,
   type ErrorCategory,
+  isAccessRefusal,
   type ServiceContext
 } from "./service-fn.server";
 
@@ -277,8 +278,9 @@ export function paged<R extends Envelope>(
  * `@carbon/server-functions`): its value, or what it threw as the refusal
  * `defineServerFn` made of it. A thrown message is shown to the caller unless
  * it came from the data layer, so the engines keep their own wording; the
- * status decides the category (`NotFoundError` → `notFound`). One span per
- * call, named `function <name>` as before.
+ * status decides the category (`NotFoundError` → `notFound`). A thrown
+ * `ctx.requireAccess` refusal is rethrown as is. One span per call, named
+ * `function <name>` as before.
  */
 export async function run<R>(
   ctx: ServiceContext,
@@ -310,6 +312,8 @@ export function attempt<R>(
       try {
         return { data: await body(span), error: null };
       } catch (err) {
+        // Rethrown whole: as a ServerFnError it would lose the pages it names.
+        if (isAccessRefusal(err)) throw err;
         const error = toServerFnError(name, err, defaultStatus);
         span.setAttribute("carbon.function.status", error.status);
         // The span keeps the detail a 5xx withholds from the caller.

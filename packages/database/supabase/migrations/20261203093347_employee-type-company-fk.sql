@@ -1,7 +1,8 @@
 -- An employee's role must belong to the employee's company.
 -- NOT VALID: it refuses every new or changed cross-company assignment and
--- tolerates the rows still on the manual-fix list. Where that list is empty,
--- this migration validates it; elsewhere the triage pass does.
+-- tolerates the rows still on the manual-fix list. This migration only takes
+-- the short locks; 20261203093352 builds the employee index concurrently and
+-- 20261203093353 validates the key, each in its own transaction.
 -- The composite key replaces the single-column key under the same name,
 -- employee_employeeTypeId_fkey: app versions still serving during the deploy
 -- embed employeeType!employee_employeeTypeId_fkey, and two keys between the
@@ -21,9 +22,6 @@ BEGIN
       ADD CONSTRAINT "employeeType_id_companyId_key" UNIQUE ("id", "companyId");
   END IF;
 END $$;
-
-CREATE INDEX IF NOT EXISTS "employee_employeeTypeId_companyId_idx"
-  ON "employee" ("employeeTypeId", "companyId");
 
 -- A database that ran an earlier draft of this migration has the composite key
 -- under another name.
@@ -50,24 +48,6 @@ BEGIN
       REFERENCES "employeeType" ("id", "companyId")
       ON DELETE RESTRICT
       NOT VALID;
-  END IF;
-END $$;
-
--- Until the key is valid, deleting the other company's role of a row on the
--- manual list leaves that row naming no role (it already resolves to none).
-DO $$
-DECLARE
-  unfixed INT;
-BEGIN
-  SELECT count(*) INTO unfixed
-  FROM "employee" e
-  WHERE NOT EXISTS (
-    SELECT 1 FROM "employeeType" et
-    WHERE et."id" = e."employeeTypeId" AND et."companyId" = e."companyId"
-  );
-  RAISE NOTICE 'employee-type-company-fk: % employee(s) on another company''s role (the manual-fix list)', unfixed;
-  IF unfixed = 0 THEN
-    ALTER TABLE "employee" VALIDATE CONSTRAINT "employee_employeeTypeId_fkey";
   END IF;
 END $$;
 

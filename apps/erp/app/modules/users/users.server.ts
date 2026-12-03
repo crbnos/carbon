@@ -22,7 +22,8 @@ import {
   adminRemovalRefusal,
   adminTypeChangeRefusal,
   grantWriteRefusal,
-  deleteEmployeeType as removeEmployeeType
+  deleteEmployeeType as removeEmployeeType,
+  subjectEntitlement
 } from "@carbon/ee/permissions.server";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import {
@@ -39,11 +40,10 @@ import { datetime } from "@carbon/utils/datetime";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { z } from "zod";
+import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import {
-  refuseKeyWithout,
-  refuseUnlessOwned
-} from "~/modules/shared/shared.service";
-import {
+  bulkPermissionEditTypes,
+  bulkPermissionsGate,
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
@@ -60,7 +60,11 @@ import * as service from "./users.service";
 
 const logger = getLogger("erp", "users");
 
-/** The `accessVersion` an editor showed. A save over a newer change is refused as `conflict`. */
+/**
+ * The `accessVersion` `getAccessGrants` returned. It covers the grants and a
+ * person's employee type or a role's name; a save over a newer change is
+ * refused as `conflict`.
+ */
 const accessVersionField = z.string().min(1).optional();
 
 /** The error each refused invite refresh answers. */
@@ -117,11 +121,12 @@ export const inviteEmployee = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, {
-      "users.accounts": "Edit",
-      "people.employees": "Create"
-    });
-    if (keyRefused) return keyRefused;
+    if (ctx.actor.type === "apiKey") {
+      ctx.requireAccess({
+        "users.accounts": "Edit",
+        "people.employees": "Create"
+      });
+    }
 
     const companyId = ctx.company.id;
     const client = ctx.asCaller.supabase;
@@ -222,8 +227,7 @@ export const inviteCustomerContact = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { customerContactId, customerId }) {
-    const refused = service.refuseUnlessCan(ctx, { "sales.customers": "Edit" });
-    if (refused) return refused;
+    ctx.requireAccess({ "sales.customers": "Edit" });
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "customer",
       id: customerContactId,
@@ -278,10 +282,7 @@ export const inviteSupplierContact = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { supplierContactId, supplierId }) {
-    const refused = service.refuseUnlessCan(ctx, {
-      "purchasing.suppliers": "Edit"
-    });
-    if (refused) return refused;
+    ctx.requireAccess({ "purchasing.suppliers": "Edit" });
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "supplier",
       id: supplierContactId,
@@ -592,8 +593,8 @@ export const deactivateUsers = defineServiceFn({
  * overrides on top. The move and the overrides are one write and one entry in
  * the permission audit log, which records the request's IP.
  *
- * @param expectedVersion - The version the editor showed. When the person's
- * type or own settings changed since, the save is refused.
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. When the
+ * person's employee type or own settings changed since, the save is refused.
  */
 export const updateEmployeePermissions = defineServiceFn({
   input: z.object({
@@ -614,6 +615,85 @@ export const updateEmployeePermissions = defineServiceFn({
     });
     if (refused) return refused;
     return { id };
+  }
+});
+
+/**
+ * Apply the same overrides to several employees in the company, in the
+ * background.
+ *
+ * @remarks
+ * Needs role authoring (the PERMISSIONS feature). Starts the Employees
+ * table's "Edit permissions" job: each person is written in their own
+ * transaction and to the permission audit log, and the caller is notified
+ * when it ends. A user who is not an employee of the company is skipped.
+ * `editType: "add"` only raises a level; `"update"` sets it. An API key
+ * cannot start it. Returns how many people it was started for (`count`).
+ *
+ * @param userIds - The employees to change. See users_getEmployees.
+ *
+ * @mcp
+ */
+export const bulkUpdatePermissions = defineServiceFn({
+  input: z.object({
+    editType: z.enum(bulkPermissionEditTypes),
+    userIds: z.array(z.string().min(1)).min(1),
+    grants: grantsSchema
+  }),
+  permission: bulkPermissionsGate,
+  async run(ctx, { editType, userIds, grants }) {
+    const unentitled = await grantWriteRefusal(
+      ctx,
+      await subjectEntitlement(ctx.asCaller.supabase, ctx.company.id, "person")
+    );
+    if (unentitled) return unentitled;
+    return service.startUsersBulkAction(
+      ctx,
+      "users.permissions",
+      [...new Set(userIds)],
+      {
+        grants,
+        addOnly: editType === "add",
+        ...(ctx.origin.ip ? { ip: ctx.origin.ip } : {})
+      }
+    );
+  }
+});
+
+/**
+ * Reset every active member of an employee type who has their own settings to
+ * the type's access, in the background.
+ *
+ * @remarks
+ * Needs no plan feature: clearing own settings only takes access away. Starts
+ * the Employees table's "Reset to role" job, which notifies the caller when it
+ * ends. A person moved to another type before the job reaches them keeps their
+ * settings. Refused when nobody on the type has their own settings. An API key
+ * cannot start it. Returns how many people it was started for (`count`).
+ *
+ * @param employeeTypeId - The employee type. See users_getEmployeeTypes.
+ *
+ * @mcp destructive
+ */
+export const resetEmployeeTypeOverrides = defineServiceFn({
+  input: roleOverridePeopleValidator,
+  permission: bulkPermissionsGate,
+  async run(ctx, { employeeTypeId }) {
+    const userIds = await service.readRoleOverrideIds(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      employeeTypeId
+    );
+    if (userIds.length === 0) {
+      return ctx.error(
+        "rule",
+        "Nobody on this employee type has their own settings"
+      );
+    }
+    return service.startUsersBulkAction(ctx, "users.resetToRole", userIds, {
+      employeeTypeId,
+      ...(ctx.origin.ip ? { ip: ctx.origin.ip } : {})
+    });
   }
 });
 
@@ -647,8 +727,8 @@ export const createEmployeeType = defineServiceFn({
  * Needs role authoring (the PERMISSIONS feature). Refused when the type is
  * not the company's. One transaction, as for `createEmployeeType`.
  *
- * @param expectedVersion - The version the editor showed. When the type's name
- * or grants changed since, the save is refused.
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. When the
+ * type's name or grants changed since, the save is refused.
  */
 export const updateEmployeeType = defineServiceFn({
   input: z.object({
@@ -769,7 +849,11 @@ export const getRoleOverridePeople = defineServiceFn({
   }
 });
 
-/** The grants of a role, a person or an API key in the company. */
+/**
+ * The grants of a role, a person or an API key in the company, and their
+ * `accessVersion`: send it back as `expectedVersion` so a save over a newer
+ * change is refused.
+ */
 export const getAccessGrants = defineServiceFn({
   input: z.object({
     subjectType: permissionsValidator.shape.subjectType,
@@ -791,8 +875,9 @@ export const getAccessGrants = defineServiceFn({
  * the role at once. Roles and people need role authoring (the PERMISSIONS
  * feature), API keys the API_KEYS feature.
  *
- * @param expectedVersion - The version the editor showed. When the subject's
- * grants changed since, the save is refused.
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. It covers
+ * the subject's grants and a person's employee type or a role's name; when any
+ * changed since, the save is refused.
  */
 export const upsertAccessGrants = defineServiceFn({
   input: permissionsValidator.extend({ expectedVersion: accessVersionField }),
@@ -953,12 +1038,10 @@ export const addConsoleOperator = defineServiceFn({
 
     // The rows are written outside RLS: hold the caller to the employee and
     // employeeJob insert policies.
-    if (!ctx.can({ "users.accounts": "Edit", "people.employees": "Create" })) {
-      return ctx.error(
-        "forbidden",
-        "Adding an operator needs Edit on Accounts and Create on Employees"
-      );
-    }
+    ctx.requireAccess({
+      "users.accounts": "Edit",
+      "people.employees": "Create"
+    });
 
     const created = await service.createConsoleOperator(ctx.asSystem.pg, {
       firstName,
@@ -1708,10 +1791,10 @@ export const updateOwnSignature = defineServiceFn({
  * Set a person's value of an attribute.
  *
  * @remarks
- * Anyone with resources update may set anyone's value. Others may set only
- * their own, of an attribute marked as self-managed. `value` must match
- * `type` (a boolean for `boolean`, a number for `numeric`, else a string),
- * or nothing is stored for it.
+ * Anyone with Edit on People › Attributes may set anyone's value. Others
+ * may set only their own, of an attribute marked as self-managed. `value`
+ * must match `type` (a boolean for `boolean`, a number for `numeric`, else a
+ * string), or nothing is stored for it.
  */
 export const upsertAttributeValue = defineServiceFn({
   input: z.object({
@@ -1723,11 +1806,10 @@ export const upsertAttributeValue = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, { userId, ...value }) {
-    const refused = await service.refuseAttributeValueChange(
+    const refused = await service.requireAttributeValueChange(
       ctx,
       userId,
-      value.userAttributeId,
-      "Unauthorized: Cannot update attribute"
+      value.userAttributeId
     );
     if (refused) return refused;
 
@@ -1764,11 +1846,10 @@ export const deleteAttributeValue = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, value) {
-    const refused = await service.refuseAttributeValueChange(
+    const refused = await service.requireAttributeValueChange(
       ctx,
       value.userId,
-      value.userAttributeId,
-      "Unauthorized: Cannot remove attribute"
+      value.userAttributeId
     );
     if (refused) return refused;
 

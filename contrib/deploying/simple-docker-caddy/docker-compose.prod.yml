@@ -86,6 +86,8 @@ services:
       SESSION_SECRET: __SESSION_SECRET__
       INNGEST_SIGNING_KEY: __INNGEST_SIGNING_KEY__
       INNGEST_EVENT_KEY: __INNGEST_EVENT_KEY__
+      # The stack's Inngest, for registration and events; unset, the SDK uses Inngest Cloud.
+      INNGEST_BASE_URL: http://inngest:8288/
       SMTP_HOST: ${GOTRUE_SMTP_HOST:-}
       SMTP_PORT: ${GOTRUE_SMTP_PORT:-587}
       SMTP_USER: ${GOTRUE_SMTP_USER:-}
@@ -139,6 +141,8 @@ services:
       SESSION_SECRET: __SESSION_SECRET__
       INNGEST_SIGNING_KEY: __INNGEST_SIGNING_KEY__
       INNGEST_EVENT_KEY: __INNGEST_EVENT_KEY__
+      # The stack's Inngest, for registration and events; unset, the SDK uses Inngest Cloud.
+      INNGEST_BASE_URL: http://inngest:8288/
       # MES sends no email, but its env check requires a from-address.
       SMTP_FROM: ${SMTP_FROM:-}
     volumes:

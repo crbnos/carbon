@@ -120,7 +120,7 @@ Each action on the floor checks the levels of the operator who is pinned in, and
 Console mode belongs to the browser, not to the sign-in. Signing out, or a session that ends, does not end it: the next sign-in on that browser starts in console mode again, with nobody pinned in. Only the station's own account, pinned in with its PIN, leaves console mode, so a station account needs a console PIN before it turns console mode on. To free a station whose account cannot pin in, set that account's console PIN in the ERP. Turning console mode off for the company signs every station out the next time it opens the MES.
 
 <Callout type="note" title="Console mode needs a server setting">
-On a self-hosted server, console mode needs `SUPABASE_JWT_SECRET`, which Carbon signs each operator's session with. Without it, **Settings → People** shows why the Console Mode switch is off, and a station already in console mode shows a blocking screen. Opening the ERP on a console station shows **"This browser is a console terminal"**, with buttons to open the MES or sign out.
+On a self-hosted server, console mode needs `SUPABASE_JWT_SECRET`, which Carbon signs each operator's session with. Without it, **Settings → People** and the MES account menu show **"Console mode is unavailable: the server is missing a setting."** and the Console Mode switch stays off, and a station already in console mode shows a blocking screen. The server logs the missing variable's name; operators never see it. Opening the ERP on a console station shows **"This browser is a console terminal"**, with buttons to open the MES or sign out.
 </Callout>
 
 ## Where each piece lives
@@ -169,8 +169,8 @@ The type or person changed after the editor loaded. Reload the page to see the c
 ### "This change removes your own access to manage users."
 The save would take away the editor's own Edit on Users › Accounts or Users › Employee Types. Ask another person with that access to make the change. In a bulk edit, the editor's own row is skipped with this reason.
 
-### "Console mode needs SUPABASE_JWT_SECRET on this server."
-The server has no `SUPABASE_JWT_SECRET`, so it cannot sign a pinned operator's session. Set the variable on the ERP and MES servers, then turn console mode on.
+### "Console mode is unavailable: the server is missing a setting."
+The server has no `SUPABASE_JWT_SECRET`, so it cannot sign a pinned operator's session. The server log names the variable. Set it on the ERP and MES servers, then turn console mode on.
 
 ### "Group members are required"
 A bulk action (bulk permission edit, group edit, deactivate, resend or revoke invite) was submitted with no users selected. Select at least one user first.

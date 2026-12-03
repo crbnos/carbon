@@ -132,7 +132,7 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
     ["settings.accounting", "Edit"]
   ),
   // Gated on "employee": `run` checks the page the data decides, and an API
-  // key is refused without it (`refuseKeyWithout`).
+  // key is refused without it (`ctx.requireAccess`).
   inventory_scanKanban: { module: null, actions: [] },
   quality_createRisk: { module: null, actions: [] },
   settings_setRecordCustomFields: { module: null, actions: [] },

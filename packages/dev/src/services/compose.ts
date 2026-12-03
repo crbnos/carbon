@@ -1362,32 +1362,62 @@ export async function listCarbonStacks(): Promise<string[]> {
   return [...new Set([...fromVolumes, ...(await listCarbonProjects())])];
 }
 
-// Wipe one logical DB on shared redis via the container's bundled redis-cli —
-// avoids requiring a host `redis-cli` install. Callers release the slot next,
-// and its index goes to another worktree, which would read these keys (same
-// template users, so cached permissions too). Redis is down after a Docker
-// restart (`restart: on-failure`) or `crbn prune --all`, so start it first.
+// Wipe one logical DB on shared redis. Callers release the slot next, and its
+// index goes to another worktree, which would read these keys (same template
+// users, so cached permissions too).
 export async function flushDb(db: number) {
-  const flush = () =>
-    execa(
-      "docker",
-      [
-        "exec",
-        SHARED_CONTAINERS.redis,
-        "redis-cli",
-        "-n",
-        String(db),
-        "FLUSHDB"
-      ],
-      { reject: false, stdio: "ignore" }
-    );
-  let r = await flush();
-  if (r.exitCode !== 0 && (await startSharedRedis())) r = await flush();
+  const r = await sharedRedisCli(db, ["FLUSHDB"]);
   if (r.exitCode !== 0) {
     throw new Error(
       `its keys stay, and the next worktree given index ${db} reads them. Run \`docker exec ${SHARED_CONTAINERS.redis} redis-cli -n ${db} FLUSHDB\` once redis runs`
     );
   }
+}
+
+// SCAN, then UNLINK what it found, in one script: as the deploy's
+// permission-cache-flush job does, never KEYS.
+const FLUSH_PERMISSIONS_SCRIPT = `local cursor = "0"
+local keys = {}
+repeat
+  local page = redis.call("SCAN", cursor, "MATCH", ARGV[1], "COUNT", 1000)
+  cursor = page[1]
+  for _, key in ipairs(page[2]) do keys[#keys + 1] = key end
+until cursor == "0"
+for i = 1, #keys, 1000 do
+  redis.call("UNLINK", unpack(keys, i, math.min(i + 999, #keys)))
+end
+return #keys`;
+
+/** Drop the worktree's cached permission claims, after its migrations applied. */
+export async function flushPermissionCache(db: number): Promise<number> {
+  const r = await sharedRedisCli(db, [
+    "EVAL",
+    FLUSH_PERMISSIONS_SCRIPT,
+    "0",
+    "permissions:*"
+  ]);
+  const flushed = Number((r.stdout ?? "").trim());
+  if (r.exitCode !== 0 || !Number.isInteger(flushed)) {
+    throw new Error(
+      `cached permissions not cleared (they expire within the hour): ${(r.stderr || r.stdout || "").trim()}`
+    );
+  }
+  return flushed;
+}
+
+// The container's bundled redis-cli, so no host install is needed. Redis is
+// down after a Docker restart (`restart: on-failure`) or `crbn prune --all`,
+// so a failed call starts it and runs once more.
+async function sharedRedisCli(db: number, args: string[]) {
+  const run = () =>
+    execa(
+      "docker",
+      ["exec", SHARED_CONTAINERS.redis, "redis-cli", "-n", String(db), ...args],
+      { reject: false }
+    );
+  let r = await run();
+  if (r.exitCode !== 0 && (await startSharedRedis())) r = await run();
+  return r;
 }
 
 // crbn-shared's redis alone, from the files the last boot copied. False when

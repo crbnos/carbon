@@ -8,7 +8,7 @@ import {
   userActor
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
-import { ownTimeRule } from "./postings";
+import { combineGates, ownTimeRule, postingGate } from "./postings";
 
 const COMPANY = "c1";
 const projectsEdit = { "projects.projects": "Edit" } as const;
@@ -52,5 +52,46 @@ describe("ownTimeRule", () => {
     expect(rule({ employeeId: "u1" }, { userId: "u1", apiKey: true })).toEqual(
       projectsEdit
     );
+  });
+});
+
+describe("postingGate", () => {
+  it("resolves a keyed posting by its type", () => {
+    expect(postingGate("issue", "convertEntity")).toEqual({
+      "inventory.trackedEntities": "Edit"
+    });
+    expect(postingGate("issue", "jobOperationBatchComplete")).toEqual({
+      "production.batches": "Edit"
+    });
+  });
+
+  it("asks only membership of a type that is open to every member", () => {
+    expect(postingGate("issue", "jobCompleteMakeToOrder")).toEqual({});
+  });
+
+  // A timer's End needs more than its Start: Edit, not Create.
+  it("resolves the timer by its action", () => {
+    expect(postingGate("operation-timer", "Start")).toEqual({
+      "production.jobs": "Create"
+    });
+    expect(postingGate("operation-timer", "End")).toEqual({
+      "production.jobs": "Edit"
+    });
+  });
+
+  it("refuses a type the posting does not take", () => {
+    expect(() => postingGate("issue", "nonsense" as never)).toThrow(/type/);
+  });
+});
+
+describe("combineGates", () => {
+  it("asks every page, each at the highest level any gate asks", () => {
+    expect(
+      combineGates(
+        { "production.jobs": "Create" },
+        { "production.jobs": "Edit", "production.batches": "Edit" },
+        {}
+      )
+    ).toEqual({ "production.jobs": "Edit", "production.batches": "Edit" });
   });
 });

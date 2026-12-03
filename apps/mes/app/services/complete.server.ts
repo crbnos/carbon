@@ -6,11 +6,9 @@
 // dialog of the operation view and the assembly view's completion. The route
 // authenticates and passes its clients in.
 
-import type { Permission } from "@carbon/auth";
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
-import { holdsGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -55,13 +53,11 @@ export async function completeOperationQuantity(
   {
     request,
     companyId,
-    userId,
-    permissions
+    userId
   }: {
     request: Request;
     companyId: string;
     userId: string;
-    permissions: Record<string, Permission>;
   }
 ) {
   const { client, serviceRole } = deps;
@@ -396,15 +392,7 @@ export async function completeOperationQuantity(
     if (expectedQuantityComplete !== undefined) {
       // The page sent the completed quantity it showed: record the unit only
       // if no other request (a second tab, a resend) recorded it meanwhile.
-      if (!holdsGate(permissions, { "production.jobs": "Create" }, companyId)) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(null, "You do not have permission to record production"),
-            flash: "error"
-          })
-        );
-      }
+      // A write past RLS: the route's gate (`jobCompletePermission`) is its permission.
       let inserted: { id: string } | null;
       try {
         inserted = await insertProductionQuantityIfCurrent(

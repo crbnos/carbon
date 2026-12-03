@@ -874,14 +874,17 @@ msgstr "Подключение"
 msgid "Console Mode"
 msgstr "Режим консоли"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
 msgid "Console mode is unavailable"
 msgstr "Режим консоли недоступен"
 
 msgid "Console mode is unavailable: the server is missing a setting."
 msgstr "Режим консоли недоступен: на сервере не задана настройка."
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "Для режима консоли на этом сервере нужен SUPABASE_JWT_SECRET."
+msgid "Console mode was not changed"
+msgstr ""
 
 msgid "Consumed"
 msgstr "Использовано"
@@ -2577,6 +2580,12 @@ msgstr "Отбор вместо {substitutedFrom}, номенклатура в �
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "Отбор вместо {substitutedFrom}, номенклатура в производственном заказе, для {substitutedAssemblies} сборок"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "Закрепить или открепить"
 
@@ -3249,6 +3258,9 @@ msgstr "Настроить двухфакторную аутентификаци
 msgid "Set when the batch was planned."
 msgstr "Установлено при планировании серии."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "Наладка"
 
@@ -3618,6 +3630,9 @@ msgstr "Эта серия не имеет рабочих инструкций."
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "Этот браузер станет общим терминалом. Чтобы выйти из режима, нужен PIN-код консоли."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Эта информация будет видна всем пользователям, поэтому будьте осторожны с тем, что вы делитесь."

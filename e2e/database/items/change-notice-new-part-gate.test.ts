@@ -69,7 +69,10 @@ describe("addChangeNoticeAffectedItem with a New Part", () => {
     expect(result.error?.category).toBe("forbidden");
     expect(result.error?.reason).toEqual({
       code: "needsAccess",
-      values: { pages: "parts.parts", level: "Create" }
+      values: {
+        pages: [{ page: "parts.parts", level: "Create" }],
+        match: "all"
+      }
     });
     expect(await itemsNamed(company, readableId)).toEqual([]);
   });

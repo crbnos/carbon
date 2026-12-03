@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -52,9 +53,10 @@ async function getPlannedMergeLots(
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.batches": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    postingGate("batch-operations")
+  );
   const { batchId } = params;
   if (!batchId) throw new Error("Batch ID is required");
 

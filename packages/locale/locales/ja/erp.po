@@ -8292,8 +8292,8 @@ msgstr "コンソールモードは無効です"
 msgid "Console mode is enabled"
 msgstr "コンソールモードが有効です"
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "コンソールモードには、このサーバーで SUPABASE_JWT_SECRET が必要です。"
+msgid "Console mode is unavailable: the server is missing a setting."
+msgstr ""
 
 msgid "Console mode settings updated"
 msgstr "コンソールモード設定を更新"
@@ -23625,6 +23625,9 @@ msgstr "ピン"
 #. placeholder {0}: view.name
 msgid "Pin {0}"
 msgstr "{0}をピン留"
+
+msgid "Pin in to continue."
+msgstr ""
 
 msgid "Pin or unpin"
 msgstr "ピン留めまたはピン留め解除"

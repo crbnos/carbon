@@ -143,6 +143,14 @@ describe("an attribute's value", () => {
       .select(["userId", "valueText"])
       .where("userAttributeId", "=", userAttributeId)
       .execute();
+  // A refusal names the page that would admit the change.
+  const NEEDS_ATTRIBUTES_EDIT = {
+    code: "needsAccess",
+    values: {
+      pages: [{ page: "people.attributes", level: "Edit" }],
+      match: "all"
+    }
+  };
   const value = (userAttributeId: string, userId: string) => ({
     userAttributeId,
     userId,
@@ -169,6 +177,7 @@ describe("an attribute's value", () => {
         value(id, other)
       );
       expect(refused.error?.category).toBe("forbidden");
+      expect(refused.error?.reason).toEqual(NEEDS_ATTRIBUTES_EDIT);
     }
     expect(await valuesOf(company, id)).toEqual([]);
 
@@ -221,6 +230,7 @@ describe("an attribute's value", () => {
     ];
     for (const result of results) {
       expect(result.error?.category).toBe("forbidden");
+      expect(result.error?.reason).toEqual(NEEDS_ATTRIBUTES_EDIT);
     }
     expect(await valuesOf(company, managed)).toEqual([
       { userId, valueText: "Kept" }

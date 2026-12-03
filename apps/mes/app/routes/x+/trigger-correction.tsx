@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { combineGates, postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -16,7 +17,10 @@ import { resolveWorkUnit } from "#/services/work-unit.server";
 /** Sends a unit through the correction the operator confirmed. */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request);
+  const { client, companyId, userId } = await authorize(
+    request,
+    combineGates(postingGate("trigger-correction"), postingGate("recalculate"))
+  );
 
   const formData = await request.formData();
   const validation = await validator(triggerCorrectionValidator).validate(

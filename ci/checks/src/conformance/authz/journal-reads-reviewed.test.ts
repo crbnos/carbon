@@ -17,6 +17,9 @@ const find = (
   file = SERVICE
 ) => journalReadsReviewed.find({ files: [{ file, contents }], reviewed });
 
+const reader = (read: string) =>
+  `export async function reader(client, db, id) {\n  return ${read};\n}\n`;
+
 // A building block shaped as the app writes one: it reads journal lines with
 // the caller's client, and a service function gated on a Sales page calls it.
 const unlisted = `export async function getOrderJournalLines(client, companyId, orderId) {
@@ -45,10 +48,18 @@ describe("journal-reads-reviewed", () => {
     expect(
       find(unlisted, {
         [SERVICE]: {
-          getOrderJournalLines: { reason: "gated on Journal Entries View" }
+          getOrderJournalLines: { reason: "returns per-order totals only" }
         }
       })
     ).toEqual([]);
+  });
+
+  it("flags a reviewed entry with no reason", () => {
+    expect(
+      find(unlisted, { [SERVICE]: { getOrderJournalLines: { reason: " " } } })
+    ).toMatchObject([
+      { file: LIST, snippet: `${SERVICE}: getOrderJournalLines` }
+    ]);
   });
 
   it("flags a listed function that reads no journal records any more", () => {
@@ -58,6 +69,41 @@ describe("journal-reads-reviewed", () => {
     );
     expect(violations).toMatchObject([
       { file: LIST, snippet: `${SERVICE}: getOrder` }
+    ]);
+  });
+
+  // The gate is in the function that reads: the person already holds Journal Entries.
+  it.each([
+    [
+      "a service function's permission",
+      `export const getEntryLines = defineServiceFn({\n  permission: { "accounting.journalEntries": "View" },\n  handler: async (ctx, id) => ctx.asCaller.supabase.from("journalLine").select("*").eq("journalId", id)\n});\n`
+    ],
+    [
+      "a route's authorize",
+      `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.journalEntries": "View" });\n  return client.from("journal").select("*");\n}\n`
+    ],
+    [
+      "the ledger drill-down's gate",
+      `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.reporting": "View", ...accountLedgerPermission });\n  return client.from("journalLine").select("*");\n}\n`
+    ]
+  ])(
+    "needs no entry for a read gated on Journal Entries by %s",
+    (_name, gated) => {
+      expect(find(gated, {}, "apps/erp/app/routes/x+/ledger.tsx")).toEqual([]);
+    }
+  );
+
+  it("flags a listed function that now gates on Journal Entries", () => {
+    const gated = `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.journalEntries": "View" });\n  return client.from("journal").select("*");\n}\n`;
+    expect(
+      find(gated, { [SERVICE]: { loader: { reason: "old" } } })
+    ).toMatchObject([{ file: LIST, snippet: `${SERVICE}: loader` }]);
+  });
+
+  it("still flags a read whose function names Journal Entries only in a message", () => {
+    const named = `export async function reader(client) {\n  // gated on "accounting.journalEntries": by the caller\n  console.log("needs accounting.journalEntries");\n  return client.from("journal").select("*");\n}\n`;
+    expect(find(named).map((v) => v.snippet)).toEqual([
+      'reader: from("journal")'
     ]);
   });
 
@@ -81,12 +127,8 @@ describe("journal-reads-reviewed", () => {
       `fetchAllFromTable(client, "journal", "id, sourceType", (q) => q)`
     ],
     ["raw SQL", 'sql`SELECT jl."amount" FROM "journalLine" jl`.execute(db)']
-  ])("reads %s", (_name, read) => {
-    expect(
-      find(
-        `export async function reader(client, db, id) {\n  return ${read};\n}\n`
-      )
-    ).toHaveLength(1);
+  ])("flags a read through %s", (_name, read) => {
+    expect(find(reader(read))).toHaveLength(1);
   });
 
   it.each([
@@ -113,12 +155,8 @@ describe("journal-reads-reviewed", () => {
       "an UPDATE in raw SQL",
       'sql`UPDATE "journal" SET "status" = 1 FROM "journalLine"`'
     ]
-  ])("ignores %s", (_name, call) => {
-    expect(
-      find(
-        `export async function writer(client, db, id) {\n  return ${call};\n}\n`
-      )
-    ).toEqual([]);
+  ])("does not count %s as a read", (_name, call) => {
+    expect(find(reader(call))).toEqual([]);
   });
 
   it.each([

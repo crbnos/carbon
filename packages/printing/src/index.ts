@@ -42,6 +42,7 @@ export {
   getLabelTemplates,
   getLabelTemplatesForMediaSize,
   getPrinterApiKey,
+  getPrinterChoices,
   getPrinterRoute,
   getPrinterRoutes,
   getPrintingSettings,
@@ -58,6 +59,7 @@ export {
 export type {
   ContextAssignment,
   LocationAssignment,
+  PrinterChoice,
   PrinterRoute,
   PrintingSettings,
   PrintJob,

@@ -45,6 +45,7 @@ export type TravelerScanResponse = {
  */
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
+  // `{}`: most scans only open work. A claim's issue posts as the operator, and the ERP checks it.
   const { client: operator, companyId, userId } = await authorize(request, {});
   const { locationId, effectiveUserId } = context.get(userContext) ?? {};
 

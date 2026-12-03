@@ -6,7 +6,9 @@ import { type FailureReason, NOT_APPLIED_TEXT } from "./error-reason";
 import { needsAccessText } from "./needs-access";
 
 /** The database codes read as `databaseRefusal` always has. */
-export function reasonText({ code, values }: FailureReason): string {
+export function reasonText(reason: FailureReason): string {
+  if (reason.code === "needsAccess") return needsAccessText(reason.values);
+  const { code, values } = reason;
   switch (code) {
     case "duplicate":
       return values.columns
@@ -37,8 +39,10 @@ export function reasonText({ code, values }: FailureReason): string {
       return "No matching record was found.";
     case "notApplied":
       return NOT_APPLIED_TEXT;
-    case "needsAccess":
-      return needsAccessText(values);
+    case "consoleUnpinned":
+      return "Pin in to continue.";
+    case "consoleUnavailable":
+      return "Console mode is unavailable: the server is missing a setting.";
     case "raw":
       return values.text ?? "";
     default: {

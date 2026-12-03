@@ -24,7 +24,8 @@ export type SearchEntityConfig = {
   entityType: string;
   getTitle: (record: Record<string, any>) => string;
   getDescription?: (record: Record<string, any>) => string;
-  getLink: (record: Record<string, any>) => string;
+  /** The record's page; null when no page opens it, so it is not searched. */
+  getLink: (record: Record<string, any>) => string | null;
   getTags: (record: Record<string, any>) => string[];
   getMetadata: (record: Record<string, any>) => Record<string, any>;
   lookups?: SearchLookup[];
@@ -117,7 +118,10 @@ export const SEARCH_ENTITY_CONFIGS: Record<string, SearchEntityConfig> = {
     entityType: "item",
     getTitle: (r) => r.readableId,
     getDescription: (r) => `${r.name} ${r.description || ""}`,
-    getLink: (r) => ITEM_TYPE_LINKS[r.type as string] + r.id,
+    getLink: (r) =>
+      Object.hasOwn(ITEM_TYPE_LINKS, String(r.type))
+        ? ITEM_TYPE_LINKS[r.type] + r.id
+        : null,
     getTags: (r) => [r.type, r.replenishmentSystem].filter(Boolean),
     getMetadata: (r) => ({ active: r.active })
   },
@@ -358,9 +362,8 @@ export function planIndexWrites(events: SearchEvent[]) {
       event.operation === "DELETE" ||
       event.operation === "TRUNCATE" ||
       (event.table === "employee" && event.new?.active === false) ||
-      // An item type with no page (a Fixture) opens nothing: it is not searched.
-      (event.table === "item" &&
-        !Object.hasOwn(ITEM_TYPE_LINKS, String(event.new?.type)));
+      // A record no page opens (a Fixture item) is not searched.
+      (event.new !== null && config.getLink(event.new) === null);
 
     if (removed) {
       deletes.push({
@@ -419,11 +422,14 @@ export function planLookups(upserts: PendingUpsert[]) {
   return [...plans.values()].map((plan) => ({ ...plan, ids: [...plan.ids] }));
 }
 
-/** `resolved` maps a lookup key to the looked-up value per matched id. */
+/**
+ * `resolved` maps a lookup key to the looked-up value per matched id. Null
+ * when no page opens the record: it is not indexed.
+ */
 export function toIndexRow(
   { config, recordId, record }: PendingUpsert,
   resolved: Map<string, Map<string, unknown>>
-): IndexRow {
+): IndexRow | null {
   const enriched = { ...record };
   for (const lookup of config.lookups ?? []) {
     enriched[lookup.field] = resolved
@@ -431,12 +437,15 @@ export function toIndexRow(
       ?.get(String(record[lookup.from]));
   }
 
+  const link = config.getLink(enriched);
+  if (link === null) return null;
+
   return {
     entity_type: config.entityType,
     entity_id: recordId,
     title: config.getTitle(enriched) ?? "",
     description: config.getDescription?.(enriched) || "",
-    link: config.getLink(enriched),
+    link,
     tags: config.getTags(enriched),
     metadata: config.getMetadata(enriched)
   };

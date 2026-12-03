@@ -8,7 +8,6 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { isAdminType } from "@carbon/database/access";
-import { accessVersion } from "@carbon/database/access-write";
 import { validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -61,13 +60,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     employee: employee.data,
     // What the editor shows; a save over a newer change is refused.
-    version: accessVersion(grants.data, employee.data.employeeTypeId ?? null),
+    version: grants.data.accessVersion,
     employeeTypes: (employeeTypes.data ?? []).map((type) => ({
       id: type.id,
       name: type.name,
       admin: isAdminType(type, companyId)
     })),
-    grants: grants.data,
+    grants: grants.data.grants,
     roleGrants: roleGrants.data,
     effectiveAccess: effectiveAccess.data ?? []
   };

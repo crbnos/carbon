@@ -13,6 +13,7 @@ import {
   type IssueResult,
   inventoryAdjustmentPermission,
   issueInput,
+  issueMaterialPermission,
   postInventoryAdjustmentInput,
   postPickingInput
 } from "@carbon/api/postings";
@@ -31744,33 +31745,8 @@ async function produceBatchOutput(
   }
 }
 
-export const issueMaterialPermission = {
-  by: "type",
-  rules: {
-    convertEntity: { "inventory.trackedEntities": "Edit" },
-    jobCompleteMakeToOrder: {},
-    jobOperation: { "production.jobs": "Edit" },
-    jobOperationBatchComplete: { "production.batches": "Edit" },
-    jobOperationDryRun: { "production.jobs": "Edit" },
-    jobOperationBatchOutput: { "production.batches": "Edit" },
-    jobOperationSerialComplete: { "production.jobs": "Edit" },
-    jobOperationScrap: { "production.jobs": "Edit" },
-    partToOperation: { "production.jobs": "Edit" },
-    scrapJobPart: { "production.jobs": "Edit" },
-    scrapTrackedEntity: { "production.jobs": "Edit" },
-    mergeTrackedEntities: { "inventory.trackedEntities": "Edit" },
-    trackedEntitiesToBatch: { "production.batches": "Edit" },
-    trackedEntitiesToOperation: { "production.jobs": "Edit" },
-    unconsumeTrackedEntities: { "production.jobs": "Edit" },
-    maintenanceDispatchInventory: { "resources.dispatches": "Edit" },
-    maintenanceDispatchTrackedEntities: { "resources.dispatches": "Edit" },
-    maintenanceDispatchUnconsume: { "resources.dispatches": "Edit" },
-    maintenanceDispatchUnissue: { "resources.dispatches": "Edit" },
-    serviceJobInventory: { "service.jobs": "Edit" },
-    serviceJobTrackedEntities: { "service.jobs": "Edit" },
-    serviceJobUnconsume: { "service.jobs": "Edit" }
-  }
-} satisfies PermissionRule<z.output<typeof issueInput>>;
+// The rule MES routes take their gate from too (`postingGate`).
+export { issueMaterialPermission };
 
 /**
  * Issues material and records production against jobs, operations, tracked

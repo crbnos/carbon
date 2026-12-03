@@ -61,7 +61,7 @@ cd e2e && pnpm exec vitest list database/platform/service-fn
 
 - Publish a function that is unsafe with nothing but its input. The API runs the gate and `run`, nothing a route does around the call.
 - Hide a requirement in a form validator's `.refine()`. The published schema cannot show it; give the API input the base object (`baseJobOperationValidator`) and fill what a caller leaves out.
-- Publish a write gated on `"employee"`, or one whose building blocks write under the caller's RLS, without `refuseKeyWithout` first and its needs in `@remarks`.
+- Publish a write gated on `"employee"`, or one whose building blocks write under the caller's RLS, without an API-key `ctx.requireAccess` first and its needs in `@remarks`.
 - Hard-code `app.carbon.ms` in a discovery endpoint. Use `getAppUrl()`.
 - List individual tools in docs. `search_tools` and the manifest are the live list.
 

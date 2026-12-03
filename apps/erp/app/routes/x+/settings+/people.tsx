@@ -5,7 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { isConsoleModeAvailable } from "@carbon/ee/console.server";
+import { consoleModeUnavailable } from "@carbon/ee/console.server";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -18,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
   Copy,
+  ErrorReason,
   HStack,
   Modal,
   ModalBody,
@@ -65,7 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
   return {
     companySettings: companySettings.data,
-    consoleModeAvailable: isConsoleModeAvailable()
+    consoleUnavailable: consoleModeUnavailable()
   };
 }
 
@@ -83,7 +84,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function PeopleSettingsRoute() {
-  const { companySettings, consoleModeAvailable } =
+  const { companySettings, consoleUnavailable } =
     useLoaderData<typeof loader>();
   const { consoleEnabled } = companySettings;
   const { t } = useLingui();
@@ -161,10 +162,8 @@ export default function PeopleSettingsRoute() {
                 <span className="text-sm text-muted-foreground">
                   {consoleGated ? (
                     <Trans>Available on the Business plan</Trans>
-                  ) : !consoleModeAvailable ? (
-                    <Trans>
-                      Console mode needs SUPABASE_JWT_SECRET on this server.
-                    </Trans>
+                  ) : consoleUnavailable ? (
+                    <ErrorReason reason={consoleUnavailable} />
                   ) : consoleEnabled ? (
                     <Trans>
                       Operators can use shared workstations with PIN
@@ -184,7 +183,7 @@ export default function PeopleSettingsRoute() {
                   onCheckedChange={handleConsoleToggle}
                   // Turning it off stays open, so a server without the secret can leave console mode.
                   disabled={
-                    isToggling || (!consoleModeAvailable && !consoleEnabled)
+                    isToggling || (!!consoleUnavailable && !consoleEnabled)
                   }
                 />
               )}

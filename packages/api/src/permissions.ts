@@ -11,8 +11,6 @@ import {
   placeOf,
   widenReads
 } from "@carbon/database/access";
-import type { FailureReason } from "@carbon/utils/error-reason";
-import { gateReason } from "@carbon/utils/needs-access";
 import { ForbiddenError, InvalidInputError, NotFoundError } from "./errors";
 
 export type { GateLevel };
@@ -286,28 +284,4 @@ export function requirementOfRows(
     }
   }
   return required as PageGate;
-}
-
-/**
- * The `needsAccess` reason, named from the authored gate (not the widened one);
- * null for `"system"`, `"employee"` and an unresolved keyed rule.
- */
-export function needsAccessOf(
-  authored: unknown,
-  row?: unknown,
-  held?: (gate: PageGate) => boolean
-): FailureReason | null {
-  if (typeof authored !== "object" || authored === null) return null;
-  if (Array.isArray(authored)) return gateReason(authored as PageGate[]);
-  if ("anyOf" in authored) return gateReason((authored as AnyOfGate).anyOf);
-  if ("row" in authored) {
-    if (typeof row === "object" && row !== null) {
-      return gateReason(row as PageGate, held);
-    }
-    return gateReason(
-      (authored as { row: RowSpec }).row.cases.map((rowCase) => rowCase.then)
-    );
-  }
-  if ("by" in authored) return null;
-  return gateReason(authored as PageGate, held);
 }

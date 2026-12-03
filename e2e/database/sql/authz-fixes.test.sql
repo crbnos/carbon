@@ -305,10 +305,20 @@ BEGIN
     RAISE EXCEPTION 'an Employee Types editor made a type Admin through the API';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  -- A rename goes through updateEmployeeType (the server): the API roles hold no UPDATE on name.
+  BEGIN
+    UPDATE "employeeType" SET name = 'Authz role renamed' WHERE id = role_type AND "companyId" = company_a;
+    RAISE EXCEPTION 'an Employee Types editor renamed a type through the API';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  UPDATE "employeeType" SET "updatedAt" = now() WHERE id = role_type AND "companyId" = company_a;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  ASSERT n = 1, 'an Employee Types editor still updates a type''s other columns';
+  RESET ROLE;
+
   UPDATE "employeeType" SET name = 'Authz role renamed' WHERE id = role_type AND "companyId" = company_a;
   GET DIAGNOSTICS n = ROW_COUNT;
-  ASSERT n = 1, 'an Employee Types editor still renames a type';
-  RESET ROLE;
+  ASSERT n = 1, 'the server renames a type';
 
   UPDATE "apiKey" SET "keyHash" = 'hash-rotated-by-server' WHERE id = key_id AND "companyId" = company_a;
   GET DIAGNOSTICS n = ROW_COUNT;
@@ -339,7 +349,7 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   ASSERT n = 0, 'an API Keys editor deleted a key through the API';
   RESET ROLE;
-  RAISE NOTICE 'PASS an API key and a systemType are written by the server only';
+  RAISE NOTICE 'PASS an API key, a systemType and a type''s name are written by the server only';
 
   -- ── workflow.ownerId: a workflow runs as its owner, so the API never moves it to someone else ──
   INSERT INTO "user" (id, email) VALUES (x, x || '@authz.invalid');
@@ -494,7 +504,7 @@ BEGIN
   BEGIN
     INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES (newbie, admin_type_b, company_a, false);
     RAISE EXCEPTION 'a Users editor added someone on another company''s type through the API';
-  -- The composite key (20261202123347) refuses it, for the API and the server alike.
+  -- The composite key (20261203093347) refuses it, for the API and the server alike.
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
   INSERT INTO employee (id, "employeeTypeId", "companyId", active) VALUES (newbie, plain_type, company_a, false);

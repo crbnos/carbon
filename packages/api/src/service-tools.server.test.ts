@@ -5,8 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { NotFoundError, ServerFnError } from "./errors";
 
-import { CarbonError, createServiceContext } from "./service-fn.server";
-import { paged, payload, run, unwrap } from "./service-tools.server";
+import { z } from "zod";
+import {
+  CarbonError,
+  createServiceContext,
+  defineServiceFn
+} from "./service-fn.server";
+import { attempt, paged, payload, run, unwrap } from "./service-tools.server";
 
 const ctx = createServiceContext({
   actor: { type: "user", role: "employee", userId: "user-1", permissions: {} },
@@ -238,6 +243,34 @@ describe("run", () => {
       category: "internal",
       message: "The operation could not be completed."
     });
+  });
+
+  // Turned into a ServerFnError, it would lose the pages it names.
+  it("passes a thrown access refusal to the service function, which returns it", async () => {
+    const post = defineServiceFn({
+      input: z.object({}),
+      permission: "employee",
+      async run(ctx) {
+        return run(ctx, "post-thing", async () => {
+          ctx.requireAccess({ "accounting.journalEntries": "Edit" });
+          return "posted";
+        });
+      }
+    });
+    const { error } = await post(ctx, {});
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual({
+      code: "needsAccess",
+      values: {
+        pages: [{ page: "accounting.journalEntries", level: "Edit" }],
+        match: "all"
+      }
+    });
+    await expect(
+      attempt(ctx, "post-thing", async () =>
+        ctx.requireAccess({ "accounting.journalEntries": "Edit" })
+      )
+    ).rejects.toMatchObject({ category: "forbidden" });
   });
 
   it("withholds a data-layer error's text", async () => {

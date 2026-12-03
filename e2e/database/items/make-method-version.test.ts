@@ -590,7 +590,7 @@ test("is activated only by someone with Edit on the item type's page", async ({
   } as unknown as Parameters<typeof activate>[0]);
   expect(refusal).toEqual({
     success: false,
-    message: expect.stringMatching(/permission/i)
+    message: "You need Items › Parts: Update"
   });
   expect(await versions(company)).toMatchObject([
     { id: source, status: "Active" },

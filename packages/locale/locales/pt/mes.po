@@ -874,14 +874,17 @@ msgstr "Conectando"
 msgid "Console Mode"
 msgstr "Modo Console"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
 msgid "Console mode is unavailable"
 msgstr "O modo console não está disponível"
 
 msgid "Console mode is unavailable: the server is missing a setting."
 msgstr "O modo console não está disponível: falta uma configuração no servidor."
 
-msgid "Console mode needs SUPABASE_JWT_SECRET on this server."
-msgstr "O modo console precisa de SUPABASE_JWT_SECRET neste servidor."
+msgid "Console mode was not changed"
+msgstr ""
 
 msgid "Consumed"
 msgstr "Consumido"
@@ -2577,6 +2580,12 @@ msgstr "separação em lugar de {substitutedFrom}, o item da ordem de produção
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "separação em lugar de {substitutedFrom}, o item da ordem de produção, para {substitutedAssemblies} conjuntos"
 
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "Fixar ou desafixar"
 
@@ -3249,6 +3258,9 @@ msgstr "Configurar autenticação de dois fatores"
 msgid "Set when the batch was planned."
 msgstr "Definido quando o lote de produção é planejado."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "Setup"
 
@@ -3618,6 +3630,9 @@ msgstr "Este lote de produção não possui instruções de trabalho."
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "Este navegador vira um terminal compartilhado. Para sair, você precisa do seu PIN do console."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Essas informações serão visíveis para todos os usuários, portanto, tenha cuidado com o que você compartilha."

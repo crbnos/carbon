@@ -1,6 +1,7 @@
 CREATE OR REPLACE FUNCTION public.search_company_index_scoped(p_company_id text, p_query text, p_entity_types text[], p_limit integer, p_link_patterns text[])
  RETURNS TABLE(id bigint, "entityType" text, "entityId" text, title text, description text, link text, tags text[], metadata jsonb)
  LANGUAGE plpgsql
+ SET search_path TO 'public', 'extensions'
 AS $function$
 DECLARE
   v_table_name TEXT;

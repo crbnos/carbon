@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { userActor } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import {
+  postedFromPage,
   refusalOutcome,
   routeRefusalReason,
   type SessionClaims,
@@ -88,15 +90,16 @@ describe("unpinnedRefusal", () => {
 });
 
 describe("refusalOutcome", () => {
-  const base = { method: "GET", staysOnForm: false, inPlace: true };
+  const base = { method: "GET", fromPage: false, inPlace: true };
 
   it("answers an ERP loader with a 403 on the same URL", () => {
     expect(refusalOutcome(base)).toBe("in-place-403");
   });
 
-  it("sends a save back to the form it came from", () => {
-    expect(refusalOutcome({ ...base, method: "POST", staysOnForm: true })).toBe(
-      "stay-on-form"
+  // A dialog's fetcher posts to another route: going home lost the operator's screen.
+  it("sends a save back to the page it came from, whichever route it posted to", () => {
+    expect(refusalOutcome({ ...base, method: "POST", fromPage: true })).toBe(
+      "back-to-page"
     );
   });
 
@@ -104,29 +107,58 @@ describe("refusalOutcome", () => {
     expect(refusalOutcome({ ...base, inPlace: false })).toBe("redirect");
   });
 
-  it("redirects a save posted from another page", () => {
+  it("redirects a save with no page to go back to", () => {
     expect(refusalOutcome({ ...base, method: "POST" })).toBe("redirect");
   });
 });
 
+describe("postedFromPage", () => {
+  const post = (referer?: string) =>
+    new Request("https://mes.test/x/issue", {
+      method: "POST",
+      headers: referer ? { Referer: referer } : {}
+    });
+
+  it("goes back to a page of this app, even when the action is another route", () => {
+    expect(postedFromPage(post("https://mes.test/x/operation/op-1"))).toBe(
+      true
+    );
+  });
+
+  it("never goes back to another site, a missing page or after a read", () => {
+    expect(postedFromPage(post("https://evil.test/x/operation/op-1"))).toBe(
+      false
+    );
+    expect(postedFromPage(post())).toBe(false);
+    expect(postedFromPage(post("not a url"))).toBe(false);
+    expect(
+      postedFromPage(
+        new Request("https://mes.test/x/issue", {
+          headers: { Referer: "https://mes.test/x/operation/op-1" }
+        })
+      )
+    ).toBe(false);
+  });
+});
+
 describe("routeRefusalReason", () => {
-  const holdsNothing = () => false;
+  const nothing = userActor({ role: "employee", permissions: {} });
   const forbidden = { code: "forbidden", values: {} };
 
   it("names the pages of the gate", () => {
     expect(
-      routeRefusalReason({ "parts.parts": "View" }, holdsNothing, false)
+      routeRefusalReason({ "parts.parts": "View" }, nothing, COMPANY, false)
     ).toEqual({
       code: "needsAccess",
-      values: { pages: "parts.parts", level: "View" }
+      values: { pages: [{ page: "parts.parts", level: "View" }], match: "all" }
     });
   });
 
   it("keeps the plain reason for the terminal account and for {}", () => {
     expect(
-      routeRefusalReason({ "parts.parts": "View" }, holdsNothing, true)
+      routeRefusalReason({ "parts.parts": "View" }, nothing, COMPANY, true)
     ).toEqual(forbidden);
-    expect(routeRefusalReason({}, holdsNothing, false)).toEqual(forbidden);
+    expect(routeRefusalReason({}, nothing, COMPANY, false)).toEqual(forbidden);
   });
 });
 

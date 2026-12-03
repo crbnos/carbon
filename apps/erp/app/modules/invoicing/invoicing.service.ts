@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  ForbiddenError,
   InvalidInputError,
   NotFoundError,
   ServerFnError
@@ -23890,11 +23889,7 @@ export async function adjustPurchaseInvoiceRounding(
     const posted = invoice.status !== "Draft";
     if (posted) {
       // A posted invoice's adjustment posts a journal.
-      if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-        throw new ForbiddenError(
-          "Adjusting a posted invoice needs Edit on Journal Entries."
-        );
-      }
+      ctx.requireAccess({ "accounting.journalEntries": "Edit" });
       await assertPostingStatusUnchanged(trx, companyId, postingStatus);
       await refuseVoidBeforeCutover(
         trx,

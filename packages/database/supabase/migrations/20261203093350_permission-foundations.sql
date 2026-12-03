@@ -2,9 +2,12 @@
 
 -- Ships these rules to databases where `authz sync` does not run after migrations yet.
 
+SET lock_timeout = '5s';
+
 CREATE OR REPLACE FUNCTION public.search_company_index_scoped(p_company_id text, p_query text, p_entity_types text[], p_limit integer, p_link_patterns text[])
  RETURNS TABLE(id bigint, "entityType" text, "entityId" text, title text, description text, link text, tags text[], metadata jsonb)
  LANGUAGE plpgsql
+ SET search_path TO 'public', 'extensions'
 AS $function$
 DECLARE
   v_table_name TEXT;
@@ -78,6 +81,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.search_company_index(p_company_id text, p_query text, p_entity_types text[], p_limit integer DEFAULT 20)
  RETURNS TABLE(id bigint, "entityType" text, "entityId" text, title text, description text, link text, tags text[], metadata jsonb)
  LANGUAGE plpgsql
+ SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
   -- Unscoped: kept for app versions from before search_company_index_scoped.
@@ -132,50 +136,6 @@ BEGIN
      -- With no page, access_level is Full only for the company's Admin type.
      AND util.access_level(auth.uid()::text, NULL, p_new->>'companyId', NULL) IS DISTINCT FROM 'Full' THEN
     RAISE EXCEPTION 'Only an Admin can add a person on the Admin type'
-      USING ERRCODE = 'insufficient_privilege';
-  END IF;
-END;
-$function$;
-
-CREATE OR REPLACE FUNCTION public.check_employee_type_system_type(p_table text, p_operation text, p_new jsonb, p_old jsonb)
- RETURNS void
- LANGUAGE plpgsql
- SET search_path TO 'public'
-AS $function$
-BEGIN
-  -- Reads the request role, as check_employee_type_change does.
-  IF current_setting('role', true) IN ('anon', 'authenticated') IS NOT TRUE THEN
-    RETURN;
-  END IF;
-
-  -- The Admin system type is Full on every page, so setting or clearing a
-  -- systemType is a server-only write.
-  IF (p_operation = 'INSERT' AND p_new->>'systemType' IS NOT NULL)
-     OR (p_operation = 'UPDATE'
-         AND (p_new->>'systemType') IS DISTINCT FROM (p_old->>'systemType')) THEN
-    RAISE EXCEPTION 'An employee type''s system type can only be set by the server'
-      USING ERRCODE = 'insufficient_privilege';
-  END IF;
-
-  -- writeAccessGrants never renames the Admin role; the API may not either.
-  IF p_operation = 'UPDATE' AND p_old->>'systemType' = 'Admin'
-     AND (p_new->>'name') IS DISTINCT FROM (p_old->>'name') THEN
-    RAISE EXCEPTION 'The Admin role can only be renamed by the server'
-      USING ERRCODE = 'insufficient_privilege';
-  END IF;
-
-  -- A type moved to another company stops counting for the people on it: the
-  -- Admin type moved away would leave the company with no Admin.
-  IF p_operation = 'UPDATE' AND (
-       (p_new->>'id') IS DISTINCT FROM (p_old->>'id')
-       OR (p_new->>'companyId') IS DISTINCT FROM (p_old->>'companyId')
-     ) THEN
-    RAISE EXCEPTION 'An employee type''s company can only be changed by the server'
-      USING ERRCODE = 'insufficient_privilege';
-  END IF;
-
-  IF p_operation = 'DELETE' AND p_old->>'systemType' IS NOT NULL THEN
-    RAISE EXCEPTION 'A system employee type can only be deleted by the server'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
 END;
@@ -405,3 +365,5 @@ CREATE POLICY "SELECT" ON "public"."timeCardEntry" FOR SELECT USING ((("employee
 CREATE POLICY "INSERT" ON "public"."timeCardEntry" FOR INSERT WITH CHECK ((("employeeId" = ((SELECT auth.uid()))::text AND "companyId" = ANY ((SELECT get_companies_with_employee_role())::text[])) OR "companyId" = ANY ((SELECT get_companies_with_employee_permission('people.timecards_create'))::text[])));
 CREATE POLICY "UPDATE" ON "public"."timeCardEntry" FOR UPDATE USING ((("employeeId" = ((SELECT auth.uid()))::text AND "companyId" = ANY ((SELECT get_companies_with_employee_role())::text[])) OR "companyId" = ANY ((SELECT get_companies_with_employee_permission('people.timecards_update'))::text[])));
 CREATE POLICY "DELETE" ON "public"."timeCardEntry" FOR DELETE USING ("companyId" = ANY ((SELECT get_companies_with_employee_permission('people.timecards_delete'))::text[]));
+
+RESET lock_timeout;

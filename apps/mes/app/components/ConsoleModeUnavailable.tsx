@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Button, Heading, VStack } from "@carbon/react";
+import { CONSOLE_UNAVAILABLE } from "@carbon/auth";
+import { Button, ErrorReason, Heading, VStack } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { Form, useNavigation } from "react-router";
 
@@ -23,9 +24,7 @@ export function ConsoleModeUnavailable({
             <Trans>Console mode is unavailable</Trans>
           </Heading>
           <p className="text-muted-foreground tracking-tight text-sm text-center">
-            <Trans>
-              Console mode is unavailable: the server is missing a setting.
-            </Trans>
+            <ErrorReason reason={CONSOLE_UNAVAILABLE} />
           </p>
           <Form method="post" action={logoutAction} className="w-full">
             <Button

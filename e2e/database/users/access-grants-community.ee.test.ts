@@ -3,14 +3,15 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 // The grant write without the Permissions plan, which the community edition
-// never has: a move that keeps the grants needs none, changing them does.
+// never has: a move that keeps the grants needs none; changing them, or a move
+// that comes with a grant set, does.
 
 import { writeAccessGrants } from "@carbon/ee/permissions.server";
 import { USER } from "@e2e/helpers/company";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 
-test("without the Permissions plan a person moves type keeping their grants, and nobody changes the grants", async ({
+test("without the Permissions plan a person moves type keeping their grants, and nobody changes the grants or moves them with a grant set", async ({
   company,
   db
 }) => {
@@ -91,6 +92,14 @@ test("without the Permissions plan a person moves type keeping their grants, and
     set: [{ module: "Sales", page: null, level: "Full" }]
   });
   expect(changed.error).not.toBeNull();
+  expect(await held()).toEqual(kept);
+
+  // The person's own grants, unchanged, cannot carry a move onto a broader role.
+  const moved = await write(
+    { set: [{ module: "Sales", page: null, level: "View" }] },
+    from
+  );
+  expect(moved.error?.code).toBe("entitlement");
   expect(await held()).toEqual(kept);
 });
 

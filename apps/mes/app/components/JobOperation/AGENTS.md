@@ -33,7 +33,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 ## Where to start reading
 
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
-- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`).
+- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`packages/lib/src/production/timer.ts`), run by `productionEventAction` (`apps/mes/app/services/production-event.server.ts`) and the ERP operations of the same names (`apps/erp/app/modules/production/production.server.ts`). Their gates (`timerStartPermission`, `timerEndPermission`) are the timer's only page check.
 - Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`apps/mes/app/components/JobOperation/hooks/useWorkUnit.ts`) on the screen.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
@@ -50,12 +50,14 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Traveler — a unit label's QR holds `/x/traveler/<id>`. Scans compare the path only, because a label keeps the origin it was printed from.
 - Required scans — `requireTrackedMaterialsIssued`: a unit is not completed while its serial or batch materials are short.
 - Ability gate — the process's `abilityPolicy`. Warn shows a banner; Block disables production work.
+- Route gate — an MES route that writes past RLS names its gate in `authorize`: `postingGate(name, value)` (`@carbon/api/postings`) per posting and timer it runs, merged with `combineGates`, or an exported constant (`jobCompletePermission`). `shared.posting-permissions.test.ts` proves `MES_POSTING_PERMISSIONS` matches the ERP postings. A route posting as the operator names the posting's gate; one posting only as the system after its own gate (`complete.tsx`) need not. `{}` is for reads and writes no page owns, with the reason beside `authorize`.
 - Line feed need — a station's colour: short (no stock at this location), bring, waiting (made upstream), ready, idle. Stock at another location is never counted.
 
 ## Never
 
 - Write a serial unit from an MES route or service without `resolveWorkUnit`, unless the function is in `UNIT_WRITE_ALLOW_LIST` with its reason. The `mes-unit-write-resolves-unit` check fails it.
 - Gate a timer End on the floor rule. Closing a timer is never blocked.
+- Hand-write a posting's page gate in an MES route, or check one again inside a service (`holdsGate`, a `permitted` pre-check): take it from `postingGate`. A one-shot write (a disposition) pre-checks every posting it will run before it closes anything.
 - Render `Controls` twice. It owns the start/stop form; the layout moves it with CSS.
 - Change the step upload path without `parseJobFilePath`, which gates the customer portal's file route.
 - Redirect from `batch.$batchId.complete.tsx`. Its own writes revalidate the page mid-action and React Router drops the redirect; it returns `completed`, and `JobOperation` navigates when the fetcher settles.

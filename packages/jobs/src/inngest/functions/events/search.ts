@@ -105,7 +105,9 @@ export const searchFunction = inngest.createFunction(
             )
           );
 
-          const rows = upserts.map((upsert) => toIndexRow(upsert, resolved));
+          const rows = upserts.flatMap(
+            (upsert) => toIndexRow(upsert, resolved) ?? []
+          );
           const pg = getJobDatabaseClient();
 
           try {

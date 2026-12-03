@@ -7,7 +7,6 @@ import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { actionsGained, isAdminType, moduleId } from "@carbon/database/access";
-import { accessVersion } from "@carbon/database/access-write";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validator } from "@carbon/form";
 import { RecordOutlet } from "@carbon/react";
@@ -62,13 +61,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const type = employeeType.data;
-  const rows = grants.data;
+  const rows = grants.data.grants;
   return {
     employeeType: type,
     isAdmin: isAdminType(type, companyId),
     grants: rows,
     // What the editor shows; a save over a newer change is refused.
-    version: accessVersion(rows, type.name),
+    version: grants.data.accessVersion,
     overrideCount: overrideCounts.data[type.id] ?? 0,
     convertedGrowth: rows.flatMap((row) => {
       const gained = actionsGained(row.level, row.convertedFrom);

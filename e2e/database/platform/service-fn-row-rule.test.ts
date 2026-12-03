@@ -82,7 +82,7 @@ async function supplierPart(company: Company, itemId: string): Promise<string> {
 
 const FORBIDDEN = {
   category: "forbidden",
-  message: "You do not have permission to do this"
+  title: "You do not have permission to do this"
 };
 
 test("a row is checked against the page of its type", async ({
@@ -99,7 +99,7 @@ test("a row is checked against the page of its type", async ({
   // The refusal names the page the row's type picked, not every item page.
   expect(part.error?.reason).toEqual({
     code: "needsAccess",
-    values: { pages: "parts.parts", level: "Edit" }
+    values: { pages: [{ page: "parts.parts", level: "Edit" }], match: "all" }
   });
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(

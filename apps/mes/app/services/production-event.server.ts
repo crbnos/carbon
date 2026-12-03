@@ -10,7 +10,6 @@
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
-import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import {
@@ -30,8 +29,6 @@ export type ProductionEventDeps = {
   client: SupabaseClient<Database>;
   serviceRole: SupabaseClient<Database>;
   db: () => Kysely<KyselyDatabase>;
-  /** Whether the operator holds a gate: every timer checks the Jobs page. */
-  permitted: (gate: PageGate) => Promise<boolean>;
   /** Numbers a unit on its first touch (`assignSerialNumberOnFirstTouch`). */
   numberUnit: typeof assignSerialNumberOnFirstTouch;
 };
@@ -40,11 +37,17 @@ export async function productionEventAction(
   deps: ProductionEventDeps,
   {
     request,
+    formData,
     companyId,
     userId
-  }: { request: Request; companyId: string; userId: string }
+  }: {
+    request: Request;
+    /** Read by the route, whose gate depends on the action. */
+    formData: FormData;
+    companyId: string;
+    userId: string;
+  }
 ) {
-  const formData = await request.formData();
   const validation = await validator(productionEventValidator).validate(
     formData
   );
@@ -68,11 +71,7 @@ export async function productionEventAction(
       {},
       await flash(request, error(refusal.cause ?? null, refusal.message))
     );
-  // Every timer checks the operator's Jobs page before anything is written:
-  // Create to start, Edit to end. The shared timer checks a Machine press and
-  // a unit again, since those write over Kysely, past RLS.
-  const denied = async (message: string) =>
-    data({}, await flash(request, error(null, message)));
+  // The route's gate (`postingGate`) is the only page check: the shared timer trusts it.
 
   // A machine has one machine time. A Machine press ends every open Machine
   // event on the work center, from any operator or the sensor, in the same
@@ -86,11 +85,6 @@ export async function productionEventAction(
   };
 
   if (productionAction === "Start") {
-    if (!(await deps.permitted({ "production.jobs": "Create" }))) {
-      return denied(
-        `You do not have permission to start ${d.type.toLowerCase()} time`
-      );
-    }
     const started = await startOperationTimer(timer, {
       companyId,
       employeeId: userId,
@@ -121,11 +115,6 @@ export async function productionEventAction(
 
   if (!id) {
     return data({}, await flash(request, error(null, "No event id provided")));
-  }
-  if (!(await deps.permitted({ "production.jobs": "Edit" }))) {
-    return denied(
-      `You do not have permission to end ${d.type.toLowerCase()} time`
-    );
   }
   // End on the event's own work center and type, not the form's.
   const ended = await endOperationTimer(timer, {

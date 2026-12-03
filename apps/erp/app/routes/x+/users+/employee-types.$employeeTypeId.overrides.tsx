@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { respond } from "@carbon/api/carbon.server";
-import { originOf } from "@carbon/api/service-fn.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
@@ -26,7 +25,6 @@ import { LuChevronRight } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { path } from "~/utils/path";
-import { startBackgroundBulkAction } from "~/utils/table-jobs.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api } = await authorize(request, { "users.employeeTypes": "View" });
@@ -58,28 +56,10 @@ export async function action(args: ActionFunctionArgs) {
   const back = path.to.employeeType(employeeTypeId);
 
   const { api } = await authorize(args.request);
-  const people = await api.users.getRoleOverridePeople({ employeeTypeId });
-  if (people.error) {
-    return respond(args.request, people).redirect(back, { onError: back });
-  }
-  if (people.data.length === 0) {
-    return respond(args.request, {
-      error: { message: "Nobody on this employee type has their own settings" }
-    }).redirect(back, { onError: back });
-  }
-
-  // The job resets only the ids that still have their own settings then.
-  const { ip } = originOf(args.request);
-  const started = await startBackgroundBulkAction(
-    args.request,
-    "users.resetToRole",
-    { ids: people.data.map((person) => person.userId) },
-    { employeeTypeId, ...(ip ? { ip } : {}) }
-  );
-  return respond(
-    args.request,
-    started ?? { error: { message: "The reset could not start" } }
-  ).redirect(back, {
+  const started = await api.users.resetEmployeeTypeOverrides({
+    employeeTypeId
+  });
+  return respond(args.request, started).redirect(back, {
     message: "Resetting own settings to the employee type",
     onError: back
   });

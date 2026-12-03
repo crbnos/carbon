@@ -9,6 +9,8 @@
 // table and constraint names, which are the API's own field names. Its English is `reasonText`
 // (`./reason-text`), kept apart because `needsAccess` reads the access registry.
 
+import type { NeedsAccessReason } from "@carbon/database/access";
+
 export type FailureReasonCode =
   | "duplicate"
   | "stillUsed"
@@ -20,12 +22,19 @@ export type FailureReasonCode =
   | "notFound"
   | "notApplied"
   | "needsAccess"
+  | "consoleUnpinned"
+  | "consoleUnavailable"
   | "raw";
 
-export type FailureReason = {
-  code: FailureReasonCode;
+/** A reason whose values are names (columns, a table, a constraint, text): every code but `needsAccess`. */
+export type ValueReason = {
+  code: Exclude<FailureReasonCode, "needsAccess">;
   values: Record<string, string>;
 };
+
+export type { NeedsAccessReason };
+
+export type FailureReason = ValueReason | NeedsAccessReason;
 
 /** The code `requireAffected` gives a write that changed no row. */
 export const NOT_APPLIED_CODE = "CARBON_NOT_APPLIED";
@@ -99,9 +108,9 @@ function capitalize(text: string): string {
 }
 
 function reason(
-  code: FailureReasonCode,
+  code: ValueReason["code"],
   values: Record<string, string | undefined> = {}
-): FailureReason {
+): ValueReason {
   const defined: Record<string, string> = {};
   for (const [key, value] of Object.entries(values)) {
     if (value) defined[key] = value;
@@ -109,7 +118,7 @@ function reason(
   return { code, values: defined };
 }
 
-function foreignKeyReason(f: Fields): FailureReason {
+function foreignKeyReason(f: Fields): ValueReason {
   const referencedBy = quoted(
     /still referenced from table "([^"]+)"/,
     f.details
@@ -125,7 +134,7 @@ function foreignKeyReason(f: Fields): FailureReason {
   });
 }
 
-function dataReason(f: Fields): FailureReason {
+function dataReason(f: Fields): ValueReason {
   return reason("badValue", {
     text: f.message ? capitalize(f.message) : undefined
   });
@@ -133,7 +142,7 @@ function dataReason(f: Fields): FailureReason {
 
 // SQLSTATE → reason. Class 22 (data exception) is the caller's value:
 // Postgres' own message names the type and is safe to show.
-const REASONS: Record<string, (f: Fields) => FailureReason> = {
+const REASONS: Record<string, (f: Fields) => ValueReason> = {
   "23505": (f) => {
     const columns = keyColumns(f.details);
     return reason("duplicate", {
@@ -169,7 +178,7 @@ function candidates(error: unknown): unknown[] {
  * it is not one (a connection failure, a bug in our SQL). Looks one `cause`
  * deep, for an error that wraps the driver's.
  */
-export function databaseReason(error: unknown): FailureReason | null {
+export function databaseReason(error: unknown): ValueReason | null {
   for (const candidate of candidates(error)) {
     const fields = databaseFields(candidate);
     if (!fields) continue;
@@ -188,7 +197,7 @@ export function databaseReason(error: unknown): FailureReason | null {
   return null;
 }
 
-function raw(text: string): FailureReason {
+function raw(text: string): ValueReason {
   return reason("raw", {
     text:
       text.length > RAW_TEXT_LIMIT
@@ -229,7 +238,7 @@ export function summarizeZodIssues({ issues }: ZodLikeError): string {
 }
 
 /** A RAISE in our SQL, with its authored text. */
-function authoredReason(error: unknown): FailureReason | null {
+function authoredReason(error: unknown): ValueReason | null {
   for (const candidate of candidates(error)) {
     const f = databaseFields(candidate);
     if (f?.message && RAISE_CODES.has(f.code)) return raw(f.message);

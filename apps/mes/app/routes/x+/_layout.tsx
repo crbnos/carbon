@@ -11,7 +11,7 @@ import {
   getUser,
   ITAR_RIDER_PDF_PATH,
   isAuthProviderEnabled,
-  isConsoleUnpinnedRefusal,
+  consoleRefusalOf,
   SESSION_HEARTBEAT_MS,
   SESSION_IDLE_LOCK_MS
 } from "@carbon/auth";
@@ -28,13 +28,12 @@ import {
 } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
 import {
-  isConsoleModeAvailable,
-  isConsoleModeEnabledForCompany,
-  verifyEmployeePin
+  consoleModeUnavailable,
+  isConsoleModeEnabledForCompany
 } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
-import { getPrinterRoutes } from "@carbon/printing";
+import { getPrinterChoices } from "@carbon/printing";
 import { PrintingProvider } from "@carbon/printing/ui";
 import { RouteRealtime, useLoaderQuery } from "@carbon/query";
 import { RefreshRate, setClientCompanyId } from "@carbon/query/cache";
@@ -106,7 +105,6 @@ import {
   consoleToggleGate,
   consoleToggleRefusal
 } from "#/services/console-toggle";
-import { getDatabaseClient } from "#/services/database.server";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -231,7 +229,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
           .eq("locationId", locationId)
           .eq("companyId", companyId)
       : Promise.resolve({ data: [] as { id: string }[] }),
-    getPrinterRoutes(serviceRole, companyId),
+    getPrinterChoices(serviceRole, companyId),
     getOpenServiceJobsCount(client, companyId, locationId),
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
@@ -277,24 +275,19 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     : (await isConsoleModeEnabledForCompany(client, companyId, {
         consoleEnabled: companySettings.data?.consoleEnabled ?? false
       })) === true;
-  // The switch shows only when console.toggle would allow it. The page gate
-  // comes first, so a user without it costs no PIN lookup.
+  // The switch shows only when console.toggle could allow it, from the checks
+  // that cost no read: the station's PIN lookup is left to the action.
   const canToggleConsoleMode =
     consoleEnabled &&
     !!ctx &&
     holdsGate(ctx.permissions, consoleToggleGate, ctx.companyId) &&
     consoleToggleRefusal(
-      ctx,
+      { ...ctx, userId: ctx.pinnedInUser?.userId ?? null },
       consoleMode
         ? { leaving: true }
         : {
             leaving: false,
-            stationHasPin: (
-              await verifyEmployeePin(getDatabaseClient(), {
-                employeeId: ctx.sessionUserId,
-                companyId
-              })
-            ).hasPin,
+            stationHasPin: true,
             terminalOf: await consoleDeviceCompany(request)
           }
     ) === null;
@@ -350,7 +343,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     consoleEnabled,
     canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
-    consoleModeAvailable: isConsoleModeAvailable(),
+    consoleUnavailable: consoleModeUnavailable(),
     location: locationId,
     locationEmployeeIds,
     locations: locations.data ?? [],
@@ -388,11 +381,11 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
 type ShellData = ReturnType<typeof useLoaderData<typeof loader>>;
 
-/** An unpinned console terminal is refused by every child page: show the PIN pad, not the error page. */
+/** A console terminal refused by a child page (nobody pinned in, or no operator can act): show the PIN pad or why not, not the error page. */
 export function ErrorBoundary() {
   const error = useRouteError();
   const shell = useRouteData<ShellData>(path.to.authenticatedRoot);
-  if (shell && isConsoleUnpinnedRefusal(error)) {
+  if (shell && consoleRefusalOf(error)) {
     return (
       <AppShell
         loaderData={{ ...shell, consoleMode: true, pinnedInUser: null }}
@@ -434,7 +427,7 @@ function AppShell({
     companies,
     canToggleConsoleMode,
     consoleMode,
-    consoleModeAvailable,
+    consoleUnavailable,
     location,
     locationEmployeeIds,
     locations,
@@ -653,7 +646,7 @@ function AppShell({
 
   // No operator can act without the secret: a screen, not a silent exit from console mode.
   const consoleScreen: ReactNode =
-    consoleMode && !consoleModeAvailable ? (
+    consoleMode && consoleUnavailable ? (
       <ConsoleModeUnavailable logoutAction={path.to.logout} />
     ) : null;
 

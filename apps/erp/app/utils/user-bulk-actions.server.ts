@@ -4,9 +4,8 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
-  claimsActor,
-  updatePermissions,
-  writeAccessGrants
+  bulkEditPeople,
+  type PersonAccessWrite
 } from "@carbon/ee/permissions.server";
 import type {
   TableBulkActionResult,
@@ -19,7 +18,7 @@ import {
   type resetToRoleValidator
 } from "~/modules/users/users.models";
 import {
-  readRoleOverridePeople,
+  resetPeopleToRole,
   selectUsersForBulkAction
 } from "~/modules/users/users.service";
 import { getDatabaseClient } from "~/services/database.server";
@@ -27,31 +26,31 @@ import { problemLines, readClaims } from "./table-jobs-helpers.server";
 
 const logger = getLogger("erp", "table-jobs");
 
-/** What one person's write did: a change, no change, or an error. */
-type PersonWrite = { changed: boolean } | { code: string; message: string };
-
 /**
- * One transaction per person, so a refusal or failure stays with its person.
- * An `internal` error counts as failed; any other error or no change, as skipped.
+ * A step's result from each person's write: an `internal` error counts as
+ * failed (and is logged here); any other error or no change, as skipped.
  */
-async function runPerPerson(
-  people: string[],
-  companyId: string,
-  write: (id: string) => Promise<PersonWrite>
+async function stepResult(
+  writes: PersonAccessWrite[],
+  companyId: string
 ): Promise<TableBulkActionResult> {
   let done = 0;
   let unchanged = 0;
   const refused: { id: string; message: string }[] = [];
   const failed: { id: string; message: string }[] = [];
-  for (const id of people) {
-    const result = await write(id);
-    if ("changed" in result) {
-      if (result.changed) done++;
+  for (const { userId, error, changed } of writes) {
+    if (!error) {
+      if (changed) done++;
       else unchanged++;
-    } else if (result.code === "internal") {
-      failed.push({ id, message: result.message });
+    } else if (error.code === "internal") {
+      logger.error("Failed to write a person's access in a bulk action", {
+        companyId,
+        userId,
+        error: error.cause
+      });
+      failed.push({ id: userId, message: error.message });
     } else {
-      refused.push({ id, message: result.message });
+      refused.push({ id: userId, message: error.message });
     }
   }
   const problems = [...failed, ...refused];
@@ -114,31 +113,20 @@ export async function editPermissions(
     companyId,
     actorId: userId
   });
-  const client = getCarbonServiceRole();
-  const db = getDatabaseClient();
-  // A grant with no level stores nothing (`GrantInput`), and a bulk edit sets levels only.
-  const levelGrants = grants.flatMap((grant) =>
-    grant.level === null ? [] : [{ ...grant, level: grant.level }]
-  );
-  // Once per step: each person's write checks the same claims.
-  const actorClaims = await readClaims(context);
-  const result = await runPerPerson(selected.allowed, companyId, async (id) => {
-    const update = await updatePermissions(client, db, {
-      id,
+  const writes = await bulkEditPeople(
+    getCarbonServiceRole(),
+    getDatabaseClient(),
+    {
       companyId,
-      grants: levelGrants,
+      userIds: selected.allowed,
+      grants,
       addOnly,
       actorId: userId,
-      actorClaims,
+      actorClaims: await readClaims(context),
       ip
-    });
-    return update.success
-      ? { changed: update.changed }
-      : {
-          code: update.code,
-          message: update.message ?? "Failed to update permissions"
-        };
-  });
+    }
+  );
+  const result = await stepResult(writes, companyId);
   return { ...result, skipped: selected.skipped + result.skipped };
 }
 
@@ -149,40 +137,17 @@ export async function resetToRole(
   context: TableJobContext
 ): Promise<TableBulkActionResult> {
   const { companyId, userId } = context;
-  const db = getDatabaseClient();
-  // Only people still on the role with their own settings; the rest are skipped.
-  const onRole = new Set(
-    (await readRoleOverridePeople(db, companyId, employeeTypeId)).map(
-      (person) => person.userId
-    )
-  );
-  const selected = [...new Set(ids)];
-  const people = selected.filter((id) => onRole.has(id));
-  // The actor as their claims give them, so the write keeps their own access.
-  const actor = claimsActor(userId, await readClaims(context));
-  const client = getCarbonServiceRole();
-  const result = await runPerPerson(people, companyId, async (id) => {
-    const { error, changed } = await writeAccessGrants(client, db, {
+  const writes = await resetPeopleToRole(
+    getCarbonServiceRole(),
+    getDatabaseClient(),
+    {
       companyId,
-      subject: { userId: id },
-      change: { set: [] },
-      actor,
+      employeeTypeId,
+      userIds: [...new Set(ids)],
       actorId: userId,
-      ip,
-      reason: "role-reset"
-    });
-    if (!error) return { changed };
-    if (error.code === "internal") {
-      logger.error("Failed to reset a person's access to their role", {
-        companyId,
-        userId: id,
-        error: error.cause
-      });
+      actorClaims: await readClaims(context),
+      ip
     }
-    return error;
-  });
-  return {
-    ...result,
-    skipped: selected.length - people.length + result.skipped
-  };
+  );
+  return stepResult(writes, companyId);
 }

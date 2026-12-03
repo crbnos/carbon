@@ -51,7 +51,6 @@ import {
   getCompanyTimeZone as resolveCompanyTimeZone
 } from "@carbon/database";
 import {
-  type AnyOfGate,
   admits,
   ITEM_TYPE_PAGES,
   type PageGate,
@@ -1615,34 +1614,6 @@ export async function refuseUnlessOwned(
       await thrown.text()
     );
   }
-}
-
-/**
- * For a write whose gate admits a key without what the write needs: one gated
- * on `"employee"` (a person logs their own time, but that gate admits an API
- * key holding any permission, even a read-only one), and one gated narrower
- * than what its writes need (the Accounts Create invites, a custom field
- * write the table's own page decides). A key also needs `required`: every
- * entry of a page gate, or one gate of an `anyOf`.
- */
-export function refuseKeyWithout(
-  ctx: ServiceContext,
-  required: PageGate | AnyOfGate
-): CarbonError | null {
-  if (ctx.actor.type !== "apiKey" || ctx.can(required)) return null;
-  const named = (gate: PageGate) =>
-    Object.entries(gate)
-      .map(([page, level]) => `${page}: ${level}`)
-      .join(", ");
-  const gates = "anyOf" in required ? required.anyOf : [required];
-  return ctx.error(
-    "forbidden",
-    `This API key needs ${
-      gates.length === 1
-        ? named(gates[0]!)
-        : `one of ${gates.map(named).join("; ")}`
-    } to do this`
-  );
 }
 
 /**
@@ -17236,11 +17207,7 @@ export function backdatedPostingDate(
   if (refusal) {
     throw new InvalidInputError(BACKDATED_POSTING_DATE_MESSAGES[refusal]);
   }
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenError(
-      "Posting on a past date needs Edit on Journal Entries."
-    );
-  }
+  ctx.requireAccess({ "accounting.journalEntries": "Edit" });
   return requested;
 }
 

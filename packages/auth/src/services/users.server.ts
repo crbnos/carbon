@@ -9,8 +9,8 @@ import {
   REGISTRY_HASH
 } from "@carbon/database/access";
 import {
-  lastAdminRefusal,
-  lockActiveAdmins
+  lockAdminsIfChanged,
+  refuseLastAdmin
 } from "@carbon/database/access-write";
 import {
   type Kysely,
@@ -38,15 +38,14 @@ const log = getLogger("auth");
 // itself on expiry. 1 hour, matching the auth package's other short-lived keys.
 const PERMISSION_CACHE_TTL_SECONDS = 3600;
 
-// Bump it when a migration changes grants: a migration cannot reach Redis.
-export const CLAIMS_CACHE_EPOCH = "2026-11-30";
+const PERMISSION_CACHE_PREFIX = "permissions:";
 
 /**
  * A Redis hash of the user's claims, one field per company. Deleting it clears
  * every company; the registry hash retires entries a deploy changed the pages of.
  */
 export function getPermissionCacheKey(userId: string) {
-  return `permissions:${REGISTRY_HASH}:${CLAIMS_CACHE_EPOCH}:${userId}`;
+  return `${PERMISSION_CACHE_PREFIX}${REGISTRY_HASH}:${userId}`;
 }
 
 export async function getUserByEmail(email: string) {
@@ -135,12 +134,57 @@ const CLEAR_CLAIMS_CHUNK = 500;
 /**
  * Drop the cached claims of each user, every company: for a write that changes
  * what many people hold (a role's grants, a restored company). One `DEL` per
- * 500 users, so a large company never sends one huge command.
+ * 500 users, so a large company never sends one huge command. A `DEL` Redis
+ * did not answer is logged with its users, who keep their claims until the TTL;
+ * returns those users.
  */
-export async function clearClaims(userIds: readonly string[]): Promise<void> {
+export async function clearClaims(
+  userIds: readonly string[]
+): Promise<string[]> {
+  const missed: string[] = [];
   for (const batch of chunkArray([...userIds], CLEAR_CLAIMS_CHUNK)) {
-    await redis.del(...batch.map(getPermissionCacheKey));
+    // The fail-soft client answers null instead of throwing.
+    const deleted = await redis.del(...batch.map(getPermissionCacheKey));
+    if (deleted === null) {
+      log.error("Failed to clear cached claims", { userIds: batch });
+      missed.push(...batch);
+    }
   }
+  return missed;
+}
+
+const FLUSH_CLAIMS_SCAN_COUNT = 1000;
+
+/**
+ * Drop every user's cached claims, under every registry hash: a migration can
+ * change what anyone holds and cannot reach Redis, so the deploy runs this
+ * after it. SCAN the whole keyspace in batches, then UNLINK in batches; never
+ * KEYS or one huge DEL. Throws when Redis does not answer (the client fails
+ * soft), so the caller retries.
+ */
+export async function flushAllClaims(): Promise<number> {
+  const keys = new Set<string>();
+  let cursor = "0";
+  do {
+    const page = await redis.scan(
+      cursor,
+      "MATCH",
+      `${PERMISSION_CACHE_PREFIX}*`,
+      "COUNT",
+      FLUSH_CLAIMS_SCAN_COUNT
+    );
+    if (!page) throw new Error("Redis did not answer SCAN");
+    for (const key of page[1]) keys.add(key);
+    cursor = page[0];
+  } while (cursor !== "0");
+
+  let flushed = 0;
+  for (const batch of chunkArray([...keys], FLUSH_CLAIMS_SCAN_COUNT)) {
+    const unlinked = await redis.unlink(...batch);
+    if (unlinked === null) throw new Error("Redis did not answer UNLINK");
+    flushed += unlinked;
+  }
+  return flushed;
 }
 
 type Write = PromiseLike<{ error: unknown }>;
@@ -271,8 +315,9 @@ async function deactivateAs(
 export type DeactivationResult = Result & { refused?: true };
 
 /**
- * Takes the Admin lock before the person's row, the order `writeAccessGrants` uses, so the two never
- * deadlock. Keeps "employeeJob": it is org placement, grants no access, and no re-invite can rebuild it.
+ * Deactivating an Admin takes the Admin lock before the person's row, the order `writeAccessGrants`
+ * uses, so the two never deadlock. Keeps "employeeJob": it is org placement, grants no access, and no
+ * re-invite can rebuild it.
  */
 async function deactivateEmployeeAs(
   db: Kysely<KyselyDatabase>,
@@ -284,28 +329,20 @@ async function deactivateEmployeeAs(
   let outcome: { refusal: string } | { grants: AuditGrant[] };
   try {
     outcome = await withTransaction(db, async (tx) => {
-      // Every deactivation takes the Admin lock, so none reads the person's
-      // type before a move onto Admin commits and then locks out of order.
-      const admins = await lockActiveAdmins(tx, companyId);
+      const admins = await lockAdminsIfChanged(tx, companyId, userId, null);
       const employee = await tx
         .selectFrom("employee")
         .select("employeeTypeId")
         .where("id", "=", userId)
         .where("companyId", "=", companyId)
-        .forUpdate()
+        .forNoKeyUpdate()
         .executeTakeFirst();
-      if (
-        admins.adminTypeId &&
-        employee?.employeeTypeId === admins.adminTypeId
-      ) {
-        // Moved onto Admin after the lock: the other Admin rows are already
-        // ours, so locking again cannot deadlock.
-        const { active } = admins.active.includes(userId)
-          ? admins
-          : await lockActiveAdmins(tx, companyId);
-        const refusal = lastAdminRefusal(active, userId);
-        if (refusal) return { refusal };
-      }
+      const refusal = await refuseLastAdmin(tx, companyId, admins, {
+        userId,
+        from: employee?.employeeTypeId ?? null,
+        to: null
+      });
+      if (refusal) return { refusal: refusal.message };
 
       // The company is a value inside the user's key map, not a column.
       const current = await tx

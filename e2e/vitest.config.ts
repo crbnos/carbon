@@ -35,7 +35,8 @@ const ALONE = [
 const AS_A_USER = [
   "database/mes/console-toggle.test.ts",
   "database/platform/console-operator-client.test.ts",
-  "database/users/role-override-counts.ee.test.ts"
+  "database/users/role-override-counts.ee.test.ts",
+  "database/users/attribute-value-as-user.test.ts"
 ];
 const localStack = (): Record<string, string | undefined> => {
   const file = ["../apps/erp/.env.local", "../.env.local"]

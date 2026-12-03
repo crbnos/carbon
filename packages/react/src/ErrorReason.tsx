@@ -5,7 +5,7 @@
 import {
   describeCause,
   type FailureReason,
-  type FailureReasonCode
+  type ValueReason
 } from "@carbon/utils/error-reason";
 import { needsAccessList } from "@carbon/utils/needs-access";
 import { reasonText } from "@carbon/utils/reason-text";
@@ -20,8 +20,19 @@ import { useLevelWord } from "./useLevelWord";
 function useReasonText(reason: FailureReason): string {
   const { i18n, t } = useLingui();
   const levelWord = useLevelWord();
+  if (reason.code === "needsAccess") {
+    const list = needsAccessList(reason.values, i18n.locale, levelWord);
+    const pageList = list.pages;
+    if (list.level) {
+      const levelName = levelWord(list.level);
+      return t`You need ${pageList}: ${levelName}`;
+    }
+    return list.perPage
+      ? t`You need ${pageList}`
+      : t`You need access to ${pageList}`;
+  }
   const { columns, table, target, column, constraint, text } = reason.values;
-  const code: FailureReasonCode = reason.code;
+  const code: ValueReason["code"] = reason.code;
   switch (code) {
     case "duplicate":
       return columns
@@ -52,17 +63,10 @@ function useReasonText(reason: FailureReason): string {
       return t`No matching record was found.`;
     case "notApplied":
       return t`You don't have permission to change this record, or it no longer exists.`;
-    case "needsAccess": {
-      const list = needsAccessList(reason.values, i18n.locale, levelWord);
-      const pageList = list.pages;
-      if (list.level) {
-        const levelName = levelWord(list.level);
-        return t`You need ${pageList}: ${levelName}`;
-      }
-      return list.perPage
-        ? t`You need ${pageList}`
-        : t`You need access to ${pageList}`;
-    }
+    case "consoleUnpinned":
+      return t`Pin in to continue.`;
+    case "consoleUnavailable":
+      return t`Console mode is unavailable: the server is missing a setting.`;
     case "raw":
       return text ?? "";
     default: {

@@ -8,15 +8,18 @@ import { replaceGrants } from "@carbon/database/access-write";
 import { insertCompany } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
+import { MOVED_OFF_TYPE_MESSAGE } from "@packages/ee/src/access-write-guards.server";
 import { sql } from "kysely";
 import {
   readRoleOverrideCounts,
+  readRoleOverrideIds,
   readRoleOverridePeople
 } from "~/modules/users/users.service";
 import { tableJobHandlers } from "~/utils/table-jobs.server";
 
-/** A role with an actor and four members: a and b have their own settings, c
- *  has none, gone has them but is deactivated. */
+/** A role with four members: a and b have their own settings, c has none,
+ *  gone has them but is deactivated; moved has them but moved to another role.
+ *  The actor manages accounts through a role of their own. */
 async function roleWithOverrides(db: Db) {
   const prefix = testId();
   const ids = {
@@ -24,20 +27,25 @@ async function roleWithOverrides(db: Db) {
     company: `${prefix}-company`,
     group: `${prefix}-group`,
     role: `${prefix}-role`,
+    other: `${prefix}-other`,
+    manager: `${prefix}-manager`,
     // A user id is a uuid: the actor's token carries it as `auth.uid()`.
     actor: crypto.randomUUID(),
     a: crypto.randomUUID(),
     b: crypto.randomUUID(),
     c: crypto.randomUUID(),
-    gone: crypto.randomUUID()
+    gone: crypto.randomUUID(),
+    moved: crypto.randomUUID()
   };
-  const members = [ids.a, ids.b, ids.c, ids.gone];
+  const typeOf = (id: string) =>
+    id === ids.actor ? ids.manager : id === ids.moved ? ids.other : ids.role;
+  const everyone = [ids.actor, ids.a, ids.b, ids.c, ids.gone, ids.moved];
   await db.transaction().execute(async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("user")
       .values(
-        [ids.actor, ...members].map((id, i) => ({
+        everyone.map((id, i) => ({
           id,
           // The email names the run, by which its teardown finds a uuid user.
           email: `${prefix}-${i}@carbon.ms`,
@@ -53,15 +61,21 @@ async function roleWithOverrides(db: Db) {
     });
     await trx
       .insertInto("employeeType")
-      .values({ id: ids.role, name: prefix, companyId: ids.company })
+      .values(
+        [ids.role, ids.other, ids.manager].map((id) => ({
+          id,
+          name: id,
+          companyId: ids.company
+        }))
+      )
       .execute();
     await trx
       .insertInto("employee")
       .values(
-        [ids.actor, ...members].map((id) => ({
+        everyone.map((id) => ({
           id,
           companyId: ids.company,
-          employeeTypeId: ids.role,
+          employeeTypeId: typeOf(id),
           active: id !== ids.gone
         }))
       )
@@ -69,14 +83,20 @@ async function roleWithOverrides(db: Db) {
     await trx
       .insertInto("userToCompany")
       .values(
-        [ids.actor, ...members].map((userId) => ({
+        everyone.map((userId) => ({
           userId,
           companyId: ids.company,
           role: "employee" as const
         }))
       )
       .execute();
-    for (const userId of [ids.a, ids.b, ids.gone]) {
+    await replaceGrants(trx, {
+      companyId: ids.company,
+      subject: { employeeTypeId: ids.manager },
+      grants: [{ module: "Users", page: "users.accounts", level: "Edit" }],
+      userId: ids.actor
+    });
+    for (const userId of [ids.a, ids.b, ids.gone, ids.moved]) {
       await replaceGrants(trx, {
         companyId: ids.company,
         subject: { userId },
@@ -85,47 +105,88 @@ async function roleWithOverrides(db: Db) {
       });
     }
   });
-  return { ids, members };
+  return ids;
 }
+
+const ownSettings = (db: Db, companyId: string) =>
+  db
+    .selectFrom("permission")
+    .select("userId")
+    .where("companyId", "=", companyId)
+    .where("userId", "is not", null)
+    .orderBy("userId")
+    .execute();
 
 test("counts the active members with their own settings, and resets them to the role", async ({
   db
 }) => {
-  const { ids, members } = await roleWithOverrides(db);
+  const ids = await roleWithOverrides(db);
 
   expect(await readRoleOverrideCounts(db, ids.company)).toEqual({
-    [ids.role]: 2
+    [ids.role]: 2,
+    [ids.other]: 1
   });
   // The role editor reads its own role's count only.
   expect(await readRoleOverrideCounts(db, ids.company, ids.role)).toEqual({
     [ids.role]: 2
   });
   expect(
-    await readRoleOverrideCounts(db, ids.company, `${ids.prefix}-other`)
+    await readRoleOverrideCounts(db, ids.company, `${ids.prefix}-none`)
   ).toEqual({});
   expect(
     (await readRoleOverridePeople(db, ids.company, ids.role)).map(
       (person) => person.userId
     )
   ).toEqual([ids.a, ids.b]);
+  expect(await readRoleOverrideIds(db, ids.company, ids.role)).toEqual(
+    [ids.a, ids.b].sort()
+  );
 
+  // `moved` was on the role when the reset was decided: the write sees the move under its lock.
   const result = await tableJobHandlers.runBulkAction(
-    {
-      key: "users.resetToRole",
-      params: { employeeTypeId: ids.role }
-    },
-    members,
+    { key: "users.resetToRole", params: { employeeTypeId: ids.role } },
+    [ids.a, ids.b, ids.c, ids.moved],
     { companyId: ids.company, userId: ids.actor }
   );
-  // c has nothing to reset and gone is not an active member: both skipped.
-  expect(result).toEqual({ done: 2, skipped: 2, failed: 0 });
-  expect(await readRoleOverrideCounts(db, ids.company)).toEqual({});
+  expect(result).toEqual({
+    done: 2,
+    skipped: 2,
+    failed: 0,
+    problems: [`Override 5: ${MOVED_OFF_TYPE_MESSAGE}`],
+    problemCount: 1
+  });
+  expect(await readRoleOverrideCounts(db, ids.company)).toEqual({
+    [ids.other]: 1
+  });
+  expect(await ownSettings(db, ids.company)).toEqual(
+    [ids.gone, ids.moved].sort().map((userId) => ({ userId }))
+  );
+});
 
-  const left = await db
-    .selectFrom("permission")
-    .select("userId")
+// Each step re-reads the actor's claims, so one who lost Accounts Edit mid-run resets no one after.
+test("a reset by an actor without Accounts Edit resets no one", async ({
+  db
+}) => {
+  const ids = await roleWithOverrides(db);
+  await db
+    .deleteFrom("permission")
     .where("companyId", "=", ids.company)
-    .where("userId", "is not", null)
+    .where("employeeTypeId", "=", ids.manager)
     .execute();
-  expect(left).toEqual([{ userId: ids.gone }]);
+
+  const result = await tableJobHandlers.runBulkAction(
+    { key: "users.resetToRole", params: { employeeTypeId: ids.role } },
+    [ids.a],
+    { companyId: ids.company, userId: ids.actor }
+  );
+  expect(result).toEqual({
+    done: 0,
+    skipped: 1,
+    failed: 0,
+    problems: ["Override 1: You do not have permission to update permissions"],
+    problemCount: 1
+  });
+  expect(await readRoleOverrideCounts(db, ids.company, ids.role)).toEqual({
+    [ids.role]: 2
+  });
 });

@@ -12,6 +12,7 @@ import {
 } from "@carbon/database/access";
 import {
   accessVersion,
+  accessVersionExtra,
   type GrantInput,
   type GrantSubject,
   readGrants,
@@ -100,15 +101,28 @@ export function refuseAdminRole(owned: OwnedSubject) {
 export function refuseStaleVersion(
   before: readonly StoredGrant[],
   owned: OwnedSubject,
-  { person, expectedVersion }: { person: boolean; expectedVersion?: string }
+  {
+    subject,
+    expectedVersion
+  }: { subject: GrantSubject; expectedVersion?: string }
 ) {
   if (expectedVersion === undefined) return;
-  const extra = person ? (owned.employeeTypeId ?? null) : (owned.name ?? null);
+  const extra = accessVersionExtra(subject, owned);
   if (accessVersion(before, extra) !== expectedVersion) {
     throw new Refusal(
       "conflict",
       "Someone changed this since you opened it. Reload and try again."
     );
+  }
+}
+
+export const MOVED_OFF_TYPE_MESSAGE =
+  "Moved to another employee type since the change started";
+
+/** A write meant for the people on one role, over a person who moved off it since it was decided. */
+export function refuseOtherType(owned: OwnedSubject, expectedType?: string) {
+  if (expectedType !== undefined && owned.employeeTypeId !== expectedType) {
+    throw new Refusal("conflict", MOVED_OFF_TYPE_MESSAGE);
   }
 }
 

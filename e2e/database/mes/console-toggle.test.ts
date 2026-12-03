@@ -87,13 +87,17 @@ type Outcome = {
   deviceCookie: "set" | "cleared" | "untouched";
 };
 
+/** The code a refusal returns for the switch to word; a thrown refusal would replace the shell. */
+const refusalOf = (result: unknown) =>
+  (result as { data?: { refusal?: string } }).data?.refusal;
+
 /** The status, whether it is the PIN pad, and what it did to the device cookie. */
 function outcome(result: unknown): Outcome {
   if (result instanceof Response) {
     return { status: result.status, pinPad: false, deviceCookie: "untouched" };
   }
   const { data, init } = result as {
-    data?: { refusal?: string };
+    data?: { reason?: { code?: string } };
     init?: { status?: number; headers?: Headers };
   };
   const device = new Headers(init?.headers)
@@ -101,7 +105,7 @@ function outcome(result: unknown): Outcome {
     .find((cookie) => cookie.startsWith(`${DEVICE}=`));
   return {
     status: init?.status ?? 200,
-    pinPad: data?.refusal === "consoleUnpinned",
+    pinPad: data?.reason?.code === "consoleUnpinned",
     deviceCookie: !device
       ? "untouched"
       : /Max-Age=0/i.test(device)
@@ -126,6 +130,7 @@ describe("leaving console mode", () => {
       pinPad: false,
       deviceCookie: "untouched"
     });
+    expect(refusalOf(result)).toBe("notStation");
   });
 
   test("lets the station account pinned in itself leave, and forgets the terminal", async ({
@@ -177,6 +182,7 @@ describe("entering console mode", () => {
       pinPad: false,
       deviceCookie: "untouched"
     });
+    expect(refusalOf(result)).toBe("noPin");
   });
 
   test("marks the browser a terminal for a station account with a PIN", async ({

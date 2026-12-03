@@ -12,7 +12,7 @@ export {
   readClaimsFresh
 } from "./services/users";
 export * from "./types";
-export * from "./utils/console-unpinned";
+export * from "./utils/console-refusal";
 export * from "./utils/cookie";
 export * from "./utils/dev-bypass";
 export * from "./utils/http";

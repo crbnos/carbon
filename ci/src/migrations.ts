@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { $ } from "execa";
 
 import { client } from "./client";
+import { queuePermissionCacheFlush } from "./inngest";
 import type { LedgerDatabase, SupavisorConfig } from "./one-off-scripts";
 import {
   oneOffScriptEnv,
@@ -359,6 +360,11 @@ async function migrate(): Promise<void> {
       if (!(await runPendingScripts(workspace, scripts$))) {
         hasErrors = true;
       }
+
+      // Last, after the seed and one-off scripts, which can change claims too.
+      // The ERP this reaches may predate the flush job: the new ERP then sends
+      // its own after its Inngest sync (on Vercel, post-deploy sends it).
+      await queuePermissionCacheFlush(workspace);
     } catch (error) {
       console.error(`🔴 🍳 Failed to migrate ${workspace.id}`, error);
       hasErrors = true;

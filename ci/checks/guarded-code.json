@@ -187,13 +187,22 @@
     },
     {
       "file": "packages/database/src/access/write.ts",
-      "functions": ["lockActiveAdmins"],
+      "functions": [
+        "lockActiveAdmins",
+        "lockAdminsIfChanged",
+        "refuseLastAdmin"
+      ],
       "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
     },
     {
       "file": "packages/ee/src/permissions.server.ts",
-      "functions": ["writeAccessGrants"],
+      "functions": ["writeAccess", "writeInTransaction", "moveEmployee"],
       "tests": ["e2e/database/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "packages/ee/src/permissions.server.ts",
+      "functions": ["writePeopleAccess", "bulkEditPeople"],
+      "tests": ["e2e/database/users/access-grants.ee.test.ts"]
     },
     {
       "file": "packages/auth/src/services/users.server.ts",

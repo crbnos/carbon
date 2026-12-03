@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { timerEndPermission, timerStartPermission } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
@@ -1659,7 +1660,7 @@ export const startOperationTimer = defineServiceFn({
     workCenterId: z.string().optional(),
     trackedEntityId: z.string().optional()
   }),
-  permission: { "production.jobs": "Create" },
+  permission: timerStartPermission,
 
   async run(ctx, input) {
     if (ctx.actor.type !== "user") {
@@ -1704,7 +1705,7 @@ export const startOperationTimer = defineServiceFn({
  */
 export const endOperationTimer = defineServiceFn({
   input: z.object({ productionEventId: z.string().min(1) }),
-  permission: { "production.jobs": "Edit" },
+  permission: timerEndPermission,
 
   async run(ctx, { productionEventId }) {
     if (ctx.actor.type !== "user") {
@@ -9102,9 +9103,7 @@ export const upsertMakeMethodFromJob = defineServiceFn({
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
-    if (!ctx.can({ "production.jobs": "Edit" })) {
-      return ctx.error("forbidden", "Saving a job's method needs Edit on Jobs");
-    }
+    ctx.requireAccess({ "production.jobs": "Edit" });
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
     return unwrap(
@@ -9132,9 +9131,7 @@ export const upsertMakeMethodFromJobMethod = defineServiceFn({
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
-    if (!ctx.can({ "production.jobs": "Edit" })) {
-      return ctx.error("forbidden", "Saving a job's method needs Edit on Jobs");
-    }
+    ctx.requireAccess({ "production.jobs": "Edit" });
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
     return unwrap(

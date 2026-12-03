@@ -33,7 +33,7 @@ import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
 import { getImplementationCheckStates } from "@carbon/onboarding/server";
 import type { PrintingSettings } from "@carbon/printing";
-import { getPrinterRoutes } from "@carbon/printing";
+import { getPrinterChoices } from "@carbon/printing";
 import { PrintingProvider } from "@carbon/printing/ui";
 import { RouteRealtime, useLoaderQuery } from "@carbon/query";
 import { RefreshRate, setClientCompanyId } from "@carbon/query/cache";
@@ -244,8 +244,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     getCustomFieldsSchemas(client, { companyId }),
     getUserClaims(userId, companyId),
     itarCertificationPromise,
-    // As the system, as the MES reads them: printing a label needs no Settings access.
-    getPrinterRoutes(getCarbonServiceRole(), companyId)
+    // As the system, as the MES reads them: printing a label needs no Settings access, and no URL leaves the server.
+    getPrinterChoices(getCarbonServiceRole(), companyId)
   ]);
   if (printerRoutes.error) {
     log.warning("Failed to read printer routes", {

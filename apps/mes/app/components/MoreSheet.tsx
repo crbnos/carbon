@@ -9,6 +9,7 @@ import {
   Avatar,
   BottomSheetBack,
   cn,
+  ErrorReason,
   ItarDisclosure,
   Modal,
   ModalBody,
@@ -402,19 +403,16 @@ export function MoreSheet({
                           <span className="block truncate">
                             <Trans>Console Mode</Trans>
                           </span>
-                          {user.consoleModeBlocked && (
+                          {user.consoleUnavailable && (
                             <span className="block text-xs text-muted-foreground">
-                              <Trans>
-                                Console mode needs SUPABASE_JWT_SECRET on this
-                                server.
-                              </Trans>
+                              <ErrorReason reason={user.consoleUnavailable} />
                             </span>
                           )}
                         </span>
                         <Switch
                           checked={consoleMode}
                           onCheckedChange={user.toggleConsoleMode}
-                          disabled={user.consoleModeBlocked}
+                          disabled={!!user.consoleUnavailable}
                         />
                       </label>
                     )}

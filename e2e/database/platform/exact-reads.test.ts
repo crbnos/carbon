@@ -65,7 +65,10 @@ async function withGrants(db: Db, grants: readonly Grant[]) {
 
 const needsJournalEntries = {
   code: "needsAccess",
-  values: { pages: "accounting.journalEntries", level: "View" }
+  values: {
+    pages: [{ page: "accounting.journalEntries", level: "View" }],
+    match: "all"
+  }
 };
 
 const ledgerInput = {
@@ -101,7 +104,7 @@ test("lets Depreciation read a run's related items", async ({ db }) => {
 
 const needsTimecards = {
   code: "needsAccess",
-  values: { pages: "people.timecards", level: "View" }
+  values: { pages: [{ page: "people.timecards", level: "View" }], match: "all" }
 };
 
 test("refuses Employees a person's entries and the clock", async ({ db }) => {

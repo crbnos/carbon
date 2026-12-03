@@ -35,6 +35,7 @@ cd apps/erp && pnpm exec vitest list app/modules/projects
 - May this charge number take a charge: `assertChargeable` (`project-posting.ts`) at posting, `chargeNumberError` (`projects.service.ts`) when a document is saved.
 - Every ledger row and its billable item: `insertProjectLedgerRows` (`project-posting.ts`).
 - Time: `saveTimesheetEntry`, `postTimesheet`, `createTimesheetCorrection` (`projects.server.ts`).
+- An approver's view of another employee's week: `getTimesheetApprovalView` (`projects.server.ts`). It reads another person's clock-ins and absences as the system, gated on Edit on Approvals, although RLS keeps them on the Timecards and People pages. A route never passes a service-role client for it.
 - Project stock moves: `postProjectStockTransfer` (`projects.server.ts`).
 - Close and its WIP relief: `closeProject` (`projects.service.ts`).
 

@@ -139,7 +139,8 @@ describe("describeCause", () => {
       code: "raw",
       values: { text: "Storage is full" }
     });
-    const text = describeCause("x".repeat(400))?.values.text ?? "";
+    const cut = describeCause("x".repeat(400));
+    const text = cut?.code === "raw" ? (cut.values.text ?? "") : "";
     expect(text).toHaveLength(300);
     expect(text.endsWith("…")).toBe(true);
   });

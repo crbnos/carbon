@@ -55,12 +55,6 @@ export const regenerateModelThumbnail = defineServiceFn({
       const refused = await refusalOf(ctx, itemRule("Edit", { id: "ids" }), {
         ids: owned.data.map((item) => item.id)
       });
-      if (refused?.category === "forbidden") {
-        return ctx.error(
-          "forbidden",
-          "Replacing an item's thumbnail needs permission to update the item"
-        );
-      }
       if (refused) return refused;
       const cleared = await ctx.asCaller.supabase
         .from("item")

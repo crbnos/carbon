@@ -33,7 +33,8 @@ cd packages/database && pnpm exec vitest list src/access
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
 - May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
-- Removing an Admin: `lockActiveAdmins`, `lastAdminRefusal` (`packages/database/src/access/write.ts`), taken by a person's role move (`writeAccessGrants`) and a deactivation.
+- Which pages a refused caller needs (the `needsAccess` reason of the service-function and route gates): `refusalReason` (`packages/database/src/access/refusal.ts`).
+- Removing an Admin: `lockAdminsIfChanged` takes `lockActiveAdmins` only when a role move (`writeAccessGrants`) or a deactivation puts a person on or takes them off Admin; `refuseLastAdmin` re-checks under the person's lock (`packages/database/src/access/write.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
 

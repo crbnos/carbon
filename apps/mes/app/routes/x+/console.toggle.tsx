@@ -12,19 +12,22 @@ import {
   updateSessionConsole
 } from "@carbon/auth/session.server";
 import {
-  CONSOLE_MODE_NEEDS_SECRET,
-  isConsoleModeAvailable,
+  consoleModeUnavailable,
   isConsoleModeEnabledForCompany,
   verifyEmployeePin
 } from "@carbon/ee/console.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
-  consoleToggleActor,
+  type ConsoleToggleRefusal,
   consoleToggleGate,
   consoleToggleRefusal
 } from "#/services/console-toggle";
 import { getDatabaseClient } from "#/services/database.server";
+
+// Returned, never thrown: a thrown 403 would replace the whole shell with the error page.
+const refuse = (refusal: ConsoleToggleRefusal) =>
+  data({ refusal }, { status: 403 });
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
@@ -37,7 +40,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const { client, companyId } = caller;
 
   const refusal = consoleToggleRefusal(
-    consoleToggleActor(caller),
+    caller,
     enabled
       ? {
           leaving: false,
@@ -51,19 +54,17 @@ export async function action({ request }: ActionFunctionArgs) {
         }
       : { leaving: true }
   );
-  if (refusal) throw new Response(refusal, { status: 403 });
+  if (refusal) return refuse(refusal);
 
   // Only allow enabling if the company has console mode turned on AND is
   // entitled to it — the flag outlives a lapsed entitlement. An unreadable
   // setting (`null`) refuses too.
   if (enabled && !(await isConsoleModeEnabledForCompany(client, companyId))) {
-    throw new Response("Console mode is not enabled", { status: 403 });
+    return refuse("notEnabled");
   }
 
   // Without the secret no pinned operator could act: refuse before the terminal is locked.
-  if (enabled && !isConsoleModeAvailable()) {
-    throw new Response(CONSOLE_MODE_NEEDS_SECRET, { status: 403 });
-  }
+  if (enabled && consoleModeUnavailable()) return refuse("unavailable");
 
   const headers = new Headers();
   headers.append(

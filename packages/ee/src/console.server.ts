@@ -3,11 +3,14 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { randomInt } from "node:crypto";
+import { CONSOLE_UNAVAILABLE } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { SUPABASE_JWT_SECRET } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
+import type { FailureReason } from "@carbon/utils/error-reason";
+import { reasonText } from "@carbon/utils/reason-text";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { CONSOLE_OPERATOR_GRANTS, consoleOperatorWork } from "./console-grants";
@@ -69,12 +72,22 @@ export async function isConsoleModeEnabledForCompany(
   });
 }
 
-export const CONSOLE_MODE_NEEDS_SECRET =
-  "Console mode needs SUPABASE_JWT_SECRET on this server.";
+let missingSecretLogged = false;
 
-/** Whether this server can sign a pinned operator's token, so console mode can run. */
-export function isConsoleModeAvailable(): boolean {
-  return Boolean(SUPABASE_JWT_SECRET);
+/**
+ * Why console mode cannot run on this server, or null when it can: a pinned
+ * operator acts through a token signed with `SUPABASE_JWT_SECRET`. The reason
+ * is a stable code a screen renders; the variable's name goes to the log only.
+ */
+export function consoleModeUnavailable(): FailureReason | null {
+  if (SUPABASE_JWT_SECRET) return null;
+  if (!missingSecretLogged) {
+    missingSecretLogged = true;
+    logger.error(
+      "Console mode is unavailable: SUPABASE_JWT_SECRET is not set on this server"
+    );
+  }
+  return CONSOLE_UNAVAILABLE;
 }
 
 /**
@@ -175,10 +188,10 @@ export async function updateConsoleSetting(
   const unentitled = await subjectEntitlement(client, companyId, "role");
   if (unentitled) return { error: unentitled, pin: null, pinError: null };
 
-  // A pinned operator acts through a token the server signs with this secret.
-  if (consoleEnabled && !SUPABASE_JWT_SECRET) {
+  const unavailable = consoleEnabled ? consoleModeUnavailable() : null;
+  if (unavailable) {
     return {
-      error: { code: "validation", message: CONSOLE_MODE_NEEDS_SECRET },
+      error: { code: "validation", message: reasonText(unavailable) },
       pin: null,
       pinError: null
     };

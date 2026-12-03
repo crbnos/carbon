@@ -6896,8 +6896,7 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
   async run(ctx, input) {
     // A New Part creates an item, so it needs Create on that type's page too.
     if (input.newPart) {
-      const refused = ctx.refusal(itemCreateGate(input.newPart.itemType));
-      if (refused) return refused;
+      ctx.requireAccess(itemCreateGate(input.newPart.itemType));
     }
     const locked = await service.requireChangeNoticeEditable(
       ctx.asCaller.supabase,

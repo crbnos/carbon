@@ -13,7 +13,7 @@ import { erpPosting } from "#/services/erp";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, permissions } = await authorize(
+  const { client, companyId, userId } = await authorize(
     request,
     jobCompletePermission
   );
@@ -24,6 +24,6 @@ export async function action({ request }: ActionFunctionArgs) {
       db: getDatabaseClient,
       post: erpPosting
     },
-    { request, companyId, userId, permissions }
+    { request, companyId, userId }
   );
 }
