@@ -8,19 +8,25 @@ import { test } from "../test.ts";
 
 test.describe("users.accept-invite", () => {
   // Someone else signed in where the invite is opened (a shared machine, an
-  // admin trying the link) is signed out, and the invited person joins.
+  // admin trying the link) is signed out, and the invited person joins. The
+  // one signed in there is another invitee, in a browser of their own: the
+  // test's user stays signed in for the tests after it.
   test("an invite opened where someone else is signed in signs them out, and joining signs the invited person in", async ({
-    carbon,
-    page
+    carbon
   }) => {
-    const person = await carbon.employee.create();
-    const link = await person.inviteLink();
+    const [first, second] = [
+      await carbon.employee.create(),
+      await carbon.employee.create()
+    ];
+    const { page } = await carbon.someoneElse();
+    await join(page, await first.inviteLink());
+    const link = await second.inviteLink();
 
     await join(page, link, { someoneElseSignedIn: true });
 
     await page.goto("/x?account=profile");
     await expect(page.getByRole("textbox", { name: "First Name" })).toHaveValue(
-      person.entered.firstName ?? ""
+      second.entered.firstName ?? ""
     );
     // The link is spent.
     await page.goto(link);
