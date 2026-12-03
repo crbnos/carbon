@@ -29,6 +29,13 @@ export const projectsList = searchList({
       committed: totals[project.id]?.committed ?? 0,
       actual: totals[project.id]?.actual ?? 0
     }));
+  },
+  exportNames: { ownerId: "person" },
+  exportValues: {
+    budget: (row) => row.budget,
+    actual: (row) => row.actual,
+    committed: (row) => row.committed,
+    budgetUsed: (row) => (row.budget ? row.actual / row.budget : null)
   }
 });
 
