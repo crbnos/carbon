@@ -24,6 +24,7 @@ import {
   startOfMonth,
   today
 } from "@internationalized/date";
+import { z } from "zod";
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
@@ -1153,7 +1154,7 @@ export function activationCutoverDates(
   const currentPeriodStart = startOfMonth(companyToday);
   return {
     cutoverDate:
-      param && isCalendarDateString(param)
+      param && z.iso.date().safeParse(param).success
         ? param
         : currentPeriodStart.toString(),
     earliestCutoverDate: currentPeriodStart
@@ -1161,16 +1162,6 @@ export function activationCutoverDates(
       .toString(),
     latestCutoverDate: currentPeriodStart.toString()
   };
-}
-
-function isCalendarDateString(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  try {
-    parseDate(value);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // -- Tax determination --
@@ -1822,3 +1813,32 @@ export const importChartOfAccountsPermission = {
   "accounting.defaultAccounts": "Edit",
   "accounting.assetClasses": "Edit"
 } satisfies PageGate;
+
+/**
+ * The last date a manual reversal can take: the end of the current month, or
+ * of the original's month when that is later. A run may not end after the
+ * current month either (`futureRunPeriodError`).
+ */
+export function latestReversalDate(originalDate: string, today: string) {
+  const later = originalDate > today ? originalDate : today;
+  return endOfMonth(parseDate(later.slice(0, 10))).toString();
+}
+
+/**
+ * Why a manual reversal cannot be dated `date` (YYYY-MM-DD, checked by the
+ * operation's input), or null when it can: not before the original's posting date (that would undo the entry in a
+ * period it never touched), and not after `latestReversalDate`.
+ */
+export function reversalDateRefusal(
+  date: string,
+  { originalDate, today }: { originalDate: string; today: string }
+): string | null {
+  if (date < originalDate) {
+    return `The reversal date cannot be before the entry's posting date (${originalDate}).`;
+  }
+  const latest = latestReversalDate(originalDate, today);
+  if (date > latest) {
+    return `The reversal date cannot be after ${latest}.`;
+  }
+  return null;
+}

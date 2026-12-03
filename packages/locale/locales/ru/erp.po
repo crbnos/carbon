@@ -1269,7 +1269,7 @@ msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
 msgid "{names} can approve it."
-msgstr ""
+msgstr "{names} могут утвердить это."
 
 msgid "{names} differs"
 msgstr "{names} отличаются"
@@ -4413,10 +4413,10 @@ msgid "Any item type"
 msgstr "Любой тип номенклатуры"
 
 msgid "Any of these Admins"
-msgstr ""
+msgstr "Любой из этих администраторов"
 
 msgid "Any of these Admins can approve it: {names}."
-msgstr ""
+msgstr "Любой из этих администраторов может утвердить это: {names}."
 
 msgid "Any promised date saves without a warning."
 msgstr "Любая обещанная дата сохраняется без предупреждения."
@@ -4653,7 +4653,7 @@ msgid "Approved On"
 msgstr "Утверждено"
 
 msgid "Approver"
-msgstr ""
+msgstr "Утверждающий"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Утверждение немедленно удалит {readableId}. Это нельзя отменить."
@@ -5224,9 +5224,6 @@ msgstr "Вы уверены, что хотите убрать эту номен�
 
 msgid "Are you sure you want to remove this line?"
 msgstr "Вы уверены, что хотите убрать эту строку?"
-
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Вы уверены, что хотите сторнировать эту проводку? Это создаст новую проведенную запись с отрицательными суммами и пометит эту запись как Сторнировано."
 
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Вы уверены, что хотите отозвать приглашение для этого пользователя?"
@@ -8642,6 +8639,9 @@ msgstr "Копировать имя документа"
 
 msgid "Copy document unique identifier"
 msgstr "Скопировать уникальный идентификатор документа"
+
+msgid "Copy Entry"
+msgstr "Копировать проводку"
 
 msgid "Copy from"
 msgstr "Копировать из"
@@ -14545,10 +14545,10 @@ msgid "Force delete {readableId}"
 msgstr "Принудительно удалить {readableId}"
 
 msgid "Force delete waiting for an Admin's approval"
-msgstr ""
+msgstr "Принудительное удаление ожидает утверждения администратора"
 
 msgid "Force delete waiting for the requester's approval"
-msgstr ""
+msgstr "Принудительное удаление ожидает утверждения инициатора запроса"
 
 msgid "Forecast"
 msgstr "Прогноз"
@@ -16834,7 +16834,7 @@ msgid "Issues: Hold Units"
 msgstr "Проблемы: приостановка единиц"
 
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr ""
+msgstr "Также сторнирует его поступления {receipts}: запас, поступивший по ним, будет убран, а их проведения сторнированы. Операция будет отклонена, если этот запас с тех пор был использован."
 
 msgid "It could not start. Try again."
 msgstr "Не удалось начать. Попробуйте еще раз."
@@ -16846,7 +16846,7 @@ msgid "It decides what the next step asks for."
 msgstr "Это определяет, что просит следующий шаг."
 
 msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr ""
+msgstr "Документ имеет статус {status}: он аннулируется перед удалением, что сторнирует его проведения. Если аннулирование отклонено, его проведения сторнируются операцией."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Оно утверждено, но не может быть применено. Откройте его заново, проверьте эти строки, затем отправьте снова."
@@ -16858,7 +16858,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Оно все еще используется записью «{table}»; сначала уберите эту запись."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
-msgstr ""
+msgstr "Оно никогда не затрагивает учёт поставщика. Сначала аннулируйте отгрузки и предоплаты заказа и уберите его строки из полученных счетов-фактур. Пока вы этого не сделаете, операция отклоняется."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Удаляет {readableId} навсегда, независимо от статуса. Это нельзя отменить."
@@ -21388,10 +21388,10 @@ msgid "No-charge Replacement"
 msgstr "Бесплатная замена"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
-msgstr ""
+msgstr "Никто в этой учётной записи не может утвердить принудительное удаление, поэтому запросить его нельзя. Сотрудники Carbon их не утверждают: запросить его должен один из собственных администраторов организации."
 
 msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
-msgstr ""
+msgstr "Сейчас никто в этой учётной записи не может это утвердить. Отмените его или назначьте администратором одного из собственных сотрудников организации."
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
@@ -21651,7 +21651,7 @@ msgid "Nothing in the archive"
 msgstr "Ничего в архиве"
 
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
-msgstr ""
+msgstr "Пока ничего не удалено. Оно будет удалено, когда его утвердит один из этих администраторов: {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ничего не требуется. Счета-фактуры создаются автоматически при наступлении периода."
@@ -24023,6 +24023,9 @@ msgstr "Дата проведения"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "При проведении возвращаются авансы, удерживаемые по этому документу."
+
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Проводит новую проводку с противоположными знаками всех сумм на выбранную вами дату и помечает эту проводку как «Сторнировано». Дата не может быть раньше даты проведения этой проводки или приходиться на закрытый период."
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Проводит счет-фактуру и отправляет ее через подключенный аккаунт Stripe со ссылкой платежа. Счет-фактура для покупателя без привязки к Stripe проводится и помечается как неотправленная."
@@ -27144,11 +27147,16 @@ msgstr "Начало выручки"
 msgid "Revenue Type"
 msgstr "Тип выручки"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Дата сторно"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Сторнировать {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Сторно {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Отменить все корректировки запасов"
@@ -27780,6 +27788,9 @@ msgstr "Сохранить применения"
 
 msgid "Save as Draft"
 msgstr "Сохранить как черновик"
+
+msgid "Save before copying"
+msgstr "Сохраните перед копированием"
 
 msgid "Save changes"
 msgstr "Сохранить изменения"
@@ -31635,7 +31646,7 @@ msgid "The address must be listed in your GMail account's settings"
 msgstr "Адрес должен быть указан в настройках вашего аккаунта GMail"
 
 msgid "The Admin who asked is the only one who can approve it."
-msgstr ""
+msgstr "Утвердить его может только администратор, который подал запрос."
 
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Разрешенные значения для атрибута типа списка; пользователи выбирают из них вместо свободного ввода текста."
@@ -33353,6 +33364,9 @@ msgstr "Истек срок действия ссылки для скачива�
 msgid "This download link is invalid or has been tampered with."
 msgstr "Эта ссылка для скачивания недействительна или была повреждена."
 
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "В этой проводке есть несохранённые изменения. Копия создаётся из сохранённой проводки, поэтому сначала сохраните черновик, а затем скопируйте его."
+
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Это значение должно остаться. Добавьте его снова через «Вставить значение»."
 
@@ -34479,7 +34493,7 @@ msgid "Try again"
 msgstr "Повторить попытку"
 
 msgid "Try this first"
-msgstr ""
+msgstr "Сначала попробуйте это"
 
 msgid "Tuesday"
 msgstr "Вторник"
@@ -35823,7 +35837,7 @@ msgid "Void Charge"
 msgstr "Аннулировать списание"
 
 msgid "Void Instead"
-msgstr ""
+msgstr "Аннулировать вместо этого"
 
 msgid "Void Invoice"
 msgstr "Аннулировать счет-фактуру"
@@ -35853,7 +35867,7 @@ msgid "Voided <0/> by <1/>"
 msgstr "Аннулировано <0/> пользователем <1/>"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
-msgstr ""
+msgstr "Аннулирование сторнирует его проведения и сохраняет документ в учёте. Обычно при ошибке этого достаточно, и утверждение не требуется."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Аннулирование этой счет-фактуры полученной приведет к:"
@@ -36903,10 +36917,10 @@ msgid "You are editing draft version {draftVersion}. Its changes reach new jobs 
 msgstr "Вы редактируете черновую версию {draftVersion}. Её изменения попадут в новые производственные заказы, когда она станет активной версией."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
-msgstr ""
+msgstr "Вы единственный администратор, который может это утвердить, поэтому утверждение не нужно: оно будет удалено сразу после вашего подтверждения."
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
-msgstr ""
+msgstr "Вы единственный администратор, поэтому утвердите сами: кнопки «Утвердить» и «Удалить» ниже."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Вы принадлежите более чем одной организации. Выберите, где работать."

@@ -332,20 +332,20 @@ import {
   RUN_JOURNAL_SOURCES
 } from "./accounting.models";
 import {
-  type ActivationCutoverDates,
   acquisitionLines,
+  type ActivationCutoverDates,
   activationCutoverDates,
   buildDepreciationLines,
   closeTaskChangeRefusal,
-  type DepreciationLine,
   decideLineTax,
   depreciationFloor,
+  type DepreciationLine,
   depreciationRunLinesMatch,
   diffJournalLines,
   fiscalYearPeriodDates,
   type GeneralLedgerCounterparty,
-  type GeneralLedgerDocument,
   generalLedgerCounterparty,
+  type GeneralLedgerDocument,
   hasAccountingCutover,
   hidesSupersededJournals,
   isFutureRunPeriod,
@@ -355,6 +355,7 @@ import {
   periodDeletionRefusal,
   periodPostingRefusal,
   purchaseOrderLineIdOf,
+  reversalDateRefusal,
   runPostingTargets,
   taxCodeRetireRefusal,
   toTaxCodeInput,
@@ -3280,7 +3281,7 @@ export async function getOrCreateAccountingPeriod(
       (existing.data.closedAt ? "Closed" : "Open");
 
     const refusal = periodPostingRefusal(closeStatus, source);
-    if (refusal) return { data: null, error: { message: refusal } };
+    if (refusal) return { data: null, error: ruleError(refusal) };
 
     if (existing.data.status === "Inactive" && (await isCurrentMonth())) {
       await client
@@ -8122,30 +8123,50 @@ export async function postJournalEntry(
     .single();
 }
 
+/**
+ * Reverse a Posted journal: a new Posted Manual entry with every line negated
+ * (document keys and dimensions kept), and the original marked Reversed.
+ *
+ * The checks and the period come first, as a manual posting resolves them
+ * (an "accounting" source: a Closed period refuses, a Locked one accepts).
+ * The reversal is then written by `writeJournalReversals` in one transaction
+ * under a lock on the original, so a failure leaves nothing half done and two
+ * reversals of one entry cannot both pass. Its writes bypass RLS and are
+ * scoped by `companyId`, which the caller takes from its context; the
+ * permission is the operation's.
+ */
 export async function reverseJournalEntry(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   id: string,
   data: {
     journalEntryId?: string;
+    /** The reversal's posting date (YYYY-MM-DD). Left out, company today. */
+    postingDate?: string;
     companyId: string;
     userId: string;
   }
 ): Promise<
   { data: { id: string }; error: null } | { data: null; error: unknown }
 > {
+  const { companyId, userId } = data;
   // A refusal written for the person: the operation shows it as it is.
   const refusal = (message: string) => ({
     data: null,
     error: ruleError(message)
   });
 
-  const cutover = await requireAccountingCutover(client, data.companyId);
+  const cutover = await requireAccountingCutover(client, companyId);
   if (cutover.error) return { data: null, error: cutover.error };
 
-  // 1. Fetch original
-  const original = await getJournalEntry(client, id);
-  if (original.error) return original;
+  const original = await client
+    .from("journal")
+    .select("journalEntryId, status, sourceType, postingDate")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (original.error) return { data: null, error: original.error };
+  if (!original.data) return refusal("Journal entry not found");
   if (original.data.status !== "Posted") {
     return refusal("Can only reverse posted journal entries");
   }
@@ -8159,15 +8180,17 @@ export async function reverseJournalEntry(
     );
   }
 
-  // 2. The reversing entry is dated today and posts as an "accounting" source,
-  // so it lands in the current period (never the original's, which may be
-  // Closed). A Closed current period rejects; a Locked one still accepts.
-  const postingDate = datetime
-    .today(await getCompanyTimeZone(client, data.companyId))
-    .toString();
+  const today = datetime.today(await getCompanyTimeZone(client, companyId));
+  const postingDate = data.postingDate ?? today.toString();
+  const dateRefusal = reversalDateRefusal(postingDate, {
+    originalDate: original.data.postingDate,
+    today: today.toString()
+  });
+  if (dateRefusal) return refusal(dateRefusal);
+
   const period = await getOrCreateAccountingPeriod(
     client,
-    data.companyId,
+    companyId,
     postingDate,
     "accounting"
   );
@@ -8176,7 +8199,7 @@ export async function reverseJournalEntry(
   }
   const accountingPeriodId = period.data;
   if (!accountingPeriodId) {
-    return refusal("No accounting period holds today's date");
+    return refusal(`No accounting period for ${postingDate}`);
   }
 
   // 3. One transaction under the original's row lock: two reversals at once
@@ -8184,7 +8207,7 @@ export async function reverseJournalEntry(
   // Reversed and is refused.
   try {
     return await db.transaction().execute(async (trx) => {
-      const [locked] = await lockJournalsForReversal(trx, [id], data.companyId);
+      const [locked] = await lockJournalsForReversal(trx, [id], companyId);
       if (!locked) return refusal("Journal entry not found");
       if (locked.status !== "Posted") {
         return refusal("Can only reverse posted journal entries");
@@ -8197,11 +8220,11 @@ export async function reverseJournalEntry(
         .selectFrom("accountingPeriod")
         .select("closeStatus")
         .where("id", "=", accountingPeriodId)
-        .where("companyId", "=", data.companyId)
+        .where("companyId", "=", companyId)
         .forShare()
         .executeTakeFirst();
       if (!lockedPeriod) {
-        return refusal("No accounting period holds today's date");
+        return refusal(`No accounting period for ${postingDate}`);
       }
       const periodRefusal = periodPostingRefusal(
         lockedPeriod.closeStatus,
@@ -8219,8 +8242,8 @@ export async function reverseJournalEntry(
             accountingPeriodId
           }
         ],
-        companyId: data.companyId,
-        userId: data.userId
+        companyId,
+        userId
       });
 
       return { data: { id: reversals.get(id)! }, error: null };
@@ -8228,6 +8251,137 @@ export async function reverseJournalEntry(
   } catch (error) {
     return { data: null, error };
   }
+}
+
+/**
+ * Copies a journal entry into a new Draft Manual entry, in one transaction:
+ * the next number, `postingDate`, the original's description, and each line's
+ * account, description, stored amount and dimensions. Document keys are not
+ * copied, so the copy belongs to no document's chain, and a line with no
+ * account or no amount is left out, as a manual entry cannot save either.
+ * Writes bypass RLS and are scoped by `companyId`; the permission is the
+ * operation's. Returns null when the original is not in the company.
+ *
+ * The original is read FOR SHARE, so a draft save (which updates the journal
+ * row first) cannot commit between the header and line reads.
+ */
+export async function copyJournalEntry(
+  db: Kysely<KyselyDatabase>,
+  args: { id: string; companyId: string; userId: string; postingDate: string }
+): Promise<{ id: string; journalEntryId: string; copiedFrom: string } | null> {
+  const { id, companyId, userId, postingDate } = args;
+  return db.transaction().execute(async (trx) => {
+    const original = await trx
+      .selectFrom("journal")
+      .select(["journalEntryId", "description"])
+      .where("id", "=", id)
+      .where("companyId", "=", companyId)
+      .forShare()
+      .executeTakeFirst();
+    if (!original) return null;
+
+    const journalEntryId = await getNextSequenceInTransaction(
+      trx,
+      "journalEntry",
+      companyId
+    );
+    const copy = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId,
+        description: original.description,
+        postingDate,
+        companyId,
+        sourceType: "Manual",
+        status: "Draft",
+        createdBy: userId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+
+    await trx
+      .with(
+        (cte) => cte("source").materialized(),
+        (db) =>
+          db
+            .selectFrom("journalLine")
+            .select((eb) => [
+              "id",
+              "accountId",
+              "description",
+              "amount",
+              eb.fn<string>("id", [eb.val("jl")]).as("newId"),
+              eb.fn
+                .agg<number>("row_number")
+                .over((ob) => ob.orderBy("createdAt").orderBy("id"))
+                .as("position")
+            ])
+            .where("journalId", "=", id)
+            .where("companyId", "=", companyId)
+            .where("accountId", "is not", null)
+            .where("amount", "<>", 0)
+      )
+      .with("copied", (db) =>
+        db
+          .insertInto("journalLine")
+          .columns([
+            "id",
+            "journalId",
+            "accountId",
+            "description",
+            "amount",
+            "journalLineReference",
+            "companyId",
+            "createdBy",
+            "createdAt"
+          ])
+          .expression((eb) =>
+            eb
+              .selectFrom("source")
+              .select((eb) => [
+                "newId",
+                eb.val(copy.id).as("journalId"),
+                "accountId",
+                "description",
+                "amount",
+                eb
+                  .cast<string>(eb.fn("gen_random_uuid"), "text")
+                  .as("journalLineReference"),
+                eb.val(companyId).as("companyId"),
+                eb.val(userId).as("createdBy"),
+                sql<string>`now() + ${eb.ref("position")} * interval '1 microsecond'`.as(
+                  "createdAt"
+                )
+              ])
+          )
+          .returning("id")
+      )
+      .insertInto("journalLineDimension")
+      .columns(["journalLineId", "dimensionId", "valueId", "companyId"])
+      .expression((eb) =>
+        eb
+          .selectFrom("source")
+          .innerJoin("copied", "copied.id", "source.newId")
+          .innerJoin("journalLineDimension as d", (join) =>
+            join
+              .onRef("d.journalLineId", "=", "source.id")
+              .on("d.companyId", "=", companyId)
+          )
+          .select((eb) => [
+            "copied.id",
+            "d.dimensionId",
+            "d.valueId",
+            eb.val(companyId).as("companyId")
+          ])
+      )
+      .execute();
+
+    return {
+      id: copy.id,
+      journalEntryId,
+      copiedFrom: original.journalEntryId
+    };
+  });
 }
 
 // -- Asset Classes --

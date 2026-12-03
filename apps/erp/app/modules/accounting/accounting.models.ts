@@ -884,6 +884,14 @@ export const journalEntryValidator = z.object({
   postingDate: z.string().min(1, { message: "Posting date is required" })
 });
 
+/** Reverse Entry: the reversal's posting date. */
+export const journalEntryReverseValidator = z.object({
+  postingDate: z
+    .string()
+    .min(1, { message: "Reversal date is required" })
+    .pipe(z.iso.date({ message: "Use a real date in YYYY-MM-DD form" }))
+});
+
 export const journalEntryLineValidator = z
   .object({
     id: zfd.text(z.string().optional()),

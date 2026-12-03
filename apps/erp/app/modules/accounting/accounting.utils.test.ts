@@ -28,6 +28,7 @@ import {
   hasAccountingCutover,
   isFutureRunPeriod,
   monthEndOf,
+  reversalDateRefusal,
   runPostingTargets,
   straightLineShortfall,
   usageKey
@@ -1606,5 +1607,26 @@ describe("accountClassMatchesIncomeBalance", () => {
     expect(
       accountClassMatchesIncomeBalance({ class: accountClass, incomeBalance })
     ).toBe(expected);
+  });
+});
+
+describe("reversalDateRefusal", () => {
+  const dates = { originalDate: "2026-11-19", today: "2026-12-01" };
+
+  it.each(["2026-11-19", "2026-12-01", "2026-12-31"])("allows %s", (date) =>
+    expect(reversalDateRefusal(date, dates)).toBeNull()
+  );
+
+  it.each([
+    ["2026-11-18", "before the entry's posting date"],
+    ["2027-01-01", "after the end of the current month"]
+  ])("refuses %s, %s", (date) =>
+    expect(reversalDateRefusal(date, dates)).not.toBeNull()
+  );
+
+  it("allows the end of the entry's own month when the entry is dated after today", () => {
+    const future = { originalDate: "2027-01-10", today: "2026-12-01" };
+    expect(reversalDateRefusal("2027-01-31", future)).toBeNull();
+    expect(reversalDateRefusal("2027-02-01", future)).not.toBeNull();
   });
 });
