@@ -15287,9 +15287,6 @@ msgstr "संघर्ष है"
 msgid "Has operations that can't be scheduled"
 msgstr "ऐसे ऑपरेशन हैं जिन्हें शेड्यूल नहीं किया जा सकता"
 
-msgid "Header"
-msgstr "हेडर"
-
 msgid "Headers"
 msgstr "हेडर"
 
@@ -18826,6 +18823,9 @@ msgstr "सामग्री पूर्व-चयन सक्षम कि�
 
 msgid "Material Properties"
 msgstr "सामग्री गुण"
+
+msgid "Material Purchases"
+msgstr ""
 
 msgid "Material Quantity"
 msgstr "सामग्री की मात्रा"
@@ -24747,9 +24747,6 @@ msgstr "MRP से खरीद और निर्माण करें"
 
 msgid "Purchase Asset"
 msgstr "खरीद परिसंपत्ति"
-
-msgid "Purchase Documents"
-msgstr "खरीद दस्तावेज़"
 
 msgid "Purchase History"
 msgstr "खरीद इतिहास"

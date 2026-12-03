@@ -28,7 +28,7 @@ export type ProductionRecordLabel =
   | "Steps"
   | "Scrap"
   | "Output"
-  | "Purchase Documents"
+  | "Material Purchases"
   | "Step"
   | "Description"
   | "Batch or Serial"
@@ -215,12 +215,12 @@ export function productionRecordSections(
       : [{ batch: null, storageUnit: null, quantity: output.quantity }];
   return [
     section("Materials", "Materials", record.materials, [
-      column("step", "Step", "text", (m) => m.step),
       column("item", "Item", "id", (m) => m.item),
       column("description", "Description", "text", (m) => m.description),
       column("batch", "Batch or Serial", "id", (m) => m.batch),
+      column("quantity", "Quantity", "quantity", (m) => m.quantity),
       column("unit", "Unit", "text", (m) => m.unit),
-      column("quantity", "Quantity", "quantity", (m) => m.quantity)
+      column("step", "Step", "text", (m) => m.step)
     ]),
     section("Steps", "Steps", record.steps, [
       column("step", "Step", "text", (s) => s.step),
@@ -236,25 +236,25 @@ export function productionRecordSections(
       )
     ]),
     section("Scrap", "Scrap", record.scrap, [
-      column("date", "Date", "date", (s) => s.date),
-      column("step", "Step", "text", (s) => s.step),
       column("item", "Item", "id", (s) => s.item),
       column("description", "Description", "text", (s) => s.description),
       column("batch", "Batch or Serial", "id", (s) => s.batch),
-      column("reason", "Reason", "text", (s) => s.reason),
+      column("quantity", "Quantity", "quantity", (s) => s.quantity),
       column("unit", "Unit", "text", (s) => s.unit),
-      column("quantity", "Quantity", "quantity", (s) => s.quantity)
+      column("reason", "Reason", "text", (s) => s.reason),
+      column("step", "Step", "text", (s) => s.step),
+      column("date", "Date", "date", (s) => s.date)
     ]),
     section("Output", "Output", lots, [
-      column("date", "Date", "date", () => output.completedDate),
       column("item", "Item", "id", () => job.item),
       column("description", "Description", "text", () => job.itemName),
       column("batch", "Batch or Serial", "id", (lot) => lot.batch),
-      column("storageUnit", "Storage Unit", "text", (lot) => lot.storageUnit),
+      column("quantity", "Quantity", "quantity", (lot) => lot.quantity),
       column("unit", "Unit", "text", () => output.unit),
-      column("quantity", "Quantity", "quantity", (lot) => lot.quantity)
+      column("storageUnit", "Storage Unit", "text", (lot) => lot.storageUnit),
+      column("date", "Date", "date", () => output.completedDate)
     ]),
-    section("Purchase Documents", "Purchases", record.purchases, [
+    section("Material Purchases", "Purchases", record.purchases, [
       column("item", "Item", "id", (p) => p.item),
       column("description", "Description", "text", (p) => p.description),
       column("batch", "Batch or Serial", "id", (p) => p.batch),

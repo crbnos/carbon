@@ -15287,9 +15287,6 @@ msgstr "Hat Konflikt"
 msgid "Has operations that can't be scheduled"
 msgstr "Hat Arbeitsgänge, die nicht eingeplant werden können"
 
-msgid "Header"
-msgstr "Kopfzeile"
-
 msgid "Headers"
 msgstr "Header"
 
@@ -18826,6 +18823,9 @@ msgstr "Werkstoff-Vorauswahl aktiviert"
 
 msgid "Material Properties"
 msgstr "Materialeigenschaften"
+
+msgid "Material Purchases"
+msgstr ""
 
 msgid "Material Quantity"
 msgstr "Materialmenge"
@@ -24747,9 +24747,6 @@ msgstr "Einkauf & Herstellung aus MRP"
 
 msgid "Purchase Asset"
 msgstr "Erwerbter Vermögenswert"
-
-msgid "Purchase Documents"
-msgstr "Einkaufsdokumente"
 
 msgid "Purchase History"
 msgstr "Kaufverlauf"

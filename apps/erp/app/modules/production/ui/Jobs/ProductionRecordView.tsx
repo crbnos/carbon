@@ -6,7 +6,6 @@ import {
   type ProductionRecordFormat,
   type ProductionRecordLabel,
   type ProductionRecordValue,
-  productionRecordHeader,
   productionRecordSections
 } from "@carbon/database/production-record";
 import {
@@ -41,10 +40,12 @@ import { formatDate } from "@carbon/utils/date";
 import { formatQuantity } from "@carbon/utils/format";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { LuChevronDown, LuHistory, LuTriangleAlert } from "react-icons/lu";
-import { VersionMenu } from "~/components";
+import { Hyperlink, VersionMenu } from "~/components";
 import { usePermissions } from "~/hooks";
+import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { isProductionRecordReviewable } from "../../production.models";
 import type {
@@ -109,6 +110,40 @@ export default function ProductionRecordView({
   const downloadVersion = selected?.version;
 
   const labels = useProductionRecordLabels();
+  // The snapshot keeps readable ids only, so links resolve against today's items.
+  const [items] = useItems();
+  const itemLinks = useMemo(
+    () =>
+      new Map(
+        items.flatMap((item) =>
+          item.type === "Fixture"
+            ? []
+            : [
+                [
+                  item.readableIdWithRevision,
+                  getLinkToItemDetails(item.type, item.id)
+                ] as const
+              ]
+        )
+      ),
+    [items]
+  );
+  const linkOf = (
+    key: string,
+    value: ProductionRecordValue
+  ): string | undefined => {
+    if (typeof value !== "string") return undefined;
+    if (key === "item") return itemLinks.get(value);
+    if (key === "receipt") {
+      const id = data.purchaseLinks.receipts[value];
+      return id ? path.to.receiptDetails(id) : undefined;
+    }
+    if (key === "purchaseOrder") {
+      const id = data.purchaseLinks.purchaseOrders[value];
+      return id ? path.to.purchaseOrderDetails(id) : undefined;
+    }
+    return undefined;
+  };
   const cell = (
     format: ProductionRecordFormat,
     value: ProductionRecordValue
@@ -127,16 +162,12 @@ export default function ProductionRecordView({
     <div className="h-full w-full items-start overflow-y-auto scrollbar-hide">
       <VStack spacing={4} className="p-4">
         <HStack className="w-full justify-between flex-wrap">
-          <HStack>
-            {selected ? (
-              <>
-                <Badge variant="outline">V{selected.version}</Badge>
-                <ProductionRecordStatus status={selected.status} />
-              </>
-            ) : (
-              <ProductionRecordStatus status="Live" />
+          {/* The changed-record banner already says when review opens. */}
+          <p className="text-sm text-muted-foreground">
+            {!isReviewable && !changedSince && (
+              <Trans>Review opens when the Job is completed.</Trans>
             )}
-          </HStack>
+          </p>
           <HStack>
             <VersionMenu<VersionEntry>
               versions={entries}
@@ -218,13 +249,6 @@ export default function ProductionRecordView({
           </HStack>
         </HStack>
 
-        {/* The changed-record banner already says when review opens. */}
-        {!isReviewable && !changedSince && (
-          <p className="text-sm text-muted-foreground">
-            <Trans>Review opens when the Job is completed.</Trans>
-          </p>
-        )}
-
         {changedSince && (
           <Alert variant="warning">
             <LuTriangleAlert />
@@ -277,42 +301,6 @@ export default function ProductionRecordView({
           </Card>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Header</Trans>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CardAttributes className="md:flex-wrap gap-y-4">
-              {productionRecordHeader(shown).map((field) => (
-                <Attribute
-                  key={field.label}
-                  label={labels[field.label]}
-                  value={
-                    field.unit
-                      ? withUnit(cell(field.format, field.value), field.unit)
-                      : cell(field.format, field.value)
-                  }
-                />
-              ))}
-              {shown.job.customFields.map((field, index) => (
-                <Attribute
-                  key={`${index}:${field.name}`}
-                  label={field.name}
-                  value={
-                    field.value === "Yes"
-                      ? t`Yes`
-                      : field.value === "No"
-                        ? t`No`
-                        : field.value
-                  }
-                />
-              ))}
-            </CardAttributes>
-          </CardContent>
-        </Card>
-
         {productionRecordSections(shown).map((section) => (
           <Card key={section.csvSection}>
             <CardHeader>
@@ -345,7 +333,16 @@ export default function ProductionRecordView({
                             key={column.label}
                             className={cellClass[column.format]}
                           >
-                            {cell(column.format, cells[i] ?? null)}
+                            {linkOf(column.key, cells[i] ?? null) ? (
+                              <Hyperlink
+                                target="_blank"
+                                to={linkOf(column.key, cells[i] ?? null)!}
+                              >
+                                {cells[i]}
+                              </Hyperlink>
+                            ) : (
+                              cell(column.format, cells[i] ?? null)
+                            )}
                           </Td>
                         ))}
                       </Tr>
@@ -405,14 +402,6 @@ export default function ProductionRecordView({
   );
 }
 
-function withUnit(value: ReactNode, unit: string) {
-  return (
-    <>
-      {value} {unit}
-    </>
-  );
-}
-
 function signOff(name: string | null, at: string | null, locale: string) {
   if (!at) return "—";
   const when = formatDate(
@@ -459,7 +448,7 @@ function useProductionRecordLabels(): Record<ProductionRecordLabel, string> {
     Steps: t`Steps`,
     Scrap: t`Scrap`,
     Output: t`Output`,
-    "Purchase Documents": t`Purchase Documents`,
+    "Material Purchases": t`Material Purchases`,
     Step: t`Step`,
     Description: t`Description`,
     "Batch or Serial": t`Batch or Serial`,

@@ -15287,9 +15287,6 @@ msgstr "存在冲突"
 msgid "Has operations that can't be scheduled"
 msgstr "有无法排程的工序"
 
-msgid "Header"
-msgstr "页眉"
-
 msgid "Headers"
 msgstr "标头"
 
@@ -18826,6 +18823,9 @@ msgstr "原材料预选已启用"
 
 msgid "Material Properties"
 msgstr "原材料属性"
+
+msgid "Material Purchases"
+msgstr ""
 
 msgid "Material Quantity"
 msgstr "原材料数量"
@@ -24747,9 +24747,6 @@ msgstr "从 MRP 采购和制造"
 
 msgid "Purchase Asset"
 msgstr "购买资产"
-
-msgid "Purchase Documents"
-msgstr "采购文档"
 
 msgid "Purchase History"
 msgstr "采购历史记录"

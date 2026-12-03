@@ -32198,6 +32198,51 @@ export async function getProductionRecordSnapshot(
   return row.snapshot as unknown as ProductionRecordV1;
 }
 
+/** The record keeps readable ids only; links resolve them to today's receipts and POs. */
+export async function getProductionRecordPurchaseLinks(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  record: ProductionRecordV1
+): Promise<{
+  receipts: Record<string, string>;
+  purchaseOrders: Record<string, string>;
+}> {
+  const receiptIds = [
+    ...new Set(record.purchases.flatMap((p) => (p.receipt ? [p.receipt] : [])))
+  ];
+  const orderIds = [
+    ...new Set(
+      record.purchases.flatMap((p) =>
+        p.purchaseOrder ? [p.purchaseOrder] : []
+      )
+    )
+  ];
+  const [receipts, orders] = await Promise.all([
+    receiptIds.length === 0
+      ? []
+      : db
+          .selectFrom("receipt")
+          .select(["id", "receiptId"])
+          .where("companyId", "=", companyId)
+          .where("receiptId", "in", receiptIds)
+          .execute(),
+    orderIds.length === 0
+      ? []
+      : db
+          .selectFrom("purchaseOrder")
+          .select(["id", "purchaseOrderId"])
+          .where("companyId", "=", companyId)
+          .where("purchaseOrderId", "in", orderIds)
+          .execute()
+  ]);
+  return {
+    receipts: Object.fromEntries(receipts.map((r) => [r.receiptId, r.id])),
+    purchaseOrders: Object.fromEntries(
+      orders.map((o) => [o.purchaseOrderId, o.id])
+    )
+  };
+}
+
 /** Runs inside the caller's transaction: the Job row lock serialises two Review calls. */
 export async function reviewProductionRecordVersion(
   ctx: ServiceContext,

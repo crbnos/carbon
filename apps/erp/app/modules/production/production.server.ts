@@ -8340,7 +8340,7 @@ export const getJobReceiptSnapshot = defineServiceFn({
  * Get the Production Record of a job
  *
  * @remarks
- * Returns the record to show: a saved version's snapshot, or the record built live from the job's data. It also returns every saved version with its `snapshotHash` and `factsHash`, the selected version (`selected`, null for the live record), the job's readable id and status, `supersededBy` and `changedSinceConfirmed`. `supersededBy` is the version that replaced a selected Superseded version, with the time it was confirmed; it is null for any other version. `changedSinceConfirmed` is true when no version is Reviewed and something the Job owns changed since the Confirmed version (a quantity, a person or work center on an event, a material, a lot, a scrap, an output, a custom field value): its `factsHash` differs from the live one. A rename elsewhere (a person, an item, a work center, the company's address) or a new company time zone does not count. It is computed only when the live record or the Confirmed version is shown, and is false otherwise. The live record is built only for those two cases.
+ * Returns the record to show: a saved version's snapshot, or the record built live from the job's data. It also returns `purchaseLinks`, the ids of the receipts and purchase orders the record names, by their readable ids; every saved version with its `snapshotHash` and `factsHash`, the selected version (`selected`, null for the live record), the job's readable id and status, `supersededBy` and `changedSinceConfirmed`. `supersededBy` is the version that replaced a selected Superseded version, with the time it was confirmed; it is null for any other version. `changedSinceConfirmed` is true when no version is Reviewed and something the Job owns changed since the Confirmed version (a quantity, a person or work center on an event, a material, a lot, a scrap, an output, a custom field value): its `factsHash` differs from the live one. A rename elsewhere (a person, an item, a work center, the company's address) or a new company time zone does not count. It is computed only when the live record or the Confirmed version is shown, and is false otherwise. The live record is built only for those two cases.
  *
  * It refuses in these cases:
  * - The job is not one of the company's: "The job could not be found."
@@ -8404,6 +8404,11 @@ export const getProductionRecord = defineServiceFn({
     }
     return {
       record,
+      purchaseLinks: await service.getProductionRecordPurchaseLinks(
+        db,
+        companyId,
+        record
+      ),
       versions,
       selected,
       jobReadableId: job.jobId,

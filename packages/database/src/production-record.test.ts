@@ -738,13 +738,13 @@ describe("productionRecordSections", () => {
     );
     expect(output?.rows).toEqual([
       [
-        "2026-03-03",
         "FG-100",
         "Widget",
         null,
-        null,
+        record.output.quantity,
         "EA",
-        record.output.quantity
+        null,
+        "2026-03-03"
       ]
     ]);
   });

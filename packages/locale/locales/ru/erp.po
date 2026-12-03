@@ -15287,9 +15287,6 @@ msgstr "Имеет конфликт"
 msgid "Has operations that can't be scheduled"
 msgstr "Имеет операции, которые не могут быть спланированы"
 
-msgid "Header"
-msgstr "Заголовок"
-
 msgid "Headers"
 msgstr "Заголовки"
 
@@ -18826,6 +18823,9 @@ msgstr "Предварительный выбор материала включ�
 
 msgid "Material Properties"
 msgstr "Свойства материалов"
+
+msgid "Material Purchases"
+msgstr ""
 
 msgid "Material Quantity"
 msgstr "Количество материала"
@@ -24747,9 +24747,6 @@ msgstr "Закупка и производство из MRP"
 
 msgid "Purchase Asset"
 msgstr "Приобретаемый актив"
-
-msgid "Purchase Documents"
-msgstr "Документы закупки"
 
 msgid "Purchase History"
 msgstr "История покупок"

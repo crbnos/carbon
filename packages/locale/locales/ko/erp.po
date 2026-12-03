@@ -15287,9 +15287,6 @@ msgstr "충돌 있음"
 msgid "Has operations that can't be scheduled"
 msgstr "일정을 짤 수 없는 공정이 있습니다"
 
-msgid "Header"
-msgstr "머리글"
-
 msgid "Headers"
 msgstr "헤더"
 
@@ -18826,6 +18823,9 @@ msgstr "자재 사전 선택 활성화"
 
 msgid "Material Properties"
 msgstr "자재 속성"
+
+msgid "Material Purchases"
+msgstr ""
 
 msgid "Material Quantity"
 msgstr "자재 수량"
@@ -24747,9 +24747,6 @@ msgstr "MRP 기반 구매 및 제조"
 
 msgid "Purchase Asset"
 msgstr "자산 구매"
-
-msgid "Purchase Documents"
-msgstr "구매 문서"
 
 msgid "Purchase History"
 msgstr "구매 이력"

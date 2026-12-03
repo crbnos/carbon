@@ -15287,9 +15287,6 @@ msgstr "競合がある"
 msgid "Has operations that can't be scheduled"
 msgstr "スケジュール化できない工程があります"
 
-msgid "Header"
-msgstr "ヘッダー"
-
 msgid "Headers"
 msgstr "ヘッダー"
 
@@ -18826,6 +18823,9 @@ msgstr "材料の事前選択が有効化されました"
 
 msgid "Material Properties"
 msgstr "材料特性"
+
+msgid "Material Purchases"
+msgstr ""
 
 msgid "Material Quantity"
 msgstr "材料数量"
@@ -24747,9 +24747,6 @@ msgstr "MRPから購入・製造"
 
 msgid "Purchase Asset"
 msgstr "購入資産"
-
-msgid "Purchase Documents"
-msgstr "購買ドキュメント"
 
 msgid "Purchase History"
 msgstr "購入履歴"

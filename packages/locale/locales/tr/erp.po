@@ -15287,9 +15287,6 @@ msgstr "Çatışması var"
 msgid "Has operations that can't be scheduled"
 msgstr "Planlanmayan operasyonları var"
 
-msgid "Header"
-msgstr "Üst bilgi"
-
 msgid "Headers"
 msgstr "Başlıklar"
 
@@ -18826,6 +18823,9 @@ msgstr "Malzeme ön seçimi etkinleştirildi"
 
 msgid "Material Properties"
 msgstr "Malzeme Özellikleri"
+
+msgid "Material Purchases"
+msgstr ""
 
 msgid "Material Quantity"
 msgstr "Malzeme Miktarı"
@@ -24747,9 +24747,6 @@ msgstr "MRP'den satın al ve üretim yap"
 
 msgid "Purchase Asset"
 msgstr "Varlık Satın Al"
-
-msgid "Purchase Documents"
-msgstr "Satın alma belgeleri"
 
 msgid "Purchase History"
 msgstr "Satın Alma Geçmişi"

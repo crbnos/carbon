@@ -15287,9 +15287,6 @@ msgstr "Has conflict"
 msgid "Has operations that can't be scheduled"
 msgstr "Has operations that can't be scheduled"
 
-msgid "Header"
-msgstr "Header"
-
 msgid "Headers"
 msgstr "Headers"
 
@@ -18826,6 +18823,9 @@ msgstr "Material pre-selection enabled"
 
 msgid "Material Properties"
 msgstr "Material Properties"
+
+msgid "Material Purchases"
+msgstr "Material Purchases"
 
 msgid "Material Quantity"
 msgstr "Material Quantity"
@@ -24747,9 +24747,6 @@ msgstr "Purchase & manufacture from MRP"
 
 msgid "Purchase Asset"
 msgstr "Purchase Asset"
-
-msgid "Purchase Documents"
-msgstr "Purchase Documents"
 
 msgid "Purchase History"
 msgstr "Purchase History"
