@@ -44,6 +44,18 @@ export function MeshGradientBackground({
     setTheme(serverTheme);
   }, [serverTheme]);
 
+  // Still for someone who asks for less motion. At speed 0 the shader draws
+  // one frame and stops: animated, a machine with no GPU draws it in software,
+  // and every page with it slows down.
+  const [stillMotion, setStillMotion] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setStillMotion(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
   // The onboarding theme step dispatches this to preview themes live.
   useEffect(() => {
     const handler = (e: Event) => {
@@ -65,7 +77,7 @@ export function MeshGradientBackground({
       style={{ background: getMeshBackgroundGradient(activeTheme, mode) }}
     >
       <MeshGradient
-        speed={0.3}
+        speed={stillMotion ? 0 : 0.3}
         colors={getMeshColors(activeTheme, mode)}
         distortion={0.4}
         swirl={0.05}

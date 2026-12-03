@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261201174204",
+  "schemaVersion": "20261202171435",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-01T17:45:46.015Z",
+  "exportedAt": "2026-12-02T17:17:10.638Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -525,7 +525,8 @@
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
-        "lastMrpRunStartedAt"
+        "lastMrpRunStartedAt",
+        "pickMadePartsOnRelease"
       ]
     },
     {
@@ -2551,7 +2552,8 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures"
       ]
     },
     {
@@ -2742,7 +2744,8 @@
         "hiddenComponentNodeIds",
         "usedInStepId",
         "isSubAssembly",
-        "orientation"
+        "orientation",
+        "photoCaptures"
       ]
     },
     {
@@ -4150,6 +4153,25 @@
         "updatedBy",
         "id",
         "index"
+      ]
+    },
+    {
+      "name": "jobOperationStepRecordFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "stepRecordId",
+        "photoCaptureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -6100,7 +6122,8 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures"
       ]
     },
     {
@@ -6201,7 +6224,8 @@
         "description",
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures"
       ]
     },
     {
@@ -8010,7 +8034,8 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures"
       ]
     },
     {
@@ -8960,6 +8985,31 @@
         "customerContractId",
         "purchaseOrderId",
         "postError"
+      ]
+    },
+    {
+      "name": "paymentRequest",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "purchaseInvoiceId",
+        "purchaseOrderId",
+        "requestNumber",
+        "status",
+        "amount",
+        "currencyCode",
+        "dueDate",
+        "description",
+        "documentPath",
+        "isAutomatic",
+        "paymentId",
+        "idempotencyKey",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
       ]
     },
     {

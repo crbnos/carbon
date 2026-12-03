@@ -421,7 +421,7 @@ export async function waitForServiceSchemas(db: DbTarget, timeoutMs = 90_000) {
 // Inngest): pg_net requests leave from inside Docker, which can't reach host
 // ports. `hosts` names the gateway and Inngest on that network: `kong` and
 // `inngest` on a private stack, the worktree's aliases on the carbon-shared network.
-async function ensureConfigRow(
+export async function ensureConfigRow(
   db: DbTarget,
   anonKey: string,
   hosts: { api: string; inngest: string }
@@ -492,6 +492,11 @@ export async function ensureSmokeTestUser(
       stdio: "pipe"
     }
   );
+
+  // A database loaded a moment ago has no statistics until autovacuum reaches
+  // it, and the planner guesses: the picking schedule took over 8 s on a new
+  // CI database (the statement timeout) and 130 ms on an analyzed one.
+  if (!hasUser) await withClient(db, (client) => client.query("ANALYZE"));
 
   return { seeded: hasUser ? "second admin" : "company" };
 }

@@ -38,7 +38,7 @@ const ENTRY: GuardedEntry = {
   file: "apps/erp/app/modules/accounting/accounting.service.ts",
   functions: ["lockAccountingPeriod", "missingOnThisBranch"],
   markers: ["// guarded: the void branch"],
-  tests: ["e2e/database/accounting/period-close-concurrency.test.ts"]
+  tests: ["tests/integration/accounting/period-close-concurrency.test.ts"]
 };
 
 const hunk = (
@@ -162,7 +162,7 @@ describe("annotation", () => {
         tests: ["t1.test.ts", "t2.test.ts"]
       })
     ).toBe(
-      "::warning file=a.ts,line=5::lockAccountingPeriod is race-protected; t1.test.ts, t2.test.ts prove its fix — keep them passing (Database tests job)"
+      "::warning file=a.ts,line=5::lockAccountingPeriod is race-protected; t1.test.ts, t2.test.ts prove its fix — keep them passing (Integration tests job)"
     );
   });
 });

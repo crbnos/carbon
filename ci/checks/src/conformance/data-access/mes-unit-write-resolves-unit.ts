@@ -94,6 +94,7 @@ export const mesUnitWriteResolvesUnit = defineCheck({
       "startProductionEvent",
       "startMachineProductionEvent",
       "insertAttributeRecord",
+      "writeStepRecords",
       "insertReworkQuantity",
       "insertProductionQuantity",
       "insertProductionQuantityIfCurrent",

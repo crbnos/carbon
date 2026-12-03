@@ -1638,7 +1638,7 @@ pnpm exec biome check apps/erp/app/modules/inventory/inventory.server.ts apps/er
 - Modify: `apps/erp/app/modules/purchasing/AGENTS.md` (Key Service Functions, line 64)
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` (Key Service Functions, after line 67)
 - Modify: `apps/erp/app/modules/invoicing/AGENTS.md` (Key Service Functions, after line 186)
-- Modify: `.claude/rules/shipments-receipts-ui-patterns.md` (lines 14, 16–21)
+- Modify: `apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md` (lines 14, 16–21)
 - Modify: `.claude/rules/table-infinite-scroll.md` (new subsection after the "Rules for the query" table)
 - Modify: `docs/content/docs/reference/receipts.mdx` (section "Find the purchase order for a delivery", lines 10–14)
 - Modify: `docs/content/docs/reference/purchase-orders.mdx`, `supplier-quotes.mdx`, `sales-orders.mdx`, `quotes.mdx`, `invoices.mdx`

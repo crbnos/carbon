@@ -1,36 +1,53 @@
 # @carbon/config
 
-Shared build configuration: Vitest preset, TypeScript configs, and Tailwind theme. No runtime code — purely tooling.
+Shared build configuration: the Vitest preset, the TypeScript configs and the Tailwind theme. It holds no runtime code and nothing here is built.
 
-## Always
+## The rules are the test titles
 
-- Import vitest config via `@carbon/config/vitest` in package `vitest.config.ts` files.
-- Extend the appropriate tsconfig: `base.json` (libraries), `react-library.json` (React packages), `app.json` (React Router apps), `nextjs.json` (the docs site).
-- A large generated data file gets a declaration (`x.d.json.ts`, or a `types` condition in `exports`), so TypeScript does not infer a type for its literals. `tool-metadata.d.json.ts` and `swagger-docs-schema.types.d.ts` are the models.
-- Import the Tailwind theme via `@import "@carbon/config/tailwind/theme.css"` in app CSS — this loads plugins (animate, typography, scrollbar) and custom variants.
+This package has no tests. A mistake here shows as a failing typecheck or test in the packages that extend it.
 
-## Ask First
+## Rules no test proves yet
 
-- Modifying `tailwind/theme.css` — affects all apps' visual appearance and utility classes.
-- Changing tsconfig `compilerOptions` — affects type checking across all packages.
-- Changing the Vitest base config — affects test behavior in every package.
+- The Vitest preset sets stub values for the Supabase, Redis, session and Inngest variables. None of the hosts answers, so a call a test forgot to stub goes nowhere.
+- The preset finds only `src/**/*.test.ts` and `src/**/*.test.tsx`, and passes a package with no tests.
+- The `carbon` Vitest environment sets the variables a test file names before any module loads (`setVariables`).
+
+## Where to start reading
+
+- The Vitest preset: `packages/config/vitest.mts`.
+- The `carbon` test environment: `packages/config/environment.ts`.
+- The TypeScript configs: `packages/config/tsconfig/`.
+- The theme: `packages/config/tailwind/theme.css`.
+
+## Domain terms
+
+- Which tsconfig — `base.json` for a library, `react-library.json` for a React package, `app.json` for a React Router app, `nextjs.json` for the docs site.
+- Preset — a package's `vitest.config.ts` exports `@carbon/config/vitest`. Node loads `vitest.mts` as it is.
+- Test environment — a test file that needs its own variables names them in a `@vitest-environment-options` comment and uses `@carbon/config/environment`. `@carbon/env` reads them as it loads.
+- Theme — an app's CSS imports `@carbon/config/tailwind/theme.css`. It loads the plugins and the custom variants once for every app.
+- Declaration for generated data — a large generated data file gets a declaration file, so TypeScript does not infer a type from its literals. `tool-metadata.d.json.ts` and `swagger-docs-schema.types.d.ts` are the models.
 
 ## Never
 
-- Add runtime application code here — this package is build/dev tooling only.
-- Duplicate Tailwind plugin configuration in individual apps (it's centralized in `theme.css`).
+- Add runtime application code here.
+- Repeat the Tailwind plugins in an app.
+- Change the theme, the compiler options or the Vitest preset without asking. Each change reaches every app or package.
 
-## Key Exports
+## How it connects
 
-| Subpath | Provides |
-|---------|----------|
-| `./vitest` | Base Vitest config (node env, v8 coverage, passWithNoTests): `vitest.mts`, which Node loads as it is. Nothing here is built |
-| `./tsconfig/base.json` | Base TS config for libraries |
-| `./tsconfig/react-library.json` | TS config for React packages |
-| `./tsconfig/app.json` | TS config for the React Router apps |
-| `./tailwind/theme.css` | Tailwind v4 theme with plugins, custom variants (`dark`, `tall`, `hover`), and base resets |
+- Every package extends a tsconfig from here, and most export the Vitest preset.
+- Apps and docs import the theme in their CSS.
+- e2e and ee use the test environment (`tests/helpers/environment.ts`, `packages/ee/vitest.config.ts`).
+- Runtime configuration is not here. It is `@carbon/env`.
 
-## Cross-References
+## Typecheck
 
-- `packages/env/` — runtime env configuration (not this package)
-- Individual package `tsconfig.json` files extend configs from here
+This package has no typecheck script. Check a change by typechecking a package that extends it:
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/utils
+```
+
+## Design records
+
+None.

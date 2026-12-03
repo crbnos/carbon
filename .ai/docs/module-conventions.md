@@ -28,7 +28,7 @@ modules/{module}/
 ### Required Files
 
 | File | Purpose | Always Required? |
-|------|---------|-----------------|
+| --- | --- | --- |
 | `{module}.server.ts` | `defineServiceFn` consts only | Yes |
 | `{module}.service.ts` | Queries, writes and helpers the operations call | Yes |
 | `{module}.models.ts` | Zod validators + derived TypeScript types | Yes |
@@ -41,15 +41,20 @@ Full rules and the checks that enforce them: `.claude/rules/module-files.md`.
 ### MES Module Layout
 
 MES is lighter — flat structure:
+
 - Services: `apps/mes/app/services/{name}.service.ts`
 - Components: `apps/mes/app/components/`
 
+## Guides
+
+- `AGENTS.md` maps the module: domain terms, where to start reading, how it connects.
+- One feature that needs more than a few lines gets `docs/<feature>.md` in the module folder, named in the module's `AGENTS.md` under `## Feature guides`. It is read on demand.
+- Feature knowledge never goes in `.claude/rules/`: a rule is a convention for code anywhere.
+
 ## Service Functions
 
-An operation is a `defineServiceFn` const in `{module}.server.ts`
-(`.claude/rules/conventions-services.md`). It names its input schema and
-permission, and its `run` calls the building blocks in `{module}.service.ts`.
-A building block:
+An operation is a `defineServiceFn` const in `{module}.server.ts` (`.claude/rules/conventions-services.md`). It names its input schema and permission, and its `run` calls the building blocks in `{module}.service.ts`. A building block:
+
 1. Takes **client as its first argument** (`SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>`)
 2. Returns the raw `{ data, error }` from Supabase — does NOT throw, does NOT unwrap
 3. Includes `companyId` scoping on every query
@@ -81,7 +86,10 @@ export const getItems = defineServiceFn({
   input: z.object({ search: z.string().optional() }),
   permission: { view: "parts" },
   async run(ctx, input) {
-    return unwrap(ctx, await service.getItems(ctx.asCaller.supabase, ctx.company.id, input));
+    return unwrap(
+      ctx,
+      await service.getItems(ctx.asCaller.supabase, ctx.company.id, input)
+    );
   }
 });
 ```
@@ -95,7 +103,7 @@ export const itemValidator = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "Name is required"),
   description: z.string().optional(),
-  active: z.boolean().default(true),
+  active: z.boolean().default(true)
 });
 
 export type Item = z.infer<typeof itemValidator>;
@@ -127,17 +135,26 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(itemValidator).request(args, { params: ["itemId"] });
+  const input = await validator(itemValidator).request(args, {
+    params: ["itemId"]
+  });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
-  const result = await api.items.updateItem({ ...input.data, id: input.params.itemId });
-  return respond(args.request, result).redirect(path.to.item(input.params.itemId), {
-    message: "Updated item"
+  const result = await api.items.updateItem({
+    ...input.data,
+    id: input.params.itemId
   });
+  return respond(args.request, result).redirect(
+    path.to.item(input.params.itemId),
+    {
+      message: "Updated item"
+    }
+  );
 }
 ```
 
 **Key rules:**
+
 - `validator(schema).request(args, { params })` checks the method (POST by default), the route params and the form, before any auth
 - One call through `authorize(request)`; the operation runs the permission gate
 - A fetcher form returns the result (the component's `useAction` toasts it); a navigating form uses `respond(request, result).redirect(to, { message, onError })`
@@ -187,6 +204,7 @@ FOR DELETE USING (
 ```
 
 **RLS conventions (from the rls-refactor):**
+
 - Policy names are exactly `SELECT`, `INSERT`, `UPDATE`, `DELETE` — not verbose descriptions
 - **SELECT** → `get_companies_with_employee_role()` (any employee can read)
 - **INSERT / UPDATE / DELETE** → `get_companies_with_employee_permission('<module>_<action>')`

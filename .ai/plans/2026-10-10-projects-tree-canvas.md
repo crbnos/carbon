@@ -45,7 +45,7 @@ Make the Tree layout of the project Elements page look and work like Flow's tree
   1. *Never hand-measure React Flow handle positions; and never `stopPropagation` inside a node*.
   2. *Lingui: a ternary inside t\`\` bakes the English words as runtime values*.
   3. *Lingui: `plural()` inside a `memo(…)` component calls the global i18n*.
-- Read `.claude/rules/projects-system.md` → *Layouts, views and the Reader PDF* and *Baselines, change requests and the plan lock*.
+- Read `apps/erp/app/modules/projects/docs/projects-system.md` → *Layouts, views and the Reader PDF* and *Baselines, change requests and the plan lock*.
 - Read `.claude/skills/carbon-design/SKILL.md` before Tasks 4, 6 and 7.
 - 🛑 Never switch branches. Never stash. Commit only the files of the current task.
 - 🛑 Before Task 3, run `git status --short`. If `apps/erp/app/modules/projects/projects.models.ts` or `projects.service.ts` shows as modified, STOP and report. Another task owns those edits.
@@ -714,7 +714,7 @@ pnpm lingui:extract
 
 **Depends on:** Tasks 5, 6, 7
 **Files:**
-- Modify: `.claude/rules/projects-system.md` — add a *Tree layout* paragraph under *Layouts, views and the Reader PDF*.
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md` — add a *Tree layout* paragraph under *Layouts, views and the Reader PDF*.
 - Modify: `apps/erp/app/modules/projects/AGENTS.md` — add `getProjectElementCommentCounts` to *Key Service Functions*.
 - Modify: `docs/content/docs/reference/projects.mdx` — the Tree bullet and the change request picker.
 
@@ -739,7 +739,7 @@ pnpm lingui:extract
 
 **Verify:**
 ```bash
-grep -n "layoutElementTree\|ChangeRequestPicker" .claude/rules/projects-system.md
+grep -n "layoutElementTree\|ChangeRequestPicker" apps/erp/app/modules/projects/docs/projects-system.md
 # Expected: at least 2 lines
 grep -n "getProjectElementCommentCounts" apps/erp/app/modules/projects/AGENTS.md
 # Expected: 1 line

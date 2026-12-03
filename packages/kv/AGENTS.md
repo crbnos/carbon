@@ -1,46 +1,63 @@
 # @carbon/kv
 
-Redis client (ioredis) and rate limiting library. Used for permission caching, login rate limiting, and general key-value storage.
+The Redis client and what is built on it: rate limiting, account lockout, leases and the shared feature-flags store. Redis is a cache here, never the source of truth.
 
-## Always
+## The rules are the test titles
 
-- Import the singleton Redis client via `import { redis } from "@carbon/kv"` — it's a global singleton with lazy connect and retry logic.
-- The singleton is **resilience-wrapped** (`src/resilient.ts`): Redis is a cache, never the source of truth, so when it's unreachable commands **fail soft instead of throwing** — a read resolves `null` (a collection resolves `[]`), a write resolves `null`, and a pipeline `.exec()` resolves `[]`. Just `await redis.get(...)` normally; treat `null` as a cache miss and read through to the DB. Do **not** wrap call sites in try/catch for connectivity — that's already handled. Each command also has a `REDIS_TIMEOUT_MS` cap so a hung Redis can't stall a request.
-- Use `Ratelimit` class with static factory methods: `Ratelimit.fixedWindow()`, `Ratelimit.slidingWindow()`, or `Ratelimit.tokenBucket()`. When Redis is down `Ratelimit.limit()` **fails open** (returns `success: true`) — a cache outage never blocks auth.
-- Handle rate limit responses: check `response.success` — caller is responsible for returning 429 when `!success`.
-- Requires `REDIS_URL` env var — throws at import if not set.
+```bash
+cd packages/kv && pnpm exec vitest list
+```
 
-## Ask First
+No test in `tests/integration/` covers this package. Tests there use `redis` to clear what an operation cached.
 
-- Changing Redis connection config (retry strategy, `maxRetriesPerRequest`, `lazyConnect`) — affects all Redis consumers.
-- Adding new rate limiting algorithms or modifying Lua scripts (`scripts.ts`).
+## Rules no test proves yet
+
+- Importing the package with `REDIS_URL` unset throws (`src/client.ts`).
+- A process has one client, kept on the global object across reloads.
+- `redisFlagsStore` keeps one flags document per source in Redis, with a refresh lease beside it.
+
+## Where to start reading
+
+- Why a command never throws: `withResilience` in `src/resilient.ts`.
+- Rate limits: `Ratelimit` and its three algorithms.
+- Locking an account after failed sign-ins: `AccountLockout` (`packages/kv/src/lockout/lockout.ts`).
+- One worker at a time: `withLease` in `src/lease.ts`.
+- The flags store: `redisFlagsStore` (`packages/kv/src/flags-store.ts`).
+
+## Domain terms
+
+- Fail soft — when Redis is unreachable or slower than `REDIS_TIMEOUT_MS`, a read answers `null`, a collection read an empty list, a write `null`, and a pipeline an empty list. Treat `null` as a cache miss and read the database.
+- Fail open — when Redis is down, `Ratelimit` and `AccountLockout` let the request through. A cache outage never blocks sign-in.
+- Rate limit answer — the limiter only reports. The caller answers 429 when `success` is false.
+- Refund — gives back a token that `limit` took, for a caller that takes one before it knows the attempt counts.
+- Lease — a lock with an owner that lapses when its holder stops renewing. An unavailable Redis is reported as unavailable, never as held.
+- Lockout level — each repeat offense doubles the lock, up to a cap, and earlier offenses are forgotten after a day.
+- Duration — a string such as "10 s" or "1 m" (`Duration`).
 
 ## Never
 
-- Create additional Redis client instances — use the global singleton to avoid connection pool exhaustion.
-- Store large blobs in Redis — it's for caching, rate limiting, and small state only.
+- Create another Redis client. Use `redis`.
+- Wrap a `redis` call in try/catch for connectivity. The client already answers with the fallback.
+- Read `null` from a write as proof that it was refused or that a lock is held.
+- Store large values. This is for caches, counters and small state.
+- Change the connection options or the Lua in `src/ratelimit/scripts.ts` without asking. Every consumer shares them.
 
-## Validation Commands
+## How it connects
+
+- @carbon/env — gives `REDIS_URL` and the `FlagsStore` interface this package implements. This package imports only it and `@carbon/logger`.
+- @carbon/auth — caches permission claims per user (`getPermissionCacheKey`) and limits sign-in.
+- @carbon/printing — caches printer configuration.
+- apps, jobs, ee, api, lib, stripe — use `redis` and the limiters.
+- API key rate limiting is not here: it is Postgres, in `packages/database/src/ratelimit.ts`.
+- `@carbon/config`'s Vitest preset sets a stub `REDIS_URL`, so a test can import this package without mocking it.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/kv test        # Runs ratelimit + cache tests (uses ioredis-mock)
-pnpm --filter @carbon/kv typecheck
+pnpm exec turbo run typecheck --filter=@carbon/kv
 ```
 
-## Key Exports
+## Design records
 
-| Export | Provides |
-|--------|----------|
-| `redis` | Global ioredis singleton (lazy connect, 3 retries, offline queue), resilience-wrapped to fail soft when Redis is unreachable |
-| `Ratelimit` | Rate limiter class with `limit()`, `blockUntilReady()`, `getRemaining()`, `resetUsedTokens()`, `refund()` (sliding window only: give back a token `limit()` consumed, for consume-before-verify callers such as MES console pin-in) |
-| `Ratelimit.fixedWindow(tokens, window)` | Fixed window algorithm (simple, low memory) |
-| `Ratelimit.slidingWindow(tokens, window)` | Sliding window (smoother, prevents boundary bursts) |
-| `Ratelimit.tokenBucket(refillRate, interval, maxTokens?)` | Token bucket (allows controlled bursts) |
-| `redisFlagsStore` | The `FlagsStore` for `initFlags` (`@carbon/env/flags.server`): the shared flags document per source in the hash `flags:<scope>` (`body`, `etag`, `fetchedAt`, at most 1 MB) and the refresh lease `flags:<scope>:refresh` |
-| `Duration` type | Time duration strings like `"10 s"`, `"1 m"`, `"1 h"` |
-
-## Cross-References
-
-- `packages/auth/` — uses Redis for permission claim caching (a hash per user at `getPermissionCacheKey(userId)`, one field per company)
-- `packages/database/src/ratelimit.ts` — separate API key rate limiting via Postgres RPC (not Redis)
-- `packages/env/` — provides `REDIS_URL`
+- `packages/kv/README.md`
+- `packages/dev/docs/dev-shared-redis.md` — Redis in local development.

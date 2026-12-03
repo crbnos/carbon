@@ -891,6 +891,7 @@ export const manifest = {
   jobOperationParameter: company({ read: "employee" }),
   jobOperationStep: company({ read: "employee" }),
   jobOperationStepRecord: company({ read: "employee", create: "employee" }),
+  jobOperationStepRecordFile: company({ read: "employee", create: "employee" }),
   jobOperationStepSlide: company({ read: "employee" }),
   jobOperationTool: company({ read: "employee" }),
   // Written by the trigger-rework posting only (system connection).
@@ -939,7 +940,8 @@ export const manifest = {
     // Lines go into a Draft journal, or into a Posted one: createIntercompanyTransaction
     // inserts its journal at the column default (Posted) and then its lines
     // through the user's client. Never into a Provisional, Superseded or
-    // Reversed journal.
+    // Reversed journal. The ERP's reverseJournalEntry does not come through
+    // here: it writes as the system, gated on Edit on Journal Entries.
     insert: and(
       inCompany("companyId", "create"),
       exists(
@@ -1195,6 +1197,7 @@ export const manifest = {
       inCompany("companyId", "delete")
     )
   }),
+  paymentRequest: company(),
   paymentTerm: company(),
   // Government contracting Phase 5a: payroll totals imported from CSV.
   payrollPeriodTotal: company(),

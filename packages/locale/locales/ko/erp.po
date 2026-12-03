@@ -2351,6 +2351,9 @@ msgstr "읽을 수 있는 공급업체 ID가 목록, 양식 및 드롭다운에 
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "준비 상태 확인에 실패했습니다. <0>준비 상태로 이동</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "준비됨 요청은 Ramp에 별도의 송장으로 전송됩니다."
+
 msgid "A receipt is created"
 msgstr "입고가 생성되었습니다"
 
@@ -2566,6 +2569,12 @@ msgstr "승인하려면 서명이 선택사항입니다"
 
 msgid "A signature is required to approve"
 msgstr "승인하려면 서명이 필수입니다"
+
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "단계당 사진은 최대 {MAX_PHOTO_CAPTURES}장까지 가능합니다"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "한 단계에는 사진을 최대 {MAX_PHOTO_CAPTURES}장까지 추가할 수 있습니다."
 
 msgid "A step needs a name."
 msgstr "단계에 이름이 필요합니다."
@@ -3482,8 +3491,14 @@ msgstr "경로 추가"
 msgid "Add Payment"
 msgstr "지불 추가"
 
+msgid "Add payment request"
+msgstr "지불 요청 추가"
+
 msgid "Add Permissions"
 msgstr "권한 추가"
+
+msgid "Add photo"
+msgstr "사진 추가"
 
 msgid "Add Predecessor"
 msgstr "선행 품목 추가"
@@ -3511,6 +3526,12 @@ msgstr "요율 추가"
 
 msgid "Add Receipt"
 msgstr "입고 추가"
+
+msgid "Add reference image: {label}"
+msgstr "참조 이미지 추가: {label}"
+
+msgid "Add request"
+msgstr "요청 추가"
 
 msgid "Add Requirement"
 msgstr "요구사항 추가"
@@ -6547,7 +6568,7 @@ msgid "Calculate from BOM"
 msgstr "BOM에서 계산"
 
 msgid "Calculated <0/>"
-msgstr "계산됨 <0/>"
+msgstr "계산된 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "계산된 완성품 유통기한"
@@ -6693,6 +6714,9 @@ msgstr "발주서 취소"
 
 msgid "Cancel purchase order {target}"
 msgstr "발주서 {target} 취소"
+
+msgid "Cancel request"
+msgstr "요청 취소"
 
 msgid "Cancel Request"
 msgstr "요청 취소"
@@ -7394,6 +7418,9 @@ msgstr "먼저 품목을 선택하세요."
 
 msgid "Choose the new parent"
 msgstr "새 상위 항목 선택"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "이 요청을 지급한 전기된 지불을 선택하세요."
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "이 계약이 청구하는 서비스를 선택하세요. 각 서비스는 그리드에서 가격을 책정할 수 있는 반복 라인으로 추가됩니다."
@@ -8427,6 +8454,9 @@ msgstr "계약 금액"
 msgid "Contract Value"
 msgstr "계약 금액"
 
+msgid "Contract WIP"
+msgstr "계약 재공품"
+
 msgid "Contraction"
 msgstr "축소"
 
@@ -8876,8 +8906,8 @@ msgstr "원가 센터"
 msgid "Cost Centers"
 msgstr "원가 센터"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "계약 프로젝트에 청구된 원가입니다. 매출 실행은 매출이 발생하면 이를 매출원가로 이동합니다."
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "계약 재공품 프로젝트에 부과된 원가입니다. 매출 실행은 매출이 발생하는 만큼 이를 매출원가로 이동합니다"
 
 msgid "Cost charged to Expense projects"
 msgstr "비용 프로젝트에 청구된 원가"
@@ -8948,6 +8978,9 @@ msgstr "원가 처리"
 msgid "Cost Treatment"
 msgstr "원가 처리"
 
+msgid "Cost Treatments"
+msgstr "원가 처리 방식"
+
 msgid "Cost Type"
 msgstr "원가 유형"
 
@@ -8971,6 +9004,9 @@ msgstr "원가 계산 방법"
 
 msgid "Costs"
 msgstr "원가"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "원가는 사용 개시될 때까지 건설 중인 자산을 구성합니다"
 
 msgid "Costs posted"
 msgstr "기록된 원가"
@@ -9960,6 +9996,9 @@ msgstr "고객 유형"
 
 msgid "Customer VAT"
 msgstr "고객 사업자등록번호"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "고객 작업입니다. 원가는 매출이 발생할 때까지 프로젝트 재공품에 보관됩니다"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "고객 대손 처리 (부실채권)"
@@ -11071,11 +11110,17 @@ msgstr "...을(를) 위한 보증금"
 msgid "Deposit for {document} (its invoices only)"
 msgstr "{document}의 선금액 (그 송장만)"
 
+msgid "Deposit requests"
+msgstr "예치금 요청"
+
 msgid "Deposit:"
 msgstr "보증금:"
 
 msgid "Deposits"
 msgstr "보증금"
+
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "송장이 생성되기 전에 공급업체에 지급하는 예치금입니다."
 
 msgid "Depot"
 msgstr "창고"
@@ -11924,6 +11969,12 @@ msgstr "각 기간은 마지막 날에 송장이 발행되며, 단위를 사용�
 msgid "Each period is one month, for the month rate."
 msgstr "각 기간은 1개월이며, 월별 요금으로 청구됩니다."
 
+msgid "Each photo needs a different id"
+msgstr "각 사진에는 서로 다른 ID가 필요합니다"
+
+msgid "Each photo needs a different label"
+msgstr "각 사진에는 서로 다른 레이블이 필요합니다"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "각 물리적 개는 자신의 추적 대상과 고유 번호를 받습니다 — 하나의 추적 대상, 하나의 개."
 
@@ -12327,6 +12378,10 @@ msgstr "이유 편집"
 
 msgid "Edit Receipt"
 msgstr "입고 편집"
+
+#. placeholder {0}: request.requestNumber
+msgid "Edit request {0}"
+msgstr "요청 {0} 편집"
 
 msgid "Edit Revision"
 msgstr "리비전 편집"
@@ -12791,6 +12846,9 @@ msgstr "등록"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "만료일을 설정하기 전에 배치 번호를 입력하세요."
+
+msgid "Enter a label"
+msgstr "라벨 입력"
 
 msgid "Enter a quantity"
 msgstr "수량을 입력하세요"
@@ -13387,6 +13445,9 @@ msgstr "계획 주문을 {date}(으)로 앞당김"
 
 msgid "Expedite purchase order {target} to {date}"
 msgstr "발주서 {target}을(를) {date}로 앞당기기"
+
+msgid "Expense"
+msgstr "비용"
 
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "매출채권 정산 시 회수 불가로 상각된 고객 잔액에 대한 비용 계정"
@@ -16142,9 +16203,6 @@ msgstr "검사 실패"
 msgid "Inspection Failed"
 msgstr "검사 실패"
 
-msgid "Inspection file"
-msgstr "검사 파일"
-
 msgid "Inspection In Progress"
 msgstr "검사 진행 중"
 
@@ -16304,6 +16362,9 @@ msgstr "로"
 #. placeholder {0}: newParent.name
 msgid "Into {0}"
 msgstr "{0}(으)로"
+
+msgid "Introduction"
+msgstr "소개"
 
 msgid "inv"
 msgstr "재고"
@@ -17089,6 +17150,9 @@ msgstr "계속 편집"
 msgid "Keep existing pricing, only add new items"
 msgstr "기존 가격 책정을 유지하고 새 품목만 추가합니다."
 
+msgid "Keep full resolution"
+msgstr "원본 해상도 유지"
+
 msgid "Keep Job"
 msgstr "작업 지시 유지"
 
@@ -17743,6 +17807,9 @@ msgstr "라인 {line}에 계정 번호가 없습니다."
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "라인 {line}: 계정 {accountNumber}은(는) 이미 라인 {firstLine}에 있습니다. 각 계정을 한 라인에만 넣으세요."
 
+msgid "Line {lineNumber}"
+msgstr "라인 {lineNumber}"
+
 msgid "line {position}"
 msgstr "{position}번 라인"
 
@@ -18244,6 +18311,15 @@ msgstr "MACRS 자산 분류"
 msgid "Made"
 msgstr "생산됨"
 
+msgid "Made parts are left off picking lists"
+msgstr "제작 부품은 피킹 리스트에서 제외됩니다"
+
+msgid "Made parts are picked from stock"
+msgstr "제작 부품은 재고에서 피킹합니다"
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr "제작 부품은 자체 라인에서 나오므로 릴리스 시 생성되는 피킹 리스트에서 제외됩니다. 완성된 서브 어셈블리를 선반에 보관하는 경우 켜세요."
+
 msgid "Magic link"
 msgstr "매직 링크"
 
@@ -18530,8 +18606,18 @@ msgstr "라이트 모드로 표시"
 msgid "Mark not done"
 msgstr "미완료로 표시"
 
+msgid "Mark paid"
+msgstr "지급 완료로 표시"
+
 msgid "Mark Partial"
 msgstr "부분 수락"
+
+msgid "Mark Ready"
+msgstr "준비됨으로 표시"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "요청 {0} 지급 완료로 표시"
 
 msgid "Mark reviewed"
 msgstr "검토로 표시"
@@ -19232,6 +19318,9 @@ msgstr "{itemName} 위로 이동"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}에서 {itemName} 위로 이동"
+
+msgid "Move back to Planned"
+msgstr "계획됨으로 되돌리기"
 
 msgid "Move batch"
 msgstr "배치 이동"
@@ -20206,6 +20295,9 @@ msgstr "권한 없음"
 msgid "No authorization code was returned"
 msgstr "인증 코드가 반환되지 않음"
 
+msgid "No automatic request: this invoice already has {requestCount} payment requests."
+msgstr "자동 요청 없음: 이 송장에 이미 지불 요청이 {requestCount}건 있습니다."
+
 msgid "No available filters"
 msgstr "사용 가능한 필터가 없습니다"
 
@@ -20881,6 +20973,9 @@ msgstr "이 계정의 이 기간에 전기된 전표가 없습니다."
 msgid "No posted opening balance"
 msgstr "전기된 개시 잔액이 없습니다."
 
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "연결할 전기된 지불이 아직 없습니다. 먼저 이 문서에서 공급업체에 대한 지불을 전기하세요."
+
 msgid "No posted reimbursement lines"
 msgstr "전기된 환급 라인 없음"
 
@@ -20919,6 +21014,9 @@ msgstr "이 공정작업에 대해 아직 기록된 생산 이벤트가 없습�
 
 msgid "No production recorded yet."
 msgstr "아직 기록된 생산이 없습니다."
+
+msgid "No project accounting"
+msgstr "프로젝트 회계 미적용"
 
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "아직 프로젝트 청구 송장이 없습니다. 야간 청구 실행이 청구 기간당 하나를 초안으로 작성합니다."
@@ -21685,6 +21783,9 @@ msgstr "끔 — 동기화 외부에서 처리됨"
 msgid "Off — released revisions stay editable"
 msgstr "꺼짐 — 릴리스된 리비전은 편집 가능한 상태로 유지됨"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "끄기: 더 빠르게 업로드하도록 사진 크기를 3000 px로 줄입니다."
+
 msgid "Officer"
 msgstr "담당자"
 
@@ -22095,6 +22196,9 @@ msgstr "미결 매출채권"
 msgid "Open Audit Log"
 msgstr "감사 로그 열기"
 
+msgid "Open balance"
+msgstr "미지급 잔액"
+
 msgid "Open batch"
 msgstr "미결 배치"
 
@@ -22112,6 +22216,10 @@ msgstr "개설일"
 
 msgid "Open Dispatches"
 msgstr "미결 유지보수 지시"
+
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "파일 열기: {0}"
 
 msgid "Open in Carbon"
 msgstr "Carbon에서 열기"
@@ -22193,6 +22301,10 @@ msgstr "공급업체 및 기간별 미결 매입채무"
 
 msgid "Open Person"
 msgstr "개인 열기"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "사진 열기: {0}"
 
 msgid "Open Project"
 msgstr "미결 프로젝트"
@@ -22410,6 +22522,9 @@ msgstr "작업자"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "작업자는 PIN 인증을 통해 공유 워크스테이션을 사용할 수 있습니다."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "작업자는 단계를 기록하기 전에 필수 사진을 모두 촬영해야 합니다."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "작업자에게 미출고 시리얼 및 배치 부품에 대한 경고가 표시되며, 그래도 완료 처리할 수 있습니다."
@@ -22789,6 +22904,9 @@ msgstr "페이지"
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "{documentPageCount}페이지 중 {pdfViewPage}페이지"
 
+msgid "Paid"
+msgstr "지급됨"
+
 msgid "Paid Amount:"
 msgstr "지급액:"
 
@@ -22960,6 +23078,9 @@ msgstr "부품"
 msgid "Parts & items"
 msgstr "부품 & 품목"
 
+msgid "Parts of the open balance to pay by a date."
+msgstr "기한별로 지급할 미지급 잔액의 일부입니다."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "부품은 차례대로 실행됩니다 — 예: 톱 또는 레이저 테이블."
 
@@ -23094,6 +23215,12 @@ msgstr "지불 ID"
 
 msgid "Payment Rate"
 msgstr "지불 환율"
+
+msgid "Payment requests"
+msgstr "지불 요청"
+
+msgid "Payment Requests"
+msgstr "지불 요청"
 
 msgid "Payment Rows"
 msgstr "지불 행"
@@ -23318,8 +23445,17 @@ msgstr "전화번호"
 msgid "Phone Number"
 msgstr "전화번호"
 
+msgid "Photo {number}"
+msgstr "사진 {number}"
+
+msgid "Photo {number} label"
+msgstr "사진 {number} 라벨"
+
 msgid "Photo uploaded successfully"
 msgstr "사진이 업로드되었습니다"
+
+msgid "Photos"
+msgstr "사진"
 
 msgid "Physical printers available for assignment."
 msgstr "할당 가능한 물리적 프린터입니다."
@@ -23392,6 +23528,9 @@ msgstr "라이브러리에서 기존 규칙을 선택하거나 새 규칙을 만
 
 msgid "Pick List"
 msgstr "피킹 목록"
+
+msgid "Pick made parts on release"
+msgstr "릴리스 시 제작 부품 피킹"
 
 msgid "Pick one of its fields"
 msgstr "필드 중 하나를 선택하세요"
@@ -23602,6 +23741,9 @@ msgstr "계획된 가치"
 msgid "Planned value (BCWS)"
 msgstr "계획된 가치(BCWS)"
 
+msgid "Planned: expected, not yet due"
+msgstr "계획됨: 예정, 아직 기한 전"
+
 msgid "Planning"
 msgstr "계획"
 
@@ -23761,8 +23903,8 @@ msgstr "전기 및 이메일"
 msgid "Post and send via Stripe"
 msgstr "Stripe를 통해 전기 및 전송"
 
-msgid "Post applied burden for Contract projects"
-msgstr "계약 프로젝트에 대해 적용된 간접비 전기"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "계약 재공품 프로젝트에 적용된 간접비를 전기합니다"
 
 msgid "Post Comment"
 msgstr "댓글 게시"
@@ -25073,6 +25215,9 @@ msgstr "견적, 주문, 주문형 구성(Configure-to-Order)"
 msgid "R&D Tax"
 msgstr "R&D 세금"
 
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "연구개발, 입찰 및 내부 작업입니다. 원가는 프로젝트 비용으로 전기됩니다"
+
 msgid "Raise it at the weekly status call"
 msgstr "매주 상태 검토 회의에서 제기하세요"
 
@@ -25231,6 +25376,12 @@ msgstr "마감 준비 완료"
 
 msgid "ready to keep or revert"
 msgstr "유지하거나 되돌릴 준비됨"
+
+msgid "Ready: due to pay"
+msgstr "준비됨: 지급 예정"
+
+msgid "Ready: due, send to Ramp"
+msgstr "준비됨: 기한 도래, Ramp로 전송"
 
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "실제 주문은 먼저 해당 주의 수요 예측을 소모한 후, 회사의 범위 내에서 이전 및 이후 주의 수요를 소모합니다. 따라서 예측 수요와 실제 수요가 동일한 단위에 대해 동시에 계획되지 않습니다."
@@ -25630,6 +25781,9 @@ msgstr "참조"
 msgid "Reference image"
 msgstr "참조 이미지"
 
+msgid "Reference image: {label}"
+msgstr "참조 이미지: {label}"
+
 msgid "Refresh"
 msgstr "새로고침"
 
@@ -25865,6 +26019,12 @@ msgstr "남음"
 msgid "Remaining after split stays on the original row."
 msgstr "분할 후 남은 수량은 원래 행에 유지됩니다."
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr "공급업체별 잔액을 가장 빠른 만기순으로 정렬합니다. 계획됨 요청은 알림이며, 준비됨 요청은 지급 기한이 있습니다."
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr "공급업체별 잔액을 가장 빠른 만기순으로 정렬합니다. 계획됨 요청은 알림이며, 준비됨 요청은 Ramp로 넘어갑니다."
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "재측정 전표 (유효 날짜 및 분류는 확인 시 검증됩니다):"
 
@@ -26007,6 +26167,12 @@ msgstr "경로 제거"
 
 msgid "Remove PDF"
 msgstr "PDF 제거"
+
+msgid "Remove photo {number}"
+msgstr "사진 {number} 제거"
+
+msgid "Remove reference"
+msgstr "참조 제거"
 
 msgid "Remove row"
 msgstr "행 제거"
@@ -26340,6 +26506,12 @@ msgstr "재인쇄 작업 지시 생성됨"
 msgid "Request a new invite"
 msgstr "새 초대권 요청"
 
+msgid "Request actions"
+msgstr "요청 작업"
+
+msgid "Request added"
+msgstr "요청이 추가되었습니다"
+
 msgid "Request Approval"
 msgstr "승인 요청"
 
@@ -26349,8 +26521,14 @@ msgstr "요청 날짜"
 msgid "Request Force Delete"
 msgstr "요청 강제 삭제"
 
+msgid "Request marked paid"
+msgstr "요청이 지급 완료로 표시되었습니다"
+
 msgid "Request Quote"
 msgstr "견적 요청"
+
+msgid "Request updated"
+msgstr "요청이 업데이트되었습니다"
 
 msgid "Requested"
 msgstr "요청됨"
@@ -28750,8 +28928,8 @@ msgstr "모듈 단위로 접근 권한을 설정한 다음, 모듈을 펼쳐 각
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "전기 계정에 설정: 허용 가능 또는 명시적, 상호 합의 또는 직접 관련 비허용. 비허용 계정 또는 요소에 전기된 원가는 프로젝트 원장에서 비허용으로 표시되며 청구 가능 항목이 되지 않습니다."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "프로젝트에 설정하면 프로젝트의 원가 전기 위치를 결정합니다: 통계는 각 청구의 자체 계정을 유지하고 프로젝트에 태그를 지정하고, 비용은 프로젝트 비용에 전기하고, 계약은 프로젝트 재공품에 전기합니다."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "프로젝트에 설정하면 프로젝트의 원가가 전기될 위치를 결정합니다. 프로젝트 회계 미적용은 각 부과 금액의 고유 계정을 유지하고 프로젝트 태그만 지정합니다. 비용은 프로젝트 비용으로 전기됩니다. 계약 재공품은 매출이 발생할 때까지 원가를 프로젝트 재공품에 보관합니다. 고정자산은 건설 중인 자산을 구성합니다."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "프로젝트에 설정하면, 원가가 무엇을 위한 것인지 나타냅니다: 직접(정부 계약), 상용, 간접, IR&D 또는 B&P. DCAA 모드는 모든 프로젝트에서 하나를 요구합니다."
@@ -29345,6 +29523,9 @@ msgstr "{parentCurrency}로 표시"
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "처음 {limit}행을 표시하고 있습니다. 나머지를 보려면 검색하거나 필터를 적용하세요."
+
+msgid "Showing the first {PAGE}. Narrow the filter to see more."
+msgstr "처음 {PAGE} 표시 중입니다. 더 보려면 필터를 좁히세요."
 
 msgid "Showing the first 500 lines"
 msgstr "처음 500줄을 표시하고 있습니다"
@@ -29998,6 +30179,9 @@ msgstr "여전히 대금이 남음"
 msgid "Still Owed"
 msgstr "여전히 대금이 남음"
 
+msgid "Still to request"
+msgstr "아직 요청하지 않음"
+
 msgid "Stock"
 msgstr "재고"
 
@@ -30221,6 +30405,9 @@ msgstr "스타일 기본값"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "칸반 테이블에 표시할 칸반 출력 스타일"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr "서브 어셈블리와 기타 제작 부품은 작업 지시의 나머지 부품과 함께 선반에서 피킹합니다."
 
 msgid "Sub-assembly"
 msgstr "부분 조립"
@@ -31639,8 +31826,8 @@ msgstr "이 로트/일련번호의 수정된 유효기한으로, 변경 후 기�
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "프로젝트 시간의 원가 등급(예: Engineer II)으로, 기록될 때 시간에 가격을 책정하는 유효 날짜 원가 시간당 요율이 있습니다."
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "고정자산을 구축하는 프로젝트의 원가 처리. 해당 비용은 건설 중인 자산에 전기되며, 프로젝트당 하나와 최종 고정자산 요소당 하나, 서비스 배치까지."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "고정자산으로 표시되는, 고정자산을 구축하는 프로젝트의 원가 처리 방식입니다. 이 프로젝트의 부과 금액은 사용 개시 전까지 건설 중인 자산으로 전기됩니다. 건설 중인 자산은 프로젝트당 하나, 최종 자산 요소마다 하나씩 있습니다."
 
 msgid "The CSV file is empty."
 msgstr "CSV 파일이 비어있습니다."
@@ -32429,8 +32616,8 @@ msgstr "프로젝트가 보류되고 새 청구를 받지 않습니다. 미결 �
 msgid "The Project WIP default account is empty."
 msgstr "프로젝트 재공품 기본 계정이 비어 있습니다."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "프로젝트의 비용 처리가 계약이 아닙니다."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "프로젝트의 원가 처리 방식이 계약 재공품이 아닙니다."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "프로젝트의 재고는 같은 고객의 프로젝트로만 이동합니다."
@@ -33640,8 +33827,8 @@ msgstr "휴무"
 msgid "Time off is charged to a leave element."
 msgstr "휴가는 휴가 항목에 배분됩니다."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "이 카테고리의 시간은 요율이 설정될 때까지 비용 또는 계약 프로젝트에 전기할 수 없습니다."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "이 범주의 시간은 요율이 설정되기 전까지 비용 또는 계약 재공품 프로젝트로 전기할 수 없습니다."
 
 msgid "Time settings updated"
 msgstr "시간 설정이 업데이트되었습니다"
@@ -33739,6 +33926,9 @@ msgstr "대상 위치"
 
 msgid "To next week"
 msgstr "다음 주까지"
+
+msgid "To pay"
+msgstr "지급 예정"
 
 msgid "To pick"
 msgstr "피킹"
@@ -34068,6 +34258,9 @@ msgstr "추적 번호"
 msgid "Tracking Number"
 msgstr "운송장 번호"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "추적 전용입니다. 원가는 평소의 계정을 그대로 유지하며 프로젝트 태그가 지정됩니다"
+
 msgid "Tracking type"
 msgstr "추적 유형"
 
@@ -34204,9 +34397,6 @@ msgid "Travelers print at the pick"
 msgstr "피킹 시 작업 이동표 인쇄"
 
 msgid "Treatment"
-msgstr "처리"
-
-msgid "Treatments"
 msgstr "처리"
 
 msgid "Tree"
@@ -34658,6 +34848,9 @@ msgstr "매핑되지 않은 값"
 msgid "Unmatched"
 msgstr "일치하지 않음"
 
+msgid "Unpaid order total"
+msgstr "미지급 주문 총액"
+
 msgid "Unpick"
 msgstr "피킹 취소"
 
@@ -34746,6 +34939,10 @@ msgstr "UoM"
 #. placeholder {0}: formatQuantity(quantityOnHand)
 msgid "Up to {0} {unitOfMeasure}"
 msgstr "최대 {0} {unitOfMeasure}"
+
+#. placeholder {0}: formatter.format(allowance)
+msgid "Up to {0} can still be requested."
+msgstr "최대 {0}까지 추가로 요청할 수 있습니다."
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35041,7 +35238,7 @@ msgstr "자재 명세서 사용"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr "{0}의 계산된 원가를 사용"
+msgstr "{0}에 계산된 원가 사용"
 
 msgid "Use the record's value"
 msgstr "레코드 값 사용"
@@ -35968,6 +36165,9 @@ msgstr "이 작업의 의미"
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "이 시간 항목이 다음 중 무엇으로 계산되는지 — 노무 (작업자 시간), 기계 (가공 시간), 또는 셋업 (교환 시간); 각각은 다른 요율로 누적됩니다."
 
+msgid "What to photograph, e.g. Top view"
+msgstr "촬영할 대상, 예: 위에서 본 모습"
+
 msgid "What to set up"
 msgstr "설정할 항목"
 
@@ -36421,6 +36621,9 @@ msgstr "{0} 예비비 포함"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "{week}만 사용하고 {month}이나 {day}가 없으면, 연도는 해당 주가 속한 연도입니다. 예: 2027년 1월 1일은 2026년 53주차에 속합니다."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "지정된 사진이 없으면 작업자가 선택 사항으로 사진 한 장을 첨부할 수 있습니다."
 
 msgid "With Previous"
 msgstr "이전 공정과 함께"

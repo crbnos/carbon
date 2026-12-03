@@ -20,6 +20,7 @@ import {
   pageOfTable,
   pageOfUrl,
   pagesOf,
+  pagesOfUrl,
   readersOf,
   readPages,
   routeUrl,
@@ -335,7 +336,62 @@ describe("pageOfUrl", () => {
     expect(pageOfUrl("/x")).toBeUndefined();
     expect(pageOfUrl("/somewhere/else")).toBeUndefined();
   });
+
+  it("gives every URL of every path the pages that splitting each path again gives", () => {
+    const urls = PAGES.flatMap((page) =>
+      page.paths.flatMap((path) => {
+        const filled = path.replaceAll(/\$[^/]+/g, "id1");
+        return [
+          path,
+          filled,
+          `${filled}/`,
+          `${filled}/more/deeper`,
+          `${filled}?tab=1#top`,
+          `${filled}X`,
+          filled.split("/").slice(0, -1).join("/")
+        ];
+      })
+    );
+    urls.push("", "/", "/x", "/somewhere/else", "x/inventory/receipts");
+    for (const url of urls)
+      expect(pagesOfUrl(url, PAGES), url).toEqual(resplit(url, PAGES));
+  });
+
+  it("keeps a tie in the order of the pages it is given", () => {
+    const pages = [
+      { id: "b", paths: ["/x/$id/files", "/x/part"] },
+      { id: "a", paths: ["/x/part/files"] },
+      { id: "c", paths: ["/x/part/$tab"] }
+    ];
+    for (const url of ["/x/part/files", "/x/part", "/x/tool/files", "/y"])
+      expect(pagesOfUrl(url, pages), url).toEqual(resplit(url, pages));
+    expect(pagesOfUrl("/x/part/files", pages)).toEqual(["b", "a", "c"]);
+    expect(pagesOfUrl("/x/part/files", [...pages].reverse())).toEqual([
+      "c",
+      "a",
+      "b"
+    ]);
+  });
 });
+
+/** `pagesOfUrl` with every path split on every call, by the exported parts. */
+function resplit(
+  pathname: string,
+  pages: readonly { id: string; paths: readonly string[] }[]
+): string[] {
+  const url = urlSegments(pathname);
+  let best = 0;
+  let found: string[] = [];
+  for (const page of pages)
+    for (const path of page.paths) {
+      const length = urlCoverage(path, url);
+      if (length === 0 || length < best) continue;
+      if (length > best) found = [];
+      best = length;
+      if (!found.includes(page.id)) found.push(page.id);
+    }
+  return found;
+}
 
 describe("pageOfRow", () => {
   it("names the owning page of an unshared table", () => {

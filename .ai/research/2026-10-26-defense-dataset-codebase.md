@@ -93,7 +93,7 @@ Paths under `datasets/` mean `packages/database/src/datasets/`.
   - So a dataset left out of it has its workflow definitions untested.
 - `validate-assembly.test.ts:6` imports satellite only. It needs no change.
 
-### "Adding an industry" (rule file `.claude/rules/onboarding-company-templates.md:506-533`), checked against code
+### "Adding an industry" (rule file `packages/database/src/datasets/docs/onboarding-company-templates.md:506-533`), checked against code
 
 | # | Rule step | Verified? | Evidence |
 |---|---|---|---|
@@ -435,7 +435,7 @@ It runs on every pre-commit that touches `packages/database/` (rule `:603-607`).
 | **Export-control fields (ECCN / USML / country of origin / HTS)** | **Not found** as columns. The `item` columns are `active, assignee, changeOrderId, …, itemTrackingType, mpn, …, thumbnailPath, trackingMethod, type, unitOfMeasureCode` (generated `types.ts` `item` Row). | **Partly, as a custom field.** Satellite seeds `{ table: "part", name: "Export classification (ECCN)", dataType: "Text" }` (`data/satellite/ops.ts:506-510`). `CustomFieldSpec` defines a field but carries **no per-part value** (`types.ts:2069-2075`). |
 | **Export rule on sales docs** | Sales enforcement rules can test `customer.location.countryCode` and customer type. Satellite seeds "ITAR spacecraft — US ship-to only", severity error, on SO and invoice lines for `SAT-1000` and `ADCS-001` (`data/satellite/items.ts:948-961`). | **Yes** (`items.enforcementRules`, `types.ts:535`; spec `:455-491`). It cannot be shown firing, because every party shares one country (§2D). |
 | **Serial and lot tracking** | `ItemSpec.trackingType: "Inventory" \| "Non-Inventory" \| "Serial" \| "Batch"` (`types.ts:283`). Satellite: `SAT-1000` and `RW-010` Serial; `BAT-LIION-48V` and `MAT-AL7075-PLT` Batch (`data/satellite/items.ts:36-60,153-156,285-290`). Serial sequences: `ops.serialSequences` (`types.ts:2077-2088`; satellite `ops.ts:512-516`). Lot attributes: `items.batchProperties`, e.g. "Heat number", "Mill cert received" (`data/satellite/items.ts:1029-1040`). Shelf life: `inventory.shelfLives` (`types.ts:662`). | **Yes** |
-| **Traceability graph** | `trackedEntity` nodes and `trackedActivity` + Input/Output edges (`.claude/rules/traceability-model.md:11-20`); route group `apps/erp/app/routes/x+/traceability+/`. | **Yes.** `inventory.onHandTracked` with statuses Available / On Hold / Rejected / Scrapped (`types.ts:560-580`), `production.genealogyInputs` + `genealogyAssembly` (finished serial built from consumed lots) (`types.ts:1206-1236,1346-1347`). |
+| **Traceability graph** | `trackedEntity` nodes and `trackedActivity` + Input/Output edges (`apps/erp/app/modules/inventory/docs/traceability-model.md:11-20`); route group `apps/erp/app/routes/x+/traceability+/`. | **Yes.** `inventory.onHandTracked` with statuses Available / On Hold / Rejected / Scrapped (`types.ts:560-580`), `production.genealogyInputs` + `genealogyAssembly` (finished serial built from consumed lots) (`types.ts:1206-1236,1346-1347`). |
 | **Certificate of conformance** | **Not found** as a document or PDF. `packages/documents/src/pdf/` has no CoC (file list). CoC appears only as text: an inspection step "Certificate of conformance matches PO and drawing revision" (`data/satellite/quality.ts:348`) and the quality-doc templates (`apps/erp/app/modules/quality/quality-document-templates.ts:3265`). | Only as a step or text inside a quality document or inspection |
 | **First article inspection** | **No FAI module.** `inspectionDocumentUsage` enum is `'Receipt'` only, "extensible: 'FAI', 'Production' later" (`migrations/20260722040401_inbound-inspection-execution.sql:5-7`; generated `types.ts` `inspectionDocumentUsage: ["Receipt"]`). Precision fakes it with a procedure ("Report format: AS9102 FAI form 3", `data/precision/foundation.ts:658-709`), a training (`precision/ops.ts:361-383`) and a `job` Yes/No custom field "First article required" (`precision/ops.ts:506`). | Only by imitation (procedure + quality document + custom field) |
 | **Inspection plans and sampling** | `items.inspectionPlans` (drawing number, AQL, features) (`types.ts:505-515,534`). `quality.inspections` covers receipt and job-operation lots (`types.ts:1521`). Z1.4 / ISO 2859-1 sampling (`packages/database/AGENTS.md` `./sampling`). | **Yes** |
@@ -463,7 +463,7 @@ What `CONTROLLED_ENVIRONMENT` changes:
 - Audit logging is mandatory (`.claude/rules/audit-log-system.md:74-83`; enable at
   `commercial-licensing.md` "Audit log").
 - Default URLs move to `itar.carbon.ms` (`env/src/index.ts:320-340`).
-- The Onshape panel follows the same session policy (`.claude/rules/onshape-panel.md`, "Panel auth").
+- The Onshape panel follows the same session policy (`packages/ee/src/onshape/AGENTS.md`, "Panel auth").
 
 **Satellite already has defense flavour.** This matters for keeping the two stories distinct:
 

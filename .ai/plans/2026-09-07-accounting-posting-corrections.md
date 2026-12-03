@@ -570,7 +570,7 @@ pnpm exec tsx scripts/run-local-accounting-check.ts deno test --no-lock --allow-
 
 **Depends on:** Task 16
 **Files:**
-- Modify: `.claude/rules/accounting-sync-handlers.md`, `.claude/rules/numeric-precision.md` — corrected denominations/provider boundaries and source precision.
+- Modify: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `.claude/rules/numeric-precision.md` — corrected denominations/provider boundaries and source precision.
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — current natural-balance sign/test commands and CTA integration facts.
 - Update: the linked spec's implementation changelog and this progress checklist with actual evidence.
 - Regenerate: affected `packages/locale/locales/` catalogs through `/translate`; no hand-invented glossary terms.

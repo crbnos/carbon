@@ -1,0 +1,106 @@
+# Accounting sync
+
+How Carbon mirrors its parties, documents, payments and journals into Xero, QuickBooks Online and Rillet.
+
+## The rules are the test titles
+
+```bash
+# The engine, the providers' mappers, tax, costing, the sync switch
+cd packages/ee && pnpm exec vitest list src/accounting
+# The ledger, the reconciler, the sweeps, the subscription invariant
+cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/accounting \
+  src/inngest/functions/integrations/reconcile src/inngest/functions/events/subscriptions-mapping
+# Tenant scoping, bill costing, payment push and pull, the drain while sync is off
+cd e2e && pnpm exec vitest list database/integrations/accounting-sync \
+  database/integrations/accounting-sync-journals.test.ts
+```
+
+- The reconciler's decision table is `reconcile-golden.test.ts`; change it with the decision.
+- No provider sandbox runs in CI. A payload marked `VERIFY` in a provider file is unconfirmed.
+
+## Rules no test proves yet
+
+- Sync cannot be turned on while a required account or a used tax code is unmapped (`update-sync-enabled` in `apps/erp/app/modules/settings/settings.server.ts`).
+- One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
+- After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
+- An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
+- Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration (`getPeriodExternalGlSyncReadiness`).
+- Voiding a synced invoice or bill voids the provider's copy on Rillet and Xero only (`pushXeroVoids`).
+
+## Where to start reading
+
+- What should happen to one entity now: `computeReconcileDecision` (`reconcile.ts`), applied by `reconcileEntities`.
+- The ledger: `enqueueSyncOperations`, `drainSyncOperations`, `getSyncOperationCloseDecision` (`accounting-sync-operations.ts`).
+- Which journals push: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
+- One entity's push or pull: `SyncFactory`, then `BaseEntitySyncer` (`core/types.ts`) and the provider's `entities/` folder.
+- Document lines: `loadBillCostingLines`, `buildSalesDocumentComponents`, `planBillTaxLines`.
+- The crons: the `accounting-*.ts` files beside the ledger.
+
+## Domain terms
+
+- Carbon owns everything — every provider forces masters and documents to push only; the provider is a mirror. Provider payments are the one inbound flow; a pull never overwrites a linked record.
+- Events are hints — `events/sync.ts` and the outbound sweep pass refs to the same `reconcileEntities`, which decides from current state, never from the event's change. Webhooks are latency; the pull sweep is inbound correctness; the outbound sweep (`SWEEP_LOOKBACK_DAYS`) is outbound correctness; the journal backfill covers older journals.
+- Operation ledger — `accountingSyncOperation`: every sync is enqueued, then drained. Pending, In Flight, then Completed, Failed, Warning, Skipped or Excluded. A no-op is never Completed; a push success with no external id fails.
+- Sync switch — `syncEnabled` in the integration's metadata, read only through `isAccountingSyncEnabled`. Not `companyIntegration.active`. While off, only Import customers & vendors runs.
+- Disposition — a journal whose document syncs as a provider document is Excluded as `DOC_BACKED`. `Manual` and `Opening Balance` journals never sync (`syncable: false`). Source types with `defaultEnabled: false` in `POSTING_POLICY` push only when the company turns them on.
+- The accounting cutover — a Provisional or Superseded journal never syncs. Documents sync by their own status: a bill, a charge or an invoice's revenue read needs a Posted journal and parks `UNMAPPED_ACCOUNTS` without one; payments, memos and reimbursements read no journal. Journals the enable rebuilds are recorded Excluded (`keepOutOfProviderSync`).
+- Account-costed replay — a bill, a charge and an invoice's revenue account are replayed from the posted journal, never from today's defaults or the item. Provider items are non-tracked.
+- Service Revenue — a service job's invoice line takes its posted Service Revenue account (`serviceRevenueAccountId`), not the Sales account.
+- externalIntegrationMapping — the one store of external ids: one row per entity type, entity, integration and company; an external id is unique unless `allowDuplicateExternalId`. Besides the entity types it holds `employeeVendor`, `merchant`, `dimension`, `dimensionValue`, `taxCode`, `salesItem` and `shippingItem` rows.
+- Card charges as provider objects — a Charge with a supplier, or a Credit, syncs as the provider's native card charge (`isDocBackedCharge`) and its journal is `DOC_BACKED`. Payment, Cashback, Repayment and a Charge with no supplier push as journals. A charge's posting and VOID journals are found through journal lines with `documentType` Charge, never `charge.journalId`, so the void is never pushed twice.
+- Payment sync-back — when a family is in `documents` mode (`isPaymentSyncbackEnabled`), provider payments pull back as a Draft that is then posted, and Carbon-born Posted payments push. A payment with a mapping is provider-known and never pushed back.
+
+### Provider wire facts
+
+Xero:
+
+- A payment's `Account` must be a BANK-type account; a mapped code that is not one parks a Warning (`providers/xero/entities/payment.ts`).
+- `Reference` is dropped on an ACCPAY invoice, so a reimbursement's create recovery keys on `InvoiceNumber` (`providers/xero/entities/reimbursement.ts`).
+
+Rillet:
+
+- A payment body takes `date`, not `payment_date`, which Rillet refuses (`providers/rillet/provider.ts`).
+- There is no org-wide `/bill-payments` feed. `listBillPaymentsUpdatedSince` reads the bills changed since the cursor, then each bill's payments.
+
+QuickBooks Online:
+
+- `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).
+
+Dimensions:
+
+- Rillet sends every dimension on every line and creates a missing Field or value by name (`resolveLineDimensions`, `providers/rillet/entities/shared.ts`).
+- Xero and QuickBooks Online take at most 2 dimension slots (`XERO_MAX_JOURNAL_DIMENSION_SLOTS`, and `maxJournalDimensionSlots` in the QuickBooks provider).
+
+## Never
+
+- Write from a syncer outside `withTriggersDisabled`: the write fires the sync again.
+- Branch on a provider id. Declare a capability set (`PAYMENT_PUSH_PROVIDERS`, `MEMO_NATIVE_VOID_PROVIDERS`); the `no-integration-id-branching` check refuses the literal.
+- Write subscription rows in a migration, or subscribe `item` or `address`. `ensureProviderSubscriptions` converges them at runtime; an item subscription floods the provider with the parts catalog.
+- Hash the payload into the Rillet idempotency key (`buildRilletIdempotencyKey`): a retried create would duplicate the remote document.
+- Add a document entity type without its arm in `computeReconcileDecision`, `DOCUMENT_POSTED_STATUSES` and the executor's `MAPPED_TYPES`. It then never syncs, and nothing fails.
+
+## How it connects
+
+- accounting — the cutover, the period close check, the tie-out (`accountingSyncTieOut`).
+- invoicing — a pulled payment posts through `postPayment`; an invoice with a fixed asset disposal is refused (`assertNoAssetDisposalComponents`).
+- settings — the integration drawer: sync switch, account mapping, Tax Rates (`saveTaxCodeMappings`).
+- event system — the SYNC handler maps tables to entities (`TABLE_TO_ENTITY_MAP`).
+- ramp — shares the ledger; its charges and reimbursements sync here (`packages/ee/src/ramp/AGENTS.md`).
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/ee
+pnpm exec turbo run typecheck --filter=@carbon/jobs
+```
+
+## Design records
+
+- Reconciler: `.ai/specs/2026-08-12-accounting-sync-reconciler-unification.md`
+- Documents: `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`
+- Rules: `.claude/rules/event-system.md`
+- Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`
+
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/accounting-sync-handlers.md`, which loads for those files and points here.

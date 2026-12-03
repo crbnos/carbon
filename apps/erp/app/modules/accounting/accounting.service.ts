@@ -75,7 +75,6 @@ import type {
   KyselyDatabase,
   KyselyTx
 } from "@carbon/database/client";
-import { withTransaction } from "@carbon/database/client";
 import {
   addMovement,
   applyContractMovement,
@@ -134,12 +133,7 @@ import {
   isBalanced,
   round
 } from "@carbon/database/precision";
-import {
-  inOrder,
-  newIds,
-  rpcValue,
-  updateRowsById
-} from "@carbon/database/rows";
+import { inOrder, rpcValue, updateRowsById } from "@carbon/database/rows";
 import {
   buildDeferredTaxJournals,
   buildDepreciationJournals,
@@ -8127,7 +8121,7 @@ export async function postJournalEntry(
  *
  * The checks and the period come first, as a manual posting resolves them
  * (an "accounting" source: a Closed period refuses, a Locked one accepts).
- * The reversal is then written by `reverseRunJournals` in one transaction
+ * The reversal is then written by `writeJournalReversals` in one transaction
  * under a lock on the original, so a failure leaves nothing half done and two
  * reversals of one entry cannot both pass. Its writes bypass RLS and are
  * scoped by `companyId`, which the caller takes from its context; the
@@ -8145,10 +8139,15 @@ export async function reverseJournalEntry(
     userId: string;
   }
 ): Promise<
-  | { data: { id: string }; error: null }
-  | { data: null; error: { message: string } }
+  { data: { id: string }; error: null } | { data: null; error: unknown }
 > {
   const { companyId, userId } = data;
+  // A refusal written for the person: the operation shows it as it is.
+  const refusal = (message: string) => ({
+    data: null,
+    error: ruleError(message)
+  });
+
   const cutover = await requireAccountingCutover(client, companyId);
   if (cutover.error) return { data: null, error: cutover.error };
 
@@ -8161,36 +8160,29 @@ export async function reverseJournalEntry(
     .eq("companyId", companyId)
     .maybeSingle();
   if (original.error) return { data: null, error: original.error };
-  if (!original.data) {
-    return { data: null, error: { message: "Journal entry not found" } };
-  }
+  if (!original.data) return refusal("Journal entry not found");
   if (original.data.status !== "Posted") {
-    return {
-      data: null,
-      error: { message: "Can only reverse posted journal entries" }
-    };
+    return refusal("Can only reverse posted journal entries");
   }
   // A run's journal is reversed through its run: reversing the journal alone
   // leaves the revenue schedule rows Posted (that revenue could never be
   // recognized again) or the asset's accumulated depreciation raised.
   const runReversal = RUN_JOURNAL_SOURCES[original.data.sourceType ?? ""];
   if (runReversal) {
-    return {
-      data: null,
-      error: {
-        message: `This journal belongs to a ${runReversal} run. Reverse the run instead, so its schedule and assets stay correct.`
-      }
-    };
+    return refusal(
+      `This journal belongs to a ${runReversal} run. Reverse the run instead, so its schedule and assets stay correct.`
+    );
   }
 
-  // 2. The reversal's date: the date given, else today.
+  // 2. The reversal's date: the date given, else today. It posts as an
+  // "accounting" source: a Closed period rejects; a Locked one still accepts.
   const today = datetime.today(await getCompanyTimeZone(client, companyId));
   const postingDate = data.postingDate ?? today.toString();
   const dateRefusal = reversalDateRefusal(postingDate, {
     originalDate: original.data.postingDate,
     today: today.toString()
   });
-  if (dateRefusal) return { data: null, error: { message: dateRefusal } };
+  if (dateRefusal) return refusal(dateRefusal);
 
   const period = await getOrCreateAccountingPeriod(
     client,
@@ -8198,35 +8190,62 @@ export async function reverseJournalEntry(
     postingDate,
     "accounting"
   );
-  if (period.error || !period.data) {
-    return {
-      data: null,
-      error: period.error ?? {
-        message: `No accounting period for ${postingDate}`
-      }
-    };
+  if (period.error) {
+    return { data: null, error: period.error };
+  }
+  const accountingPeriodId = period.data;
+  if (!accountingPeriodId) {
+    return refusal(`No accounting period for ${postingDate}`);
   }
 
-  const originalDate = original.data.postingDate;
-  const accountingPeriodId = period.data;
-
-  // 3. Every write in one transaction.
+  // 3. One transaction under the original's row lock: two reversals at once
+  // both read Posted above, and only the first may write. The loser re-reads
+  // Reversed and is refused.
   try {
-    const [reversalId] = await withTransaction(db, (trx) =>
-      reverseRunJournals(trx, {
-        journalIds: [id],
-        periods: new Map([[originalDate, { accountingPeriodId, postingDate }]]),
+    return await db.transaction().execute(async (trx) => {
+      const [locked] = await lockJournalsForReversal(trx, [id], companyId);
+      if (!locked) return refusal("Journal entry not found");
+      if (locked.status !== "Posted") {
+        return refusal("Can only reverse posted journal entries");
+      }
+
+      // The period was read before the transaction: a close that committed
+      // since is refused here, and FOR SHARE holds off one that starts now
+      // (closeAccountingPeriod takes the row FOR NO KEY UPDATE) until commit.
+      const lockedPeriod = await trx
+        .selectFrom("accountingPeriod")
+        .select("closeStatus")
+        .where("id", "=", accountingPeriodId)
+        .where("companyId", "=", companyId)
+        .forShare()
+        .executeTakeFirst();
+      if (!lockedPeriod) {
+        return refusal(`No accounting period for ${postingDate}`);
+      }
+      const periodRefusal = periodPostingRefusal(
+        lockedPeriod.closeStatus,
+        "accounting"
+      );
+      if (periodRefusal) return refusal(periodRefusal);
+
+      const reversals = await writeJournalReversals(trx, {
+        reversals: [
+          {
+            journal: locked,
+            journalEntryId: data.journalEntryId,
+            sourceType: "Manual",
+            postingDate,
+            accountingPeriodId
+          }
+        ],
         companyId,
-        userId,
-        manual: { journalEntryId: data.journalEntryId }
-      })
-    );
-    return { data: { id: reversalId! }, error: null };
-  } catch (err) {
-    if (err instanceof RunReversalError) {
-      return { data: null, error: { message: err.message } };
-    }
-    return { data: null, error: err as { message: string } };
+        userId
+      });
+
+      return { data: { id: reversals.get(id)! }, error: null };
+    });
+  } catch (error) {
+    return { data: null, error };
   }
 }
 
@@ -12172,6 +12191,10 @@ export async function postRevenueRecognitionRun(
   const now = datetime.timestamp();
 
   return db.transaction().execute(async (trx) => {
+    // The position lock first, as a void, a proposal and Recalculate take
+    // it before the run or its schedule rows: taking the run row first, a
+    // Post deadlocked with a void that held one of the run's rows.
+    await lockContractPositions(trx, companyId);
     const run = await trx
       .selectFrom("revenueRecognitionRun")
       .select(["id", "runId", "status", "periodEnd", "type"])
@@ -12687,161 +12710,202 @@ export async function resolveReversalPeriods(
 }
 
 /**
- * Reverses posted journals: a Posted entry per journal with every line negated
- * (document keys and dimensions kept), dated by `periods` (keyed by the
- * original's posting date), and the original marked Reversed, inside the
- * caller's transaction. Reverse Run (revenue recognition and depreciation)
- * passes a run's journals. A manual Reverse Entry passes one journal with
- * `manual`: its reversal is a Manual entry that also keeps each line's
- * document line reference, and may take a given number. Returns the
- * reversals' ids, in the order the journals were reversed.
+ * Locks the journals a reversal negates, in posting order, so two reversals
+ * take them in the same order. The caller re-checks each one's status under
+ * the lock, then writes the reversals with `writeJournalReversals`.
  */
-export async function reverseRunJournals(
+async function lockJournalsForReversal(
+  trx: KyselyTx,
+  journalIds: string[],
+  companyId: string
+) {
+  return trx
+    .selectFrom("journal")
+    .select([
+      "id",
+      "journalEntryId",
+      "status",
+      "sourceType",
+      sql<string>`"postingDate"::text`.as("postingDate")
+    ])
+    .where("id", "in", journalIds)
+    .where("companyId", "=", companyId)
+    .orderBy("postingDate")
+    .orderBy("journalEntryId")
+    .forUpdate()
+    .execute();
+}
+
+type LockedJournal = Awaited<
+  ReturnType<typeof lockJournalsForReversal>
+>[number];
+
+/**
+ * Writes the reversal of each journal the caller locked and found Posted
+ * (`lockJournalsForReversal`): a Posted entry with every line negated, each
+ * line keeping its document (type, id and line reference) and its
+ * dimensions, then the original moved from Posted to Reversed. Returns each
+ * original's reversal id. Shared by `reverseJournalEntry` and Reverse Run.
+ */
+async function writeJournalReversals(
   trx: KyselyTx,
   args: {
-    journalIds: string[];
-    periods: RunPostingPeriods;
+    reversals: Array<{
+      journal: LockedJournal;
+      sourceType: Database["public"]["Tables"]["journal"]["Insert"]["sourceType"];
+      postingDate: string;
+      accountingPeriodId: string;
+      /** The reversing entry's number; the next in the sequence when left out. */
+      journalEntryId?: string;
+    }>;
     companyId: string;
     userId: string;
-    manual?: { journalEntryId?: string };
   }
-): Promise<string[]> {
-  const { journalIds, periods, companyId, userId, manual } = args;
-  if (journalIds.length === 0) return [];
+): Promise<Map<string, string>> {
+  const { reversals, companyId, userId } = args;
+  const reversalOf = new Map<string, string>();
+  if (reversals.length === 0) return reversalOf;
   const now = datetime.timestamp();
 
-  const [journals, lines] = await Promise.all([
-    trx
-      .selectFrom("journal")
-      .select([
-        "id",
-        "journalEntryId",
-        "status",
-        "sourceType",
-        sql<string>`"postingDate"::text`.as("postingDate")
-      ])
-      .where("id", "in", journalIds)
-      .where("companyId", "=", companyId)
-      .orderBy("postingDate")
-      .orderBy("journalEntryId")
-      .forUpdate()
-      .execute(),
-    trx
-      .selectFrom("journalLine")
-      .select([
-        "id",
-        "journalId",
-        "accountId",
-        "description",
-        "amount",
-        "documentType",
-        "documentId",
-        "documentLineReference"
-      ])
-      .where("journalId", "in", journalIds)
-      .where("companyId", "=", companyId)
-      .orderBy("createdAt")
-      .orderBy("id")
-      .execute()
-  ]);
-  if (manual && journals.length === 0) {
-    throw new RunReversalError("Journal entry not found");
-  }
-  const notPosted = journals.find((journal) => journal.status !== "Posted");
-  if (notPosted) {
-    throw new RunReversalError(
-      manual
-        ? `Journal ${notPosted.journalEntryId} is ${notPosted.status}; only a posted journal entry can be reversed`
-        : `Journal ${notPosted.journalEntryId} is ${notPosted.status}, so the run cannot be reversed`
-    );
-  }
-
+  // Lines in the order they were created, as getJournalEntry reads them.
+  const lines = await trx
+    .selectFrom("journalLine")
+    .select([
+      "id",
+      "journalId",
+      "accountId",
+      "description",
+      "amount",
+      "documentType",
+      "documentId",
+      "documentLineReference"
+    ])
+    .where(
+      "journalId",
+      "in",
+      reversals.map((reversal) => reversal.journal.id)
+    )
+    .where("companyId", "=", companyId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .execute();
   const dimensions =
     lines.length === 0
       ? []
       : await trx
-          .selectFrom("journalLineDimension")
-          .select(["journalLineId", "dimensionId", "valueId"])
-          .where(
-            "journalLineId",
-            "in",
-            lines.map((line) => line.id)
+          .selectFrom("journalLineDimension as d")
+          .innerJoin("journalLine as l", (join) =>
+            join
+              .onRef("l.id", "=", "d.journalLineId")
+              .onRef("l.companyId", "=", "d.companyId")
           )
-          .where("companyId", "=", companyId)
+          .select(["d.journalLineId", "d.dimensionId", "d.valueId"])
+          .where(
+            "l.journalId",
+            "in",
+            reversals.map((reversal) => reversal.journal.id)
+          )
+          .where("d.companyId", "=", companyId)
           .execute();
 
-  // Every reversal line's id is known before the INSERT, so each dimension
-  // pairs with its line by id, never by the order RETURNING gives rows back.
-  const lineIds = await newIds(trx, "jl", lines.length);
-  const reversedLineId = new Map(
-    lines.map((line, index) => [line.id, lineIds[index]!])
+  // One statement per table, not per journal: a run spanning many months
+  // reverses all its journals while it holds their locks.
+  const numbers = await getNextSequences(
+    trx,
+    "journalEntry",
+    companyId,
+    reversals.filter((reversal) => !reversal.journalEntryId).length
   );
-
-  const reversalIds: string[] = [];
-  for (const journal of journals) {
-    const period = periods.get(journal.postingDate);
-    if (!period) {
-      throw new Error(`No reversal period resolved for ${journal.postingDate}`);
-    }
-    const journalEntryId =
-      manual?.journalEntryId ??
-      (await getNextSequenceInTransaction(trx, "journalEntry", companyId));
-    const reversal = await trx
-      .insertInto("journal")
-      .values({
-        journalEntryId,
-        accountingPeriodId: period.accountingPeriodId,
+  let nextNumber = 0;
+  const inserted = await trx
+    .insertInto("journal")
+    .values(
+      reversals.map(({ journal, ...target }) => ({
+        journalEntryId: target.journalEntryId || numbers[nextNumber++]!,
+        accountingPeriodId: target.accountingPeriodId,
         companyId,
         description: `Reversal of ${journal.journalEntryId}`,
-        postingDate: period.postingDate,
-        sourceType: manual ? "Manual" : journal.sourceType,
+        postingDate: target.postingDate,
+        sourceType: target.sourceType,
         reversalOfId: journal.id,
-        status: "Posted",
+        status: "Posted" as const,
         postedAt: now,
         postedBy: userId,
         createdBy: userId
-      })
-      .returning(["id"])
-      .executeTakeFirstOrThrow();
-    reversalIds.push(reversal.id);
-
-    const journalLines = lines.filter((line) => line.journalId === journal.id);
-    if (journalLines.length > 0) {
-      await trx
-        .insertInto("journalLine")
-        .values(
-          journalLines.map((line) => ({
-            id: reversedLineId.get(line.id)!,
-            journalId: reversal.id,
-            accountId: line.accountId,
-            description: line.description,
-            amount: -Number(line.amount),
-            // The original stays in its document's balance as Reversed; the
-            // reversal nets it only if it names the same document (a job's
-            // WIP, for one).
-            documentType: line.documentType,
-            documentId: line.documentId,
-            documentLineReference: manual ? line.documentLineReference : null,
-            journalLineReference: crypto.randomUUID(),
-            companyId
-          }))
-        )
-        .execute();
-    }
-
-    await trx
-      .updateTable("journal")
-      .set({ status: "Reversed", reversedById: reversal.id, updatedBy: userId })
-      .where("id", "=", journal.id)
-      .where("companyId", "=", companyId)
-      .execute();
+      }))
+    )
+    .returning(["id", "reversalOfId"])
+    .execute();
+  for (const reversal of inserted) {
+    reversalOf.set(reversal.reversalOfId!, reversal.id);
   }
 
-  if (dimensions.length > 0) {
+  const reversedLineId = new Map<string, string>();
+  for (const batch of chunkArray(lines, ROWS_PER_STATEMENT)) {
+    // RETURNING follows the VALUES order, so each new line pairs with its
+    // original.
+    const insertedLines = await trx
+      .insertInto("journalLine")
+      .values(
+        batch.map((line) => ({
+          journalId: reversalOf.get(line.journalId)!,
+          accountId: line.accountId,
+          description: line.description,
+          amount: -Number(line.amount),
+          // The original stays in its document's balance as Reversed; the
+          // reversal nets it only if it names the same document (a job's
+          // WIP, for one).
+          documentType: line.documentType,
+          documentId: line.documentId,
+          documentLineReference: line.documentLineReference,
+          journalLineReference: crypto.randomUUID(),
+          companyId
+        }))
+      )
+      .returning(["id"])
+      .execute();
+    batch.forEach((line, index) => {
+      reversedLineId.set(line.id, insertedLines[index]!.id);
+    });
+  }
+
+  // Only from Posted: every journal flips, or the reversal rolls back.
+  const flipped = await trx
+    .updateTable("journal")
+    .set({
+      status: "Reversed",
+      reversedById: sql<string>`CASE "id" ${sql.join(
+        inserted.map(
+          (reversal) => sql`WHEN ${reversal.reversalOfId} THEN ${reversal.id}`
+        ),
+        sql` `
+      )} END`,
+      updatedBy: userId
+    })
+    .where(
+      "id",
+      "in",
+      reversals.map((reversal) => reversal.journal.id)
+    )
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Posted")
+    .returning(["id"])
+    .execute();
+  if (flipped.length !== reversals.length) {
+    const flippedIds = new Set(flipped.map((row) => row.id));
+    const stale = reversals.find(
+      (reversal) => !flippedIds.has(reversal.journal.id)
+    );
+    throw new Error(
+      `Journal ${stale?.journal.journalEntryId} is no longer Posted, so it cannot be reversed`
+    );
+  }
+
+  for (const batch of chunkArray(dimensions, ROWS_PER_STATEMENT)) {
     await trx
       .insertInto("journalLineDimension")
       .values(
-        dimensions.map((dimension) => ({
+        batch.map((dimension) => ({
           journalLineId: reversedLineId.get(dimension.journalLineId)!,
           dimensionId: dimension.dimensionId,
           valueId: dimension.valueId,
@@ -12850,7 +12914,55 @@ export async function reverseRunJournals(
       )
       .execute();
   }
-  return reversalIds;
+
+  return reversalOf;
+}
+
+/**
+ * Reverses posted journals the way `reverseJournalEntry` does
+ * (`writeJournalReversals`), but keeps each journal's source and dates each
+ * reversal by `periods` (keyed by the original's posting date). Shared by
+ * Reverse Run for revenue recognition and depreciation, inside the caller's
+ * transaction.
+ */
+export async function reverseRunJournals(
+  trx: KyselyTx,
+  args: {
+    journalIds: string[];
+    periods: RunPostingPeriods;
+    companyId: string;
+    userId: string;
+  }
+): Promise<void> {
+  const { journalIds, periods, companyId, userId } = args;
+  if (journalIds.length === 0) return;
+
+  const journals = await lockJournalsForReversal(trx, journalIds, companyId);
+  const notPosted = journals.find((journal) => journal.status !== "Posted");
+  if (notPosted) {
+    throw new RunReversalError(
+      `Journal ${notPosted.journalEntryId} is ${notPosted.status}, so the run cannot be reversed`
+    );
+  }
+
+  await writeJournalReversals(trx, {
+    reversals: journals.map((journal) => {
+      const period = periods.get(journal.postingDate);
+      if (!period) {
+        throw new Error(
+          `No reversal period resolved for ${journal.postingDate}`
+        );
+      }
+      return {
+        journal,
+        sourceType: journal.sourceType,
+        postingDate: period.postingDate,
+        accountingPeriodId: period.accountingPeriodId
+      };
+    }),
+    companyId,
+    userId
+  });
 }
 
 /**
@@ -12874,6 +12986,10 @@ export async function reverseRevenueRecognitionRun(
   const now = datetime.timestamp();
 
   return db.transaction().execute(async (trx) => {
+    // The position lock first, as a void, a proposal and Recalculate take
+    // it before the run or its schedule rows: taking the run row first, a
+    // Post deadlocked with a void that held one of the run's rows.
+    await lockContractPositions(trx, companyId);
     const run = await trx
       .selectFrom("revenueRecognitionRun")
       .select(["id", "runId", "status", "periodEnd", "type"])
@@ -13235,6 +13351,10 @@ export async function deleteRevenueRecognitionRun(
   const { runId, companyId, userId } = args;
 
   return db.transaction().execute(async (trx) => {
+    // The position lock first, as a void, a proposal and Recalculate take
+    // it before the run or its schedule rows: taking the run row first, a
+    // Post deadlocked with a void that held one of the run's rows.
+    await lockContractPositions(trx, companyId);
     const run = await trx
       .selectFrom("revenueRecognitionRun")
       .select(["runId", "status", "type"])
@@ -13530,7 +13650,7 @@ export type StockByBin = {
  * the unit's total at the location; `storageUnitId` is the bin with the
  * highest positive net — a picked or transferred unit has rows in more than
  * one bin, so "the first row's bin" would book the consumption against a bin
- * that no longer holds it (see `.ai/lessons.md`, tracked-entity bin resolution).
+ * that no longer holds it.
  * Falls back to `preferredStorageUnitId` only when no bin nets positive.
  */
 export function resolveCapitalizationStock(
@@ -16978,8 +17098,7 @@ export async function postReimbursementJournal(
     .execute();
 
   // Resolve the employee-payable control account by ID from `accountDefault` —
-  // never by account number or name, which are user-editable at any time
-  // (lessons.md: "Never resolve a control account by number/name"). The
+  // never by account number or name, which are user-editable at any time. The
   // `employeeReimbursementsPayableAccount` column is nullable by design: an
   // upgrading company that has never configured it must still be able to post,
   // so the AP trade account is the documented fallback.
@@ -24325,6 +24444,19 @@ export async function recalculateRevenueRecognitionRun(
   const userId = ctx.auditUserId;
   await assertAccountingCutover(db, companyId);
   return db.transaction().execute(async (trx) => {
+    // The synthesizers' locks, in their order, before anything else, the run
+    // row included. A concurrent proposal cannot claim a row between the
+    // release and the claim below. An invoice void takes the position lock
+    // before it locks the invoice's schedule rows, then deletes held run
+    // lines and any run it empties; a proposal can delete an emptied Draft
+    // run too. Taking these locks before the run row means neither can
+    // deadlock with the release or with this run's row lock. The position
+    // lock goes first: a proposal or preview takes it in the project and
+    // contract synthesizers, before the service job synthesizer takes the
+    // proposal lock.
+    await lockContractPositions(trx, companyId);
+    await lockRecognitionProposals(trx, companyId);
+
     const run = await trx
       .selectFrom("revenueRecognitionRun")
       .select(["id", "runId", "status", "periodEnd", "type"])
@@ -24344,13 +24476,6 @@ export async function recalculateRevenueRecognitionRun(
       periodEnd: String(run.periodEnd),
       userId
     };
-
-    // The synthesizers' locks, in their order, before anything else: a
-    // concurrent proposal cannot claim a row between the release and the
-    // claim below, and an invoice void (which takes the position lock and
-    // then deletes held run lines) cannot deadlock with the release.
-    await lockRecognitionProposals(trx, companyId);
-    await lockContractPositions(trx, companyId);
 
     // Release the run's own rows BEFORE the synthesizers. A synthesizer
     // that drops a held row (a contract month an amendment replaced) keeps

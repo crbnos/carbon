@@ -4402,29 +4402,20 @@ export const reverseJournalEntry = defineServiceFn({
         .optional()
     })
   }),
+  // The reversal writes as the system, so this gate stands in for the RLS it
+  // skips: inserting the journal and its lines (create) and marking the
+  // original Reversed (update). Edit is the lowest level that holds both.
   permission: { "accounting.journalEntries": "Edit" },
   async run(ctx, input) {
-    const reversed = await service.reverseJournalEntry(
-      ctx.asCaller.supabase,
-      ctx.asSystem.pg,
-      input.id,
-      {
-        journalEntryId: input.data.journalEntryId,
-        postingDate: input.data.postingDate,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      }
+    return unwrap(
+      ctx,
+      await service.reverseJournalEntry(
+        ctx.asCaller.supabase,
+        ctx.asSystem.pg,
+        input.id as never,
+        payload(ctx, input.data).withUser().build() as never
+      )
     );
-    if (reversed.error) {
-      // The rule's own message (a date, a status, a closed period) reaches
-      // the caller; a data-layer failure gets the generic one.
-      return service.refusal(
-        ctx,
-        reversed.error,
-        "Failed to reverse journal entry"
-      );
-    }
-    return reversed.data;
   }
 });
 

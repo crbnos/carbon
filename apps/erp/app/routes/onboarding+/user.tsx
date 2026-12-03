@@ -17,6 +17,7 @@ import {
   PrefetchLink,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs } from "react-router";
@@ -115,6 +116,7 @@ export default function OnboardingUser() {
   return (
     <OnboardingCard>
       <ValidatedForm
+        data-testid={getTestId("form", "onboarding.user")}
         autoComplete="off"
         validator={onboardingUserValidator}
         defaultValues={initialValues}

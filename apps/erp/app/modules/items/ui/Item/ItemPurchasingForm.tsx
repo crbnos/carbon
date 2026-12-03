@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
@@ -72,6 +73,7 @@ const ItemPurchasingForm = ({
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "part.purchasing")}
         method="post"
         validator={itemPurchasingValidator}
         defaultValues={initialValues}

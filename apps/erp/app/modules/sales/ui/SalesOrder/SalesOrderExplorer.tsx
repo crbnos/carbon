@@ -26,6 +26,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -261,6 +262,7 @@ export default function SalesOrderExplorer() {
           ) : (
             <>
               <Button
+                data-testid={getTestId("action", "salesOrder.addLine")}
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={

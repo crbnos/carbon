@@ -1,0 +1,852 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// What
+// the job and schedule board operations write, and refuse, read back from the
+// rows, and whether the scheduler is told.
+
+import { clientRefusing, keyCaller } from "@tests/helpers/callers";
+import {
+  type Company,
+  createJob,
+  seed,
+  USER,
+  createWorkCenter
+} from "@tests/helpers/company";
+import {
+  receivedEvents,
+  refusingEvents
+} from "@tests/helpers/inngest-receiver";
+import { expect, test } from "@tests/helpers/test";
+import { unreachable } from "@tests/helpers/test-context";
+import { describe } from "vitest";
+import * as production from "~/modules/production/production.server";
+
+const JOBS = { "production.jobs": "all" } as const;
+const PRIORITIES = { "production.priorities": ["view", "update"] } as const;
+
+type JobStatus =
+  | "Draft"
+  | "Planned"
+  | "Ready"
+  | "In Progress"
+  | "Paused"
+  | "Completed"
+  | "Cancelled";
+type JobRow = {
+  status?: JobStatus;
+  deadlineType?: "ASAP" | "Hard Deadline" | "Soft Deadline" | "No Deadline";
+  dueDate?: string | null;
+  fixedAssetClassId?: string;
+};
+
+async function job(company: Company, row: JobRow = {}, key = "1") {
+  const made = await createJob(company, key, 4);
+  if (Object.keys(row).length > 0) {
+    await seed(company, (trx) =>
+      trx.updateTable("job").set(row).where("id", "=", made.jobId).execute()
+    );
+  }
+  return made;
+}
+
+const jobOf = (company: Company, id: string) =>
+  company.db
+    .selectFrom("job")
+    .select([
+      "status",
+      "dueDate",
+      "deadlineType",
+      "priority",
+      "quantityComplete"
+    ])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+
+const operationOf = (company: Company, id: string) =>
+  company.db
+    .selectFrom("jobOperation")
+    .select(["workCenterId", "priority", "dueDate", "manuallyScheduled"])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+
+const scheduleNotices = async (company: Company) =>
+  receivedEvents({ companyId: company.companyId }).filter(
+    ({ name }) => name === "carbon/schedule.inputs.changed"
+  ).length;
+
+describe("pausing and reopening a job", () => {
+  for (const [operation, from, to] of [
+    ["pauseJob", "Ready", "Paused"],
+    ["pauseJob", "In Progress", "Paused"],
+    ["resumeJob", "Paused", "Ready"],
+    ["reopenJob", "Cancelled", "Draft"],
+    ["reopenJob", "Completed", "In Progress"]
+  ] as const) {
+    test(`${operation} moves a ${from} job to ${to}`, async ({
+      as,
+      company
+    }) => {
+      const { jobId } = await job(company, { status: from });
+
+      const result = await production[operation](as.employee(JOBS), { jobId });
+
+      expect(result).toEqual({ data: { jobId, status: to }, error: null });
+      expect((await jobOf(company, jobId)).status).toBe(to);
+    });
+  }
+
+  for (const [operation, status] of [
+    ["pauseJob", "Draft"],
+    ["resumeJob", "Draft"],
+    ["reopenJob", "In Progress"]
+  ] as const) {
+    test(`${operation} refuses a ${status} job`, async ({ as, company }) => {
+      const { jobId } = await job(company, { status });
+
+      const result = await production[operation](as.employee(JOBS), { jobId });
+
+      expect(result.error?.category).toBe("rule");
+      expect((await jobOf(company, jobId)).status).toBe(status);
+    });
+  }
+
+  for (const [operation, status] of [
+    ["pauseJob", "Ready"],
+    ["resumeJob", "Paused"],
+    ["reopenJob", "Cancelled"]
+  ] as const) {
+    test(`${operation} does not find another company's job`, async ({
+      as,
+      otherCompany
+    }) => {
+      const { jobId } = await job(otherCompany, { status });
+
+      const result = await production[operation](as.employee(JOBS), { jobId });
+
+      expect(result.error?.category).toBe("notFound");
+      expect((await jobOf(otherCompany, jobId)).status).toBe(status);
+    });
+  }
+
+  test("a status that changes after it is read is a conflict, not overwritten", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { status: "Ready" });
+    const caller = clientRefusing(async ({ method, path }) => {
+      if (method === "PATCH" && path === "job") {
+        await company.db
+          .updateTable("job")
+          .set({ status: "Cancelled" })
+          .where("id", "=", jobId)
+          .execute();
+      }
+      return false;
+    });
+
+    const result = await production.pauseJob(as.employee(JOBS, { caller }), {
+      jobId
+    });
+
+    expect(result.error?.category).toBe("conflict");
+    expect((await jobOf(company, jobId)).status).toBe("Cancelled");
+  });
+
+  test("resuming is refused while manufacturing is blocked", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { status: "Paused" });
+    await seed(company, (trx) =>
+      trx
+        .updateTable("itemReplenishment")
+        .set({ manufacturingBlocked: true })
+        .where("itemId", "=", company.assemblyId)
+        .execute()
+    );
+
+    const result = await production.resumeJob(as.employee(JOBS), { jobId });
+
+    expect(result.error?.category).toBe("rule");
+    expect((await jobOf(company, jobId)).status).toBe("Paused");
+  });
+
+  // Only a serialized item completes to a fixed asset.
+  test("resuming is refused for a Make to Asset job whose item cannot become the asset", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company);
+    const fixedAssetClassId = `${company.prefix}-class`;
+    await seed(company, async (trx) => {
+      await trx
+        .insertInto("fixedAssetClass")
+        .values({
+          id: fixedAssetClassId,
+          name: "Machines",
+          assetAccountId: company.account("filler"),
+          accumulatedDepreciationAccountId: company.account("filler"),
+          depreciationExpenseAccountId: company.account("filler"),
+          writeOffAccountId: company.account("filler"),
+          writeDownAccountId: company.account("filler"),
+          lossOnDisposalAccountId: company.account("filler"),
+          gainOnDisposalAccountId: company.account("filler"),
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("job")
+        .set({ status: "Paused", fixedAssetClassId })
+        .where("id", "=", jobId)
+        .execute();
+    });
+
+    const result = await production.resumeJob(as.employee(JOBS), { jobId });
+
+    expect(result.error?.category).toBe("rule");
+    expect((await jobOf(company, jobId)).status).toBe("Paused");
+  });
+});
+
+describe("completing a job", () => {
+  const complete = (
+    ctx: Parameters<typeof production.completeJob>[0],
+    jobId: string
+  ) => production.completeJob(ctx, { jobId, quantityComplete: 4 });
+
+  test("is refused for another company's job, as a rule", async ({
+    as,
+    otherCompany
+  }) => {
+    const { jobId } = await job(otherCompany, { status: "In Progress" });
+
+    const result = await complete(as.employee(JOBS), jobId);
+
+    expect(result.error?.category).toBe("rule");
+    expect(await jobOf(otherCompany, jobId)).toMatchObject({
+      status: "In Progress",
+      quantityComplete: 0
+    });
+  });
+
+  test("is kept when returning its picked material fails, and says so", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { status: "In Progress" });
+
+    const result = await complete(
+      as.employee(JOBS, { pg: unreachable("database") }),
+      jobId
+    );
+
+    expect(result).toEqual({
+      data: { jobId, warning: expect.any(String) },
+      error: null
+    });
+    expect(await jobOf(company, jobId)).toMatchObject({
+      status: "Completed",
+      quantityComplete: 4
+    });
+  });
+});
+
+describe("recording a production quantity", () => {
+  const record = (
+    ctx: Parameters<typeof production.createProductionQuantity>[0],
+    company: Company,
+    jobOperationId: string,
+    type: "Production" | "Scrap"
+  ) =>
+    production.createProductionQuantity(ctx, {
+      jobOperationId,
+      type,
+      scrapReasonId: `${company.prefix}-reason`,
+      quantity: 3
+    });
+  const scrapReason = (company: Company) =>
+    seed(company, (trx) =>
+      trx
+        .insertInto("scrapReason")
+        .values({
+          id: `${company.prefix}-reason`,
+          name: "Cracked",
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+  const recorded = (company: Company) =>
+    company.db
+      .selectFrom("productionQuantity")
+      .select(["type", "scrapReasonId"])
+      .where("companyId", "=", company.companyId)
+      .orderBy("createdAt")
+      .execute();
+
+  test("is refused on a locked job and on another company's operation", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    await scrapReason(company);
+    const locked = await job(company, { status: "Completed" });
+    const foreign = await job(otherCompany, { status: "In Progress" });
+    const ctx = as.employee(JOBS);
+
+    const onLocked = await record(
+      ctx,
+      company,
+      locked.operationId,
+      "Production"
+    );
+    const onForeign = await record(
+      ctx,
+      company,
+      foreign.operationId,
+      "Production"
+    );
+
+    expect(onLocked.error?.category).toBe("rule");
+    expect(onForeign.error?.category).toBe("notFound");
+    expect(await recorded(company)).toEqual([]);
+  });
+
+  test("keeps a scrap reason only on scrap", async ({ as, company }) => {
+    await scrapReason(company);
+    const { operationId } = await job(company, { status: "In Progress" });
+    const ctx = as.employee(JOBS);
+
+    for (const type of ["Production", "Scrap"] as const) {
+      expect((await record(ctx, company, operationId, type)).error).toBeNull();
+    }
+
+    expect(await recorded(company)).toEqual([
+      { type: "Production", scrapReasonId: null },
+      { type: "Scrap", scrapReasonId: `${company.prefix}-reason` }
+    ]);
+  });
+});
+
+describe("a job's material", () => {
+  const CREATE = { "production.jobs": ["view", "create"] } as const;
+  const makeMethodOf = async (company: Company, jobId: string) =>
+    (
+      await company.db
+        .selectFrom("jobMakeMethod")
+        .select("id")
+        .where("jobId", "=", jobId)
+        .executeTakeFirstOrThrow()
+    ).id;
+  const material = async (
+    company: Company,
+    jobId: string,
+    methodOf = jobId
+  ) => ({
+    id: `${company.prefix}-new`,
+    jobId,
+    jobMakeMethodId: await makeMethodOf(company, methodOf),
+    description: "Washer",
+    itemType: "Part" as const,
+    methodType: "Pull from Inventory" as const,
+    itemId: company.partId,
+    kit: false,
+    order: 1,
+    quantity: 3,
+    requiresBatchTracking: false,
+    requiresSerialTracking: false,
+    unitCost: 0,
+    unitOfMeasureCode: "EA"
+  });
+  const materialsOf = (company: Company, jobId: string) =>
+    company.db
+      .selectFrom("jobMaterial")
+      .select(["id", "quantity", "estimatedQuantity"])
+      .where("jobId", "=", jobId)
+      .where("id", "=", `${company.prefix}-new`)
+      .execute();
+
+  test("leaves an unreleased job's estimates to the release, and recalculates a released job's", async ({
+    as,
+    company
+  }) => {
+    const draft = await job(company, { status: "Planned" });
+    const planned = await production.createJobMaterial(
+      as.employee(CREATE),
+      await material(company, draft.jobId)
+    );
+    expect(planned).toEqual({
+      data: { id: `${company.prefix}-new` },
+      error: null
+    });
+    // Not 3 for each of 4 assemblies: the release works that out.
+    expect(
+      (await materialsOf(company, draft.jobId))[0]?.estimatedQuantity
+    ).not.toBe(12);
+    await seed(company, (trx) =>
+      trx
+        .deleteFrom("jobMaterial")
+        .where("id", "=", `${company.prefix}-new`)
+        .execute()
+    );
+
+    const ready = await job(company, { status: "Ready" }, "2");
+    const released = await production.createJobMaterial(
+      as.employee(CREATE),
+      await material(company, ready.jobId)
+    );
+    expect(released.error).toBeNull();
+    expect(await materialsOf(company, ready.jobId)).toEqual([
+      { id: `${company.prefix}-new`, quantity: 3, estimatedQuantity: 12 }
+    ]);
+  });
+
+  test("is refused on a make method that is not the job's, and in another company's job", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const { jobId } = await job(company);
+    const other = await job(company, {}, "2");
+    const foreign = await job(otherCompany);
+
+    const otherMethod = await production.createJobMaterial(
+      as.employee(CREATE),
+      await material(company, jobId, other.jobId)
+    );
+    const foreignJob = await production.createJobMaterial(as.employee(CREATE), {
+      ...(await material(otherCompany, foreign.jobId)),
+      itemId: company.partId
+    });
+
+    expect(otherMethod.error?.category).toBe("notFound");
+    expect(foreignJob.error?.category).toBe("notFound");
+    expect(await materialsOf(company, jobId)).toEqual([]);
+    expect(await materialsOf(company, other.jobId)).toEqual([]);
+    expect(await materialsOf(otherCompany, foreign.jobId)).toEqual([]);
+  });
+
+  test("is not updated through another job", async ({ as, company }) => {
+    const { jobId, materialId } = await job(company);
+    const other = await job(company, {}, "2");
+
+    const result = await production.updateJobMaterial(as.employee(JOBS), {
+      ...(await material(company, other.jobId)),
+      id: materialId
+    });
+
+    expect(result.error?.category).toBe("notFound");
+    expect(
+      await company.db
+        .selectFrom("jobMaterial")
+        .select(["jobId", "quantity"])
+        .where("id", "=", materialId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ jobId, quantity: 2 });
+  });
+});
+
+describe("pinning an operation's need-by date", () => {
+  test("pins the company's operation and tells the scheduler; another company's matches nothing", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await job(company);
+    const their = await job(otherCompany);
+    const pin = (id: string) =>
+      production.setJobOperationDueDate(as.employee(JOBS), {
+        id,
+        dueDate: "2026-11-02"
+      });
+
+    expect((await pin(their.operationId)).error?.category).toBe("notFound");
+    expect(await operationOf(otherCompany, their.operationId)).toMatchObject({
+      dueDate: null,
+      manuallyScheduled: false
+    });
+    expect(await scheduleNotices(company)).toBe(0);
+
+    expect(await pin(our.operationId)).toEqual({
+      data: { id: our.operationId },
+      error: null
+    });
+    expect(await operationOf(company, our.operationId)).toMatchObject({
+      dueDate: "2026-11-02",
+      manuallyScheduled: true
+    });
+    expect(await scheduleNotices(company)).toBe(1);
+  });
+});
+
+// A card dropped on the schedule boards.
+describe("a card on the operations board", () => {
+  /** A Ready job's operation, and a work center it may move to. */
+  async function board(company: Company) {
+    const made = await job(company, { status: "Ready" });
+    const { processId } = await company.db
+      .selectFrom("jobOperation")
+      .select("processId")
+      .where("id", "=", made.operationId)
+      .executeTakeFirstOrThrow();
+    const workCenterId = await createWorkCenter(company);
+    await seed(company, async (trx) => {
+      await trx
+        .insertInto("workCenterProcess")
+        .values({
+          workCenterId,
+          processId: processId!,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("jobOperation")
+        .set({ status: "Ready" })
+        .where("id", "=", made.operationId)
+        .execute();
+    });
+    return { ...made, workCenterId, processId: processId! };
+  }
+  const move = (
+    ctx: Parameters<typeof production.reorderScheduleOperations>[0],
+    columnId: string,
+    id: string
+  ) =>
+    production.reorderScheduleOperations(ctx, {
+      columnId,
+      updates: [{ id, priority: -3.5 }]
+    });
+
+  test("moves to a work center that runs its process, and tells the scheduler only on a new work center", async ({
+    as,
+    company
+  }) => {
+    const { operationId, workCenterId } = await board(company);
+    const ctx = as.employee(PRIORITIES, {
+      // The board page owns no table: RLS refuses its every write.
+      caller: await keyCaller(company, { "production.priorities": "Edit" })
+    });
+
+    const result = await move(ctx, workCenterId, operationId);
+    expect(result).toEqual({ data: { workCenterChanged: true }, error: null });
+    expect(await operationOf(company, operationId)).toMatchObject({
+      workCenterId,
+      priority: -3.5
+    });
+    expect(await scheduleNotices(company)).toBe(1);
+
+    const again = await move(ctx, workCenterId, operationId);
+    expect(again.data).toEqual({ workCenterChanged: false });
+    expect(await scheduleNotices(company)).toBe(1);
+  });
+
+  type Board = Awaited<ReturnType<typeof board>>;
+  const refusals: [string, (f: Company, b: Board) => Promise<unknown>][] = [
+    [
+      "an inactive work center",
+      (f, b) =>
+        f.db
+          .updateTable("workCenter")
+          .set({ active: false })
+          .where("id", "=", b.workCenterId)
+          .execute()
+    ],
+    [
+      "a work center at another location",
+      (f, b) =>
+        seed(f, (trx) =>
+          trx
+            .updateTable("workCenter")
+            .set({ locationId: f.otherLocationId })
+            .where("id", "=", b.workCenterId)
+            .execute()
+        )
+    ],
+    [
+      "a finished operation",
+      (f, b) =>
+        seed(f, async (trx) => {
+          await trx
+            .updateTable("jobOperation")
+            .set({ status: "Done" })
+            .where("id", "=", b.operationId)
+            .execute();
+          // Its last operation done, the job completed: keep it open.
+          await trx
+            .updateTable("job")
+            .set({ status: "In Progress" })
+            .where("id", "=", b.jobId)
+            .execute();
+        })
+    ],
+    [
+      "a locked job",
+      (f, b) =>
+        seed(f, (trx) =>
+          trx
+            .updateTable("job")
+            .set({ status: "Completed" })
+            .where("id", "=", b.jobId)
+            .execute()
+        )
+    ],
+    [
+      "a process the work center does not run",
+      (f, b) =>
+        seed(f, (trx) =>
+          trx
+            .deleteFrom("workCenterProcess")
+            .where("workCenterId", "=", b.workCenterId)
+            .execute()
+        )
+    ]
+  ];
+  for (const [name, spoil] of refusals) {
+    test(`is refused for ${name}`, async ({ as, company }) => {
+      const b = await board(company);
+      await spoil(company, b);
+      const before = await operationOf(company, b.operationId);
+
+      const result = await move(
+        as.employee(PRIORITIES),
+        b.workCenterId,
+        b.operationId
+      );
+
+      expect(result.error?.category).toBe("rule");
+      expect(await operationOf(company, b.operationId)).toEqual(before);
+      expect(await scheduleNotices(company)).toBe(0);
+    });
+  }
+
+  test("is refused for another company's work center or operation", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await board(company);
+    const their = await board(otherCompany);
+    const before = await operationOf(otherCompany, their.operationId);
+    const ctx = as.employee(PRIORITIES);
+
+    const foreignCenter = await move(ctx, their.workCenterId, our.operationId);
+    const foreignOperation = await move(
+      ctx,
+      our.workCenterId,
+      their.operationId
+    );
+    const missing = await move(ctx, our.workCenterId, "no-such-operation");
+
+    for (const result of [foreignCenter, foreignOperation, missing]) {
+      expect(result.error?.category).toBe("rule");
+    }
+    expect(await operationOf(otherCompany, their.operationId)).toEqual(before);
+  });
+});
+
+describe("a card on the dates board", () => {
+  const move = (
+    ctx: Parameters<typeof production.moveScheduleJob>[0],
+    company: Company,
+    id: string,
+    columnId = "2026-10-20"
+  ) =>
+    production.moveScheduleJob(ctx, {
+      id,
+      locationId: company.locationId,
+      columnId,
+      priority: -2
+    });
+
+  test("moves past RLS on the job, keeps its deadline type in step, and tells the scheduler", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { deadlineType: "No Deadline" });
+    const ctx = as.employee(PRIORITIES, {
+      caller: await keyCaller(company, { "production.priorities": "Edit" })
+    });
+
+    const dated = await move(ctx, company, jobId);
+    expect(dated).toEqual({ data: { id: jobId }, error: null });
+    expect(await jobOf(company, jobId)).toMatchObject({
+      dueDate: "2026-10-20",
+      priority: -2,
+      deadlineType: "Soft Deadline"
+    });
+    expect(await scheduleNotices(company)).toBe(1);
+
+    await move(ctx, company, jobId, "unscheduled");
+    expect(await jobOf(company, jobId)).toMatchObject({
+      dueDate: null,
+      deadlineType: "No Deadline"
+    });
+  });
+
+  test("stays moved when the scheduler cannot be told", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, {});
+
+    const moved = await refusingEvents({ companyId: company.companyId }, () =>
+      move(as.employee(PRIORITIES), company, jobId)
+    );
+
+    expect(moved).toEqual({ data: { id: jobId }, error: null });
+    expect(await jobOf(company, jobId)).toMatchObject({
+      dueDate: "2026-10-20"
+    });
+    expect(await scheduleNotices(company)).toBe(0);
+  });
+
+  test("is a conflict for a job elsewhere, locked or of another company", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const locked = await job(company, { status: "Completed" });
+    const open = await job(company, {}, "2");
+    const foreign = await job(otherCompany);
+    const ctx = as.employee(PRIORITIES);
+    const before = [
+      await jobOf(company, locked.jobId),
+      await jobOf(company, open.jobId),
+      await jobOf(otherCompany, foreign.jobId)
+    ];
+
+    const results = [
+      await move(ctx, company, locked.jobId),
+      await move(
+        ctx,
+        { ...company, locationId: company.otherLocationId },
+        open.jobId
+      ),
+      await move(ctx, otherCompany, foreign.jobId)
+    ];
+
+    for (const result of results) {
+      expect(result.error?.category).toBe("conflict");
+    }
+    expect([
+      await jobOf(company, locked.jobId),
+      await jobOf(company, open.jobId),
+      await jobOf(otherCompany, foreign.jobId)
+    ]).toEqual(before);
+    expect(await scheduleNotices(company)).toBe(0);
+  });
+});
+
+describe("a batch's priority", () => {
+  async function batch(company: Company) {
+    const { operationId } = await job(company, { status: "Ready" });
+    const { processId } = await company.db
+      .selectFrom("jobOperation")
+      .select("processId")
+      .where("id", "=", operationId)
+      .executeTakeFirstOrThrow();
+    const batchId = `${company.prefix}-batch`;
+    await seed(company, async (trx) => {
+      await trx
+        .insertInto("jobOperationBatch")
+        .values({
+          id: batchId,
+          readableId: "BAT-1",
+          status: "Active",
+          processId: processId!,
+          locationId: company.locationId,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("jobOperation")
+        .set({ status: "Ready", jobOperationBatchId: batchId })
+        .where("id", "=", operationId)
+        .execute();
+    });
+    return { batchId, operationId };
+  }
+  const BATCHES = { "production.batches": ["view", "update"] } as const;
+
+  test("moves its open operations past RLS on the operations, and is refused when it has none", async ({
+    as,
+    company
+  }) => {
+    const { batchId, operationId } = await batch(company);
+    const ctx = as.employee(BATCHES, {
+      caller: await keyCaller(company, { "production.batches": "Edit" })
+    });
+    const set = (priority: number) =>
+      production.reprioritizeBatch(ctx, { batchId, priority });
+
+    const result = await set(3);
+    expect(result).toMatchObject({ data: { batchId }, error: null });
+    expect((await operationOf(company, operationId)).priority).toBe(3);
+
+    await seed(company, (trx) =>
+      trx
+        .updateTable("jobOperation")
+        .set({ status: "Done" })
+        .where("id", "=", operationId)
+        .execute()
+    );
+    expect((await set(5)).error?.category).toBe("rule");
+    expect((await operationOf(company, operationId)).priority).toBe(3);
+  });
+
+  test("of another company is not changed", async ({ as, otherCompany }) => {
+    const { batchId, operationId } = await batch(otherCompany);
+    const before = await operationOf(otherCompany, operationId);
+
+    const result = await production.reprioritizeBatch(as.employee(BATCHES), {
+      batchId,
+      priority: 3
+    });
+
+    expect(result.error).not.toBeNull();
+    expect(await operationOf(otherCompany, operationId)).toEqual(before);
+  });
+});
+
+describe("setting jobs' deadlines", () => {
+  // Draft and Planned jobs are not on the schedule yet.
+  test("wakes the scheduler only when a job it places moves", async ({
+    as,
+    company
+  }) => {
+    const draft = await job(company, { status: "Draft" });
+    const planned = await job(company, { status: "Planned" }, "2");
+    const ready = await job(company, { status: "Ready" }, "3");
+    const set = async (ids: string[]) => {
+      const result = await production.setJobDeadline(as.employee(JOBS), {
+        ids,
+        dueDate: "2026-11-02"
+      });
+      expect(result.error).toBeNull();
+      return scheduleNotices(company);
+    };
+
+    expect(await set([draft.jobId, planned.jobId])).toBe(0);
+    expect(await set([draft.jobId, ready.jobId])).toBe(1);
+    expect(await jobOf(company, ready.jobId)).toMatchObject({
+      dueDate: "2026-11-02"
+    });
+  });
+
+  test("leaves another company's job alone", async ({ as, otherCompany }) => {
+    const { jobId } = await job(otherCompany, { status: "Ready" });
+    const before = await jobOf(otherCompany, jobId);
+
+    await production.setJobDeadline(as.employee(JOBS), {
+      ids: [jobId],
+      dueDate: "2026-11-02"
+    });
+
+    expect(await jobOf(otherCompany, jobId)).toEqual(before);
+  });
+});

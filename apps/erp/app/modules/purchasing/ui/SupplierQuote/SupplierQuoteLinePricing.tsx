@@ -44,7 +44,9 @@ import {
   useCurrencyDecimals,
   usePermissions,
   useRouteData,
-  useUser
+  useUser,
+  useOwnEdits,
+  useSaveQueue
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
 import { path } from "~/utils/path";
@@ -79,12 +81,15 @@ const SupplierQuoteLinePricing = ({
     prices: pricesByQuantity
   });
 
+  // The page's prices can be older than one typed here.
+  const { keep: keepEdit, merge: mergeLoaded } =
+    useOwnEdits<SupplierQuoteLinePrice>(lineId);
   useEffect(() => {
     setEditableFields((prev) => ({
       ...prev,
-      prices: pricesByQuantity
+      prices: mergeLoaded(pricesByQuantity)
     }));
-  }, [pricesByQuantity]);
+  }, [pricesByQuantity, mergeLoaded]);
 
   const routeData = useRouteData<{
     quote: SupplierQuote;
@@ -105,6 +110,7 @@ const SupplierQuoteLinePricing = ({
     ["Draft"].includes(routeData?.quote?.status ?? "");
 
   const { carbon } = useCarbon();
+  const { save, isSaving } = useSaveQueue();
   const { id: userId, company } = useUser();
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   // The loader's currency row first — correct on first paint; the hook covers
@@ -171,18 +177,21 @@ const SupplierQuoteLinePricing = ({
         ...prev,
         prices: newPrices
       }));
+      keepEdit(quantity, newPrices[quantity]);
 
       if (hasPrice) {
-        const update = await carbon
-          ?.from("supplierQuoteLinePrice")
-          .update({
-            ...patch,
-            supplierQuoteLineId: lineId,
-            quantity,
-            updatedBy: userId
-          })
-          .eq("supplierQuoteLineId", lineId)
-          .eq("quantity", quantity);
+        const update = await save(async () =>
+          carbon
+            ?.from("supplierQuoteLinePrice")
+            .update({
+              ...patch,
+              supplierQuoteLineId: lineId,
+              quantity,
+              updatedBy: userId
+            })
+            .eq("supplierQuoteLineId", lineId)
+            .eq("quantity", quantity)
+        );
 
         if (update?.error) {
           logger.error("Failed to update a supplier quote line price", {
@@ -191,14 +200,17 @@ const SupplierQuoteLinePricing = ({
             error: update.error
           });
           toastError(t`Failed to update supplier quote line`, update.error);
+          keepEdit(quantity, oldPrices[quantity]);
           setEditableFields((prev) => ({ ...prev, prices: oldPrices }));
         }
       } else {
-        const insert = await carbon?.from("supplierQuoteLinePrice").insert({
-          ...newPrices[quantity],
-          supplierQuoteLineId: lineId,
-          quantity
-        });
+        const insert = await save(async () =>
+          carbon?.from("supplierQuoteLinePrice").insert({
+            ...newPrices[quantity],
+            supplierQuoteLineId: lineId,
+            quantity
+          })
+        );
 
         if (insert?.error) {
           logger.error("Failed to insert a supplier quote line price", {
@@ -207,6 +219,7 @@ const SupplierQuoteLinePricing = ({
             error: insert.error
           });
           toastError(t`Failed to insert supplier quote line`, insert.error);
+          keepEdit(quantity, undefined);
           setEditableFields((prev) => ({ ...prev, prices: oldPrices }));
         }
       }
@@ -218,6 +231,8 @@ const SupplierQuoteLinePricing = ({
       exchangeRate,
       userId,
       carbon,
+      save,
+      keepEdit,
       t,
       defaultTaxCodeId,
       defaultTaxPercent,
@@ -293,7 +308,7 @@ const SupplierQuoteLinePricing = ({
   const unitOfMeasures = useUnitOfMeasure();
 
   return (
-    <Card>
+    <Card aria-busy={isSaving || undefined}>
       <CardHeader>
         <CardTitle>
           <Trans>Prices</Trans>

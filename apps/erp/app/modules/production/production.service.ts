@@ -10,8 +10,8 @@ import {
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   batchOperationsInput,
-  type PostProductionEventResult,
   postProductionEventInput,
+  type PostProductionEventResult,
   recalculateInput,
   rescheduleInput,
   triggerCorrectionInput,
@@ -27,8 +27,8 @@ import {
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
-  type Json,
-  journalReference
+  journalReference,
+  type Json
 } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import {
@@ -98,9 +98,9 @@ import {
   pullBackQuantities,
   reserveConsumeFirstStock,
   resolveMadeLinePull,
+  settleConsumeFirstLine,
   type SupersessionContext,
   type SupersessionRow,
-  settleConsumeFirstLine,
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -158,6 +158,11 @@ import { HOUR_MS } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
+import {
+  type PhotoCaptures,
+  photoCapturesColumn,
+  stepPhotoCaptures
+} from "@carbon/utils/photo-captures";
 import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
@@ -249,12 +254,13 @@ import {
   releasePlanningActionClaims
 } from "./planning-action-claims";
 import {
+  isBatchDissolvable,
   ACTIVE_JOB_STATUSES,
   type assemblyInstructionStatuses,
   type assemblyStepStatuses,
   type cameraSchema,
-  type DemandProjectionRow,
   type deadlineTypes,
+  type DemandProjectionRow,
   demandProjectionRows,
   type fastenerSchema,
   getAssemblyModelState,
@@ -2480,7 +2486,7 @@ export async function getJobOperationsList(
 }
 
 const JOB_OPERATION_DETAIL_COLUMNS =
-  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*), jobOperationStepSlide(*))" as const;
+  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, path, label, sortOrder)), jobOperationStepSlide(*))" as const;
 
 /**
  * A make method's operations in order, each with its batch, tools,
@@ -2541,6 +2547,24 @@ export async function getJobOperationStepRecords(
   );
 
   return query;
+}
+
+/** The photos of a page of step records, for the views that list records. */
+export async function getStepRecordFiles(
+  client: SupabaseClient<Database>,
+  stepRecordIds: string[],
+  companyId: string
+) {
+  if (stepRecordIds.length === 0) return { data: [], error: null };
+  return fetchAllByIds(stepRecordIds, (batch) =>
+    client
+      .from("jobOperationStepRecordFile")
+      .select("id, stepRecordId, path, label, sortOrder")
+      .in("stepRecordId", batch)
+      .eq("companyId", companyId)
+      .order("sortOrder")
+      .order("id")
+  );
 }
 
 type StepTimingStep = {
@@ -4924,10 +4948,11 @@ export async function appendJobNoteParagraph(
 
 /**
  * Create the picking list of a job `releaseCheckedJobs` just released, when
- * `companySettings.autoPickingListOnRelease` is on. It does nothing when the
- * job already has an open (Draft or In Progress) list, or nothing to pick. An
- * error is returned, never thrown: the job is already Ready, so the caller
- * warns and the release goes on.
+ * `companySettings.autoPickingListOnRelease` is on. Made parts (replenishment
+ * Make) are left out unless `companySettings.pickMadePartsOnRelease` is on. It
+ * does nothing when the job already has an open (Draft or In Progress) list,
+ * or nothing to pick. An error is returned, never thrown: the job is already
+ * Ready, so the caller warns and the release goes on.
  */
 export async function createReleasePickingList(
   client: SupabaseClient<Database>,
@@ -4938,7 +4963,7 @@ export async function createReleasePickingList(
 
   const settings = await client
     .from("companySettings")
-    .select("autoPickingListOnRelease")
+    .select("autoPickingListOnRelease, pickMadePartsOnRelease")
     .eq("id", companyId)
     .maybeSingle();
   if (settings.error) {
@@ -5005,7 +5030,7 @@ export async function createReleasePickingList(
     locationId: job.data.locationId,
     companyId,
     createdBy: userId,
-    excludeMadeParts: true
+    excludeMadeParts: settings.data.pickMadePartsOnRelease !== true
   });
   if (generated.error === inventoryPostings.NO_MATERIALS_TO_PICK) {
     return { created: false, error: null };
@@ -5412,17 +5437,21 @@ export async function upsertJobOperationStep(
       })
 ) {
   if ("createdBy" in jobOperationStep) {
+    const { photoCaptures, ...step } = jobOperationStep;
     return client
       .from("jobOperationStep")
-      .insert(jobOperationStep)
+      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
       .select("id")
       .single();
   }
 
+  const { photoCaptures, ...step } = jobOperationStep;
   return client
     .from("jobOperationStep")
-    .update(sanitize(jobOperationStep))
-    .eq("id", jobOperationStep.id)
+    .update(
+      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+    )
+    .eq("id", step.id)
     .select("id")
     .single();
 }
@@ -5469,6 +5498,7 @@ export async function duplicateJobOperationStep(
       minValue: src.minValue,
       maxValue: src.maxValue,
       listValues: src.listValues,
+      photoCaptures: src.photoCaptures,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy
@@ -6253,16 +6283,20 @@ export async function upsertProcedureStep(
       })
 ) {
   if ("id" in procedureStep) {
+    const { photoCaptures, ...step } = procedureStep;
     return client
       .from("procedureStep")
-      .update(sanitize(procedureStep))
-      .eq("id", procedureStep.id)
+      .update(
+        sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      )
+      .eq("id", step.id)
       .select("id")
       .single();
   }
+  const { photoCaptures, ...step } = procedureStep;
   return client
     .from("procedureStep")
-    .insert([procedureStep])
+    .insert([{ ...step, ...photoCapturesColumn(step.type, photoCaptures) }])
     .select("id")
     .single();
 }
@@ -9417,6 +9451,7 @@ type AssemblyStepFields = {
   minValue?: number | null;
   maxValue?: number | null;
   listValues?: string[] | null;
+  photoCaptures?: PhotoCaptures | null;
   componentNodeIds?: string[];
   motion?: z.infer<typeof motionSchema>;
   camera?: z.infer<typeof cameraSchema> | null;
@@ -9440,6 +9475,8 @@ function newAssemblyStepColumns(data: AssemblyStepFields) {
     minValue: data.type === "Measurement" ? (data.minValue ?? null) : null,
     maxValue: data.type === "Measurement" ? (data.maxValue ?? null) : null,
     listValues: data.type === "List" ? (data.listValues ?? null) : null,
+    photoCaptures:
+      stepPhotoCaptures(data.type ?? "Task", data.photoCaptures) ?? null,
     componentNodeIds: data.componentNodeIds ?? [],
     motion: (data.motion ?? { type: "none" }) as Json,
     camera: (data.camera ?? null) as Json | null,
@@ -9487,6 +9524,7 @@ export async function upsertAssemblyInstructionStep(
       .update({
         title: data.title ?? null,
         ...typedFields,
+        ...photoCapturesColumn(data.type, data.photoCaptures),
         ...(data.description !== undefined
           ? { description: data.description }
           : {}),
@@ -11455,6 +11493,7 @@ export async function syncAssemblyInstructionToOperation(
         "minValue",
         "maxValue",
         "listValues",
+        "photoCaptures",
         "fileTypes",
         "sortOrder"
       ])
@@ -11644,6 +11683,7 @@ export async function syncAssemblyInstructionToOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index
       };
@@ -14487,7 +14527,7 @@ type CapacityReservation = {
 export async function getWorkCenterOutages(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: { workCenterIds: string[]; rangeEnd: number }
+  args: { workCenterIds: string[]; now: number; rangeEnd: number }
 ): Promise<{
   data: Map<string, CalendarWindow[]>;
   error: PostgrestError | null;
@@ -14501,11 +14541,13 @@ export async function getWorkCenterOutages(
     actualStartTime: string | null;
     actualEndTime: string | null;
     createdAt: string;
+    status: Database["public"]["Enums"]["maintenanceDispatchStatus"];
+    oeeImpact: Database["public"]["Enums"]["oeeImpact"];
   }>(() =>
     client
       .from("maintenanceDispatch")
       .select(
-        "id, workCenterId, plannedStartTime, plannedEndTime, actualStartTime, actualEndTime, createdAt"
+        "id, workCenterId, plannedStartTime, plannedEndTime, actualStartTime, actualEndTime, createdAt, status, oeeImpact"
       )
       .eq("companyId", companyId)
       .eq("takesWorkCenterOffline", true)
@@ -14536,6 +14578,7 @@ export async function getWorkCenterOutages(
       dispatches: dispatches.data,
       dispatchWorkCenters: joined.data,
       workCenterIds: args.workCenterIds,
+      now: args.now,
       rangeEnd: args.rangeEnd
     }),
     error: null
@@ -16881,6 +16924,7 @@ const CORRECTION_STEP_COLUMNS = [
   "minValue",
   "maxValue",
   "listValues",
+  "photoCaptures",
   "unitOfMeasureCode",
   "fileTypes",
   "description"
@@ -18069,7 +18113,7 @@ export async function getMethod(
       // On a one-connection pool a `db` query issued while the transaction is
       // open would block until the request timeout. itemReplenishment / itemLedger / pickMethod need no embeds,
       // so they go over the direct Postgres connection — bind parameters, no
-      // PostgREST URL-length cap (see .ai/lessons.md).
+      // PostgREST URL-length cap.
       async function ensureItemsPrefetched(
         reader: typeof db,
         itemIds: string[]
@@ -21539,6 +21583,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -21887,6 +21932,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -22551,6 +22597,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -23083,6 +23130,7 @@ export async function getMethod(
                 description: matchingProcedureStep.description,
                 minValue: matchingProcedureStep.minValue,
                 maxValue: matchingProcedureStep.maxValue,
+                photoCaptures: matchingProcedureStep.photoCaptures,
                 updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
@@ -23125,6 +23173,7 @@ export async function getMethod(
                 description: toTiptapDoc(attr.description),
                 minValue: attr.minValue,
                 maxValue: attr.maxValue,
+                photoCaptures: attr.photoCaptures,
                 companyId,
                 createdBy: userId,
                 updatedBy: userId
@@ -26007,7 +26056,10 @@ function readMethodOperations(
           table: "methodOperationParameter",
           on: "operationId"
         },
-        methodOperationStep: { table: "methodOperationStep", on: "operationId" }
+        methodOperationStep: {
+          table: "methodOperationStep",
+          on: "operationId"
+        }
       }
     }
   );
@@ -26312,7 +26364,10 @@ async function readOperationsForTree(
           table: "methodOperationParameter",
           on: "operationId"
         },
-        methodOperationStep: { table: "methodOperationStep", on: "operationId" }
+        methodOperationStep: {
+          table: "methodOperationStep",
+          on: "operationId"
+        }
       }
     }
   );
@@ -26485,6 +26540,7 @@ async function insertAssemblyDataForJobOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index,
         assemblyInstructionStepId: source.id,
@@ -31695,6 +31751,19 @@ export async function batchOperation(
 
     case "dissolve": {
       result = await db.transaction().execute(async (trx) => {
+        const batch = await trx
+          .selectFrom("jobOperationBatch")
+          .select("status")
+          .where("id", "=", payload.batchId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!batch) throw new NotFoundError("Batch not found");
+        if (!isBatchDissolvable(batch.status)) {
+          throw new Error(
+            `Cannot dissolve a batch with status ${batch.status}`
+          );
+        }
         const batchEvents = await trx
           .selectFrom("productionEvent")
           .select("id")
