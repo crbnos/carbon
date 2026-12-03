@@ -7,6 +7,7 @@
 // starts while a change is writing waits for it, rather than reversing only
 // the lines it read before the change committed.
 
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import {
@@ -14,6 +15,7 @@ import {
   postSuppliesInvoice
 } from "@tests/helpers/documents";
 import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
+import { deadlocked, race, raceRounds, raceTimeout } from "@tests/helpers/race";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -33,11 +35,11 @@ type Side = (typeof SIDES)[number]["side"];
 
 /** A posted invoice of `side`, its line, and a second account of the line's
  *  class to move it to. */
-async function postedInvoice(company: Company, side: Side) {
+async function postedInvoice(company: Company, side: Side, key = "") {
   const invoiceId =
     side === "sales"
-      ? await postServiceInvoice(company)
-      : await postSuppliesInvoice(company);
+      ? await postServiceInvoice(company, key)
+      : await postSuppliesInvoice(company, key);
   const line =
     side === "sales"
       ? await company.db
@@ -52,13 +54,13 @@ async function postedInvoice(company: Company, side: Side) {
           .where("invoiceId", "=", invoiceId)
           .where("companyId", "=", company.companyId)
           .executeTakeFirstOrThrow();
-  const to = `${company.prefix}-moved-to`;
+  const to = `${company.prefix}-moved-to${key}`;
   await seed(company, (trx) =>
     trx
       .insertInto("account")
       .values({
         id: to,
-        name: "moved-to",
+        name: `moved-to${key}`,
         class: side === "sales" ? "Revenue" : "Expense",
         incomeBalance: "Income Statement",
         companyGroupId: company.groupId,
@@ -69,16 +71,21 @@ async function postedInvoice(company: Company, side: Side) {
   return { invoiceId, lineId: line.id, to };
 }
 
-function voidInvoice(company: Company, side: Side, invoiceId: string) {
+function voidInvoice(
+  company: Company,
+  side: Side,
+  invoiceId: string,
+  db: Kysely<KyselyDatabase> = company.db
+) {
   return side === "sales"
     ? invokePosting(
-        handlesOf(company.ctx),
+        handlesOf({ ...company.ctx, db }),
         "post-sales-invoice",
         { type: "void", invoiceId },
         postSalesInvoice
       )
     : invokePosting(
-        handlesOf(company.ctx),
+        handlesOf({ ...company.ctx, db }),
         "post-purchase-invoice",
         { type: "void", invoiceId },
         postPurchaseInvoice
@@ -227,4 +234,55 @@ for (const { side, from, control } of SIDES) {
       [company.account(control)]: 0
     });
   });
+}
+
+const VOID_ROUNDS = raceRounds(6);
+
+for (const { side, from, control } of SIDES) {
+  test(
+    `two voids of a ${side} invoice and a line account change at once reverse it once, to zero on every account`,
+    async ({ company }) => {
+      await race({
+        rounds: VOID_ROUNDS,
+        // A void reads the invoice before it locks it; the spread lets the
+        // change run first in some rounds and last in others.
+        maxDelayMs: 40,
+        setup: (round) => postedInvoice(company, side, `-${round}`),
+        operations: {
+          firstVoid: (db, { invoiceId }) =>
+            voidInvoice(company, side, invoiceId, db),
+          secondVoid: (db, { invoiceId }) =>
+            voidInvoice(company, side, invoiceId, db),
+          change: (db, { invoiceId, lineId, to }) =>
+            changeInvoiceLineAccount(
+              systemServiceOf(
+                { db, companyId: company.companyId, userId: USER },
+                company.groupId
+              ),
+              { side, invoiceId, lineId, accountId: to }
+            )
+        },
+        invariant: async ({ invoiceId, to }, outcomes) => {
+          expect({
+            deadlocked: deadlocked(outcomes),
+            voided: [outcomes.firstVoid, outcomes.secondVoid].filter(
+              (outcome) => outcome.ok
+            ).length,
+            net: await netByAccount(company, invoiceId)
+          }).toEqual({
+            deadlocked: [],
+            voided: 1,
+            net: {
+              [company.account(from)]: 0,
+              [company.account(control)]: 0,
+              // A change that ran before the void moved the line; the void
+              // reversed it with the posting.
+              ...(outcomes.change.ok ? { [to]: 0 } : {})
+            }
+          });
+        }
+      });
+    },
+    raceTimeout(VOID_ROUNDS, 2_000)
+  );
 }

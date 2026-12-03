@@ -125,24 +125,28 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { invoiceId, ...d } = validation.data;
   if (!invoiceId) throw new Error("Could not find invoiceId");
 
-  const result = await updatePurchaseInvoice(client, {
-    id,
-    invoiceId,
-    supplierId: d.supplierId,
-    supplierReference: d.supplierReference || null,
-    paymentTermId: d.paymentTermId || null,
-    currencyCode: d.currencyCode,
-    locationId: d.locationId,
-    invoiceSupplierId: d.invoiceSupplierId || null,
-    invoiceSupplierContactId: d.invoiceSupplierContactId || null,
-    invoiceSupplierLocationId: d.invoiceSupplierLocationId || null,
-    dateIssued: d.dateIssued || null,
-    dateDue: d.dateDue || null,
-    exchangeRate: d.exchangeRate,
-    exchangeRateUpdatedAt: d.exchangeRateUpdatedAt,
-    customFields: setCustomFields(formData),
-    updatedBy: userId
-  });
+  const result = await updatePurchaseInvoice(
+    client,
+    {
+      id,
+      invoiceId,
+      supplierId: d.supplierId,
+      supplierReference: d.supplierReference || null,
+      paymentTermId: d.paymentTermId || null,
+      currencyCode: d.currencyCode,
+      locationId: d.locationId,
+      invoiceSupplierId: d.invoiceSupplierId || null,
+      invoiceSupplierContactId: d.invoiceSupplierContactId || null,
+      invoiceSupplierLocationId: d.invoiceSupplierLocationId || null,
+      dateIssued: d.dateIssued || null,
+      dateDue: d.dateDue || null,
+      exchangeRate: d.exchangeRate,
+      exchangeRateUpdatedAt: d.exchangeRateUpdatedAt,
+      customFields: setCustomFields(formData),
+      updatedBy: userId
+    },
+    { draftOnly: true }
+  );
   if (result.error) {
     throw redirect(
       path.to.purchaseInvoice(id),

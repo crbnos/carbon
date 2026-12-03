@@ -185,6 +185,18 @@ describe("computeUnmappedTaxCodes", () => {
     ).toEqual([]);
   });
 
+  it("needs no purchase mapping where the provider maps sales only", () => {
+    expect(
+      computeUnmappedTaxCodes({
+        usage: [usage({ usedForSales: true, usedForPurchase: true })],
+        mappings: [],
+        directions: ["sales"]
+      })
+    ).toEqual([
+      { taxCodeId: "uk20", name: "UK Standard 20%", direction: "sales" }
+    ]);
+  });
+
   it("never requires the fallback row, mapped or not", () => {
     const used = [usage({ usedForSales: true })];
     const mappings = [{ taxCodeId: "uk20", direction: "sales" as const }];

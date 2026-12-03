@@ -11,6 +11,14 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { createMethodImport } from "@tests/helpers/method-import";
+import {
+  deadlocked,
+  race,
+  raceRounds,
+  raceTimeout,
+  succeeded,
+  unexpectedRefusals
+} from "@tests/helpers/race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
@@ -477,3 +485,86 @@ test("a new version leaves its Draft source Draft when another version is Active
     })
   ).toEqual({ source: "Draft", created: "Draft", active: "Active" });
 });
+
+const VERSION_ROUNDS = raceRounds(6);
+
+// Each round adds two Draft versions to the assembly, then activates both and
+// imports a BOM line into both at once. Earlier rounds' versions stay, so an
+// activation also archives whichever version the round before left Active.
+test(
+  "two activations and a method import into the same versions at once leave one of the versions activated Active",
+  { timeout: raceTimeout(VERSION_ROUNDS, 1_000) },
+  async ({ db }) => {
+    const methodImport = await createMethodImport(db);
+    const assemblyId = methodImport.itemId("ASSY");
+    await db
+      .updateTable("makeMethod")
+      .set({ status: "Active" })
+      .where("id", "=", await methodImport.methodOf("ASSY"))
+      .where("companyId", "=", methodImport.companyId)
+      .execute();
+    await race({
+      rounds: VERSION_ROUNDS,
+      setup: async (round) => {
+        const versions = [2 * round, 2 * round + 1];
+        const drafts = await db
+          .insertInto("makeMethod")
+          .values(
+            versions.map((version) => ({
+              itemId: assemblyId,
+              version,
+              status: "Draft" as const,
+              companyId: methodImport.companyId,
+              createdBy: USER
+            }))
+          )
+          .returning("id")
+          .execute();
+        return { versions, ids: drafts.map((draft) => draft.id) };
+      },
+      operations: {
+        firstActivation: (on, { ids }) => activate(methodImport, on, ids[0]!),
+        secondActivation: (on, { ids }) => activate(methodImport, on, ids[1]!),
+        import: async (on, { versions }) => {
+          const summary = await methodImport.run(
+            "bom",
+            versions.map((version) => ({
+              rowType: "BOM",
+              parentId: "ASSY",
+              componentId: "COMP-1",
+              quantity: "1",
+              makeMethodVersion: String(version)
+            })),
+            on
+          );
+          return { error: summary.errors.length ? summary.errors : null };
+        }
+      },
+      invariant: async ({ versions }, outcomes) => {
+        const active = await db
+          .selectFrom("makeMethod")
+          .select("version")
+          .where("itemId", "=", assemblyId)
+          .where("companyId", "=", methodImport.companyId)
+          .where("status", "=", "Active")
+          .execute();
+        // One activation wins, so this round's version is the one Active;
+        // the import may only be refused for the version it found Active.
+        expect({
+          deadlocked: deadlocked(outcomes),
+          unexpected: unexpectedRefusals(
+            outcomes,
+            /only a Draft version can change/
+          ),
+          activated: succeeded(outcomes).some((name) => name !== "import"),
+          active: active.map(({ version }) => version)
+        }).toEqual({
+          deadlocked: [],
+          unexpected: [],
+          activated: true,
+          active: [expect.toSatisfy((v: number) => versions.includes(v))]
+        });
+      }
+    });
+  }
+);

@@ -1430,20 +1430,31 @@ export async function updatePurchaseInvoice(
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
     customFields?: NonNullable<Json>;
-  }
+  },
+  /** Write only while the invoice is still a Draft, else refuse. */
+  options: { draftOnly?: boolean } = {}
 ): Promise<{
   data: { id: string } | null;
   error: { code: string; message: string } | null;
 }> {
   const { id, ...rest } = input;
-  const result = await updateDraftPurchaseInvoiceHeader(client, id, {
-    ...sanitize(rest),
-    updatedAt: datetime.timestamp()
-  });
-  if (result.error || !result.data?.[0]) {
-    return { data: null, error: result.error };
+  const values = { ...sanitize(rest), updatedAt: datetime.timestamp() };
+  if (options.draftOnly) {
+    const result = await updateDraftPurchaseInvoiceHeader(client, id, values);
+    if (result.error || !result.data?.[0]) {
+      return { data: null, error: result.error };
+    }
+    return { data: { id: result.data[0].id }, error: null };
   }
-  return { data: { id: result.data[0].id }, error: null };
+  const result = await client
+    .from("purchaseInvoice")
+    .update(values)
+    .eq("id", id)
+    .select("id")
+    .single();
+
+  if (result.error) return { data: null, error: result.error };
+  return { data: { id: result.data.id }, error: null };
 }
 
 /** @deprecated Use insertPurchaseInvoice for new invoices, updatePurchaseInvoice for existing invoices */
