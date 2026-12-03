@@ -20,7 +20,7 @@ export const customerType = defineRecord({
   name: "customerType",
 
   async create({ app, ui }: RecordContext, input: Input = {}) {
-    await app.open("/x/sales/customer-types/new");
+    await app.goto("/x/sales/customer-types/new");
     const entered = await ui.save(newRecord, {
       name: unique(faker.commerce.department()),
       ...input

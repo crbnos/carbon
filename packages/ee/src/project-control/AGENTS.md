@@ -10,7 +10,7 @@ List them before you change anything:
 # The engine: budget math, earned value, gating
 cd packages/ee && pnpm exec vitest list src/project-control
 # Budget check and ACWP export against a database
-cd e2e && pnpm exec vitest list database/projects/project-control-budget
+cd tests && pnpm exec vitest list integration/projects/project-control-budget
 # Stop work and the delete refusal
 cd apps/erp && pnpm exec vitest list app/modules/projects/projects.stop-work \
   app/modules/projects/projects.element-tree

@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("purchasing.lease", { session: "user" }, () => {
+test.describe("purchasing.lease", () => {
   test("a leased asset is set up step by step, and its first payment is invoiced", async ({
     carbon
   }) => {

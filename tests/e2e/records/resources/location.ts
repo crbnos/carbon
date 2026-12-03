@@ -22,7 +22,7 @@ export const location = defineRecord({
 
   /** Another location of the company, beside the one onboarding made. */
   async create({ app, ui }: RecordContext, input: LocationInput = {}) {
-    await app.open("/x/resources/locations/new");
+    await app.goto("/x/resources/locations/new");
     const entered = await ui.save(newLocation, {
       name: unique(faker.location.city()),
       code: faker.string.alpha({ length: 4, casing: "upper" }),

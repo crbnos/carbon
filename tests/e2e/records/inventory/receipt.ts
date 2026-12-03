@@ -16,7 +16,7 @@ export const receipt = defineRecord({
     return {
       /** The serial numbers of a line's units, one box each. */
       async enterSerials(part: { readableId: string }, serials: string[]) {
-        await app.open(`/x/receipt/${receipt.id}/details`);
+        await app.goto(`/x/receipt/${receipt.id}/details`);
         for (const [index, serial] of serials.entries()) {
           await ui.type(
             `Serial number ${index + 1} for ${part.readableId}`,
@@ -25,20 +25,20 @@ export const receipt = defineRecord({
         }
       },
       async post() {
-        await app.open(`/x/receipt/${receipt.id}/details`);
+        await app.goto(`/x/receipt/${receipt.id}/details`);
         await ui.action("receipt.post").tap();
         await ui.dialog("receipt.post").submit();
       },
       /** Opens the inspection its posting started. */
       async inspect() {
-        await app.open(`/x/receipt/${receipt.id}/details`);
-        await ui.named("Inspection").tap();
+        await app.goto(`/x/receipt/${receipt.id}/details`);
+        await ui.named("Inspection").click();
         const id = await ui.recordId("inspection");
         return bindRecord(inspection, { id }, context);
       },
       /** Starts a transfer of what may leave inspection to its own bins. */
       async putAway() {
-        await app.open(`/x/receipt/${receipt.id}/details`);
+        await app.goto(`/x/receipt/${receipt.id}/details`);
         await ui.press("Put Away", { saves: true });
         const id = await ui.recordId("stock-transfer");
         return bindRecord(stockTransfer, { id }, context);
@@ -47,7 +47,7 @@ export const receipt = defineRecord({
       assert: {
         /** Its post dialog refuses, saying `reason`. */
         async cannotPost(reason: string) {
-          await app.open(`/x/receipt/${receipt.id}/details`);
+          await app.goto(`/x/receipt/${receipt.id}/details`);
           await ui.action("receipt.post").tap();
           await ui.dialog("receipt.post").sees(reason);
         },
@@ -55,7 +55,7 @@ export const receipt = defineRecord({
         hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
           expectJournal(context, `/x/receipt/${receipt.id}`, accounts),
         async hasStatus(status: string) {
-          await app.open(`/x/receipt/${receipt.id}`);
+          await app.goto(`/x/receipt/${receipt.id}`);
           await ui.status().sees(status);
         }
       }

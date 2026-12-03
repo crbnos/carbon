@@ -118,7 +118,7 @@ The `Empty` cabinet is the only illustration. No other images, and no emoji.
 
 - One root `ErrorBoundary` per app (`RootErrorBoundary`, the "VOID//SYS" screen). Don't add per-route boundaries.
 - Loader not found: `throw notFound("…")`. Load failure: `throw redirect(listPath, await flash(request, error(err, "Failed to load X")))`.
-- No permission: `requirePermissions` redirects home with an "Access Denied" toast. Don't build 403 pages.
+- No permission: `authorize` redirects home with an "Access Denied" toast. Don't build 403 pages.
 - Inline: field errors, `Alert variant="destructive"` in modals, table cell `ring-red-500`.
 - A failed load must never render as "empty" (`e59a9e26e2`).
 

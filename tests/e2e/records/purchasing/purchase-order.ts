@@ -40,7 +40,7 @@ export const purchaseOrder = defineRecord({
   name: "purchaseOrder",
 
   async create({ app, ui }, { supplier }: { supplier: Supplier }) {
-    await app.open("/x/purchase-order/new");
+    await app.goto("/x/purchase-order/new");
     const entered = await ui.save(newOrder, {
       supplierId: supplier.name,
       supplierReference: unique("Q").replace(" ", "-"),
@@ -55,7 +55,7 @@ export const purchaseOrder = defineRecord({
     const page = `/x/purchase-order/${order.id}/details`;
     return {
       async addLine({ part, ...line }: PurchaseOrderLineInput) {
-        await app.open(page);
+        await app.goto(page);
         // Opens the line form in a drawer; nothing is sent yet.
         await ui.action("purchaseOrder.addLine").tap();
         const entered = await ui.save(newLine, {
@@ -70,14 +70,14 @@ export const purchaseOrder = defineRecord({
 
       /** Sends the order to the supplier: it can then be received. */
       async finalize() {
-        await app.open(page);
+        await app.goto(page);
         await ui.action("purchaseOrder.finalize").tap();
         await ui.dialog("purchaseOrder.finalize").submit();
       },
 
       /** Starts a receipt for everything outstanding. It stays a draft until posted. */
       async receive() {
-        await app.open(page);
+        await app.goto(page);
         await ui
           .action("purchaseOrder.receive")
           .tap({ waitForSubmission: true });
@@ -87,10 +87,8 @@ export const purchaseOrder = defineRecord({
 
       /** Makes a draft invoice of what was received. */
       async invoice() {
-        await app.open(page);
-        await ui
-          .action("purchaseOrder.invoice")
-          .tap({ waitForSubmission: true });
+        await app.goto(page);
+        await ui.action("purchaseOrder.invoice").tap({ waitForPage: true });
         const id = await ui.recordId("purchase-invoice");
         return bindRecord(purchaseInvoice, { id }, context);
       },
@@ -99,7 +97,7 @@ export const purchaseOrder = defineRecord({
       assert: {
         /** The order's page shows what was `entered`. */
         async matchesEntered() {
-          await app.open(page);
+          await app.goto(page);
           const { entered } = order;
           await ui
             .properties()
@@ -116,8 +114,8 @@ export const purchaseOrder = defineRecord({
           part: { readableId: string };
           entered: LineInput;
         }) {
-          await app.open(page);
-          await ui.named(line.part.readableId).tap();
+          await app.goto(page);
+          await ui.named(line.part.readableId).click();
           // An existing line's dates are set beside its form, each on its own.
           const { requiredDate, promisedDate, ...entered } = line.entered;
           await ui.form("purchaseOrder.line").shows(entered);
@@ -125,7 +123,7 @@ export const purchaseOrder = defineRecord({
         },
 
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }

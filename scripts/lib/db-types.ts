@@ -117,12 +117,13 @@ export function getDbTableTypeFields(
       fields.push({
         name: head[1]!,
         optional: head[2] === "?",
-        typeStr: head[3]!.trim()
+        typeStr: head[3]!.trim().replace(/;$/, "")
       });
     } else if (line.startsWith("|") && fields.length > 0) {
       // A union member wrapped onto its own line belongs to the last field.
       const last = fields[fields.length - 1]!;
-      last.typeStr = last.typeStr ? `${last.typeStr} ${line}` : line.slice(1).trim();
+      const part = line.replace(/;$/, "");
+      last.typeStr = last.typeStr ? `${last.typeStr} ${part}` : part.slice(1).trim();
     }
   }
   return fields.length > 0 ? fields : null;
@@ -176,7 +177,7 @@ export function getDbForeignKeys(): Map<string, Map<string, Set<string>>> {
     const table = block.match(/^(\w+): \{/)?.[1];
     if (!table) continue;
     for (const m of block.matchAll(
-      /columns: \["(\w+)"\]\s+isOneToOne: \w+\s+referencedRelation: "(\w+)"\s+referencedColumns: \["id"\]/g
+      /columns: \["(\w+)"\];?\s+isOneToOne: \w+;?\s+referencedRelation: "(\w+)";?\s+referencedColumns: \["id"\]/g
     )) {
       const [, column, referenced] = m;
       if (!tables.has(referenced!)) continue;

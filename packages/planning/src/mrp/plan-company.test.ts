@@ -129,7 +129,6 @@ describe("planCompany", () => {
           locationId: "loc_plant",
           planningSegmentId: "plg_1",
           projectId: "prj_p102",
-          projectElementId: null,
           quantity: 10,
           requiredDate: "2026-10-14"
         }

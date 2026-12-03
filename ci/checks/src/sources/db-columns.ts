@@ -15,7 +15,7 @@ import { join } from "node:path";
 /** Each relation's name and `Row:` block in the generated types, in order. */
 function rowBlocks(text: string): [string, string][] {
   return [
-    ...text.matchAll(/\n {6}(\w+): \{\n {8}Row: \{\n([\s\S]*?)\n {8}\}\n/g)
+    ...text.matchAll(/\n {6}(\w+): \{\n {8}Row: \{\n([\s\S]*?)\n {8}\};?\n/g)
   ].flatMap(([, table, block]) => (table && block ? [[table, block]] : []));
 }
 
@@ -56,7 +56,7 @@ export function loadDbTableColumnTypes(
     if (out.has(table)) continue;
     const fields = new Map(
       [...block.matchAll(/^ {10}(\w+): (.+)$/gm)].map(
-        (f) => [f[1] ?? "", (f[2] ?? "").trim()] as const
+        (f) => [f[1] ?? "", (f[2] ?? "").trim().replace(/;$/, "")] as const
       )
     );
     if (fields.size > 0) out.set(table, fields);

@@ -39,7 +39,7 @@ export const supplier = defineRecord({
   async create({ app, ui, setup }: Context, input: SupplierInput = {}) {
     // Made first: it opens a page of its own.
     const supplierTypeId = await setup.supplierType();
-    await app.open("/x/supplier/new");
+    await app.goto("/x/supplier/new");
     const entered = await ui.save(newSupplier, {
       name: unique(faker.company.name()),
       supplierStageId: any,
@@ -51,10 +51,10 @@ export const supplier = defineRecord({
     const id = await ui.recordId("supplier");
 
     const location = { name: faker.location.city(), ...address() };
-    await app.open(`/x/supplier/${id}/locations/new`);
+    await app.goto(`/x/supplier/${id}/locations/new`);
     await ui.save(newLocation, location);
 
-    await app.open(`/x/supplier/${id}/contacts/new`);
+    await app.goto(`/x/supplier/${id}/contacts/new`);
     const contact = await ui.save(newContact, {
       ...person(),
       supplierLocationId: listedLocation(location.name, location)
@@ -73,14 +73,14 @@ export const supplier = defineRecord({
   actions: (supplier, { app, ui }) => ({
     /** Where the company requires supplier approval, asks for it. */
     async requestApproval() {
-      await app.open(`/x/supplier/${supplier.id}/details`);
+      await app.goto(`/x/supplier/${supplier.id}/details`);
       await ui
         .action("supplier.requestApproval")
         .tap({ waitForSubmission: true });
     },
     /** Approves the pending request, as an approver. */
     async approve() {
-      await app.open(`/x/supplier/${supplier.id}/details`);
+      await app.goto(`/x/supplier/${supplier.id}/details`);
       await ui.action("supplier.approve").tap();
       await ui.dialog("approval.decide").submit();
     },
@@ -88,18 +88,18 @@ export const supplier = defineRecord({
     assert: {
       /** Pending, Active, Inactive or Rejected: only an Active supplier can be ordered from. */
       async hasStatus(status: string) {
-        await app.open(`/x/supplier/${supplier.id}/details`);
+        await app.goto(`/x/supplier/${supplier.id}/details`);
         await ui.form("supplier").shows({ supplierStatus: status });
       },
       /** Its page, its location's and its contact's show what was `entered`. */
       async matchesEntered() {
-        await app.open(`/x/supplier/${supplier.id}/details`);
+        await app.goto(`/x/supplier/${supplier.id}/details`);
         await ui.form("supplier").shows(supplier.entered.supplier);
-        await app.open(`/x/supplier/${supplier.id}/locations`);
+        await app.goto(`/x/supplier/${supplier.id}/locations`);
         const { location } = supplier.entered;
         await ui.sees(location.name, ...addressLines(location));
-        await app.open(`/x/supplier/${supplier.id}/contacts`);
-        await ui.named(supplier.contact).tap();
+        await app.goto(`/x/supplier/${supplier.id}/contacts`);
+        await ui.named(supplier.contact).click();
         await ui.form("supplier.contact").shows(supplier.entered.contact);
       }
     }

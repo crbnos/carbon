@@ -5,10 +5,10 @@
 import { inDays } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
-// In order: a contract confirmed while a run is open leaves the run out of date.
-const inOrder = { session: "user", parallel: false } as const;
+test.describe("sales.contract", () => {
+  // In order: a contract confirmed while a run is open leaves the run out of date.
+  test.describe.configure({ mode: "default" });
 
-test.describe("sales.contract", inOrder, () => {
   test("a service is contracted to a customer, through every step of the setup", async ({
     carbon
   }) => {

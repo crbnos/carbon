@@ -82599,6 +82599,9 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRequest.hasPriorVersion"
           },
           {
+            $ref: "#/parameters/rowFilter.approvalRequest.approverId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -82709,6 +82712,9 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRequest.hasPriorVersion"
           },
           {
+            $ref: "#/parameters/rowFilter.approvalRequest.approverId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -82771,6 +82777,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.approvalRequest.hasPriorVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.approvalRequest.approverId"
           },
           {
             $ref: "#/parameters/body.approvalRequest"
@@ -183701,6 +183710,12 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        approverId: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -247764,6 +247779,12 @@ export default {
     },
     "rowFilter.approvalRequest.hasPriorVersion": {
       name: "hasPriorVersion",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.approvalRequest.approverId": {
+      name: "approverId",
       required: false,
       in: "query",
       type: "string"

@@ -21,7 +21,7 @@ export const process = defineRecord({
 
   /** A process done in house. `batchable: true` for one a batch can run. */
   async create({ app, ui }: RecordContext, input: ProcessInput = {}) {
-    await app.open("/x/resources/processes/new");
+    await app.goto("/x/resources/processes/new");
     const entered = await ui.save(newProcess, {
       name: unique(faker.commerce.department()),
       processType: "Process",

@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("inventory.picking-list", { session: "user" }, () => {
+test.describe("inventory.picking-list", () => {
   test("a job's parts are picked for its operation, and one can be put back", async ({
     carbon
   }) => {

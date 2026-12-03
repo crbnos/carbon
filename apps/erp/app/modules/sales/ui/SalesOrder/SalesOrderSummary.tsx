@@ -52,7 +52,7 @@ import {
   LuTriangleAlert
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { CustomerAvatar, DateTime, Hyperlink, MethodIcon } from "~/components";
+import { DateTime, Hyperlink, MethodIcon } from "~/components";
 import { Confirm } from "~/components/Modals";
 import Money from "~/components/Money";
 import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
@@ -203,9 +203,6 @@ const SalesOrderSummary = ({
               <CardTitle>{routeData?.salesOrder.salesOrderId}</CardTitle>
             </div>
             <div className="flex flex-col gap-1 items-end max-md:w-full max-md:min-w-0 max-md:items-start max-md:[&>*]:max-w-full max-md:[&_span]:truncate">
-              <CustomerAvatar
-                customerId={routeData?.salesOrder.customerId ?? null}
-              />
               {routeData?.salesOrder?.orderDate && (
                 <span className="text-xs text-muted-foreground tracking-tight">
                   <Trans>Ordered</Trans>{" "}

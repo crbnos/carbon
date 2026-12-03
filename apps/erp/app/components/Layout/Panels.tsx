@@ -394,7 +394,13 @@ export function ResizablePanels({
           <ResizableHandle withHandle />
         </>
       )}
-      <ResizablePanel order={2} className="z-1 relative">
+      <ResizablePanel
+        order={2}
+        // The rest of the width: a panel with no size takes a share of 1
+        // beside the explorer's 20 until the browser has measured.
+        defaultSize={explorer && !isExplorerCollapsed ? 80 : 100}
+        className="z-1 relative"
+      >
         <div className="flex h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))] overflow-hidden w-full">
           {content}
           {properties ? (

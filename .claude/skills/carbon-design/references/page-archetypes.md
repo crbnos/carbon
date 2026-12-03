@@ -187,7 +187,7 @@ Top-level creates have two entry points by design: the list's "Add X" and the gl
 
 ## 14. Responsive
 
-One JS breakpoint: `useIsMobile` = `< 768px`. ERP is desktop-first:
+The viewport in JS: `useViewport()` (`packages/react/src/Viewport.tsx`) gives `isPhone`, `isTablet` and `isDesktop`. ERP is desktop-first:
 
 - < md: rail hidden → the same `NavRail` items in a left drawer, opened by the Topbar hamburger; module sub-nav → "Submodules" drawer; Explorer and Properties become overlay drawers that close on navigation; breadcrumbs hidden.
 - 768–1023px: Properties starts collapsed.

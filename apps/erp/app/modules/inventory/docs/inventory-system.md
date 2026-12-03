@@ -6,7 +6,7 @@ How stock is costed, which bin a movement takes it from, project stock stripes, 
 
 ```bash
 # Bins, picks, draws, costing, non-nettable units (run on every pull request)
-cd e2e && pnpm exec vitest list database/inventory
+cd tests && pnpm exec vitest list integration/inventory
 # Draw planning, held stock, returns to drawn bins, cost layer order
 cd packages/database && pnpm exec vitest list src/picked-consumption src/cost-relief
 cd apps/erp && pnpm exec vitest list app/modules/shared/shared.cost-layer-order app/modules/inventory

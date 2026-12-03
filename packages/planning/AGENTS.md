@@ -7,8 +7,8 @@ The planning engines, under AGPL: MRP, finite scheduling, and the promising read
 ```bash
 # Unit tests beside the code: the pure engines
 cd packages/planning && pnpm exec vitest list
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/planning
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/planning
 ```
 
 - The database tests cover the writes, the planning lock and the races between a run and a person. One job guard is in `tests/integration/production/`.

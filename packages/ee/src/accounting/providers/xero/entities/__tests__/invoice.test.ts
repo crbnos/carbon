@@ -225,6 +225,16 @@ describe("SalesInvoiceSyncer.mapToRemote (foreign currency)", () => {
     expect(payload.CurrencyRate).toBeCloseTo(0.8, 6);
   });
 
+  // Xero creates an invoice only as DRAFT, SUBMITTED or AUTHORISED; it marks
+  // one PAID itself once the payment push applies the payments.
+  it.each(["Paid", "Partially Paid"] as const)(
+    "sends a %s invoice as AUTHORISED",
+    async (status) => {
+      const payload = await invoicePush().map({ ...invoice(), status });
+      expect(payload.Status).toBe("AUTHORISED");
+    }
+  );
+
   it("omits CurrencyRate on a base-currency invoice rather than sending 1", async () => {
     const payload = await invoicePush().map(invoice());
     // Xero: "Setting a CurrencyRate of 1 is redundant and considered incorrect."
@@ -408,18 +418,17 @@ describe("Xero posted facts and monetary representation", () => {
     source.currencyCode = "EUR";
     expect((await invoicePush().map(source)).CurrencyRate).toBe(1);
   });
-  it.each([false, true])(
-    "opts into supported unit precision at the actual invoice transport (batch=%s)",
-    async (batch) => {
-      const { syncer, map, requests } = invoicePush({
-        request: () => ({ Invoices: [{ InvoiceID: "remote" }] })
-      });
-      const payload = await map(invoice());
-      if (batch) await syncer.upsertRemoteBatch([{ localId: "si_1", payload }]);
-      else await syncer.upsertRemote(payload, "si_1");
-      expect(requests.map(({ path }) => path)).toEqual(["/Invoices?unitdp=4"]);
-    }
-  );
+  // The batch request's precision is XeroProvider.upsertInvoiceDocuments' (provider.test.ts).
+  it("opts into supported unit precision at the actual invoice transport", async () => {
+    const { syncer, map, requests } = invoicePush({
+      request: () => ({ Invoices: [{ InvoiceID: "remote" }] })
+    });
+    const payload = await map(invoice());
+    await syncer.upsertRemote(payload, "si_1");
+    expect(
+      requests.filter(({ method }) => method === "POST").map(({ path }) => path)
+    ).toEqual(["/Invoices?unitdp=4"]);
+  });
 });
 
 it("preserves an exact extended net when the source unit price has four decimals", async () => {

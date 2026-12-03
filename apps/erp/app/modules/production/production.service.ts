@@ -4582,7 +4582,7 @@ export async function insertJob(
     quoteLineId?: string;
     modelUploadId?: string;
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     configuration?: Record<string, unknown>;
     fixedAssetClassId?: string | null;
     fixedAssetId?: string | null;
@@ -5067,7 +5067,7 @@ export async function updateJob(
     quoteLineId?: string | null;
     modelUploadId?: string | null;
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     scrapQuantity?: number;
     itemId?: string;
     fixedAssetClassId?: string | null;
@@ -5262,13 +5262,13 @@ export async function upsertJob(
         startDate?: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof jobValidator>, "id" | "jobId"> & {
         id: string;
         jobId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }),
   status?: (typeof jobStatus)[number]
 ) {
@@ -5305,14 +5305,14 @@ export async function upsertJobMaterial(
         jobOperationId?: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof jobMaterialValidator> & {
         jobId: string;
         jobOperationId?: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("updatedBy" in jobMaterial) {
@@ -5351,13 +5351,13 @@ export async function upsertJobOperation(
         jobId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof jobOperationValidator> & {
         jobId: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const normalized = normalizeOperationSourceIds(jobOperation);
@@ -6334,12 +6334,12 @@ export async function upsertScrapReason(
     | (Omit<z.infer<typeof scrapReasonValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof scrapReasonValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in scrapReason) {
@@ -9478,7 +9478,7 @@ function newAssemblyStepColumns(data: AssemblyStepFields) {
     photoCaptures:
       stepPhotoCaptures(data.type ?? "Task", data.photoCaptures) ?? null,
     componentNodeIds: data.componentNodeIds ?? [],
-    motion: (data.motion ?? { type: "none" }) as Json,
+    motion: (data.motion ?? { type: "none" }) as NonNullable<Json>,
     camera: (data.camera ?? null) as Json | null,
     fastener: (data.fastener ?? null) as Json | null,
     durationSeconds: data.durationSeconds ?? null
@@ -9533,7 +9533,7 @@ export async function upsertAssemblyInstructionStep(
         ...(data.componentNodeIds
           ? { componentNodeIds: data.componentNodeIds }
           : {}),
-        ...(data.motion ? { motion: data.motion as Json } : {}),
+        ...(data.motion ? { motion: data.motion as NonNullable<Json> } : {}),
         ...(data.camera !== undefined
           ? { camera: data.camera as Json | null }
           : {}),
@@ -9596,12 +9596,14 @@ export async function updateAssemblyStepMotion(
   const flags = sql<Json>`CASE WHEN jsonb_typeof("warnings") = 'object' THEN "warnings" ELSE '{}'::jsonb END`;
   const motionPatch = data.reset
     ? {
-        motion: sql<Json>`COALESCE(NULLIF(${flags} -> 'plannedMotion', 'null'::jsonb), '{"type":"none"}'::jsonb)`,
+        motion: sql<
+          NonNullable<Json>
+        >`COALESCE(NULLIF(${flags} -> 'plannedMotion', 'null'::jsonb), '{"type":"none"}'::jsonb)`,
         warnings: sql<Json | null>`NULLIF(${flags} - 'plannedMotion', '{}'::jsonb)`
       }
     : data.motion !== undefined
       ? {
-          motion: sql<Json>`${JSON.stringify(data.motion)}::jsonb`,
+          motion: sql<NonNullable<Json>>`${JSON.stringify(data.motion)}::jsonb`,
           // `"motion"` is the pre-UPDATE value: the motion the drawn path replaces.
           warnings: sql<Json | null>`CASE WHEN ${flags} ? 'plannedMotion' THEN "warnings" ELSE ${flags} || jsonb_build_object('plannedMotion', "motion") END`
         }
@@ -9616,7 +9618,9 @@ export async function updateAssemblyStepMotion(
               camera:
                 data.camera === null
                   ? null
-                  : sql<Json>`${JSON.stringify(data.camera)}::jsonb`
+                  : sql<
+                      NonNullable<Json>
+                    >`${JSON.stringify(data.camera)}::jsonb`
             }
           : {}),
         ...(data.orientation !== undefined
@@ -9624,7 +9628,9 @@ export async function updateAssemblyStepMotion(
               orientation:
                 data.orientation === null
                   ? null
-                  : sql<Json>`${JSON.stringify(data.orientation)}::jsonb`
+                  : sql<
+                      NonNullable<Json>
+                    >`${JSON.stringify(data.orientation)}::jsonb`
             }
           : {}),
         updatedBy: data.updatedBy,
@@ -12102,7 +12108,9 @@ export async function generateAssemblyStepsFromPlan(
         ) ??
         null,
       componentNodeIds: group.componentNodeIds,
-      motion: (motion.success ? motion.data : { type: "none" }) as Json,
+      motion: (motion.success
+        ? motion.data
+        : { type: "none" }) as NonNullable<Json>,
       // Planner-baked view direction (mesh-precise sight lines); the viewer
       // applies it with live framing — target, distance, frustum fit at the
       // real viewport aspect. Manual "Set view" poses replace this wholesale.
@@ -21715,7 +21723,6 @@ export async function getMethod(
       const makeMethodByItemId: Record<string, string> = {};
       makeMethods.data?.forEach((m) => {
         if (m.itemId) {
-          // @ts-expect-error - itemId is not null
           makeMethodByItemId[m.itemId!] = m.id;
         }
       });
@@ -23315,7 +23322,6 @@ export async function getMethod(
       const makeMethodByItemId: Record<string, string> = {};
       makeMethods.data?.forEach((m) => {
         if (m.itemId) {
-          // @ts-expect-error - itemId is not null
           makeMethodByItemId[m.itemId!] = m.id;
         }
       });
@@ -23668,7 +23674,6 @@ export async function getMethod(
       const makeMethodByItemId: Record<string, string> = {};
       makeMethods.data?.forEach((m) => {
         if (m.itemId) {
-          // @ts-expect-error - itemId is not null
           makeMethodByItemId[m.itemId!] = m.id;
         }
       });

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, it } from "vitest";
+import { expect, expectTypeOf, it } from "vitest";
 import { toJson, toJsonColumns } from "./json.ts";
 
 // The driver sends a string parameter as raw text and an array as a Postgres
@@ -45,6 +45,17 @@ it("toJson: null and undefined pass through untouched", () => {
 // jsonb columns were ever written as a bare string/array (legacy data, or an
 // API path typed `z.any()`) must still copy cleanly instead of failing the
 // whole quote duplication with "invalid input syntax for type json".
+it("toJson: a value that cannot be null encodes to a string a NOT NULL column accepts", () => {
+  expectTypeOf(toJson({ a: 1 })).toEqualTypeOf<string>();
+  expectTypeOf(toJson(null)).toEqualTypeOf<null>();
+  expectTypeOf(toJson({ a: 1 } as { a: number } | null)).toEqualTypeOf<
+    string | null
+  >();
+  expectTypeOf(toJson({} as unknown)).toEqualTypeOf<
+    string | null | undefined
+  >();
+});
+
 it("toJsonColumns: serialises only the named columns, leaving the rest of the row untouched", () => {
   const line = {
     id: "qtl_1",

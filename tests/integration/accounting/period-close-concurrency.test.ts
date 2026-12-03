@@ -4,11 +4,20 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createInvoicedCompany } from "@tests/helpers/payment";
+import {
+  deadlocked,
+  race,
+  raceRounds,
+  raceTimeout,
+  succeeded,
+  unexpectedRefusals
+} from "@tests/helpers/race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
 import {
   closeAccountingPeriod,
+  lockAccountingPeriod,
   postJournalEntry,
   reopenAccountingPeriod,
   unlockAccountingPeriod
@@ -567,3 +576,127 @@ for (const failedCheck of [
     }
   });
 }
+
+// The rounds start from each lifecycle state the two periods can race from.
+const PERIOD_STARTS = [
+  { august: "Closed", september: "Locked" },
+  { august: "Locked", september: "Locked" },
+  { august: "Closed", september: "Closed" }
+] as const;
+const PERIOD_ROUNDS = raceRounds(12);
+/** Refusals of a lock, unlock, close or reopen called on a period in the wrong state. */
+const PERIOD_LIFECYCLE_REFUSALS =
+  /only open periods can be locked|only locked periods can be unlocked|already closed|must be locked before closing|earlier periods must be closed first|later periods must be reopened first|is not closed/i;
+
+test(
+  "locks, unlocks, closes and reopens of two periods at once never leave a Closed period after an open one",
+  { timeout: raceTimeout(PERIOD_ROUNDS, 3_000) },
+  async ({ client, db }) => {
+    const company = await createInvoicedCompany(db);
+    const september = (await prepareClose(company)).periodId;
+    const august = (
+      await company.db
+        .insertInto("accountingPeriod")
+        .values({
+          startDate: "2026-08-01",
+          endDate: "2026-08-31",
+          status: "Inactive",
+          closeStatus: "Closed",
+          companyId: company.companyId,
+          createdBy: "system"
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const args = (periodId: string) => ({
+      periodId,
+      companyId: company.companyId,
+      companyGroupId: company.groupId,
+      userId: "system"
+    });
+
+    await race({
+      rounds: PERIOD_ROUNDS,
+      // A close reads for tens of milliseconds before it locks: a wider
+      // spread lets it run ahead of a reopen or an unlock in some rounds.
+      maxDelayMs: 150,
+      setup: async (round) => {
+        const start = PERIOD_STARTS[(round - 1) % PERIOD_STARTS.length]!;
+        await company.db
+          .deleteFrom("accountingPeriodBalance")
+          .where("companyId", "=", company.companyId)
+          .execute();
+        for (const [periodId, closeStatus] of [
+          [august, start.august],
+          [september, start.september]
+        ] as const) {
+          await company.db
+            .updateTable("accountingPeriod")
+            .set({
+              closeStatus,
+              lockedAt: "2026-10-01T00:00:00Z",
+              lockedBy: "system",
+              closedAt:
+                closeStatus === "Closed" ? "2026-10-02T00:00:00Z" : null,
+              closedBy: closeStatus === "Closed" ? "system" : null
+            })
+            .where("id", "=", periodId)
+            .where("companyId", "=", company.companyId)
+            .execute();
+        }
+      },
+      operations: {
+        lockAugust: () => lockAccountingPeriod(client, args(august)),
+        unlockAugust: () => unlockAccountingPeriod(client, args(august)),
+        closeAugust: (db) => closeAccountingPeriod(client, db, args(august)),
+        closeSeptember: (db) =>
+          closeAccountingPeriod(client, db, args(september)),
+        reopenAugust: (db) => reopenAccountingPeriod(db, args(august)),
+        reopenSeptember: (db) => reopenAccountingPeriod(db, args(september))
+      },
+      invariant: async (_, outcomes) => {
+        // Each operation may find the period in a state it does not apply
+        // to; any other refusal is a broken lifecycle call.
+        expect({
+          deadlocked: deadlocked(outcomes),
+          unexpected: unexpectedRefusals(outcomes, PERIOD_LIFECYCLE_REFUSALS),
+          somethingApplied: succeeded(outcomes).length > 0
+        }).toEqual({ deadlocked: [], unexpected: [], somethingApplied: true });
+        const periods = await company.db
+          .selectFrom("accountingPeriod")
+          .select(["id", "closeStatus"])
+          .where("companyId", "=", company.companyId)
+          .orderBy("startDate")
+          .execute();
+        const firstOpen = periods.findIndex(
+          (period) => period.closeStatus !== "Closed"
+        );
+        const closedAfterOpen =
+          firstOpen < 0
+            ? []
+            : periods
+                .slice(firstOpen + 1)
+                .filter((period) => period.closeStatus === "Closed");
+        expect({ periods, closedAfterOpen }).toMatchObject({
+          closedAfterOpen: []
+        });
+        const snapshots = await company.db
+          .selectFrom("accountingPeriodBalance")
+          .select("accountingPeriodId")
+          .distinct()
+          .where("companyId", "=", company.companyId)
+          .execute();
+        const closed = new Set(
+          periods
+            .filter((period) => period.closeStatus === "Closed")
+            .map((period) => period.id)
+        );
+        expect(
+          snapshots
+            .map((row) => row.accountingPeriodId)
+            .filter((periodId) => !closed.has(periodId))
+        ).toEqual([]);
+      }
+    });
+  }
+);

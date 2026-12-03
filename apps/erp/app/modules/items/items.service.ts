@@ -3672,7 +3672,7 @@ export async function upsertPickMethodWithShelfLife(
     locationId: string;
     defaultStorageUnitId?: string | null;
     sortMethod?: (typeof pickMethodSortMethods)[number];
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     companyId: string;
     userId: string;
     shelfLife: ShelfLifeSetup;
@@ -3955,7 +3955,10 @@ async function updateTypedItem(
     companyId: string;
     updatedBy: string;
     type: "Part" | "Tool" | "Consumable" | "Service";
-    item: Omit<Database["public"]["Tables"]["item"]["Update"], "active">;
+    item: Omit<
+      Database["public"]["Tables"]["item"]["Update"],
+      "active" | "readableIdWithRevision"
+    >;
     typed: { customFields?: Json };
   }
 ): Promise<
@@ -4018,7 +4021,7 @@ type NewTypedItem = Pick<
   revision?: string;
   modelUploadId?: string;
   lotSize?: number;
-  customFields?: Json;
+  customFields?: NonNullable<Json>;
   companyId: string;
   createdBy: string;
 };
@@ -4144,7 +4147,7 @@ export async function upsertConsumable(
   consumable: z.infer<typeof consumableValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const updated = await updateTypedItem(client, {
@@ -4344,12 +4347,12 @@ export async function upsertPart(
     | (z.infer<typeof partValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof partValidator> & {
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in part) {
@@ -4545,7 +4548,7 @@ export async function upsertItemCost(
   client: SupabaseClient<Database>,
   itemCost: z.infer<typeof itemCostValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -4560,11 +4563,11 @@ export async function upsertPickMethod(
     | (z.infer<typeof pickMethodValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof pickMethodValidator> & {
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in pickMethod) {
@@ -4585,7 +4588,7 @@ export async function upsertItemManufacturing(
   client: SupabaseClient<Database>,
   partManufacturing: z.infer<typeof itemManufacturingValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -4606,7 +4609,7 @@ export async function upsertItemPlanning(
       }
     | (z.infer<typeof itemPlanningValidator> & {
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in partPlanning) {
@@ -4821,12 +4824,12 @@ export async function upsertItemPostingGroup(
     | (Omit<z.infer<typeof itemPostingGroupValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof itemPostingGroupValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in itemPostingGroup) {
@@ -4851,13 +4854,13 @@ export async function upsertSupplierPart(
     | (Omit<z.infer<typeof supplierPartValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierPartValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplierPart) {
@@ -4906,7 +4909,7 @@ export async function upsertItemUnitSalePrice(
   itemUnitSalePrice: z.infer<typeof itemUnitSalePriceValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { companyId, laborWarrantyMonths, partsWarrantyMonths, ...rest } =
@@ -5159,12 +5162,12 @@ export async function upsertMethodMaterial(
         id?: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof methodMaterialValidator> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // The MCP/API path skips methodMaterialValidator, and the insert spreads the
@@ -5280,17 +5283,17 @@ export async function upsertMethodOperation(
     | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof methodOperationValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in methodOperation) {
@@ -6374,7 +6377,7 @@ export async function updateMaterial(
   material: z.infer<typeof materialValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const generatedIds = await materialIdsAreGenerated(
@@ -6535,7 +6538,7 @@ export async function insertMaterial(
   material: z.infer<typeof materialValidator> & {
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     sizes?: string[];
   },
   plan: {
@@ -6822,12 +6825,12 @@ export async function upsertMaterialForm(
     | (Omit<z.infer<typeof materialFormValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof materialFormValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in materialForm) {
@@ -6972,12 +6975,12 @@ export async function upsertMaterialSubstance(
     | (Omit<z.infer<typeof materialSubstanceValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof materialSubstanceValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in materialSubstance) {
@@ -7010,12 +7013,12 @@ export async function upsertService(
     | (z.infer<typeof serviceValidator> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof serviceValidator> & {
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in service) {
@@ -7227,12 +7230,12 @@ export async function upsertUnitOfMeasure(
     | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in unitOfMeasure) {
@@ -7261,7 +7264,7 @@ export async function upsertTool(
   tool: z.infer<typeof toolValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const updated = await updateTypedItem(client, {
@@ -7369,7 +7372,7 @@ export async function insertChangeNotice(
     description?: Json;
     dueDate?: string;
     assignee?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; changeNoticeId: string } | null;
@@ -7461,11 +7464,11 @@ export async function updateChangeNotice(
     changeOrderTypeId?: string | null;
     nonConformanceId?: string | null;
     openDate?: string;
-    reasonForChange?: Json;
-    description?: Json;
+    reasonForChange?: NonNullable<Json>;
+    description?: NonNullable<Json>;
     dueDate?: string | null;
     assignee?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -7652,14 +7655,14 @@ export async function upsertChangeNoticeType(
         name: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
         name: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   // changeOrderType has no customFields column.
@@ -8058,9 +8061,13 @@ export async function createChangeNoticeDraftMethod(
   }
   const newItemId = newItem.data.id;
   const typeTable = source.data.type === "Part" ? "part" : "tool";
+  // A discarded draft leaves its number's type row: the new item takes it.
   const typeRow = await client
     .from(typeTable)
-    .insert({ id: newReadableId, companyId, createdBy: userId });
+    .upsert(
+      { id: newReadableId, companyId, createdBy: userId },
+      { onConflict: "id,companyId", ignoreDuplicates: true }
+    );
   if (typeRow.error) return { data: null, error: typeRow.error };
 
   // Carry the source's item group (on itemCost) onto the new part.
@@ -8103,26 +8110,78 @@ export async function createChangeNoticeDraftMethod(
   };
 }
 
-// Discard affected items' CO-owned Drafts (on a change-type switch, and when an
-// affected item or its change notice is removed): the new item for a
-// Revision / Replacement Part / New Part, which cascades its method rows, or
-// the Draft method for a Version. One transaction, so a failure leaves every
-// draft in place and the caller can stop instead of orphaning one.
+type ChangeNoticeDraft = {
+  draftMakeMethodId: string | null;
+  newItemId: string | null;
+};
+
+// What a discarded draft is: the new item for a Revision / Replacement Part /
+// New Part, which cascades its method rows, or the Draft method for a Version.
+function changeNoticeDraftIds(drafts: ChangeNoticeDraft[]) {
+  return {
+    itemIds: drafts.flatMap((draft) =>
+      draft.newItemId ? [draft.newItemId] : []
+    ),
+    makeMethodIds: drafts.flatMap((draft) =>
+      !draft.newItemId && draft.draftMakeMethodId
+        ? [draft.draftMakeMethodId]
+        : []
+    )
+  };
+}
+
+// Runs in the caller's transaction, after its permission check: a draft that
+// is still used refuses the delete, and every draft stays in place.
+async function deleteChangeNoticeDrafts(
+  trx: KyselyTx,
+  drafts: ChangeNoticeDraft[],
+  companyId: string
+) {
+  const { itemIds, makeMethodIds } = changeNoticeDraftIds(drafts);
+  if (itemIds.length === 0 && makeMethodIds.length === 0) return;
+
+  // One draft may use another's item, which a bill of material restricts.
+  // Only the drafts' own materials: any other use still refuses the delete.
+  await trx
+    .deleteFrom("methodMaterial")
+    .where("companyId", "=", companyId)
+    .where("makeMethodId", "in", (eb) =>
+      eb
+        .selectFrom("makeMethod")
+        .select("makeMethod.id")
+        .where("makeMethod.companyId", "=", companyId)
+        .where(({ eb, or }) =>
+          or([
+            ...(itemIds.length > 0
+              ? [eb("makeMethod.itemId", "in", itemIds)]
+              : []),
+            ...(makeMethodIds.length > 0
+              ? [eb("makeMethod.id", "in", makeMethodIds)]
+              : [])
+          ])
+        )
+    )
+    .execute();
+  await deleteItems(trx, { itemIds, companyId });
+  if (makeMethodIds.length > 0) {
+    await trx
+      .deleteFrom("makeMethod")
+      .where("id", "in", makeMethodIds)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+}
+
+// Discard affected items' CO-owned Drafts (when an affected item or its change
+// notice is removed). One transaction, so a failure leaves every draft in place
+// and the caller can stop instead of orphaning one.
 async function discardChangeNoticeDrafts(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  drafts: {
-    draftMakeMethodId: string | null;
-    newItemId: string | null;
-  }[],
+  drafts: ChangeNoticeDraft[],
   companyId: string
 ): Promise<{ error: ServiceError | null }> {
-  const itemIds = drafts.flatMap((draft) =>
-    draft.newItemId ? [draft.newItemId] : []
-  );
-  const makeMethodIds = drafts.flatMap((draft) =>
-    !draft.newItemId && draft.draftMakeMethodId ? [draft.draftMakeMethodId] : []
-  );
+  const { itemIds, makeMethodIds } = changeNoticeDraftIds(drafts);
   if (itemIds.length === 0 && makeMethodIds.length === 0) {
     return { error: null };
   }
@@ -8146,16 +8205,9 @@ async function discardChangeNoticeDrafts(
   if (permitted.error) return permitted;
 
   try {
-    await db.transaction().execute(async (trx) => {
-      await deleteItems(trx, { itemIds, companyId });
-      if (makeMethodIds.length > 0) {
-        await trx
-          .deleteFrom("makeMethod")
-          .where("id", "in", makeMethodIds)
-          .where("companyId", "=", companyId)
-          .execute();
-      }
-    });
+    await db
+      .transaction()
+      .execute((trx) => deleteChangeNoticeDrafts(trx, drafts, companyId));
   } catch (error) {
     logger.error("Failed to discard change notice drafts", {
       companyId,
@@ -8244,9 +8296,13 @@ export async function addChangeNoticeAffectedItem(
     }
     itemId = minted.data.id;
     const typeTable = newPart.itemType === "Part" ? "part" : "tool";
+    // A discarded draft leaves its number's type row: the new item takes it.
     const typeRow = await client
       .from(typeTable)
-      .insert({ id: newPart.readableId, companyId, createdBy: userId });
+      .upsert(
+        { id: newPart.readableId, companyId, createdBy: userId },
+        { onConflict: "id,companyId", ignoreDuplicates: true }
+      );
     if (typeRow.error) return { data: null, error: typeRow.error };
     effectiveChangeType = "New Part";
   }
@@ -8370,63 +8426,73 @@ export async function updateChangeNoticeAffectedItemChangeType(
     return { data: { id }, error: null };
   }
 
-  // The current Draft is deleted at the end, which takes delete on the page of
-  // its item's type (a draft item has its source's type). Refuse now rather
-  // than after the swap, when the old draft could only be orphaned.
-  const canDiscard = await requireItemPagePermission(
-    client,
-    companyId,
-    [affected.data.newItemId ?? affected.data.itemId],
-    "delete"
-  );
+  // The swap below bypasses RLS: the affected item's UPDATE policy, and delete
+  // on the page of the current draft's type (a draft item has its source's).
+  const [canUpdate, canDiscard] = await Promise.all([
+    requireCompanyPermission(client, companyId, "parts.changeNotices_update"),
+    requireItemPagePermission(
+      client,
+      companyId,
+      [affected.data.newItemId ?? affected.data.itemId],
+      "delete"
+    )
+  ]);
+  if (canUpdate.error) return { data: null, error: canUpdate.error };
   if (canDiscard.error) return { data: null, error: canDiscard.error };
 
-  // Create the replacement Draft BEFORE destroying the current one, so a failure
-  // in creation or the ref swap leaves the affected row still pointing at a valid
-  // (undeleted) draft instead of a dangling reference. The old draft is discarded
-  // only after the swap succeeds (worst case on a late failure is an orphaned
-  // draft, never a dangling ref). Capture the old refs first.
-  const previousDraft = {
-    draftMakeMethodId: affected.data.draftMakeMethodId,
-    newItemId: affected.data.newItemId
-  };
-
-  const draft = await createChangeNoticeDraftMethod(client, db, {
-    changeNoticeId: affected.data.changeOrderId,
-    itemId: affected.data.itemId,
+  const previous = affected.data;
+  const created = await createChangeNoticeDraftMethod(client, db, {
+    changeNoticeId: previous.changeOrderId,
+    itemId: previous.itemId,
     changeType,
     companyId,
     userId
   });
-  if (draft.error || !draft.data) {
-    return { data: null, error: draft.error };
+  if (created.error || !created.data) {
+    return { data: null, error: created.error };
   }
+  const draft = created.data;
 
-  const updated = await requireAffected(
-    client
-      .from("changeOrderAffectedItem")
-      .update({
-        changeType,
-        draftMakeMethodId: draft.data.draftMakeMethodId,
-        baseMakeMethodId: draft.data.baseMakeMethodId,
-        newItemId: draft.data.newItemId,
-        updatedBy: userId
-      })
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id")
-  );
-  if (updated.error) return { data: null, error: updated.error };
-
-  // Swap succeeded — now safe to discard the superseded draft. The type has
-  // changed either way; a draft that could not be removed is reported.
-  const discarded = await discardChangeNoticeDrafts(
-    client,
-    db,
-    [previousDraft],
-    companyId
-  );
-  if (discarded.error) return { data: null, error: discarded.error };
+  // The row takes the new draft and the current one goes in one transaction:
+  // a current draft that is still used leaves the item as it was.
+  try {
+    await db.transaction().execute(async (trx) => {
+      const swapped = await trx
+        .updateTable("changeOrderAffectedItem")
+        .set({
+          changeType,
+          draftMakeMethodId: draft.draftMakeMethodId,
+          baseMakeMethodId: draft.baseMakeMethodId,
+          newItemId: draft.newItemId,
+          updatedBy: userId
+        })
+        .where("id", "=", id)
+        .where("companyId", "=", companyId)
+        .where("changeType", "=", previous.changeType)
+        // The type alone may have been switched away and back since the read.
+        .where(
+          "draftMakeMethodId",
+          "is not distinct from",
+          previous.draftMakeMethodId
+        )
+        .where("newItemId", "is not distinct from", previous.newItemId)
+        .returning("id")
+        .execute();
+      if (swapped.length === 0) {
+        throw new RuleRefusal(changeNoticeUpdatedElsewhere);
+      }
+      await deleteChangeNoticeDrafts(trx, [previous], companyId);
+    });
+  } catch (error) {
+    const refused = transactionError(
+      error,
+      "Failed to switch the change type of an affected item",
+      { companyId, affectedItemId: id, changeType }
+    );
+    // Nothing points at the new draft (the discard logs its own failure).
+    await discardChangeNoticeDrafts(client, db, [draft], companyId);
+    return { data: null, error: refused };
+  }
   return { data: { id }, error: null };
 }
 
@@ -8724,7 +8790,7 @@ export async function removeChangeNoticeAffectedItem(
 ) {
   const affected = await client
     .from("changeOrderAffectedItem")
-    .select("draftMakeMethodId, newItemId")
+    .select("itemId, draftMakeMethodId, newItemId")
     .eq("id", id)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -8739,6 +8805,10 @@ export async function removeChangeNoticeAffectedItem(
       companyId
     );
     if (discarded.error) return { data: null, error: discarded.error };
+    // A New Part is its own affected item: the row went with it.
+    if (affected.data.newItemId === affected.data.itemId) {
+      return { data: [{ id }], error: null };
+    }
   }
   return requireAffected(
     client

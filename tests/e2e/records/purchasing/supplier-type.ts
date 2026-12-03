@@ -20,7 +20,7 @@ export const supplierType = defineRecord({
   name: "supplierType",
 
   async create({ app, ui }: RecordContext, input: Input = {}) {
-    await app.open("/x/purchasing/supplier-types/new");
+    await app.goto("/x/purchasing/supplier-types/new");
     const entered = await ui.save(newRecord, {
       name: unique(faker.commerce.department()),
       ...input

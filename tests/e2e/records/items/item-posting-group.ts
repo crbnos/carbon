@@ -20,7 +20,7 @@ export const itemPostingGroup = defineRecord({
   name: "itemPostingGroup",
 
   async create({ app, ui }: RecordContext, input: Input = {}) {
-    await app.open("/x/items/groups/new");
+    await app.goto("/x/items/groups/new");
     const entered = await ui.save(newRecord, {
       name: unique(faker.commerce.department()),
       description: faker.commerce.productDescription(),

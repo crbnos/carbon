@@ -21,7 +21,7 @@ export const rentalAgreement = defineRecord({
 
   /** The setup's first step; the agreement is a draft until it is activated. */
   async create({ app, ui }, { customer }: { customer: Customer }) {
-    await app.open("/x/rental-agreement/new");
+    await app.goto("/x/rental-agreement/new");
     const entered = await ui.save(details, {
       customerId: customer.name,
       customerLocationId: customer.location,
@@ -37,7 +37,7 @@ export const rentalAgreement = defineRecord({
     return {
       /** Adds a unit of the fleet, which has no rate yet. */
       async addUnit(unit: { readableId: string }) {
-        await app.open(`${setup}/units`);
+        await app.goto(`${setup}/units`);
         await ui.press("Add Units");
         await ui.choose("Fleet Units", unit.readableId);
         await ui.press("Add", { saves: true });
@@ -45,7 +45,7 @@ export const rentalAgreement = defineRecord({
 
       /** What a unit, by its serial number, rents for a month. */
       async setRate(serialNumber: string, rate: number) {
-        await app.open(`${setup}/units`);
+        await app.goto(`${setup}/units`);
         await ui.enter(serialNumber, "Rate", rate);
         // The rent of every unit, once the cell is saved.
         await ui.in("status").sees(usd(rate));
@@ -53,7 +53,7 @@ export const rentalAgreement = defineRecord({
 
       /** Goes through the rest of the setup, and starts the rental. */
       async activate() {
-        await app.open(`${setup}/units`);
+        await app.goto(`${setup}/units`);
         await ui.press("Next");
         await ui.type("Deposit", faker.number.int({ min: 100, max: 900 }));
         await ui.press("Next");
@@ -67,16 +67,16 @@ export const rentalAgreement = defineRecord({
       assert: {
         /** The setup's first step shows what was `entered`. */
         async matchesEntered() {
-          await app.open(`${setup}/details`);
+          await app.goto(`${setup}/details`);
           await ui.form("rentalAgreement").shows(agreement.entered);
         },
         /** Its last step lists `reason` against activating it. */
         async cannotActivate(reason: RegExp) {
-          await app.open(`${setup}/review`);
+          await app.goto(`${setup}/review`);
           await ui.sees(reason);
         },
         async hasStatus(status: string) {
-          await app.open(`/x/rental-agreement/${agreement.id}/details`);
+          await app.goto(`/x/rental-agreement/${agreement.id}/details`);
           await ui.status().sees(status);
         }
       }

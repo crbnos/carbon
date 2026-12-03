@@ -25,7 +25,7 @@ export const workCenter = defineRecord({
     { app, ui }: RecordContext,
     { process, ...input }: WorkCenterInput & { process: string }
   ) {
-    await app.open("/x/resources/work-centers/new");
+    await app.goto("/x/resources/work-centers/new");
     await ui.form("workCenter").choose("Processes", process);
     const entered = await ui.save(newWorkCenter, {
       name: unique(faker.commerce.department()),

@@ -162,7 +162,7 @@ describe("annotation", () => {
         tests: ["t1.test.ts", "t2.test.ts"]
       })
     ).toBe(
-      "::warning file=a.ts,line=5::lockAccountingPeriod is race-protected; t1.test.ts, t2.test.ts prove its fix — keep them passing (Database tests job)"
+      "::warning file=a.ts,line=5::lockAccountingPeriod is race-protected; t1.test.ts, t2.test.ts prove its fix — keep them passing (Integration tests job)"
     );
   });
 });

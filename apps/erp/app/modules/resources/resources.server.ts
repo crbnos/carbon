@@ -749,7 +749,7 @@ schedule, so the scheduler is told.`,
   permission: { "resources.dispatches": "Create" },
 
   async run(ctx, input) {
-    const content: Json | undefined = input.content;
+    const content: NonNullable<Json> | undefined = input.content ?? undefined;
 
     const result = await service.insertMaintenanceDispatch(
       ctx.asCaller.supabase,
@@ -2537,12 +2537,14 @@ export const getProcesses = defineServiceFn({
 export const getProcessesList = defineServiceFn({
   publish: "read",
   title: "Get processes list",
-  input: z.record(z.string(), z.unknown()),
+  input: z.looseObject({ includeInactive: z.boolean().optional() }),
   permission: "employee",
-  async run(ctx) {
+  async run(ctx, { includeInactive }) {
     return unwrap(
       ctx,
-      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id)
+      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id, {
+        includeInactive
+      })
     );
   }
 });

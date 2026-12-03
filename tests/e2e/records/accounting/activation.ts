@@ -19,7 +19,7 @@ export async function activateAccounting(
   { app, ui }: RecordContext,
   companyName: string
 ) {
-  await app.open("/x/accounting/activation");
+  await app.goto("/x/accounting/activation");
   // Chart, Readiness, Inventory, Fixed assets, Trial balance, then Enable.
   for (let step = 0; step < 5; step++) await ui.press("Next");
   await ui.save(enable, { confirmation: companyName });

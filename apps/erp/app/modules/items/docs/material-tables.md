@@ -8,10 +8,10 @@ The `material` row of a Material item, its property taxonomy (form, substance, d
 # Property rules, generated IDs, sizes: pure functions
 cd apps/erp && pnpm exec vitest list app/modules/items/material-properties
 # Create, rename, sizes, shelf life and item group in one transaction
-cd e2e && pnpm exec vitest list database/items/item-write-transactions -t "creating a material"
+cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "creating a material"
 # A generated ID's name; taxonomy writes
-cd e2e && pnpm exec vitest list database/items/item-operations -t "a material whose ID is generated"
-cd e2e && pnpm exec vitest list database/items/item-quality-document-guards -t "material taxonomy"
+cd tests && pnpm exec vitest list integration/items/item-operations -t "a material whose ID is generated"
+cd tests && pnpm exec vitest list integration/items/item-quality-document-guards -t "material taxonomy"
 ```
 
 ## Rules no test proves yet

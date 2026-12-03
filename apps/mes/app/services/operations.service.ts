@@ -1742,9 +1742,9 @@ export async function getJobMaterialsByOperationId(
   ]);
 
   const kittedMakeMethodIds = new Set(
-    materials.data
-      ?.filter((m) => m.kit)
-      .map((m) => m.jobMaterialMakeMethodId) ?? []
+    materials.data?.flatMap((m) =>
+      m.kit && m.jobMaterialMakeMethodId ? [m.jobMaterialMakeMethodId] : []
+    ) ?? []
   );
   if (kittedMakeMethodIds.size) {
     const kittedMaterials = await client

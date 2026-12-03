@@ -69,7 +69,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     Record<string, string | null>
   >((acc, line) => {
     if (line.thumbnailPath) {
-      // @ts-expect-error TS2538 - TODO: fix type
       acc[line.id] = line.thumbnailPath;
     }
     return acc;
@@ -158,7 +157,6 @@ const LineItems = ({
   thumbnails: Record<string, string | null>;
 }) => {
   const { t } = useLingui();
-  // @ts-expect-error TS2345 - TODO: fix type
   const [openItems, setOpenItems] = useState<string[]>(() =>
     lines.map((line) => line.id).filter(Boolean)
   );

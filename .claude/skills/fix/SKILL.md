@@ -1,6 +1,6 @@
 ---
 name: fix
-description: 'Use to "fix this bug", a failing test or unexpected behavior: root cause, minimal fix, red→green proof and scoped checks. For new features use /feature.'
+description: 'Use to "fix this bug", a failing test or unexpected behavior: root cause, minimal fix, red→green proof and scoped checks. For new features use /spec-writing, then /plan.'
 ---
 
 <!-- Workflow pattern inspired by Open Mercato (MIT License)
@@ -156,7 +156,7 @@ Gate failed? Read the error. Caused by your change → fix and re-run. Clearly p
 | Red→green | Did I watch the test fail before the fix and pass after? |
 | companyId | Every new/modified query scoped? |
 | Callers | Every caller of a changed signature updated? |
-| BC | Any FROZEN surface touched? STABLE without deprecation? |
+| BC | Any contract in `BACKWARD_COMPATIBILITY.md` changed? Is its "To change" line followed? |
 | Patterns | Does the code read like its neighbors? |
 | Leftovers | No debug logging, commented-out code, or stray files in the diff? |
 

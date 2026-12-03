@@ -108,7 +108,6 @@ const ShipmentLines = () => {
   }>(path.to.shipment(shipmentId));
 
   const shipmentsById = new Map<string, ShipmentLine>(
-    // @ts-expect-error
     (routeData?.shipmentLines ?? []).map((line) => [line.id, line])
   );
   const pendingShipmentLines = usePendingShipmentLines();

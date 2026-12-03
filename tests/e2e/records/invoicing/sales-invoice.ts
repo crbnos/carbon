@@ -14,14 +14,14 @@ export const salesInvoice = defineRecord({
     const { app, ui } = context;
     return {
       async post() {
-        await app.open(`/x/sales-invoice/${invoice.id}/details`);
+        await app.goto(`/x/sales-invoice/${invoice.id}/details`);
         await ui.action("salesInvoice.post").tap();
         await ui.dialog("salesInvoice.post").submit();
       },
 
       /** Starts a payment of what is owed. It stays a draft until posted. */
       async pay() {
-        await app.open(`/x/sales-invoice/${invoice.id}/details`);
+        await app.goto(`/x/sales-invoice/${invoice.id}/details`);
         await ui.action("salesInvoice.pay").tap();
         const entered = await ui.save(newPayment, paymentInput());
         const id = await ui.recordId("payments");
@@ -34,7 +34,7 @@ export const salesInvoice = defineRecord({
         hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
           expectJournal(context, `/x/sales-invoice/${invoice.id}`, accounts),
         async hasStatus(status: string) {
-          await app.open(`/x/sales-invoice/${invoice.id}`);
+          await app.goto(`/x/sales-invoice/${invoice.id}`);
           await ui.status().sees(status);
         }
       }

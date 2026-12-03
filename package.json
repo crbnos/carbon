@@ -24,13 +24,13 @@
     "supabase": "catalog:",
     "tinyglobby": "catalog:",
     "@oxc-node/cli": "catalog:",
-    "turbo": "2.11.7",
+    "turbo": "2.11.13",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"
   },
   "lint-staged": {
-    "(apps|packages|docs|ci)/**/*.{js,ts,jsx,tsx}": [
+    "*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}": [
       "oxlint --fix --no-error-on-unmatched-pattern",
       "oxfmt --no-error-on-unmatched-pattern"
     ],
@@ -76,7 +76,8 @@
     "lingui:clean": "node ./scripts/strip-po-headers.mjs",
     "lingui:compile": "lingui compile --namespace es",
     "lingui:extract": "lingui extract --clean",
-    "lint": "turbo run lint",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "postinstall": "turbo run @carbon/documents#build --output-logs=new-only",
     "prepare": "case \"$(git config core.hooksPath)\" in *.husky) git config --unset core.hooksPath; git config --worktree --unset core.hooksPath;; esac; simple-git-hooks",
     "test": "turbo run test",
@@ -86,7 +87,7 @@
   },
   "packageManager": "pnpm@12.24.0",
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=26.14.0"
   },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "4.60.1"

@@ -12,7 +12,7 @@ cd apps/erp && pnpm exec vitest list app/modules/shared/supplier-price
 # Price conversion, price maps, receipt unit cost
 cd packages/database && pnpm exec vitest list src/supplier-part-price src/tax-components
 # Writers that learn a price, and a received line's factor
-cd e2e && pnpm exec vitest list database/purchasing
+cd tests && pnpm exec vitest list integration/purchasing
 ```
 
 The freight and tax spread of a purchase invoice over inventory units is in `apps/erp/app/modules/invoicing/invoicing.purchase-posting-amounts.test.ts`.

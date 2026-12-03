@@ -31,7 +31,7 @@ export const memo = defineRecord({
       netAmount: number;
     }
   ) {
-    await app.open(
+    await app.goto(
       `/x/credits/new?party=${supplier ? "supplier" : "customer"}`
     );
     const entered = await ui.save(newMemo, {
@@ -49,22 +49,22 @@ export const memo = defineRecord({
     const page = `/x/credits/${memo.id}`;
     return {
       async post() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Post", { saves: true });
       },
       async void() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("More options");
         await ui.press("Void");
         await ui.press("Void", { saves: true });
       },
       assert: {
         async matchesEntered() {
-          await app.open(page);
+          await app.goto(page);
           await ui.form("memo").shows(memo.entered);
         },
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         },
         /** What it put in the general ledger, by account number. */

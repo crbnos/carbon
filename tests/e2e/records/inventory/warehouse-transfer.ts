@@ -28,7 +28,7 @@ export const warehouseTransfer = defineRecord({
   name: "warehouseTransfer",
 
   async create({ app, ui }, input: { from: string; to: string }) {
-    await app.open("/x/warehouse-transfer/new");
+    await app.goto("/x/warehouse-transfer/new");
     const entered = await ui.save(newTransfer, {
       reference: unique("WT").replace(" ", "-"),
       fromLocationId: input.from,
@@ -43,7 +43,7 @@ export const warehouseTransfer = defineRecord({
     const page = `/x/warehouse-transfer/${transfer.id}/details`;
     return {
       async addLine(input: { part: { readableId: string }; quantity: number }) {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Add Line");
         await ui.save(newLine, {
           itemId: input.part.readableId,
@@ -53,30 +53,30 @@ export const warehouseTransfer = defineRecord({
       },
       /** It can then be shipped. */
       async confirm() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Confirm", { saves: true });
       },
       /** Starts a shipment from where it leaves. A draft until posted. */
       async ship() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Ship", { saves: true });
         const id = await ui.recordId("shipment");
         return bindRecord(shipment, { id }, context);
       },
       /** Starts a receipt where it goes. A draft until posted. */
       async receive() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Receive", { saves: true });
         const id = await ui.recordId("receipt");
         return bindRecord(receipt, { id }, context);
       },
       assert: {
         async matchesEntered() {
-          await app.open(page);
+          await app.goto(page);
           await ui.form("warehouseTransfer").shows(transfer.entered);
         },
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }

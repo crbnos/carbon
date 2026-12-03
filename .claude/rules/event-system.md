@@ -16,7 +16,7 @@ cd packages/jobs && pnpm exec vitest list src/inngest/functions/events
 # Attachments rendered to SQL
 cd packages/database && pnpm exec vitest list src/event-system
 # The database has exactly what attachments.ts declares. Every pull request
-cd e2e && pnpm exec vitest list database/platform/event-attachments
+cd tests && pnpm exec vitest list integration/platform/event-attachments
 ```
 
 - What Postgres alone decides: `tests/integration/sql/event-record-id.test.sql` (record ids and UPDATE pairing for every evented table), `tests/integration/sql/event-subscription-authz.test.sql` (who may manage a subscription), `tests/integration/sql/scheduled-job-sweeps.test.sql` (the wakes).

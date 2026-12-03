@@ -49,6 +49,22 @@ export const adminApprovedDocumentTypes: ApprovalDocumentType[] = [
   "documentForceDelete"
 ];
 
+export function adminApprovalApproverIds(
+  approverIds: string[],
+  requestedBy: string,
+  designatedApproverId?: string | null
+): string[] {
+  const others = approverIds.filter((id) => id !== requestedBy);
+  const eligible =
+    others.length > 0
+      ? others
+      : approverIds.includes(requestedBy)
+        ? [requestedBy]
+        : [];
+  if (!designatedApproverId) return eligible;
+  return eligible.includes(designatedApproverId) ? [designatedApproverId] : [];
+}
+
 export const approvalDocumentTypesWithAmounts: ApprovalDocumentType[] = [
   "purchaseOrder"
 ];

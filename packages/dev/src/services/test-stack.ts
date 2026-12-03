@@ -39,8 +39,9 @@ export const TEST_USER_EMAIL = "test@carbon.ms";
 
 /** What the snapshot image is made from, from the repository root. A change to
  *  any of them makes a new snapshot image. This file is one: it holds the
- *  Postgres command and the test user. */
-const SNAPSHOT_INPUTS = [
+ *  Postgres command and the test user. CI's cache key for the saved image
+ *  hashes the same paths (`test-stack.test.ts` holds the workflows to it). */
+export const SNAPSHOT_INPUTS = [
   "packages/database/supabase/migrations",
   "packages/database/src/authz",
   "packages/dev/docker/init.sql",

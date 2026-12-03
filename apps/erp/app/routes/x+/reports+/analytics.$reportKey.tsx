@@ -370,13 +370,13 @@ export async function action({ request }: ActionFunctionArgs) {
         ? {
             id,
             ...reportView,
-            config: parsedConfig as unknown as Json,
+            config: parsedConfig as unknown as NonNullable<Json>,
             companyId,
             updatedBy: userId
           }
         : {
             ...reportView,
-            config: parsedConfig as unknown as Json,
+            config: parsedConfig as unknown as NonNullable<Json>,
             companyId,
             createdBy: userId
           }

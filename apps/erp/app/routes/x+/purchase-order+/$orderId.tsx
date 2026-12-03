@@ -12,8 +12,8 @@ import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import {
   canApproveRequest,
   canCancelRequest,
-  getLatestApprovalRequestForDocument,
-  isCompanyAdmin
+  getAdminApprovers,
+  getLatestApprovalRequestForDocument
 } from "@carbon/ee/approvals.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -47,6 +47,7 @@ import {
   PurchaseOrderProperties
 } from "~/modules/purchasing/ui/PurchaseOrder";
 import { getCompanySettings } from "~/modules/settings/settings.service";
+import { forceDeleteApproval } from "~/modules/shared/shared.models";
 import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
@@ -173,7 +174,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     companySettings,
     approval,
     currency,
-    isAdmin,
+    adminApprovers,
     forceDeleteRequest,
     forceDeleteReceipts,
     resolvedTax
@@ -211,7 +212,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         )
       : null,
     // The Admin force-delete override (`$orderId.force-delete.tsx`).
-    isCompanyAdmin(serviceRole, companyId, userId),
+    getAdminApprovers(serviceRole, companyId, userId).catch(() => ({
+      isAdmin: false,
+      names: new Map<string, string>()
+    })),
     getPendingPurchaseOrderForceDeleteRequest(db, {
       companyId,
       purchaseOrderId: orderId
@@ -351,7 +355,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     approvalNeedsSignature,
     canReopen,
     canDelete,
-    isAdmin,
+    isAdmin: adminApprovers.isAdmin,
+    forceDeleteApproval: forceDeleteApproval(
+      adminApprovers.names,
+      forceDeleteRequest?.requestedBy ?? userId,
+      userId,
+      forceDeleteRequest?.approverId
+    ),
     forceDeleteRequest,
     // A failed read must not show an Admin "no receipts to reverse".
     forceDeleteReceipts: dataOrThrow(forceDeleteReceipts).map(

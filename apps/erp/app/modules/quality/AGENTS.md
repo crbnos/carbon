@@ -5,8 +5,8 @@ Issues (NCRs) and their dispositions, inspection plans and inspection lots, gaug
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/quality
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/quality
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/quality
 ```

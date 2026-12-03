@@ -8,7 +8,7 @@ The engine that keeps a Carbon synced record and one Linear or Jira issue in ste
 # Unit tests beside the engine
 cd packages/ee && pnpm exec vitest list src/issue-sync
 # The subscriptions and the signed webhooks, against a real database
-cd e2e && pnpm exec vitest list database/integrations/issue-sync-subscriptions database/integrations/webhooks
+cd tests && pnpm exec vitest list integration/integrations/issue-sync-subscriptions integration/integrations/webhooks
 ```
 
 - The state group and completion helpers the engine calls are tested in `packages/database/src/project-plan-states.test.ts`.

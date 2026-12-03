@@ -9,7 +9,8 @@ import type { LoaderFunctionArgs } from "react-router";
 export async function loader({ request }: LoaderFunctionArgs) {
   const { api } = await authorize(request);
 
-  return await api.resources.getProcessesList({});
+  // Inactive ones too: a picker still shows one a record already names.
+  return await api.resources.getProcessesList({ includeInactive: true });
 }
 
 export const clientLoader = cachedClientLoader<typeof loader>();

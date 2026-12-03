@@ -91,7 +91,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       customFields: {
         ...((current.data.customFields ?? {}) as Record<string, unknown>),
         ...setCustomFields(formData)
-      } as Json
+      } as NonNullable<Json>
     });
   } catch (err) {
     throw redirect(

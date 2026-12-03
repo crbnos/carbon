@@ -209,5 +209,5 @@ export function touchedGuards(
 
 /** The GitHub Actions annotation for one touch. */
 export function annotation(touch: Touch): string {
-  return `::warning file=${touch.file},line=${touch.line}::${touch.name} is race-protected; ${touch.tests.join(", ")} prove its fix — keep them passing (Database tests job)`;
+  return `::warning file=${touch.file},line=${touch.line}::${touch.name} is race-protected; ${touch.tests.join(", ")} prove its fix — keep them passing (Integration tests job)`;
 }

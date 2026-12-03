@@ -33,6 +33,7 @@ import { providerRoleBackfilled } from "./conformance/drift/provider-role-backfi
 import { scheduledSqlConstants } from "./conformance/drift/scheduled-sql-constants";
 import { featureDocLinked } from "./conformance/guides/feature-doc-linked";
 import { fileLoadBudget } from "./conformance/guides/file-load-budget";
+import { guideCommandExists } from "./conformance/guides/guide-command-exists";
 import { guidePathExists } from "./conformance/guides/guide-path-exists";
 import { guideSizeBudget } from "./conformance/guides/guide-size-budget";
 import { guideSymbolExists } from "./conformance/guides/guide-symbol-exists";
@@ -70,6 +71,7 @@ import { noRawForwardedHeaders } from "./conformance/server/no-raw-forwarded-hea
 import { noRawRedirect } from "./conformance/server/no-raw-redirect";
 import { noZeroConcurrency } from "./conformance/server/no-zero-concurrency";
 import { databaseTestsHome } from "./conformance/tests/database-tests-home";
+import { e2eImportListed } from "./conformance/tests/e2e-import-listed";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
 import { testMocksOwnModule } from "./conformance/tests/test-mocks-own-module";
 import { testReadsSource } from "./conformance/tests/test-reads-source";
@@ -118,6 +120,7 @@ export const CHECKS: Check[] = [
   guidePathExists,
   ruleGlobMatches,
   noClaudeMd,
+  guideCommandExists,
   guideSizeBudget,
   guideSymbolExists,
   fileLoadBudget,
@@ -167,5 +170,6 @@ export const CHECKS: Check[] = [
   noInlineSensorOptions,
   listSelectCoversColumns,
   noLiteralTestId,
-  unusedTestId
+  unusedTestId,
+  e2eImportListed
 ];

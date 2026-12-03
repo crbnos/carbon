@@ -9,8 +9,8 @@ A company's logical backup, the in-place restore with its snapshot and revert, t
 cd packages/jobs && pnpm exec vitest list src/backups src/scripts/backup-baseline \
   src/inngest/functions/tasks/company-backup src/inngest/functions/scheduled/purge-company
 # Database: scope guard and purge, derived groups, company deletion
-cd e2e && pnpm exec vitest list database/platform/backup-scope \
-  database/platform/rebuild-derived-groups database/platform/purge-company
+cd tests && pnpm exec vitest list integration/platform/backup-scope \
+  integration/platform/rebuild-derived-groups integration/platform/purge-company
 # The pre-restore screen's states
 cd apps/erp && pnpm exec vitest list app/modules/settings/ui/Backups
 ```

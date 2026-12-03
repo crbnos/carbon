@@ -5,7 +5,7 @@
 import { thisMonthStart } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
-test.describe("accounting.depreciation-run", { session: "user" }, () => {
+test.describe("accounting.depreciation-run", () => {
   test("an asset is depreciated for the month of a run, until the run is reversed", async ({
     carbon
   }) => {

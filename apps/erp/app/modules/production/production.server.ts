@@ -8084,7 +8084,7 @@ telemetry only: it records which surface raised the job.`,
         ctx.asSystem.pg,
         {
           ...job,
-          customFields: job.customFields as Json | undefined,
+          customFields: job.customFields as NonNullable<Json> | undefined,
           companyId: ctx.company.id,
           createdBy: ctx.auditUserId
         },

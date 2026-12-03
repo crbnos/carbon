@@ -119,6 +119,7 @@ const PaymentHeader = () => {
               )}
               <DocumentForceDeleteMenuItem
                 forceDelete={routeData}
+                status={status ?? "Draft"}
                 onClick={forceDeleteModal.onOpen}
               />
             </>
@@ -169,6 +170,8 @@ const PaymentHeader = () => {
           documentId={payment.id}
           readableId={payment.paymentId ?? payment.id}
           status={status ?? "Draft"}
+          approval={routeData.forceDeleteApproval}
+          onVoid={isPosted && canMutate ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

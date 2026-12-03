@@ -44,7 +44,7 @@ export const part = defineRecord({
     const postingGroupId = await setup.itemPostingGroup();
     // A bin to keep it in, at the user's location.
     const defaultStorageUnitId = await setup.storageUnit();
-    await app.open("/x/part/new");
+    await app.goto("/x/part/new");
     const entered = await ui.save(newPart, {
       id: unique("T").replace(" ", "-"),
       name: faker.commerce.productName(),
@@ -69,31 +69,31 @@ export const part = defineRecord({
   actions: (part, { app, ui }) => ({
     /** Saves the part's costing form. */
     async setCost(cost: CostInput) {
-      await app.open(`/x/part/${part.id}/costing`);
+      await app.goto(`/x/part/${part.id}/costing`);
       await ui.save(costing, cost);
     },
 
     /** Days it takes to buy. */
     /** What is received of it waits for an inspection to `plan`. */
     async requireReceiptInspection(plan: { name: string }) {
-      await app.open(`/x/part/${part.id}/quality`);
+      await app.goto(`/x/part/${part.id}/quality`);
       await ui.save(inspection, { inspectionDocumentId: plan.name });
     },
 
     async setLeadTime(days: number) {
-      await app.open(`/x/part/${part.id}/purchasing`);
+      await app.goto(`/x/part/${part.id}/purchasing`);
       await ui.save(purchasing, { leadTime: days });
     },
 
     /** Which promised dates an order is warned about. */
     async checkDeliveryDatesBy(check: "Lead Time") {
-      await app.open(`/x/part/${part.id}/planning`);
+      await app.goto(`/x/part/${part.id}/planning`);
       await ui.save(planning, { deliveryDateControl: check });
     },
 
     /** Takes the only unit in stock out of it, to be rented out. */
     async capitalize({ serialNumber }: { serialNumber: string }) {
-      await app.open(`/x/part/${part.id}/inventory`);
+      await app.goto(`/x/part/${part.id}/inventory`);
       await ui.sees(serialNumber);
       await ui.press("Actions");
       await ui.press("Capitalize as Fixed Asset");
@@ -102,7 +102,7 @@ export const part = defineRecord({
         name: unique(faker.commerce.productName())
       });
       const id = await ui.recordId("fixed-asset");
-      await app.open(`/x/fixed-asset/${id}`);
+      await app.goto(`/x/fixed-asset/${id}`);
       // Its title is how the pickers list it.
       return { id, readableId: await ui.title() };
     },
@@ -120,7 +120,7 @@ export const part = defineRecord({
         costingMethod,
         defaultStorageUnitId
       }: PartInput & CostInput) {
-        await app.open(`/x/part/${part.id}/details`);
+        await app.goto(`/x/part/${part.id}/details`);
         const details = [
           name,
           description,
@@ -129,15 +129,15 @@ export const part = defineRecord({
           unitOfMeasureCode
         ];
         await ui.properties().sees(...details.flatMap((value) => value ?? []));
-        await app.open(`/x/part/${part.id}/costing`);
+        await app.goto(`/x/part/${part.id}/costing`);
         await ui.form("part.costing").shows({ unitCost, costingMethod });
-        await app.open(`/x/part/${part.id}/inventory`);
+        await app.goto(`/x/part/${part.id}/inventory`);
         await ui.shows({ defaultStorageUnitId });
       },
 
       /** Quantity on hand, as every stock screen shows it. */
       async hasStock(quantity: number) {
-        await app.open(`/x/part/${part.id}/inventory`);
+        await app.goto(`/x/part/${part.id}/inventory`);
         await ui.in("group", "Quantity on Hand").sees(String(quantity));
       }
     }

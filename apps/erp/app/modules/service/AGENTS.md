@@ -5,8 +5,8 @@ Service jobs (work on a customer's unit, at the depot or on site), customer asse
 ## The rules are the test titles
 
 ```bash
-# Database tests: run on every pull request
-cd e2e && pnpm exec vitest list database/service
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/service
 # Unit tests beside the code
 cd apps/erp && pnpm exec vitest list app/modules/service
 ```

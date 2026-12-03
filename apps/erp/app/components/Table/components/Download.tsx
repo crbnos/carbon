@@ -138,7 +138,9 @@ export function useCsvDownload({
             search,
             columns: exportColumns.map((key) => ({
               key,
-              label: columnAccessors[key]
+              label: columnAccessors[key],
+              // The server checks the list can write this column's value.
+              computed: key in exportValues
             }))
           }),
           credentials: "include"
@@ -157,7 +159,7 @@ export function useCsvDownload({
         toast.error(failed);
       }
     },
-    [t, refusalMessage, search, exportColumns, columnAccessors]
+    [t, refusalMessage, search, exportColumns, columnAccessors, exportValues]
   );
 
   const onClick = useCallback(async () => {

@@ -27,7 +27,7 @@ export const supplierQuote = defineRecord({
   name: "supplierQuote",
 
   async create({ app, ui }, { supplier }: { supplier: Supplier }) {
-    await app.open("/x/supplier-quote/new");
+    await app.goto("/x/supplier-quote/new");
     const entered = await ui.save(newQuote, {
       supplierId: supplier.name,
       supplierReference: unique("SQ").replace(" ", "-"),
@@ -47,7 +47,7 @@ export const supplierQuote = defineRecord({
         part,
         ...price
       }: Price & { part: { readableId: string } }) {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Add Line Item");
         await ui.save(newLine, {
           itemId: part.readableId,
@@ -59,14 +59,14 @@ export const supplierQuote = defineRecord({
 
       /** It can then be ordered. */
       async finalize() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Finalize");
         await ui.press("Finalize", { saves: true });
       },
 
       /** Orders one of each line from the supplier. */
       async order() {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Order");
         await ui.press("1");
         await ui.press("Convert", { saves: true });
@@ -82,7 +82,7 @@ export const supplierQuote = defineRecord({
       /** What its pages must show. */
       assert: {
         async matchesEntered() {
-          await app.open(page);
+          await app.goto(page);
           const { entered } = quote;
           await ui
             .properties()
@@ -95,7 +95,7 @@ export const supplierQuote = defineRecord({
             );
         },
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }

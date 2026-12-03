@@ -5,7 +5,7 @@
 import { inDays } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
-test.describe("sales.delivery-date", { session: "user" }, () => {
+test.describe("sales.delivery-date", () => {
   test("a promise inside the lead time is warned about until the earliest date is used", async ({
     carbon
   }) => {

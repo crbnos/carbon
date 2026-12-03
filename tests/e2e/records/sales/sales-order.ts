@@ -39,7 +39,7 @@ export const salesOrder = defineRecord({
   name: "salesOrder",
 
   async create({ app, ui }, { customer }: { customer: Customer }) {
-    await app.open("/x/sales-order/new");
+    await app.goto("/x/sales-order/new");
     const entered = await ui.save(newOrder, {
       customerId: customer.name,
       customerReference: unique("PO").replace(" ", "-"),
@@ -58,7 +58,7 @@ export const salesOrder = defineRecord({
     const page = `/x/sales-order/${order.id}/details`;
     return {
       async addLine({ part, ...line }: SalesOrderLineInput) {
-        await app.open(page);
+        await app.goto(page);
         // Opens the line form in a drawer; nothing is sent yet.
         await ui.action("salesOrder.addLine").tap();
         const entered = await ui.save(newLine, {
@@ -72,22 +72,22 @@ export const salesOrder = defineRecord({
 
       /** Takes the earliest date its line can be promised for, as offered. */
       async promiseEarliest(part: { readableId: string }, earliest: string) {
-        await app.open(page);
-        await ui.named(part.readableId).tap();
+        await app.goto(page);
+        await ui.named(part.readableId).click();
         await ui.press(`Use ${formatDate(earliest)}`);
         await ui.form("salesOrder.line").submit();
       },
 
       /** Agrees the order with the customer: it can then be shipped. */
       async confirm() {
-        await app.open(page);
+        await app.goto(page);
         await ui.action("salesOrder.confirm").tap();
         await ui.dialog("salesOrder.confirm").submit();
       },
 
       /** Starts a shipment of everything outstanding. It stays a draft until posted. */
       async ship() {
-        await app.open(page);
+        await app.goto(page);
         await ui.action("salesOrder.ship").tap({ waitForSubmission: true });
         const id = await ui.recordId("shipment");
         return bindRecord(shipment, { id }, context);
@@ -97,7 +97,7 @@ export const salesOrder = defineRecord({
       assert: {
         /** The order's page shows what was `entered`. */
         async matchesEntered() {
-          await app.open(page);
+          await app.goto(page);
           const { entered } = order;
           await ui
             .properties()
@@ -120,8 +120,8 @@ export const salesOrder = defineRecord({
           part: { readableId: string };
           entered: LineInput;
         }) {
-          await app.open(page);
-          await ui.named(line.part.readableId).tap();
+          await app.goto(page);
+          await ui.named(line.part.readableId).click();
           // An existing line's dates are set beside its form, each on its own.
           const { requestedDate, promisedDate, ...entered } = line.entered;
           await ui.form("salesOrder.line").shows(entered);
@@ -130,20 +130,20 @@ export const salesOrder = defineRecord({
 
         /** The line's form warns that its promised date cannot be met. */
         async cannotMeetDate(part: { readableId: string }, reason: RegExp) {
-          await app.open(page);
-          await ui.named(part.readableId).tap();
+          await app.goto(page);
+          await ui.named(part.readableId).click();
           await ui.sees("This date cannot be met", reason);
         },
 
         /** The line is promised for `date`. */
         async isPromised(part: { readableId: string }, date: string) {
-          await app.open(page);
-          await ui.named(part.readableId).tap();
+          await app.goto(page);
+          await ui.named(part.readableId).click();
           await ui.shows({ promisedDate: date });
         },
 
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }

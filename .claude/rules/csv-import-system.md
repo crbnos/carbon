@@ -21,7 +21,7 @@ cd apps/erp && pnpm exec vitest list app/components/ImportCSVModal app/modules/s
   app/modules/shared/shared.journal-entry-import app/modules/shared/shared.method-import \
   app/modules/shared/shared.payroll-total app/modules/shared/shared.plan-adjustment
 # Method imports against a real database, and payroll totals
-cd e2e && pnpm exec vitest list database/items/method-import database/platform/import-csv
+cd tests && pnpm exec vitest list integration/items/method-import integration/platform/import-csv
 ```
 
 - A stock import before and after the accounting cutover: `tests/integration/accounting/always-post-inventory-documents.test.ts`.

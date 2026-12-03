@@ -6,9 +6,9 @@ The shipment and receipt documents: their routes, their pages, and the posting e
 
 ```bash
 # Posting, void, create, tracking, guards (run on every pull request)
-cd e2e && pnpm exec vitest list database/inventory/post-shipment database/inventory/post-receipt \
-  database/inventory/shipment database/inventory/receipt database/inventory/return-shipment \
-  database/inventory/inventory-document-guards database/inventory/create-receipt
+cd tests && pnpm exec vitest list integration/inventory/post-shipment integration/inventory/post-receipt \
+  integration/inventory/shipment integration/inventory/receipt integration/inventory/return-shipment \
+  integration/inventory/inventory-document-guards integration/inventory/create-receipt
 # Journal builders, serial boxes, shippable statuses
 cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-posting-lines \
   app/modules/inventory/inventory.shipment-posting-lines app/modules/inventory/inventory.utils \

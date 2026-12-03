@@ -39,7 +39,7 @@ export const customer = defineRecord({
   async create({ app, ui, setup }: Context, input: CustomerInput = {}) {
     // Made first: it opens a page of its own.
     const customerTypeId = await setup.customerType();
-    await app.open("/x/customer/new");
+    await app.goto("/x/customer/new");
     const entered = await ui.save(newCustomer, {
       name: unique(faker.company.name()),
       customerStatusId: "Active",
@@ -51,10 +51,10 @@ export const customer = defineRecord({
     const id = await ui.recordId("customer");
 
     const location = { name: faker.location.city(), ...address() };
-    await app.open(`/x/customer/${id}/locations/new`);
+    await app.goto(`/x/customer/${id}/locations/new`);
     await ui.save(newLocation, location);
 
-    await app.open(`/x/customer/${id}/contacts/new`);
+    await app.goto(`/x/customer/${id}/contacts/new`);
     const contact = await ui.save(newContact, {
       ...person(),
       customerLocationId: listedLocation(location.name, location)
@@ -75,13 +75,13 @@ export const customer = defineRecord({
     assert: {
       /** Its page, its location's and its contact's show what was `entered`. */
       async matchesEntered() {
-        await app.open(`/x/customer/${customer.id}/details`);
+        await app.goto(`/x/customer/${customer.id}/details`);
         await ui.form("customer").shows(customer.entered.customer);
-        await app.open(`/x/customer/${customer.id}/locations`);
+        await app.goto(`/x/customer/${customer.id}/locations`);
         const { location } = customer.entered;
         await ui.sees(location.name, ...addressLines(location));
-        await app.open(`/x/customer/${customer.id}/contacts`);
-        await ui.named(customer.contact).tap();
+        await app.goto(`/x/customer/${customer.id}/contacts`);
+        await ui.named(customer.contact).click();
         await ui.form("customer.contact").shows(customer.entered.contact);
       }
     }

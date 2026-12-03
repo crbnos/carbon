@@ -5,7 +5,7 @@
 import { inDays } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
-test.describe("production.bulk-jobs", { session: "user" }, () => {
+test.describe("production.bulk-jobs", () => {
   test("a quantity is split over jobs due evenly between two dates", async ({
     carbon
   }) => {

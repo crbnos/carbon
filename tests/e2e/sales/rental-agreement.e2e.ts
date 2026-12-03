@@ -5,7 +5,7 @@
 import { unique } from "@carbon/testing/helpers";
 import { test } from "../test.ts";
 
-test.describe("sales.rental-agreement", { session: "user" }, () => {
+test.describe("sales.rental-agreement", () => {
   test("a unit out of stock is rented to a customer, through every step of the setup", async ({
     carbon
   }) => {

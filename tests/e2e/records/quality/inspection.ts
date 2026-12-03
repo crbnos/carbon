@@ -14,7 +14,7 @@ export const inspection = defineRecord({
     return {
       /** Rejects the whole lot, which opens an issue to decide what becomes of it. */
       async reject() {
-        await app.open(`/x/inspection/${inspection.id}`);
+        await app.goto(`/x/inspection/${inspection.id}`);
         await ui.press("Reject Lot");
         await ui.in("dialog").type("Reason", faker.lorem.sentence());
         await ui.in("dialog").press("Reject Lot", { saves: true });
@@ -23,7 +23,7 @@ export const inspection = defineRecord({
       },
       assert: {
         async hasStatus(status: string) {
-          await app.open(`/x/inspection/${inspection.id}`);
+          await app.goto(`/x/inspection/${inspection.id}`);
           await ui.status().sees(status);
         }
       }

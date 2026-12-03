@@ -46,8 +46,10 @@ export const createWorkflow = defineServiceFn({
       workflowId: created.data.id,
       companyId,
       versionNumber: 1,
-      nodes: [createNode("trigger", TRIGGER_POSITION)] as unknown as Json,
-      edges: [] as unknown as Json,
+      nodes: [
+        createNode("trigger", TRIGGER_POSITION)
+      ] as unknown as NonNullable<Json>,
+      edges: [] as unknown as NonNullable<Json>,
       formatVersion: CURRENT_DEFINITION_FORMAT_VERSION,
       createdBy: userId
     });

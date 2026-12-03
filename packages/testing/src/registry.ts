@@ -87,6 +87,7 @@ export const TestRegistry = {
     "payment",
     "process",
     "purchaseInvoice",
+    "purchaseInvoice.delivery",
     "purchaseInvoice.line",
     "purchaseOrder",
     "purchaseOrder.line",

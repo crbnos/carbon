@@ -125,7 +125,7 @@ A PIN account has only the levels of its Console Operator type, so a lost or sha
 Access levels, PIN accounts, and why an access change did not take.
 
 ### How levels map to permission keys
-Internally a check is a key `<module>_<action>`, such as `sales_view` or `inventory_update`. A level holds these actions: View holds view; Create holds view and create; Edit holds view, create and update; Full holds all four. So `inventory_update` means Edit or Full on Inventory. The Items row in the grid is the `parts` module. Grants are rows of the `permission` table, one per role (`employeeTypeId`), person (`userId`) or API key (`apiKeyId`). A person's level is their own grant on the module if one exists, else their role's. The Admin system type resolves to Full and ignores grants.
+Internally a check is a key `<page>_<action>`, such as `sales.quotes_view` or `inventory.quantities_update`. A level holds these actions: View holds view; Create holds view and create; Edit holds view, create and update; Full holds all four. So `inventory.quantities_update` means Edit or Full on that page. The Items row in the grid is the `parts` module. Grants are rows of the `permission` table, one per role (`employeeTypeId`), person (`userId`) or API key (`apiKeyId`). A person's level is their own grant on the module if one exists, else their role's. The Admin system type resolves to Full and ignores grants.
 
 ### "Incorrect PIN"
 The 4-digit PIN entered on the shop-floor station doesn't match the operator's account. Re-enter it, or reset the operator's PIN from **Users → Operators**.

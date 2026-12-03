@@ -31,7 +31,7 @@ export const job = defineRecord({
   name: "job",
 
   async create({ app, ui }, input: JobInput) {
-    await app.open("/x/job/new");
+    await app.goto("/x/job/new");
     const entered = await ui.save(newJob, {
       itemId: input.part.readableId,
       quantity: input.quantity,
@@ -54,7 +54,7 @@ export const job = defineRecord({
         part: { readableId: string };
         quantity: number;
       }) {
-        await app.open(page);
+        await app.goto(page);
         await ui.press("Add Item");
         await ui.save(newMaterial, {
           itemId: input.part.readableId,
@@ -63,18 +63,18 @@ export const job = defineRecord({
       },
       /** Releases the job to the shop floor. A job needs an operation first. */
       async release() {
-        await app.open(page);
+        await app.goto(page);
         await ui.action("job.release").tap();
         await ui.dialog("job.release").submit();
       },
       /** Completes the job, putting `quantity` of the part in stock. */
       async complete(quantity: number) {
-        await app.open(page);
+        await app.goto(page);
         await ui.action("job.complete").tap();
         await ui.save(completion, { quantityComplete: quantity });
       },
       async cancel() {
-        await app.open(page);
+        await app.goto(page);
         await ui.action("job.cancel").tap();
         await ui.dialog("job.cancel").submit();
       },
@@ -82,14 +82,14 @@ export const job = defineRecord({
       assert: {
         /** The job's page shows what was `entered`. */
         async matchesEntered() {
-          await app.open(page);
+          await app.goto(page);
           const { itemId, quantity, deadlineType, dueDate } = job.entered;
           await ui
             .properties()
             .sees(itemId, String(quantity), deadlineType, dueDate);
         },
         async hasStatus(status: string) {
-          await app.open(page);
+          await app.goto(page);
           await ui.status().sees(status);
         }
       }
@@ -116,7 +116,7 @@ export const bulkJobs = defineRecord({
       dueDateOfLastJob: string;
     }
   ) {
-    await app.open("/x/job/new");
+    await app.goto("/x/job/new");
     await ui.press("Many Jobs");
     await ui.save(newJobs, {
       itemId: part.readableId,
@@ -131,7 +131,7 @@ export const bulkJobs = defineRecord({
     assert: {
       /** The list shows one job due on each date for the part. */
       async areDue(dates: string[]) {
-        await app.open(`/x/production/jobs?filter=itemId:eq:${jobs.part.id}`);
+        await app.goto(`/x/production/jobs?filter=itemId:eq:${jobs.part.id}`);
         await ui.sees(...dates);
       }
     }

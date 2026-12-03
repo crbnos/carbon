@@ -6,9 +6,9 @@ Item revisions (sibling `item` rows of one part number) and make method versions
 
 ```bash
 # Method versions: copy, activation, concurrency
-cd e2e && pnpm exec vitest list database/items/make-method-version
+cd tests && pnpm exec vitest list integration/items/make-method-version
 # A material writes one revision per size
-cd e2e && pnpm exec vitest list database/items/item-write-transactions -t "creating a material"
+cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "creating a material"
 ```
 
 ## Rules no test proves yet

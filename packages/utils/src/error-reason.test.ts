@@ -53,6 +53,14 @@ describe("reasonText of a database refusal", () => {
         detail: 'Key (id)=(x) is still referenced from table "jobMaterial".'
       })
     ).toBe('It is still used by a "jobMaterial" record; remove that first.');
+    // Without the detail, the message names the table too.
+    expect(
+      textOf({
+        code: "23503",
+        message:
+          'update or delete on table "item" violates foreign key constraint "jobMaterial_itemId_fkey" on table "jobMaterial"'
+      })
+    ).toBe('It is still used by a "jobMaterial" record; remove that first.');
   });
 
   it("keeps a trigger's own text when it raised a constraint code", () => {

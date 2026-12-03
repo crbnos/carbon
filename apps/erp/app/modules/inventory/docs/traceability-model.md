@@ -10,7 +10,7 @@ cd packages/utils && pnpm exec vitest list src/batch-split src/batch-merge src/e
 # The lineage graph: clustering, layout, step records
 cd apps/erp && pnpm exec vitest list app/modules/inventory/ui/Traceability
 # Postings that move tracked stock (picks, issues, scrap, counts, shipments)
-cd e2e && pnpm exec vitest list database/inventory
+cd tests && pnpm exec vitest list integration/inventory
 ```
 
 - `get_traveler_target` is proven in `tests/integration/sql/traveler-target.test.sql` (run by hand with psql).

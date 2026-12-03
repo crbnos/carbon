@@ -606,7 +606,12 @@ async function getTaxRateTabData(
           .map((mapping) =>
             buildTaxCodeMappingEntityId(mapping.taxCodeId, mapping.direction)
           ),
-    unmapped: computeUnmappedTaxCodes({ usage, mappings }),
+    directions: provider.directions,
+    unmapped: computeUnmappedTaxCodes({
+      usage,
+      mappings,
+      directions: provider.directions
+    }),
     // Exempt and zero-rated lines go out at "no tax" until the fallback is mapped.
     unmappedFallbackDirections: noTaxCodeFallback
       ? unmappedNoTaxCodeDirections(usage, mappings)
@@ -1940,6 +1945,7 @@ export default function IntegrationRoute() {
           mappings={taxRates.mappings}
           staleMappingKeys={taxRates.staleMappingKeys}
           unmapped={taxRates.unmapped}
+          directions={taxRates.directions}
           unmappedFallbackDirections={taxRates.unmappedFallbackDirections}
           proposals={taxRates.proposals}
         />

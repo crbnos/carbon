@@ -23,7 +23,7 @@ export const contract = defineRecord({
 
   /** The setup's first step; the contract is a draft until it is confirmed. */
   async create({ app, ui }, { customer }: { customer: { name: string } }) {
-    await app.open("/x/contract/new");
+    await app.goto("/x/contract/new");
     const entered = await ui.save(details, {
       customerId: customer.name,
       name: unique(faker.company.catchPhrase()),
@@ -40,7 +40,7 @@ export const contract = defineRecord({
     return {
       /** Adds a service, at `rate` a month. */
       async addService(input: { service: string; rate: number }) {
-        await app.open(`${setup}/products`);
+        await app.goto(`${setup}/products`);
         await ui.press("Add Services");
         await ui.choose("Services", input.service);
         await ui.press("Add", { saves: true });
@@ -51,7 +51,7 @@ export const contract = defineRecord({
 
       /** Goes through the rest of the setup, and starts the contract. */
       async confirm() {
-        await app.open(`${setup}/products`);
+        await app.goto(`${setup}/products`);
         await ui.press("Next");
         // Its invoices are posted by hand, not by the jobs server.
         await ui.press("Advanced");
@@ -67,11 +67,11 @@ export const contract = defineRecord({
 
       /** Drafts an invoice of what is due, and opens it. */
       async invoice() {
-        await app.open(`/x/contract/${contract.id}/details`);
+        await app.goto(`/x/contract/${contract.id}/details`);
         await ui.press("Invoice");
         await ui.press("Invoice", { saves: true });
-        await app.open(`/x/contract/${contract.id}/details`);
-        await ui.named(/^AR\d/).tap();
+        await app.goto(`/x/contract/${contract.id}/details`);
+        await ui.named(/^AR\d/).click();
         const id = await ui.recordId("sales-invoice");
         return bindRecord(salesInvoice, { id }, context);
       },
@@ -80,21 +80,21 @@ export const contract = defineRecord({
       assert: {
         /** The setup's first step shows what was `entered`. */
         async matchesEntered() {
-          await app.open(`${setup}/details`);
+          await app.goto(`${setup}/details`);
           await ui.form("contract").shows(contract.entered);
         },
         /** What all of its term bills. */
         async hasValue(value: number) {
-          await app.open(`/x/contract/${contract.id}/details`);
+          await app.goto(`/x/contract/${contract.id}/details`);
           await ui.sees("Contract value", usd(value));
         },
         /** Whether a run has recognized the month `date` is in, or it is planned. */
         async hasMonth(date: string, status: "Planned" | "Recognized") {
-          await app.open(`/x/contract/${contract.id}/details`);
+          await app.goto(`/x/contract/${contract.id}/details`);
           await ui.in("row", { holding: monthOf(date) }).sees(status);
         },
         async hasStatus(status: string) {
-          await app.open(`/x/contract/${contract.id}/details`);
+          await app.goto(`/x/contract/${contract.id}/details`);
           await ui.status().sees(status);
         }
       }

@@ -14,7 +14,7 @@ How one person is a `user`, a member of companies, an `employee` in each, and ho
 
 ```bash
 # Invites, revokes, deactivation, grants, SSO: run on every pull request
-cd e2e && pnpm exec vitest list database/users
+cd tests && pnpm exec vitest list integration/users
 # Guards and refusals beside the code
 cd apps/erp && pnpm exec vitest list app/modules/users
 # Claims cache, deactivation, sessions

@@ -56,7 +56,7 @@ Applies when you write user-facing text in ERP, MES or a shared UI package, add 
 ## Terms
 
 - Catalogs — `packages/locale/locales/{locale}/erp.po` and `mes.po`. Which sources feed each one is `catalogs` in `lingui.config.js`.
-- Compile — `@lingui/vite-plugin` turns each `.po` import into a hashed chunk per locale. `lingui:compile` stays only as a build-cache input.
+- Compile — `@lingui/vite-plugin` turns each `.po` import into a hashed chunk per locale. The four apps' builds take the `.po` files they import as Turborepo inputs (each app's `turbo.json`); nothing reads the `.mjs` that `lingui:compile` writes.
 - `lingui:clean` — strips `POT-Creation-Date` and `#:` origin lines from the `.po` files to cut diff churn. `translate` runs it last.
 
 ## See also

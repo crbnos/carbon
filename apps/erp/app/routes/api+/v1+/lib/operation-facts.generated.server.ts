@@ -138,24 +138,17 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     })),
     truncated: z.boolean(),
   }) },
-  accounting_getAccountLedger: { paginates: true, lookups: {"accountId":["accounting_getAccountsList"]}, output: () => z.array(rows.journalLine.pick({ accountId: true, accrual: true, amount: true, companyId: true, createdAt: true, customFields: true, description: true, documentId: true, documentLineReference: true, documentType: true, externalDocumentId: true, id: true, intercompanyPartnerId: true, journalId: true, journalLineReference: true, quantity: true, tags: true, updatedAt: true, updatedBy: true }).extend({
-    journalDescription: z.string().nullable(),
-    journalEntryId: z.string(),
-    postingDate: z.string(),
+  accounting_getAccountLedger: { paginates: true, lookups: {"accountId":["accounting_getAccountsList"]}, output: () => z.array(rows.journalLines.pick({ accountId: true, accrual: true, amount: true, companyId: true, createdAt: true, customFields: true, description: true, documentId: true, documentLineReference: true, documentType: true, externalDocumentId: true, id: true, intercompanyPartnerId: true, journalDescription: true, journalEntryId: true, journalId: true, journalLineReference: true, postingDate: true, quantity: true, status: true, tags: true, updatedAt: true, updatedBy: true }).extend({
     sourceType: enums.journalEntrySourceType,
-    status: enums.journalEntryStatus,
   })).nullable() },
   accounting_getAccountLedgerSummary: { lookups: {"accountId":["accounting_getAccountsList"]}, output: () => z.object({
     closing: z.number(),
     netChange: z.number(),
     opening: z.number(),
   }) },
-  accounting_getAccountsInScope: { output: () => z.array(rows.account.pick({ id: true, name: true, number: true })) },
-  accounting_getAccountsList: { output: () => z.array(rows.account.pick({ accountType: true, class: true, id: true, incomeBalance: true, name: true, number: true })) },
-  accounting_getActiveDimensionsWithValues: { output: () => z.array(z.object({
-    dimensionId: z.string(),
-    dimensionName: z.string(),
-    entityType: enums.dimensionEntityType,
+  accounting_getAccountsInScope: { output: () => z.array(rows.accounts.pick({ id: true, name: true, number: true })) },
+  accounting_getAccountsList: { output: () => z.array(rows.accounts.pick({ accountType: true, class: true, id: true, incomeBalance: true, name: true, number: true })) },
+  accounting_getActiveDimensionsWithValues: { output: () => z.array(rows.dimensionValues.pick({ dimensionId: true, dimensionName: true, entityType: true }).extend({
     required: z.boolean(),
     values: z.array(z.object({
       id: z.string(),
@@ -166,10 +159,9 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     depreciationRun: rows.depreciationRun.pick({ depreciationRunId: true, id: true, periodEnd: true, status: true }),
   })) },
   accounting_getBaseCurrency: { output: () => rows.currency },
-  accounting_getChartOfAccounts: { output: () => z.array(rows.accounts.pick({ accountType: true, active: true, class: true, companyGroupId: true, consolidatedRate: true, createdAt: true, createdBy: true, customFields: true, incomeBalance: true, isGroup: true, isSystem: true, name: true, number: true, parentId: true, tags: true, updatedAt: true, updatedBy: true }).extend({
+  accounting_getChartOfAccounts: { output: () => z.array(rows.accounts.extend({
     balance: z.number(),
     balanceAtDate: z.number(),
-    id: z.string(),
     netChange: z.number(),
   })) },
   accounting_getCompaniesInGroup: { output: () => z.array(rows.company.pick({ baseCurrencyCode: true, id: true, isEliminationEntity: true, name: true, parentCompanyId: true, timezone: true })) },
@@ -225,13 +217,13 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     hasMore: z.boolean(),
     valueNames: z.record(z.string(), z.string()),
   }) },
-  accounting_getDimensionPivotLines: { lookups: {"accountIds":["accounting_getAccountsList"]}, output: () => z.array(rows.projectLedger.pick({ amount: true, documentId: true, documentType: true, id: true, postingDate: true }).extend({
+  accounting_getDimensionPivotLines: { lookups: {"accountIds":["accounting_getAccountsList"]}, output: () => z.array(rows.journalLines.pick({ amount: true, id: true, journalEntryId: true, postingDate: true, quantity: true }).extend({
     accountId: z.string(),
     accountName: z.string(),
     accountNumber: z.string(),
     description: z.string(),
-    journalEntryId: z.string(),
-    quantity: z.number(),
+    documentId: z.string(),
+    documentType: z.string(),
   })) },
   accounting_getDimensions: { paginates: true, output: () => z.array(rows.dimension.extend({
     dimensionValue: z.array(z.object({
@@ -252,10 +244,9 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     rateUpdatedAt: z.string(),
     source: z.string(),
   })) },
-  accounting_getFinancialStatementBalances: { output: () => z.array(rows.accounts.pick({ accountType: true, active: true, class: true, companyGroupId: true, consolidatedRate: true, createdAt: true, createdBy: true, customFields: true, incomeBalance: true, isGroup: true, isSystem: true, name: true, number: true, parentId: true, tags: true, updatedAt: true, updatedBy: true }).extend({
+  accounting_getFinancialStatementBalances: { output: () => z.array(rows.accounts.extend({
     balance: z.number(),
     balanceAtDate: z.number(),
-    id: z.string(),
     netChange: z.number(),
   })) },
   accounting_getFinancialStatementPeriodSeries: { output: () => z.array(z.unknown()) },
@@ -287,7 +278,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   })) },
   accounting_getFixedAssetTransfers: { lookups: {"fixedAssetId":["accounting_getFixedAssets"]}, output: () => z.array(rows.fixedAssetTransfer) },
   accounting_getFleetAssets: { paginates: true, output: () => z.array(rows.fleetAssets) },
-  accounting_getGroupAccounts: { output: () => z.array(rows.account.pick({ accountType: true, class: true, id: true, incomeBalance: true, name: true, number: true })) },
+  accounting_getGroupAccounts: { output: () => z.array(rows.accounts.pick({ accountType: true, class: true, id: true, incomeBalance: true, name: true, number: true })) },
   accounting_getIntercompanyTransactions: { paginates: true, output: () => z.array(rows.intercompanyTransaction.extend({
     sourceCompany: z.object({
       name: z.string(),
@@ -379,19 +370,15 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     supplierName: z.string(),
   })) },
   accounting_getRentalUtilization: { lookups: {"fixedAssetClassId":["accounting_getFixedAssetClassesList"]}, output: () => z.object({
-    assets: z.array(rows.fixedAsset.pick({ acquisitionCost: true, fixedAssetClassId: true, fixedAssetId: true, id: true, name: true, serialNumber: true }).extend({
-      className: z.string(),
+    assets: z.array(rows.fleetAssets.pick({ acquisitionCost: true, className: true, fixedAssetClassId: true, fixedAssetId: true, id: true, name: true, serialNumber: true }).extend({
       dollarUtilization: z.number().nullable(),
       fleetDays: z.number(),
       onRentDays: z.number(),
       recognizedIncome: z.number(),
       timeUtilization: z.number().nullable(),
     })),
-    classTotals: z.array(z.object({
-      acquisitionCost: z.number(),
-      className: z.string(),
+    classTotals: z.array(rows.fleetAssets.pick({ acquisitionCost: true, className: true, fixedAssetClassId: true }).extend({
       dollarUtilization: z.number().nullable(),
-      fixedAssetClassId: z.string(),
       fleetDays: z.number(),
       onRentDays: z.number(),
       recognizedIncome: z.number(),
@@ -871,19 +858,18 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     usageLast30Days: z.number(),
     usageLast90Days: z.number(),
   })) },
-  inventory_getInventoryValuation: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.itemStockQuantities.pick({ itemId: true, locationId: true, projectId: true, quantityOnHand: true }).extend({
+  inventory_getInventoryValuation: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.jobs.pick({ itemId: true, locationId: true, name: true, replenishmentSystem: true, unitOfMeasureCode: true }).extend({
     costingMethod: enums.itemCostingMethod,
     locationName: z.string(),
-    name: z.string(),
+    projectId: z.string(),
+    quantityOnHand: z.number(),
     quantityOnHold: z.number(),
     quantityRejected: z.number(),
     readableIdWithRevision: z.string(),
-    replenishmentSystem: enums.itemReplenishmentSystem,
     thumbnailPath: z.string(),
     totalValue: z.number(),
     type: enums.itemType,
     unitCost: z.number(),
-    unitOfMeasureCode: z.string(),
   })) },
   inventory_getInventoryValuationTieOut: { output: () => z.array(z.object({
     accountId: z.string(),
@@ -952,7 +938,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     }).nullable(),
   }) },
   inventory_getPickingListLines: { lookups: {"pickingListId":["inventory_getPickingLists"]}, output: () => z.array(rows.pickingListLine.extend({
-    item: rows.item.pick({ itemTrackingType: true, name: true, readableId: true, thumbnailPath: true, unitOfMeasureCode: true }).extend({
+    item: rows.services.pick({ itemTrackingType: true, name: true, readableId: true, thumbnailPath: true, unitOfMeasureCode: true }).extend({
       modelUpload: z.object({
         thumbnailPath: z.string().nullable(),
       }).nullable(),
@@ -998,7 +984,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     jobs: z.array(rows.job.pick({ id: true, itemId: true, jobId: true, status: true })),
   }) },
   inventory_getPickingLists: { paginates: true, lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.pickingLists) },
-  inventory_getPickingSchedule: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.jobOperation.pick({ jobId: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, setupTime: true, setupUnit: true }).extend({
+  inventory_getPickingSchedule: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.jobOperationsWithDependencies.pick({ jobId: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, setupTime: true, setupUnit: true }).extend({
     customerId: z.string(),
     customerName: z.string(),
     deadlineType: enums.deadlineType,
@@ -1126,7 +1112,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     id: z.string(),
     name: z.string(),
   })) },
-  inventory_getStorageUnitsTreeForLocation: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.storageUnit.pick({ id: true, name: true, parentId: true }).extend({
+  inventory_getStorageUnitsTreeForLocation: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.accounts.pick({ id: true, name: true, parentId: true }).extend({
     ancestorPath: z.array(z.string()),
     depth: z.number(),
   })) },
@@ -1166,7 +1152,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     }).nullable(),
   })) },
   inventory_getWarehouseTransferRelatedItems: { output: () => z.object({
-    receipts: z.array(rows.receipt.pick({ id: true, receiptId: true, status: true })),
+    receipts: z.array(rows.receipts.pick({ id: true, receiptId: true, status: true })),
     shipments: z.array(rows.shipment.pick({ id: true, shipmentId: true, status: true })),
   }) },
   inventory_getWarehouseTransfers: { paginates: true, output: () => z.array(rows.warehouseTransfer.extend({
@@ -1472,24 +1458,16 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   invoicing_cancelPaymentRequest: { output: () => rows.paymentRequest.pick({ amount: true, createdAt: true, currencyCode: true, description: true, documentPath: true, dueDate: true, id: true, isAutomatic: true, paymentId: true, purchaseInvoiceId: true, purchaseOrderId: true, requestNumber: true, status: true }).extend({
     warning: z.string().nullable(),
   }) },
-  invoicing_changePurchaseInvoiceLineAccount: { lookups: {"accountId":["accounting_getAccountsList"]}, output: () => z.object({
-    amount: z.number(),
+  invoicing_changePurchaseInvoiceLineAccount: { lookups: {"accountId":["accounting_getAccountsList"]}, output: () => rows.journalLines.pick({ amount: true, journalEntryId: true, journalId: true, postingDate: true }).extend({
     fromAccountId: z.string(),
     invoiceId: z.string(),
-    journalEntryId: z.string(),
-    journalId: z.string(),
     lineId: z.string(),
-    postingDate: z.string(),
     toAccountId: z.string(),
   }) },
-  invoicing_changeSalesInvoiceLineAccount: { lookups: {"accountId":["accounting_getAccountsList"]}, output: () => z.object({
-    amount: z.number(),
+  invoicing_changeSalesInvoiceLineAccount: { lookups: {"accountId":["accounting_getAccountsList"]}, output: () => rows.journalLines.pick({ amount: true, journalEntryId: true, journalId: true, postingDate: true }).extend({
     fromAccountId: z.string(),
     invoiceId: z.string(),
-    journalEntryId: z.string(),
-    journalId: z.string(),
     lineId: z.string(),
-    postingDate: z.string(),
     toAccountId: z.string(),
   }) },
   invoicing_createMemo: { lookups: {"customerId":["sales_getCustomers"],"supplierId":["purchasing_getSuppliers"],"taxCodeId":["accounting_getTaxCodesList"],"memoId":["invoicing_getMemos"]}, output: () => z.object({
@@ -1650,20 +1628,14 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   invoicing_getInvoiceSettlementsForInvoice: { output: () => z.array(rows.invoiceSettlement.pick({ appliedAmount: true, appliedDate: true, discountAmount: true, id: true, sourceAmount: true, targetExchangeRate: true, writeOffAmount: true }).extend({
     fxGainLossAmount: z.number().nullable(),
     pending: z.boolean(),
-    source: z.union([z.object({
+    source: z.union([rows.customers.pick({ id: true, readableId: true, status: true }).extend({
         currencyCode: z.string(),
         date: z.string().nullable(),
         direction: z.string(),
-        id: z.string(),
-        readableId: z.string(),
-        status: z.string().nullable(),
         type: z.literal("memo"),
-      }), z.object({
+      }), rows.customers.pick({ id: true, readableId: true, status: true }).extend({
         currencyCode: z.string(),
         date: z.string().nullable(),
-        id: z.string(),
-        readableId: z.string(),
-        status: z.string().nullable(),
         type: z.literal("payment"),
       })]),
     sourceExchangeRate: z.number().nullable(),
@@ -1689,11 +1661,9 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       })]),
   })) },
   invoicing_getMemos: { paginates: true, output: () => z.array(rows.memo) },
-  invoicing_getOpenPurchaseInvoicesForSupplier: { lookups: {"supplierId":["purchasing_getSuppliers"]}, output: () => z.array(rows.purchaseInvoices.pick({ dateDue: true, dateIssued: true, exchangeRate: true, invoiceId: true, paymentTermId: true, status: true, totalAmount: true }).extend({
+  invoicing_getOpenPurchaseInvoicesForSupplier: { lookups: {"supplierId":["purchasing_getSuppliers"]}, output: () => z.array(rows.purchaseInvoices.pick({ currencyCode: true, dateDue: true, dateIssued: true, exchangeRate: true, id: true, invoiceId: true, paymentTermId: true, status: true, totalAmount: true }).extend({
     balance: z.number(),
-    currencyCode: z.string(),
     customerContractIds: z.array(z.string()),
-    id: z.string(),
     purchaseOrderIds: z.array(z.string()),
     remainingDocument: z.number(),
     rentalAgreementIds: z.array(z.string()),
@@ -1704,11 +1674,9 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     remainingDocument: z.number(),
     totalAmount: z.number(),
   })) },
-  invoicing_getOpenSalesInvoicesForCustomer: { lookups: {"customerId":["sales_getCustomers"]}, output: () => z.array(rows.purchaseInvoices.pick({ dateDue: true, dateIssued: true, exchangeRate: true, invoiceId: true, paymentTermId: true, status: true, totalAmount: true }).extend({
+  invoicing_getOpenSalesInvoicesForCustomer: { lookups: {"customerId":["sales_getCustomers"]}, output: () => z.array(rows.purchaseInvoices.pick({ currencyCode: true, dateDue: true, dateIssued: true, exchangeRate: true, id: true, invoiceId: true, paymentTermId: true, status: true, totalAmount: true }).extend({
     balance: z.number(),
-    currencyCode: z.string(),
     customerContractIds: z.array(z.string()),
-    id: z.string(),
     purchaseOrderIds: z.array(z.string()),
     remainingDocument: z.number(),
     rentalAgreementIds: z.array(z.string()),
@@ -1968,11 +1936,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   items_createMethodOperationTool: { lookups: {"operationId":["items_getMethodOperations"]}, output: () => z.object({
     id: z.string(),
   }) },
-  items_createMethodVersion: { output: () => z.object({
-    id: z.string(),
-    itemId: z.string(),
-    type: enums.itemType,
-  }) },
+  items_createMethodVersion: { output: () => rows.inventoryCountLines.pick({ id: true, itemId: true, type: true }) },
   items_createModelUploadUrl: { output: () => z.object({
     modelId: z.string(),
     path: z.string(),
@@ -2078,7 +2042,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   items_getBomHasShelfLifeManagedInput: { output: () => z.boolean().nullable() },
   items_getBomItemAttributes: { output: () => z.record(z.string(), z.unknown()) },
   items_getBuildableQuantity: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => rows.itemStockQuantities.pick({ itemId: true, locationId: true, quantityOnHand: true }).extend({
-    components: z.array(rows.item.pick({ name: true, readableId: true, unitOfMeasureCode: true }).extend({
+    components: z.array(rows.services.pick({ name: true, readableId: true, unitOfMeasureCode: true }).extend({
       isMade: z.boolean(),
       itemId: z.string(),
       level: z.number(),
@@ -2100,7 +2064,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       readableId: z.string(),
     })),
     hasMakeMethod: z.boolean(),
-    jobShortages: z.array(rows.item.pick({ name: true, readableId: true, unitOfMeasureCode: true }).extend({
+    jobShortages: z.array(rows.services.pick({ name: true, readableId: true, unitOfMeasureCode: true }).extend({
       isMade: z.boolean(),
       itemId: z.string(),
       jobs: z.number(),
@@ -2191,10 +2155,8 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     parameters: z.array(rows.configurationParameter),
   }) },
   items_getConfigurationRules: { output: () => z.array(rows.configurationRule) },
-  items_getConsumable: { output: () => rows.item.pick({ active: true, createdAt: true, createdBy: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, sourcingType: true }).extend({
+  items_getConsumable: { output: () => rows.parts.pick({ active: true, companyId: true, createdAt: true, createdBy: true, customFields: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, revisions: true, sourcingType: true }).extend({
     assignee: z.string(),
-    companyId: z.string(),
-    customFields: z.unknown(),
     defaultMethodType: enums.methodType,
     description: z.string(),
     itemPostingGroupId: z.string(),
@@ -2205,7 +2167,6 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     mpn: z.string(),
     readableIdWithRevision: z.string(),
     revision: z.string(),
-    revisions: z.unknown(),
     supplierIds: z.string(),
     tags: z.array(z.string()),
     thumbnailPath: z.string(),
@@ -2227,7 +2188,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       id: z.string(),
       readableIdWithRevision: z.string().nullable(),
     }).nullable(),
-    salesOrderLine: rows.salesOrderLine.pick({ id: true, promisedDate: true, salesOrderId: true }).extend({
+    salesOrderLine: rows.openSalesOrderLines.pick({ id: true, promisedDate: true, salesOrderId: true }).extend({
       salesOrder: z.object({
         id: z.string(),
         salesOrderId: z.string(),
@@ -2349,7 +2310,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     trackedEntityId: z.string(),
   })) },
   items_getItemSupersession: { output: () => rows.itemSupersession.extend({
-    successor: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
+    successor: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
   }) },
   items_getItemSupersessionsForItems: { output: () => z.union([z.array(rows.itemSupersession.pick({ conversionFactor: true, itemId: true, successorEffectivityDate: true, successorItemId: true, supersessionMode: true }).extend({
       successor: z.object({
@@ -2359,10 +2320,8 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   items_getItemUnitSalePrice: { output: () => rows.itemUnitSalePrice },
   items_getMakeMethodById: { lookups: {"makeMethodId":["items_getMakeMethods"]}, output: () => rows.makeMethod },
   items_getMakeMethods: { output: () => z.array(rows.makeMethod) },
-  items_getMaterial: { output: () => rows.item.pick({ active: true, createdAt: true, createdBy: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, sourcingType: true }).extend({
+  items_getMaterial: { output: () => rows.parts.pick({ active: true, companyId: true, createdAt: true, createdBy: true, customFields: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, revisions: true, sourcingType: true }).extend({
     assignee: z.string(),
-    companyId: z.string(),
-    customFields: z.unknown(),
     defaultMethodType: enums.methodType,
     description: z.string(),
     dimensionId: z.string(),
@@ -2385,7 +2344,6 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     mpn: z.string(),
     readableIdWithRevision: z.string(),
     revision: z.string(),
-    revisions: z.unknown(),
     supplierIds: z.string(),
     tags: z.array(z.string()),
     thumbnailPath: z.string(),
@@ -2487,29 +2445,27 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     id: z.string(),
   })) },
   items_getOpenJobMaterials: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.openJobMaterialLines.pick({ dueDate: true, id: true, jobId: true, jobMakeMethodId: true, parentMaterialId: true, quantityPerParent: true }).extend({
-    documentId: z.string().nullable(),
-    documentReadableId: z.string().nullable(),
+    documentId: z.string(),
+    documentReadableId: z.string(),
     quantity: z.number().nullable(),
   })) },
-  items_getOpenProductionOrders: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.projectLedger.pick({ documentId: true, id: true, quantity: true }).extend({
+  items_getOpenProductionOrders: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.approvalRequests.pick({ documentId: true, documentReadableId: true, id: true }).extend({
     deadlineType: enums.deadlineType.nullable(),
-    documentReadableId: z.string().nullable(),
     dueDate: z.string().nullable(),
+    quantity: z.number().nullable(),
   })) },
-  items_getOpenPurchaseOrderLines: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.openPurchaseOrderLines.pick({ dueDate: true, leadTime: true, orderDate: true, promisedDate: true }).extend({
+  items_getOpenPurchaseOrderLines: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.openPurchaseOrderLines.pick({ dueDate: true, id: true, orderDate: true, promisedDate: true }).extend({
     documentId: z.string(),
     documentReadableId: z.string().nullable(),
-    id: z.string(),
+    leadTime: z.number().nullable(),
     quantity: z.number().nullable(),
   })) },
-  items_getOpenSalesOrderLines: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.approvalRequests.pick({ documentId: true, documentReadableId: true, id: true }).extend({
+  items_getOpenSalesOrderLines: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.forceDeleteRequest.pick({ documentId: true, documentReadableId: true, id: true }).extend({
     dueDate: z.string().nullable(),
     quantity: z.number().nullable(),
   })) },
-  items_getPart: { output: () => rows.item.pick({ active: true, createdAt: true, createdBy: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, sourcingType: true }).extend({
+  items_getPart: { output: () => rows.parts.pick({ active: true, companyId: true, createdAt: true, createdBy: true, customFields: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, revisions: true, sourcingType: true }).extend({
     assignee: z.string(),
-    companyId: z.string(),
-    customFields: z.unknown(),
     defaultMethodType: enums.methodType,
     description: z.string(),
     itemPostingGroupId: z.string(),
@@ -2520,7 +2476,6 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     mpn: z.string(),
     readableIdWithRevision: z.string(),
     revision: z.string(),
-    revisions: z.unknown(),
     tags: z.array(z.string()),
     thumbnailPath: z.string(),
     unitOfMeasure: z.string(),
@@ -2567,10 +2522,8 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   items_getPickMethod: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => rows.pickMethod },
   items_getPickMethods: { output: () => z.array(rows.pickMethod) },
   items_getRecipeProcessIdsForItem: { output: () => z.array(z.string()) },
-  items_getService: { output: () => rows.item.pick({ active: true, createdAt: true, createdBy: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, sourcingType: true }).extend({
+  items_getService: { output: () => rows.parts.pick({ active: true, companyId: true, createdAt: true, createdBy: true, customFields: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, revisions: true, sourcingType: true }).extend({
     assignee: z.string(),
-    companyId: z.string(),
-    customFields: z.unknown(),
     defaultMethodType: enums.methodType,
     description: z.string(),
     itemPostingGroupId: z.string(),
@@ -2581,7 +2534,6 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     mpn: z.string(),
     readableIdWithRevision: z.string(),
     revision: z.string(),
-    revisions: z.unknown(),
     tags: z.array(z.string()),
     thumbnailPath: z.string(),
     unitOfMeasure: z.string(),
@@ -2597,10 +2549,10 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   })) },
   items_getSupersessionChain: { output: () => z.object({
     chain: z.array(rows.itemSupersession.pick({ itemId: true, successorEffectivityDate: true, successorItemId: true, supersessionMode: true }).extend({
-      successor: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
+      successor: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
     })),
     supersededBy: z.array(rows.itemSupersession.pick({ itemId: true, successorEffectivityDate: true, supersessionMode: true }).extend({
-      predecessor: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }),
+      predecessor: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }),
     })),
   }) },
   items_getSupplierParts: { output: () => z.array(rows.supplierPart) },
@@ -2614,10 +2566,8 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       unitPrice: z.number(),
     })),
   })) },
-  items_getTool: { output: () => rows.item.pick({ active: true, createdAt: true, createdBy: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, sourcingType: true }).extend({
+  items_getTool: { output: () => rows.parts.pick({ active: true, companyId: true, createdAt: true, createdBy: true, customFields: true, id: true, itemTrackingType: true, name: true, notes: true, readableId: true, replenishmentSystem: true, revisions: true, sourcingType: true }).extend({
     assignee: z.string(),
-    companyId: z.string(),
-    customFields: z.unknown(),
     defaultMethodType: enums.methodType,
     description: z.string(),
     itemPostingGroupId: z.string(),
@@ -2628,7 +2578,6 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     mpn: z.string(),
     readableIdWithRevision: z.string(),
     revision: z.string(),
-    revisions: z.unknown(),
     tags: z.array(z.string()),
     thumbnailPath: z.string(),
     unitOfMeasure: z.string(),
@@ -2739,7 +2688,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     id: z.string(),
     thumbnailPath: z.string().nullable(),
   }) },
-  items_updateMaterial: { lookups: {"materialSubstanceId":["items_getMaterialSubstancesList"],"materialFormId":["items_getMaterialFormsList"],"materialTypeId":["items_getMaterialTypes"],"finishId":["items_getMaterialFinishes"],"gradeId":["items_getMaterialGrades"]}, output: () => rows.item.pick({ id: true, name: true, readableId: true, readableIdWithRevision: true, revision: true }) },
+  items_updateMaterial: { lookups: {"materialSubstanceId":["items_getMaterialSubstancesList"],"materialFormId":["items_getMaterialFormsList"],"materialTypeId":["items_getMaterialTypes"],"finishId":["items_getMaterialFinishes"],"gradeId":["items_getMaterialGrades"]}, output: () => rows.services.pick({ id: true, name: true, readableId: true, readableIdWithRevision: true, revision: true }) },
   items_updateMaterialForm: { lookups: {"id":["items_getMaterialFormsList"]}, output: () => z.object({
     id: z.string(),
   }) },
@@ -3184,7 +3133,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     }),
   })) },
   production_getActiveJobOperationByJobId: { lookups: {"jobId":["production_getJobs"]}, output: () => rows.methodOperation.pick({ id: true, laborTime: true, machineTime: true, setupTime: true }) },
-  production_getActiveJobOperationsByLocation: { lookups: {"locationId":["resources_getLocationsList"],"workCenterIds":["resources_getWorkCentersList"]}, output: () => z.array(rows.jobOperation.pick({ id: true, jobId: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, priority: true, processId: true, setupTime: true, setupUnit: true }).extend({
+  production_getActiveJobOperationsByLocation: { lookups: {"locationId":["resources_getLocationsList"],"workCenterIds":["resources_getWorkCentersList"]}, output: () => z.array(rows.jobOperationsWithDependencies.pick({ id: true, jobId: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, priority: true, processId: true, setupTime: true, setupUnit: true }).extend({
     assignee: z.string(),
     batchReadableId: z.string(),
     conflictReason: z.string(),
@@ -3232,7 +3181,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     salesOrderReadableId: z.string().nullable(),
   })) },
   production_getAssemblyComponentMappings: { output: () => z.array(rows.assemblyComponentMapping.extend({
-    item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }),
+    item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }),
   })) },
   production_getAssemblyInstruction: { lookups: {"id":["production_getAssemblyInstructions"]}, output: () => rows.assemblyInstruction.extend({
     item: z.object({
@@ -3241,16 +3190,16 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     modelUpload: rows.modelUpload.pick({ componentCount: true, glbPath: true, graphPath: true, id: true, modelPath: true, name: true, processingError: true, processingStatus: true }),
   }) },
   production_getAssemblyInstructions: { paginates: true, output: () => z.array(rows.assemblyInstructions.extend({
-    modelUpload: rows.modelUpload.pick({ componentCount: true, id: true, name: true, processingStatus: true }).nullable(),
+    modelUpload: rows.modelUpload.pick({ componentCount: true, id: true, name: true, processingStatus: true }),
   })) },
   production_getAssemblyInstructionsForItem: { output: () => z.array(rows.assemblyInstruction.pick({ id: true, name: true, status: true, version: true })) },
   production_getAssemblyInstructionStepMaterials: { lookups: {"stepIds":["production_getAssemblyInstructionSteps"]}, output: () => z.union([z.array(rows.assemblyInstructionStepMaterial.extend({
-      item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }),
+      item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }),
     })), z.array(z.unknown())]).nullable() },
   production_getAssemblyInstructionSteps: { lookups: {"assemblyInstructionId":["production_getAssemblyInstructions"]}, output: () => z.array(rows.assemblyInstructionStep) },
   production_getAssemblyInstructionStepSlides: { lookups: {"stepIds":["production_getAssemblyInstructionSteps"]}, output: () => z.union([z.array(rows.assemblyInstructionStepSlide), z.array(z.unknown())]).nullable() },
   production_getAssemblyInstructionStepTools: { lookups: {"stepIds":["production_getAssemblyInstructionSteps"]}, output: () => z.union([z.array(rows.assemblyInstructionStepTool.extend({
-      item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }),
+      item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }),
     })), z.array(z.unknown())]).nullable() },
   production_getAssemblyInstructionVersions: { lookups: {"id":["production_getAssemblyInstructions"],"rootInstructionId":["production_getAssemblyInstructions"]}, output: () => z.array(rows.assemblyInstruction.pick({ id: true, name: true, rootInstructionId: true, status: true, version: true })) },
   production_getAssemblyPlanJson: { output: () => z.object({
@@ -3365,7 +3314,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   production_getBatchOutputLots: { output: () => z.union([z.array(rows.trackedEntity.pick({ id: true, itemId: true, readableId: true })), z.array(z.unknown())]).nullable() },
   production_getCapacityReservationsForResources: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.capacityReservation.pick({ endAt: true, id: true, isPlaceholder: true, jobId: true, jobOperationBatchId: true, operationId: true, resourceId: true, resourceKind: true, scheduleNote: true, startAt: true, workHours: true }).extend({
     job: rows.job.pick({ dueDate: true, jobId: true, locationId: true, status: true }),
-    jobOperation: rows.jobOperation.pick({ conflictReason: true, description: true, hasConflict: true, processId: true, status: true }).extend({
+    jobOperation: rows.jobOperationsWithDependencies.pick({ conflictReason: true, description: true, hasConflict: true, processId: true, status: true }).extend({
       jobMakeMethod: z.object({
         item: rows.item.pick({ name: true, readableIdWithRevision: true, thumbnailPath: true, type: true }),
       }).nullable(),
@@ -3374,7 +3323,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       readableId: z.string(),
     }).nullable(),
   })) },
-  production_getCompletionJobs: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.job.pick({ id: true, jobId: true, quantityComplete: true, status: true }).extend({
+  production_getCompletionJobs: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.jobs.pick({ id: true, itemType: true, jobId: true, quantityComplete: true, status: true }).extend({
     completionDate: z.string(),
     customerId: z.string(),
     customerName: z.string(),
@@ -3383,7 +3332,6 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     dueDate: z.string(),
     itemName: z.string(),
     itemReadableIdWithRevision: z.string(),
-    itemType: enums.itemType,
     jobOperations: z.unknown(),
     productionQuantity: z.number(),
     projectedCompletionAt: z.string(),
@@ -3411,13 +3359,10 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   production_getDemandProjections: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.demandProjection.extend({
     weekStart: z.string(),
   })) },
-  production_getFlattenedBomMaterials: { output: () => z.array(z.object({
+  production_getFlattenedBomMaterials: { output: () => z.array(rows.kanbans.pick({ itemId: true, quantity: true, readableIdWithRevision: true }).extend({
     depth: z.number(),
-    itemId: z.string(),
     methodType: z.string(),
     name: z.string().nullable(),
-    quantity: z.number(),
-    readableIdWithRevision: z.string().nullable(),
   })) },
   production_getJob: { lookups: {"id":["production_getJobs"]}, output: () => rows.jobs },
   production_getJobByOperationId: { output: () => rows.opportunity.pick({ companyId: true, customerId: true, id: true }) },
@@ -3497,8 +3442,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     }).nullable(),
   })) },
   production_getJobOperationBatchEvents: { output: () => z.array(rows.productionEvent.pick({ duration: true, employeeId: true, endTime: true, id: true, jobOperationId: true, startTime: true, type: true })) },
-  production_getJobOperationBatchMembers: { output: () => z.record(z.string(), z.array(rows.purchaseOrderLines.pick({ itemName: true, itemReadableId: true, jobId: true, thumbnailPath: true }).extend({
-    id: z.string(),
+  production_getJobOperationBatchMembers: { output: () => z.record(z.string(), z.array(rows.purchaseOrderLines.pick({ id: true, itemName: true, itemReadableId: true, jobId: true, thumbnailPath: true }).extend({
     jobReadableId: z.string().nullable(),
     operationQuantity: z.number(),
     quantityComplete: z.number(),
@@ -3513,10 +3457,10 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     location: z.object({
       name: z.string(),
     }),
-    members: z.array(rows.jobOperation.pick({ description: true, id: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, operationQuantity: true, quantityComplete: true, quantityScrapped: true, setupTime: true, setupUnit: true, status: true }).extend({
+    members: z.array(rows.jobOperationsWithDependencies.pick({ description: true, id: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, operationQuantity: true, quantityComplete: true, quantityScrapped: true, setupTime: true, setupUnit: true, status: true }).extend({
       job: rows.job.pick({ customerId: true, id: true, jobId: true, salesOrderId: true, status: true }),
       jobMakeMethod: z.object({
-        item: rows.item.pick({ name: true, readableIdWithRevision: true, thumbnailPath: true }).extend({
+        item: rows.kanbanItems.pick({ name: true, readableIdWithRevision: true, thumbnailPath: true }).extend({
           modelUpload: z.object({
             thumbnailPath: z.string().nullable(),
           }).nullable(),
@@ -3612,7 +3556,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     supplyJobStatus: enums.jobStatus.nullable(),
   })) },
   production_getJobPurchaseOrderLines: { lookups: {"jobId":["production_getJobs"]}, output: () => z.array(rows.purchaseOrderLine.pick({ id: true, itemId: true, purchaseQuantity: true, quantityReceived: true, quantityShipped: true }).extend({
-    jobOperation: rows.jobOperation.pick({ description: true, id: true, operationQuantity: true }).nullable(),
+    jobOperation: rows.jobOperationsWithDependencies.pick({ description: true, id: true, operationQuantity: true }).nullable(),
     purchaseOrder: rows.purchaseOrder.pick({ id: true, purchaseOrderId: true, status: true, supplierId: true, supplierInteractionId: true }),
   })) },
   production_getJobReceiptSnapshot: { lookups: {"jobId":["production_getJobs"]}, output: () => z.object({
@@ -3690,7 +3634,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   production_getPeopleAbsencesRange: { output: () => z.array(rows.peopleAbsence.pick({ date: true, employeeId: true, id: true, shiftId: true })) },
   production_getPeopleAssignments: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.peopleAssignment.pick({ date: true, employeeId: true, hours: true, id: true, note: true, overtimeHours: true, shiftId: true, workCenterId: true })) },
   production_getPeopleAssignmentsRange: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.peopleAssignment.pick({ date: true, employeeId: true, hours: true, id: true, note: true, overtimeHours: true, shiftId: true, workCenterId: true })) },
-  production_getPeopleCapacityOperations: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.jobOperation.pick({ dueDate: true, id: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, operationQuantity: true, quantityComplete: true, setupTime: true, setupUnit: true, workCenterId: true }).extend({
+  production_getPeopleCapacityOperations: { lookups: {"locationId":["resources_getLocationsList"]}, output: () => z.array(rows.jobOperationsWithDependencies.pick({ dueDate: true, id: true, laborTime: true, laborUnit: true, machineTime: true, machineUnit: true, operationQuantity: true, quantityComplete: true, setupTime: true, setupUnit: true, workCenterId: true }).extend({
     started: z.boolean(),
     status: z.string(),
   })) },
@@ -3699,7 +3643,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     procedureStep: z.array(rows.procedureStep),
   }) },
   production_getProcedures: { paginates: true, output: () => z.array(rows.procedures) },
-  production_getProceduresList: { output: () => z.array(rows.qualityDocument.pick({ id: true, name: true, version: true }).extend({
+  production_getProceduresList: { output: () => z.array(rows.qualityDocuments.pick({ id: true, name: true, version: true }).extend({
     processId: z.string(),
     status: z.string(),
   })) },
@@ -4520,7 +4464,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       }),
     })),
     materials: z.array(rows.projectElementMaterial.extend({
-      item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }),
+      item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }),
       job: z.object({
         id: z.string(),
         jobId: z.string(),
@@ -4573,10 +4517,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   projects_getProjectPegs: { lookups: {"projectId":["projects_getProjects"]}, output: () => z.array(z.unknown()) },
   projects_getProjects: { paginates: true, lookups: {"ownerId":["users_getEmployees"]}, output: () => z.array(rows.project.pick({ active: true, costAccountId: true, costTreatment: true, createdAt: true, createdBy: true, customerId: true, description: true, endDate: true, id: true, identifier: true, isTemplate: true, locationId: true, name: true, ownerId: true, priority: true, startDate: true, status: true, updatedAt: true, updatedBy: true })) },
   projects_getProjectStates: { output: () => z.array(rows.projectState) },
-  projects_getProjectStockOnHand: { lookups: {"projectId":["projects_getProjects"]}, output: () => z.array(rows.itemLedger.pick({ itemId: true, locationId: true, quantity: true, storageUnitId: true, trackedEntityId: true }).extend({
-    storageUnitName: z.string().nullable(),
-    trackedEntityReadableId: z.string().nullable(),
-  })) },
+  projects_getProjectStockOnHand: { lookups: {"projectId":["projects_getProjects"]}, output: () => z.array(rows.itemLedgers.pick({ itemId: true, locationId: true, quantity: true, storageUnitId: true, storageUnitName: true, trackedEntityId: true, trackedEntityReadableId: true })) },
   projects_getProjectStockTransfer: { lookups: {"projectStockTransferId":["projects_getProjectStockTransfers"]}, output: () => rows.projectStockTransfer.extend({
     fromProject: rows.project.pick({ id: true, identifier: true, name: true }).nullable(),
     toProject: rows.project.pick({ id: true, identifier: true, name: true }).nullable(),
@@ -5035,7 +4976,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   })) },
   purchasing_getPurchaseReturnOrderLine: { output: () => rows.purchaseReturnOrderLine },
   purchasing_getPurchaseReturnOrderLines: { lookups: {"purchaseReturnOrderId":["purchasing_getPurchaseReturnOrders"]}, output: () => z.array(rows.purchaseReturnOrderLine.extend({
-    item: rows.item.pick({ itemTrackingType: true, name: true, readableIdWithRevision: true, thumbnailPath: true }),
+    item: rows.services.pick({ itemTrackingType: true, name: true, readableIdWithRevision: true, thumbnailPath: true }),
     returnReason: z.object({
       name: z.string(),
     }).nullable(),
@@ -5139,7 +5080,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   purchasing_getPurchasingRFQs: { paginates: true, output: () => z.array(rows.purchasingRfqs) },
   purchasing_getPurchasingRFQSuppliersWithLinks: { output: () => z.array(z.unknown()) },
   purchasing_getRequestQuoteRows: { output: () => z.object({
-    item: rows.item.pick({ id: true, name: true, readableId: true, replenishmentSystem: true }).extend({
+    item: rows.services.pick({ id: true, name: true, readableId: true, replenishmentSystem: true }).extend({
       defaultSupplierId: z.string().nullable(),
     }),
     rows: z.array(rows.quoteMaterial.pick({ description: true, itemId: true, quantity: true, unitOfMeasureCode: true }).extend({
@@ -5523,7 +5464,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       id: z.string(),
     })), z.array(z.unknown())]).nullable() },
   quality_activateGauge: { lookups: {"gaugeId":["quality_getGauges"]}, output: () => z.array(z.object({
-    id: z.string().nullable(),
+    id: z.string(),
   })) },
   quality_activateInspectionDocumentVersion: { output: () => z.object({
     archivedIds: z.array(z.string()),
@@ -5582,14 +5523,14 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     id: z.string(),
   }) },
   quality_deactivateGauge: { lookups: {"gaugeId":["quality_getGauges"]}, output: () => z.array(z.object({
-    id: z.string().nullable(),
+    id: z.string(),
   })) },
   quality_decideQualityDocumentApproval: { lookups: {"qualityDocumentId":["quality_getQualityDocuments"]}, output: () => z.object({
     decision: z.enum(["Approved", "Rejected"]),
     qualityDocumentId: z.string(),
   }) },
   quality_deleteGauge: { lookups: {"gaugeId":["quality_getGauges"]}, output: () => z.array(z.object({
-    id: z.string().nullable(),
+    id: z.string(),
   })) },
   quality_deleteGaugeCalibrationRecord: { lookups: {"gaugeCalibrationRecordId":["quality_getGaugeCalibrationRecords"]}, output: () => z.array(z.object({
     id: z.string(),
@@ -5636,11 +5577,8 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   quality_getGaugeCalibrationRecords: { paginates: true, output: () => z.array(rows.gaugeCalibrationRecords) },
   quality_getGaugeCalibrationRecordsByGaugeId: { lookups: {"gaugeId":["quality_getGauges"]}, output: () => z.array(rows.gaugeCalibrationRecords) },
   quality_getGauges: { paginates: true, output: () => z.array(rows.gauges) },
-  quality_getGaugesList: { output: () => z.array(z.object({
-    description: z.string(),
+  quality_getGaugesList: { output: () => z.array(rows.jobs.pick({ description: true, id: true, name: true }).extend({
     gaugeId: z.string(),
-    id: z.string(),
-    name: z.string(),
   })) },
   quality_getGaugeType: { lookups: {"gaugeTypeId":["quality_getGaugeTypesList"]}, output: () => rows.gaugeType },
   quality_getGaugeTypes: { paginates: true, output: () => z.array(rows.gaugeType) },
@@ -6088,13 +6026,11 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     })),
   })) },
   resources_getAbilitiesList: { output: () => z.array(z.object({
-    id: z.string().nullable(),
-    name: z.string().nullable(),
-  })) },
-  resources_getAbility: { lookups: {"abilityId":["resources_getAbilitiesList"]}, output: () => rows.abilities.pick({ active: true, companyId: true, createdAt: true, createdBy: true, curve: true, processId: true, recertifyEveryDays: true, shadowWeeks: true, updatedAt: true, updatedBy: true }).extend({
-    employeeAbility: z.array(rows.employeeAbility.pick({ employeeId: true, expiresAt: true, id: true, lastTrainingDate: true })),
     id: z.string(),
     name: z.string(),
+  })) },
+  resources_getAbility: { lookups: {"abilityId":["resources_getAbilitiesList"]}, output: () => rows.abilities.extend({
+    employeeAbility: z.array(rows.employeeAbility.pick({ employeeId: true, expiresAt: true, id: true, lastTrainingDate: true })),
   }) },
   resources_getContractor: { output: () => rows.contractors },
   resources_getContractors: { paginates: true, output: () => z.array(rows.contractors) },
@@ -6164,7 +6100,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     }),
   })) },
   resources_getMaintenanceDispatchItems: { output: () => z.array(rows.maintenanceDispatchItem.pick({ id: true, itemId: true, quantity: true, totalCost: true, unitCost: true, unitOfMeasureCode: true }).extend({
-    item: rows.item.pick({ id: true, itemTrackingType: true, name: true }),
+    item: rows.services.pick({ id: true, itemTrackingType: true, name: true }),
   })) },
   resources_getMaintenanceSchedule: { output: () => rows.maintenanceSchedule.extend({
     workCenter: z.object({
@@ -6202,7 +6138,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   resources_getPartners: { paginates: true, output: () => z.array(rows.partners) },
   resources_getProcess: { lookups: {"processId":["resources_getProcessesList"]}, output: () => rows.processes },
   resources_getProcesses: { paginates: true, output: () => z.array(rows.processes) },
-  resources_getProcessesList: { output: () => z.array(rows.process.pick({ id: true, name: true, processType: true })) },
+  resources_getProcessesList: { output: () => z.array(rows.process.pick({ active: true, id: true, name: true, processType: true })) },
   resources_getProcessesWithoutAbility: { output: () => z.array(z.object({
     id: z.string(),
     name: z.string(),
@@ -6213,7 +6149,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     trainingQuestion: z.array(rows.trainingQuestion),
   }) },
   resources_getTrainingAssignment: { output: () => rows.trainingAssignment.extend({
-    training: rows.training.pick({ frequency: true, id: true, name: true, status: true, type: true }).nullable(),
+    training: rows.trainings.pick({ frequency: true, id: true, name: true, status: true, type: true }).nullable(),
   }) },
   resources_getTrainingAssignmentForCompletion: { output: () => rows.trainingAssignment.extend({
     training: rows.training.pick({ content: true, description: true, estimatedDuration: true, frequency: true, guidePath: true, id: true, name: true, status: true, type: true, videoUrl: true }).extend({
@@ -6221,7 +6157,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     }).nullable(),
   }) },
   resources_getTrainingAssignments: { lookups: {"trainingId":["resources_getTrainingsList"]}, output: () => z.array(rows.trainingAssignment.extend({
-    training: rows.training.pick({ frequency: true, id: true, name: true }).nullable(),
+    training: rows.trainings.pick({ frequency: true, id: true, name: true }).nullable(),
   })) },
   resources_getTrainingAssignmentStatus: { lookups: {"trainingId":["resources_getTrainingsList"]}, output: () => z.array(rows.trainingCompletion.pick({ companyId: true, completedAt: true, employeeId: true, trainingAssignmentId: true }).extend({
     avatarUrl: z.string(),
@@ -6265,9 +6201,8 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     trainingName: z.string(),
   })) },
   resources_getTrainings: { paginates: true, output: () => z.array(rows.trainings) },
-  resources_getTrainingsList: { output: () => z.array(rows.qualityDocument.pick({ id: true, name: true, status: true })) },
-  resources_getWorkCenter: { output: () => rows.workCenters.pick({ active: true, batchCapacity: true, companyId: true, createdAt: true, createdBy: true, customFields: true, defaultStandardFactor: true, departmentId: true, departmentName: true, description: true, id: true, laborRate: true, locationId: true, locationName: true, machineRate: true, minimumBatchQuantity: true, name: true, overheadRate: true, processes: true, requiredAbilityId: true, tags: true, updatedAt: true, updatedBy: true }).extend({
-    alwaysOn: z.boolean(),
+  resources_getTrainingsList: { output: () => z.array(rows.qualityDocuments.pick({ id: true, name: true, status: true })) },
+  resources_getWorkCenter: { output: () => rows.workCenters.extend({
     shifts: z.array(z.string()),
   }) },
   resources_getWorkCenters: { paginates: true, output: () => z.array(rows.workCenters) },
@@ -7046,7 +6981,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     itemType: enums.itemType,
   }) },
   sales_getQuoteMaterialsByMethodId: { output: () => z.array(rows.quoteMaterial.extend({
-    item: rows.item.pick({ itemTrackingType: true, name: true, replenishmentSystem: true }),
+    item: rows.services.pick({ itemTrackingType: true, name: true, replenishmentSystem: true }),
   })) },
   sales_getQuoteMethodTrees: { output: () => z.array(z.object({
     children: z.array(z.record(z.string(), z.unknown())),
@@ -7097,14 +7032,14 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
   sales_getRentalAgreementDeposits: { lookups: {"rentalAgreementId":["sales_getRentalAgreements"]}, output: () => z.array(rows.payment.pick({ currencyCode: true, id: true, paymentDate: true, paymentId: true, paymentType: true, status: true, totalAmount: true })) },
   sales_getRentalAgreementLine: { output: () => rows.rentalAgreementLine.extend({
     fixedAsset: rows.fixedAsset.pick({ fixedAssetId: true, id: true, name: true, serialNumber: true }).nullable(),
-    item: rows.item.pick({ name: true, readableIdWithRevision: true, thumbnailPath: true }),
+    item: rows.kanbanItems.pick({ name: true, readableIdWithRevision: true, thumbnailPath: true }),
   }) },
   sales_getRentalAgreementLines: { lookups: {"rentalAgreementId":["sales_getRentalAgreements"]}, output: () => z.array(rows.rentalAgreementLine.extend({
     fixedAsset: rows.fixedAsset.pick({ fixedAssetId: true, id: true, name: true, serialNumber: true }).nullable(),
-    item: rows.item.pick({ name: true, readableIdWithRevision: true, thumbnailPath: true }),
+    item: rows.kanbanItems.pick({ name: true, readableIdWithRevision: true, thumbnailPath: true }),
   })) },
   sales_getRentalAgreementRelatedDocuments: { lookups: {"rentalAgreementId":["sales_getRentalAgreements"]}, output: () => z.object({
-    receipts: z.array(rows.receipt.pick({ id: true, postingDate: true, receiptId: true, status: true }).extend({
+    receipts: z.array(rows.receipts.pick({ id: true, postingDate: true, receiptId: true, status: true }).extend({
       receiptFixedAssetLine: z.array(z.object({
         received: z.boolean(),
         rentalAgreementLineId: z.string().nullable(),
@@ -7209,7 +7144,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       name: z.string(),
     }).nullable(),
   })) },
-  sales_getSalesReturnOrderReceipts: { lookups: {"salesReturnOrderId":["sales_getSalesReturnOrders"]}, output: () => z.array(rows.receipt.pick({ createdAt: true, id: true, postingDate: true, receiptId: true, status: true })) },
+  sales_getSalesReturnOrderReceipts: { lookups: {"salesReturnOrderId":["sales_getSalesReturnOrders"]}, output: () => z.array(rows.receipts.pick({ createdAt: true, id: true, postingDate: true, receiptId: true, status: true })) },
   sales_getSalesReturnOrders: { paginates: true, lookups: {"customerId":["sales_getCustomers"]}, output: () => z.array(rows.salesReturnOrders) },
   sales_getSalesRFQ: { output: () => rows.salesRfqs },
   sales_getSalesRFQLine: { output: () => rows.salesRfqLines },
@@ -7578,7 +7513,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       id: z.string(),
       name: z.string(),
     }).nullable(),
-    item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }),
+    item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }),
     openServiceJobs: z.array(z.object({
       count: z.number(),
     })),
@@ -7600,7 +7535,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       id: z.string(),
       name: z.string(),
     }).nullable(),
-    item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }),
+    item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }),
     openServiceJobs: z.array(z.object({
       count: z.number(),
     })),
@@ -7610,7 +7545,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     }),
   })) },
   service_getLinkableCostLines: { lookups: {"serviceJobId":["service_getServiceJobs"],"supplierId":["purchasing_getSuppliers"]}, output: () => z.object({
-    coverageAccount: rows.account.pick({ id: true, name: true, number: true }).nullable(),
+    coverageAccount: rows.accounts.pick({ id: true, name: true, number: true }).nullable(),
     lines: z.array(rows.journalLine.pick({ accountId: true, amount: true, description: true, id: true }).extend({
       accountName: z.string().nullable(),
       accountNumber: z.string().nullable(),
@@ -7640,7 +7575,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
         readableId: z.string().nullable(),
       }),
     }).nullable(),
-    item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
+    item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
     salesReturnOrderLine: z.object({
       id: z.string(),
       returnType: enums.returnType,
@@ -7662,7 +7597,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true, type: true }).nullable(),
   })) },
   service_getServiceJobItems: { lookups: {"jobId":["production_getJobs"]}, output: () => z.array(rows.serviceJobItem.extend({
-    item: rows.item.pick({ id: true, itemTrackingType: true, name: true, readableIdWithRevision: true }),
+    item: rows.services.pick({ id: true, itemTrackingType: true, name: true, readableIdWithRevision: true }),
     purchaseInvoiceLine: z.object({
       id: z.string(),
       purchaseInvoice: z.object({
@@ -7691,7 +7626,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
         readableId: z.string().nullable(),
       }),
     }).nullable(),
-    item: rows.item.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
+    item: rows.kanbanItems.pick({ id: true, name: true, readableIdWithRevision: true }).nullable(),
   })) },
   service_getServiceJobsByAsset: { lookups: {"customerAssetId":["service_getCustomerAssets"]}, output: () => z.array(rows.serviceJob.pick({ completedAt: true, coverage: true, createdAt: true, id: true, problem: true, serviceJobId: true, status: true, workSite: true })) },
   service_getServiceJobTime: { lookups: {"jobId":["production_getJobs"]}, output: () => z.array(rows.serviceJobTime.extend({
@@ -8473,10 +8408,13 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
     users: z.unknown(),
   })) },
   users_getInvitable: { output: () => z.array(rows.employeesAcrossCompanies) },
-  users_getItarCertificationReport: { output: () => z.array(rows.employeesAcrossCompanies.pick({ email: true, id: true, name: true }).extend({
+  users_getItarCertificationReport: { output: () => z.array(z.object({
     certVersion: z.string().nullable(),
     certifiedAt: z.string().nullable(),
+    email: z.string().nullable(),
     expiresAt: z.string().nullable(),
+    id: z.string().nullable(),
+    name: z.string().nullable(),
   })) },
   users_getItarCertificationStatus: { output: () => z.object({
     entityCertified: z.boolean(),
@@ -8506,7 +8444,7 @@ export const OPERATION_FACTS: Record<string, OperationFacts> = {
       isRoot: z.boolean().nullable().optional(),
       userCount: z.number(),
     })),
-    users: z.array(rows.user.pick({ avatarUrl: true, email: true, firstName: true, id: true, lastName: true }).extend({
+    users: z.array(rows.employeesAcrossCompanies.pick({ avatarUrl: true, email: true, firstName: true, id: true, lastName: true }).extend({
       fullName: z.string(),
     })),
   }) },

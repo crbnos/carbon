@@ -20,8 +20,8 @@ cd packages/ee && pnpm exec vitest list src/sso
 # OAuth redirect URIs, scopes, refresh tokens, consent companies
 cd apps/erp && pnpm exec vitest list app/services/oauth.server
 # Database: grants, keys, deactivation, SSO; then consent and posting callers
-cd e2e && pnpm exec vitest list database/users
-cd e2e && pnpm exec vitest list database/platform/oauth-consent database/platform/posting-caller
+cd tests && pnpm exec vitest list integration/users
+cd tests && pnpm exec vitest list integration/platform/oauth-consent integration/platform/posting-caller
 ```
 
 - The company and per-key API limits: `tests/integration/sql/api-key-rate-limit.test.sql`.
