@@ -96,6 +96,7 @@ function bindRecords(context: Context) {
     revenueRun: bindCreate(revenueRun, context),
     salesInvoice: bindCreate(salesInvoice, context),
     salesOrder: bindCreate(salesOrder, context),
+    salesInvoice: bindCreate(salesInvoice, context),
     service: bindCreate(service, context),
     settings: companySettings(context),
     serviceJob: bindCreate(serviceJob, context),

@@ -24,4 +24,15 @@ test.describe("invoicing.sales-invoice", () => {
     await invoice.void();
     await invoice.assert.hasStatus("Voided");
   });
+
+  test("a sales invoice made on its own bills its customer in the customer's currency", async ({
+    carbon
+  }) => {
+    const customer = await carbon.customer.create();
+    const invoice = await carbon.salesInvoice.create({ customer });
+
+    await invoice.assert.hasStatus("Draft");
+    // Filled from the customer, as the form left them.
+    await invoice.assert.bills(customer.name, "US Dollar");
+  });
 });

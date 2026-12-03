@@ -5,6 +5,7 @@
 import {
   bindRecord,
   defineRecord,
+  expect,
   form,
   type TestFormInput,
   unique
@@ -14,6 +15,8 @@ import type {
   salesInvoiceValidator
 } from "~/modules/invoicing/invoicing.models";
 import { expectJournal } from "../journal.ts";
+import { laterDate } from "../made-up.ts";
+import type { Customer } from "../sales/sales-order.ts";
 import { newPayment, payment, paymentInput } from "./payment.ts";
 
 const newInvoice =
@@ -25,12 +28,18 @@ const newLine =
 export const salesInvoice = defineRecord({
   name: "salesInvoice",
 
-  /** A draft invoice to `customer`, from the user's location. */
-  async create({ app, ui }, { customer }: { customer: { name: string } }) {
+  /** A draft invoice to `customer`, from Headquarters. Left out: the invoice
+   *  customer and currency, which the customer fills. */
+  async create({ app, ui }, { customer }: { customer: Customer }) {
     await app.goto("/x/sales-invoice/new");
     await ui.save(newInvoice, {
       customerId: customer.name,
-      customerReference: unique("PO").replace(" ", "-")
+      customerReference: unique("PO").replace(" ", "-"),
+      invoiceCustomerLocationId: customer.location,
+      invoiceCustomerContactId: customer.contact,
+      dateDue: laterDate(),
+      paymentTermId: "Net 30",
+      locationId: "Headquarters"
     });
     return { id: await ui.recordId("sales-invoice") };
   },
@@ -106,6 +115,14 @@ export const salesInvoice = defineRecord({
           await ui.sees(
             "Cannot void a sales invoice with payments or credits applied. Reverse them first."
           );
+        },
+        /** It bills `customer`, as its invoice customer, in `currency`. */
+        async bills(customer: string, currency: string) {
+          await app.goto(`/x/sales-invoice/${invoice.id}/details`);
+          await expect(
+            ui.named(`Edit Invoice Customer: ${customer}`)
+          ).toBeVisible();
+          await expect(ui.named(`Edit Currency: ${currency}`)).toBeVisible();
         }
       }
     };
