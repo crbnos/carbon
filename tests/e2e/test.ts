@@ -24,6 +24,7 @@ import { warehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
 import { memo } from "./records/invoicing/memo.ts";
 import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
 import { salesInvoice } from "./records/invoicing/sales-invoice.ts";
+import { changeNotice } from "./records/items/change-notice.ts";
 import { itemPostingGroup } from "./records/items/item-posting-group.ts";
 import { part } from "./records/items/part.ts";
 import { service } from "./records/items/service.ts";
@@ -64,6 +65,7 @@ function bindRecords(context: Context) {
   return {
     assemblyInstructions: assemblyInstructions(context),
     bulkJobs: bindCreate(bulkJobs, context),
+    changeNotice: bindCreate(changeNotice, context),
     contract: bindCreate(contract, context),
     customer: bindCreate(customer, context),
     customerType: bindCreate(customerType, context),

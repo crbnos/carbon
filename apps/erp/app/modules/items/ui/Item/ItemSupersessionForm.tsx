@@ -27,6 +27,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useRef, useState } from "react";
 import { LuPlus, LuTriangleAlert } from "react-icons/lu";
@@ -141,6 +142,7 @@ const ItemSupersessionForm = ({
         method="post"
         validator={itemSupersessionValidator}
         defaultValues={initialValues}
+        data-testid={getTestId("form", "part.supersession")}
       >
         <HStack className="justify-between">
           <CardHeader>

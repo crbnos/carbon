@@ -142,6 +142,18 @@ export const part = defineRecord({
         await ui.shows({ defaultStorageUnitId });
       },
 
+      /** Whether it is active: only an active part reaches the item pickers. */
+      async isActive(active: boolean) {
+        await app.goto(`/x/part/${part.id}/details`);
+        await ui.properties().shows({ active });
+      },
+
+      /** It is set to be replaced by no other part. */
+      async hasNoSupersession() {
+        await app.goto(`/x/part/${part.id}/planning`);
+        await ui.form("part.supersession").shows({ supersessionMode: "None" });
+      },
+
       /** Quantity on hand, as every stock screen shows it. */
       async hasStock(quantity: number) {
         await app.goto(`/x/part/${part.id}/inventory`);
