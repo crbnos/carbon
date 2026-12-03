@@ -37,8 +37,17 @@ import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 type Fixture = UnbookedCompany;
 
-/** A purchase order for `quantity` parts at `unitPrice`. */
-async function orderParts(f: Fixture, quantity: number, unitPrice: number) {
+/** A purchase order for `quantity` parts (or services) at `unitPrice`, each
+ *  purchase unit holding `conversionFactor` of the item's own. */
+async function orderParts(
+  f: Fixture,
+  quantity: number,
+  unitPrice: number,
+  {
+    conversionFactor = 1,
+    service = false
+  }: { conversionFactor?: number; service?: boolean } = {}
+) {
   const purchaseOrderId = `${f.prefix}-po`;
   const line = await seed(f, async (trx) => {
     const interaction = await trx
@@ -72,12 +81,12 @@ async function orderParts(f: Fixture, quantity: number, unitPrice: number) {
       .insertInto("purchaseOrderLine")
       .values({
         purchaseOrderId,
-        purchaseOrderLineType: "Part",
-        itemId: f.partId,
+        purchaseOrderLineType: service ? "Service" : "Part",
+        itemId: service ? f.serviceId : f.partId,
         purchaseQuantity: quantity,
         supplierUnitPrice: unitPrice,
         exchangeRate: 1,
-        conversionFactor: 1,
+        conversionFactor,
         inventoryUnitOfMeasureCode: "EA",
         locationId: f.locationId,
         companyId: f.companyId,
@@ -86,10 +95,23 @@ async function orderParts(f: Fixture, quantity: number, unitPrice: number) {
       .returning("id")
       .executeTakeFirstOrThrow();
   });
-  return { purchaseOrderId, purchaseOrderLineId: line.id, quantity };
+  return {
+    purchaseOrderId,
+    purchaseOrderLineId: line.id,
+    quantity,
+    conversionFactor,
+    service
+  };
 }
 
-type Order = Awaited<ReturnType<typeof orderParts>> & { assetId?: string };
+type Order = {
+  purchaseOrderId: string;
+  purchaseOrderLineId: string;
+  quantity: number;
+  conversionFactor?: number;
+  service?: boolean;
+  assetId?: string;
+};
 
 /** Draft fixed assets, one per name, on one class whose asset account is
  *  `fixed-assets`. */
@@ -268,13 +290,15 @@ async function invoiceAtNoPrice(
         invoiceId,
         ...(order.assetId
           ? { invoiceLineType: "Fixed Asset" as const, assetId: order.assetId }
-          : { invoiceLineType: "Part" as const, itemId: f.partId }),
+          : order.service
+            ? { invoiceLineType: "Service" as const, itemId: f.serviceId }
+            : { invoiceLineType: "Part" as const, itemId: f.partId }),
         purchaseOrderId: order.purchaseOrderId,
         purchaseOrderLineId: order.purchaseOrderLineId,
         quantity,
         supplierUnitPrice: 0,
         exchangeRate: 1,
-        conversionFactor: 1,
+        conversionFactor: order.conversionFactor ?? 1,
         inventoryUnitOfMeasureCode: "EA",
         purchaseUnitOfMeasureCode: "EA",
         locationId: f.locationId,
@@ -421,6 +445,20 @@ async function priceAfterCutover(
   });
 }
 
+/** 10 parts ordered at 8 before the cutover, 5 received (40, the opening
+ *  stock), all 10 invoiced at no price, and priced at 9 after it. */
+async function halfReceived(f: Fixture) {
+  const order = await orderParts(f, 10, 8);
+  await receive(f, order, 5);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, [
+    { account: "inventory", debit: 40, credit: 0 },
+    { account: "retained-earnings", debit: 0, credit: 40 }
+  ]);
+  await priceAfterCutover(f, invoiceId, 9);
+  return { order, invoiceId };
+}
+
 /** Posts the invoice to the GL, on `f.db` (a connection or a transaction). */
 function postToLedger(
   f: Pick<Fixture, "db" | "ctx" | "cutoverDate">,
@@ -503,6 +541,15 @@ async function purchaseVarianceAccount(f: Fixture) {
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
   return row.purchaseVarianceAccount;
+}
+
+async function indirectCostAccount(f: Fixture) {
+  const row = await f.db
+    .selectFrom("accountDefault")
+    .select("indirectCostAccount")
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  return row.indirectCostAccount;
 }
 
 /** A supplier payment of `amount` applied to the invoice, posted. */
@@ -963,6 +1010,221 @@ test("a second post for the same item waits for the first, and writes up only th
     .where("layer.documentId", "is", null)
     .executeTakeFirstOrThrow();
   expect(Number(writtenUp.quantity)).toBe(15);
+});
+
+// A receipt line counts the item's own units, whatever the order buys it in.
+test("counts boxes received before the cutover in the units they hold", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  // Before the cutover: 2 boxes of 10 ordered at 80, the first box received
+  // (10 parts at 8, the opening stock), both invoiced at no price.
+  const order = await orderParts(f, 2, 80, { conversionFactor: 10 });
+  await receive(f, order, 10);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, [
+    { account: "inventory", debit: 80, credit: 0 },
+    { account: "retained-earnings", debit: 0, credit: 80 }
+  ]);
+  // After it: the second box arrives, and the invoice is priced at 90 a box.
+  await receive(f, order);
+  await priceAfterCutover(f, invoiceId, 90);
+
+  const posted = unwrap(await postToLedger(f, invoiceId));
+
+  // 180 payable: the 10 parts in the opening stock hold 80 of it already.
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("payables")]: 180,
+    [f.account("migration-clearing")]: -80,
+    [f.account("inventory")]: 100
+  });
+  expect(await inventoryLedgerValue(f)).toBe(180);
+  expect(await glBalance(f, "inventory")).toBeCloseTo(180, 6);
+});
+
+// What leaves stock takes the written-up units first, so they are no longer
+// part of what is left.
+test("writes up the opening units still at their old cost after stock written up by an earlier post has shipped", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  // Before the cutover: 20 parts received, invoiced at no price in two
+  // invoices of 10. After it: both priced at 3, the first posted, 5 shipped.
+  const order = await orderParts(f, 20, 0);
+  await receive(f, order);
+  const first = await invoiceAtNoPrice(f, order, {
+    key: "first",
+    quantity: 10,
+    createdAt: "2026-01-07T10:00:00Z"
+  });
+  const second = await invoiceAtNoPrice(f, order, {
+    key: "second",
+    quantity: 10,
+    createdAt: "2026-01-08T10:00:00Z"
+  });
+  await enable(f, []);
+  await priceAfterCutover(f, first, 3);
+  await priceAfterCutover(f, second, 3);
+  unwrap(await postToLedger(f, first));
+  await shipFiveParts(f);
+
+  const posted = unwrap(await postToLedger(f, second));
+
+  // 15 are left, 5 of them written up: the second invoice's 10 are in stock.
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("grni")]: 0,
+    [f.account("payables")]: 30,
+    [f.account("inventory")]: 30
+  });
+  expect(await inventoryLedgerValue(f)).toBe(45);
+  expect(await glBalance(f, "inventory")).toBeCloseTo(45, 6);
+});
+
+// A service is never received, so no receipt can be asked for.
+test("expenses a service line", async ({ db }) => {
+  const f = await createUnbookedCompany(db);
+  const order = await orderParts(f, 1, 0, { service: true });
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, []);
+  await priceAfterCutover(f, invoiceId, 30);
+
+  const posted = unwrap(await postToLedger(f, invoiceId));
+
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("payables")]: 30,
+    [(await indirectCostAccount(f))!]: 30
+  });
+});
+
+// A receipt after the post would average its accrual with the cutover's at no
+// price, and leave part of it on GR/IR.
+test("waits for the rest of a partly received line", async ({ db }) => {
+  const f = await createUnbookedCompany(db);
+  const { order, invoiceId } = await halfReceived(f);
+
+  expect((await postToLedger(f, invoiceId)).error?.message).toMatch(
+    /Receive it first/
+  );
+
+  await receive(f, order);
+  const posted = unwrap(await postToLedger(f, invoiceId));
+
+  // 90 payable: 40 is in the opening stock, 50 on the 10 on hand.
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("payables")]: 90,
+    [f.account("migration-clearing")]: -40,
+    [f.account("inventory")]: 50
+  });
+  expect(await glBalance(f, "grni")).toBeCloseTo(0, 6);
+  expect(await inventoryLedgerValue(f)).toBe(90);
+  expect(await glBalance(f, "inventory")).toBeCloseTo(90, 6);
+});
+
+test("accrues the units a line closed short will never receive", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const { order, invoiceId } = await halfReceived(f);
+  await seed(f, async (trx) => {
+    await trx
+      .updateTable("purchaseOrderLine")
+      .set({ receivedComplete: true })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", order.purchaseOrderLineId)
+      .execute();
+  });
+
+  const posted = unwrap(await postToLedger(f, invoiceId));
+
+  // 90 payable: 40 in the opening stock, 5 on it, 45 for the 5 not received.
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("payables")]: 90,
+    [f.account("migration-clearing")]: -40,
+    [f.account("inventory")]: 5,
+    [f.account("grni")]: -45
+  });
+});
+
+// The balance is rounded to the invoice's currency, the total is not.
+test("does not take an amount finer than the invoice's currency for a payment", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const order = await orderParts(f, 5, 0);
+  await receive(f, order);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, []);
+  // 5 at 2.00098 is 10.0049 in a currency at 0.75 to the base one: 13.3399,
+  // of which 10.00 (13.3333) can be paid.
+  await priceAfterCutover(f, invoiceId, 2.00098);
+  await seed(f, async (trx) => {
+    await trx
+      .updateTable("purchaseInvoice")
+      .set({ exchangeRate: 0.75 })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", invoiceId)
+      .execute();
+    await trx
+      .updateTable("purchaseInvoiceLine")
+      .set({ exchangeRate: 0.75 })
+      .where("companyId", "=", f.companyId)
+      .where("invoiceId", "=", invoiceId)
+      .execute();
+  });
+
+  expect(
+    await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)
+  ).toMatchObject({ eligible: true });
+});
+
+test("refuses an invoice whose freight is on no line it can post", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const order = await orderParts(f, 5, 0);
+  await receive(f, order);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, []);
+  await seed(f, async (trx) => {
+    await trx
+      .updateTable("purchaseInvoiceDelivery")
+      .set({ supplierShippingCost: 20 })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", invoiceId)
+      .execute();
+    await trx
+      .updateTable("purchaseInvoiceLine")
+      .set({ quantity: 0 })
+      .where("companyId", "=", f.companyId)
+      .where("invoiceId", "=", invoiceId)
+      .execute();
+  });
+
+  expect((await postToLedger(f, invoiceId)).error).toMatchObject({
+    status: 400,
+    message: expect.stringMatching(/cannot be posted this way/)
+  });
+});
+
+// Its disposal already took its cost off the books, and the invoice cannot be
+// voided to take back what the post would add.
+test("refuses an asset disposed since the invoice", async ({ db }) => {
+  const f = await createUnbookedCompany(db);
+  const order = await orderMachine(f, 1000);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, []);
+  await receive(f, order);
+  await priceAfterCutover(f, invoiceId, 1100);
+  await seed(f, async (trx) => {
+    await trx
+      .updateTable("fixedAsset")
+      .set({ status: "Disposed" })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", order.assetId!)
+      .execute();
+  });
+
+  expect((await postToLedger(f, invoiceId)).error?.message).toMatch(/disposed/);
 });
 
 test("defaults to the first Open period after a Closed cutover month, and previews its refusal", async ({

@@ -24609,7 +24609,7 @@ export async function purchaseInvoiceLedgerGap(
   const [amounts, controls, defaultPostingDate] = await Promise.all([
     db
       .selectFrom("purchaseInvoices")
-      .select(["balance", "orderTotal"])
+      .select(["status", "orderTotal"])
       .where("id", "=", invoiceId)
       .where("companyId", "=", companyId)
       .executeTakeFirstOrThrow(),
@@ -24620,7 +24620,9 @@ export async function purchaseInvoiceLedgerGap(
   if (Math.abs(total) <= EPSILON) {
     return { eligible: false, reason: "The invoice has no amount to post." };
   }
-  if (Math.abs(Number(amounts.balance ?? 0) - total) > 0.005) {
+  // The view's status, not its balance: the balance is rounded to the
+  // invoice's currency, so it differs from the total with nothing applied.
+  if (amounts.status === "Partially Paid" || amounts.status === "Paid") {
     return {
       eligible: false,
       reason: "A payment or memo is applied to the invoice."
@@ -24863,6 +24865,7 @@ async function planPurchaseInvoiceLedgerPosting(
           .select([
             "id",
             "quantityReceived",
+            "receivedComplete",
             "jobOperationId",
             "planningGroupId"
           ])
@@ -24948,7 +24951,6 @@ async function planPurchaseInvoiceLedgerPosting(
             "line.lineId",
             "line.receiptId",
             "line.receivedQuantity",
-            "line.conversionFactor",
             sql<string>`"receipt"."postingDate"::text`.as("postingDate")
           ])
           .where("line.companyId", "=", companyId)
@@ -25029,8 +25031,8 @@ async function planPurchaseInvoiceLedgerPosting(
           .orderBy("createdAt")
           .execute()
       : [],
-    // Each item's opening layers, less what earlier postings like this one
-    // already wrote up on them.
+    // Each item's opening layers, less the units still on them that earlier
+    // postings like this one wrote up: what leaves stock takes those first.
     hasItems
       ? db
           .selectFrom("costLedger as layer")
@@ -25046,7 +25048,7 @@ async function planPurchaseInvoiceLedgerPosting(
               .select((child) =>
                 child.fn
                   .coalesce(
-                    child.fn.sum<number>("child.quantity"),
+                    child.fn.sum<number>("child.remainingQuantity"),
                     child.lit(0)
                   )
                   .as("q")
@@ -25136,8 +25138,8 @@ async function planPurchaseInvoiceLedgerPosting(
       after: 0,
       afterReceiptIds: new Set<string>()
     };
-    const quantity =
-      Number(row.receivedQuantity) * Number(row.conversionFactor ?? 1);
+    // Already in inventory units, unlike the order's and the invoice's.
+    const quantity = Number(row.receivedQuantity);
     if (isBeforeCutover(row.postingDate, cutoverDate)) entry.before += quantity;
     else {
       entry.after += quantity;
@@ -25229,11 +25231,26 @@ async function planPurchaseInvoiceLedgerPosting(
       const itemOpening = openingLayersByItem.get(line.itemId ?? "") ?? [];
       // A line no receipt brought in is taken as stock the cutover counted:
       // the opening balance valued it.
-      const neverReceived = receipt.before + receipt.after <= EPSILON;
+      // A service is never received: the builder expenses it.
+      const neverReceived =
+        line.invoiceLineType !== "Service" &&
+        receipt.before + receipt.after <= EPSILON;
       if (neverReceived && itemOpening.length === 0) {
         refuse(
           "A line has no receipt and its item had no stock at the cutover. Receive it first."
         );
+      }
+      // A receipt to come costs its units at the average of the line's
+      // accruals, the cutover's at no price among them, so it would not clear
+      // an accrual posted here. With no receipt to come, the accrual stands.
+      if (
+        line.invoiceLineType !== "Service" &&
+        !neverReceived &&
+        !purchaseOrderLineOf(purchaseOrderLineId)?.receivedComplete &&
+        before + amounts.inventoryQuantity - receipt.before - receipt.after >
+          EPSILON
+      ) {
+        refuse("Part of a line has not been received yet. Receive it first.");
       }
       const openingQuantity = neverReceived
         ? before + amounts.inventoryQuantity
@@ -25343,6 +25360,10 @@ async function planPurchaseInvoiceLedgerPosting(
         if (asset!.isConstructionInProgress) {
           refuse("A construction in progress asset cannot be posted this way.");
         }
+        // Its disposal took its cost off the books: cost added now would stay.
+        if (asset!.status === "Disposed") {
+          refuse("An asset that is disposed cannot be posted this way.");
+        }
         const purchaseOrderLine = purchaseOrderLineOf(line.purchaseOrderLineId);
         const wasReceived =
           Number(purchaseOrderLine?.quantityReceived ?? 0) > 0;
@@ -25412,6 +25433,26 @@ async function planPurchaseInvoiceLedgerPosting(
     lines: postingLines
   });
 
+  // A line with no quantity, or a negative one, posts nothing, and freight on
+  // comments alone is on no line. Payables would not hold what is owed, and
+  // the invoice cannot be voided to post it again.
+  const owed = [...amountsByLineId.values()].reduce(
+    (sum, amounts) => sum + amounts.payableBaseCost,
+    0
+  );
+  const payable = posting.lines.reduce(
+    (sum, line) =>
+      line.description === "Accounts Payable"
+        ? sum + Number(line.amount ?? 0)
+        : sum,
+    0
+  );
+  if (posting.lines.length === 0 || Math.abs(payable - owed) > 0.005) {
+    refuse(
+      "An invoice with an amount on a line of no quantity cannot be posted this way."
+    );
+  }
+
   // The opening value clears against the offset account; GR/IR keeps the rest.
   const openingTotal = [...openingValueByLine.values()].reduce(
     (a, b) => a + b,
@@ -25464,6 +25505,8 @@ async function planPurchaseInvoiceLedgerPosting(
     if (
       offset &&
       journalLine.description === "GR/IR Clearing" &&
+      // The units still to be received accrue under the same description.
+      !journalLine.accrual &&
       openingValue > 0.005
     ) {
       const receiptCost =

@@ -114,6 +114,9 @@ function PostToLedgerBody({
   const refusal =
     result?.error?.message ??
     (preview.isError ? t`The preview could not be loaded.` : null);
+  // With no default, the preview is refused until an offset is chosen.
+  const choosesOffset =
+    result?.data?.hasOpeningValue || (!!refusal && !defaultOffsetAccountId);
   const loading = preview.isFetching;
   const totalDebit = lines.reduce((sum, line) => sum + line.debit, 0);
   const totalCredit = lines.reduce((sum, line) => sum + line.credit, 0);
@@ -151,7 +154,7 @@ function PostToLedgerBody({
           minValue={parseDate(cutoverDate)}
           onChange={(date) => setPostingDate(date ?? "")}
         />
-        {result?.data?.hasOpeningValue && (
+        {choosesOffset && (
           <Account
             name="openingOffsetAccountId"
             label={t`Offset for value in the opening balance`}
