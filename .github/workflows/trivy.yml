@@ -1,0 +1,89 @@
+name: Trivy
+
+# Scans the checkout, not built images: known vulnerabilities in the lockfiles
+# (pnpm-lock.yaml, Cargo.lock), secrets committed by mistake, and Dockerfile
+# and compose misconfigurations.
+#
+# Every finding goes to the repository's Security tab (Code scanning). Two
+# things fail the run: a CRITICAL vulnerability that has a fixed version, and a
+# HIGH or CRITICAL secret. Lower findings are reported, not blocking.
+#
+# It runs on every pull request, since any file can hold a secret, and every
+# night on main, since a new advisory needs no commit to apply.
+#   gh workflow run trivy.yml --ref <branch>
+#
+# Accept a finding in .trivyignore at the repository root, with its id and the
+# reason on the line above it.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Trivy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To upload the findings to Code scanning.
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Pinned to a commit, not a tag: in March 2026 the tags of this action
+      # were moved to a malicious commit (GHSA-69fq-xp46-6x23). To update, take
+      # the commit of a release from the action's Releases page, and read what
+      # changed between the two.
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: sarif
+          output: trivy.sarif
+
+      # A pull request from a fork has a read-only token, so it cannot upload.
+      - name: Upload to Code scanning
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+
+      # The two gates read the database the first step downloaded.
+      - name: Critical vulnerabilities with a fix
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+
+      - name: Secrets
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-setup-trivy: true
