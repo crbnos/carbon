@@ -34,6 +34,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { taxableBase, taxPairFromPercent } from "@carbon/utils/tax";
@@ -497,6 +498,7 @@ const SalesInvoiceItemLineForm = ({
         >
           <ModalCardContent size="xxlarge">
             <ValidatedForm
+              data-testid={getTestId("form", "salesInvoice.line")}
               fetcher={rules.fetcher}
               defaultValues={initialValues}
               validator={salesInvoiceLineValidator}

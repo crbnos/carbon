@@ -2,17 +2,71 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { bindRecord, defineRecord } from "@carbon/testing/helpers";
+import {
+  bindRecord,
+  defineRecord,
+  form,
+  type TestFormInput,
+  unique
+} from "@carbon/testing/helpers";
+import type {
+  salesInvoiceLineValidator,
+  salesInvoiceValidator
+} from "~/modules/invoicing/invoicing.models";
 import { expectJournal } from "../journal.ts";
 import { newPayment, payment, paymentInput } from "./payment.ts";
 
-/** Made from its shipment: `shipment.invoice()`. */
+const newInvoice =
+  form<TestFormInput<typeof salesInvoiceValidator>>("salesInvoice");
+const newLine =
+  form<TestFormInput<typeof salesInvoiceLineValidator>>("salesInvoice.line");
+
+/** Made from its shipment (`shipment.invoice()`), or on its own. */
 export const salesInvoice = defineRecord({
   name: "salesInvoice",
 
+  /** A draft invoice to `customer`, from the user's location. */
+  async create({ app, ui }, { customer }: { customer: { name: string } }) {
+    await app.goto("/x/sales-invoice/new");
+    await ui.save(newInvoice, {
+      customerId: customer.name,
+      customerReference: unique("PO").replace(" ", "-")
+    });
+    return { id: await ui.recordId("sales-invoice") };
+  },
+
   actions: (invoice: { id: string }, context) => {
     const { app, ui } = context;
+    const details = `/x/sales-invoice/${invoice.id}/details`;
+    /** Voids it from its header's menu, whatever the answer. */
+    const startToVoid = async () => {
+      await app.goto(details);
+      await ui.press(`Actions for ${await ui.title()}`);
+      await ui.press("Void");
+      await ui.press("Void Invoice", { saves: true });
+    };
     return {
+      /** Charges `quantity` of a service, by the name its picker lists. */
+      async addLine(line: {
+        service: string;
+        quantity: number;
+        unitPrice: number;
+      }) {
+        await app.goto(details);
+        await ui.press("Add Line Item");
+        await ui.save(newLine, {
+          itemId: line.service,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice
+        });
+      },
+
+      /** Voids it: what it posted is reversed. */
+      async void() {
+        await startToVoid();
+        await ui.sees("Sales invoice voided");
+      },
+
       async post() {
         await app.goto(`/x/sales-invoice/${invoice.id}/details`);
         await ui.action("salesInvoice.post").tap();
@@ -45,6 +99,13 @@ export const salesInvoice = defineRecord({
         async hasStatus(status: string) {
           await app.goto(`/x/sales-invoice/${invoice.id}`);
           await ui.status().sees(status);
+        },
+        /** Voiding it is refused while a payment settles it. */
+        async cannotVoidWhilePaid() {
+          await startToVoid();
+          await ui.sees(
+            "Cannot void a sales invoice with payments or credits applied. Reverse them first."
+          );
         }
       }
     };

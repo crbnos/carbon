@@ -96,6 +96,8 @@ export const TestRegistry = {
     "quote",
     "quote.line",
     "rentalAgreement",
+    "salesInvoice",
+    "salesInvoice.line",
     "salesOrder",
     "salesOrder.line",
     "service",

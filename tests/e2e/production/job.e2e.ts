@@ -77,7 +77,9 @@ test.describe("production.job", () => {
     await material.assert.hasStock(10);
   });
 
-  test("a cancelled job puts nothing in stock", async ({ carbon }) => {
+  test("a cancelled job cannot be completed, and puts nothing in stock", async ({
+    carbon
+  }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
     await carbon.operation.create({
@@ -89,6 +91,7 @@ test.describe("production.job", () => {
     await job.cancel();
 
     await job.assert.hasStatus("Cancelled");
+    await job.assert.cannotBeCompleted();
     await part.assert.hasStock(0);
   });
 });

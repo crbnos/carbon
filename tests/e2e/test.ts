@@ -20,6 +20,7 @@ import { storageUnit } from "./records/inventory/storage-unit.ts";
 import { warehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
 import { memo } from "./records/invoicing/memo.ts";
 import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
+import { salesInvoice } from "./records/invoicing/sales-invoice.ts";
 import { itemPostingGroup } from "./records/items/item-posting-group.ts";
 import { part } from "./records/items/part.ts";
 import { service } from "./records/items/service.ts";
@@ -74,6 +75,7 @@ function bindRecords(context: Context) {
     quote: bindCreate(quote, context),
     rentalAgreement: bindCreate(rentalAgreement, context),
     revenueRun: bindCreate(revenueRun, context),
+    salesInvoice: bindCreate(salesInvoice, context),
     salesOrder: bindCreate(salesOrder, context),
     service: bindCreate(service, context),
     settings: companySettings(context),
