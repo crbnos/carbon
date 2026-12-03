@@ -75,4 +75,20 @@ test.describe("invoicing.purchase-invoice", () => {
     await payment.assert.hasStatus("Voided");
     await invoice.assert.hasStatus("Open");
   });
+
+  test("a payment short of the invoice settles it with a discount and a write-off", async ({
+    carbon
+  }) => {
+    const supplier = await carbon.approvedSupplier();
+    const part = await carbon.part.create({ unitCost: 10 });
+    const invoice = await carbon.purchaseInvoice.create({ supplier });
+    await invoice.addLine({ part, quantity: 10, supplierUnitPrice: 10 });
+    await invoice.post();
+
+    const payment = await invoice.pay({ totalAmount: 90 });
+    await payment.settle({ applied: 90, discount: 5, writeOff: 5 });
+    await payment.post();
+
+    await invoice.assert.hasStatus("Paid");
+  });
 });
