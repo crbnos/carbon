@@ -2,9 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { readFileSync } from "node:fs";
 import { faker } from "@faker-js/faker/locale/en";
 import {
   type BrowserContext,
+  type Cookie,
   type Dialog,
   test as base
 } from "@playwright/test";
@@ -37,14 +39,16 @@ function setting(name: string): string {
  */
 export const test = base.extend<
   { fakerSeed: number; ui: Ui },
-  { workerContext: BrowserContext }
+  { workerContext: { context: BrowserContext; signedIn: Cookie[] } }
 >({
   // One browser context per worker, and a new tab per test: the browser keeps
   // the app's code in its cache, which halved a run (7.1 to 3.3 min for 47
   // tests). A fresh context per test, or Playwright's reuseContext (which
   // clears the cache), downloaded and parsed it again for every test.
-  // Tests share the worker's cookies and local storage, so a test never
-  // relies on either being empty. A second person: `carbon.someoneElse()`.
+  // Each test starts with the saved session's cookies, whoever a test before
+  // it signed in or out (accepting an invite signs its page in as the invited
+  // person). Local storage is shared, so a test never relies on it being
+  // empty. A second person: `carbon.someoneElse()`.
   workerContext: [
     async ({ browser }, use, workerInfo) => {
       const {
@@ -63,14 +67,20 @@ export const test = base.extend<
       });
       context.setDefaultTimeout(actionTimeout ?? 0);
       context.setDefaultNavigationTimeout(navigationTimeout ?? 0);
-      await use(context);
+      const saved =
+        typeof storageState === "string"
+          ? JSON.parse(readFileSync(storageState, "utf8"))
+          : storageState;
+      await use({ context, signedIn: saved?.cookies ?? [] });
       await context.close();
     },
     { scope: "worker" }
   ],
-  context: async ({ workerContext }, use) => {
+  context: async ({ workerContext: { context, signedIn } }, use) => {
+    await context.clearCookies();
+    await context.addCookies(signedIn);
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
-    await use(workerContext);
+    await use(context);
   },
   // Every test starts the same sequence, so what it makes up depends on neither
   // the other tests nor the worker it runs in, and CARBON_TEST_SEED repeats it.
