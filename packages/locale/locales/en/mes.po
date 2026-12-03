@@ -48,8 +48,8 @@ msgstr "(Inactive)"
 
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
-msgid "{0} - Set {1}"
-msgstr "{0} - Set {1}"
+msgid "{0} · Set {1}"
+msgstr "{0} · Set {1}"
 
 #. placeholder {0}: employeeIds.length
 msgid "{0} Active"
@@ -182,8 +182,14 @@ msgstr "{completed} of {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} passed unit(s) will be completed."
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr "{count, plural, one {# photo} other {# photos}}"
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
+
+msgid "{done} of {total}"
+msgstr "{done} of {total}"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} failed"
@@ -722,8 +728,14 @@ msgstr "Choose an option"
 msgid "Choose avatar"
 msgstr "Choose avatar"
 
+msgid "Choose file"
+msgstr "Choose file"
+
 msgid "Choose how Carbon reaches you."
 msgstr "Choose how Carbon reaches you."
+
+msgid "Choose Pass or Fail"
+msgstr "Choose Pass or Fail"
 
 msgid "Choose the operation to open for this unit"
 msgstr "Choose the operation to open for this unit"
@@ -1078,6 +1090,9 @@ msgstr "Draw it, or upload an image of it."
 msgid "Drop an image of your signature"
 msgstr "Drop an image of your signature"
 
+msgid "Drop one image file"
+msgstr "Drop one image file"
+
 msgid "Due"
 msgstr "Due"
 
@@ -1111,6 +1126,9 @@ msgstr "Duration"
 
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Each job's output is its own lot — keep each job's parts apart."
+
+msgid "Earlier photos"
+msgstr "Earlier photos"
 
 msgid "Edit"
 msgstr "Edit"
@@ -1262,6 +1280,7 @@ msgstr "Failed to upload {0}"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "Failed to upload file: {0}"
 
@@ -2307,6 +2326,13 @@ msgstr "Open item image"
 msgid "Open Jobs"
 msgstr "Open Jobs"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Open photo: {0}"
+
+msgid "Open photo: {label}"
+msgstr "Open photo: {label}"
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2344,11 +2370,17 @@ msgstr "Operator Performed"
 msgid "Optional"
 msgstr "Optional"
 
+msgid "optional, not taken"
+msgstr "optional, not taken"
+
 msgid "Options"
 msgstr "Options"
 
 msgid "or"
 msgstr "or"
+
+msgid "or drop a photo here"
+msgstr "or drop a photo here"
 
 msgid "Or enter this secret manually:"
 msgstr "Or enter this secret manually:"
@@ -2410,9 +2442,6 @@ msgstr "Passed"
 msgid "Passed inspection"
 msgstr "Passed inspection"
 
-msgid "Passed Inspection"
-msgstr "Passed Inspection"
-
 msgid "Passkey name"
 msgstr "Passkey name"
 
@@ -2449,6 +2478,15 @@ msgstr "Percentage"
 
 msgid "Phone"
 msgstr "Phone"
+
+msgid "Photo"
+msgstr "Photo"
+
+msgid "Photo (optional)"
+msgstr "Photo (optional)"
+
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr "Photo {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "Photo uploaded successfully"
@@ -2737,14 +2775,26 @@ msgstr "Record Partial"
 msgid "Record sections"
 msgstr "Record sections"
 
+msgid "Record this step from each job"
+msgstr "Record this step from each job"
+
 msgid "Recorded"
 msgstr "Recorded"
 
 msgid "Reduced"
 msgstr "Reduced"
 
+msgid "Reference"
+msgstr "Reference"
+
 msgid "Reference image"
 msgstr "Reference image"
+
+msgid "Reference image: {label}"
+msgstr "Reference image: {label}"
+
+msgid "Reference: {label}"
+msgstr "Reference: {label}"
 
 msgid "Registration failed"
 msgstr "Registration failed"
@@ -2814,6 +2864,9 @@ msgstr "Require a 6-digit code from an authenticator app when signing in."
 msgid "Required"
 msgstr "Required"
 
+msgid "required, not taken"
+msgstr "required, not taken"
+
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Required: {quantityToPick}{unitSuffix}"
 
@@ -2834,6 +2887,9 @@ msgstr "Results recorded: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "Results recorded: {done}. Values skipped: {skipped}."
+
+msgid "Retake"
+msgstr "Retake"
 
 msgid "Retry Completion"
 msgstr "Retry Completion"
@@ -3431,6 +3487,18 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr "Take a photo for: {missingPhotoLabels}"
+
+msgid "Take photo"
+msgstr "Take photo"
+
+msgid "taken"
+msgstr "taken"
+
+msgid "Taken"
+msgstr "Taken"
+
 msgid "Takes the work center offline"
 msgstr "Takes the work center offline"
 
@@ -3502,6 +3570,9 @@ msgstr "The values break a rule on this record."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "The values break the rule \"{constraint}\"."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr "Their views were removed from this step. They stay with the record."
 
 msgid "Theme"
 msgstr "Theme"
@@ -3836,6 +3907,9 @@ msgstr "Uploaded: {0}"
 msgid "Uploading {0}"
 msgstr "Uploading {0}"
 
+msgid "Uploading photo"
+msgstr "Uploading photo"
+
 msgid "Use a different account"
 msgstr "Use a different account"
 
@@ -3872,6 +3946,9 @@ msgstr "View or open"
 
 msgid "View Traceability"
 msgstr "View Traceability"
+
+msgid "Wait for the photo to upload"
+msgstr "Wait for the photo to upload"
 
 msgid "Waiting"
 msgstr "Waiting"
@@ -3953,6 +4030,9 @@ msgstr "Your account isn't part of a company yet. Complete onboarding in the Car
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
+
+msgid "Your photo"
+msgstr "Your photo"
 
 msgid "Your profile could not be loaded."
 msgstr "Your profile could not be loaded."

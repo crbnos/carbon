@@ -485,8 +485,8 @@ export class SchedulingEngine {
 
   /**
    * Backward need-by pass (spec 2026-08-15 dual dates): demand-anchored
-   * targets walked back from the job's due date on the same calendar physics
-   * as placement (shared windows fetch). The result is persisted to
+   * targets walked back from the job's due date on the work centers' calendars
+   * (shared windows fetch), downtime ignored. The result is persisted to
    * jobOperation.dueDate by the location write and read by NOTHING in the
    * placement path — targets are outputs, never constraints.
    */
@@ -498,11 +498,8 @@ export class SchedulingEngine {
       return;
     }
 
-    const { workCenterAvailability, locationDefaultWindows } =
-      await this.loadAvailabilityWindows();
     const { calendarHoursPerDay, workingDayTest } = calendarAdapters(
-      workCenterAvailability,
-      locationDefaultWindows,
+      await this.loadAvailabilityWindows(),
       this.job?.timezone ?? "UTC"
     );
 

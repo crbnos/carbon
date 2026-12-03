@@ -2283,10 +2283,10 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** Phases B–F
 **Files:**
-- Modify: `.claude/rules/printing-system.md` — the `PickingList` source, the `inventory` context, `autoPrintOperationLabel` and the last-operation rule
+- Modify: `packages/printing/docs/printing-system.md` — the `PickingList` source, the `inventory` context, `autoPrintOperationLabel` and the last-operation rule
 - Modify: `packages/printing/AGENTS.md` — add `kanban` and `inventory` to the context list
-- Modify: `.claude/rules/traceability-model.md` — `get_traveler_target`
-- Modify: `.claude/rules/mes-job-operation-ui.md` — the traveler scan, the wedge path exclusion, the required-scan setting
+- Modify: `apps/erp/app/modules/inventory/docs/traceability-model.md` — `get_traveler_target`
+- Modify: `apps/mes/app/components/JobOperation/AGENTS.md` — the traveler scan, the wedge path exclusion, the required-scan setting
 - Modify: `apps/erp/app/modules/inventory/AGENTS.md` — `createMaterialRequest` / `resolveMaterialRequest`, the traveler print in `setPickingListStatus`
 - Modify: `apps/erp/app/modules/production/AGENTS.md` — the picking-list step in `releaseCheckedJobs` under "Every path to Ready"
 

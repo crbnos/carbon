@@ -288,7 +288,7 @@ the real filename) is the editor, not the display. It already handles a null pat
 **Depends on:** Tasks 1 to 5
 **Files:**
 - Modify: `packages/database/src/datasets/AGENTS.md`
-- Modify: `.claude/rules/onboarding-company-templates.md`
+- Modify: `packages/database/src/datasets/docs/onboarding-company-templates.md`
 
 **Steps:**
 1. In `packages/database/src/datasets/AGENTS.md`, under "Two layers, and the boundary
@@ -296,7 +296,7 @@ the real filename) is the editor, not the display. It already handles a null pat
    one SVG per item, shipped with the app and resolved by `@carbon/database/dataset-assets`.
    State that adding an item to a dataset means adding its SVG, and that a missing SVG
    degrades to the type icon rather than breaking.
-2. In `.claude/rules/onboarding-company-templates.md`, add a short section stating that part
+2. In `packages/database/src/datasets/docs/onboarding-company-templates.md`, add a short section stating that part
    thumbnails are bundled SVGs keyed on `industryId` and `readableId`, that
    `item.thumbnailPath` holds `_templates/<industryId>/<readableId>.svg` for seeded items,
    and that this path is NOT a storage object. Explicitly note that the

@@ -1611,7 +1611,7 @@ Terms:
 
 # Part V — Later changes
 
-> Built after the Parts above were implemented, with no spec of their own. The code and `apps/erp/app/modules/sales/AGENTS.md` (Rentals → Setup wizard), `.claude/rules/fixed-asset-lifecycle.md` (post-asset-transfer) are the detailed record.
+> Built after the Parts above were implemented, with no spec of their own. The code and `apps/erp/app/modules/sales/AGENTS.md` (Rentals → Setup wizard), `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` (post-asset-transfer) are the detailed record.
 
 ## Rental agreement setup wizard (2026-10-07)
 

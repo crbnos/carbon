@@ -11,8 +11,8 @@ import {
   isLinkedWorktree,
   mainCheckoutRoot
 } from "../git.js";
-import { installSkills } from "../services/apps.js";
 import { ensureSlugAvailable } from "../services/compose.js";
+import { removeStaleSkillCopies } from "../services/skills.js";
 import { projectName } from "../topology.js";
 import { canonicalSlug, persistSlug } from "../worktree.js";
 
@@ -72,13 +72,11 @@ export async function initWorktree(opts?: {
     );
   }
 
-  // `.claude`/`.codex` are gitignored: a fresh worktree has no skills.
-  const linked = await installSkills(root);
-  say(() =>
-    linked
-      ? log.info("skills linked into .claude/.codex")
-      : log.warn("install-skills step failed (worktree still initialized)")
-  );
+  // Skills are tracked in .claude/skills, which .agents/skills links to for
+  // Codex. Only the copies an older setup left in .codex/ need removing.
+  const stale = removeStaleSkillCopies(root);
+  if (stale > 0)
+    say(() => log.info("removed stale skill and rule copies from .codex"));
 
   say(() => outro(`ready — ${pc.cyan("crbn up")} to boot the stack`));
 }

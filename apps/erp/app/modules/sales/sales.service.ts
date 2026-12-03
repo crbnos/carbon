@@ -143,6 +143,7 @@ import {
   leasePaymentTerms,
   salesTypeRequirementError
 } from "@carbon/utils/lessor-lease";
+import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import {
   BILLABLE_REASON_FUNDING_LIMIT,
   type ProjectInvoicePlanItem,
@@ -622,13 +623,13 @@ export async function upsertCustomerBankAccount(
     | (Omit<z.infer<typeof customerBankAccountValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof customerBankAccountValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const { customerId, companyId } = bankAccount;
@@ -2496,7 +2497,7 @@ export async function insertCustomerContact(
     companyId: string;
     contact: PickPartial<z.infer<typeof customerContactValidator>, "email">;
     customerLocationId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { customerId, companyId, customerLocationId, contact } =
@@ -2588,7 +2589,7 @@ export async function insertCustomerLocation(
       postalCode?: string;
     };
     taxCodeId?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const insertAddress = await client
@@ -3351,12 +3352,12 @@ export async function upsertCustomer(
     | (Omit<z.infer<typeof customerValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof customerValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in customer) {
@@ -3701,7 +3702,7 @@ export async function updateCustomerContact(
     companyId: string;
     contact: z.infer<typeof customerContactValidator>;
     customerLocationId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   if (!customerContact.contact.email?.trim()) {
@@ -3793,7 +3794,7 @@ export async function updateCustomerLocation(
     };
     /** Omit to leave the location's tax code as it is; null clears it. */
     taxCodeId?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const writesTaxCode = customerLocation.taxCodeId !== undefined;
@@ -3913,12 +3914,12 @@ export async function upsertCustomerStatus(
     | (Omit<z.infer<typeof customerStatusValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof customerStatusValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in customerStatus) {
@@ -3940,12 +3941,12 @@ export async function upsertCustomerType(
     | (Omit<z.infer<typeof customerTypeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof customerTypeValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in customerType) {
@@ -3967,12 +3968,12 @@ export async function upsertNoQuoteReason(
     | (Omit<z.infer<typeof noQuoteReasonValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof noQuoteReasonValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in noQuoteReason) {
@@ -4276,7 +4277,7 @@ export async function insertQuote(
     dueDate?: string;
     opportunityId?: string;
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; quoteId: string } | null;
@@ -4447,7 +4448,7 @@ export async function updateQuote(
     digitalQuoteAcceptedBy?: string | null;
     digitalQuoteAcceptedByEmail?: string | null;
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -4510,12 +4511,12 @@ export async function upsertQuoteLine(
     | (Omit<z.infer<typeof quoteLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof quoteLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in quotationLine) {
@@ -5945,7 +5946,7 @@ export async function upsertQuoteMaterial(
         quoteOperationId?: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof quoteMaterialValidator> & {
         quoteId: string;
@@ -5953,7 +5954,7 @@ export async function upsertQuoteMaterial(
         quoteOperationId?: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("updatedBy" in quoteMaterial) {
@@ -6061,14 +6062,14 @@ export async function upsertQuoteOperation(
         quoteLineId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof quoteOperationValidator> & {
         quoteId: string;
         quoteLineId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof quoteOperationValidator>, "id"> & {
         id: string;
@@ -6076,7 +6077,7 @@ export async function upsertQuoteOperation(
         quoteLineId: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in operation) {
@@ -6124,17 +6125,21 @@ export async function upsertQuoteOperationStep(
       })
 ) {
   if ("createdBy" in quoteOperationStep) {
+    const { photoCaptures, ...step } = quoteOperationStep;
     return client
       .from("quoteOperationStep")
-      .insert(quoteOperationStep)
+      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
       .select("id")
       .single();
   }
 
+  const { photoCaptures, ...step } = quoteOperationStep;
   return client
     .from("quoteOperationStep")
-    .update(sanitize(quoteOperationStep))
-    .eq("id", quoteOperationStep.id)
+    .update(
+      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+    )
+    .eq("id", step.id)
     .select("id")
     .single();
 }
@@ -6202,12 +6207,12 @@ export async function upsertQuotePayment(
   quotePayment:
     | (z.infer<typeof quotePaymentValidator> & {
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof quotePaymentValidator> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in quotePayment) {
@@ -6324,7 +6329,7 @@ export async function insertSalesOrder(
     customerReference?: string;
     customerEngineeringContactId?: string;
     salesPersonId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; salesOrderId: string } | null;
@@ -6489,7 +6494,7 @@ export async function updateSalesOrder(
     customerLocationId?: string | null;
     customerId?: string;
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   },
   // Pass the system client once the caller's order permission has passed.
   system: SupabaseClient<Database> = client
@@ -6654,7 +6659,7 @@ export async function upsertSalesOrderShipment(
         "shipToCustomerLocationId"
       > & {
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof salesOrderShipmentValidator>,
@@ -6662,7 +6667,7 @@ export async function upsertSalesOrderShipment(
       > & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in salesOrderShipment) {
@@ -6695,7 +6700,7 @@ export async function updateSalesOrderShipping(
       "id" | "shipToCustomerLocationId"
     >;
     shipToCustomerLocationId: string | undefined;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const audit = { updatedBy: args.userId, updatedAt: datetime.timestamp() };
@@ -6732,13 +6737,13 @@ export async function upsertSalesOrderLine(
         DeliveryDateColumns & {
           companyId: string;
           createdBy: string;
-          customFields?: Json;
+          customFields?: NonNullable<Json>;
         })
     | (Omit<z.infer<typeof salesOrderLineValidator>, "id"> &
         DeliveryDateColumns & {
           id: string;
           updatedBy: string;
-          customFields?: Json;
+          customFields?: NonNullable<Json>;
         })
 ) {
   // Only a Service line has a service period — every other item type is a
@@ -6843,12 +6848,12 @@ export async function upsertSalesOrderPayment(
   salesOrderPayment:
     | (z.infer<typeof salesOrderPaymentValidator> & {
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof salesOrderPaymentValidator> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // The currency is the order's; salesOrderPayment has no currencyCode column.
@@ -6886,7 +6891,7 @@ export async function insertSalesRFQ(
     customerReference?: string;
     status?: "Draft" | "Ready for Quote" | "Quoted" | "Closed";
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; rfqId: string } | null;
@@ -7055,7 +7060,7 @@ export async function updateSalesRFQ(
     salesPersonId?: string | null;
     status?: "Draft" | "Ready for Quote" | "Quoted" | "Closed";
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -7103,13 +7108,13 @@ export async function upsertSalesRFQ(
         rfqId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesRfqValidator>, "id" | "rfqId"> & {
         id: string;
         rfqId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }),
   // Sales → Quotes owns `opportunity`: pass the system client once the
   // caller's RFQ permission has passed, so a customer change reaches it.
@@ -7180,12 +7185,12 @@ export async function upsertSalesRFQLine(
     | (Omit<z.infer<typeof salesRfqLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesRfqLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in salesRfqLine) {
@@ -7309,12 +7314,12 @@ export async function upsertReturnReason(
     | (Omit<z.infer<typeof returnReasonValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof returnReasonValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in returnReason) {
@@ -7532,7 +7537,7 @@ export async function insertSalesReturnOrder(
     currencyCode?: string;
     expirationDate?: string;
     assignee?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; salesReturnOrderId: string } | null;
@@ -7626,7 +7631,7 @@ export async function upsertSalesReturnOrderLine(
       > & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof salesReturnOrderLineValidator>,
@@ -7634,7 +7639,7 @@ export async function upsertSalesReturnOrderLine(
       > & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in line) {
@@ -9694,7 +9699,7 @@ export async function insertRentalAgreement(
     rentalAgreementId: string;
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const foreignSite = await refuseForeignRentalSite(client, {
@@ -9772,7 +9777,7 @@ export async function updateRentalAgreement(
     id: string;
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const current = await client
@@ -11093,7 +11098,7 @@ export async function insertContract(
     customerContractId: string;
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -11123,7 +11128,7 @@ export async function updateContract(
   > & {
     id: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const current = await client
@@ -19468,7 +19473,9 @@ async function returnResidual(
         .updateTable("trackedEntity")
         .set({
           status: "Consumed",
-          attributes: sql<Json>`(COALESCE("attributes", '{}'::jsonb) - 'Rental Agreement' - 'Customer') || jsonb_build_object('Fixed Asset', ${asset.id}::text)`
+          attributes: sql<
+            NonNullable<Json>
+          >`(COALESCE("attributes", '{}'::jsonb) - 'Rental Agreement' - 'Customer') || jsonb_build_object('Fixed Asset', ${asset.id}::text)`
         })
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
@@ -19548,7 +19555,9 @@ async function returnResidual(
         .updateTable("trackedEntity")
         .set({
           status: "Available",
-          attributes: sql<Json>`COALESCE("attributes", '{}'::jsonb) - 'Rental Agreement' - 'Customer'`
+          attributes: sql<
+            NonNullable<Json>
+          >`COALESCE("attributes", '{}'::jsonb) - 'Rental Agreement' - 'Customer'`
         })
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
@@ -20468,7 +20477,9 @@ async function commenceSalesTypeLines(
         .updateTable("trackedEntity")
         .set({
           status: "Consumed",
-          attributes: sql<Json>`(COALESCE("attributes", '{}'::jsonb) - 'Fixed Asset') || jsonb_build_object('Rental Agreement', ${agreement.id}::text, 'Customer', ${agreement.customerId}::text)`
+          attributes: sql<
+            NonNullable<Json>
+          >`(COALESCE("attributes", '{}'::jsonb) - 'Fixed Asset') || jsonb_build_object('Rental Agreement', ${agreement.id}::text, 'Customer', ${agreement.customerId}::text)`
         })
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
@@ -22512,7 +22523,7 @@ async function checkBillingLines(
     const isBilling = line.billingMethod !== "Fixed";
     if (isBilling && treatmentById.get(line.projectId) !== "Contract") {
       problems.push(
-        `${line.label}: the project's cost treatment must be Contract`
+        `${line.label}: the project's cost treatment must be Contract WIP`
       );
     }
     const element = elementById.get(line.projectElementId);

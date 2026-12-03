@@ -1,72 +1,59 @@
 # @carbon/serve
 
-The HTTP server a self-hosted ERP or MES runs on (`apps/*/server/node.ts`,
-which is what `pnpm start` runs in the image). Fastify in front, React Router
-behind. Vercel does not use it; it calls `apps/*/server/app.ts`.
+The HTTP server a self-hosted ERP or MES runs on: Fastify in front, React Router behind. It serves the built assets and puts the app's own URL where React Router accepts it.
 
-It replaces `react-router-serve`, which loads the build itself and takes no
-options, so nothing could be put between a request and React Router.
+## The rules are the test titles
 
-## Always
+```bash
+cd packages/serve && pnpm exec vitest list
+```
 
-- **TypeScript that `node` can run as it is.** The image has no TypeScript
-  toolchain; Node 22 strips the types. So only erasable syntax (no enums,
-  no parameter properties), `import type` for types, and file extensions on
-  relative imports. It must stay outside `node_modules`: Node refuses to
-  strip types there, and `packages/` is copied into the image as it is.
-- **The app's own URL is the allowed origin.** `serve({ siteUrl })` adds that
-  host to React Router's `allowedActionOrigins` at runtime. React Router
-  refuses a form submit whose `Origin` is not the origin of `request.url`, and
-  behind a proxy that ends TLS the app is called over http while the browser
-  says https — without this every submit is a 400. ERP passes `ERP_URL`, MES
-  `MES_URL`. Unset, nothing is added.
-- **Static files are sent as the build left them.** A build (see
-  `precompressedAssets` in `@carbon/dev/vite`; every production build but
-  Vercel's) writes a `.br` beside each asset and keeps the original. The
-  `.br` goes as it is to anything that accepts Brotli; the original to a
-  caller that does not. Both answers carry `Vary: Accept-Encoding`.
-- **Files are read once, at start** (`src/assets.ts`). Every Brotli copy,
-  and every uncompressed file up to 1 MB that has none, is held in memory
-  with its headers already made; serving one is a lookup and a write.
-  Read per request, each cost a stat, an open and a stream on libuv's four
-  threads — the same four that compress rendered pages. Larger files, and
-  the original of a compressed one for a caller that refuses Brotli, are
-  sent from disk by `reply.sendFile`, which answers ranges. Nothing here
-  may read a file while handling a request.
-- **`/assets/*` and `/_vercel/*` are routes of their own.** A file or a
-  plain 404, never a rendered page.
-- **React Router is a route, not the not-found handler.** `@fastify/compress`
-  attaches to routes only; from the not-found handler pages went out
-  uncompressed.
-- **Bodies are left unread.** The content-type parsers are removed so the
-  request stream reaches React Router whole.
-- **The request URL is joined as text**, never resolved against a base: a
-  path of `//other.host/x` would name another host, and React Router checks
-  a form's `Origin` against that URL. `@mjackson/node-fetch-server`
-  resolves, which is why `src/request.ts` is ours.
-- **Fastify's defaults are not all kept.** `keepAliveTimeout` (620s) is above
-  any proxy's idle timeout — the ALB's is 600s, which is also its request
-  timeout, so it cannot be lowered — and `requestTimeout` is Node's 300s
-  (Fastify sets none). `bodyLimit` does not apply: no body is parsed here. A request whose `Content-Type` is not a
-  media type at all is a 415 from Fastify before React Router sees it.
-- **What a library already answers is left to it.** `negotiator` reads
-  `Accept-Encoding` (a `br;q=0` is a refusal), `@fastify/send` names a
-  file's content type — the same code that sends the original, so both
-  copies of an asset are called one thing — and `close-with-grace` shuts
-  the server down: requests in flight finish, bounded at twenty seconds.
-- Routes that should not go through React Router at all belong here, in front
-  of the catch-all — not as a path check inside a route.
+No test in `tests/integration/` covers this package. The browser suite starts the built apps on it (`tests/e2e/serve.ts`); that suite is run by hand, not in CI.
+
+## Rules no test proves yet
+
+- On shutdown, requests in flight finish, bounded at twenty seconds (`SHUTDOWN_MS`).
+- Every Brotli copy, and every uncompressed file up to 1 MB that has none, is read once at start and held in memory (`loadAssets`, `HELD_IN_MEMORY`).
+- A request whose content type is not a media type is refused by Fastify before React Router sees it.
+
+## Where to start reading
+
+- Start to listen: `serve`. The routes: `createApp`. Both in `src/index.ts`.
+- The allowed origin: `allowedActionOrigins` (`packages/serve/src/index.ts`).
+- What is held in memory and its headers: `src/assets.ts`.
+- A Node request as a fetch request: `toFetchRequest` in `src/request.ts`.
+
+## Domain terms
+
+- Site URL — the deployment's configured address (`ERP_URL`, `MES_URL`), passed as `siteUrl`. Behind a proxy that ends TLS the app is called over http while the browser says https; without this origin React Router refuses every form submit.
+- Precompressed asset — the build writes a `.br` beside each asset and keeps the original (`precompressedAssets` in `packages/dev/vite.js`). The `.br` goes to a caller that accepts Brotli, the original to one that does not.
+- Catch-all — React Router is a route, not the not-found handler, because compression attaches to routes only. `/assets/*` and `/_vercel/*` are routes of their own: a file or a plain 404, never a rendered page.
+- Unread body — the content-type parsers are removed, so the request stream reaches React Router whole and Fastify's body limit does not apply.
+- URL joined as text — a path of `//other.host/x` resolved against a base would name another host. That is why `src/request.ts` is ours.
+- Keep-alive above the proxy's — `KEEP_ALIVE_MS` must stay above any load balancer's idle timeout.
+- Run as it is — the image has no TypeScript toolchain; `node` strips the types. So: erasable syntax only, `import type` for types, file extensions on relative imports. Node refuses to strip types inside `node_modules`.
 
 ## Never
 
-- Compress a client asset per request. That is what the build step replaced.
-- Trust `X-Forwarded-*` to decide the origin. The deployment's configured URL
-  is the answer; a header is whatever the last hop sent.
-- Send the caller an error's message. It is logged; the answer is the status.
+- Compress a client asset per request. The build step does it once.
+- Trust `X-Forwarded-*` to decide the origin. The configured URL is the answer.
+- Send the caller an error's message. Log it; answer with the status.
+- Read a file while handling a request, except through `reply.sendFile`.
+- Check a path inside a React Router route to keep a request away from it. Add a route here, in front of the catch-all.
 
-## Validation
+## How it connects
+
+- apps — `apps/erp/server/node.ts` and `apps/mes/server/node.ts` call `serve`. The `Dockerfile` copies `packages/` into the image as it is.
+- Vercel does not use this package. Only the `node.ts` files import it; the build's server entry, `apps/erp/server/app.ts`, does not.
+- packages/dev — its Vite plugin writes the files this package sends.
+- It imports no workspace package, and must not: it runs without a build.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/serve test
-pnpm --filter @carbon/serve typecheck
+pnpm exec turbo run typecheck --filter=@carbon/serve
 ```
+
+## Design records
+
+None. The reasons are the comments at the top of `src/index.ts` and `src/assets.ts`.

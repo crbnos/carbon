@@ -33,7 +33,7 @@
 #      saves about 30 s per container.
 #   4. Points agent-browser at the preinstalled Chrome, and installs agent-browser
 #      when it is missing (in the background, so the session does not wait). The
-#      /auth, /test and /smoke-test skills drive the browser through it; Chrome
+#      /auth and /test skills drive the browser through it; Chrome
 #      itself is in the container (/usr/bin/google-chrome adds --no-sandbox for
 #      root), agent-browser is not.
 #
@@ -304,7 +304,7 @@ else
     ' >"$log" 2>&1 < /dev/null &
 fi
 
-# --- 4. agent-browser (the /auth, /test and /smoke-test skills) ----------------
+# --- 4. agent-browser (the /auth and /test skills) ----------------
 if ! command -v agent-browser >/dev/null 2>&1; then
   # In the background: the stack takes minutes to come up, the install seconds.
   echo "cloud-dev: installing agent-browser $AGENT_BROWSER_VERSION in the background (log: $HOME/.carbon/logs/agent-browser-install.log)"

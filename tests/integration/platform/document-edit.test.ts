@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// Saving a document's edits, and carrying them to a quote revision.
+//
+import { createJob, seed, USER } from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
+import {
+  type GetMethodResult,
+  getMethod
+} from "~/modules/production/production.service";
+import { saveDocumentEditRow } from "~/modules/settings/settings.service";
+
+const titled = (title: string) => ({
+  blocks: {},
+  settings: { text: { title } }
+});
+
+test("a locked record refuses a save and keeps what it had", async ({
+  company,
+  db
+}) => {
+  const { jobId } = await createJob(company);
+  const key = {
+    companyId: company.companyId,
+    documentType: "jobTraveler" as const,
+    documentId: jobId,
+    userId: USER
+  };
+  const notes = { type: "doc", content: [] };
+
+  expect(
+    await saveDocumentEditRow(db, { ...key, edit: titled("Open"), notes })
+  ).toBe("saved");
+
+  await seed(company, (trx) =>
+    trx
+      .updateTable("job")
+      .set({ status: "Cancelled" })
+      .where("id", "=", jobId)
+      .execute()
+  );
+  expect(
+    await saveDocumentEditRow(db, {
+      ...key,
+      edit: titled("After the lock"),
+      notes: { type: "doc", content: [{ type: "paragraph" }] }
+    })
+  ).toBe("locked");
+
+  const edit = await db
+    .selectFrom("documentEdit")
+    .select("settings")
+    .where("companyId", "=", company.companyId)
+    .where("documentId", "=", jobId)
+    .executeTakeFirstOrThrow();
+  const job = await db
+    .selectFrom("job")
+    .select("notes")
+    .where("id", "=", jobId)
+    .executeTakeFirstOrThrow();
+  expect(edit.settings).toEqual({ text: { title: "Open" } });
+  expect(job.notes).toEqual(notes);
+
+  expect(
+    await saveDocumentEditRow(db, {
+      ...key,
+      documentId: "no-such-job",
+      edit: titled("Gone")
+    })
+  ).toBe("notFound");
+});
+
+test("a revision keeps each line's changed values, even on identical lines", async ({
+  company,
+  db
+}) => {
+  const quoteId = `${company.prefix}-quote`;
+  const lineIds = [`${company.prefix}-line-a`, `${company.prefix}-line-b`];
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("sequence")
+      .values({
+        table: "quote",
+        name: "Quote",
+        prefix: "Q-",
+        companyId: company.companyId
+      })
+      .execute();
+    await trx
+      .insertInto("quote")
+      .values({
+        id: quoteId,
+        quoteId: "Q-1",
+        customerId: company.customerId,
+        status: "Draft",
+        currencyCode: "USD",
+        exchangeRate: 1,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("quotePayment")
+      .values({ id: quoteId, companyId: company.companyId })
+      .execute();
+    await trx
+      .insertInto("quoteShipment")
+      .values({ id: quoteId, companyId: company.companyId })
+      .execute();
+    for (const id of lineIds) {
+      await trx
+        .insertInto("quoteLine")
+        .values({
+          id,
+          quoteId,
+          itemId: company.partId,
+          itemType: "Part",
+          description: "Same words on both lines",
+          methodType: "Pull from Inventory",
+          unitOfMeasureCode: "EA",
+          quantity: [1],
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+    }
+  });
+  const valueEdits = {
+    rows: {
+      [`line:${lineIds[0]}`]: { "line.description": "First" },
+      [`line:${lineIds[1]}`]: { "line.description": "Second" }
+    }
+  };
+  await saveDocumentEditRow(db, {
+    companyId: company.companyId,
+    documentType: "quote",
+    documentId: quoteId,
+    userId: USER,
+    edit: { blocks: {}, settings: { valueEdits } }
+  });
+
+  const copy = async (targetId: string) => {
+    const copied = await getMethod(company.service, {
+      sourceId: quoteId,
+      targetId,
+      type: "quoteToQuote"
+    });
+    return (copied as GetMethodResult).newQuoteId!;
+  };
+
+  const revision = await copy(quoteId);
+  const lines = await db
+    .selectFrom("quoteLine")
+    .select("id")
+    .where("quoteId", "=", revision)
+    .execute();
+  const edit = await db
+    .selectFrom("documentEdit")
+    .select("settings")
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "quote")
+    .where("documentId", "=", revision)
+    .executeTakeFirstOrThrow();
+  const rows = (
+    edit.settings as {
+      valueEdits: { rows: Record<string, Record<string, string>> };
+    }
+  ).valueEdits.rows;
+  expect(Object.keys(rows).sort()).toEqual(
+    lines.map((line) => `line:${line.id}`).sort()
+  );
+  expect(
+    Object.values(rows)
+      .map((row) => row["line.description"])
+      .sort()
+  ).toEqual(["First", "Second"]);
+
+  const newQuote = await copy("");
+  expect(
+    await db
+      .selectFrom("documentEdit")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("documentId", "=", newQuote)
+      .executeTakeFirst()
+  ).toBeUndefined();
+});

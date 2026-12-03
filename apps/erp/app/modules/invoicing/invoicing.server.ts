@@ -9,11 +9,13 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import * as paymentRequests from "@carbon/database/payment-requests";
 import { deriveRate } from "@carbon/database/precision";
 import { isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
-  markFinancingRequestsPaid
+  markFinancingRequestsPaid,
+  reopenFinancingRequests
 } from "@carbon/ee/contract-financing.server";
 import {
   dedupeViolations,
@@ -82,6 +84,8 @@ import { fromServerFn, invokePosting } from "../shared/shared.service";
 import {
   isMemoLocked,
   isPurchaseInvoiceLocked,
+  paymentRequestStatusTypes,
+  paymentRequestValidator,
   paymentValidator,
   purchaseInvoiceValidator,
   reimbursementLinesValidator,
@@ -518,7 +522,8 @@ export const deleteDraftSalesInvoice = defineServiceFn({
  * Void a posted sales invoice.
  *
  * @remarks
- * Refused for an invoice that was never posted. The `post-sales-invoice`
+ * Refused for an invoice that was never posted, is already voided, or has a
+ * payment applied (reverse the payment first). The `post-sales-invoice`
  * server function reverses its journal, its stock and its order and shipment
  * updates; its refusal is returned as it is.
  *
@@ -545,6 +550,20 @@ export const voidSalesInvoice = defineServiceFn({
     if (!invoice.data) return ctx.error("notFound", "Sales invoice not found");
     if (!invoice.data.postingDate) {
       return ctx.error("rule", "Can only void posted invoices");
+    }
+    if (invoice.data.status === "Voided") {
+      return ctx.error("rule", "Sales invoice is already voided");
+    }
+    if (
+      service.isPaidStatus(invoice.data.status) ||
+      (await service.invoiceHasPostedSettlement(
+        ctx.asSystem.pg,
+        "sales",
+        ctx.company.id,
+        invoiceId
+      ))
+    ) {
+      return ctx.error("rule", service.SALES_INVOICE_SETTLED_VOID_ERROR);
     }
 
     const voided = await invokePosting(
@@ -1196,6 +1215,11 @@ export const postPurchaseInvoice = defineServiceFn({
       return ctx.error("internal", "Failed to post purchase invoice", err);
     }
 
+    // The posting may have created a Ready automatic request.
+    await service.queueRampPaymentRequestPush(ctx, {
+      purchaseInvoiceId: invoiceId
+    });
+
     // Below the rollback: a post returned to Draft fires no workflow.
     await raiseMoment("invoicing.purchaseInvoicePosted", {
       outputs: { purchaseInvoice: { id: invoiceId }, postedBy: { id: userId } },
@@ -1254,11 +1278,16 @@ export const voidPurchaseInvoice = defineServiceFn({
     if (status === "Voided") {
       return ctx.error("rule", "Purchase invoice is already voided");
     }
-    if (status === "Paid" || status === "Partially Paid") {
-      return ctx.error(
-        "rule",
-        "Cannot void a purchase invoice with payments applied. Reverse the payment first."
-      );
+    if (
+      service.isPaidStatus(status) ||
+      (await service.invoiceHasPostedSettlement(
+        ctx.asSystem.pg,
+        "purchase",
+        ctx.company.id,
+        invoiceId
+      ))
+    ) {
+      return ctx.error("rule", service.PURCHASE_INVOICE_SETTLED_VOID_ERROR);
     }
 
     const voided = await invokePosting(
@@ -1712,6 +1741,19 @@ export const voidPayment = defineServiceFn({
     );
     if (voided.error) {
       return fromServerFn(ctx, voided.error, "Failed to void payment");
+    }
+    try {
+      await reopenFinancingRequests(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        paymentId,
+        userId: ctx.auditUserId
+      });
+    } catch (err) {
+      logger.error("Failed to reopen the voided payment's financing request", {
+        companyId: ctx.company.id,
+        paymentId,
+        error: err
+      });
     }
     return { paymentId };
   }
@@ -4672,5 +4714,313 @@ export const getPurchaseInvoiceLinePostedAccount = defineServiceFn({
     return run(ctx, "invoice-line-posted-account", () =>
       service.getInvoiceLinePostedAccount(ctx, { side: "purchase", ...input })
     );
+  }
+});
+
+// --- Payment requests -----------------------------------------------------------
+// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md. The rules live in
+// @carbon/database/payment-requests (building blocks); these operations set the transaction
+// boundary and turn a refusal into a `rule` error.
+
+const paymentRequestTarget = z
+  .object({
+    purchaseInvoiceId: z.string().min(1).optional(),
+    purchaseOrderId: z.string().min(1).optional()
+  })
+  .refine((t) => Boolean(t.purchaseInvoiceId) !== Boolean(t.purchaseOrderId), {
+    message: "Give one purchaseInvoiceId or one purchaseOrderId"
+  });
+
+/**
+ * Get payment requests
+ *
+ * @remarks
+ * Lists the company's payment requests with their document and supplier.
+ * Without a status filter it lists Planned and Ready requests, earliest due
+ * first: what is still to pay. Pages by offset.
+ *
+ * @mcp read
+ */
+export const getPaymentRequests = defineServiceFn({
+  input: z.object({
+    status: z.array(z.enum(paymentRequestStatusTypes)).optional(),
+    supplierId: z.string().optional(),
+    dueBefore: z.string().optional(),
+    limit: z.number().int().min(1).max(500).default(100),
+    offset: z.number().int().min(0).default(0)
+  }),
+  permission: { "invoicing.payments": "View" },
+  async run(ctx, input) {
+    const companyId = ctx.company.id;
+    const status: (typeof paymentRequestStatusTypes)[number][] = input.status
+      ?.length
+      ? input.status
+      : ["Planned", "Ready"];
+    const supplierId = sql<string>`COALESCE(pi."supplierId", po."supplierId")`;
+    let query = ctx.asSystem.pg
+      .selectFrom("paymentRequest as r")
+      .leftJoin("purchaseInvoice as pi", (join) =>
+        join
+          .onRef("pi.id", "=", "r.purchaseInvoiceId")
+          .onRef("pi.companyId", "=", "r.companyId")
+      )
+      .leftJoin("purchaseOrder as po", (join) =>
+        join
+          .onRef("po.id", "=", "r.purchaseOrderId")
+          .onRef("po.companyId", "=", "r.companyId")
+      )
+      .leftJoin("supplier as s", (join) =>
+        join
+          .on(sql<boolean>`s."id" = COALESCE(pi."supplierId", po."supplierId")`)
+          .onRef("s.companyId", "=", "r.companyId")
+      )
+      .select([
+        "r.id",
+        "r.purchaseInvoiceId",
+        "r.purchaseOrderId",
+        "r.requestNumber",
+        "r.status",
+        "r.amount",
+        "r.currencyCode",
+        "r.dueDate",
+        "r.description",
+        "r.isAutomatic",
+        "pi.invoiceId as invoiceReadableId",
+        "po.purchaseOrderId as purchaseOrderReadableId",
+        "s.id as supplierId",
+        "s.name as supplierName"
+      ])
+      .where("r.companyId", "=", companyId)
+      .where("r.status", "in", status);
+    if (input.supplierId)
+      query = query.where(supplierId, "=", input.supplierId);
+    if (input.dueBefore)
+      query = query.where("r.dueDate", "<=", input.dueBefore);
+    // (companyId, status, dueDate) serves the filter and the order.
+    const [rows, sendsToRamp] = await Promise.all([
+      query
+        .orderBy(sql`r."dueDate" ASC NULLS LAST`)
+        .orderBy("r.id")
+        .limit(input.limit + 1)
+        .offset(input.offset)
+        .execute(),
+      paymentRequests.sendsPaymentRequestsToRamp(ctx.asSystem.pg, companyId)
+    ]);
+    return {
+      requests: rows.slice(0, input.limit),
+      hasMore: rows.length > input.limit,
+      sendsToRamp
+    };
+  }
+});
+
+/**
+ * Get the payment requests of one invoice or purchase order
+ *
+ * @remarks
+ * Returns the requests in number order with the document's open balance,
+ * the amount its open requests hold, the Planned total and the allowance a
+ * new request may still use. The card and the form show these as they are.
+ *
+ * @mcp read
+ */
+export const getPaymentRequestsForDocument = defineServiceFn({
+  input: paymentRequestTarget,
+  permission: { "invoicing.payments": "View" },
+  async run(ctx, input) {
+    return paymentRequests.getPaymentRequestsForDocument(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      target: service.asPaymentRequestTarget(input)
+    });
+  }
+});
+
+/**
+ * Create a payment request
+ *
+ * @remarks
+ * Adds a Planned or Ready request to a purchase invoice, or a deposit request
+ * to a purchase order. The amount may not exceed the document's allowance
+ * (`getPaymentRequestsForDocument`). A Ready request needs an amount and a
+ * due date. A repeated `idempotencyKey` returns the first request.
+ *
+ * @mcp
+ */
+export const createPaymentRequest = defineServiceFn({
+  input: paymentRequestValidator,
+  permission: { "invoicing.payments": "Create" },
+  async run(ctx, input) {
+    const result = await service.inPaymentRequestTx(ctx, async (db) => {
+      const { request, replayed } = await paymentRequests.createPaymentRequest(
+        db,
+        {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          target: service.asPaymentRequestTarget(input),
+          status: input.status,
+          amount: input.amount,
+          dueDate: input.dueDate,
+          description: input.description,
+          idempotencyKey: input.idempotencyKey
+        }
+      );
+      return { ...request, replayed };
+    });
+    return service.afterPaymentRequestWrite(ctx, result);
+  }
+});
+
+/**
+ * Update a payment request
+ *
+ * @remarks
+ * Edits the amount, due date, description and status (Planned or Ready) of a
+ * Planned or Ready request. A field left out keeps its value; null clears it.
+ * Refused once Ramp holds the bill. The amount may not exceed the allowance
+ * the other requests leave.
+ *
+ * @mcp
+ */
+export const updatePaymentRequest = defineServiceFn({
+  input: z.object({
+    id: z.string().min(1),
+    amount: z.number().positive().nullable().optional(),
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    description: z.string().max(500).nullable().optional(),
+    status: z.enum(["Planned", "Ready"])
+  }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id, ...input }) {
+    const result = await service.inPaymentRequestTx(ctx, (db) =>
+      paymentRequests.updatePaymentRequest(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id,
+        ...input
+      })
+    );
+    return service.afterPaymentRequestWrite(ctx, result);
+  }
+});
+
+/**
+ * Mark a payment request Ready
+ *
+ * @remarks
+ * Planned to Ready: the request is due and goes to Ramp at the next sync.
+ * Requires an amount and a due date, and the amount must still fit the
+ * document's allowance.
+ *
+ * @mcp
+ */
+export const markPaymentRequestReady = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id }) {
+    const result = await service.inPaymentRequestTx(ctx, (db) =>
+      paymentRequests.markPaymentRequestReady(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id
+      })
+    );
+    return service.afterPaymentRequestWrite(ctx, result);
+  }
+});
+
+/**
+ * Mark a payment request Planned
+ *
+ * @remarks
+ * Ready to Planned: only while Ramp does not hold the request's bill.
+ *
+ * @mcp
+ */
+export const markPaymentRequestPlanned = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id }) {
+    return service.inPaymentRequestTx(ctx, (db) =>
+      paymentRequests.markPaymentRequestPlanned(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id
+      })
+    );
+  }
+});
+
+/**
+ * Cancel a payment request
+ *
+ * @remarks
+ * Planned, Ready or Sent to Cancelled. When Ramp holds the request's draft bill
+ * (always once Sent, and for a request changed while it was being sent)
+ * `warning` says to discard it in Ramp by hand; a payment Ramp still makes on
+ * it is applied all the same.
+ *
+ * @mcp destructive
+ */
+export const cancelPaymentRequest = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id }) {
+    return service.inPaymentRequestTx(ctx, async (db) => {
+      const before = await db
+        .selectFrom("paymentRequest")
+        .select("status")
+        .where("id", "=", id)
+        .where("companyId", "=", ctx.company.id)
+        .executeTakeFirst();
+      if (!before) return ctx.error("notFound", "Payment request not found");
+      const request = await paymentRequests.transitionPaymentRequest(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id,
+        from: [before.status],
+        to: "Cancelled"
+      });
+      const handedOff = await paymentRequests.isPaymentRequestHandedOff(
+        db,
+        ctx.company.id,
+        id
+      );
+      return {
+        ...request,
+        warning: handedOff
+          ? "Ramp still has this request's draft bill. Discard it in Ramp."
+          : null
+      };
+    });
+  }
+});
+
+/**
+ * Link a payment to a payment request
+ *
+ * @remarks
+ * Records that a Posted payment the user entered by hand settled the request,
+ * and sets it Paid. The payment must be to the document's supplier; a deposit
+ * request takes a prepayment on its own purchase order.
+ *
+ * @mcp
+ */
+export const linkPaymentRequestPayment = defineServiceFn({
+  input: z.object({ id: z.string().min(1), paymentId: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id, paymentId }) {
+    return service.inPaymentRequestTx(ctx, async (db) => {
+      const request = await paymentRequests.settlePaymentRequest(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id,
+        paymentId
+      });
+      return { id, paymentId, alreadyLinked: request === null };
+    });
   }
 });

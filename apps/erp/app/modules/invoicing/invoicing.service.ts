@@ -84,6 +84,11 @@ import {
   isAccountClass
 } from "@carbon/database/ledger";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
+import {
+  createAutomaticPaymentRequest,
+  PaymentRequestRefusal,
+  releasePaymentRequestsOfPayment
+} from "@carbon/database/payment-requests";
 import type { MemoJournalLine } from "@carbon/database/posting";
 import {
   type BuildPaymentJournalInput,
@@ -112,6 +117,7 @@ import {
   updateRows,
   updateRowsById
 } from "@carbon/database/rows";
+import { withSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
 import type {
   SalesPostingAccount,
   SalesPostingJournalLine,
@@ -1262,7 +1268,7 @@ export async function insertPurchaseInvoice(
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
     supplierShippingCost?: number;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; invoiceId: string } | null;
@@ -1397,7 +1403,7 @@ export async function updatePurchaseInvoice(
     dateDue?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   },
   /** Write only while the invoice is still a Draft: `data` is null when it is not. */
   options: { draftOnly?: boolean } = {}
@@ -1436,13 +1442,13 @@ export async function upsertPurchaseInvoice(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof purchaseInvoiceValidator>, "id" | "invoiceId"> & {
         id: string;
         invoiceId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // Shipping cost belongs to purchaseInvoiceDelivery, not the invoice row.
@@ -1555,7 +1561,7 @@ export async function upsertPurchaseInvoiceDelivery(
   purchaseInvoiceDelivery: z.infer<typeof purchaseInvoiceDeliveryValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   // The company scopes the row; it is never written to it.
@@ -1575,12 +1581,12 @@ export async function upsertPurchaseInvoiceLine(
     | (Omit<z.infer<typeof purchaseInvoiceLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof purchaseInvoiceLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // Only `create-lease-invoices` links a line to a lease payment row, when
@@ -1656,7 +1662,7 @@ export async function insertSalesInvoice(
     dateDue?: string;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   },
   system: SupabaseClient<Database> = client
 ): Promise<{
@@ -1798,7 +1804,7 @@ export async function updateSalesInvoice(
     dateDue?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -1828,13 +1834,13 @@ export async function upsertSalesInvoice(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesInvoiceValidator>, "id" | "invoiceId"> & {
         id: string;
         invoiceId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in salesInvoice) {
@@ -1946,7 +1952,7 @@ export async function upsertSalesInvoiceShipment(
   salesInvoiceShipment: z.infer<typeof salesInvoiceShipmentValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   // The company scopes the row; it is never written to it.
@@ -1967,12 +1973,12 @@ export async function upsertSalesInvoiceLine(
     | (Omit<z.infer<typeof salesInvoiceLineValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof salesInvoiceLineValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // salesInvoiceLine has no purchase order columns.
@@ -2262,7 +2268,7 @@ export async function updateReimbursement(
   reimbursement: z.infer<typeof reimbursementUpdateValidator> & {
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { id, companyId, ...update } = reimbursement;
@@ -4010,12 +4016,12 @@ export async function upsertPayment(
         paymentId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof paymentValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in payment) {
@@ -5162,14 +5168,14 @@ export async function upsertMemo(
         companyId: string;
         companyGroupId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof memoValidator>, "id"> & {
         id: string;
         companyId: string;
         companyGroupId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ): Promise<{
   data: { id: string; memoId: string } | null;
@@ -6872,17 +6878,38 @@ export async function preflightStripeSend(
  * a failure stamps `sendError` on the invoice (so it shows "Not sent" with a
  * Send retry, as invoice automation does) and is returned as the warning.
  */
+type SendPostedSalesInvoiceArgs = {
+  invoiceId: string;
+  notification: "Email" | "Stripe" | null;
+  customerContact?: string;
+  cc?: string[];
+  stripeSend: StripeSendContext | null;
+  stripeDueDate?: string;
+  locale: string;
+};
+
+/**
+ * Files the posted invoice's PDF and, when asked, emails it or sends it
+ * through Stripe. A send runs under the invoice's send lock, as the
+ * recurring-billing job's and invoice-automate's sends do, so a person's
+ * Post with Email and an automatic send never both reach the customer.
+ */
 export async function sendPostedSalesInvoice(
   ctx: ServiceContext,
-  args: {
-    invoiceId: string;
-    notification: "Email" | "Stripe" | null;
-    customerContact?: string;
-    cc?: string[];
-    stripeSend: StripeSendContext | null;
-    stripeDueDate?: string;
-    locale: string;
-  }
+  args: SendPostedSalesInvoiceArgs
+): Promise<string | null> {
+  if (!args.notification) return fileAndSendPostedSalesInvoice(ctx, args);
+  const sent = await withSalesInvoiceSendLock(
+    ctx.asSystem.pg,
+    { companyId: ctx.company.id, invoiceId: args.invoiceId },
+    () => fileAndSendPostedSalesInvoice(ctx, args)
+  );
+  return sent.locked ? sent.result : "This invoice is already being sent";
+}
+
+async function fileAndSendPostedSalesInvoice(
+  ctx: ServiceContext,
+  args: SendPostedSalesInvoiceArgs
 ): Promise<string | null> {
   const { invoiceId, notification, locale } = args;
   const serviceRole = ctx.asSystem.supabase;
@@ -6931,6 +6958,10 @@ export async function sendPostedSalesInvoice(
       error: salesInvoice.error
     });
     return "Failed to get sales invoice";
+  }
+  // Read under the send lock: another sender may have finished first.
+  if (notification && salesInvoice.data?.sentAt) {
+    return "This invoice has already been sent";
   }
 
   let filed: {
@@ -10073,6 +10104,97 @@ export const postSalesInvoicePermission = {
   "invoicing.salesInvoices": "Edit"
 } satisfies PermissionRule<z.output<typeof postSalesInvoiceInput>>;
 
+export const SALES_INVOICE_SETTLED_VOID_ERROR =
+  "Cannot void a sales invoice with payments or credits applied. Reverse them first.";
+export const PURCHASE_INVOICE_SETTLED_VOID_ERROR =
+  "Cannot void a purchase invoice with payments or credits applied. Reverse them first.";
+
+/** Whether a posted payment or memo settles the invoice: a settlement row
+ *  whose payment is Posted, or whose memo is Posted (and, applied through a
+ *  payment, that payment too) — the rows the invoice views sum. Any such row
+ *  counts, whatever its amount and whatever the invoice's status: the views
+ *  show Paid or Partially Paid only for a positive sum on an invoice not in
+ *  a base status such as Credit Note Issued, so a row netting to zero or a
+ *  Credit Note Issued invoice would pass a check on the view. */
+export async function invoiceHasPostedSettlement(
+  db: Kysely<KyselyDatabase>,
+  side: "sales" | "purchase",
+  companyId: string,
+  invoiceId: string
+): Promise<boolean> {
+  const settlement = await db
+    .selectFrom("invoiceSettlement as s")
+    .leftJoin("payment as p", (join) =>
+      join
+        .onRef("p.id", "=", "s.paymentId")
+        .onRef("p.companyId", "=", "s.companyId")
+    )
+    .leftJoin("memo as m", (join) =>
+      join
+        .onRef("m.id", "=", "s.memoId")
+        .onRef("m.companyId", "=", "s.companyId")
+    )
+    .leftJoin("payment as vp", (join) =>
+      join
+        .onRef("vp.id", "=", "s.appliedViaPaymentId")
+        .onRef("vp.companyId", "=", "s.companyId")
+    )
+    .select("s.id")
+    .where("s.companyId", "=", companyId)
+    .where(
+      side === "sales" ? "s.targetSalesInvoiceId" : "s.targetPurchaseInvoiceId",
+      "=",
+      invoiceId
+    )
+    .where((eb) =>
+      eb.or([
+        eb("p.status", "=", "Posted"),
+        eb.and([
+          eb("m.status", "=", "Posted"),
+          eb.or([
+            eb("s.appliedViaPaymentId", "is", null),
+            eb("vp.status", "=", "Posted")
+          ])
+        ])
+      ])
+    )
+    .limit(1)
+    .executeTakeFirst();
+  return settlement !== undefined;
+}
+
+/** A stored Paid or Partially Paid status. Payment posting never writes it,
+ *  but an accounting sync does (a Xero bill or invoice marked PAID there), so
+ *  it refuses a void as a posted settlement does. */
+export function isPaidStatus(status: string | null | undefined): boolean {
+  return status === "Paid" || status === "Partially Paid";
+}
+
+/** Refuses the void of an invoice that a posted payment or memo settles, or
+ *  whose stored status is Paid, so no settlement is left against a voided
+ *  invoice. Read under the invoice lock, which payment posting also takes. */
+async function refuseVoidOfSettledInvoice(
+  trx: Kysely<KyselyDatabase>,
+  side: "sales" | "purchase",
+  invoice: { companyId: string; invoiceId: string; status: string | undefined }
+): Promise<void> {
+  if (
+    isPaidStatus(invoice.status) ||
+    (await invoiceHasPostedSettlement(
+      trx,
+      side,
+      invoice.companyId,
+      invoice.invoiceId
+    ))
+  ) {
+    throw new InvalidInputError(
+      side === "sales"
+        ? SALES_INVOICE_SETTLED_VOID_ERROR
+        : PURCHASE_INVOICE_SETTLED_VOID_ERROR
+    );
+  }
+}
+
 /** Posts or voids a sales invoice: its ledger, cost and journal rows, atomically. */
 export async function postSalesInvoice(
   ctx: ServiceContext,
@@ -11769,6 +11891,22 @@ export async function postSalesInvoice(
             throw new InvalidInputError(RECOGNIZED_REVENUE_VOID_ERROR);
           }
         }
+        // Whether the void writes schedule rows or contract positions, and so
+        // needs the company's position lock: a contract, rental or service
+        // line (whose accruals it unbills), or a schedule row of a line. The
+        // rows an invoice owns are written when it posts, so this stays true.
+        const holdsSchedules =
+          contractInvoiceLines.length > 0 ||
+          rentalLineIds.length > 0 ||
+          salesInvoiceLines.data.some((line) => !!line.serviceJobId) ||
+          (invoiceLineIds.length > 0 &&
+            (await db
+              .selectFrom("revenueRecognitionSchedule")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("salesInvoiceLineId", "in", invoiceLineIds)
+              .limit(1)
+              .executeTakeFirst()) !== undefined);
 
         // Create reversing item ledger entries
         const reversingItemLedgerEntries: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
@@ -11881,6 +12019,11 @@ export async function postSalesInvoice(
           if (locked?.status === "Voided") {
             throw new InvalidInputError("Sales invoice is already voided");
           }
+          await refuseVoidOfSettledInvoice(trx, "sales", {
+            companyId,
+            invoiceId,
+            status: locked?.status
+          });
           await lockOrderLinesAsRead(
             trx,
             "salesOrderLine",
@@ -11948,6 +12091,12 @@ export async function postSalesInvoice(
             journalLineReference: entry.journalLineReference,
             companyId
           }));
+
+          // The position lock before any schedule row, as a recognition
+          // proposal and a run's Recalculate, Post, Reverse and Delete take it
+          // before they touch the run or its schedule rows. Taken after them,
+          // a void holding a Draft run's row deadlocked with that run.
+          if (holdsSchedules) await lockContractPositions(trx, companyId);
 
           if (invoiceLineIds.length > 0) {
             // Re-checked under lock: a run may have posted since the check
@@ -12225,7 +12374,8 @@ export async function postSalesInvoice(
             "journalId"
           >[] = [];
           if (contractInvoiceLines.length > 0) {
-            await lockContractPositions(trx, companyId);
+            // The position lock is held (holdsSchedules): taken above, before
+            // the schedule rows.
             const invoiceEntries = await trx
               .selectFrom("customerContractLedgerEntry")
               .select([
@@ -15373,6 +15523,12 @@ export function postPaymentTransaction(
         .where("id", "=", paymentId)
         .where("companyId", "=", companyId)
         .execute();
+      // The requests it settled are unpaid again, with the void or not at all.
+      await releasePaymentRequestsOfPayment(trx, {
+        companyId,
+        userId,
+        paymentId
+      });
       return { journalId: reversalId };
     }
 
@@ -18333,15 +18489,6 @@ export async function postPurchaseInvoice(
         PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR
       );
 
-      if (
-        invoice.data.status === "Paid" ||
-        invoice.data.status === "Partially Paid"
-      ) {
-        throw new Error(
-          "Cannot void a purchase invoice with payments applied. Reverse the payment first."
-        );
-      }
-
       const [originalItemLedger, postedJournalLines, originalCostLedger] =
         await inOrder([
           () => many(db, "itemLedger", { documentId: invoiceId, companyId }),
@@ -18748,6 +18895,11 @@ export async function postPurchaseInvoice(
         if (locked?.status === "Voided") {
           throw new InvalidInputError("Purchase invoice is already voided");
         }
+        await refuseVoidOfSettledInvoice(trx, "purchase", {
+          companyId,
+          invoiceId,
+          status: locked?.status
+        });
         // Every line of the orders: the order's status is set from them.
         await lockOrderLinesAsRead(
           trx,
@@ -18946,6 +19098,17 @@ export async function postPurchaseInvoice(
           await trx
             .insertInto("costLedger")
             .values(reversingCostLedger)
+            .execute();
+          // A reversed layer feeds no later issue.
+          await trx
+            .updateTable("costLedger")
+            .set({ remainingQuantity: 0 })
+            .where(
+              "id",
+              "in",
+              plainCostLedgerVoid.map((entry) => entry.id)
+            )
+            .where("companyId", "=", companyId)
             .execute();
         }
 
@@ -20675,6 +20838,17 @@ export async function postPurchaseInvoice(
         .where("id", "=", invoiceId)
         .where("companyId", "=", companyId)
         .execute();
+
+      // In this transaction, after the invoice is Open: a failed post leaves
+      // no request behind. The Ramp sweep picks a Ready request up after
+      // commit; nothing here calls Ramp.
+      await createAutomaticPaymentRequest(trx, {
+        companyId,
+        userId,
+        invoiceId,
+        dueDate: purchaseInvoice.data?.dateDue ?? dateDue ?? null,
+        purchaseOrderIds: [...new Set(invoicePurchaseOrderIds)]
+      });
     });
 
     return {
@@ -21243,6 +21417,12 @@ export async function deleteForceDeleteDocument(
           ])
         )
         .execute();
+      // A payment request it settled is unpaid again (and its FK released).
+      await releasePaymentRequestsOfPayment(trx, {
+        companyId,
+        userId,
+        paymentId: document.id
+      });
       await trx
         .deleteFrom("payment")
         .where("id", "=", document.id)
@@ -24079,4 +24259,88 @@ async function postPurchaseInvoiceRoundingJournal(
   }
 
   return { journalId: journal.id, journalEntryId };
+}
+
+// --- Payment requests (operation helpers) ---------------------------------
+
+export function asPaymentRequestTarget(t: {
+  purchaseInvoiceId?: string;
+  purchaseOrderId?: string;
+}) {
+  return t.purchaseInvoiceId
+    ? { purchaseInvoiceId: t.purchaseInvoiceId }
+    : { purchaseOrderId: t.purchaseOrderId! };
+}
+
+/** Runs `fn` in one transaction; a refusal rolls back and returns as a rule error. */
+export async function inPaymentRequestTx<R>(
+  ctx: ServiceContext,
+  fn: (db: ServiceContext["asSystem"]["pg"]) => Promise<R>
+) {
+  const settled = await ctx.transaction(async (tx) => {
+    try {
+      return await fn(tx.asSystem.pg);
+    } catch (err) {
+      if (err instanceof PaymentRequestRefusal) {
+        return ctx.error("rule", err.message);
+      }
+      throw err;
+    }
+  });
+  return settled.error ? settled.error : settled.data;
+}
+
+/**
+ * After a request becomes Ready, start the Ramp sync instead of waiting for
+ * the hourly sweep. Best effort: the sweep selects Ready requests anyway, so a
+ * lost trigger delays a bill and loses nothing.
+ */
+export async function queueRampPaymentRequestPush(
+  ctx: ServiceContext,
+  /** Queue only when this invoice now holds a Ready request. */
+  only?: { purchaseInvoiceId: string }
+) {
+  try {
+    let query = ctx.asSystem.pg
+      .selectFrom("companyIntegration as ci")
+      .select("ci.id")
+      .where("ci.id", "=", "ramp")
+      .where("ci.companyId", "=", ctx.company.id)
+      .where("ci.active", "=", true);
+    if (only) {
+      query = query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("paymentRequest as r")
+            .select("r.id")
+            .where("r.companyId", "=", ctx.company.id)
+            .where("r.purchaseInvoiceId", "=", only.purchaseInvoiceId)
+            .where("r.status", "=", "Ready")
+        )
+      );
+    }
+    const ramp = await query.executeTakeFirst();
+    if (ramp) {
+      await trigger("ramp-sync", {
+        companyId: ctx.company.id,
+        reason: "payment-request"
+      });
+    }
+  } catch (err) {
+    logger.warning("Failed to queue the Ramp sync for a payment request", {
+      companyId: ctx.company.id,
+      error: err
+    });
+  }
+}
+
+/** Queues the Ramp push when `result` is a Ready request (not a refusal). */
+export async function afterPaymentRequestWrite<R>(
+  ctx: ServiceContext,
+  result: R
+) {
+  if ((result as { status?: string } | null)?.status === "Ready") {
+    await queueRampPaymentRequestPush(ctx);
+  }
+  return result;
 }

@@ -697,7 +697,13 @@ export const PROCEDURES: ProcedureSpec[] = [
             type: "Inspection",
             instruction:
               "Inspect harness lacing, thermocouple bond points and MLI closeouts for cycling damage. Photograph any finding.",
-            required: false
+            required: false,
+            // Optional: the seeded records of finished jobs carry no photos.
+            photoCaptures: [
+              { label: "Harness lacing", required: false },
+              { label: "Thermocouple bond points", required: false },
+              { label: "MLI closeouts", required: false }
+            ]
           }
         ]
       }

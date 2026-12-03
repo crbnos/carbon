@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { delimiter } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { parse } from "dotenv";
-import { type ExecaChildProcess, execa } from "execa";
+import { execa, type ResultPromise } from "execa";
 import { dirname, join } from "pathe";
 import pc from "picocolors";
 import { STACK_STATE_ENV } from "../../stack-state.js";
@@ -36,7 +36,7 @@ function isNoiseLine(line: string): boolean {
 // Copies a child's output to ours, each line prefixed, `skip`ped lines left
 // out. The readers close when it exits, so a crash-looping app leaks none.
 function prefixOutput(
-  child: ExecaChildProcess,
+  child: ResultPromise,
   prefix: string,
   skip: (line: string) => boolean
 ): void {
@@ -53,7 +53,7 @@ function prefixOutput(
       })
     );
   }
-  child.once("exit", () => {
+  child.nodeChildProcess.once("exit", () => {
     for (const dispose of disposers) dispose();
   });
 }
@@ -135,9 +135,9 @@ export function spawnApps(opts: {
 
   // The live child per app slot; supervisors swap these on restart and
   // `shutdown()` signals whatever is current.
-  const current: (ExecaChildProcess | undefined)[] = new Array(apps.length);
+  const current: (ResultPromise | undefined)[] = new Array(apps.length);
 
-  const spawnOne = (id: string): ExecaChildProcess => {
+  const spawnOne = (id: string): ResultPromise => {
     const color = isRoute(id) ? pc[ROUTE_STYLE[id].color] : (s: string) => s;
     // Hostnames come from `portless alias` (registerAliases), not portless's
     // own naming, which would mangle the `<app>.<prefix>.dev` format.
@@ -178,7 +178,8 @@ export function spawnApps(opts: {
 
   const shutdown = (signal: "SIGTERM" | "SIGKILL") => {
     for (const c of current) {
-      if (c && c.exitCode === null) killGroup(c, signal);
+      if (c && c.nodeChildProcess.exitCode === null)
+        killGroup(c.nodeChildProcess, signal);
     }
   };
 
@@ -212,7 +213,7 @@ export function spawnApps(opts: {
         if (shuttingDown) return resolve();
         const child = spawnOne(id);
         current[slot] = child;
-        child.on("exit", (code, signal) => {
+        child.nodeChildProcess.on("exit", (code, signal) => {
           if (shuttingDown) return resolve();
           const reason = signal ? signal : `code ${code}`;
           const now = Date.now();
@@ -345,20 +346,17 @@ export function assemblerCargoTargetDir(env: NodeJS.ProcessEnv): string {
   );
 }
 
-const auxChildren = new Set<ExecaChildProcess>();
+const auxChildren = new Set<ResultPromise>();
 // The ones whose exit ends a run with no dev servers: not the stripe listener.
-const watchedChildren = new Set<ExecaChildProcess>();
+const watchedChildren = new Set<ResultPromise>();
 
 let auxShutdownHooked = false;
 
 // The processes crbn spawns beside the dev servers. A Ctrl+C stops them.
-function trackAuxChild(
-  child: ExecaChildProcess,
-  watched = true
-): ExecaChildProcess {
+function trackAuxChild(child: ResultPromise, watched = true): ResultPromise {
   auxChildren.add(child);
   if (watched) watchedChildren.add(child);
-  child.once("exit", () => {
+  child.nodeChildProcess.once("exit", () => {
     auxChildren.delete(child);
     watchedChildren.delete(child);
   });
@@ -371,20 +369,22 @@ function trackAuxChild(
 
 export function stopAuxApps(): void {
   for (const child of auxChildren) {
-    if (child.exitCode === null) killGroup(child);
+    if (child.nodeChildProcess.exitCode === null)
+      killGroup(child.nodeChildProcess);
   }
 }
 
 export function whenAuxAppExits(): Promise<void> {
   return new Promise<void>((resolve) => {
-    for (const child of watchedChildren) child.once("exit", () => resolve());
+    for (const child of watchedChildren)
+      child.nodeChildProcess.once("exit", () => resolve());
   });
 }
 
 export function spawnAssembler(opts: {
   root: string;
   ports: PortMap;
-}): ExecaChildProcess | null {
+}): ResultPromise | null {
   const { root, ports } = opts;
   const port = ports.PORT_ASSEMBLER;
   const prefix = ASSEMBLER_PREFIX;
@@ -458,7 +458,7 @@ export function spawnEmailPreview(opts: {
   root: string;
   ports: PortMap;
   command?: () => { file: string; args: string[] };
-}): ExecaChildProcess {
+}): ResultPromise {
   const { root, ports, command } = opts;
   const port = ports.PORT_EMAIL;
   const { file, args } = command?.() ?? {
@@ -485,7 +485,7 @@ export function spawnEmailPreview(opts: {
 
 // Stopped with the other helper processes; services-only mode `unref()`s it
 // to outlive crbn, and `crbn down` stops it then.
-export function spawnStripeListener(root: string): ExecaChildProcess {
+export function spawnStripeListener(root: string): ResultPromise {
   return trackAuxChild(
     execa("pnpm", ["run", "dev:stripe"], {
       cwd: root,
@@ -530,23 +530,6 @@ export async function syncEnvSymlinks(root: string) {
     process.stderr.write(r.stderr?.toString() ?? "");
     throw new Error(`setup-env-files failed (exit ${r.exitCode})`);
   }
-}
-
-// Re-link .ai/ rules and skills into the .claude/ and .codex/ harness dirs.
-// Those symlinks are gitignored, so a fresh worktree has none until this runs;
-// and `pnpm install`'s `prepare` hook only fires when the lockfile changes, so
-// `crbn up` can't lean on it to keep them fresh. The script is idempotent and
-// fast (just recreates symlinks) — safe to run on every boot. Non-fatal: skills
-// are dev tooling, so a failure warns rather than aborting the stack boot.
-export async function installSkills(root: string): Promise<boolean> {
-  const script = join(root, ".ai", "scripts", "install-skills.sh");
-  if (!existsSync(script)) return false;
-  const r = await execa("bash", [script], { cwd: root, reject: false });
-  if (r.exitCode !== 0) {
-    process.stderr.write(r.stderr?.toString() ?? "");
-    return false;
-  }
-  return true;
 }
 
 // Dev servers and the stripe listener are spawned `detached: true`, so they

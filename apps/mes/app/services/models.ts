@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
+import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -121,6 +122,22 @@ export const convertEntityValidator = z.object({
  */
 export const inspectionFailedResult = "Failed";
 
+// The photos of an Inspection step, already uploaded under the step's folder.
+// Whether each one exists, is an image and is enough is the server's decision
+// (`checkStepFiles`); its name and type are read from storage. Bounded by the
+// most photos a step can ask for, so a crafted post can't make the server look
+// up an unbounded list while it holds the step locks.
+const stepFiles = z
+  .array(
+    z.object({
+      path: z.string().min(1),
+      photoCaptureId: zfd.text(z.string().optional())
+    })
+  )
+  .max(MAX_PHOTO_CAPTURES)
+  .optional()
+  .default([]);
+
 export const stepRecordValidator = z.object({
   index: zfd.numeric(z.number()),
   // The unit a serial step is recorded for; the server keys the record by its
@@ -132,7 +149,11 @@ export const stepRecordValidator = z.object({
   booleanValue: zfd
     .text(z.enum(["true", "false"]).transform((val) => val === "true"))
     .optional(),
-  userValue: zfd.text(z.string().optional())
+  userValue: zfd.text(z.string().optional()),
+  files: stepFiles,
+  // The record window sends every photo the record keeps, so a photo it does
+  // not send is removed. An older page sends none, and the record keeps its own.
+  filesSent: zfd.checkbox({ trueValue: "true" })
 });
 
 // The record window starts a Measurement step empty, so recording one needs a
@@ -154,10 +175,19 @@ export const batchStepRecordsValidator = z.object({
         booleanValue: zfd
           .text(z.enum(["true", "false"]).transform((val) => val === "true"))
           .optional(),
-        userValue: zfd.text(z.string().optional())
+        userValue: zfd.text(z.string().optional()),
+        files: stepFiles
       })
     )
     .min(1, { message: "Record at least one job" })
+    // One row per job's step: the write upserts by step, and Postgres refuses
+    // to touch one row twice in a statement.
+    .refine(
+      (records) =>
+        new Set(records.map((r) => r.jobOperationStepId)).size ===
+        records.length,
+      { message: "Each job can be recorded once" }
+    )
 });
 
 export const issueValidator = z.object({

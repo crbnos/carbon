@@ -1557,7 +1557,7 @@ export async function insertGauge(
     locationId?: string;
     storageUnitId?: string;
     calibrationIntervalInMonths?: number;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; gaugeId: string } | null;
@@ -1636,7 +1636,7 @@ export async function updateGauge(
     locationId?: string | null;
     storageUnitId?: string | null;
     calibrationIntervalInMonths?: number;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -2119,12 +2119,12 @@ export async function upsertGaugeType(
     | (Omit<z.infer<typeof gaugeTypeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof issueTypeValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in gaugeType) {
@@ -2165,7 +2165,7 @@ export async function insertIssue(
     supplierId?: string;
     salesOrderLineId?: string;
     operationSupplierProcessId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; nonConformanceId: string } | null;
@@ -2431,7 +2431,7 @@ export async function updateIssue(
     quantity?: number;
     requiredActionIds?: string[];
     approvalRequirements?: (typeof nonConformanceApprovalRequirement)[number][];
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -2564,12 +2564,12 @@ export async function upsertIssueType(
     | (Omit<z.infer<typeof issueTypeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof issueTypeValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in nonConformanceType) {
@@ -4980,7 +4980,7 @@ async function subdivideBatchEntity(
       // Non-null in the node Insert type; the builder types them nullable.
       sourceDocument: "Item",
       sourceDocumentId: source.sourceDocumentId,
-      attributes: split.childEntityInsert.attributes as Json,
+      attributes: split.childEntityInsert.attributes as NonNullable<Json>,
       // NC-linked lots may be On Hold — the subdivided half inherits the
       // source's status, not a blanket Available.
       status: source.status ?? "Available"

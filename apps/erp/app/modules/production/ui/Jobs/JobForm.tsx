@@ -757,6 +757,7 @@ const JobForm = ({
             <TabsContent value="bulk" className="w-full">
               <Card>
                 <ValidatedForm
+                  data-testid={getTestId("form", "job.bulk")}
                   method="post"
                   action={path.to.newBulkJob}
                   validator={bulkJobValidator}

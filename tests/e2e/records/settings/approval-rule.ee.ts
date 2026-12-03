@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: LicenseRef-Carbon-Commercial
+// Carbon Enterprise file, licensed only under the Carbon Commercial License
+// (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
+
+import type { approvalRuleValidator } from "@carbon/ee/approvals";
+import {
+  any,
+  form,
+  type RecordContext,
+  type TestFormInput
+} from "@carbon/testing/helpers";
+
+const newRule =
+  form<TestFormInput<typeof approvalRuleValidator>>("approvalRule");
+
+/** Makes every new supplier wait for an approval, which any employee gives. */
+export async function requireSupplierApproval({ app, ui }: RecordContext) {
+  await app.open("/x/settings/approval-rules/new?type=supplier");
+  const rule = ui.form("approvalRule");
+  await rule.press("Who Can Approve");
+  await rule.press("All Employees");
+  await ui.save(newRule, { defaultApproverId: any, enabled: true });
+}

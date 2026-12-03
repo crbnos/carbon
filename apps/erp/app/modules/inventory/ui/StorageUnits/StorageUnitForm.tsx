@@ -21,6 +21,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import { PrintButton } from "~/components";
@@ -113,6 +114,7 @@ const StorageUnitForm = ({
       >
         <ModalDrawerContent size={isPhoneEdit ? "full" : undefined}>
           <ValidatedForm
+            data-testid={getTestId("form", "storageUnit")}
             validator={storageUnitValidator}
             method="post"
             action={

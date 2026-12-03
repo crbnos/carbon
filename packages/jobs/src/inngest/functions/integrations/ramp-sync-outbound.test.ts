@@ -10,7 +10,7 @@ import {
   OUTBOUND_PAGE_SIZE
 } from "./ramp-sync-outbound";
 
-// Which orders and invoices are found is in the ERP's database tests
+// Which orders are found is in the ERP's database tests
 // (ramp-outbound-candidates.test.ts).
 
 const pushed = {
@@ -50,15 +50,16 @@ async function load(
 
 describe("loadRampOutboundCandidates", () => {
   // The provider's own toggles, never the generic defaults, where both are on.
+  // Invoices are never walked: they reach Ramp through their payment requests.
   it.each([
-    [{ bill: pushed }, ["purchaseInvoice"], ["purchase orders: push disabled"]],
-    [{ purchaseOrder: pushed }, ["purchaseOrder"], ["invoices: push disabled"]],
+    [{ bill: pushed }, [], ["purchase orders: push disabled"]],
+    [{ purchaseOrder: pushed, bill: pushed }, ["purchaseOrder"], []],
     [
-      { bill: { ...pushed, direction: "pull-from-accounting" } },
+      { purchaseOrder: { ...pushed, direction: "pull-from-accounting" } },
       [],
-      ["purchase orders: push disabled", "invoices: push disabled"]
+      ["purchase orders: push disabled"]
     ],
-    [{}, [], ["purchase orders: push disabled", "invoices: push disabled"]]
+    [{}, [], ["purchase orders: push disabled"]]
   ])("with %o reads only %o", async (configs, tables, skippedReasons) => {
     const { result, asked } = await load(configs);
     expect(asked).toEqual(tables);
@@ -74,8 +75,7 @@ describe("loadRampOutboundCandidates", () => {
     );
     expect(asked).toHaveLength(3);
     expect(result.scanned).toEqual({
-      purchaseOrders: 2 * OUTBOUND_PAGE_SIZE + 1,
-      invoices: 0
+      purchaseOrders: 2 * OUTBOUND_PAGE_SIZE + 1
     });
   });
 

@@ -370,7 +370,8 @@ import {
   partNumberLinesRefusal
 } from "./settings.utils";
 
-const jsonb = (value: unknown) => sql<Json>`${JSON.stringify(value)}::jsonb`;
+const jsonb = (value: unknown) =>
+  sql<NonNullable<Json>>`${JSON.stringify(value)}::jsonb`;
 
 const PUBLIC_STORAGE_URL_PREFIX = `${SUPABASE_URL}/storage/v1/object/public/public/`;
 
@@ -1366,8 +1367,8 @@ export async function upsertDocumentSection(
           companyId: documentSection.companyId,
           name: documentSection.name,
           placement: documentSection.placement,
-          content: documentSection.content as Json,
-          config: (documentSection.config ?? {}) as Json,
+          content: documentSection.content as NonNullable<Json>,
+          config: (documentSection.config ?? {}) as NonNullable<Json>,
           createdBy: actor,
           updatedBy: actor,
           updatedAt: new Date().toISOString()
@@ -1382,8 +1383,8 @@ export async function upsertDocumentSection(
       .from("documentSection")
       .insert({
         ...documentSection,
-        content: documentSection.content as Json,
-        config: (documentSection.config ?? {}) as Json
+        content: documentSection.content as NonNullable<Json>,
+        config: (documentSection.config ?? {}) as NonNullable<Json>
       })
       .select("id");
   }
@@ -1393,8 +1394,8 @@ export async function upsertDocumentSection(
       .from("documentSection")
       .update({
         ...update,
-        content: update.content as Json,
-        config: (update.config ?? {}) as Json,
+        content: update.content as NonNullable<Json>,
+        config: (update.config ?? {}) as NonNullable<Json>,
         updatedAt: new Date().toISOString()
       })
       .eq("id", id ?? "")
@@ -3364,7 +3365,7 @@ export async function upsertCompanyIntegration(
 
   const result = await client
     .from("companyIntegration")
-    .upsert([{ ...update, metadata: config as Json }], {
+    .upsert([{ ...update, metadata: config as NonNullable<Json> }], {
       onConflict: "id,companyId"
     })
     .select()
@@ -3765,7 +3766,7 @@ export async function updateIntegrationMetadata(
       .from("companyIntegration")
       .update(
         sanitize({
-          metadata: config as Json,
+          metadata: config as NonNullable<Json>,
           updatedAt: new Date().toISOString(),
           updatedBy
         })
@@ -9839,7 +9840,9 @@ export async function saveOnshapePropertyMap(
     const updated = await db
       .updateTable("companyIntegration")
       .set({
-        metadata: sql<Json>`((jsonb_set(jsonb_set(metadata::jsonb, '{propertyMap}', ${JSON.stringify(
+        metadata: sql<
+          NonNullable<Json>
+        >`((jsonb_set(jsonb_set(metadata::jsonb, '{propertyMap}', ${JSON.stringify(
           mapEntries
         )}::jsonb, true), '{descriptionModes}', ${JSON.stringify(
           descriptionModes

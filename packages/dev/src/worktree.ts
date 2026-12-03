@@ -497,7 +497,7 @@ async function pickFreePort(taken: Set<number>): Promise<number> {
 
 // Supabase's well-known dev token shape, so all downstream services
 // (gotrue, postgrest, the API gateway, storage, studio) accept them without further config.
-function generateJwtCreds(): JwtCreds {
+export function generateJwtCreds(): JwtCreds {
   const secret = randomBytes(32).toString("hex");
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + 10 * 365 * 24 * 60 * 60;

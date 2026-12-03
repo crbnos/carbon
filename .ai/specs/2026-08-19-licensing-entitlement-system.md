@@ -34,7 +34,7 @@ Every one of the 10 gated features — `API_KEYS`, `WEBHOOKS`, `INTEGRATIONS`, `
 `AUDIT_LOG`, `EMAIL_NOTIFICATIONS`, `STORAGE_RULES`, `CUSTOMER_PORTALS`, `AI_AGENT`,
 `WORKFLOWS` — is reachable on any self-hosted install via a direct route or action.
 
-This is *documented intended behaviour* (`.claude/rules/billing-system.md`: "Gating is a
+This is *documented intended behaviour* (`packages/stripe/docs/billing-system.md`: "Gating is a
 no-op off Cloud"), which makes closing it a **contract change, not a bug fix**. It
 contradicts the commercial position that self-host is Community-only and EE requires a
 paid licence.
@@ -525,13 +525,13 @@ workspace column.
       next `licenseCheckIn` row.
 - [ ] Revoking a licence in the control plane causes the next check-in to drop the install
       to `COMMUNITY_FLOOR`.
-- [ ] `.claude/rules/billing-system.md` no longer states that gating is a no-op off Cloud.
+- [ ] `packages/stripe/docs/billing-system.md` no longer states that gating is a no-op off Cloud.
 
 ## Risks
 
 | Risk | Severity | Mitigation |
 |---|---|---|
-| Closing off-cloud gating breaks existing self-hosted installs | High | Accepted deliberately (Q1). Release-note it as a breaking change; the upgrade path is buying a licence. `.claude/rules/billing-system.md` rewritten in the same PR |
+| Closing off-cloud gating breaks existing self-hosted installs | High | Accepted deliberately (Q1). Release-note it as a breaking change; the upgrade path is buying a licence. `packages/stripe/docs/billing-system.md` rewritten in the same PR |
 | Fail-open is exploitable by inducing DB read failures | Medium | Only reachable by an actor who can already disrupt the tenant's own Postgres; scoped to the 60 s TTL; every occurrence alerts. **Bounded by the access-control invariant** — failing open enables features, never data visibility, so the worst case is a feature the customer has not paid for, never a disclosure |
 | Advanced RBAC is sold, and a lapse lifts a narrowing rule → org-wide exposure | High | The enforcement/configurability split: the licence gates authoring, never the RLS engine; `accessControl` features freeze (never pause) at `terminatesAt`; and no licence path may write the permission tables. This is exactly Infisical's `rbac: false` fail-to-floor leak, forbidden here by two build-enforced `@carbon/checks` rules |
 | Licence-server outage indirectly widens access | High | Impossible by construction: an outage can only affect entitlement *state*, which never reaches `userPermission` or any RLS policy. The worst an outage produces is a frozen access-control rule (still enforcing) plus features failing open — never a lifted restriction |
@@ -551,7 +551,7 @@ workspace column.
       self-hosted installs reach today?** — **Answer: close outright.** Next release
       enforces; no deprecation window, no grandfather flag. Consistent with the commercial
       position that self-host is Community-only and EE requires a paid licence. Cost:
-      `.claude/rules/billing-system.md` must be rewritten and this is a release-noted
+      `packages/stripe/docs/billing-system.md` must be rewritten and this is a release-noted
       breaking change.
 - [x] **What does `COMMUNITY_FLOOR` contain?** — **Answer: same as Starter (zero of the 10
       gated features), revisit on self-host telemetry.** Chosen as the reversible direction:

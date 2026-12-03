@@ -471,7 +471,7 @@ cd docs && for l in $(grep -oh "](/docs/[^)]*)" content/guides/project-to-cash.m
 
 **Depends on:** Task 17
 **Files:**
-- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Contracts), `.claude/rules/project-billing.md`, `.claude/rules/projects-system.md`
+- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Contracts), `apps/erp/app/modules/projects/docs/project-billing.md`, `apps/erp/app/modules/projects/docs/projects-system.md`
 
 **Steps:**
 1. Describe `billingBasis`, the two lists, the project setup steps, the gap list, the server guard and the coverage filter.
@@ -479,7 +479,7 @@ cd docs && for l in $(grep -oh "](/docs/[^)]*)" content/guides/project-to-cash.m
 
 **Verify:**
 ```bash
-grep -n "billingBasis" apps/erp/app/modules/sales/AGENTS.md .claude/rules/project-billing.md | head
+grep -n "billingBasis" apps/erp/app/modules/sales/AGENTS.md apps/erp/app/modules/projects/docs/project-billing.md | head
 # Expected: matches in both files.
 ```
 
@@ -982,7 +982,7 @@ pnpm db:check:datasets
 **Depends on:** Tasks 21 to 37
 **Files:**
 - Modify: `docs/content/guides/project-to-cash.mdx` — a prototype CLIN section: Build, run the job, Deliver, invoice
-- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Contracts), `.claude/rules/project-billing.md`, `.claude/rules/projects-system.md`, `.claude/rules/government-contracting.md` (shop labor under DCAA), `.claude/rules/shipments-receipts-ui-patterns.md` (the `Customer Contract` source)
+- Modify: `apps/erp/app/modules/sales/AGENTS.md` (Contracts), `apps/erp/app/modules/projects/docs/project-billing.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `apps/erp/app/modules/projects/docs/government-contracting.md` (shop labor under DCAA), `apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md` (the `Customer Contract` source)
 - Modify: `.ai/runs/2026-10-21-project-contracts.md` — PASS lines
 
 **Steps:**

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { filteringSupabase } from "@e2e/helpers/filtering-supabase-fake";
+import { filteringSupabase } from "@tests/helpers/filtering-supabase-fake";
 import { describe, expect, it } from "vitest";
 import { readDefaultPurchaseOrderSupplierParties } from "~/modules/purchasing/purchasing.models";
 import {

@@ -4,7 +4,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { execa, execaSync } from "execa";
+import { execa } from "execa";
 import { join } from "pathe";
 import {
   OAUTH_HOST,
@@ -60,7 +60,7 @@ export function startProxyDaemon() {
     preferLocal: true,
     extendEnv: false,
     env: portlessEnv()
-  }).unref();
+  }).nodeChildProcess.unref();
 }
 
 // ---------------------------------------------------------------------------
@@ -210,10 +210,10 @@ export function proxyIssue(): string | null {
 }
 
 // A root proxy watches routes.json (fs.watch) and writes /etc/hosts itself.
-export function proxyRunsAsRoot(): boolean {
+export async function proxyRunsAsRoot(): Promise<boolean> {
   const pid = proxyPid();
   if (!pid) return false;
-  const r = execaSync("ps", ["-p", String(pid), "-o", "user="], {
+  const r = await execa("ps", ["-p", String(pid), "-o", "user="], {
     reject: false
   });
   return r.stdout.trim() === "root";

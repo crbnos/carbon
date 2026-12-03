@@ -830,7 +830,7 @@ pnpm --filter @carbon/checks test
 **Depends on:** Tasks 1–13
 **Files:**
 - Modify: `packages/workflows/AGENTS.md`
-- Create: `.claude/rules/workflow-event-catalog.md`
+- Create: `packages/ee/src/workflows/docs/workflow-event-catalog.md`
 - Modify: `.ai/specs/2026-07-30-workflows-event-catalog.md` — changelog entry + the CatalogEvent `label` deviation
 - Copy from (precedent): `.claude/rules/agent-knowledge-base.md` (tone/shape for a generated-artifact rule)
 
@@ -841,7 +841,7 @@ pnpm --filter @carbon/checks test
    build-time macro (plain Node/vitest cannot import `labels.generated.ts`);
    `src/definition/` must never import `src/catalog/`; `@carbon/database` is
    type-only (devDependency).
-2. New rule `.claude/rules/workflow-event-catalog.md` with frontmatter
+2. New rule `packages/ee/src/workflows/docs/workflow-event-catalog.md` with frontmatter
    `paths: ["packages/workflows/src/catalog/**", "scripts/generate-workflow-catalog.ts", "scripts/check-workflow-catalog.ts"]`
    covering: the two hand-written inputs, the generator, the two outputs, the
    five checks, how to add an entity/moment, and the raise-site rules (service
@@ -852,7 +852,7 @@ pnpm --filter @carbon/checks test
 
 **Verify:**
 ```bash
-ls .claude/rules/workflow-event-catalog.md
+ls packages/ee/src/workflows/docs/workflow-event-catalog.md
 # Expected: exists; content matches the implemented reality (spot-check paths)
 ```
 

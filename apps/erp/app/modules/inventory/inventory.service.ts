@@ -2566,7 +2566,7 @@ export async function updateTrackedEntityExpiry(
       .from("trackedEntity")
       .update({
         expirationDate: args.expirationDate,
-        attributes: nextAttrs as unknown as Json
+        attributes: nextAttrs as unknown as NonNullable<Json>
       })
       .eq("id", args.trackedEntityId)
       .select("id")
@@ -3071,7 +3071,7 @@ export async function insertInventoryCount(
     scope?: Json;
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -4648,13 +4648,13 @@ export async function upsertKanban(
     | (Omit<z.infer<typeof kanbanValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof kanbanValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   // kanban has no customFields column. Its kanbanId is numbered by the
@@ -4710,13 +4710,13 @@ export async function upsertReceipt(
         receiptId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof receiptValidator>, "id" | "receiptId"> & {
         id: string;
         receiptId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in receipt) {
@@ -4761,7 +4761,7 @@ export async function upsertStorageUnit(
         kitRack?: boolean;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof storageUnitValidator>,
@@ -4771,7 +4771,7 @@ export async function upsertStorageUnit(
         kitRack?: boolean;
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in storageUnit) {
@@ -4801,12 +4801,12 @@ export async function upsertShippingMethod(
     | (Omit<z.infer<typeof shippingMethodValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof shippingMethodValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in shippingMethod) {
@@ -4835,13 +4835,13 @@ export async function upsertShipment(
         shipmentId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof shipmentValidator>, "id" | "shipmentId"> & {
         id: string;
         shipmentId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in shipment) {
@@ -4866,7 +4866,7 @@ export async function upsertStockTransfer(
         stockTransferId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
@@ -4874,7 +4874,7 @@ export async function upsertStockTransfer(
         stockTransferId: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   if ("createdBy" in stockTransfer) {
@@ -4949,13 +4949,13 @@ export async function upsertWarehouseTransfer(
         transferId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof warehouseTransferValidator>, "id" | "transferId"> & {
         id: string;
         transferId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in transfer) {
@@ -5170,13 +5170,13 @@ export async function upsertStorageType(
         nonNettable?: boolean;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof storageTypeValidator>, "id" | "nonNettable"> & {
         nonNettable?: boolean;
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in storageType) {
@@ -5673,13 +5673,13 @@ export async function upsertPickingList(
         pickingListId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof pickingListValidator>, "id" | "pickingListId"> & {
         id: string;
         pickingListId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in pickingList) {
@@ -7032,7 +7032,7 @@ export async function insertStockTransfer(
     companyId: string;
     createdBy: string;
     stockTransferId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; stockTransferId: string } | null;
@@ -7121,7 +7121,7 @@ export async function insertWarehouseTransfer(
     expectedReceiptDate?: string;
     notes?: string;
     reference?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; transferId: string } | null;
@@ -7192,7 +7192,7 @@ export async function updateStockTransfer(
     locationId?: string;
     stockTransferId?: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -7227,7 +7227,7 @@ export async function updateWarehouseTransfer(
     notes?: string;
     reference?: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -9869,7 +9869,7 @@ export async function assignBatchToUnnumberedStock(
               at: datetime.timestamp(),
               reason
             }
-          } as unknown as Json,
+          } as unknown as NonNullable<Json>,
           companyId,
           createdBy: userId
         })
@@ -10425,20 +10425,56 @@ export async function fetchJobStepRecords(
   companyId: string,
   operationId?: string
 ): Promise<StepRecord[]> {
-  const records = await fetchAllRecords<StepRecord>(() => {
-    const query = client
-      .rpc("get_job_operation_step_records", {
-        p_job_id: jobId,
-        p_company_id: companyId
-      })
-      .select(
-        "id, jobOperationStepId, index, type, name, value, numericValue, booleanValue, userValue, unitOfMeasureCode, minValue, maxValue, operationId, operationDescription, itemId, itemReadableId, createdAt, createdBy"
-      );
-    if (operationId) query.eq("operationId", operationId);
-    return query.order("jobOperationStepId").order("index").order("id");
-  });
+  // The records and their photos, read side by side. The photos are found
+  // through their record's step and operation, so the read does not wait for
+  // the record ids.
+  type StepFileRow = NonNullable<StepRecord["files"]>[number] & {
+    stepRecordId: string;
+  };
+  const [records, files] = await Promise.all([
+    fetchAllRecords<StepRecord>(() => {
+      const query = client
+        .rpc("get_job_operation_step_records", {
+          p_job_id: jobId,
+          p_company_id: companyId
+        })
+        .select(
+          "id, jobOperationStepId, index, type, name, value, numericValue, booleanValue, userValue, unitOfMeasureCode, minValue, maxValue, operationId, operationDescription, itemId, itemReadableId, createdAt, createdBy"
+        );
+      if (operationId) query.eq("operationId", operationId);
+      return query.order("jobOperationStepId").order("index").order("id");
+    }),
+    fetchAllRecords<StepFileRow>(() => {
+      const query = client
+        .from("jobOperationStepRecordFile")
+        .select(
+          "id, stepRecordId, path, label, sortOrder, jobOperationStepRecord!inner(jobOperationStep!inner(operationId, jobOperation!inner(jobId)))"
+        )
+        .eq("companyId", companyId)
+        .eq(
+          "jobOperationStepRecord.jobOperationStep.jobOperation.jobId",
+          jobId
+        );
+      if (operationId) {
+        query.eq(
+          "jobOperationStepRecord.jobOperationStep.operationId",
+          operationId
+        );
+      }
+      return query.order("id");
+    })
+  ]);
   if (records.error) throw new Error(records.error.message);
-  return records.data ?? [];
+  if (files.error) throw new Error(files.error.message);
+  const rows = records.data ?? [];
+  const filesByRecord = Map.groupBy(
+    files.data ?? [],
+    (file) => file.stepRecordId
+  );
+  return rows.map((record) => ({
+    ...record,
+    files: filesByRecord.get(record.id) ?? []
+  }));
 }
 
 export async function fetchActivityStepRecords(
@@ -10793,7 +10829,7 @@ export async function enrichEntityPropertyLabels(
         const label = labelById.get(key);
         renamed[label && !(label in attrs) ? label : key] = value;
       }
-      return { ...entity, attributes: renamed as Json };
+      return { ...entity, attributes: renamed as NonNullable<Json> };
     })
   };
 }
@@ -11822,7 +11858,7 @@ export async function postInventoryCount(
                 userId,
                 at: nowIso
               }
-            } as unknown as Json,
+            } as unknown as NonNullable<Json>,
             companyId,
             createdBy: userId
           }))
@@ -12342,8 +12378,7 @@ export async function postStockTransfer(
         });
         if (binShortfall) throw new InvalidInputError(binShortfall);
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
 
         // Create item ledger entries for inventory transfer
         itemLedgerInserts.push({
@@ -12427,8 +12462,7 @@ export async function postStockTransfer(
         const currentPickedQuantity = stockTransferLine.pickedQuantity ?? 0;
 
         if (currentPickedQuantity > 0) {
-          const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-            [];
+          const itemLedgerInserts: ItemLedgerInsert[] = [];
 
           // Create reverse item ledger entries to undo the transfer
           itemLedgerInserts.push({
@@ -12576,8 +12610,7 @@ export async function postStockTransfer(
           );
         }
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
 
         // Create transfer activity
         const transferActivityId = nanoid();
@@ -12768,8 +12801,7 @@ export async function postStockTransfer(
         // an unrounded quantity against a lot the gate treated as whole.
         const entityQuantity = round(Number(trackedEntity.quantity));
         const transferQuantity = round(quantity);
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
 
         // Split the batch when transferring less than the whole entity: the
         // source entity keeps its id and is decremented; a NEW child entity
@@ -13009,8 +13041,7 @@ export async function postStockTransfer(
           trackedEntityId
         );
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
 
         // Create reverse item ledger entries to undo the transfer
         // First, remove the entity from the destination shelf (toStorageUnitId)
@@ -13175,8 +13206,7 @@ export async function postStockTransfer(
             `Lot ${trackedEntity.readableId ?? trackedEntityId} has no quantity left to unpick`
           );
         }
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
 
         const entityAttributes = (trackedEntity.attributes ?? {}) as Record<
           string,
@@ -15106,7 +15136,7 @@ export async function removeUnpickedPutAways(
 async function rejectedMoveReversals(
   trx: VoidGuardDb,
   args: { companyId: string; receiptId: string; userId: string; today: string }
-): Promise<Database["public"]["Tables"]["itemLedger"]["Insert"][]> {
+): Promise<ItemLedgerInsert[]> {
   const moves = await trx
     .selectFrom("itemLedger")
     .innerJoin("inspection", (join) =>
@@ -15733,7 +15763,7 @@ export async function postReceipt(
       if (purchaseOrderVoid.error)
         throw new Error("Failed to fetch purchase order");
 
-      const reversingItemLedger: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
+      const reversingItemLedger: ItemLedgerInsert[] =
         originalItemLedger.data.map((entry) => ({
           postingDate: today,
           itemId: entry.itemId,
@@ -16365,8 +16395,7 @@ export async function postReceipt(
         });
         if (supplier.error) throw new Error("Failed to fetch supplier");
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
         // Cost layers created by this receipt (the receipt is the sole creator
         // of purchase layers; the invoice adjusts them later). Rows flagged
         // isInvoiceFirst carry their PO line so the flush can exclude quantity
@@ -16386,7 +16415,7 @@ export async function postReceipt(
           receiptLineId: string;
           purchaseOrderLineId: string;
           quantity: number;
-          itemLedgerRows: Database["public"]["Tables"]["itemLedger"]["Insert"][];
+          itemLedgerRows: ItemLedgerInsert[];
         }[] = [];
         // Negative receipt lines (by index) consume layers at layer cost
         // inside the transaction (calculateCOGS), and book what they
@@ -16410,7 +16439,7 @@ export async function postReceipt(
           receiptLineId: string;
           purchaseOrderLineId: string;
           quantity: number;
-          itemLedgerRows: Database["public"]["Tables"]["itemLedger"]["Insert"][];
+          itemLedgerRows: ItemLedgerInsert[];
         }[] = [];
         // What each line books (a negative line at the cost it relieves),
         // for an Average item's unit cost.
@@ -18270,8 +18299,7 @@ export async function postReceipt(
         );
         const customerTypeId = customer.data?.customerTypeId ?? null;
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
         const costLedgerInserts: Database["public"]["Tables"]["costLedger"]["Insert"][] =
           [];
         const returnJournalLines: SalesReturnReceiptLine[] = [];
@@ -18807,8 +18835,7 @@ export async function postReceipt(
           throw new Error("Failed to fetch items");
         }
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
         const journalLineInserts: Omit<
           Database["public"]["Tables"]["journalLine"]["Insert"],
           "journalId"
@@ -20400,8 +20427,7 @@ export async function postShipment(
               }
             }
 
-            const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-              [];
+            const itemLedgerInserts: ItemLedgerInsert[] = [];
 
             // The journal's facts; the lines are built once the
             // transaction has relieved each item's cost.
@@ -21127,7 +21153,7 @@ export async function postShipment(
                     .values({
                       ...split.activityInsert,
                       attributes: split.activityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       sourceDocumentReadableId: shipmentHeader.shipmentId,
                       createdAt: today
                     })
@@ -21138,7 +21164,7 @@ export async function postShipment(
                     .values({
                       ...split.childEntityInsert,
                       attributes: split.childEntityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       createdAt: today
                     } as Insertable<KyselyDatabase["trackedEntity"]>)
                     .execute();
@@ -21170,7 +21196,8 @@ export async function postShipment(
                     .updateTable("trackedEntity")
                     .set({
                       quantity: split.parentUpdate.quantity,
-                      attributes: retainedAttributes as unknown as Json
+                      attributes:
+                        retainedAttributes as unknown as NonNullable<Json>
                     })
                     .where("id", "=", splitInfo.originalEntityId)
                     .where("companyId", "=", companyId)
@@ -21637,7 +21664,7 @@ export async function postShipment(
                     .values({
                       ...split.activityInsert,
                       attributes: split.activityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       sourceDocumentReadableId: shipmentHeader.shipmentId,
                       createdAt: today
                     })
@@ -21648,7 +21675,7 @@ export async function postShipment(
                     .values({
                       ...split.childEntityInsert,
                       attributes: split.childEntityInsert
-                        .attributes as unknown as Json,
+                        .attributes as unknown as NonNullable<Json>,
                       createdAt: today
                     } as Insertable<KyselyDatabase["trackedEntity"]>)
                     .execute();
@@ -21680,7 +21707,8 @@ export async function postShipment(
                     .updateTable("trackedEntity")
                     .set({
                       quantity: split.parentUpdate.quantity,
-                      attributes: retainedAttributes as unknown as Json
+                      attributes:
+                        retainedAttributes as unknown as NonNullable<Json>
                     })
                     .where("id", "=", splitInfo.originalEntityId)
                     .where("companyId", "=", companyId)
@@ -21772,8 +21800,7 @@ export async function postShipment(
             if (warehouseTransferLines.error)
               throw new Error("Failed to fetch warehouse transfer lines");
 
-            const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-              [];
+            const itemLedgerInserts: ItemLedgerInsert[] = [];
             const warehouseTransferLineUpdates: Record<
               string,
               Database["public"]["Tables"]["warehouseTransferLine"]["Update"]
@@ -21995,8 +22022,7 @@ export async function postShipment(
             }
             const customerTypeId = customer?.data?.customerTypeId ?? null;
 
-            const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-              [];
+            const itemLedgerInserts: ItemLedgerInsert[] = [];
             const trackedEntityUpdates: Record<
               string,
               {
@@ -22434,8 +22460,7 @@ export async function postShipment(
             }
             const supplierTypeId = supplier?.data?.supplierTypeId ?? null;
 
-            const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-              [];
+            const itemLedgerInserts: ItemLedgerInsert[] = [];
             const trackedEntityUpdates: Record<
               string,
               {
@@ -22858,7 +22883,7 @@ export async function postShipment(
                   .updateTable("trackedEntity")
                   .set({
                     quantity: built.parentUpdate.quantity,
-                    attributes: retainedAttributes as Json
+                    attributes: retainedAttributes as NonNullable<Json>
                   })
                   .where("id", "=", parent.id)
                   .where("companyId", "=", companyId)
@@ -23191,8 +23216,7 @@ export async function postShipment(
             });
             if (customer.error) throw new Error("Failed to fetch customer");
 
-            const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-              [];
+            const itemLedgerInserts: ItemLedgerInsert[] = [];
 
             const jobUpdates: Record<
               string,
@@ -23973,8 +23997,7 @@ export async function postShipment(
             if (warehouseTransferLines.error)
               throw new Error("Failed to fetch warehouse transfer lines");
 
-            const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-              [];
+            const itemLedgerInserts: ItemLedgerInsert[] = [];
             const warehouseTransferLineUpdates: Record<
               string,
               Database["public"]["Tables"]["warehouseTransferLine"]["Update"]
@@ -25491,7 +25514,7 @@ async function planInventoryAdjustment(
       .updateTable("trackedEntity")
       .set({
         expirationDate: providedExpirationDate,
-        attributes: nextAttrs as unknown as Json
+        attributes: nextAttrs as unknown as NonNullable<Json>
       })
       .where("id", "=", targetEntityId)
       .where("companyId", "=", companyId)
@@ -25732,7 +25755,8 @@ async function postScrap(
           ...split.childEntityInsert,
           sourceDocument: split.childEntityInsert.sourceDocument ?? "Item",
           sourceDocumentId: split.childEntityInsert.sourceDocumentId ?? itemId,
-          attributes: split.childEntityInsert.attributes as unknown as Json
+          attributes: split.childEntityInsert
+            .attributes as unknown as NonNullable<Json>
         })
         .execute();
       await trx
@@ -25745,7 +25769,8 @@ async function postScrap(
         .insertInto("trackedActivity")
         .values({
           ...split.activityInsert,
-          attributes: split.activityInsert.attributes as unknown as Json
+          attributes: split.activityInsert
+            .attributes as unknown as NonNullable<Json>
         })
         .execute();
       await trx
@@ -26336,7 +26361,7 @@ async function adjustOnHand(
           quantity: round(signedQuantity),
           status: "Available",
           expirationDate,
-          attributes: attributes as unknown as Json,
+          attributes: attributes as unknown as NonNullable<Json>,
           companyId,
           createdBy: userId
         })
@@ -26535,7 +26560,10 @@ async function reduceResolvedLot(
   return booked.itemLedgerId;
 }
 
-type ItemLedgerInsert = Database["public"]["Tables"]["itemLedger"]["Insert"];
+/** The column's own default is the database's day, not the company's. */
+type ItemLedgerInsert = Database["public"]["Tables"]["itemLedger"]["Insert"] & {
+  postingDate: string;
+};
 
 class DryRunRollback extends Error {
   constructor(readonly plannedRows: ItemLedgerInsert[] = []) {
@@ -27442,6 +27470,7 @@ export async function postPicking(
           .where("trackedActivity.companyId", "=", companyId)
           .selectAll("trackedActivity")
           .executeTakeFirstOrThrow();
+        const shelf = pickedFromShelf(activity.attributes, line);
 
         const inserts: ItemLedgerInsert[] = [
           {
@@ -27462,7 +27491,7 @@ export async function postPicking(
             itemId: line.itemId,
             quantity: round(qty),
             locationId,
-            storageUnitId: line.storageUnitId,
+            storageUnitId: shelf,
             entryType: "Transfer",
             documentType: "Direct Transfer",
             documentId: pickingListId,
@@ -27579,6 +27608,7 @@ export async function postPicking(
           .where("trackedActivity.companyId", "=", companyId)
           .selectAll("trackedActivity")
           .executeTakeFirstOrThrow();
+        const shelf = pickedFromShelf(activity.attributes, line);
 
         // Reverse the Transfer pair at the picked magnitude.
         const inserts: ItemLedgerInsert[] = [
@@ -27600,7 +27630,7 @@ export async function postPicking(
             itemId: line.itemId,
             quantity: round(unpickQuantity),
             locationId,
-            storageUnitId: line.storageUnitId,
+            storageUnitId: shelf,
             entryType: "Transfer",
             documentType: "Direct Transfer",
             documentId: pickingListId,
@@ -27676,7 +27706,7 @@ export async function postPicking(
                 itemId: line.itemId,
                 quantity: round(-unpickQuantity),
                 locationId,
-                storageUnitId: line.storageUnitId,
+                storageUnitId: shelf,
                 entryType: "Negative Adjmt.",
                 documentType: "Batch Split",
                 documentId: splitActivity?.id ?? pickingListId,
@@ -27689,7 +27719,7 @@ export async function postPicking(
                 itemId: line.itemId,
                 quantity: round(unpickQuantity),
                 locationId,
-                storageUnitId: line.storageUnitId,
+                storageUnitId: shelf,
                 entryType: "Positive Adjmt.",
                 documentType: "Batch Split",
                 documentId: splitActivity?.id ?? pickingListId,
@@ -27998,6 +28028,16 @@ type ReturnSweepLine = {
   createdAt: string | Date | null;
 };
 
+/** The bin a pick took its stock from, as its Pick activity records it; the
+ *  list's planned bin where it records none. */
+function pickedFromShelf(
+  attributes: unknown,
+  line: { storageUnitId: string | null }
+): string | null {
+  const from = (attributes as Record<string, unknown> | null)?.["From Shelf"];
+  return typeof from === "string" ? from : line.storageUnitId;
+}
+
 // Return the un-consumed remainder of ONE tracked (batch/serial) allocation from
 // the lineside shelf back to the warehouse source. Walks the picked entity's
 // split lineage and moves whatever is still physically on hand at the lineside
@@ -28064,12 +28104,7 @@ async function returnTrackedAllocationRemainder(
       (a: Record<string, unknown> | null) =>
         a?.["Picking List Line"] === line.id
     );
-  const pickedFromShelf = latestPickForLine?.["From Shelf"] as
-    | string
-    | null
-    | undefined;
-
-  const source = pickedFromShelf ?? line.storageUnitId;
+  const source = pickedFromShelf(latestPickForLine ?? null, line);
   // No lineside stage or no source to return to → nothing to do.
   if (!lineside || !source) return 0;
 
@@ -28350,7 +28385,8 @@ async function returnUntrackedMaterialRemainder(
   const returnableKey = (itemId: string, projectId: string | null) =>
     `${itemId}\u0000${projectId ?? ""}`;
   const returnableByItem = new Map<string, number>();
-  let owedRemaining = Math.max(0, owed);
+  // What was issued is already out of the budgets.
+  let owedRemaining = Math.max(0, owed - Number(material.quantityIssued ?? 0));
   for (const budget of budgets) {
     const hold =
       budget.factor > 0
@@ -29078,8 +29114,7 @@ async function issueJobOperationMaterials(
     .today(await getCompanyTimeZone(trx, companyId))
     .toString();
 
-  const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-    [];
+  const itemLedgerInserts: ItemLedgerInsert[] = [];
 
   const opStorageUnitId = await getOperationLinesideBin(trx, {
     jobOperationId,
@@ -31235,8 +31270,7 @@ async function consumeTrackedEntitiesIntoOperation(
     })
     .execute();
 
-  const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-    [];
+  const itemLedgerInserts: ItemLedgerInsert[] = [];
   const trackedActivityInputs: Database["public"]["Tables"]["trackedActivityInput"]["Insert"][] =
     [];
 
@@ -31388,6 +31422,7 @@ async function consumeTrackedEntitiesIntoOperation(
 
     if (jobMaterial?.methodType !== "Make to Order") {
       itemLedgerInserts.push({
+        postingDate: companyToday.toString(),
         entryType: "Consumption",
         documentType: "Job Consumption",
         documentId: job?.id!,
@@ -32284,8 +32319,7 @@ export async function issueMaterial(
 
   logger.info("Issuing material", validatedPayload);
 
-  const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-    [];
+  const itemLedgerInserts: ItemLedgerInsert[] = [];
 
   switch (validatedPayload.type) {
     case "jobOperation": {
@@ -33163,7 +33197,8 @@ export async function issueMaterial(
                   scrappedEntity?.sourceDocumentReadableId,
                 quantity: replacementUnits,
                 status: "Reserved",
-                attributes: scrappedEntityAttributes as unknown as Json,
+                attributes:
+                  scrappedEntityAttributes as unknown as NonNullable<Json>,
                 itemId: makeMethod.itemId ?? null,
                 expirationDate: scrappedEntity?.expirationDate ?? null,
                 readableId: spawnReadableId,
@@ -33412,6 +33447,9 @@ export async function issueMaterial(
 
       const { accountDefaults, dimensionMap } =
         await loadConsumeAccountingContext(db, companyId);
+      const postingDate = datetime
+        .today(await getCompanyTimeZone(db, companyId))
+        .toString();
 
       await db.transaction().execute(async (trx) => {
         // Provisional before the company's accounting cutover, Posted after it.
@@ -33763,6 +33801,7 @@ export async function issueMaterial(
                 if (!take.budget.isInventory) continue;
                 for (const row of splitTakeByBin(take)) {
                   itemLedgerInserts.push({
+                    postingDate,
                     entryType: "Consumption",
                     documentType: "Job Consumption",
                     documentId: material.jobId,
@@ -33838,6 +33877,7 @@ export async function issueMaterial(
                       );
               for (const row of rows) {
                 itemLedgerInserts.push({
+                  postingDate,
                   entryType: "Consumption",
                   documentType: "Job Consumption",
                   documentId: material.jobId,
@@ -33926,6 +33966,7 @@ export async function issueMaterial(
 
             for (const row of rows) {
               itemLedgerInserts.push({
+                postingDate,
                 entryType: "Consumption",
                 documentType: "Job Consumption",
                 documentId: jobOperation?.jobId,
@@ -35224,7 +35265,8 @@ export async function issueMaterial(
             sourceDocument: records.mergedEntityInsert.sourceDocument as string,
             sourceDocumentId: records.mergedEntityInsert
               .sourceDocumentId as string,
-            attributes: records.mergedEntityInsert.attributes as Json
+            attributes: records.mergedEntityInsert
+              .attributes as NonNullable<Json>
           })
           .execute();
 
@@ -35232,7 +35274,7 @@ export async function issueMaterial(
           .insertInto("trackedActivity")
           .values({
             ...records.activityInsert,
-            attributes: records.activityInsert.attributes as Json
+            attributes: records.activityInsert.attributes as NonNullable<Json>
           })
           .execute();
 
@@ -35295,6 +35337,9 @@ export async function issueMaterial(
         accountDefaults: accountDefaultsUnconsume,
         dimensionMap: dimensionMapUnconsume
       } = await loadConsumeAccountingContext(db, companyId);
+      const postingDate = datetime
+        .today(await getCompanyTimeZone(db, companyId))
+        .toString();
 
       await db.transaction().execute(async (trx) => {
         // Provisional before the company's accounting cutover, Posted after it.
@@ -35403,8 +35448,7 @@ export async function issueMaterial(
           })
           .execute();
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
         const trackedActivityOutputs: Database["public"]["Tables"]["trackedActivityOutput"]["Insert"][] =
           [];
 
@@ -35449,6 +35493,7 @@ export async function issueMaterial(
                 Number(itemLedger.quantity) < 0
             );
             itemLedgerInserts.push({
+              postingDate,
               entryType: "Consumption",
               documentType: "Job Consumption",
               documentId: job?.id!,
@@ -35546,6 +35591,10 @@ export async function issueMaterial(
     case "convertEntity": {
       const { trackedEntityId, newRevision, quantity, companyId, userId } =
         validatedPayload;
+
+      const postingDate = datetime
+        .today(await getCompanyTimeZone(db, companyId))
+        .toString();
 
       const convertedEntity = await db.transaction().execute(async (trx) => {
         const trackedEntity = await trx
@@ -35726,38 +35775,39 @@ export async function issueMaterial(
         // Create item ledger entries
         if (oldItem.id && newItem?.id) {
           const oldQuantity = Number(trackedEntity.quantity);
-          const ledgerEntries: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-            [
-              // Remove old revision quantity
-              {
-                entryType: "Negative Adjmt.",
-                documentType: "Batch Split",
-                documentId: conversionActivityId,
-                companyId,
-                itemId: oldItem.id,
-                quantity: -oldQuantity,
-                locationId: existingLedger?.locationId,
-                storageUnitId: existingLedger?.storageUnitId,
-                trackedEntityId,
-                // the conversion keeps the entity's stripe
-                projectId: existingLedger?.projectId ?? null,
-                createdBy: userId
-              },
-              // Add new revision quantity
-              {
-                entryType: "Positive Adjmt.",
-                documentType: "Batch Split",
-                documentId: conversionActivityId,
-                companyId,
-                itemId: newItem.id,
-                quantity: quantity,
-                locationId: existingLedger?.locationId,
-                storageUnitId: existingLedger?.storageUnitId,
-                trackedEntityId,
-                projectId: existingLedger?.projectId ?? null,
-                createdBy: userId
-              }
-            ];
+          const ledgerEntries: ItemLedgerInsert[] = [
+            // Remove old revision quantity
+            {
+              postingDate,
+              entryType: "Negative Adjmt.",
+              documentType: "Batch Split",
+              documentId: conversionActivityId,
+              companyId,
+              itemId: oldItem.id,
+              quantity: -oldQuantity,
+              locationId: existingLedger?.locationId,
+              storageUnitId: existingLedger?.storageUnitId,
+              trackedEntityId,
+              // the conversion keeps the entity's stripe
+              projectId: existingLedger?.projectId ?? null,
+              createdBy: userId
+            },
+            // Add new revision quantity
+            {
+              postingDate,
+              entryType: "Positive Adjmt.",
+              documentType: "Batch Split",
+              documentId: conversionActivityId,
+              companyId,
+              itemId: newItem.id,
+              quantity: quantity,
+              locationId: existingLedger?.locationId,
+              storageUnitId: existingLedger?.storageUnitId,
+              trackedEntityId,
+              projectId: existingLedger?.projectId ?? null,
+              createdBy: userId
+            }
+          ];
 
           await trx.insertInto("itemLedger").values(ledgerEntries).execute();
         }
@@ -35870,6 +35920,7 @@ export async function issueMaterial(
               .insertInto("itemLedger")
               .values(
                 draws.map((draw) => ({
+                  postingDate,
                   entryType: "Consumption" as const,
                   documentType: "Maintenance Consumption" as const,
                   documentId: dispatch.id,
@@ -36086,8 +36137,7 @@ export async function issueMaterial(
             })
             .execute();
 
-          const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-            [];
+          const itemLedgerInserts: ItemLedgerInsert[] = [];
           const trackedActivityInputs: Database["public"]["Tables"]["trackedActivityInput"]["Insert"][] =
             [];
           const junctionInserts: {
@@ -36246,6 +36296,7 @@ export async function issueMaterial(
             });
 
             itemLedgerInserts.push({
+              postingDate: companyToday.toString(),
               entryType: "Consumption",
               documentType: "Maintenance Consumption",
               documentId: dispatch.id,
@@ -36406,8 +36457,7 @@ export async function issueMaterial(
           })
           .execute();
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
         const trackedActivityOutputs: Database["public"]["Tables"]["trackedActivityOutput"]["Insert"][] =
           [];
 
@@ -36453,6 +36503,7 @@ export async function issueMaterial(
           );
 
           itemLedgerInserts.push({
+            postingDate,
             entryType: "Consumption",
             documentType: "Maintenance Consumption",
             documentId: dispatch.id,
@@ -36606,8 +36657,7 @@ export async function issueMaterial(
             })
             .execute();
 
-          const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-            [];
+          const itemLedgerInserts: ItemLedgerInsert[] = [];
           const trackedActivityOutputs: Database["public"]["Tables"]["trackedActivityOutput"]["Insert"][] =
             [];
 
@@ -36637,6 +36687,7 @@ export async function issueMaterial(
             );
 
             itemLedgerInserts.push({
+              postingDate,
               entryType: "Consumption",
               documentType: "Maintenance Consumption",
               documentId: dispatch.id,
@@ -36726,6 +36777,7 @@ export async function issueMaterial(
               .insertInto("itemLedger")
               .values(
                 returns.map((ret) => ({
+                  postingDate,
                   entryType: "Consumption" as const,
                   documentType: "Maintenance Consumption" as const,
                   documentId: dispatch.id,
@@ -36847,6 +36899,7 @@ export async function issueMaterial(
           .insertInto("itemLedger")
           .values(
             draws.map((draw) => ({
+              postingDate,
               entryType: "Consumption" as const,
               documentType: "Service Job Consumption" as const,
               documentId: job.id,
@@ -37064,8 +37117,7 @@ export async function issueMaterial(
           })
           .execute();
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
         const trackedActivityInputs: Database["public"]["Tables"]["trackedActivityInput"]["Insert"][] =
           [];
 
@@ -37206,6 +37258,7 @@ export async function issueMaterial(
           });
 
           itemLedgerInserts.push({
+            postingDate: companyToday.toString(),
             entryType: "Consumption",
             documentType: "Service Job Consumption",
             documentId: job.id,
@@ -37344,8 +37397,7 @@ export async function issueMaterial(
             .execute()
         ]);
 
-        const itemLedgerInserts: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
-          [];
+        const itemLedgerInserts: ItemLedgerInsert[] = [];
         let returned = 0;
 
         if (
@@ -37452,6 +37504,7 @@ export async function issueMaterial(
 
           for (const unit of units) {
             itemLedgerInserts.push({
+              postingDate,
               entryType: "Consumption",
               documentType: "Service Job Consumption",
               documentId: job.id,
@@ -37500,6 +37553,7 @@ export async function issueMaterial(
           });
           for (const ret of returns) {
             itemLedgerInserts.push({
+              postingDate,
               entryType: "Consumption",
               documentType: "Service Job Consumption",
               documentId: job.id,

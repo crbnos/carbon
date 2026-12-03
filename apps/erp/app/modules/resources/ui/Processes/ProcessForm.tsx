@@ -27,6 +27,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -102,6 +103,7 @@ const ProcessForm = ({
       >
         <ModalDrawerContent size="lg">
           <ValidatedForm
+            data-testid={getTestId("form", "process")}
             validator={processValidator}
             method="post"
             action={

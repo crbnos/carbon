@@ -409,6 +409,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
             : Promise.resolve({ data: [], error: null }),
           getWorkCenterOutages(client, companyId, {
             workCenterIds: capacityWorkCenterIds,
+            now: now(timezone).toDate().getTime(),
             rangeEnd: spanEndMs
           }),
           view === "matrix"

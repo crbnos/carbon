@@ -314,6 +314,8 @@ const dispatch = (
   actualStartTime: null,
   actualEndTime: null,
   createdAt: "2026-01-05T06:00:00Z",
+  status: "In Progress" as const,
+  oeeImpact: "Down" as const,
   ...overrides
 });
 
@@ -331,6 +333,7 @@ it("downtimeOutages: an actual time wins over the planned one, on the dispatch's
       { maintenanceDispatchId: "md-1", workCenterId: "wc-elsewhere" }
     ],
     workCenterIds: ["wc-a", "wc-b"],
+    now: utc("2026-01-06T10:00:00Z"),
     rangeEnd: RANGE_END
   });
   const window = {
@@ -348,9 +351,61 @@ it("downtimeOutages: a dispatch with no end is down to the range end, from its c
     dispatches: [dispatch({})],
     dispatchWorkCenters: [],
     workCenterIds: ["wc-a"],
+    now: utc("2026-01-06T10:00:00Z"),
     rangeEnd: RANGE_END
   });
   expect(outages.get("wc-a")).toEqual([
     { start: utc("2026-01-05T06:00:00Z"), end: RANGE_END }
   ]);
 });
+
+const PLANNED_END = utc("2026-01-06T12:00:00Z");
+it.each<[string, Parameters<typeof dispatch>[0], number, number]>([
+  ["started, before its planned end", {}, PLANNED_END - 1, PLANNED_END],
+  ["started, at its planned end", {}, PLANNED_END, RANGE_END],
+  [
+    "planned downtime, started",
+    { oeeImpact: "Planned" },
+    PLANNED_END,
+    RANGE_END
+  ],
+  [
+    "machine down, repair not started",
+    { status: "Assigned", actualStartTime: null },
+    PLANNED_END,
+    RANGE_END
+  ],
+  [
+    "planned downtime, never started",
+    { status: "Open", oeeImpact: "Planned", actualStartTime: null },
+    PLANNED_END,
+    PLANNED_END
+  ],
+  [
+    "with an actual end",
+    { actualEndTime: "2026-01-06T11:00:00Z" },
+    PLANNED_END,
+    utc("2026-01-06T11:00:00Z")
+  ]
+])(
+  "downtimeOutages: when an open dispatch ends: %s",
+  (_, overrides, now, end) => {
+    const outages = downtimeOutages({
+      dispatches: [
+        dispatch({
+          plannedStartTime: "2026-01-06T09:00:00Z",
+          plannedEndTime: "2026-01-06T12:00:00Z",
+          actualStartTime: "2026-01-06T09:00:00Z",
+          ...overrides
+        })
+      ],
+      dispatchWorkCenters: [],
+      workCenterIds: ["wc-a"],
+      now,
+      rangeEnd: RANGE_END
+    });
+    expect(outages.get("wc-a")).toEqual([
+      { start: utc("2026-01-06T09:00:00Z"), end }
+    ]);
+  }
+);

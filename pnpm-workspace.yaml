@@ -1,4 +1,5 @@
 packages:
+  - .claude
   - apps/*
   - ci
   - ci/checks
@@ -6,9 +7,10 @@ packages:
   - docs/content
   - contrib/building/examples/*
   - packages/*
-  - e2e
+  - tests
+  - tests/e2e
 
-# The lockfile stays one YAML document, which Dependabot and the dependency
+# The lockfile stays one YAML document, which Trivy and the dependency
 # graph can read: pnpm otherwise records itself in a second one. corepack, mise
 # and pnpm/action-setup run the version `packageManager` pins.
 pmOnFail: ignore
@@ -16,9 +18,28 @@ pmOnFail: ignore
 optimisticRepeatInstall: false
 # `pnpm run` never installs: a container starts the app with it.
 verifyDepsBeforeRun: false
-# Never link the agent skills packages ship.
+# Agent skills. Carbon's own are tracked in .claude/skills, where Claude Code
+# reads them; .agents/skills is a tracked link to that folder, for Codex.
+# A skill another package ships is linked into .claude/skills on install only
+# once it is approved here, by name. The packages that ship the approved ones
+# are the devDependencies of .claude/package.json, pinned to a commit.
 skills:
-  dirs: []
+  dirs:
+    - .claude/skills
+permissions:
+  # Approved at this exact commit. A new commit needs a new line here.
+  "apollo-skills@https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d":
+    skills:
+      - rust-best-practices
+  "database-skills@https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a":
+    skills:
+      - postgres
+  "@logtape/logtape":
+    skills: false
+  "@marsidev/react-turnstile":
+    skills: false
+  e2e:
+    skills: false
 
 autoInstallPeers: true
 # A peer is named by its version alone, so one package has one copy.
@@ -37,19 +58,30 @@ workspaceConcurrency: 4
 allowBuilds:
   "@tailwindcss/oxide": true
   core-js: true
+  # Testcontainers' Docker client builds these only for Docker over SSH;
+  # `crbn test` talks to the local socket.
+  cpu-features: false
   esbuild: true
   protobufjs: true
   sharp: true
   simple-git-hooks: false
-  supabase: true
+  ssh2: false
   yarn: false
 
 patchedDependencies:
   "@react-router/dev@7.18.4": patches/@react-router__dev@7.18.4.patch
   "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
-  supabase@2.89.0: patches/supabase@2.89.0.patch
   vite@8.3.3: patches/vite@8.3.3.patch
+  yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 
+# The Linux builds of native packages too: `crbn test` runs the browser tests
+# in a Linux container, from this checkout's node_modules. A container has its
+# host's CPU, so no other CPU's builds: on a Linux x64 machine (CI) this
+# installs nothing more than pnpm would alone.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current]
+  libc: [current, glibc]
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@carbon/*'
@@ -77,7 +109,7 @@ overrides:
   # One Node types version everywhere, so vite/vitest and third-party @types never load a second copy.
   "@types/node": "catalog:"
   semver: 7.7.4
-  # --- Security pins for transitive/leaf deps (Dependabot critical/high) ---
+  # --- Security pins for transitive/leaf deps (advisories, critical/high) ---
   # Major-qualified selectors where multiple majors coexist in the tree.
   "@babel/core": 7.29.6
   "body-parser@1": 1.20.9
@@ -212,7 +244,6 @@ catalog:
   botid: 1.5.11
   class-variance-authority: 0.7.1
   cookie: 1.1.1
-  cross-env: 7.0.3
   dompurify: 3.4.17
   fastify: 5.12.6
   intl-parse-accept-language: 1.0.0
@@ -236,7 +267,7 @@ catalog:
   remix-flat-routes: 0.8.5
   rimraf: 5.0.10
   sst: 4.6.9
-  supabase: 2.89.0
+  supabase: 2.122.1
   tailwind-merge: 3.3.0
   tailwind-scrollbar: 4.0.2
   tailwind-scrollbar-hide: 4.0.0

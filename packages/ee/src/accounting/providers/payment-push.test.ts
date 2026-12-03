@@ -20,7 +20,7 @@ import {
 // What each provider is sent for a Carbon-born payment. What is pushed at all
 // is planPaymentPush (core/payment-syncer.test.ts); voids, retries and tenant
 // scope are covered against Postgres by
-// e2e/database/integrations/accounting-sync/payment-sync.ee.test.ts.
+// tests/integration/integrations/accounting-sync/payment-sync.ee.test.ts.
 
 type Row = Record<string, unknown>;
 

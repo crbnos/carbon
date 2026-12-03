@@ -2351,6 +2351,9 @@ msgstr "Читаемый идентификатор поставщика ото�
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "Проверка готовности не пройдена. <0>Перейти к Готовности</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "Запрос «Готов» передаётся в Ramp как отдельная счет-фактура."
+
 msgid "A receipt is created"
 msgstr "Квитанция создана"
 
@@ -2566,6 +2569,12 @@ msgstr "Подпись необязательна для утверждения"
 
 msgid "A signature is required to approve"
 msgstr "Подпись необходима для утверждения"
+
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr "Шаг может содержать не более {MAX_PHOTO_CAPTURES} фото"
+
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr "Шаг может содержать до {MAX_PHOTO_CAPTURES} фото."
 
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
@@ -3482,8 +3491,14 @@ msgstr "Добавить путь"
 msgid "Add Payment"
 msgstr "Добавить платеж"
 
+msgid "Add payment request"
+msgstr "Добавить запрос на оплату"
+
 msgid "Add Permissions"
 msgstr "Добавить права доступа"
+
+msgid "Add photo"
+msgstr "Добавить фото"
 
 msgid "Add Predecessor"
 msgstr "Добавить предшественника"
@@ -3511,6 +3526,12 @@ msgstr "Добавить ставку"
 
 msgid "Add Receipt"
 msgstr "Добавить приходную накладную"
+
+msgid "Add reference image: {label}"
+msgstr "Добавить эталонное изображение: {label}"
+
+msgid "Add request"
+msgstr "Добавить запрос"
 
 msgid "Add Requirement"
 msgstr "Добавить требование"
@@ -6550,7 +6571,7 @@ msgid "Calculate from BOM"
 msgstr "Рассчитать из BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Расчётная <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Рассчитанный срок годности готовой продукции"
@@ -6696,6 +6717,9 @@ msgstr "Отмена Заказа поставщику"
 
 msgid "Cancel purchase order {target}"
 msgstr "Отменить заказ поставщику {target}"
+
+msgid "Cancel request"
+msgstr "Отмена запроса"
 
 msgid "Cancel Request"
 msgstr "Отмена запроса"
@@ -7397,6 +7421,9 @@ msgstr "Сначала выберите номенклатуру"
 
 msgid "Choose the new parent"
 msgstr "Выберите нового родителя"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "Выберите проведённый платеж, которым оплачен этот запрос."
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "Выберите услуги, которые этот контракт выставляет. Каждая добавляется как повторяющаяся строка, цену которой вы можете устанавливать в таблице."
@@ -8430,6 +8457,9 @@ msgstr "Стоимость контракта"
 msgid "Contract Value"
 msgstr "Стоимость контракта"
 
+msgid "Contract WIP"
+msgstr "Незавершенное производство по контрактам"
+
 msgid "Contraction"
 msgstr "Сокращение"
 
@@ -8876,8 +8906,8 @@ msgstr "центры затрат"
 msgid "Cost Centers"
 msgstr "Центры затрат"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "Себестоимость, начисляемая на контрактные проекты. Прогон выручки переводит это в себестоимость продаж по мере получения выручки."
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "Себестоимость, отнесенная на проекты с незавершенным производством по контрактам. Признание выручки переносит её в себестоимость продаж по мере получения выручки"
 
 msgid "Cost charged to Expense projects"
 msgstr "Затраты, отнесенные на проекты расходов"
@@ -8948,6 +8978,9 @@ msgstr "Обработка затрат"
 msgid "Cost Treatment"
 msgstr "Обработка затрат"
 
+msgid "Cost Treatments"
+msgstr "Режимы учета себестоимости"
+
 msgid "Cost Type"
 msgstr "Тип затрат"
 
@@ -8971,6 +9004,9 @@ msgstr "Метод калькуляции"
 
 msgid "Costs"
 msgstr "Затраты"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "Себестоимость формирует актив в стадии строительства до ввода в эксплуатацию"
 
 msgid "Costs posted"
 msgstr "Затраты проведены"
@@ -9960,6 +9996,9 @@ msgstr "Типы покупателя"
 
 msgid "Customer VAT"
 msgstr "ИНН покупателя"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "Работы для покупателя. Себестоимость остается в незавершенном производстве по проекту до получения выручки"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Списание покупателя (Безнадежная задолженность)"
@@ -11071,11 +11110,17 @@ msgstr "Залог для"
 msgid "Deposit for {document} (its invoices only)"
 msgstr "Авансовый платеж для {document} (только его счета)"
 
+msgid "Deposit requests"
+msgstr "Запросы на авансовые платежи"
+
 msgid "Deposit:"
 msgstr "Депозит:"
 
 msgid "Deposits"
 msgstr "Авансовые платежи"
+
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "Авансовые платежи поставщику до появления счета-фактуры."
 
 msgid "Depot"
 msgstr "Склад"
@@ -11924,6 +11969,12 @@ msgstr "На каждый период выставляется счет в ег
 msgid "Each period is one month, for the month rate."
 msgstr "Каждый период — один месяц, по месячной ставке."
 
+msgid "Each photo needs a different id"
+msgstr "У каждого фото должен быть свой ID"
+
+msgid "Each photo needs a different label"
+msgstr "У каждого фото должна быть своя метка"
+
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "Каждая физическая единица получает свой отслеживаемый объект и уникальный номер — один объект, одна единица."
 
@@ -12327,6 +12378,10 @@ msgstr "Изменить Причину"
 
 msgid "Edit Receipt"
 msgstr "Изменить Поступление"
+
+#. placeholder {0}: request.requestNumber
+msgid "Edit request {0}"
+msgstr "Изменить запрос {0}"
 
 msgid "Edit Revision"
 msgstr "Изменить Ревизию"
@@ -12791,6 +12846,9 @@ msgstr "Зарегистрировать"
 
 msgid "Enter a batch number before setting the expiration date"
 msgstr "Введите номер серии перед установкой даты истечения срока"
+
+msgid "Enter a label"
+msgstr "Введите подпись"
 
 msgid "Enter a quantity"
 msgstr "Введите количество"
@@ -13387,6 +13445,9 @@ msgstr "Ускорить плановый заказ до {date}"
 
 msgid "Expedite purchase order {target} to {date}"
 msgstr "Ускорить заказ поставщику {target} к {date}"
+
+msgid "Expense"
+msgstr "Расход"
 
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "Счет расходов для остатков покупателей, списанных как безнадежные при урегулировании дебиторской задолженности"
@@ -16142,9 +16203,6 @@ msgstr "Контроль не пройден"
 msgid "Inspection Failed"
 msgstr "Контроль не пройден"
 
-msgid "Inspection file"
-msgstr "Файл контроля"
-
 msgid "Inspection In Progress"
 msgstr "Контроль в работе"
 
@@ -16304,6 +16362,9 @@ msgstr "В"
 #. placeholder {0}: newParent.name
 msgid "Into {0}"
 msgstr "В {0}"
+
+msgid "Introduction"
+msgstr "Введение"
 
 msgid "inv"
 msgstr "инв"
@@ -17089,6 +17150,9 @@ msgstr "Продолжить редактирование"
 msgid "Keep existing pricing, only add new items"
 msgstr "Сохранить существующее ценообразование, добавить только новую номенклатуру"
 
+msgid "Keep full resolution"
+msgstr "Сохранять полное разрешение"
+
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
 
@@ -17743,6 +17807,9 @@ msgstr "Строка {line} не имеет номера счета."
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Строка {line}: счет {accountNumber} уже находится на строке {firstLine}. Поместите каждый счет на одну строку."
 
+msgid "Line {lineNumber}"
+msgstr "Строка {lineNumber}"
+
 msgid "line {position}"
 msgstr "строка {position}"
 
@@ -18245,13 +18312,13 @@ msgid "Made"
 msgstr "Изготовлено"
 
 msgid "Made parts are left off picking lists"
-msgstr ""
+msgstr "Изготовленные детали не включаются в листы отбора"
 
 msgid "Made parts are picked from stock"
-msgstr ""
+msgstr "Изготовленные детали отбираются со склада"
 
 msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr ""
+msgstr "Изготовленные детали поступают отдельной строкой, поэтому лист отбора, сформированный при запуске в работу, их не включает. Включите, если готовые подсборки хранятся на полке."
 
 msgid "Magic link"
 msgstr "Волшебная ссылка"
@@ -18539,8 +18606,18 @@ msgstr "Логотип в светлом режиме"
 msgid "Mark not done"
 msgstr "Отметить как не готово"
 
+msgid "Mark paid"
+msgstr "Отметить как оплаченный"
+
 msgid "Mark Partial"
 msgstr "Отметить частично"
+
+msgid "Mark Ready"
+msgstr "Отметить «Готов»"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "Отметить запрос {0} как оплаченный"
 
 msgid "Mark reviewed"
 msgstr "Отметить как проверенное"
@@ -19241,6 +19318,9 @@ msgstr "Переместить {itemName} вверх"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "Переместить {itemName} вверх в {listLabel}"
+
+msgid "Move back to Planned"
+msgstr "Вернуть в статус «Запланировано»"
 
 msgid "Move batch"
 msgstr "Переместить партию"
@@ -20215,6 +20295,9 @@ msgstr "Нет органа власти"
 msgid "No authorization code was returned"
 msgstr "Код авторизации не был возвращен"
 
+msgid "No automatic request: this invoice already has {requestCount} payment requests."
+msgstr "Автоматический запрос не создан: у этого счета-фактуры уже есть запросов на оплату: {requestCount}."
+
 msgid "No available filters"
 msgstr "Нет доступных фильтров"
 
@@ -20890,6 +20973,9 @@ msgstr "Нет проведенных операций в этом период�
 msgid "No posted opening balance"
 msgstr "Нет проведенного открывающего баланса"
 
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "Проведённого платежа для связи пока нет. Сначала проведите платеж поставщику по этому документу."
+
 msgid "No posted reimbursement lines"
 msgstr "Нет проведенных строк возмещения"
 
@@ -20928,6 +21014,9 @@ msgstr "Для этой операции еще не записано ни од�
 
 msgid "No production recorded yet."
 msgstr "Производство еще не записано."
+
+msgid "No project accounting"
+msgstr "Без учета по проектам"
 
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "Счетов-фактур проекта еще нет. Ночной запуск биллинга создает один на каждый период биллинга."
@@ -21694,6 +21783,9 @@ msgstr "Отключено — обработано вне синхрониза�
 msgid "Off — released revisions stay editable"
 msgstr "Отключено — выпущенные ревизии остаются редактируемыми"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr "Выкл.: фото уменьшаются до 3000 px для более быстрой загрузки."
+
 msgid "Officer"
 msgstr "Офицер"
 
@@ -22104,6 +22196,9 @@ msgstr "Открытая дебиторская задолженность"
 msgid "Open Audit Log"
 msgstr "Открыть журнал аудита"
 
+msgid "Open balance"
+msgstr "Неоплаченный остаток"
+
 msgid "Open batch"
 msgstr "Открытая серия"
 
@@ -22121,6 +22216,10 @@ msgstr "Дата открытия"
 
 msgid "Open Dispatches"
 msgstr "Открыть Заявки на техобслуживание"
+
+#. placeholder {0}: file.label
+msgid "Open file: {0}"
+msgstr "Открыть файл: {0}"
 
 msgid "Open in Carbon"
 msgstr "Открыть в Carbon"
@@ -22202,6 +22301,10 @@ msgstr "Открытая кредиторская задолженность п�
 
 msgid "Open Person"
 msgstr "Открытое физическое лицо"
+
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Открыть фото: {0}"
 
 msgid "Open Project"
 msgstr "Открытый проект"
@@ -22419,6 +22522,9 @@ msgstr "Операторы"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Операторы могут использовать общие рабочие станции с аутентификацией по PIN."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr "Операторы должны сделать каждое обязательное фото, прежде чем смогут зафиксировать шаг."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Операторы видят предупреждение о невыданных деталях с серийными номерами и сериями, но всё равно могут завершить."
@@ -22798,6 +22904,9 @@ msgstr "Страница"
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "Страница {pdfViewPage} из {documentPageCount}"
 
+msgid "Paid"
+msgstr "Оплачено"
+
 msgid "Paid Amount:"
 msgstr "Оплаченная сумма:"
 
@@ -22969,6 +23078,9 @@ msgstr "Детали"
 msgid "Parts & items"
 msgstr "Детали и товары"
 
+msgid "Parts of the open balance to pay by a date."
+msgstr "Части неоплаченного остатка, которые нужно оплатить к определённой дате."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Детали работают одна за другой — например, на пиле или лазерном столе."
 
@@ -23103,6 +23215,12 @@ msgstr "ID платежа"
 
 msgid "Payment Rate"
 msgstr "Валютный курс платежа"
+
+msgid "Payment requests"
+msgstr "Запросы на оплату"
+
+msgid "Payment Requests"
+msgstr "Запросы на оплату"
 
 msgid "Payment Rows"
 msgstr "Строки платежей"
@@ -23327,8 +23445,17 @@ msgstr "Телефон"
 msgid "Phone Number"
 msgstr "Номер телефона"
 
+msgid "Photo {number}"
+msgstr "Фото {number}"
+
+msgid "Photo {number} label"
+msgstr "Подпись фото {number}"
+
 msgid "Photo uploaded successfully"
 msgstr "Фото успешно загружено"
+
+msgid "Photos"
+msgstr "Фото"
 
 msgid "Physical printers available for assignment."
 msgstr "Физические принтеры, доступные для назначения."
@@ -23403,7 +23530,7 @@ msgid "Pick List"
 msgstr "Список подбора"
 
 msgid "Pick made parts on release"
-msgstr ""
+msgstr "Отбирать изготовленные детали при запуске в работу"
 
 msgid "Pick one of its fields"
 msgstr "Выберите одно из его полей"
@@ -23614,6 +23741,9 @@ msgstr "Запланированная стоимость"
 msgid "Planned value (BCWS)"
 msgstr "Запланированная стоимость (BCWS)"
 
+msgid "Planned: expected, not yet due"
+msgstr "Запланировано: ожидается, срок ещё не наступил"
+
 msgid "Planning"
 msgstr "Планирование"
 
@@ -23773,8 +23903,8 @@ msgstr "Провести и отправить по электронной по�
 msgid "Post and send via Stripe"
 msgstr "Провести и отправить через Stripe"
 
-msgid "Post applied burden for Contract projects"
-msgstr "Провести применяемую нагрузку для контрактных проектов"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "Проводить начисленные накладные расходы по проектам с незавершенным производством по контрактам"
 
 msgid "Post Comment"
 msgstr "Опубликовать комментарий"
@@ -25082,6 +25212,9 @@ msgstr "Предложения, Заказы, Конфигурирование �
 msgid "R&D Tax"
 msgstr "Налог на НИОКР"
 
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "НИОКР, тендеры и внутренние работы. Себестоимость проводится на Расход по проекту"
+
 msgid "Raise it at the weekly status call"
 msgstr "Поднимите это на еженедельном статус-звонке"
 
@@ -25240,6 +25373,12 @@ msgstr "Готовы к завершению"
 
 msgid "ready to keep or revert"
 msgstr "готово к сохранению или восстановлению"
+
+msgid "Ready: due to pay"
+msgstr "Готов: к оплате"
+
+msgid "Ready: due, send to Ramp"
+msgstr "Готов: срок наступил, отправить в Ramp"
 
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "Реальные заказы сначала потребляют прогноз потребности на их собственную неделю, затем на более ранние и более поздние недели в пределах окна компании, поэтому прогноз и фактическая потребность никогда не планируются для одних и тех же единиц одновременно."
@@ -25639,6 +25778,9 @@ msgstr "Ссылка"
 msgid "Reference image"
 msgstr "Справочное изображение"
 
+msgid "Reference image: {label}"
+msgstr "Эталонное изображение: {label}"
+
 msgid "Refresh"
 msgstr "Обновить"
 
@@ -25874,6 +26016,12 @@ msgstr "Остаток"
 msgid "Remaining after split stays on the original row."
 msgstr "Остаток после разделения остается в исходной строке."
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы подлежат оплате."
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы передаются в Ramp."
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Операция переоценки (дата вступления в силу и классификация проверяются при подтверждении):"
 
@@ -26016,6 +26164,12 @@ msgstr "Убрать путь"
 
 msgid "Remove PDF"
 msgstr "Убрать PDF"
+
+msgid "Remove photo {number}"
+msgstr "Убрать фото {number}"
+
+msgid "Remove reference"
+msgstr "Убрать эталон"
 
 msgid "Remove row"
 msgstr "Убрать строку"
@@ -26349,6 +26503,12 @@ msgstr "Задание переиспечатывания создано"
 msgid "Request a new invite"
 msgstr "Запросить новое приглашение"
 
+msgid "Request actions"
+msgstr "Действия с запросом"
+
+msgid "Request added"
+msgstr "Запрос добавлен"
+
 msgid "Request Approval"
 msgstr "Запросить утверждение"
 
@@ -26358,8 +26518,14 @@ msgstr "Дата запроса"
 msgid "Request Force Delete"
 msgstr "Принудительное удаление запроса"
 
+msgid "Request marked paid"
+msgstr "Запрос отмечен как оплаченный"
+
 msgid "Request Quote"
 msgstr "Запросить коммерческое предложение"
+
+msgid "Request updated"
+msgstr "Запрос обновлён"
 
 msgid "Requested"
 msgstr "Запрошено"
@@ -28754,8 +28920,8 @@ msgstr "Задайте доступ на уровне модуля, затем �
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "Установлено на счете проведения: Допустимо, или Явно, Взаимно согласованное или Напрямую связанное Недопустимо. Стоимость, проведенная на недопустимый счет или элемент, отмечена как недопустимая в проектном журнале и никогда не становится позицией для выставления счета."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "Установлено на проекте, оно решает, где отражается стоимость проекта: Статистический сохраняет собственный счет каждого начисления и помечает проект, Расход отражается как Расход проекта, а Контракт отражается как Незавершенное производство проекта."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "Задается в проекте и определяет, куда проводится себестоимость проекта. «Без учета по проектам» сохраняет собственный счет каждого начисления и только помечает проект. «Расход» проводит себестоимость на Расход по проекту. «Незавершенное производство по контрактам» удерживает себестоимость в незавершенном производстве по проекту до получения выручки. «Основное средство» формирует актив в стадии строительства."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "Установлено на проекте, указывает, для чего предназначена его стоимость: Прямая (государственный контракт), Коммерческая, Косвенная, IR&D или B&P. Режим DCAA требует по одной на каждом проекте."
@@ -29349,6 +29515,9 @@ msgstr "Отображение в {parentCurrency}"
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Показаны первые {limit} строк. Используйте поиск или фильтр, чтобы увидеть остальные."
+
+msgid "Showing the first {PAGE}. Narrow the filter to see more."
+msgstr "Показаны первые {PAGE}. Уточните фильтр, чтобы увидеть больше."
 
 msgid "Showing the first 500 lines"
 msgstr "Показано первые 500 строк"
@@ -30002,6 +30171,9 @@ msgstr "Все еще задолжено"
 msgid "Still Owed"
 msgstr "Все еще задолжено"
 
+msgid "Still to request"
+msgstr "Ещё не запрошено"
+
 msgid "Stock"
 msgstr "Запас"
 
@@ -30227,7 +30399,7 @@ msgid "Style of kanban output to show in the Kanban table"
 msgstr "Стиль вывода канбана для отображения в таблице Канбана"
 
 msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr ""
+msgstr "Подсборки и другие изготовленные детали отбираются с полки вместе с остальными деталями производственного заказа."
 
 msgid "Sub-assembly"
 msgstr "Подузел"
@@ -31646,8 +31818,8 @@ msgstr "Исправленная дата истечения для этой п�
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Класс себестоимости часа проекта, такой как Инженер II, с действующей ставкой себестоимости за час, которая определяет цену времени при проведении."
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "Обработка стоимости проекта, строящего основные средства. Его начисления проводятся в активы в разработке, по одному на проект и один на каждый элемент окончательного основного средства, до ввода в эксплуатацию."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "Режим учета себестоимости, отображаемый как «Основное средство», для проекта, который создает основные средства. Его начисления проводятся на активы в стадии строительства: один на проект и по одному на каждый элемент конечного актива, до «Ввод в эксплуатацию»."
 
 msgid "The CSV file is empty."
 msgstr "Файл CSV пуст."
@@ -32436,8 +32608,8 @@ msgstr "Проект переводится на Приостановлено и
 msgid "The Project WIP default account is empty."
 msgstr "Счет незавершенного производства проекта по умолчанию пуст."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "Обработка себестоимости проекта не является контрактом."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "Режим учета себестоимости проекта — не «Незавершенное производство по контрактам»."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "Запас проекта перемещается только на проекты одного и того же покупателя"
@@ -33647,8 +33819,8 @@ msgstr "Выходной"
 msgid "Time off is charged to a leave element."
 msgstr "Время отпуска относится на элемент отпуска."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "Время по этой категории не может быть проведено на проект Расход или Договор, пока у него нет ставки."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "Время по этой категории нельзя провести на проект с «Расход» или «Незавершенное производство по контрактам», пока для неё не задана ставка."
 
 msgid "Time settings updated"
 msgstr "Параметры времени обновлены"
@@ -33746,6 +33918,9 @@ msgstr "На локацию"
 
 msgid "To next week"
 msgstr "На следующую неделю"
+
+msgid "To pay"
+msgstr "К оплате"
 
 msgid "To pick"
 msgstr "К отбору"
@@ -34075,6 +34250,9 @@ msgstr "Номер отслеживания"
 msgid "Tracking Number"
 msgstr "Номер отслеживания"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "Только учет. Себестоимость сохраняет обычные счета и помечается проектом"
+
 msgid "Tracking type"
 msgstr "Тип отслеживания"
 
@@ -34212,9 +34390,6 @@ msgstr "Маршрутные листы печатаются при отборе
 
 msgid "Treatment"
 msgstr "Учет"
-
-msgid "Treatments"
-msgstr "Обработки"
 
 msgid "Tree"
 msgstr "Дерево"
@@ -34665,6 +34840,9 @@ msgstr "Неотображенные значения"
 msgid "Unmatched"
 msgstr "Несопоставленный"
 
+msgid "Unpaid order total"
+msgstr "Неоплаченная часть итого заказа"
+
 msgid "Unpick"
 msgstr "Отменить выбор"
 
@@ -34753,6 +34931,10 @@ msgstr "УИ"
 #. placeholder {0}: formatQuantity(quantityOnHand)
 msgid "Up to {0} {unitOfMeasure}"
 msgstr "До {0} {unitOfMeasure}"
+
+#. placeholder {0}: formatter.format(allowance)
+msgid "Up to {0} can still be requested."
+msgstr "Ещё можно запросить до {0}."
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35048,7 +35230,7 @@ msgstr "Использовать спецификацию"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Использовать расчётную себестоимость для {0}"
 
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
@@ -35975,6 +36157,9 @@ msgstr "Что означает эта задача"
 msgid "What this time entry counts as — Labor (operator time), Machine (run time), or Setup (changeover time); each rolls up under a different rate."
 msgstr "Что считает эта запись времени — Труд (время оператора), Станок (время обработки) или Наладка (время переналадки); каждое значение накапливается с другой ставкой."
 
+msgid "What to photograph, e.g. Top view"
+msgstr "Что фотографировать, например: вид сверху"
+
 msgid "What to set up"
 msgstr "Что настроить"
 
@@ -36428,6 +36613,9 @@ msgstr "с {0} резервом"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "Если в формате есть {week}, но нет {month} и {day}, год — это год, к которому относится неделя: 1 января 2027 года входит в 53-ю неделю 2026 года."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr "Если фото не указаны, оператор может прикрепить одно необязательное фото."
 
 msgid "With Previous"
 msgstr "С предыдущим"

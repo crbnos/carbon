@@ -106,10 +106,11 @@ function reason(
 }
 
 function foreignKeyReason(f: Fields): FailureReason {
-  const referencedBy = quoted(
-    /still referenced from table "([^"]+)"/,
-    f.details
-  );
+  // A caller that kept only the code and message still has the table: a delete
+  // the key refuses names it last.
+  const referencedBy =
+    quoted(/still referenced from table "([^"]+)"/, f.details) ??
+    quoted(/^update or delete on table .* on table "([^"]+)"/, f.message);
   if (referencedBy) return reason("stillUsed", { table: referencedBy });
   const columns = keyColumns(f.details);
   // Row-level security drops the key from the detail ("Key is not present

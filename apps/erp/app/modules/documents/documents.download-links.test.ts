@@ -8,7 +8,7 @@ import {
   verifyDownloadToken
 } from "@carbon/auth/download-token.server";
 import { getCompanyPrivateBucket } from "@carbon/files";
-import { apiKey, testContext } from "@e2e/helpers/test-context";
+import { apiKey, testContext } from "@tests/helpers/test-context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDocumentDownloadUrl } from "~/modules/documents/documents.server";
 import {
@@ -35,7 +35,7 @@ import { ERP_URL } from "~/utils/path";
 
 // No database: the caller's rows and the company bucket are in-memory fakes
 // that keep their contents and apply the filters a read sends. An item's page
-// is read from its row, so its gate is in `e2e/database/item-document-links`.
+// is read from its row, so its gate is in `tests/integration/item-document-links`.
 
 const COMPANY = "company-1";
 const OTHER = "company-2";
