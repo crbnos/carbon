@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { faker } from "@faker-js/faker/locale/en";
-import { test as base } from "@playwright/test";
+import {
+  type BrowserContext,
+  type Dialog,
+  test as base
+} from "@playwright/test";
 import { type App, createApp, createUi, type Ui } from "./ui.ts";
 
 export { expect } from "@playwright/test";
@@ -31,7 +35,43 @@ function setting(name: string): string {
  * Playwright's `test`, with `ui` ready in every test. A suite extends it with its own
  * records: `test.extend({ carbon: … })` with `bindCreate`.
  */
-export const test = base.extend<{ fakerSeed: number; ui: Ui }>({
+export const test = base.extend<
+  { fakerSeed: number; ui: Ui },
+  { workerContext: BrowserContext }
+>({
+  // One browser context per worker, and a new tab per test: the browser keeps
+  // the app's code in its cache, which halved a run (7.1 to 3.3 min for 47
+  // tests). A fresh context per test, or Playwright's reuseContext (which
+  // clears the cache), downloaded and parsed it again for every test.
+  // Tests share the worker's cookies and local storage, so a test never
+  // relies on either being empty. A second person: `carbon.someoneElse()`.
+  workerContext: [
+    async ({ browser }, use, workerInfo) => {
+      const {
+        baseURL,
+        storageState,
+        locale,
+        reducedMotion,
+        actionTimeout,
+        navigationTimeout
+      } = workerInfo.project.use;
+      const context = await browser.newContext({
+        baseURL,
+        storageState,
+        locale,
+        reducedMotion
+      });
+      context.setDefaultTimeout(actionTimeout ?? 0);
+      context.setDefaultNavigationTimeout(navigationTimeout ?? 0);
+      await use(context);
+      await context.close();
+    },
+    { scope: "worker" }
+  ],
+  context: async ({ workerContext }, use) => {
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
+    await use(workerContext);
+  },
   // Every test starts the same sequence, so what it makes up depends on neither
   // the other tests nor the worker it runs in, and CARBON_TEST_SEED repeats it.
   fakerSeed: [
@@ -51,12 +91,15 @@ export const test = base.extend<{ fakerSeed: number; ui: Ui }>({
   // dismissed and fails the test, where Playwright would dismiss it unseen.
   page: async ({ page }, use) => {
     const dialogs: string[] = [];
-    page.on("dialog", (dialog) => {
+    const onDialog = (dialog: Dialog) => {
       dialogs.push(`${dialog.type()} dialog: ${dialog.message()}`);
       void dialog.dismiss();
-    });
+    };
+    page.on("dialog", onDialog);
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use(page);
+    page.off("dialog", onDialog);
+    await page.close();
     if (dialogs.length > 0) throw new Error(`unhandled ${dialogs.join("; ")}`);
   }
 });
