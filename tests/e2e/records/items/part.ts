@@ -10,6 +10,7 @@ import {
   unique
 } from "@carbon/testing/helpers";
 import type { fixedAssetCapitalizeValidator } from "~/modules/accounting/accounting.models";
+import type { inventoryAdjustmentValidator } from "~/modules/inventory/inventory.models";
 import type {
   itemCostValidator,
   itemPlanningValidator,
@@ -35,6 +36,21 @@ const inspection =
   );
 const purchasing =
   form<TestFormInput<typeof itemPurchasingValidator>>("part.purchasing");
+const adjustment = form<
+  Omit<TestFormInput<typeof inventoryAdjustmentValidator>, "adjustmentType">
+>("inventoryAdjustment");
+
+/** An Update Inventory of one storage unit, by the type its list shows. */
+export type AdjustmentInput = Omit<
+  TestFormInput<typeof inventoryAdjustmentValidator>,
+  "adjustmentType"
+> & {
+  adjustment:
+    | "Set Quantity"
+    | "Positive Adjustment"
+    | "Negative Adjustment"
+    | "Scrap";
+};
 
 export const part = defineRecord({
   name: "part",
@@ -66,99 +82,143 @@ export const part = defineRecord({
     };
   },
 
-  actions: (part, { app, ui }) => ({
-    /** Saves the part's costing form. */
-    async setCost(cost: CostInput) {
-      await app.goto(`/x/part/${part.id}/costing`);
-      await ui.save(costing, cost);
-    },
+  actions: (part, context) => {
+    const { app, ui } = context;
+    return {
+      /** Saves the part's costing form. */
+      async setCost(cost: CostInput) {
+        await app.goto(`/x/part/${part.id}/costing`);
+        await ui.save(costing, cost);
+      },
 
-    /** Days it takes to buy. */
-    /** What is received of it waits for an inspection to `plan`. */
-    async requireReceiptInspection(plan: { name: string }) {
-      await app.goto(`/x/part/${part.id}/quality`);
-      await ui.save(inspection, { inspectionDocumentId: plan.name });
-    },
+      /** Days it takes to buy. */
+      /** What is received of it waits for an inspection to `plan`. */
+      async requireReceiptInspection(plan: { name: string }) {
+        await app.goto(`/x/part/${part.id}/quality`);
+        await ui.save(inspection, { inspectionDocumentId: plan.name });
+      },
 
-    async setLeadTime(days: number) {
-      await app.goto(`/x/part/${part.id}/purchasing`);
-      await ui.save(purchasing, { leadTime: days });
-    },
+      /** Changes what a storage unit holds of it, as Update Inventory does. */
+      async adjustInventory({ adjustment: type, ...input }: AdjustmentInput) {
+        await app.goto(`/x/part/${part.id}/inventory`);
+        await ui.press("Update Inventory");
+        await ui.form("inventoryAdjustment").choose("Adjustment Type", type);
+        await ui.save(adjustment, input);
+      },
 
-    /** Which promised dates an order is warned about. */
-    async checkDeliveryDatesBy(check: "None" | "Lead Time") {
-      await app.goto(`/x/part/${part.id}/planning`);
-      await ui.save(planning, { deliveryDateControl: check });
-    },
+      /** Which promised dates an order is warned about. */
+      async checkDeliveryDatesBy(check: "None" | "Lead Time") {
+        await app.goto(`/x/part/${part.id}/planning`);
+        await ui.save(planning, { deliveryDateControl: check });
+      },
 
-    /** Leaves it to the company's check. */
-    async clearDeliveryDateCheck() {
-      await app.goto(`/x/part/${part.id}/planning`);
-      await ui.form("part.planning").press("Clear Delivery Date Check");
-      await ui.form("part.planning").submit();
-    },
+      /** Leaves it to the company's check. */
+      async clearDeliveryDateCheck() {
+        await app.goto(`/x/part/${part.id}/planning`);
+        await ui.form("part.planning").press("Clear Delivery Date Check");
+        await ui.form("part.planning").submit();
+      },
+      async setLeadTime(days: number) {
+        await app.goto(`/x/part/${part.id}/purchasing`);
+        await ui.save(purchasing, { leadTime: days });
+      },
 
-    /** Takes the only unit in stock out of it, to be rented out. */
-    async capitalize({ serialNumber }: { serialNumber: string }) {
-      await app.goto(`/x/part/${part.id}/inventory`);
-      await ui.sees(serialNumber);
-      await ui.press("Actions");
-      await ui.press("Capitalize as Fixed Asset");
-      await ui.save(capitalization, {
-        fixedAssetClassId: "Rental Fleet",
-        name: unique(faker.commerce.productName())
-      });
-      const id = await ui.recordId("fixed-asset");
-      await app.goto(`/x/fixed-asset/${id}`);
-      // Its title is how the pickers list it.
-      return { id, readableId: await ui.title() };
-    },
+      /** Which promised dates an order is warned about. */
+      async checkDeliveryDatesBy(check: "Lead Time") {
+        await app.goto(`/x/part/${part.id}/planning`);
+        await ui.save(planning, { deliveryDateControl: check });
+      },
 
-    /** What its pages must show. */
-    assert: {
-      /** Its pages show these, of what its forms hold. */
-      async matches({
-        name,
-        description,
-        replenishmentSystem,
-        postingGroupId,
-        unitOfMeasureCode,
-        unitCost,
-        costingMethod,
-        defaultStorageUnitId
-      }: PartInput & CostInput) {
-        await app.goto(`/x/part/${part.id}/details`);
-        const details = [
+      /** Leaves it to the company's check, which a new company sets to none. */
+      async clearDeliveryDateCheck() {
+        await app.goto(`/x/part/${part.id}/planning`);
+        await ui.form("part.planning").press("Clear Delivery Date Check");
+        await ui.form("part.planning").submit();
+      },
+
+      /** Takes the only unit in stock out of it, to be rented out. */
+      async capitalize({ serialNumber }: { serialNumber: string }) {
+        await app.goto(`/x/part/${part.id}/inventory`);
+        await ui.sees(serialNumber);
+        await ui.press("Actions");
+        await ui.press("Capitalize as Fixed Asset");
+        await ui.save(capitalization, {
+          fixedAssetClassId: "Rental Fleet",
+          name: unique(faker.commerce.productName())
+        });
+        const id = await ui.recordId("fixed-asset");
+        await app.goto(`/x/fixed-asset/${id}`);
+        // Its title is how the pickers list it.
+        return { id, readableId: await ui.title() };
+      },
+
+      /** What its pages must show. */
+      assert: {
+        /** Its pages show these, of what its forms hold. */
+        async matches({
           name,
           description,
           replenishmentSystem,
           postingGroupId,
-          unitOfMeasureCode
-        ];
-        await ui.properties().sees(...details.flatMap((value) => value ?? []));
-        await app.goto(`/x/part/${part.id}/costing`);
-        await ui.form("part.costing").shows({ unitCost, costingMethod });
-        await app.goto(`/x/part/${part.id}/inventory`);
-        await ui.shows({ defaultStorageUnitId });
-      },
+          unitOfMeasureCode,
+          unitCost,
+          costingMethod,
+          defaultStorageUnitId
+        }: PartInput & CostInput) {
+          await app.goto(`/x/part/${part.id}/details`);
+          const details = [
+            name,
+            description,
+            replenishmentSystem,
+            postingGroupId,
+            unitOfMeasureCode
+          ];
+          await ui
+            .properties()
+            .sees(...details.flatMap((value) => value ?? []));
+          await app.goto(`/x/part/${part.id}/costing`);
+          await ui.form("part.costing").shows({ unitCost, costingMethod });
+          await app.goto(`/x/part/${part.id}/inventory`);
+          await ui.shows({ defaultStorageUnitId });
+        },
 
-      /** Whether it is active: only an active part reaches the item pickers. */
-      async isActive(active: boolean) {
-        await app.goto(`/x/part/${part.id}/details`);
-        await ui.properties().shows({ active });
-      },
+        /** What one storage unit holds of it: lots and quantities. */
+        async holds(storageUnit: string, ...texts: string[]) {
+          await app.goto(`/x/part/${part.id}/inventory`);
+          await ui.in("group", storageUnit).sees(...texts);
+        },
 
-      /** It is set to be replaced by no other part. */
-      async hasNoSupersession() {
-        await app.goto(`/x/part/${part.id}/planning`);
-        await ui.form("part.supersession").shows({ supersessionMode: "None" });
-      },
+        /** Its lots of one batch number, each by its quantity and status. */
+        async hasLots(
+          batch: string,
+          lots: { quantity: number; status: string }[]
+        ) {
+          await app.goto(`/x/inventory/tracked-entities?search=${batch}`);
+          for (const { quantity, status } of lots) {
+            await ui.in("row", { holding: String(quantity) }).sees(status);
+          }
+        },
 
-      /** Quantity on hand, as every stock screen shows it. */
-      async hasStock(quantity: number) {
-        await app.goto(`/x/part/${part.id}/inventory`);
-        await ui.in("group", "Quantity on Hand").sees(String(quantity));
+        /** Whether it is active: only an active part reaches the item pickers. */
+        async isActive(active: boolean) {
+          await app.goto(`/x/part/${part.id}/details`);
+          await ui.properties().shows({ active });
+        },
+
+        /** It is set to be replaced by no other part. */
+        async hasNoSupersession() {
+          await app.goto(`/x/part/${part.id}/planning`);
+          await ui
+            .form("part.supersession")
+            .shows({ supersessionMode: "None" });
+        },
+
+        /** Quantity on hand, as every stock screen shows it. */
+        async hasStock(quantity: number) {
+          await app.goto(`/x/part/${part.id}/inventory`);
+          await ui.in("group", "Quantity on Hand").sees(String(quantity));
+        }
       }
-    }
-  })
+    };
+  }
 });

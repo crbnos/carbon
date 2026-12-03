@@ -78,6 +78,7 @@ export const TestRegistry = {
     "fixedAsset.register",
     "group",
     "inspectionPlan",
+    "inventoryAdjustment",
     "itemPostingGroup",
     "job",
     "job.bulk",

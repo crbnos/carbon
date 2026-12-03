@@ -45,6 +45,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { groupBy } from "@carbon/utils/object";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
@@ -702,6 +703,8 @@ const InventoryStorageUnits = ({
                   return (
                     <div
                       key={unit.key}
+                      role="group"
+                      aria-label={unit.name ?? t`No storage unit`}
                       className="border-t py-1.5 first:border-t-0"
                     >
                       <div
@@ -891,6 +894,7 @@ const InventoryStorageUnits = ({
       >
         <ModalContent>
           <ValidatedForm
+            data-testid={getTestId("form", "inventoryAdjustment")}
             method="post"
             validator={inventoryAdjustmentValidator}
             fetcher={ruleViolations.fetcher}
