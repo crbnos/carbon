@@ -5,6 +5,7 @@
 import { expect, form, type TestFormInput } from "@carbon/testing/helpers";
 import type { Page } from "@playwright/test";
 import type { employeeValidator } from "~/modules/users/users.models";
+import { join } from "../records/users/employee.ts";
 import { test } from "../test.ts";
 
 const access = form<TestFormInput<typeof employeeValidator>>("employee.access");
@@ -129,5 +130,31 @@ test.describe("users.page-permissions", () => {
       Update: true,
       Delete: false
     });
+  });
+
+  // What a person may open is decided on every request from their role: the
+  // admin changes it, and the person's next page follows.
+  test("a person opens only the pages their role grants, and a change to the role reaches them", async ({
+    carbon
+  }) => {
+    const type = await carbon.employeeType.create([
+      "Inventory",
+      "Receipts: View"
+    ]);
+    const person = await carbon.employee.create({ employeeType: type.name });
+    const them = await carbon.someoneElse();
+    await join(them.page, await person.inviteLink());
+    const opens = async (path: string) => {
+      await them.page.goto(path);
+      return new URL(them.page.url()).pathname === path;
+    };
+    expect(await opens("/x/inventory/receipts")).toBe(true);
+    expect(await opens("/x/inventory/shipments")).toBe(false);
+
+    await type.change(["Inventory", "Shipments: View"]);
+    expect(await opens("/x/inventory/shipments")).toBe(true);
+
+    await type.change(["Inventory", "Receipts: View"]);
+    expect(await opens("/x/inventory/receipts")).toBe(false);
   });
 });

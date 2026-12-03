@@ -38,6 +38,13 @@ export const employeeType = defineRecord({
       await ui.named(type.name).click();
       await ui.idle();
     },
+    /** Presses these on its grid and saves it. */
+    async change(presses: string[]) {
+      await app.goto("/x/users/employee-types");
+      await ui.named(type.name).click();
+      for (const control of presses) await ui.press(control);
+      await ui.form("employeeType").submit();
+    },
     assert: {}
   })
 });
