@@ -19,13 +19,22 @@ export const salesInvoice = defineRecord({
         await ui.dialog("salesInvoice.post").submit();
       },
 
-      /** Starts a payment of what is owed. It stays a draft until posted. */
-      async pay() {
+      /** Starts a payment of what is owed, or of `totalAmount`. It stays a
+       *  draft until posted. */
+      async pay(input: { totalAmount?: number } = {}) {
         await app.goto(`/x/sales-invoice/${invoice.id}/details`);
+        const invoiceName = await ui.title();
         await ui.action("salesInvoice.pay").tap();
-        const entered = await ui.save(newPayment, paymentInput());
+        const entered = await ui.save(newPayment, {
+          ...paymentInput(),
+          ...input
+        });
         const id = await ui.recordId("payments");
-        return bindRecord(payment, { id, entered }, context);
+        return bindRecord(
+          payment,
+          { id, entered, invoice: invoiceName },
+          context
+        );
       },
 
       /** What its pages must show. */

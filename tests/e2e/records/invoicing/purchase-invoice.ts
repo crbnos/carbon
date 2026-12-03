@@ -33,8 +33,13 @@ export const purchaseInvoice = defineRecord({
   async create(
     { app, ui },
     {
-      supplier
-    }: { supplier: { name: string; location: string; contact: string } }
+      supplier,
+      paymentTermId = "Net 30"
+    }: {
+      supplier: { name: string; location: string; contact: string };
+      /** Its terms, by name. */
+      paymentTermId?: string;
+    }
   ) {
     await app.goto("/x/purchase-invoice/new");
     await ui.save(newInvoice, {
@@ -43,7 +48,7 @@ export const purchaseInvoice = defineRecord({
       invoiceSupplierLocationId: supplier.location,
       invoiceSupplierContactId: supplier.contact,
       // Not due today: an invoice past its due date reads Overdue, not Open.
-      paymentTermId: "Net 30"
+      paymentTermId
     });
     return { id: await ui.recordId("purchase-invoice") };
   },
@@ -83,13 +88,22 @@ export const purchaseInvoice = defineRecord({
         await ui.dialog("purchaseInvoice.post").submit();
       },
 
-      /** Starts a payment of what is owed. It stays a draft until posted. */
-      async pay() {
+      /** Starts a payment of what is owed, or of `totalAmount`. It stays a
+       *  draft until posted. */
+      async pay(input: { totalAmount?: number } = {}) {
         await app.goto(`/x/purchase-invoice/${invoice.id}/details`);
+        const invoiceName = await ui.title();
         await ui.action("purchaseInvoice.pay").tap();
-        const entered = await ui.save(newPayment, paymentInput());
+        const entered = await ui.save(newPayment, {
+          ...paymentInput(),
+          ...input
+        });
         const id = await ui.recordId("payments");
-        return bindRecord(payment, { id, entered }, context);
+        return bindRecord(
+          payment,
+          { id, entered, invoice: invoiceName },
+          context
+        );
       },
 
       /** What its pages must show. */
@@ -100,6 +114,12 @@ export const purchaseInvoice = defineRecord({
         async hasStatus(status: string) {
           await app.goto(`/x/purchase-invoice/${invoice.id}`);
           await ui.status().sees(status);
+        },
+        /** What is left to pay: what a new payment of it starts from. */
+        async owes(totalAmount: number) {
+          await app.goto(details);
+          await ui.action("purchaseInvoice.pay").tap();
+          await ui.form("payment").shows({ totalAmount });
         },
         /** Offers no way to add a line, or change the line of `part` or the
          *  shipping cost: what it posted is what its journal booked. */
