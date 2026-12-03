@@ -225,9 +225,14 @@ export async function action(args: ActionFunctionArgs) {
   }
   // The payment exists either way; a failed seed is applied by hand there.
   const { id, warning } = result.data;
+  // A warning goes to the payment too: it was made, and staying on this form
+  // would make a second one when it is saved again.
   return respond(args.request, {
     error: warning ? { message: warning } : null
-  }).redirect(path.to.payment(id), { message: "Payment created" });
+  }).redirect(path.to.payment(id), {
+    message: "Payment created",
+    onError: path.to.payment(id)
+  });
 }
 
 export default function NewPaymentRoute() {
