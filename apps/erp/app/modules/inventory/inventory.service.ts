@@ -7741,7 +7741,8 @@ async function restateOutsideOperations(
       return [
         { id: row.id, data: { status, quantityComplete: round(row.received) } }
       ];
-    })
+    }),
+    jobOperationStatus
   );
 }
 
@@ -12084,7 +12085,8 @@ export async function postInventoryCount(
       [...entityState].map(([id, entity]) => ({
         id,
         data: { quantity: entity.quantity, status: entity.status }
-      }))
+      })),
+      trackedEntityStatus
     );
     await updateRowsById(
       trx,
@@ -18171,7 +18173,8 @@ export async function postReceipt(
               Object.entries(trackedEntityUpdates).map(([id, data]) => ({
                 id,
                 data
-              }))
+              })),
+              trackedEntityStatus
             );
             if (trackedActivityId) {
               const activityRows = Object.entries(trackedEntityUpdates).map(
@@ -18896,7 +18899,8 @@ export async function postReceipt(
               Object.entries(trackedEntityUpdates).map(([id, data]) => ({
                 id,
                 data
-              }))
+              })),
+              trackedEntityStatus
             );
             if (trackedActivityId) {
               const activityRows = Object.entries(trackedEntityUpdates).map(
@@ -19766,7 +19770,8 @@ export async function postRentalShipment(
       trx,
       "rentalAgreementLine",
       companyId,
-      rentalAgreementLineUpdates
+      rentalAgreementLineUpdates,
+      rentalAgreementLineStatus
     );
 
     for (const { line } of units) {
@@ -19928,7 +19933,8 @@ export async function voidRentalShipment(
       trx,
       "rentalAgreementLine",
       companyId,
-      rentalAgreementLineUpdates
+      rentalAgreementLineUpdates,
+      rentalAgreementLineStatus
     );
 
     for (const { line } of units) {
@@ -21427,7 +21433,8 @@ export async function postShipment(
                   Object.entries(trackedEntityUpdates).map(([id, data]) => ({
                     id,
                     data
-                  }))
+                  })),
+                  trackedEntityStatus
                 );
                 if (trackedActivityId) {
                   const activityRows = Object.entries(trackedEntityUpdates).map(
@@ -22481,7 +22488,8 @@ export async function postShipment(
                   Object.entries(trackedEntityUpdates).map(([id, data]) => ({
                     id,
                     data
-                  }))
+                  })),
+                  trackedEntityStatus
                 );
                 if (activityId) {
                   const activityRows = Object.entries(trackedEntityUpdates).map(
@@ -23265,7 +23273,8 @@ export async function postShipment(
                   Object.entries(trackedEntityUpdates).map(([id, data]) => ({
                     id,
                     data
-                  }))
+                  })),
+                  trackedEntityStatus
                 );
                 if (activityId) {
                   const activityRows = Object.entries(trackedEntityUpdates).map(
@@ -23884,7 +23893,8 @@ export async function postShipment(
                   Object.entries(trackedEntityUpdates).map(([id, data]) => ({
                     id,
                     data
-                  }))
+                  })),
+                  trackedEntityStatus
                 );
                 if (voidActivityId) {
                   const activityRows = Object.entries(trackedEntityUpdates).map(
@@ -24176,7 +24186,8 @@ export async function postShipment(
                   Object.entries(trackedEntityUpdates).map(([id, data]) => ({
                     id,
                     data
-                  }))
+                  })),
+                  trackedEntityStatus
                 );
                 if (voidActivityId) {
                   const activityRows = Object.entries(trackedEntityUpdates).map(
@@ -24644,7 +24655,8 @@ export async function postShipment(
                     id: entity.id,
                     data: { status: isServiceUnit ? "Available" : "On Hold" }
                   };
-                })
+                }),
+                trackedEntityStatus
               );
               if (voidActivityId) {
                 const activityRows = shipmentLineTrackingEntities.map(
@@ -35631,7 +35643,8 @@ export async function issueMaterial(
           records.parentUpdates.map((update) => ({
             id: update.id,
             data: { status: update.status }
-          }))
+          })),
+          trackedEntityStatus
         );
 
         return {
@@ -38474,6 +38487,7 @@ export async function upsertShippedCustomerAssets(
       "shipmentId" = EXCLUDED."shipmentId",
       "updatedBy" = ${args.userId},
       "updatedAt" = NOW()
+    WHERE "customerAsset"."status"::text = ANY(${[...customerAssetStatus.from("In Service")]}::text[])
   `.execute(trx);
 }
 

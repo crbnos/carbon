@@ -17,8 +17,9 @@ export const planningActionStatus =
     initial: ["Open"],
     moves: {
       Open: ["Dismissed", "Actioned"],
-      // `reopenDismissedPlanningActions`.
-      Dismissed: ["Open"],
+      // `reopenDismissedPlanningActions`; an order that answers a dismissed
+      // suggestion settles it (`settleNewSupplyPlanningActions`).
+      Dismissed: ["Open", "Actioned"],
       // `reopenPlanningActions`.
       Actioned: ["Open"]
     }

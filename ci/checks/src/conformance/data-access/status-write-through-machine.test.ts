@@ -3,10 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import {
-  machineName,
-  statusWriteThroughMachine
-} from "./status-write-through-machine";
+import { machineName } from "../../sources/lifecycle-columns";
+import { statusWriteThroughMachine } from "./status-write-through-machine";
 
 const FILE = "apps/erp/app/modules/sales/sales.service.ts";
 
@@ -96,5 +94,27 @@ describe("status-write-through-machine", () => {
 }
 `)
     ).toEqual(["closeBoth: salesOrder.status"]);
+  });
+
+  it("passes an updateRowsById handed the column's machine", () => {
+    expect(
+      snippets(`export async function postShipment(db, companyId, updates) {
+  const rows = [];
+  rows.push({ id: "a", data: { status: "Closed", quantity: 1 } });
+  await updateRowsById(db, "salesOrder", companyId, rows, salesOrderStatus);
+}
+`)
+    ).toEqual([]);
+  });
+
+  it("status-write-through-machine flags an updateRowsById that sets a status with no machine", () => {
+    expect(
+      snippets(`export async function postShipment(db, companyId) {
+  const rows = [];
+  rows.push({ id: "a", data: { status: "Closed", quantity: 1 } });
+  await updateRowsById(db, "salesOrder", companyId, rows);
+}
+`)
+    ).toEqual(["postShipment: salesOrder.status"]);
   });
 });

@@ -500,7 +500,9 @@ function rowWrites(text: string, regions: Region[]): RowWrite[] {
         args[byId ? 3 : 2],
         byId
       ),
-      guards: byId ? "" : (args[3]?.text ?? "")
+      // `updateRowsById` takes no filter; its fifth argument is the machine
+      // that guards a status it writes.
+      guards: (byId ? args[4]?.text : args[3]?.text) ?? ""
     });
   }
 

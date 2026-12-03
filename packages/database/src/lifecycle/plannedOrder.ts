@@ -8,10 +8,9 @@ import { defineMachine } from "./machine";
 type PlannedOrderStatus = Database["public"]["Enums"]["plannedOrderStatus"];
 
 /**
- * A planned order MRP wrote: firmed by a planner, and unfirmed
- * (`unfirmPlannedOrder`).
- *
- * No code writes Converted, so it has no incoming move.
+ * A planned order MRP wrote: firmed by a planner, unfirmed
+ * (`unfirmPlannedOrder`), and converted into a job or purchase order
+ * (`convertPlannedOrdersForActions`).
  */
 export const plannedOrderStatus = /* @__PURE__ */ defineMachine<
   PlannedOrderStatus,
@@ -23,8 +22,8 @@ export const plannedOrderStatus = /* @__PURE__ */ defineMachine<
   states: ["Planned", "Firm", "Converted"],
   initial: ["Planned"],
   moves: {
-    Planned: ["Firm"],
-    Firm: ["Planned"],
+    Planned: ["Firm", "Converted"],
+    Firm: ["Planned", "Converted"],
     Converted: []
   },
   sets: {

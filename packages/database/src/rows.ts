@@ -304,15 +304,28 @@ export async function newIds(
   return rows.map((row) => row.id);
 }
 
+/** The part of a lifecycle machine `updateRowsById` asks (`@carbon/database/lifecycle`). */
+type StatusMachine = {
+  column: string;
+  from(to: string): readonly string[];
+  refusal(current: null, to: string): string;
+};
+
 /** Rows of one company updated by id, as one UPDATE per set of columns and 500
  *  rows. Updates to the same id merge in order, so the result is what writing
  *  them one by one would leave. The rows travel as JSON: pass a jsonb value as
- *  the value itself, not `toJson`'s string, or the column stores a string. */
+ *  the value itself, not `toJson`'s string, or the column stores a string.
+ *
+ *  Rows that set a lifecycle column pass its machine: each UPDATE then holds
+ *  rows moving to one state and matches only rows in `machine.from(to)`. It
+ *  throws when a row is not in one of them, so a posting fails whole rather
+ *  than writing the quantity without the status. */
 export async function updateRowsById<T extends TableName>(
   db: Kysely<KyselyDatabase>,
   table: T,
   companyId: string,
-  updates: { id: string; data: Database["public"]["Tables"][T]["Update"] }[]
+  updates: { id: string; data: Database["public"]["Tables"][T]["Update"] }[],
+  machine?: StatusMachine
 ): Promise<Written> {
   const merged = new Map<string, Record<string, unknown>>();
   for (const { id, data } of updates) {
@@ -322,24 +335,45 @@ export async function updateRowsById<T extends TableName>(
     }
     merged.set(id, row);
   }
-  const groups = new Map<string, Record<string, unknown>[]>();
+  const groups = new Map<
+    string,
+    {
+      columns: string[];
+      to: string | undefined;
+      rows: Record<string, unknown>[];
+    }
+  >();
   for (const [id, row] of merged) {
     const columns = Object.keys(row).sort();
     if (columns.length === 0) continue;
-    const key = columns.join(",");
-    const group = groups.get(key) ?? [];
-    group.push({ ...row, id });
+    const to = machine
+      ? (row[machine.column] as string | undefined)
+      : undefined;
+    const key = JSON.stringify([columns, to ?? null]);
+    const group = groups.get(key) ?? { columns, to, rows: [] };
+    group.rows.push({ ...row, id });
     groups.set(key, group);
   }
-  for (const [key, rows] of groups) {
-    const columns = key.split(",");
+  for (const { columns, to, rows } of groups.values()) {
+    const guard =
+      machine && to !== undefined
+        ? sql`AND t0.${sql.ref(machine.column)}::text = ANY(${[...machine.from(to)]}::text[])`
+        : sql``;
     for (let i = 0; i < rows.length; i += 500) {
-      await sql`
+      const batch = rows.slice(i, i + 500);
+      const result = await sql`
         UPDATE ${sql.table(table)} AS t0
         SET ${sql.join(columns.map((column) => sql`${sql.ref(column)} = r.${sql.ref(column)}`))}
-        FROM jsonb_populate_recordset(null::${sql.table(table)}, ${JSON.stringify(rows.slice(i, i + 500))}::jsonb) AS r
-        WHERE t0."id" = r."id" AND t0."companyId" = ${companyId}
+        FROM jsonb_populate_recordset(null::${sql.table(table)}, ${JSON.stringify(batch)}::jsonb) AS r
+        WHERE t0."id" = r."id" AND t0."companyId" = ${companyId} ${guard}
       `.execute(db);
+      if (
+        machine &&
+        to !== undefined &&
+        Number(result.numAffectedRows ?? 0) < batch.length
+      ) {
+        throw new Error(machine.refusal(null, to));
+      }
     }
   }
   return { error: null };

@@ -5,7 +5,7 @@
 import { defineCheck, eachFile, type Violation } from "../../check";
 import { loadDbTableColumnTypes } from "../../sources/db-columns";
 import { typescript } from "../../sources/inputs";
-import { lifecycleColumns } from "../../sources/lifecycle-columns";
+import { lifecycleColumns, machineName } from "../../sources/lifecycle-columns";
 import {
   lockedRead,
   namesColumn,
@@ -51,7 +51,8 @@ import { lineOf } from "../../sources/text";
 //    locked, nor that the code compares the status it read.
 //
 // `updateRowsById` has no predicate of its own, so a status it writes passes
-// only under a lock.
+// only under a lock, or when it is handed the column's machine, which guards
+// each row with `machine.from(to)`.
 //
 // The snippet is `<function>: <table>.<column>`, with no line. So a new
 // unguarded write in a function and table that are already baselined is
@@ -124,6 +125,10 @@ export const statusWriteGuarded = defineCheck({
             if (
               namesColumn(write.guards, field.name, write.alias, write.table)
             ) {
+              continue;
+            }
+            // `updateRowsById(…, machine)` guards each row with `machine.from(to)`.
+            if (write.guards.trim() === machineName(write.table, field.name)) {
               continue;
             }
             // A predicate on another column the same UPDATE changes is a claim

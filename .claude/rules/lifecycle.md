@@ -15,6 +15,8 @@ A lifecycle column is an enum `status` (or `*Status`) whose value moves from one
 ## Do
 
 - Write a status with the machine's from-states as the predicate: `.update({ status: to }).in("status", salesOrderStatus.from(to))`, or `.where("status", "in", salesOrderStatus.from(to))` in Kysely. A derived status works the same way: compute `to`, then guard with `from(to)`.
+- Rows that set a status through `updateRowsById` pass the machine as its last argument: each row is then guarded by `from(to)`, and a refused row throws, so a posting fails whole.
+- A status set in raw SQL carries the same predicate: `AND "status"::text = ANY(${[...machine.from(to)]}::text[])`. No check sees raw SQL.
 - Read the rows the write returns (`.select("id")`, `.returning("id")`). No row means the move was refused: return `machine.refusal(current, to)` as the refusal message, so a person and an agent both learn where the row can go.
 - Ask a set, not a list: `salesOrderStatus.is("locked", status)`. A module constant that names a group of states is `machine.sets.<name>`.
 - Show actions from `machine.next(status)` in the UI, so a button the server would refuse is never offered.

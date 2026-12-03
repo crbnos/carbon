@@ -9,9 +9,9 @@ type ProjectBillableItemStatus =
   Database["public"]["Enums"]["projectBillableItemStatus"];
 
 /**
- * A project billable item: held, released, written off, and back to Unbilled when its invoice is voided.
- *
- * No code writes Billed, so it has no incoming move.
+ * A project billable item: held, released, written off, billed by a project
+ * billing run (`processProjectBillingContract`), and back to Unbilled when its
+ * invoice is voided.
  */
 export const projectBillableItemStatus =
   /* @__PURE__ */ defineMachine<ProjectBillableItemStatus>({
@@ -21,7 +21,7 @@ export const projectBillableItemStatus =
     states: ["Unbilled", "On Hold", "Billed", "Written Off"],
     initial: ["Unbilled", "On Hold"],
     moves: {
-      Unbilled: ["On Hold", "Written Off"],
+      Unbilled: ["On Hold", "Billed", "Written Off"],
       "On Hold": ["Unbilled", "Written Off"],
       // Release on an invoice void (`postSalesInvoice`, `releaseProjectBillableItemStamps`).
       Billed: ["Unbilled"],

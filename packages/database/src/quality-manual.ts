@@ -363,6 +363,7 @@ async function releaseManualInspectionEntities(
       AND te.id = ite."trackedEntityId"
       AND te."companyId" = ${companyId}
       AND te.status = 'On Hold'
+      AND COALESCE(ite."previousStatus", 'Available')::text = ANY(${["On Hold", ...trackedEntityStatus.next("On Hold")]}::text[])
   `.execute(trx);
 }
 

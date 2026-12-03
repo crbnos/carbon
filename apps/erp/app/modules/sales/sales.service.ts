@@ -83,6 +83,7 @@ import {
   rentalAgreementLineStatus,
   rentalAgreementStatus,
   rentalBillingPeriodStatus,
+  salesOrderLineDeliveryDateStatus,
   salesOrderStatus,
   salesReturnOrderStatus,
   salesRfqStatus,
@@ -16604,6 +16605,7 @@ export async function checkSalesOrderDeliveryDates(
       ${row.quantitySent ?? null}::numeric,
       ${row.promisedDate ? String(row.promisedDate).slice(0, 10) : null}::date,
       ${next.deliveryDateStatus ?? null}::"deliveryDateStatus",
+      ${next.deliveryDateStatus ? [...salesOrderLineDeliveryDateStatus.from(next.deliveryDateStatus)] : null}::text[],
       ${next.deliveryDateConstraint ?? null}::"deliveryDateConstraint",
       ${next.earliestDeliveryDate ? String(next.earliestDeliveryDate).slice(0, 10) : null}::date,
       ${next.deliveryDateCheckedAt ? String(next.deliveryDateCheckedAt) : null}::timestamptz,
@@ -16626,7 +16628,7 @@ export async function checkSalesOrderDeliveryDates(
         "deliveryDateOverriddenAt" = v."overriddenAt"
       FROM (VALUES ${sql.join(values)}) AS v(
         "id", "itemId", "locationId", "methodType", "saleQuantity",
-        "quantitySent", "promisedDate", "status", "checkConstraint",
+        "quantitySent", "promisedDate", "status", "statusFrom", "checkConstraint",
         "earliestDate", "checkedAt", "overriddenBy", "overriddenAt"
       )
       WHERE sol."id" = v."id" AND sol."companyId" = ${companyId}
@@ -16636,6 +16638,9 @@ export async function checkSalesOrderDeliveryDates(
         AND sol."saleQuantity" IS NOT DISTINCT FROM v."saleQuantity"
         AND sol."quantitySent" IS NOT DISTINCT FROM v."quantitySent"
         AND sol."promisedDate" IS NOT DISTINCT FROM v."promisedDate"
+        -- A line never checked has no status to move from.
+        AND (v."statusFrom" IS NULL OR sol."deliveryDateStatus" IS NULL
+          OR sol."deliveryDateStatus"::text = ANY(v."statusFrom"))
       RETURNING sol."id"
     `.execute(db);
     for (const { id } of updated.rows) written.add(id);
@@ -20334,7 +20339,8 @@ async function activate(
       trx,
       "rentalAgreementLine",
       companyId,
-      rentalAgreementLineUpdates
+      rentalAgreementLineUpdates,
+      rentalAgreementLineStatus
     );
 
     const periodRows = plans.flatMap((plan) =>
@@ -26041,7 +26047,7 @@ async function processProjectBillingContract(
       lineId: invoiceLineIds[index]!
     }))
   );
-  await sql`
+  const billed = await sql`
     UPDATE "projectBillableItem" b
     SET "salesInvoiceLineId" = v."lineId",
         "status" = 'Billed',
@@ -26053,7 +26059,11 @@ async function processProjectBillingContract(
       stamps.map((stamp) => sql`(${stamp.billableItemId}, ${stamp.lineId})`)
     )}) AS v("id", "lineId")
     WHERE b."id" = v."id" AND b."companyId" = ${companyId}
+      AND b."status"::text = ANY(${[...projectBillableItemStatus.from("Billed", ["Unbilled"])]}::text[])
   `.execute(trx);
+  if (Number(billed.numAffectedRows ?? 0) < stamps.length) {
+    throw new Error(projectBillableItemStatus.refusal(null, "Billed"));
+  }
 
   return {
     invoiceId,

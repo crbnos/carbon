@@ -48,3 +48,7 @@ export const lifecycleColumns = (
   }
   return out;
 };
+
+/** A machine's export name: `salesOrder` + `status` → `salesOrderStatus`. */
+export const machineName = (table: string, column: string) =>
+  `${table}${column.charAt(0).toUpperCase()}${column.slice(1)}`;

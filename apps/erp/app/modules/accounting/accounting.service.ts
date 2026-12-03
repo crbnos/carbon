@@ -13246,7 +13246,13 @@ export async function reverseDepreciationRun(
       }
       fixedAssetUpdates.push({ id: fixedAssetId, data: assetUpdate });
     }
-    await updateRowsById(trx, "fixedAsset", companyId, fixedAssetUpdates);
+    await updateRowsById(
+      trx,
+      "fixedAsset",
+      companyId,
+      fixedAssetUpdates,
+      fixedAssetStatus
+    );
 
     await trx
       .updateTable("depreciationRunLine")

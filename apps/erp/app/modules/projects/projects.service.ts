@@ -6944,7 +6944,7 @@ export async function postTimesheet(
 
     // One statement for every entry: each carries its own rate and journal.
     const postedAt = datetime.timestamp();
-    await sql`
+    const posted = await sql`
         UPDATE "timesheetEntry" t
         SET "status" = 'Posted',
             "costRate" = v."costRate",
@@ -6962,7 +6962,11 @@ export async function postTimesheet(
           )
         )}) AS v("id", "costRate", "journalId", "dilutionFactor")
         WHERE t."id" = v."id" AND t."companyId" = ${companyId}
+          AND t."status"::text = ANY(${[...timesheetEntryStatus.from("Posted")]}::text[])
       `.execute(trx);
+    if (Number(posted.numAffectedRows ?? 0) < plan.stamps.length) {
+      throw new Error(timesheetEntryStatus.refusal(null, "Posted"));
+    }
 
     // A re-diluted entry carries its new rate and factor, so a later
     // reversal nets exactly what it posted.

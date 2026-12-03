@@ -5,13 +5,9 @@
 import { defineCheck, eachFile, type Violation } from "../../check";
 import { loadDbTableColumnTypes } from "../../sources/db-columns";
 import { typescript } from "../../sources/inputs";
-import { lifecycleColumns } from "../../sources/lifecycle-columns";
+import { lifecycleColumns, machineName } from "../../sources/lifecycle-columns";
 import { readRowWrites, regionOf } from "../../sources/row-writes";
 import { lineOf } from "../../sources/text";
-
-/** The machine's export name: `salesOrder` + `status` → `salesOrderStatus`. */
-export const machineName = (table: string, column: string) =>
-  `${table}${column.charAt(0).toUpperCase()}${column.slice(1)}`;
 
 // A write that sets a lifecycle status asks that column's machine
 // (`packages/database/src/lifecycle/<table>.ts`) which moves are allowed.
@@ -24,6 +20,7 @@ export const machineName = (table: string, column: string) =>
 // A write passes when
 //  - its predicate calls the machine: `.in("status", salesOrderStatus.from(to))`
 //    or `.where("status", "in", salesOrderStatus.from(to))`, or
+//  - it is an `updateRowsById` handed the machine as its last argument, or
 //  - the function it is in calls `<machine>.from(` or `<machine>.can(`: the
 //    from-states were computed into a local first, or the function locked the
 //    row and asked `can(current, to)` before writing.
@@ -68,6 +65,8 @@ export const statusWriteThroughMachine = defineCheck({
             if (!lifecycle.has(field.name)) continue;
             const machine = machineName(write.table, field.name);
             if (write.guards.includes(`${machine}.from(`)) continue;
+            // `updateRowsById(db, table, companyId, rows, machine)` asks it per row.
+            if (write.guards.trim() === machine) continue;
             if (new RegExp(`\\b${machine}\\.(?:from|can)\\(`).test(body)) {
               continue;
             }

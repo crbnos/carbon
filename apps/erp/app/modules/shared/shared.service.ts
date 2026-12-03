@@ -95,6 +95,7 @@ import {
   makeMethodStatus,
   quoteStatus,
   salesRfqStatus,
+  supplierSupplierStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
 import {
@@ -7581,7 +7582,13 @@ export async function importCsvTable(
           );
         }
         if (supplierUpdates.length > 0) {
-          await updateRowsById(trx, table, companyId, supplierUpdates);
+          await updateRowsById(
+            trx,
+            table,
+            companyId,
+            supplierUpdates,
+            supplierSupplierStatus
+          );
           await upsertTaxIdentifiers(
             trx,
             "supplierTax",
@@ -14144,7 +14151,13 @@ export async function createDocument(
           for (const rows of chunked(splitEntities)) {
             await trx.insertInto("trackedEntity").values(rows).execute();
           }
-          await updateRowsById(trx, "trackedEntity", companyId, shrunkEntities);
+          await updateRowsById(
+            trx,
+            "trackedEntity",
+            companyId,
+            shrunkEntities,
+            trackedEntityStatus
+          );
         }
       });
 

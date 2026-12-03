@@ -60,7 +60,8 @@ import {
   jobStatus,
   plannedOrderStatus,
   planningActionStatus,
-  timesheetEntryStatus
+  timesheetEntryStatus,
+  trackedEntityStatus
 } from "@carbon/database/lifecycle";
 import {
   calculateQuoteLinePrices,
@@ -12694,6 +12695,7 @@ export async function settleNewSupplyPlanningActions(
           SET
             "status" = CASE
               WHEN round(pa."suggestedQuantity" - a."quantity", 5) <= 0
+                AND pa."status"::text = ANY(${[...planningActionStatus.from("Actioned")]}::text[])
                 THEN 'Actioned'::"planningActionStatus"
               ELSE pa."status"
             END,
@@ -13335,7 +13337,7 @@ export async function convertPlannedOrdersForActions(
         FROM (VALUES ${values}) v ("id", "documentId")
         WHERE po.id = v.id
           AND po."companyId" = ${args.companyId}
-          AND po."status" IN ('Planned', 'Firm')
+          AND po."status"::text = ANY(${[...plannedOrderStatus.from("Converted", ["Planned", "Firm"])]}::text[])
         RETURNING po.id, po."jobId", po."purchaseOrderLineId"
       `.execute(trx);
       converted = result.rows;
@@ -13481,12 +13483,6 @@ export async function readPlannedOrderForChange(
   return row;
 }
 
-const editablePlannedOrderStatuses = sql.join(
-  PLANNED_ORDER_EDITABLE_STATUSES.map(
-    (status) => sql`${status}::"plannedOrderStatus"`
-  )
-);
-
 /**
  * Firm a Planned order: a person now holds it, and MRP no longer changes its
  * quantity or dates. Only a Planned row changes; returns whether it did.
@@ -13557,7 +13553,7 @@ export async function unfirmPlannedOrder(
         "updatedAt" = ${now}
     WHERE po."id" = ${args.id}
       AND po."companyId" = ${args.companyId}
-      AND po."status" = 'Firm'
+      AND po."status"::text = ANY(${[...plannedOrderStatus.from("Planned", ["Firm"])]}::text[])
     RETURNING po."id"
   `;
   return withTransaction(db, async (trx) => {
@@ -13663,7 +13659,7 @@ export async function updatePlannedOrders(
     FROM (VALUES ${values}) AS v("id", "quantity", "dueDate")
     WHERE po."id" = v."id"
       AND po."companyId" = ${args.companyId}
-      AND po."status" IN (${editablePlannedOrderStatuses})
+      AND po."status"::text = ANY(${[...plannedOrderStatus.from("Firm")]}::text[])
     RETURNING po."id"
   `;
   // joins the caller's transaction when there is one (the apply path)
@@ -30770,6 +30766,7 @@ async function recordEligibleBatchSerials(
     FROM jsonb_to_recordset(${JSON.stringify(unitUpdates)}::jsonb)
       AS r(id text, markers jsonb, "readableId" text)
     WHERE unit.id = r.id AND unit."companyId" = ${companyId}
+      AND unit.status::text = ANY(${[...trackedEntityStatus.from("Available")]}::text[])
     RETURNING unit.id
   `.execute(trx);
   if (updated.rows.length !== unitUpdates.length) {
@@ -32622,7 +32619,7 @@ export async function releasePlanningActionClaims(
     SET "status" = 'Open', "updatedBy" = ${args.userId}, "updatedAt" = ${args.now}
     WHERE a."id" IN (${sql.join(args.ids.map((id) => sql`${id}`))})
       AND a."companyId" = ${args.companyId}
-      AND a."status" = 'Actioned'
+      AND a."status"::text = ANY(${[...planningActionStatus.from("Open", ["Actioned"])]}::text[])
       AND NOT EXISTS (
         SELECT 1 FROM "planningAction" o
         WHERE o."companyId" = a."companyId"

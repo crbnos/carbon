@@ -37,7 +37,8 @@ export const timesheetEntryStatus = /* @__PURE__ */ defineMachine<
     ],
     Approved: ["Draft", "Submitted", "Posted", "Pending Employee Review"],
     Posted: [],
-    Rejected: ["Draft", "Pending Employee Review"],
+    // A rejected reversal posts with its resubmitted replacement (`postTimesheet`).
+    Rejected: ["Draft", "Posted", "Pending Employee Review"],
     "Pending Employee Review": ["Draft"]
   },
   sets: {

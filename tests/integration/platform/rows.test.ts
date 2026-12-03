@@ -9,7 +9,8 @@ import {
   neq,
   selectRow,
   selectRows,
-  updateRows
+  updateRows,
+  updateRowsById
 } from "@carbon/database/rows";
 import { testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -207,4 +208,75 @@ test("a filter value shaped like a comparison is a value, not SQL", async ({
   expect(
     (await selectRows(db, "company", { id: neq("no-such-company") })).length
   ).toBe(everyone.length);
+});
+
+test("updateRowsById handed a machine moves the rows it allows and throws on a row it refuses", async ({
+  connect
+}) => {
+  const db = await connect();
+  const prefix = testId();
+  const companyId = `${prefix}-company`;
+  await db
+    .insertInto("companyGroup")
+    .values({ id: `${prefix}-group`, name: prefix, createdBy: "system" })
+    .execute();
+  await db
+    .insertInto("company")
+    .values({
+      id: companyId,
+      name: prefix,
+      companyGroupId: `${prefix}-group`,
+      baseCurrencyCode: "USD",
+      timezone: "UTC"
+    })
+    .execute();
+  const location = (name: string) => ({
+    id: `${prefix}-${name}`,
+    name,
+    addressLine1: "1 Main St",
+    city: "Boston",
+    postalCode: "02110",
+    timezone: "UTC",
+    companyId,
+    createdBy: "system"
+  });
+  await db
+    .insertInto("location")
+    .values([location("Open"), location("Closed")])
+    .execute();
+  // A stand-in machine on `name`: only an Open row may move to Shipped.
+  const machine = {
+    column: "name",
+    from: (to: string) => (to === "Shipped" ? ["Open", "Shipped"] : [to]),
+    refusal: (_: null, to: string) => `cannot move to ${to}`
+  };
+  const names = async () =>
+    (
+      await db
+        .selectFrom("location")
+        .select(["id", "name"])
+        .where("companyId", "=", companyId)
+        .orderBy("id")
+        .execute()
+    ).map((row) => row.name);
+
+  await updateRowsById(
+    db,
+    "location",
+    companyId,
+    [{ id: `${prefix}-Open`, data: { name: "Shipped", city: "Austin" } }],
+    machine
+  );
+  expect(await names()).toEqual(["Closed", "Shipped"]);
+
+  await expect(
+    updateRowsById(
+      db,
+      "location",
+      companyId,
+      [{ id: `${prefix}-Closed`, data: { name: "Shipped", city: "Austin" } }],
+      machine
+    )
+  ).rejects.toThrow("cannot move to Shipped");
+  expect(await names()).toEqual(["Closed", "Shipped"]);
 });
