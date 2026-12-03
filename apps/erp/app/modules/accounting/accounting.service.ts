@@ -8260,49 +8260,25 @@ export async function reverseJournalEntry(
  * copied, so the copy belongs to no document's chain, and a line with no
  * account or no amount is left out, as a manual entry cannot save either.
  * Writes bypass RLS and are scoped by `companyId`; the permission is the
- * operation's.
+ * operation's. Returns null when the original is not in the company.
  *
  * The original is read FOR SHARE, so a draft save (which updates the journal
- * row first) cannot commit between the header and line reads. Given
- * `updatedAt`, the version the caller saw, a copy of an entry saved since
- * is refused as `"changed"` rather than copying content the caller never saw.
+ * row first) cannot commit between the header and line reads.
  */
 export async function copyJournalEntry(
   db: Kysely<KyselyDatabase>,
-  args: {
-    id: string;
-    companyId: string;
-    userId: string;
-    postingDate: string;
-    updatedAt?: string | null;
-  }
-): Promise<
-  | { id: string; journalEntryId: string; copiedFrom: string }
-  | "notFound"
-  | "changed"
-> {
-  const { id, companyId, userId, postingDate, updatedAt } = args;
+  args: { id: string; companyId: string; userId: string; postingDate: string }
+): Promise<{ id: string; journalEntryId: string; copiedFrom: string } | null> {
+  const { id, companyId, userId, postingDate } = args;
   return db.transaction().execute(async (trx) => {
     const original = await trx
       .selectFrom("journal")
-      .select((eb) => [
-        "journalEntryId",
-        "description",
-        (updatedAt === undefined
-          ? eb.lit(true)
-          : eb(
-              "updatedAt",
-              "is not distinct from",
-              eb.cast<string>(eb.val(updatedAt), "timestamptz")
-            )
-        ).as("unchanged")
-      ])
+      .select(["journalEntryId", "description"])
       .where("id", "=", id)
       .where("companyId", "=", companyId)
       .forShare()
       .executeTakeFirst();
-    if (!original) return "notFound";
-    if (!original.unchanged) return "changed";
+    if (!original) return null;
 
     const journalEntryId = await getNextSequenceInTransaction(
       trx,

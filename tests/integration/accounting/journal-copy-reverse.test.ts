@@ -18,7 +18,7 @@ const ACCOUNTING = { accounting: "all" } as const;
  *  says otherwise. `zeroLine` adds a line with no amount. */
 async function postedJournal(
   company: Company,
-  options: { postingDate?: string; zeroLine?: boolean; updatedAt?: string } = {}
+  options: { postingDate?: string; zeroLine?: boolean } = {}
 ) {
   const { prefix, companyId, groupId, account } = company;
   const periodId = await stampCutover(company);
@@ -51,8 +51,7 @@ async function postedJournal(
         accountingPeriodId: periodId,
         sourceType: "Manual",
         status: "Posted",
-        createdBy: USER,
-        updatedAt: options.updatedAt
+        createdBy: USER
       })
       .execute();
     await trx
@@ -342,32 +341,4 @@ test("the reverse operation shows a Closed period's refusal as a rule", async ({
     message: "Accounting period is closed. Reopen it before posting."
   });
   expect(await reversalsOf(company, journalId)).toEqual([]);
-});
-
-test("Copy Entry copies the version the caller saw and refuses one saved since", async ({
-  company,
-  as
-}) => {
-  const { journalId } = await postedJournal(company, {
-    updatedAt: "2026-01-02T03:04:05.123456+00:00"
-  });
-  const copy = (updatedAt: string | null) =>
-    copyJournalEntry(as.employee(ACCOUNTING), { id: journalId, updatedAt });
-
-  // Seen before that save (never saved), and a microsecond off it.
-  for (const seen of [null, "2026-01-02T03:04:05.123457+00:00"]) {
-    expect((await copy(seen)).error).toMatchObject({ category: "conflict" });
-  }
-  const drafts = () =>
-    company.db
-      .selectFrom("journal")
-      .select("id")
-      .where("companyId", "=", company.companyId)
-      .where("status", "=", "Draft")
-      .execute();
-  expect(await drafts()).toEqual([]);
-
-  // The same instant in another offset is the same version.
-  expect((await copy("2026-01-02T05:04:05.123456+02:00")).error).toBeNull();
-  expect(await drafts()).toHaveLength(1);
 });

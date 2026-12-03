@@ -69,14 +69,10 @@ export function useJournalEntryMenu(
                 saveFirstModal.onOpen();
                 return;
               }
-              // The version on screen: a copy of an entry saved since is refused.
-              copyFetcher.submit(
-                { updatedAt: journalEntry.updatedAt ?? "" },
-                {
-                  method: "post",
-                  action: path.to.copyJournalEntry(journalEntryId)
-                }
-              );
+              copyFetcher.submit(null, {
+                method: "post",
+                action: path.to.copyJournalEntry(journalEntryId)
+              });
             }}
           >
             <DropdownMenuIcon icon={<LuCopy />} />

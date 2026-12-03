@@ -6,23 +6,16 @@ import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
-import { z } from "zod";
 import { path } from "~/utils/path";
 
-// The original's updatedAt as the page showed it; empty when never saved.
-const form = z.object({
-  updatedAt: z.string().transform((value) => value || null)
-});
-
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(form).request(args, {
+  const input = await validator().request(args, {
     params: ["journalEntryId"]
   });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
   const result = await api.accounting.copyJournalEntry({
-    id: input.params.journalEntryId,
-    updatedAt: input.data.updatedAt
+    id: input.params.journalEntryId
   });
   return respond(args.request, result).redirect(
     result.data
