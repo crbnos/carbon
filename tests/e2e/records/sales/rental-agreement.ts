@@ -4,12 +4,15 @@
 
 import {
   any,
+  bindRecord,
   defineRecord,
   faker,
   form,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type { rentalAgreementValidator } from "~/modules/sales/sales.models";
+import { receipt } from "../inventory/receipt.ts";
+import { shipment } from "../inventory/shipment.ts";
 import { usd } from "../made-up.ts";
 import type { Customer } from "./sales-order.ts";
 
@@ -32,7 +35,8 @@ export const rentalAgreement = defineRecord({
     return { id: await ui.recordId("rental-agreement"), entered };
   },
 
-  actions: (agreement, { app, ui }) => {
+  actions: (agreement, context) => {
+    const { app, ui } = context;
     const setup = `/x/rental-agreement/${agreement.id}/setup`;
     return {
       /** Adds a unit of the fleet, which has no rate yet. */
@@ -61,6 +65,22 @@ export const rentalAgreement = defineRecord({
         await ui.sees("Every unit has a rate.");
         await ui.press("Activate");
         await ui.press("Activate", { saves: true });
+      },
+
+      /** Drafts a shipment of every unit still to deliver, and opens it. */
+      async deliver() {
+        await app.goto(`/x/rental-agreement/${agreement.id}/details`);
+        await ui.press("Deliver", { saves: true });
+        const id = await ui.recordId("shipment");
+        return bindRecord(shipment, { id }, context);
+      },
+
+      /** Drafts a receipt of every unit on rent, and opens it. */
+      async return() {
+        await app.goto(`/x/rental-agreement/${agreement.id}/details`);
+        await ui.press("Return", { saves: true });
+        const id = await ui.recordId("receipt");
+        return bindRecord(receipt, { id }, context);
       },
 
       /** What its pages must show. */
