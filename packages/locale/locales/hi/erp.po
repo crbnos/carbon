@@ -1269,7 +1269,7 @@ msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
 msgid "{names} can approve it."
-msgstr ""
+msgstr "{names} इसे अनुमोदित कर सकते हैं।"
 
 msgid "{names} differs"
 msgstr "{names} अलग है"
@@ -4410,10 +4410,10 @@ msgid "Any item type"
 msgstr "किसी भी आइटम प्रकार"
 
 msgid "Any of these Admins"
-msgstr ""
+msgstr "इनमें से कोई भी एडमिन"
 
 msgid "Any of these Admins can approve it: {names}."
-msgstr ""
+msgstr "इनमें से कोई भी एडमिन इसे अनुमोदित कर सकता है: {names}।"
 
 msgid "Any promised date saves without a warning."
 msgstr "कोई भी वादा की गई तारीख बिना चेतावनी के सहेजी जाती है।"
@@ -4650,7 +4650,7 @@ msgid "Approved On"
 msgstr "पर अनुमोदित"
 
 msgid "Approver"
-msgstr ""
+msgstr "अनुमोदनकर्ता"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "अनुमोदन करते ही {readableId} हट जाएगा। इसे वापस नहीं लाया जा सकता।"
@@ -14530,10 +14530,10 @@ msgid "Force delete {readableId}"
 msgstr "{readableId} को ज़बरदस्ती हटाएँ"
 
 msgid "Force delete waiting for an Admin's approval"
-msgstr ""
+msgstr "ज़बरन हटाना: एक एडमिन के अनुमोदन की प्रतीक्षा में"
 
 msgid "Force delete waiting for the requester's approval"
-msgstr ""
+msgstr "ज़बरन हटाना: अनुरोधकर्ता के अनुमोदन की प्रतीक्षा में"
 
 msgid "Forecast"
 msgstr "पूर्वानुमान"
@@ -16819,7 +16819,7 @@ msgid "Issues: Hold Units"
 msgstr "समस्याएं: इकाइयां होल्ड पर रखें"
 
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr ""
+msgstr "यह अपनी प्राप्तियाँ {receipts} भी प्रतिवर्तित करता है: वे जो स्टॉक लाई थीं, उसे निकाल दिया जाता है और उनकी पोस्टिंग प्रतिवर्तित कर दी जाती है। यदि उस स्टॉक का तब से उपयोग हो चुका है, तो यह अस्वीकार कर दिया जाता है।"
 
 msgid "It could not start. Try again."
 msgstr "यह शुरू नहीं हो सका। फिर से प्रयास करें।"
@@ -16831,7 +16831,7 @@ msgid "It decides what the next step asks for."
 msgstr "यह तय करता है कि अगला चरण क्या माँगता है।"
 
 msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr ""
+msgstr "यह {status} है: इसे हटाने से पहले अमान्य किया जाता है, जिससे इसकी पोस्टिंग प्रतिवर्तित हो जाती है। यदि अमान्य करना अस्वीकार हो जाए, तो इसकी पोस्टिंग इसके बजाय जर्नल के माध्यम से प्रतिवर्तित की जाती है।"
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "यह अनुमोदित है लेकिन लागू नहीं किया जा सकता। इसे फिर से खोलें, इन पंक्तियों की जांच करें, फिर इसे फिर से सबमिट करें।"
@@ -16843,7 +16843,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "इसका उपयोग अभी भी एक \"{table}\" रिकॉर्ड द्वारा किया जा रहा है; पहले उसे निकालें।"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
-msgstr ""
+msgstr "यह आपूर्तिकर्ता से जुड़े खातों को कभी नहीं छूता। पहले ऑर्डर की शिपमेंट और अग्रिम भुगतान अमान्य करें, और क्रय चालानों से इसकी पंक्तियाँ निकालें। जब तक आप ऐसा नहीं करते, यह अस्वीकृत रहता है।"
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "इसकी स्थिति चाहे जो हो, यह {readableId} को स्थायी रूप से हटा देता है। इसे वापस नहीं लाया जा सकता।"
@@ -21373,10 +21373,10 @@ msgid "No-charge Replacement"
 msgstr "नि:शुल्क प्रतिस्थापन"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
-msgstr ""
+msgstr "इस खाते में कोई भी ज़बरन हटाने को अनुमोदित नहीं कर सकता, इसलिए इसका अनुरोध नहीं किया जा सकता। Carbon के स्टाफ़ इन्हें अनुमोदित नहीं करते: कंपनी के अपने किसी एडमिन को अनुरोध करना होगा।"
 
 msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
-msgstr ""
+msgstr "इस खाते में अभी कोई भी इसे अनुमोदित नहीं कर सकता। इसे रद्द करें, या कंपनी के अपने लोगों में से किसी एक को एडमिन बनाएँ।"
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
@@ -21636,7 +21636,7 @@ msgid "Nothing in the archive"
 msgstr "आर्काइव में कुछ नहीं है"
 
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
-msgstr ""
+msgstr "अभी कुछ भी नहीं हटाया गया है। इसे तब हटाया जाएगा जब इनमें से कोई एक एडमिन इसे अनुमोदित करेगा: {names}।"
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "कुछ भी देय नहीं है। जब अवधि आती है, तो चालान स्वचालित रूप से बनाए जाते हैं।"
@@ -31628,7 +31628,7 @@ msgid "The address must be listed in your GMail account's settings"
 msgstr "पता आपके GMail खाते की सेटिंग्स में सूचीबद्ध होना चाहिए"
 
 msgid "The Admin who asked is the only one who can approve it."
-msgstr ""
+msgstr "जिस एडमिन ने अनुरोध किया है, केवल वही इसे अनुमोदित कर सकता है।"
 
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "एक सूची-प्रकार की विशेषता के लिए अनुमत मान; उपयोगकर्ता स्वतंत्र रूप से टाइप करने के बजाय इन में से चुनते हैं।"
@@ -34472,7 +34472,7 @@ msgid "Try again"
 msgstr "फिर से कोशिश करें"
 
 msgid "Try this first"
-msgstr ""
+msgstr "पहले यह आज़माएँ"
 
 msgid "Tuesday"
 msgstr "मंगलवार"
@@ -35816,7 +35816,7 @@ msgid "Void Charge"
 msgstr "शुल्क अमान्य करें"
 
 msgid "Void Instead"
-msgstr ""
+msgstr "इसके बजाय अमान्य करें"
 
 msgid "Void Invoice"
 msgstr "चालान अमान्य करें"
@@ -35846,7 +35846,7 @@ msgid "Voided <0/> by <1/>"
 msgstr "अमान्य <0/> द्वारा <1/>"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
-msgstr ""
+msgstr "अमान्य करने से इसकी पोस्टिंग प्रतिवर्तित हो जाती है और यह रिकॉर्ड में बना रहता है। किसी गलती के लिए आमतौर पर बस इतना ही चाहिए, और इसके लिए किसी अनुमोदन की ज़रूरत नहीं होती।"
 
 msgid "Voiding this purchase invoice will:"
 msgstr "इस क्रय चालान को रद्द करने से:"
@@ -36896,10 +36896,10 @@ msgid "You are editing draft version {draftVersion}. Its changes reach new jobs 
 msgstr "आप ड्राफ्ट संस्करण {draftVersion} संपादित कर रहे हैं। इसके बदलाव नए जॉब तक तभी पहुँचते हैं जब यह सक्रिय संस्करण हो।"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
-msgstr ""
+msgstr "आप ही वे एकमात्र एडमिन हैं जो इसे अनुमोदित कर सकते हैं, इसलिए किसी अनुमोदन की ज़रूरत नहीं है: आपकी पुष्टि करते ही इसे हटा दिया जाएगा।"
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
-msgstr ""
+msgstr "आप ही एकमात्र एडमिन हैं, इसलिए इसे आप स्वयं अनुमोदित करें: नीचे “अनुमोदित करें” और “हटाएँ” का उपयोग करें।"
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "आप एक से अधिक कंपनी से संबंधित हैं। चुनें कि कहां काम करना है।"

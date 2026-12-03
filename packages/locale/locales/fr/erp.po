@@ -1269,7 +1269,7 @@ msgid "{name}: {value}"
 msgstr "{name} : {value}"
 
 msgid "{names} can approve it."
-msgstr ""
+msgstr "{names} peut l'approuver."
 
 msgid "{names} differs"
 msgstr "{names} diffère"
@@ -4410,10 +4410,10 @@ msgid "Any item type"
 msgstr "Tout type d'article"
 
 msgid "Any of these Admins"
-msgstr ""
+msgstr "N'importe lequel de ces administrateurs"
 
 msgid "Any of these Admins can approve it: {names}."
-msgstr ""
+msgstr "N'importe lequel de ces administrateurs peut l'approuver : {names}."
 
 msgid "Any promised date saves without a warning."
 msgstr "Toute date promise est enregistrée sans avertissement."
@@ -4650,7 +4650,7 @@ msgid "Approved On"
 msgstr "Approuvé le"
 
 msgid "Approver"
-msgstr ""
+msgstr "Approbateur"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Approuver supprime {readableId} dès maintenant. Cette action est irréversible."
@@ -14530,10 +14530,10 @@ msgid "Force delete {readableId}"
 msgstr "Forcer la suppression de {readableId}"
 
 msgid "Force delete waiting for an Admin's approval"
-msgstr ""
+msgstr "Suppression forcée en attente de l'approbation d'un administrateur"
 
 msgid "Force delete waiting for the requester's approval"
-msgstr ""
+msgstr "Suppression forcée en attente de l'approbation du demandeur"
 
 msgid "Forecast"
 msgstr "Prévision"
@@ -16819,7 +16819,7 @@ msgid "Issues: Hold Units"
 msgstr "Problèmes : suspendre les unités"
 
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr ""
+msgstr "Elle extourne aussi ses réceptions {receipts} : le stock qu'elles ont fait entrer est retiré et leurs comptabilisations sont extournées. Elle est refusée si ce stock a été utilisé depuis."
 
 msgid "It could not start. Try again."
 msgstr "Impossible de démarrer. Réessayez."
@@ -16831,7 +16831,7 @@ msgid "It decides what the next step asks for."
 msgstr "Cela décide ce que l'étape suivante demande."
 
 msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr ""
+msgstr "Elle est {status} : elle est invalidée avant d'être supprimée, ce qui extourne ses comptabilisations. Si l'invalidation est refusée, ses comptabilisations sont extournées par écriture à la place."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "C'est approuvé mais ne peut pas s'appliquer. Rouvrez-le, vérifiez ces lignes, puis soumettez-le à nouveau."
@@ -16843,7 +16843,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Il est toujours utilisé par un enregistrement « {table} » ; supprimez d'abord celui-ci."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
-msgstr ""
+msgstr "Elle ne modifie jamais la partie fournisseur des comptes. Invalidez d'abord les expéditions et les acomptes de la commande, puis retirez ses lignes des factures d'achat. Elle est refusée tant que vous ne l'avez pas fait."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Supprime définitivement {readableId}, quel que soit son statut. Cette action est irréversible."
@@ -21373,10 +21373,10 @@ msgid "No-charge Replacement"
 msgstr "Remplacement gratuit"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
-msgstr ""
+msgstr "Personne dans ce compte ne peut approuver une suppression forcée, elle ne peut donc pas être demandée. L'équipe Carbon ne les approuve pas : un administrateur propre à la société doit en faire la demande."
 
 msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
-msgstr ""
+msgstr "Personne dans ce compte ne peut l'approuver pour l'instant. Annulez-le, ou désignez comme administrateur une personne de la société."
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
@@ -21636,7 +21636,7 @@ msgid "Nothing in the archive"
 msgstr "Rien dans l'archive"
 
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
-msgstr ""
+msgstr "Rien n'est encore supprimé. La suppression aura lieu lorsque l'un de ces administrateurs l'approuvera : {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Rien n'est dû. Les factures sont créées automatiquement lorsqu'une période arrive à échéance."
@@ -31628,7 +31628,7 @@ msgid "The address must be listed in your GMail account's settings"
 msgstr "L'adresse doit être listée dans les paramètres de votre compte GMail"
 
 msgid "The Admin who asked is the only one who can approve it."
-msgstr ""
+msgstr "Seul l'administrateur qui a fait la demande peut l'approuver."
 
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Les valeurs autorisées pour un attribut de type liste; les utilisateurs choisissent parmi ceux-ci plutôt que de taper librement."
@@ -34472,7 +34472,7 @@ msgid "Try again"
 msgstr "Réessayer"
 
 msgid "Try this first"
-msgstr ""
+msgstr "Essayer d'abord cette option"
 
 msgid "Tuesday"
 msgstr "Mardi"
@@ -35816,7 +35816,7 @@ msgid "Void Charge"
 msgstr "Invalider le débit"
 
 msgid "Void Instead"
-msgstr ""
+msgstr "Invalider à la place"
 
 msgid "Void Invoice"
 msgstr "Invalider la facture"
@@ -35846,7 +35846,7 @@ msgid "Voided <0/> by <1/>"
 msgstr "Invalidé <0/> par <1/>"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
-msgstr ""
+msgstr "L'invalidation extourne ses comptabilisations et la conserve dans l'historique. C'est généralement tout ce qu'une erreur demande, et aucune approbation n'est nécessaire."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "L'annulation de cette facture d'achat aura pour effet :"
@@ -36896,10 +36896,10 @@ msgid "You are editing draft version {draftVersion}. Its changes reach new jobs 
 msgstr "Vous modifiez la version brouillon {draftVersion}. Ses modifications s'appliquent aux nouveaux ordres de fabrication une fois qu'elle est la version active."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
-msgstr ""
+msgstr "Vous êtes le seul administrateur pouvant l'approuver, aucune approbation n'est donc nécessaire : la suppression a lieu dès que vous confirmez."
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
-msgstr ""
+msgstr "Vous êtes le seul administrateur, vous l'approuvez donc vous-même : utilisez Approuver et Supprimer ci-dessous."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Vous appartenez à plus d'une société. Choisissez où travailler."

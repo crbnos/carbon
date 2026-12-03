@@ -1269,7 +1269,7 @@ msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
 msgid "{names} can approve it."
-msgstr ""
+msgstr "{names}がこれを承認できます。"
 
 msgid "{names} differs"
 msgstr "{names}が異なります"
@@ -4410,10 +4410,10 @@ msgid "Any item type"
 msgstr "任意の品目タイプ"
 
 msgid "Any of these Admins"
-msgstr ""
+msgstr "これらの管理者のいずれか"
 
 msgid "Any of these Admins can approve it: {names}."
-msgstr ""
+msgstr "これを承認できるのは次の管理者のいずれかです：{names}。"
 
 msgid "Any promised date saves without a warning."
 msgstr "約束日はすべて警告なしで保存されます。"
@@ -4650,7 +4650,7 @@ msgid "Approved On"
 msgstr "承認日"
 
 msgid "Approver"
-msgstr ""
+msgstr "承認者"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "承認すると {readableId} は直ちに削除されます。この操作は元に戻せません。"
@@ -14530,10 +14530,10 @@ msgid "Force delete {readableId}"
 msgstr "{readableId} を強制削除"
 
 msgid "Force delete waiting for an Admin's approval"
-msgstr ""
+msgstr "強制削除は管理者の承認待ち"
 
 msgid "Force delete waiting for the requester's approval"
-msgstr ""
+msgstr "強制削除は依頼者の承認待ち"
 
 msgid "Forecast"
 msgstr "予測"
@@ -16819,7 +16819,7 @@ msgid "Issues: Hold Units"
 msgstr "問題：ユニットの保留"
 
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr ""
+msgstr "また、入荷 {receipts} も取り消します。入荷した在庫は除去され、それらの転記は反対仕訳されます。その後にその在庫が使用されている場合は拒否されます。"
 
 msgid "It could not start. Try again."
 msgstr "開始できませんでした。もう一度試してください。"
@@ -16831,7 +16831,7 @@ msgid "It decides what the next step asks for."
 msgstr "次のステップの要件を決定します。"
 
 msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr ""
+msgstr "ステータスは{status}です：削除の前に取消されるため、転記は反対仕訳されます。取消が拒否される場合は、代わりに仕訳で転記を反対仕訳します。"
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "承認済ですが適用できません。再オープンしてこれらの行を確認してから、もう一度提出してください。"
@@ -16843,7 +16843,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "「{table}」レコードで引き続き使用されています。先にそれを除去。"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
-msgstr ""
+msgstr "仕入先側の帳簿には一切影響しません。先に注文の出荷と前払金を取消し、仕入先請求書から明細を除去してください。それまでは拒否されます。"
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "ステータスにかかわらず、{readableId} を完全に削除します。元に戻すことはできません。"
@@ -21373,10 +21373,10 @@ msgid "No-charge Replacement"
 msgstr "無償交換"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
-msgstr ""
+msgstr "このアカウントの誰も強制削除を承認できないため、依頼できません。Carbonのスタッフは承認しません。会社自身の管理者が依頼する必要があります。"
 
 msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
-msgstr ""
+msgstr "現在このアカウントの誰もこれを承認できません。キャンセルするか、会社の人員のいずれかを管理者にしてください。"
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
@@ -21636,7 +21636,7 @@ msgid "Nothing in the archive"
 msgstr "アーカイブに何もありません"
 
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
-msgstr ""
+msgstr "まだ削除されていません。次の管理者のいずれかが承認すると削除されます：{names}。"
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "期限が来ていません。期間が到来すると請求書が自動作成されます。"
@@ -31628,7 +31628,7 @@ msgid "The address must be listed in your GMail account's settings"
 msgstr "そのアドレスは Gmail アカウントの設定に登録されている必要があります"
 
 msgid "The Admin who asked is the only one who can approve it."
-msgstr ""
+msgstr "依頼した管理者だけがこれを承認できます。"
 
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "リスト型属性の許可された値。ユーザーは自由入力ではなくこれらの中から選択します。"
@@ -34472,7 +34472,7 @@ msgid "Try again"
 msgstr "もう一度お試しください"
 
 msgid "Try this first"
-msgstr ""
+msgstr "まずこちらをお試しください"
 
 msgid "Tuesday"
 msgstr "火曜日"
@@ -35816,7 +35816,7 @@ msgid "Void Charge"
 msgstr "カード請求を取消"
 
 msgid "Void Instead"
-msgstr ""
+msgstr "代わりに取消"
 
 msgid "Void Invoice"
 msgstr "請求書を取消"
@@ -35846,7 +35846,7 @@ msgid "Voided <0/> by <1/>"
 msgstr "取消済 <0/>（<1/>による）"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
-msgstr ""
+msgstr "取消は転記を反対仕訳し、記録は残します。通常、誤りの修正はこれだけで足り、承認も不要です。"
 
 msgid "Voiding this purchase invoice will:"
 msgstr "この仕入先請求書を取消すると："
@@ -36896,10 +36896,10 @@ msgid "You are editing draft version {draftVersion}. Its changes reach new jobs 
 msgstr "下書きバージョン {draftVersion} を編集しています。変更は、このバージョンが有効になった後の新しい製造指図に反映されます。"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
-msgstr ""
+msgstr "承認できる管理者はあなただけのため、承認は不要です。確定すると直ちに削除されます。"
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
-msgstr ""
+msgstr "管理者はあなただけのため、ご自身で承認します：下の「承認」と「削除」を実行してください。"
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "複数の会社に属しています。作業する会社を選択してください。"

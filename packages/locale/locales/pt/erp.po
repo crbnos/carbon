@@ -1269,7 +1269,7 @@ msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
 msgid "{names} can approve it."
-msgstr ""
+msgstr "{names} podem aprová-la."
 
 msgid "{names} differs"
 msgstr "{names} difere"
@@ -4410,10 +4410,10 @@ msgid "Any item type"
 msgstr "Qualquer tipo de item"
 
 msgid "Any of these Admins"
-msgstr ""
+msgstr "Qualquer um destes Administradores"
 
 msgid "Any of these Admins can approve it: {names}."
-msgstr ""
+msgstr "Qualquer um destes Administradores pode aprová-la: {names}."
 
 msgid "Any promised date saves without a warning."
 msgstr "Qualquer data prometida é salva sem aviso."
@@ -4650,7 +4650,7 @@ msgid "Approved On"
 msgstr "Aprovado em"
 
 msgid "Approver"
-msgstr ""
+msgstr "Aprovador"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Aprovar exclui {readableId} agora. Isso não pode ser desfeito."
@@ -14530,10 +14530,10 @@ msgid "Force delete {readableId}"
 msgstr "Forçar exclusão de {readableId}"
 
 msgid "Force delete waiting for an Admin's approval"
-msgstr ""
+msgstr "Exclusão forçada aguardando aprovação de um Administrador"
 
 msgid "Force delete waiting for the requester's approval"
-msgstr ""
+msgstr "Exclusão forçada aguardando aprovação do solicitante"
 
 msgid "Forecast"
 msgstr "Previsão"
@@ -16819,7 +16819,7 @@ msgid "Issues: Hold Units"
 msgstr "Problemas: suspender unidades"
 
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr ""
+msgstr "Também estorna seus recebimentos {receipts}: o estoque que eles trouxeram é removido e suas contabilizações são estornadas. A operação é recusada se esse estoque tiver sido usado desde então."
 
 msgid "It could not start. Try again."
 msgstr "Não foi possível iniciar. Tente novamente."
@@ -16831,7 +16831,7 @@ msgid "It decides what the next step asks for."
 msgstr "Define o que a próxima etapa pede."
 
 msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr ""
+msgstr "Está {status}: é anulado antes de ser excluído, o que estorna suas contabilizações. Se a anulação for recusada, suas contabilizações são estornadas por meio de lançamento no Diário."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Está aprovado mas não pode aplicar. Reabra-o, verifique estas linhas, em seguida envie-o novamente."
@@ -16843,7 +16843,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Ainda é usado por um registro «{table}»; remova esse primeiro."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
-msgstr ""
+msgstr "Nunca mexe no lado do fornecedor nos livros contábeis. Anule primeiro as remessas e os adiantamentos do pedido e remova suas linhas das faturas de compra. A operação é recusada até que você faça isso."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Exclui permanentemente {readableId}, independentemente do seu status. Isso não pode ser desfeito."
@@ -21373,10 +21373,10 @@ msgid "No-charge Replacement"
 msgstr "Substituição Sem Custo"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
-msgstr ""
+msgstr "Ninguém nesta conta pode aprovar uma exclusão forçada, portanto ela não pode ser solicitada. A equipe da Carbon não aprova essas solicitações: um dos próprios Administradores da empresa deve solicitá-la."
 
 msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
-msgstr ""
+msgstr "Ninguém nesta conta pode aprová-la agora. Cancele-a ou torne Administrador uma das pessoas da própria empresa."
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
@@ -21636,7 +21636,7 @@ msgid "Nothing in the archive"
 msgstr "Nada no arquivo"
 
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
-msgstr ""
+msgstr "Nada foi excluído ainda. Será excluído quando um destes Administradores a aprovar: {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nada vence. As faturas são criadas automaticamente quando um período vence."
@@ -31628,7 +31628,7 @@ msgid "The address must be listed in your GMail account's settings"
 msgstr "O endereço deve estar listado nas configurações de sua conta Gmail"
 
 msgid "The Admin who asked is the only one who can approve it."
-msgstr ""
+msgstr "O Administrador que solicitou é o único que pode aprová-la."
 
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Os valores permitidos para um atributo do tipo lista; os usuários escolhem entre eles em vez de digitar livremente."
@@ -34472,7 +34472,7 @@ msgid "Try again"
 msgstr "Tente novamente"
 
 msgid "Try this first"
-msgstr ""
+msgstr "Tente isto primeiro"
 
 msgid "Tuesday"
 msgstr "Terça-feira"
@@ -35816,7 +35816,7 @@ msgid "Void Charge"
 msgstr "Anular cobrança"
 
 msgid "Void Instead"
-msgstr ""
+msgstr "Anular em vez disso"
 
 msgid "Void Invoice"
 msgstr "Anular Fatura"
@@ -35846,7 +35846,7 @@ msgid "Voided <0/> by <1/>"
 msgstr "Anulado <0/> por <1/>"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
-msgstr ""
+msgstr "Anular estorna suas contabilizações e mantém o registro. Normalmente é tudo o que um erro exige, e não precisa de aprovação."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Anular esta fatura de compra irá:"
@@ -36896,10 +36896,10 @@ msgid "You are editing draft version {draftVersion}. Its changes reach new jobs 
 msgstr "Você está editando a versão rascunho {draftVersion}. As alterações chegam às novas ordens de produção quando ela for a versão ativa."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
-msgstr ""
+msgstr "Você é o único Administrador que pode aprová-la, então não é necessária aprovação: será excluído assim que você confirmar."
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
-msgstr ""
+msgstr "Você é o único Administrador, então aprova você mesmo: Aprovar e Excluir abaixo."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Você pertence a mais de uma empresa. Escolha onde trabalhar."
