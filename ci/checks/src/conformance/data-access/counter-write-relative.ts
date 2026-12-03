@@ -185,7 +185,7 @@ export const counterWriteRelative = defineCheck({
 
     return ({ files, columnTypes }) => {
       const found = eachFile(files, (file, contents) => {
-        const { text, regions, locks, writes } = readRowWrites(contents);
+        const { text, regions, locks, writes } = readRowWrites(contents, file);
         const violations: Violation[] = [];
         const seen = new Set<string>();
         for (const write of writes) {

@@ -42,7 +42,7 @@ export interface McpServerDeps<Ctx> {
    *  replacement's entry — so `get(name).name !== name` marks an alias. */
   operationsByName: Map<string, ManifestEntry>;
   isListOperation: (meta: ManifestEntry) => boolean;
-  /** Built once at module scope by the route from `tool-metadata.json`. */
+  /** Built once at module scope by the route from the operation catalog. */
   catalogSearch: CatalogSearch;
   /** The generated catalog summary the instructions + search footer read. */
   toolMetadata: {

@@ -108,26 +108,17 @@ const NOTHING_TO_PUT_AWAY = "Nothing is ready for putaway on this receipt.";
 // to: another company's row reads like a missing one.
 const NOT_FOUND = "No matching record was found.";
 
-// ---------------------------------------------------------------------------
-// Receipts
-// ---------------------------------------------------------------------------
-
-/**
- * Create a receipt.
- *
- * @remarks
- * From its source document, with its lines: a purchase order, a sales return
- * order, an inbound warehouse transfer or a rental agreement. With no source
- * document it creates an empty receipt. The location is the caller's default
- * location; a sales return falls back to the return order's own.
- *
- * A sales return order or rental agreement with a Draft receipt already
- * returns that receipt instead of a second one. A purchase order with Draft
- * receipts returns the oldest one.
- *
- * @mcp
- */
 export const createReceipt = defineServiceFn({
+  publish: true,
+  title: "Create a receipt",
+  description: `From its source document, with its lines: a purchase order, a sales return
+order, an inbound warehouse transfer or a rental agreement. With no source
+document it creates an empty receipt. The location is the caller's default
+location; a sales return falls back to the return order's own.
+
+A sales return order or rental agreement with a Draft receipt already
+returns that receipt instead of a second one. A purchase order with Draft
+receipts returns the oldest one.`,
   input: z.object({
     sourceDocument: z.enum(receiptSourceDocumentType).optional(),
     sourceDocumentId: z.string().default("")
@@ -227,19 +218,14 @@ export const createReceipt = defineServiceFn({
   }
 });
 
-/**
- * Update a receipt's details.
- *
- * @remarks
- * A changed source document or location rebuilds the receipt's lines from
- * the new source (a purchase order, a sales return order or an inbound
- * transfer), and is refused once the receipt is not Draft. Otherwise the
- * fields are saved as sent. A rental receipt keeps its rental agreement:
- * changing it is refused.
- *
- * @mcp
- */
 export const updateReceipt = defineServiceFn({
+  publish: true,
+  title: "Update a receipt's details",
+  description: `A changed source document or location rebuilds the receipt's lines from
+the new source (a purchase order, a sales return order or an inbound
+transfer), and is refused once the receipt is not Draft. Otherwise the
+fields are saved as sent. A rental receipt keeps its rental agreement:
+changing it is refused.`,
   input: z.object({
     id: z.string(),
     receiptId: z.string().min(1),
@@ -349,36 +335,31 @@ export const updateReceipt = defineServiceFn({
   }
 });
 
-/**
- * Post a receipt.
- *
- * @remarks
- * In order:
- *   1. A Posted or Voided receipt is refused (`conflict`): posting it again
- *      would duplicate its ledger entries, cost layers and journal lines.
- *   2. A purchase order receipt refuses a line that needs inspection unless
- *      it is in a storage unit at the receipt's location, and that location
- *      has an inspection storage unit.
- *   3. Storage rules run on the `receipt` and `place` surfaces (and
- *      `warehouseTransfer` for an inbound transfer), and a purchase order
- *      receipt is checked for over-receipt against the live order lines. A
- *      blocking rule returns its `violations` and `ruleNames` and changes
- *      nothing; send `acknowledged: true` to post past warnings.
- *   4. The receipt is set Pending (only from Draft or Pending: `conflict`
- *      otherwise).
- *   5. Stale serial entities on serial-tracked lines are deleted, so they
- *      are not made Available as phantom serials, and the receipt is posted:
- *      ledger entries, cost layers, the journal and tracked entities. A
- *      failed post sets it back to Draft.
- *   6. Supplier lead times are refreshed when the company setting is on,
- *      labels print when the receiving printer auto-prints, and the
- *      receipt-posted workflow moment is raised.
- *
- * `postingDate` dates a rental return; every other receipt posts today.
- *
- * @mcp
- */
 export const postReceipt = defineServiceFn({
+  publish: true,
+  title: "Post a receipt",
+  description: `In order:
+  1. A Posted or Voided receipt is refused (\`conflict\`): posting it again
+     would duplicate its ledger entries, cost layers and journal lines.
+  2. A purchase order receipt refuses a line that needs inspection unless
+     it is in a storage unit at the receipt's location, and that location
+     has an inspection storage unit.
+  3. Storage rules run on the \`receipt\` and \`place\` surfaces (and
+     \`warehouseTransfer\` for an inbound transfer), and a purchase order
+     receipt is checked for over-receipt against the live order lines. A
+     blocking rule returns its \`violations\` and \`ruleNames\` and changes
+     nothing; send \`acknowledged: true\` to post past warnings.
+  4. The receipt is set Pending (only from Draft or Pending: \`conflict\`
+     otherwise).
+  5. Stale serial entities on serial-tracked lines are deleted, so they
+     are not made Available as phantom serials, and the receipt is posted:
+     ledger entries, cost layers, the journal and tracked entities. A
+     failed post sets it back to Draft.
+  6. Supplier lead times are refreshed when the company setting is on,
+     labels print when the receiving printer auto-prints, and the
+     receipt-posted workflow moment is raised.
+
+\`postingDate\` dates a rental return; every other receipt posts today.`,
   input: z.object({
     receiptId: z.string(),
     acknowledged: z.boolean().default(false),
@@ -612,18 +593,13 @@ export const postReceipt = defineServiceFn({
   }
 });
 
-/**
- * Void a posted receipt.
- *
- * @remarks
- * Reverses its inventory adjustments and journal entries, restores its
- * tracked entities and the purchase order quantities. Only a Posted receipt
- * can be voided, and not one a purchase invoice created: void the invoice
- * instead.
- *
- * @mcp destructive
- */
 export const voidReceipt = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted receipt",
+  description: `Reverses its inventory adjustments and journal entries, restores its
+tracked entities and the purchase order quantities. Only a Posted receipt
+can be voided, and not one a purchase invoice created: void the invoice
+instead.`,
   input: z.object({ receiptId: z.string() }),
   permission: { "inventory.receipts": "Edit" },
 
@@ -671,16 +647,11 @@ export const voidReceipt = defineServiceFn({
   }
 });
 
-/**
- * Split a receipt line in two.
- *
- * @remarks
- * Moves `quantity` of the line onto a new line of the same receipt, so the
- * two can go to different storage units or carry different tracking.
- *
- * @mcp
- */
 export const splitReceiptLine = defineServiceFn({
+  publish: true,
+  title: "Split a receipt line in two",
+  description: `Moves \`quantity\` of the line onto a new line of the same receipt, so the
+two can go to different storage units or carry different tracking.`,
   input: z.object({
     receiptId: z.string().min(1),
     receiptLineId: z.string().min(1),
@@ -721,18 +692,13 @@ export const splitReceiptLine = defineServiceFn({
   }
 });
 
-/**
- * Set one field on receipt lines.
- *
- * @remarks
- * `storageUnitId` or `receivedQuantity`, on every line in `ids`. An empty
- * value clears the field. A negative received quantity is refused on a line
- * that needs inspection, unless it is a return line (a negative order
- * quantity). Storage rules run when the receipt is posted, not here.
- *
- * @mcp
- */
 export const updateReceiptLines = defineServiceFn({
+  publish: true,
+  title: "Set one field on receipt lines",
+  description: `\`storageUnitId\` or \`receivedQuantity\`, on every line in \`ids\`. An empty
+value clears the field. A negative received quantity is refused on a line
+that needs inspection, unless it is a return line (a negative order
+quantity). Storage rules run when the receipt is posted, not here.`,
   input: z.object({
     ids: z.array(z.string()).min(1),
     field: z.enum(["storageUnitId", "receivedQuantity"]),
@@ -906,18 +872,13 @@ export const updateReceiptLines = defineServiceFn({
   }
 });
 
-/**
- * Update one field of a fixed-asset line on a receipt.
- *
- * @remarks
- * `received`, `serialNumber`, `meter`, `notes`, `outOfService` (an empty
- * value returns the unit to service, any other text is the reason) or
- * `residualDestination`. A posted or voided receipt is a record: its lines no
- * longer change.
- *
- * @mcp
- */
 export const updateReceiptFixedAssetLine = defineServiceFn({
+  publish: true,
+  title: "Update one field of a fixed-asset line on a receipt",
+  description: `\`received\`, \`serialNumber\`, \`meter\`, \`notes\`, \`outOfService\` (an empty
+value returns the unit to service, any other text is the reason) or
+\`residualDestination\`. A posted or voided receipt is a record: its lines no
+longer change.`,
   input: receiptFixedAssetLineUpdateValidator,
   permission: { "inventory.receipts": "Edit" },
 
@@ -953,20 +914,15 @@ export const updateReceiptFixedAssetLine = defineServiceFn({
     return { id };
   }
 });
-/**
- * Set the batch number of a batch-tracked receipt line.
- *
- * @remarks
- * Creates or updates the line's batch (On Hold until the receipt posts) with
- * the line's quantity, its properties and an optional `expirationDate` in
- * `properties`. `trackedEntityId` names the line's existing batch (another
- * entity is refused); without it the batch already tagged with the line is
- * updated, so renaming a batch number never orphans the old one. Only a
- * Draft receipt's batches change.
- *
- * @mcp
- */
 export const setReceiptLineBatch = defineServiceFn({
+  publish: true,
+  title: "Set the batch number of a batch-tracked receipt line",
+  description: `Creates or updates the line's batch (On Hold until the receipt posts) with
+the line's quantity, its properties and an optional \`expirationDate\` in
+\`properties\`. \`trackedEntityId\` names the line's existing batch (another
+entity is refused); without it the batch already tagged with the line is
+updated, so renaming a batch number never orphans the old one. Only a
+Draft receipt's batches change.`,
   input: z.object({
     receiptId: z.string(),
     receiptLineId: z.string(),
@@ -1053,20 +1009,15 @@ export const setReceiptLineBatch = defineServiceFn({
   }
 });
 
-/**
- * Set one serial number of a serial-tracked receipt line.
- *
- * @remarks
- * `index` is the unit's position on the line, from 0. An empty serial number
- * clears the position. A serial number the line's item already uses at another
- * position, or that belongs to an existing unit with stock movements, is
- * refused and the position is cleared. `properties` are the line's batch
- * properties, keyed by `batchProperty` id; without them the unit keeps the
- * properties it (or another unit on the line) already has.
- *
- * @mcp
- */
 export const setReceiptLineSerial = defineServiceFn({
+  publish: true,
+  title: "Set one serial number of a serial-tracked receipt line",
+  description: `\`index\` is the unit's position on the line, from 0. An empty serial number
+clears the position. A serial number the line's item already uses at another
+position, or that belongs to an existing unit with stock movements, is
+refused and the position is cleared. \`properties\` are the line's batch
+properties, keyed by \`batchProperty\` id; without them the unit keeps the
+properties it (or another unit on the line) already has.`,
   input: z.object({
     receiptId: z.string(),
     receiptLineId: z.string(),
@@ -1138,20 +1089,16 @@ export const setReceiptLineSerial = defineServiceFn({
   }
 });
 
-/**
- * Set the batch properties of every serial on a serial-tracked receipt line.
- *
- * @remarks
- * `properties` is keyed by `batchProperty` id; keys that are not one of the
- * item's batch properties are ignored. Every unit on the line takes the same
- * values, and a serial entered later copies them from a unit already on the
- * line. The values are stored on the units, so the line must be
- * serial-tracked and have at least one serial number entered. Only a Draft
- * receipt's serials change.
- *
- * @mcp
- */
 export const setReceiptLineSerialProperties = defineServiceFn({
+  publish: true,
+  title:
+    "Set the batch properties of every serial on a serial-tracked receipt line",
+  description: `\`properties\` is keyed by \`batchProperty\` id; keys that are not one of the
+item's batch properties are ignored. Every unit on the line takes the same
+values, and a serial entered later copies them from a unit already on the
+line. The values are stored on the units, so the line must be
+serial-tracked and have at least one serial number entered. Only a Draft
+receipt's serials change.`,
   input: z.object({
     receiptId: z.string(),
     receiptLineId: z.string(),
@@ -1196,20 +1143,15 @@ export const setReceiptLineSerialProperties = defineServiceFn({
     return { receiptLineId: input.receiptLineId };
   }
 });
-/**
- * Assign a returned tracked entity to a sales-return receipt line.
- *
- * @remarks
- * Re-tags the EXISTING entity a customer sent back with this receipt line,
- * instead of creating a new serial or batch; posting reactivates it On Hold.
- * The entity must be Consumed, the return line's item, and have left on a
- * posted shipment to the return's customer. One that another Draft
- * sales-return receipt has claimed is refused. Whatever entity held the slot
- * (`index` for a serial, the line for a batch) is cleared first.
- *
- * @mcp
- */
 export const assignReceiptReturnEntity = defineServiceFn({
+  publish: true,
+  title: "Assign a returned tracked entity to a sales-return receipt line",
+  description: `Re-tags the EXISTING entity a customer sent back with this receipt line,
+instead of creating a new serial or batch; posting reactivates it On Hold.
+The entity must be Consumed, the return line's item, and have left on a
+posted shipment to the return's customer. One that another Draft
+sales-return receipt has claimed is refused. Whatever entity held the slot
+(\`index\` for a serial, the line for a batch) is cleared first.`,
   input: z.object({
     receiptId: z.string(),
     receiptLineId: z.string(),
@@ -1384,16 +1326,11 @@ export const assignReceiptReturnEntity = defineServiceFn({
   }
 });
 
-/**
- * Remove a returned tracked entity from a sales-return receipt line.
- *
- * @remarks
- * Clears the receipt tracking the entity carries, only when it points at
- * this receipt line: another receipt's assignment is refused.
- *
- * @mcp
- */
 export const removeReceiptReturnEntity = defineServiceFn({
+  publish: true,
+  title: "Remove a returned tracked entity from a sales-return receipt line",
+  description: `Clears the receipt tracking the entity carries, only when it points at
+this receipt line: another receipt's assignment is refused.`,
   input: z.object({
     receiptId: z.string(),
     receiptLineId: z.string(),
@@ -1463,28 +1400,23 @@ const NO_DEFAULT_LOCATION =
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 
-/**
- * Create a shipment.
- *
- * @remarks
- * From its source document, with its lines: a sales order, a sales return
- * order, a purchase order, a purchase return order, an outbound warehouse
- * transfer or a rental agreement. With no source document it creates an
- * empty shipment. The location is the caller's default location, which a
- * purchase order shipment requires. A sales order shipment ships from the
- * order's location, or from the caller's default location when one of the
- * order's lines ships from there.
- *
- * A return order or rental agreement with a Draft shipment already returns
- * that shipment instead of a second one.
- *
- * A sales order line filled from a serial job whose finished units are not
- * yet in stock at the location is left off, and `warnings` says why; with
- * no line left the create is refused with that message.
- *
- * @mcp
- */
 export const createShipment = defineServiceFn({
+  publish: true,
+  title: "Create a shipment",
+  description: `From its source document, with its lines: a sales order, a sales return
+order, a purchase order, a purchase return order, an outbound warehouse
+transfer or a rental agreement. With no source document it creates an
+empty shipment. The location is the caller's default location, which a
+purchase order shipment requires. A sales order shipment ships from the
+order's location, or from the caller's default location when one of the
+order's lines ships from there.
+
+A return order or rental agreement with a Draft shipment already returns
+that shipment instead of a second one.
+
+A sales order line filled from a serial job whose finished units are not
+yet in stock at the location is left off, and \`warnings\` says why; with
+no line left the create is refused with that message.`,
   input: z.object({
     sourceDocument: z.enum(shipmentSourceDocumentType).optional(),
     sourceDocumentId: z.string().default("")
@@ -1612,20 +1544,15 @@ export const createShipment = defineServiceFn({
   }
 });
 
-/**
- * Update a shipment's details.
- *
- * @remarks
- * A changed source document or location rebuilds the shipment's lines from
- * the new source (a sales order, a sales return order, a purchase order, a
- * purchase return order or an outbound transfer), and is refused once the
- * shipment is not Draft. A rebuild names in `warnings` the serial job lines
- * it left off. Otherwise the fields are saved as sent. A rental shipment
- * keeps its rental agreement: changing it is refused.
- *
- * @mcp
- */
 export const updateShipment = defineServiceFn({
+  publish: true,
+  title: "Update a shipment's details",
+  description: `A changed source document or location rebuilds the shipment's lines from
+the new source (a sales order, a sales return order, a purchase order, a
+purchase return order or an outbound transfer), and is refused once the
+shipment is not Draft. A rebuild names in \`warnings\` the serial job lines
+it left off. Otherwise the fields are saved as sent. A rental shipment
+keeps its rental agreement: changing it is refused.`,
   input: z.object({
     id: z.string(),
     shipmentId: z.string().min(1),
@@ -1762,41 +1689,36 @@ export const updateShipment = defineServiceFn({
     return { id, warnings };
   }
 });
-/**
- * Post a shipment.
- *
- * @remarks
- * In order:
- *   1. Storage rules run on the `shipment` and `pick` surfaces (and
- *      `warehouseTransfer` for an outbound transfer), and a sales order
- *      shipment runs its order's sales rules on the lines shipped. An
- *      untracked line whose storage unit holds less than it ships adds a
- *      warning that names the storage units holding the item. A
- *      blocking rule returns its `violations` and `ruleNames` and changes
- *      nothing (a blocked sales rule is recorded on the order); send
- *      `acknowledged: true` to post past warnings.
- *   2. Expired batches on the shipment: the company's expired-entity policy
- *      refuses the post (`Block`, `BlockWithOverride`), or posts it with a
- *      `warning` (`Warn`). Expiry is judged on the shipping location's
- *      calendar. A serial line whose assigned serial numbers (in a status
- *      the shipment may ship) do not match its shipped quantity is refused;
- *      assign them, or change the quantity, first. A unit tagged to a line
- *      the shipment no longer has is not on it, and posting clears its tag.
- *   3. The shipment is set Pending (only from Draft or Pending: `conflict`
- *      otherwise). A sales order shipment saves its packing slip on the
- *      order's opportunity.
- *   4. The shipment is posted: ledger entries, cost of goods, the journal and
- *      tracked entities. A failed post sets it back to Draft.
- *   5. Labels print when the shipping printer auto-prints (and for batches
- *      the post split), acknowledged sales rules are recorded on the order,
- *      and the shipment-posted workflow moment is raised.
- *
- * `postingDate` dates a rental delivery; every other shipment posts today.
- * `locale` formats the packing slip.
- *
- * @mcp
- */
 export const postShipment = defineServiceFn({
+  publish: true,
+  title: "Post a shipment",
+  description: `In order:
+  1. Storage rules run on the \`shipment\` and \`pick\` surfaces (and
+     \`warehouseTransfer\` for an outbound transfer), and a sales order
+     shipment runs its order's sales rules on the lines shipped. An
+     untracked line whose storage unit holds less than it ships adds a
+     warning that names the storage units holding the item. A
+     blocking rule returns its \`violations\` and \`ruleNames\` and changes
+     nothing (a blocked sales rule is recorded on the order); send
+     \`acknowledged: true\` to post past warnings.
+  2. Expired batches on the shipment: the company's expired-entity policy
+     refuses the post (\`Block\`, \`BlockWithOverride\`), or posts it with a
+     \`warning\` (\`Warn\`). Expiry is judged on the shipping location's
+     calendar. A serial line whose assigned serial numbers (in a status
+     the shipment may ship) do not match its shipped quantity is refused;
+     assign them, or change the quantity, first. A unit tagged to a line
+     the shipment no longer has is not on it, and posting clears its tag.
+  3. The shipment is set Pending (only from Draft or Pending: \`conflict\`
+     otherwise). A sales order shipment saves its packing slip on the
+     order's opportunity.
+  4. The shipment is posted: ledger entries, cost of goods, the journal and
+     tracked entities. A failed post sets it back to Draft.
+  5. Labels print when the shipping printer auto-prints (and for batches
+     the post split), acknowledged sales rules are recorded on the order,
+     and the shipment-posted workflow moment is raised.
+
+\`postingDate\` dates a rental delivery; every other shipment posts today.
+\`locale\` formats the packing slip.`,
   input: z.object({
     shipmentId: z.string(),
     acknowledged: z.boolean().default(false),
@@ -2112,17 +2034,12 @@ export const postShipment = defineServiceFn({
   }
 });
 
-/**
- * Void a posted shipment.
- *
- * @remarks
- * Reverses its inventory movements and journal entries and restores its
- * tracked entities and the source document's shipped quantities. Only a
- * Posted shipment can be voided.
- *
- * @mcp destructive
- */
 export const voidShipment = defineServiceFn({
+  publish: "destructive",
+  title: "Void a posted shipment",
+  description: `Reverses its inventory movements and journal entries and restores its
+tracked entities and the source document's shipped quantities. Only a
+Posted shipment can be voided.`,
   input: z.object({ shipmentId: z.string() }),
   permission: { "inventory.shipments": "Edit" },
 
@@ -2161,16 +2078,11 @@ export const voidShipment = defineServiceFn({
   }
 });
 
-/**
- * Split a shipment line in two.
- *
- * @remarks
- * Moves `quantity` of the line onto a new line of the same shipment, so the
- * two can come from different storage units or carry different tracking.
- *
- * @mcp
- */
 export const splitShipmentLine = defineServiceFn({
+  publish: true,
+  title: "Split a shipment line in two",
+  description: `Moves \`quantity\` of the line onto a new line of the same shipment, so the
+two can come from different storage units or carry different tracking.`,
   input: z.object({
     shipmentId: z.string().min(1),
     shipmentLineId: z.string().min(1),
@@ -2211,18 +2123,13 @@ export const splitShipmentLine = defineServiceFn({
   }
 });
 
-/**
- * Set one field on shipment lines.
- *
- * @remarks
- * `storageUnitId`, `shippedQuantity` or `serialNumber` (a contract
- * delivery's typed serial), on every line in `ids`. An empty
- * value clears the field. Storage rules run when the shipment is posted, not
- * here.
- *
- * @mcp
- */
 export const updateShipmentLines = defineServiceFn({
+  publish: true,
+  title: "Set one field on shipment lines",
+  description: `\`storageUnitId\`, \`shippedQuantity\` or \`serialNumber\` (a contract
+delivery's typed serial), on every line in \`ids\`. An empty
+value clears the field. Storage rules run when the shipment is posted, not
+here.`,
   input: z.object({
     ids: z.array(z.string()).min(1),
     field: z.enum(["storageUnitId", "shippedQuantity", "serialNumber"]),
@@ -2274,16 +2181,11 @@ export const updateShipmentLines = defineServiceFn({
   }
 });
 
-/**
- * Update one field of a fixed-asset line on a shipment.
- *
- * @remarks
- * `shipped`, `serialNumber` or `meter` (a rental unit's meter out). A posted
- * or voided shipment is a record: its lines no longer change.
- *
- * @mcp
- */
 export const updateShipmentFixedAssetLine = defineServiceFn({
+  publish: true,
+  title: "Update one field of a fixed-asset line on a shipment",
+  description: `\`shipped\`, \`serialNumber\` or \`meter\` (a rental unit's meter out). A posted
+or voided shipment is a record: its lines no longer change.`,
   input: shipmentFixedAssetLineUpdateValidator,
   permission: { "inventory.shipments": "Edit" },
 
@@ -2324,19 +2226,14 @@ export const updateShipmentFixedAssetLine = defineServiceFn({
   }
 });
 
-/**
- * Assign a tracked entity to a shipment line.
- *
- * @remarks
- * Tags the batch, or the serial unit at `index`, with the shipment line;
- * posting ships it. The entity must be the line's item and Available (On
- * Hold or Available for a return-to-customer shipment, and then it must have
- * come back on a receipt of that return order). A batch must hold at least `quantity`.
- * Whatever entity held the slot before is cleared once the new one is set.
- *
- * @mcp
- */
 export const assignShipmentLineEntity = defineServiceFn({
+  publish: true,
+  title: "Assign a tracked entity to a shipment line",
+  description: `Tags the batch, or the serial unit at \`index\`, with the shipment line;
+posting ships it. The entity must be the line's item and Available (On
+Hold or Available for a return-to-customer shipment, and then it must have
+come back on a receipt of that return order). A batch must hold at least \`quantity\`.
+Whatever entity held the slot before is cleared once the new one is set.`,
   input: z.discriminatedUnion("trackingType", [
     z.object({
       trackingType: z.literal("batch"),
@@ -2566,24 +2463,15 @@ export const assignShipmentLineEntity = defineServiceFn({
   }
 });
 
-// ---------------------------------------------------------------------------
-// Stock transfers
-// ---------------------------------------------------------------------------
-
-/**
- * Create a stock transfer.
- *
- * @remarks
- * Moves stock between storage units of one location. The transfer is created
- * Released, so storage rules run on the `stockTransfer` surface against each
- * line's destination before it exists: a blocking rule returns its
- * `violations` and `ruleNames` and creates nothing; send `acknowledged: true`
- * to create past warnings. A serial-tracked line of N units becomes N lines
- * of one.
- *
- * @mcp
- */
 export const createStockTransfer = defineServiceFn({
+  publish: true,
+  title: "Create a stock transfer",
+  description: `Moves stock between storage units of one location. The transfer is created
+Released, so storage rules run on the \`stockTransfer\` surface against each
+line's destination before it exists: a blocking rule returns its
+\`violations\` and \`ruleNames\` and creates nothing; send \`acknowledged: true\`
+to create past warnings. A serial-tracked line of N units becomes N lines
+of one.`,
   input: z.object({
     locationId: z.string().min(1),
     lines: z
@@ -2820,19 +2708,14 @@ export const createStockTransfer = defineServiceFn({
   }
 });
 
-/**
- * Pick every untracked line of a stock transfer.
- *
- * @remarks
- * Moves the remaining quantity of each line that is not serial or batch
- * tracked from its source to its destination storage unit, in one
- * transaction. Tracked lines are left: each needs its unit picked. So is a
- * Put Away line with no To unit, unless no line can be picked (refused). A
- * Draft or Completed transfer is refused.
- *
- * @mcp
- */
 export const pickAllStockTransferLines = defineServiceFn({
+  publish: true,
+  title: "Pick every untracked line of a stock transfer",
+  description: `Moves the remaining quantity of each line that is not serial or batch
+tracked from its source to its destination storage unit, in one
+transaction. Tracked lines are left: each needs its unit picked. So is a
+Put Away line with no To unit, unless no line can be picked (refused). A
+Draft or Completed transfer is refused.`,
   input: z.object({ stockTransferId: z.string().min(1) }),
   permission: { "inventory.stockTransfers": "Create" },
 
@@ -2885,18 +2768,13 @@ export const pickAllStockTransferLines = defineServiceFn({
   }
 });
 
-/**
- * Get the serial and batch stock at a location
- *
- * @remarks
- * Per item and storage unit: the quantity in Available serial or batch units
- * (what a stock transfer can pick), split by batch number for a batch item,
- * and the quantity that has no serial or batch number, which cannot be picked
- * until it is given one.
- *
- * @mcp read
- */
 export const getTrackedStockAtLocation = defineServiceFn({
+  publish: "read",
+  title: "Get the serial and batch stock at a location",
+  description: `Per item and storage unit: the quantity in Available serial or batch units
+(what a stock transfer can pick), split by batch number for a batch item,
+and the quantity that has no serial or batch number, which cannot be picked
+until it is given one.`,
   input: z.object({ locationId: z.string().min(1) }),
   permission: { "inventory.stockTransfers": "View" },
 
@@ -2916,18 +2794,13 @@ export const getTrackedStockAtLocation = defineServiceFn({
   }
 });
 
-/**
- * Give stock with no batch number a batch
- *
- * @remarks
- * For a batch-tracked item: moves `quantity` of the storage unit's stock that
- * has no batch number into a new batch `readableId` in the same storage unit,
- * so it can be picked, moved and shipped. Nothing is revalued and no journal
- * is posted.
- *
- * @mcp
- */
 export const assignBatchToUnnumberedStock = defineServiceFn({
+  publish: true,
+  title: "Give stock with no batch number a batch",
+  description: `For a batch-tracked item: moves \`quantity\` of the storage unit's stock that
+has no batch number into a new batch \`readableId\` in the same storage unit,
+so it can be picked, moved and shipped. Nothing is revalued and no journal
+is posted.`,
   input: z.object({
     itemId: z.string().min(1),
     locationId: z.string().min(1),
@@ -2972,21 +2845,16 @@ const COMPLETE_NEEDS_RELEASE =
 const COMPLETE_NEEDS_PICK =
   "Pick at least one line before completing the stock transfer";
 
-/**
- * Set a stock transfer's status.
- *
- * @remarks
- * Released and Completed commit the transfer plan: storage rules run on the
- * `stockTransfer` surface against each line's destination, and a blocking
- * rule returns its `violations` and `ruleNames` and changes nothing (send
- * `acknowledged: true` to continue past warnings). Completing needs a
- * Released or In Progress transfer with at least one line picked; it clears
- * the assignee and stamps the completion time. Reopening a Completed
- * transfer needs the inventory `delete` permission.
- *
- * @mcp
- */
 export const setStockTransferStatus = defineServiceFn({
+  publish: true,
+  title: "Set a stock transfer's status",
+  description: `Released and Completed commit the transfer plan: storage rules run on the
+\`stockTransfer\` surface against each line's destination, and a blocking
+rule returns its \`violations\` and \`ruleNames\` and changes nothing (send
+\`acknowledged: true\` to continue past warnings). Completing needs a
+Released or In Progress transfer with at least one line picked; it clears
+the assignee and stamps the completion time. Reopening a Completed
+transfer needs the inventory \`delete\` permission.`,
   input: z.object({
     id: z.string(),
     status: z.enum(stockTransferStatusType),
@@ -3123,18 +2991,13 @@ export const setStockTransferStatus = defineServiceFn({
     return { id, status };
   }
 });
-/**
- * Pick a stock transfer line.
- *
- * @remarks
- * Moves `quantity` of the line's item from its source to its destination
- * storage unit. A serial- or batch-tracked line needs its `trackedEntityId`;
- * `pickStockTransferLineEntity` picks a scanned one. A Completed
- * transfer is refused.
- *
- * @mcp
- */
 export const pickStockTransferLine = defineServiceFn({
+  publish: true,
+  title: "Pick a stock transfer line",
+  description: `Moves \`quantity\` of the line's item from its source to its destination
+storage unit. A serial- or batch-tracked line needs its \`trackedEntityId\`;
+\`pickStockTransferLineEntity\` picks a scanned one. A Completed
+transfer is refused.`,
   input: z.object({
     lineId: z.string(),
     quantity: z.number().positive(),
@@ -3170,18 +3033,13 @@ export const pickStockTransferLine = defineServiceFn({
   }
 });
 
-/**
- * Unpick a stock transfer line.
- *
- * @remarks
- * Moves the line's picked stock back to its source storage unit. A serial-
- * or batch-tracked line needs its `trackedEntityId`. Unpicking a line of a
- * Completed transfer reopens the transfer (In Progress, or Released when no
- * other line is picked).
- *
- * @mcp
- */
 export const unpickStockTransferLine = defineServiceFn({
+  publish: true,
+  title: "Unpick a stock transfer line",
+  description: `Moves the line's picked stock back to its source storage unit. A serial-
+or batch-tracked line needs its \`trackedEntityId\`. Unpicking a line of a
+Completed transfer reopens the transfer (In Progress, or Released when no
+other line is picked).`,
   input: z.object({
     lineId: z.string(),
     locationId: z.string(),
@@ -3217,18 +3075,13 @@ export const unpickStockTransferLine = defineServiceFn({
   }
 });
 
-/**
- * Pick a scanned serial unit or batch for a stock transfer line.
- *
- * @remarks
- * A serial scan moves one unit; a batch scan moves `quantity` of it, which
- * may not exceed what the line still has to pick. Refused when the line is
- * already fully picked, when the entity is already picked, or when the
- * transfer is Completed.
- *
- * @mcp
- */
 export const pickStockTransferLineEntity = defineServiceFn({
+  publish: true,
+  title: "Pick a scanned serial unit or batch for a stock transfer line",
+  description: `A serial scan moves one unit; a batch scan moves \`quantity\` of it, which
+may not exceed what the line still has to pick. Refused when the line is
+already fully picked, when the entity is already picked, or when the
+transfer is Completed.`,
   input: z.object({
     lineId: z.string(),
     trackedEntityId: z.string().min(1),
@@ -3270,17 +3123,12 @@ export const pickStockTransferLineEntity = defineServiceFn({
   }
 });
 
-/**
- * Set one storage unit on stock transfer lines.
- *
- * @remarks
- * `fromStorageUnitId` or `toStorageUnitId`, on every line in `ids`. An empty
- * value clears it. A transfer that is not Draft is locked: reopen it first.
- * Storage rules run when the transfer is released, not here.
- *
- * @mcp
- */
 export const updateStockTransferLines = defineServiceFn({
+  publish: true,
+  title: "Set one storage unit on stock transfer lines",
+  description: `\`fromStorageUnitId\` or \`toStorageUnitId\`, on every line in \`ids\`. An empty
+value clears it. A transfer that is not Draft is locked: reopen it first.
+Storage rules run when the transfer is released, not here.`,
   input: z.object({
     ids: z.array(z.string()).min(1),
     field: z.enum(["fromStorageUnitId", "toStorageUnitId"]),
@@ -3326,19 +3174,14 @@ const WAREHOUSE_TRANSFER_COMMITS = new Set<string>([
   "Completed"
 ]);
 
-/**
- * Set a warehouse transfer's status.
- *
- * @remarks
- * Confirming, shipping, receiving or completing commits the transfer plan:
- * storage rules run on the `warehouseTransfer` surface against each line's
- * destination, and a blocking rule returns its `violations` and `ruleNames`
- * and changes nothing (send `acknowledged: true` to continue past warnings).
- * Draft (reopen) and Cancelled are not commits and run no rules.
- *
- * @mcp
- */
 export const setWarehouseTransferStatus = defineServiceFn({
+  publish: true,
+  title: "Set a warehouse transfer's status",
+  description: `Confirming, shipping, receiving or completing commits the transfer plan:
+storage rules run on the \`warehouseTransfer\` surface against each line's
+destination, and a blocking rule returns its \`violations\` and \`ruleNames\`
+and changes nothing (send \`acknowledged: true\` to continue past warnings).
+Draft (reopen) and Cancelled are not commits and run no rules.`,
   input: z.object({
     id: z.string(),
     status: z.enum(warehouseTransferStatusType),
@@ -3412,16 +3255,11 @@ const warehouseTransferLineFields = {
   notes: z.string().optional()
 };
 
-/**
- * Add a line to a Draft warehouse transfer.
- *
- * @remarks
- * The line moves `quantity` of the item between the transfer's locations.
- * A transfer that is not Draft is locked: reopen it first.
- *
- * @mcp
- */
 export const createWarehouseTransferLine = defineServiceFn({
+  publish: true,
+  title: "Add a line to a Draft warehouse transfer",
+  description: `The line moves \`quantity\` of the item between the transfer's locations.
+A transfer that is not Draft is locked: reopen it first.`,
   input: z.object({
     transferId: z.string(),
     itemId: z.string().min(1),
@@ -3455,16 +3293,11 @@ export const createWarehouseTransferLine = defineServiceFn({
     return { id: created.data.id };
   }
 });
-/**
- * Update a line of a Draft warehouse transfer.
- *
- * @remarks
- * Sets the line's quantity, storage units and notes. A transfer that is not
- * Draft is locked: reopen it first.
- *
- * @mcp
- */
 export const updateWarehouseTransferLine = defineServiceFn({
+  publish: true,
+  title: "Update a line of a Draft warehouse transfer",
+  description: `Sets the line's quantity, storage units and notes. A transfer that is not
+Draft is locked: reopen it first.`,
   input: z.object({
     transferId: z.string(),
     id: z.string(),
@@ -3500,15 +3333,10 @@ export const updateWarehouseTransferLine = defineServiceFn({
   }
 });
 
-/**
- * Delete a line of a Draft warehouse transfer.
- *
- * @remarks
- * A transfer that is not Draft is locked: reopen it first.
- *
- * @mcp destructive
- */
 export const removeWarehouseTransferLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a line of a Draft warehouse transfer",
+  description: "A transfer that is not Draft is locked: reopen it first.",
   input: z.object({ transferId: z.string(), id: z.string() }),
   permission: { "inventory.warehouseTransfers": "Edit" },
 
@@ -3536,23 +3364,14 @@ export const removeWarehouseTransferLine = defineServiceFn({
   }
 });
 
-// ---------------------------------------------------------------------------
-// Inventory counts and adjustments
-// ---------------------------------------------------------------------------
-
-/**
- * Create an inventory count.
- *
- * @remarks
- * Creates a Draft count at a location and snapshots its on-hand into count
- * lines: one per item, storage unit and tracked entity with stock history,
- * Rejected and Consumed lots left out. `storageUnitIds` and `itemType`
- * narrow what is counted. If the snapshot fails the count is deleted, so no
- * empty count is left behind.
- *
- * @mcp
- */
 export const createInventoryCount = defineServiceFn({
+  publish: true,
+  title: "Create an inventory count",
+  description: `Creates a Draft count at a location and snapshots its on-hand into count
+lines: one per item, storage unit and tracked entity with stock history,
+Rejected and Consumed lots left out. \`storageUnitIds\` and \`itemType\`
+narrow what is counted. If the snapshot fails the count is deleted, so no
+empty count is left behind.`,
   input: z.object({
     locationId: z.string().min(1),
     isBlind: z.boolean().default(false),
@@ -3626,27 +3445,22 @@ export const createInventoryCount = defineServiceFn({
   }
 });
 
-/**
- * Put away a receipt's inspected stock.
- *
- * @remarks
- * Creates one stock transfer, linked to the receipt, that moves every passed
- * quantity still in the unit it was received into (the inspection storage
- * unit) and on no linked transfer: to the part's nettable default storage
- * unit, or with no To unit for stores to choose. Rejected and On Hold units
- * are never on it. Stores pick and complete it like any stock transfer; the
- * receipt's inspection status becomes Put Away once the picked quantity on
- * Completed linked transfers covers the passed quantity. A line with no To
- * unit must get one before it is picked. Refuses when nothing is ready. The
- * transfer is created Released, or Draft when a line has no To unit, for stores
- * to set it and release the transfer. Storage rules run on the `stockTransfer`
- * surface against each named destination first: a blocking rule returns its
- * `violations` and `ruleNames` and creates nothing; send `acknowledged: true`
- * to create past warnings.
- *
- * @mcp
- */
 export const createReceiptPutAway = defineServiceFn({
+  publish: true,
+  title: "Put away a receipt's inspected stock",
+  description: `Creates one stock transfer, linked to the receipt, that moves every passed
+quantity still in the unit it was received into (the inspection storage
+unit) and on no linked transfer: to the part's nettable default storage
+unit, or with no To unit for stores to choose. Rejected and On Hold units
+are never on it. Stores pick and complete it like any stock transfer; the
+receipt's inspection status becomes Put Away once the picked quantity on
+Completed linked transfers covers the passed quantity. A line with no To
+unit must get one before it is picked. Refuses when nothing is ready. The
+transfer is created Released, or Draft when a line has no To unit, for stores
+to set it and release the transfer. Storage rules run on the \`stockTransfer\`
+surface against each named destination first: a blocking rule returns its
+\`violations\` and \`ruleNames\` and creates nothing; send \`acknowledged: true\`
+to create past warnings.`,
   input: z.object({
     receiptId: z.string(),
     acknowledged: z.boolean().default(false)
@@ -3713,24 +3527,19 @@ export const createReceiptPutAway = defineServiceFn({
   }
 });
 
-/**
- * Post a confirmed inventory count.
- *
- * @remarks
- * Only a Pending (confirmed) count posts. Each counted line's variance
- * against its snapshot is booked as an inventory adjustment, all in one
- * transaction: ledger entries, cost layers and the journal. Posted is
- * final. A count with lines that cannot post (a serial line counted as
- * anything but 0 or 1) is not posted and returns `invalidLineIds` with the
- * reason in `message`. A count may move stock held for inspection (it records
- * where the stock really is); `heldStockWarnings` names each part it found
- * outside its inspection unit, and untracked stock counted short in its
- * inspection unit, with `awaitingInspection` set for a serial or batch unit
- * whose inspection lot Quality has still to decide.
- *
- * @mcp
- */
 export const postInventoryCount = defineServiceFn({
+  publish: true,
+  title: "Post a confirmed inventory count",
+  description: `Only a Pending (confirmed) count posts. Each counted line's variance
+against its snapshot is booked as an inventory adjustment, all in one
+transaction: ledger entries, cost layers and the journal. Posted is
+final. A count with lines that cannot post (a serial line counted as
+anything but 0 or 1) is not posted and returns \`invalidLineIds\` with the
+reason in \`message\`. A count may move stock held for inspection (it records
+where the stock really is); \`heldStockWarnings\` names each part it found
+outside its inspection unit, and untracked stock counted short in its
+inspection unit, with \`awaitingInspection\` set for a serial or batch unit
+whose inspection lot Quality has still to decide.`,
   input: z.object({ inventoryCountId: z.string() }),
   permission: { "inventory.inventoryCount": "Edit" },
 
@@ -3776,68 +3585,82 @@ export const postInventoryCount = defineServiceFn({
   }
 });
 
-/**
- * Adjust an item's stock.
- *
- * @remarks
- * A positive or negative adjustment, a set quantity, a scrap (with its scrap
- * reason) or an unscrap of a Scrapped tracked entity of the item. It writes
- * the ledger entry, updates the tracked entity, maintains cost layers and
- * posts the journal in one transaction. Stock held for inspection is refused first.
- * Then storage rules run on the `inventoryAdjustment` surface and, when a
- * storage unit is named, on `pick`
- * (a decrease or scrap) or `place` (an increase or unscrap): a blocking rule
- * returns its `violations` and `ruleNames` and changes nothing; send
- * `acknowledged: true` to adjust past warnings.
- *
- * Every adjustment but an unscrap needs `locationId`; an unscrap resolves its
- * location, bin and cost from the original scrap.
- *
- * The stock of a Serial or Batch item is always a serial or lot, as on the
- * quantities page. Without `trackedEntityId`, an increase (a positive
- * adjustment, or a set quantity) creates a new one numbered `readableId`
- * with that quantity, even when a lot with that number exists; a decrease
- * takes the one numbered `readableId` in `storageUnitId` (with no number,
- * stock with no number in the unit, else the unit's only serial or lot); a
- * scrap, and a move to another storage unit (`originalStorageUnitId`), need
- * `trackedEntityId`; an unscrap without it restores stock with no serial or
- * lot. A `trackedEntityId` that names no serial or lot is a new one, as the
- * page sends: an increase creates it, a decrease is taken as above, and a
- * move is refused. A serial item moves one unit at a time, and an increase
- * that would give a serial more than one unit is refused.
- *
- * The posting date is today in the company's time zone; there is no other.
- * An increase is valued at the item's current cost: its standard cost
- * (Standard), its unit cost (Average), or the average of its open cost
- * layers, else its unit cost (FIFO, LIFO). To value opening stock at another
- * cost, set the item's cost first. A decrease relieves cost by the costing
- * method, and an unscrap restores the cost the scrap took.
- *
- * @param quantity - A positive magnitude: `adjustmentType` says which way stock moves. For a set quantity, the quantity on hand to reach.
- * @param trackedEntityId - The serial or lot to adjust: one of this item with stock at `locationId`. Leave it out for a new serial or lot, and for an item that is not Serial or Batch.
- * @param readableId - The serial or batch number. It numbers a new serial or lot, finds the one a decrease takes when `trackedEntityId` is left out, and renames the one `trackedEntityId` names.
- * @param expirationDate - The expiry of the serial or lot (YYYY-MM-DD). A new one left without takes the item's fixed-duration shelf life; a change to an existing one is kept in its history.
- * @param projectId - The project that owns untracked stock or a new serial or lot: a project that keeps project stock. Left out, common stock. An existing serial or lot stays with its owner.
- *
- * @mcp
- */
 export const adjustInventory = defineServiceFn({
+  publish: true,
+  title: "Adjust an item's stock",
+  description: `A positive or negative adjustment, a set quantity, a scrap (with its scrap
+reason) or an unscrap of a Scrapped tracked entity of the item. It writes
+the ledger entry, updates the tracked entity, maintains cost layers and
+posts the journal in one transaction. Stock held for inspection is refused first.
+Then storage rules run on the \`inventoryAdjustment\` surface and, when a
+storage unit is named, on \`pick\`
+(a decrease or scrap) or \`place\` (an increase or unscrap): a blocking rule
+returns its \`violations\` and \`ruleNames\` and changes nothing; send
+\`acknowledged: true\` to adjust past warnings.
+
+Every adjustment but an unscrap needs \`locationId\`; an unscrap resolves its
+location, bin and cost from the original scrap.
+
+The stock of a Serial or Batch item is always a serial or lot, as on the
+quantities page. Without \`trackedEntityId\`, an increase (a positive
+adjustment, or a set quantity) creates a new one numbered \`readableId\`
+with that quantity, even when a lot with that number exists; a decrease
+takes the one numbered \`readableId\` in \`storageUnitId\` (with no number,
+stock with no number in the unit, else the unit's only serial or lot); a
+scrap, and a move to another storage unit (\`originalStorageUnitId\`), need
+\`trackedEntityId\`; an unscrap without it restores stock with no serial or
+lot. A \`trackedEntityId\` that names no serial or lot is a new one, as the
+page sends: an increase creates it, a decrease is taken as above, and a
+move is refused. A serial item moves one unit at a time, and an increase
+that would give a serial more than one unit is refused.
+
+The posting date is today in the company's time zone; there is no other.
+An increase is valued at the item's current cost: its standard cost
+(Standard), its unit cost (Average), or the average of its open cost
+layers, else its unit cost (FIFO, LIFO). To value opening stock at another
+cost, set the item's cost first. A decrease relieves cost by the costing
+method, and an unscrap restores the cost the scrap took.`,
   input: z
     .object({
       itemId: z.string().min(1),
       adjustmentType: z.enum(inventoryAdjustmentTypes),
-      quantity: z.number().min(0),
+      quantity: z
+        .number()
+        .min(0)
+        .describe(
+          "A positive magnitude: `adjustmentType` says which way stock moves. For a set quantity, the quantity on hand to reach."
+        ),
       locationId: z.string().optional(),
       storageUnitId: z.string().optional(),
       originalStorageUnitId: z.string().optional(),
-      trackedEntityId: z.string().optional(),
-      readableId: z.string().optional(),
-      expirationDate: z.string().optional(),
+      trackedEntityId: z
+        .string()
+        .optional()
+        .describe(
+          "The serial or lot to adjust: one of this item with stock at `locationId`. Leave it out for a new serial or lot, and for an item that is not Serial or Batch."
+        ),
+      readableId: z
+        .string()
+        .optional()
+        .describe(
+          "The serial or batch number. It numbers a new serial or lot, finds the one a decrease takes when `trackedEntityId` is left out, and renames the one `trackedEntityId` names."
+        ),
+      expirationDate: z
+        .string()
+        .optional()
+        .describe(
+          "The expiry of the serial or lot (YYYY-MM-DD). A new one left without takes the item's fixed-duration shelf life; a change to an existing one is kept in its history."
+        ),
       comment: z.string().optional(),
       scrapReasonId: z.string().optional(),
       unscrapOfItemLedgerId: z.string().optional(),
       // The stock owner the quantities page sends for a row in project stock.
-      projectId: z.string().optional(),
+      projectId: z
+        .string()
+        .optional()
+        .describe(
+          "The project that owns untracked stock or a new serial or lot: a project that keeps project stock. Left out, common stock. An existing serial or lot stays with its owner."
+        ),
       acknowledged: z.boolean().default(false)
     })
     .refine((d) => d.adjustmentType !== "Scrap" || !!d.scrapReasonId, {
@@ -3903,20 +3726,11 @@ export const adjustInventory = defineServiceFn({
   }
 });
 
-// ---------------------------------------------------------------------------
-// Storage units
-// ---------------------------------------------------------------------------
-
-/**
- * Delete a storage unit.
- *
- * @remarks
- * A unit with nested units is refused unless `cascade` is set, which deletes
- * the whole subtree.
- *
- * @mcp destructive
- */
 export const removeStorageUnit = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a storage unit",
+  description: `A unit with nested units is refused unless \`cascade\` is set, which deletes
+the whole subtree.`,
   input: z.object({
     storageUnitId: z.string(),
     cascade: z.boolean().default(false)
@@ -3954,24 +3768,15 @@ export const removeStorageUnit = defineServiceFn({
   }
 });
 
-// ---------------------------------------------------------------------------
-// Picking lists
-// ---------------------------------------------------------------------------
-
-/**
- * Set a picking list's status.
- *
- * @remarks
- * Reopening a Completed, Partial or Cancelled list needs the inventory delete
- * permission. Finishing (Completed) checks the lines first: with lines left
- * unpicked, the company's incomplete picking list policy refuses (`error`) or
- * returns `needsAcknowledgement` with those lines until the call is repeated
- * with `acknowledged` (`warn`). A list with unpicked or short lines finishes
- * Partial, not Completed.
- *
- * @mcp
- */
 export const setPickingListStatus = defineServiceFn({
+  publish: true,
+  title: "Set a picking list's status",
+  description: `Reopening a Completed, Partial or Cancelled list needs the inventory delete
+permission. Finishing (Completed) checks the lines first: with lines left
+unpicked, the company's incomplete picking list policy refuses (\`error\`) or
+returns \`needsAcknowledgement\` with those lines until the call is repeated
+with \`acknowledged\` (\`warn\`). A list with unpicked or short lines finishes
+Partial, not Completed.`,
   input: z.object({
     pickingListId: z.string(),
     status: z.enum(pickingListStatusType),
@@ -4085,28 +3890,25 @@ export const setPickingListStatus = defineServiceFn({
   }
 });
 
-/**
- * Ask for material at a job operation.
- *
- * @remarks
- * Opens a material request at the operation's work center, at that work
- * center's location. Name the item, describe what is needed in the note, or
- * both: a request with neither is refused. The MES "Need material" button
- * writes through the same building block for any operator.
- *
- * @param jobOperationId - The job operation that needs the material.
- * @param itemId - The item it needs, when known.
- * @param note - What is needed, in the requester's words.
- *
- * @returns The new request's `materialRequestId`.
- *
- * @mcp
- */
 export const createMaterialRequest = defineServiceFn({
+  publish: true,
+  title: "Ask for material at a job operation",
+  description: `Opens a material request at the operation's work center, at that work
+center's location. Name the item, describe what is needed in the note, or
+both: a request with neither is refused. The MES "Need material" button
+writes through the same building block for any operator.
+
+Returns The new request's \`materialRequestId\`.`,
   input: z.object({
-    jobOperationId: z.string().min(1),
-    itemId: z.string().optional(),
-    note: z.string().optional()
+    jobOperationId: z
+      .string()
+      .min(1)
+      .describe("The job operation that needs the material."),
+    itemId: z.string().optional().describe("The item it needs, when known."),
+    note: z
+      .string()
+      .optional()
+      .describe("What is needed, in the requester's words.")
   }),
   permission: { "inventory.pickingLists": "Create" },
   async run(ctx, { jobOperationId, itemId, note }) {
@@ -4130,19 +3932,14 @@ export const createMaterialRequest = defineServiceFn({
   }
 });
 
-/**
- * Resolve an open material request.
- *
- * @remarks
- * Marks the request Resolved. A request that is already resolved is refused.
- * The MES line feeder screen resolves through the same building block.
- *
- * @param materialRequestId - The request to resolve.
- *
- * @mcp
- */
 export const resolveMaterialRequest = defineServiceFn({
-  input: z.object({ materialRequestId: z.string().min(1) }),
+  publish: true,
+  title: "Resolve an open material request",
+  description: `Marks the request Resolved. A request that is already resolved is refused.
+The MES line feeder screen resolves through the same building block.`,
+  input: z.object({
+    materialRequestId: z.string().min(1).describe("The request to resolve.")
+  }),
   permission: { "inventory.pickingLists": "Edit" },
   async run(ctx, { materialRequestId }) {
     const resolved = await materialRequests.resolveMaterialRequest(
@@ -4171,16 +3968,11 @@ export const resolveMaterialRequest = defineServiceFn({
   }
 });
 
-/**
- * Update a Draft picking list's details.
- *
- * @remarks
- * Location, assignee, due date, notes and custom fields. A list past Draft is
- * locked: reopen it first.
- *
- * @mcp
- */
 export const updatePickingList = defineServiceFn({
+  publish: true,
+  title: "Update a Draft picking list's details",
+  description: `Location, assignee, due date, notes and custom fields. A list past Draft is
+locked: reopen it first.`,
   input: z.object({
     pickingListId: z.string(),
     locationId: z.string().min(1),
@@ -4229,16 +4021,11 @@ const pickingListLineInput = {
   pickingListLineId: z.string()
 };
 
-/**
- * Pick a picking list line, or mark it short.
- *
- * @remarks
- * Sets the line's picked quantity (0 unpicks); with `markShort` the line is
- * Short at that quantity. The line must be on the list.
- *
- * @mcp
- */
 export const pickPickingListLineChecked = defineServiceFn({
+  publish: true,
+  title: "Pick a picking list line, or mark it short",
+  description: `Sets the line's picked quantity (0 unpicks); with \`markShort\` the line is
+Short at that quantity. The line must be on the list.`,
   input: z.object({
     ...pickingListLineInput,
     quantity: z.number().min(0),
@@ -4274,17 +4061,12 @@ export const pickPickingListLineChecked = defineServiceFn({
   }
 });
 
-/**
- * Pick a serial or batch for a picking list line, or put it back.
- *
- * @remarks
- * Picks `quantity` of the tracked entity (from `fromStorageUnitId` when
- * given) onto the line; with `unpick` the entity's pick is undone. The line
- * must be on the list.
- *
- * @mcp
- */
 export const pickPickingListLineEntity = defineServiceFn({
+  publish: true,
+  title: "Pick a serial or batch for a picking list line, or put it back",
+  description: `Picks \`quantity\` of the tracked entity (from \`fromStorageUnitId\` when
+given) onto the line; with \`unpick\` the entity's pick is undone. The line
+must be on the list.`,
   input: z.object({
     ...pickingListLineInput,
     trackedEntityId: z.string(),
@@ -4357,33 +4139,32 @@ export type KanbanScan =
   | { type: "purchaseOrder"; purchaseOrderId: string }
   | { type: "stockTransfer"; stockTransferId: string };
 
-/**
- * Replenish a kanban: what scanning its card does.
- *
- * @remarks
- * Make: creates a Hard Deadline job for the kanban's item and quantity, due
- * after the item's lead time, copies the item's method and links the job to
- * the kanban; with auto-release it runs the release checks, then releases the
- * job (`releaseCheckedJobs`) and runs the location's schedule. A job that
- * fails the checks, or whose method could not be copied, stays Draft and
- * `message` names the problems. A kanban that already has a job is a
- * collision. Buy: adds a line to the supplier's open Draft or Planned purchase
- * order, or a new Draft one, priced from the supplier part in the order's
- * currency. Transfer: releases a stock transfer to the kanban's storage unit
- * (`kanban-replenish`, as the scanner). Any employee may scan a card. An API
- * key needs Edit on inventory.kanbans; for a Make kanban, Create on
- * production.jobs (Edit when it auto-releases); for a Buy kanban, Create on
- * purchasing.purchaseOrders.
- *
- * @param kanbanId - The kanban's id (`id`, not the printed `kanbanId`); see
- *   `inventory_getKanbans`.
- * @returns What the scan made: `collision`, the `job` (with its first
- *   operation when released), the `purchaseOrder` or the `stockTransfer`.
- *
- * @mcp
- */
 export const scanKanban = defineServiceFn({
-  input: z.object({ kanbanId: z.string() }),
+  publish: true,
+  title: "Replenish a kanban: what scanning its card does",
+  description: `Make: creates a Hard Deadline job for the kanban's item and quantity, due
+after the item's lead time, copies the item's method and links the job to
+the kanban; with auto-release it runs the release checks, then releases the
+job (\`releaseCheckedJobs\`) and runs the location's schedule. A job that
+fails the checks, or whose method could not be copied, stays Draft and
+\`message\` names the problems. A kanban that already has a job is a
+collision. Buy: adds a line to the supplier's open Draft or Planned purchase
+order, or a new Draft one, priced from the supplier part in the order's
+currency. Transfer: releases a stock transfer to the kanban's storage unit
+(\`kanban-replenish\`, as the scanner). Any employee may scan a card. An API
+key needs Edit on inventory.kanbans; for a Make kanban, Create on
+production.jobs (Edit when it auto-releases); for a Buy kanban, Create on
+purchasing.purchaseOrders.
+
+Returns What the scan made: \`collision\`, the \`job\` (with its first
+operation when released), the \`purchaseOrder\` or the \`stockTransfer\`.`,
+  input: z.object({
+    kanbanId: z
+      .string()
+      .describe(
+        "The kanban's id (`id`, not the printed `kanbanId`); see `inventory_getKanbans`."
+      )
+  }),
   // The card's route admits every employee. A key's pages are checked in
   // `run`, because they depend on the card: a Make card needs production.jobs
   // and creates its job as the system, a Buy card purchasing.purchaseOrders.
@@ -4806,12 +4587,9 @@ export const scanKanban = defineServiceFn({
     return ctx.error("rule", `${card.replenishmentSystem} is not supported`);
   }
 });
-/**
- * Delete batch property
- *
- * @mcp destructive
- */
 export const deleteBatchProperty = defineServiceFn({
+  publish: "destructive",
+  title: "Delete batch property",
   input: z.looseObject({ id: z.string() }),
   permission: itemRule("Full", {
     id: "id",
@@ -4833,12 +4611,9 @@ export const deleteBatchProperty = defineServiceFn({
   }
 });
 
-/**
- * Delete kanban
- *
- * @mcp destructive
- */
 export const deleteKanban = defineServiceFn({
+  publish: "destructive",
+  title: "Delete kanban",
   input: z.looseObject({ kanbanId: z.string() }),
   permission: { "inventory.kanbans": "Full" },
   async run(ctx, input) {
@@ -4853,15 +4628,10 @@ export const deleteKanban = defineServiceFn({
   }
 });
 
-/**
- * Delete receipt
- *
- * @remarks
- * A posted receipt cannot be deleted; void it instead.
- *
- * @mcp destructive
- */
 export const deleteReceipt = defineServiceFn({
+  publish: "destructive",
+  title: "Delete receipt",
+  description: "A posted receipt cannot be deleted; void it instead.",
   input: z.looseObject({ receiptId: z.string() }),
   permission: { "inventory.receipts": "Full" },
   async run(ctx, input) {
@@ -4888,15 +4658,10 @@ export const deleteReceipt = defineServiceFn({
   }
 });
 
-/**
- * Delete receipt line
- *
- * @remarks
- * Only a Draft receipt's lines can be deleted.
- *
- * @mcp destructive
- */
 export const deleteReceiptLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete receipt line",
+  description: "Only a Draft receipt's lines can be deleted.",
   input: z.looseObject({ receiptLineId: z.string() }),
   permission: { "inventory.receipts": "Full" },
   async run(ctx, input) {
@@ -4925,15 +4690,10 @@ export const deleteReceiptLine = defineServiceFn({
   }
 });
 
-/**
- * Delete shipment
- *
- * @remarks
- * A posted shipment cannot be deleted; void it instead.
- *
- * @mcp destructive
- */
 export const deleteShipment = defineServiceFn({
+  publish: "destructive",
+  title: "Delete shipment",
+  description: "A posted shipment cannot be deleted; void it instead.",
   input: z.looseObject({ shipmentId: z.string() }),
   permission: { "inventory.shipments": "Full" },
   async run(ctx, input) {
@@ -4964,15 +4724,10 @@ export const deleteShipment = defineServiceFn({
   }
 });
 
-/**
- * Delete shipment line
- *
- * @remarks
- * Only a Draft shipment's lines can be deleted.
- *
- * @mcp destructive
- */
 export const deleteShipmentLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete shipment line",
+  description: "Only a Draft shipment's lines can be deleted.",
   input: z.looseObject({ shipmentLineId: z.string() }),
   permission: { "inventory.shipments": "Full" },
   async run(ctx, input) {
@@ -5006,12 +4761,9 @@ export const deleteShipmentLine = defineServiceFn({
   }
 });
 
-/**
- * Delete shipping method
- *
- * @mcp destructive
- */
 export const deleteShippingMethod = defineServiceFn({
+  publish: "destructive",
+  title: "Delete shipping method",
   input: z.looseObject({ shippingMethodId: z.string() }),
   permission: { "inventory.shippingMethods": "Full" },
   async run(ctx, input) {
@@ -5029,15 +4781,11 @@ export const deleteShippingMethod = defineServiceFn({
   }
 });
 
-/**
- * Delete stock transfer
- *
- * @remarks
- * Only a Draft transfer can be deleted: reopen a locked one first.
- *
- * @mcp destructive
- */
 export const deleteStockTransfer = defineServiceFn({
+  publish: "destructive",
+  title: "Delete stock transfer",
+  description:
+    "Only a Draft transfer can be deleted: reopen a locked one first.",
   input: z.looseObject({ stockTransferId: z.string() }),
   permission: { "inventory.stockTransfers": "Full" },
   async run(ctx, input) {
@@ -5056,15 +4804,11 @@ export const deleteStockTransfer = defineServiceFn({
   }
 });
 
-/**
- * Delete stock transfer line
- *
- * @remarks
- * Only a line of a Draft transfer can be deleted: reopen a locked one first.
- *
- * @mcp destructive
- */
 export const deleteStockTransferLine = defineServiceFn({
+  publish: "destructive",
+  title: "Delete stock transfer line",
+  description:
+    "Only a line of a Draft transfer can be deleted: reopen a locked one first.",
   input: z.looseObject({ stockTransferLineId: z.string() }),
   permission: { "inventory.stockTransfers": "Full" },
   async run(ctx, input) {
@@ -5099,12 +4843,9 @@ export const deleteStockTransferLine = defineServiceFn({
   }
 });
 
-/**
- * Delete warehouse transfer
- *
- * @mcp destructive
- */
 export const deleteWarehouseTransfer = defineServiceFn({
+  publish: "destructive",
+  title: "Delete warehouse transfer",
   input: z.looseObject({ transferId: z.string() }),
   permission: { "inventory.warehouseTransfers": "Full" },
   async run(ctx, input) {
@@ -5122,16 +4863,12 @@ export const deleteWarehouseTransfer = defineServiceFn({
   }
 });
 
-/**
- * Keyset-paginated item-ledger activity for the per-item Activity panel
- *
- * @remarks
- * A page of `rows`, newest first. `hasMore` says another page lies beyond
- * it: send the last row's `entryNumber` to read it.
- *
- * @mcp read
- */
 export const getItemLedgerActivity = defineServiceFn({
+  publish: "read",
+  title:
+    "Keyset-paginated item-ledger activity for the per-item Activity panel",
+  description: `A page of \`rows\`, newest first. \`hasMore\` says another page lies beyond
+it: send the last row's \`entryNumber\` to read it.`,
   input: z.looseObject({
     itemId: z.string(),
     locationId: z.string(),
@@ -5151,14 +4888,10 @@ export const getItemLedgerActivity = defineServiceFn({
   }
 });
 
-/**
- * On-hand quantity of an item at a location right after ledger entry
- * `entryNumber` (omit it for on-hand now), on the same definition as the
- * inventory table's On Hand column.
- *
- * @mcp read
- */
 export const getItemLedgerBalance = defineServiceFn({
+  publish: "read",
+  title:
+    "On-hand quantity of an item at a location right after ledger entry `entryNumber` (omit it for on-hand now), on the same definition as the inventory table's On Hand column",
   input: z.looseObject({
     itemId: z.string(),
     locationId: z.string(),
@@ -5176,12 +4909,9 @@ export const getItemLedgerBalance = defineServiceFn({
   }
 });
 
-/**
- * Get batch properties
- *
- * @mcp read
- */
 export const getBatchProperties = defineServiceFn({
+  publish: "read",
+  title: "Get batch properties",
   input: z.looseObject({ itemIds: z.array(z.string()) }),
   permission: { "inventory.receipts": "View" },
   async run(ctx, input) {
@@ -5196,12 +4926,9 @@ export const getBatchProperties = defineServiceFn({
   }
 });
 
-/**
- * Get inventory items
- *
- * @mcp read
- */
 export const getInventoryItems = defineServiceFn({
+  publish: "read",
+  title: "Get inventory items",
   input: z.looseObject({
     locationId: z.string(),
     limit: z
@@ -5226,12 +4953,9 @@ export const getInventoryItems = defineServiceFn({
   }
 });
 
-/**
- * Get inventory valuation
- *
- * @mcp read
- */
 export const getInventoryValuation = defineServiceFn({
+  publish: "read",
+  title: "Get inventory valuation",
   input: z.looseObject({
     asOfDate: z.string().nullable().optional(),
     locationId: z.string().nullable().optional()
@@ -5250,12 +4974,9 @@ export const getInventoryValuation = defineServiceFn({
   }
 });
 
-/**
- * Get inventory valuation tie out
- *
- * @mcp read
- */
 export const getInventoryValuationTieOut = defineServiceFn({
+  publish: "read",
+  title: "Get inventory valuation tie out",
   input: z.looseObject({ asOfDate: z.string().nullable().optional() }),
   permission: { "accounting.reporting": "View" },
   async run(ctx, input) {
@@ -5270,12 +4991,10 @@ export const getInventoryValuationTieOut = defineServiceFn({
   }
 });
 
-/**
- * Creates a draft GL journal that clears the inventory valuation variance
- *
- * @mcp
- */
 export const createInventoryReconciliationJournal = defineServiceFn({
+  publish: true,
+  title:
+    "Creates a draft GL journal that clears the inventory valuation variance",
   input: z.looseObject({ asOfDate: z.string() }),
   permission: { "accounting.journalEntries": "Create" },
   async run(ctx, input) {
@@ -5291,12 +5010,9 @@ export const createInventoryReconciliationJournal = defineServiceFn({
   }
 });
 
-/**
- * Get kanbans
- *
- * @mcp read
- */
 export const getKanbans = defineServiceFn({
+  publish: "read",
+  title: "Get kanbans",
   input: z.looseObject({
     locationId: z.string(),
     limit: z
@@ -5321,12 +5037,9 @@ export const getKanbans = defineServiceFn({
   }
 });
 
-/**
- * Get kanban
- *
- * @mcp read
- */
 export const getKanban = defineServiceFn({
+  publish: "read",
+  title: "Get kanban",
   input: z.looseObject({ kanbanId: z.string() }),
   permission: { "inventory.kanbans": "View" },
   async run(ctx, input) {
@@ -5341,12 +5054,9 @@ export const getKanban = defineServiceFn({
   }
 });
 
-/**
- * Get kanban projected quantities
- *
- * @mcp read
- */
 export const getKanbanProjectedQuantities = defineServiceFn({
+  publish: "read",
+  title: "Get kanban projected quantities",
   input: z.looseObject({ kanbanIds: z.array(z.string()) }),
   permission: { "inventory.kanbans": "View" },
   async run(ctx, input) {
@@ -5361,12 +5071,9 @@ export const getKanbanProjectedQuantities = defineServiceFn({
   }
 });
 
-/**
- * Get stock transfer
- *
- * @mcp read
- */
 export const getStockTransfer = defineServiceFn({
+  publish: "read",
+  title: "Get stock transfer",
   input: z.looseObject({ stockTransferId: z.string() }),
   permission: { "inventory.stockTransfers": "View" },
   async run(ctx, input) {
@@ -5381,12 +5088,9 @@ export const getStockTransfer = defineServiceFn({
   }
 });
 
-/**
- * Get stock transfer lines
- *
- * @mcp read
- */
 export const getStockTransferLines = defineServiceFn({
+  publish: "read",
+  title: "Get stock transfer lines",
   input: z.looseObject({ stockTransferId: z.string() }),
   permission: { "inventory.stockTransfers": "View" },
   async run(ctx, input) {
@@ -5401,12 +5105,9 @@ export const getStockTransferLines = defineServiceFn({
   }
 });
 
-/**
- * Get stock transfers
- *
- * @mcp read
- */
 export const getStockTransfers = defineServiceFn({
+  publish: "read",
+  title: "Get stock transfers",
   input: z.looseObject({
     limit: z
       .number()
@@ -5430,12 +5131,9 @@ export const getStockTransfers = defineServiceFn({
   }
 });
 
-/**
- * Get receipts
- *
- * @mcp read
- */
 export const getReceipts = defineServiceFn({
+  publish: "read",
+  title: "Get receipts",
   input: z.looseObject({
     limit: z
       .number()
@@ -5458,12 +5156,9 @@ export const getReceipts = defineServiceFn({
   }
 });
 
-/**
- * Get receipt
- *
- * @mcp read
- */
 export const getReceipt = defineServiceFn({
+  publish: "read",
+  title: "Get receipt",
   input: z.looseObject({ receiptId: z.string() }),
   permission: { "inventory.receipts": "View" },
   async run(ctx, input) {
@@ -5478,12 +5173,9 @@ export const getReceipt = defineServiceFn({
   }
 });
 
-/**
- * Get receipt lines
- *
- * @mcp read
- */
 export const getReceiptLines = defineServiceFn({
+  publish: "read",
+  title: "Get receipt lines",
   input: z.looseObject({ receiptId: z.string() }),
   permission: { "inventory.receipts": "View" },
   async run(ctx, input) {
@@ -5498,14 +5190,10 @@ export const getReceiptLines = defineServiceFn({
   }
 });
 
-/**
- * The documents around a receipt that its own row does not name: the purchase
- * invoices raised against its supplier interaction, and, for a customer
- * return, the customer it came back from.
- *
- * @mcp read
- */
 export const getReceiptRelatedItems = defineServiceFn({
+  publish: "read",
+  title:
+    "The documents around a receipt that its own row does not name: the purchase invoices raised against its supplier interaction, and, for a customer return, the customer it came back from",
   input: z.looseObject({
     supplierInteractionId: z.string().nullable(),
     salesReturnOrderId: z.string().nullable()
@@ -5521,12 +5209,9 @@ export const getReceiptRelatedItems = defineServiceFn({
   }
 });
 
-/**
- * Get receipt tracking
- *
- * @mcp read
- */
 export const getReceiptTracking = defineServiceFn({
+  publish: "read",
+  title: "Get receipt tracking",
   input: z.looseObject({ receiptId: z.string() }),
   permission: { "inventory.receipts": "View" },
   async run(ctx, input) {
@@ -5541,17 +5226,12 @@ export const getReceiptTracking = defineServiceFn({
   }
 });
 
-/**
- * Get receipt files
- *
- * @remarks
- * The files attached to each receipt line in `lineIds`, at most 200 lines a
- * call.
- *
- * @mcp read
- */
 export const getReceiptFiles = defineServiceFn({
   // One storage listing per line.
+  publish: "read",
+  title: "Get receipt files",
+  description: `The files attached to each receipt line in \`lineIds\`, at most 200 lines a
+call.`,
   input: z.looseObject({ lineIds: z.array(z.string()).max(200) }),
   permission: { "inventory.receipts": "View" },
   async run(ctx, input) {
@@ -5566,12 +5246,9 @@ export const getReceiptFiles = defineServiceFn({
   }
 });
 
-/**
- * Get serial numbers for item
- *
- * @mcp read
- */
 export const getSerialNumbersForItem = defineServiceFn({
+  publish: "read",
+  title: "Get serial numbers for item",
   input: z.looseObject({ itemId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -5585,12 +5262,10 @@ export const getSerialNumbersForItem = defineServiceFn({
   }
 });
 
-/**
- * Available tracked entities for an item at a location, one row per entity, with its bin, on-hand, and FEFO/FIFO order keys — for the shared TrackedEntityPicker
- *
- * @mcp read
- */
 export const getAvailableTrackedEntities = defineServiceFn({
+  publish: "read",
+  title:
+    "Available tracked entities for an item at a location, one row per entity, with its bin, on-hand, and FEFO/FIFO order keys — for the shared TrackedEntityPicker",
   input: z.looseObject({
     itemId: z.string(),
     locationId: z.string(),
@@ -5612,12 +5287,10 @@ export const getAvailableTrackedEntities = defineServiceFn({
   }
 });
 
-/**
- * The configured tracked-entity pick order for an item at a location, used as the picker's default sort
- *
- * @mcp read
- */
 export const getPickOrder = defineServiceFn({
+  publish: "read",
+  title:
+    "The configured tracked-entity pick order for an item at a location, used as the picker's default sort",
   input: z.looseObject({ itemId: z.string(), locationId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -5628,12 +5301,9 @@ export const getPickOrder = defineServiceFn({
   }
 });
 
-/**
- * Get batch numbers for item
- *
- * @mcp read
- */
 export const getBatchNumbersForItem = defineServiceFn({
+  publish: "read",
+  title: "Get batch numbers for item",
   input: z.looseObject({
     itemId: z.string(),
     isReadOnly: z.boolean().optional()
@@ -5650,12 +5320,9 @@ export const getBatchNumbersForItem = defineServiceFn({
   }
 });
 
-/**
- * Get storage units list
- *
- * @mcp read
- */
 export const getStorageUnitsList = defineServiceFn({
+  publish: "read",
+  title: "Get storage units list",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -5666,12 +5333,9 @@ export const getStorageUnitsList = defineServiceFn({
   }
 });
 
-/**
- * Get storage units list for location
- *
- * @mcp read
- */
 export const getStorageUnitsListForLocation = defineServiceFn({
+  publish: "read",
+  title: "Get storage units list for location",
   input: z.looseObject({ locationId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -5686,12 +5350,9 @@ export const getStorageUnitsListForLocation = defineServiceFn({
   }
 });
 
-/**
- * Get storage units tree for location
- *
- * @mcp read
- */
 export const getStorageUnitsTreeForLocation = defineServiceFn({
+  publish: "read",
+  title: "Get storage units tree for location",
   input: z.looseObject({ locationId: z.string() }),
   permission: { "inventory.storageUnits": "View" },
   async run(ctx, input) {
@@ -5706,12 +5367,9 @@ export const getStorageUnitsTreeForLocation = defineServiceFn({
   }
 });
 
-/**
- * Get storage unit
- *
- * @mcp read
- */
 export const getStorageUnit = defineServiceFn({
+  publish: "read",
+  title: "Get storage unit",
   input: z.looseObject({ storageUnitId: z.string() }),
   permission: { "inventory.storageUnits": "View" },
   async run(ctx, input) {
@@ -5726,12 +5384,9 @@ export const getStorageUnit = defineServiceFn({
   }
 });
 
-/**
- * Get effective work center id
- *
- * @mcp read
- */
 export const getEffectiveWorkCenterId = defineServiceFn({
+  publish: "read",
+  title: "Get effective work center id",
   input: z.looseObject({ storageUnitId: z.string() }),
   permission: { "inventory.storageUnits": "View" },
   async run(ctx, input) {
@@ -5749,12 +5404,9 @@ export const getEffectiveWorkCenterId = defineServiceFn({
   }
 });
 
-/**
- * Get storage unit roots
- *
- * @mcp read
- */
 export const getStorageUnitRoots = defineServiceFn({
+  publish: "read",
+  title: "Get storage unit roots",
   input: z.looseObject({
     locationId: z.string(),
     limit: z
@@ -5779,12 +5431,9 @@ export const getStorageUnitRoots = defineServiceFn({
   }
 });
 
-/**
- * Get storage unit children
- *
- * @mcp read
- */
 export const getStorageUnitChildren = defineServiceFn({
+  publish: "read",
+  title: "Get storage unit children",
   input: z.looseObject({ parentId: z.string() }),
   permission: { "inventory.storageUnits": "View" },
   async run(ctx, input) {
@@ -5799,12 +5448,9 @@ export const getStorageUnitChildren = defineServiceFn({
   }
 });
 
-/**
- * Get storage unit subtrees
- *
- * @mcp read
- */
 export const getStorageUnitSubtrees = defineServiceFn({
+  publish: "read",
+  title: "Get storage unit subtrees",
   input: z.looseObject({
     locationId: z.string(),
     rootIds: z.array(z.string()),
@@ -5825,12 +5471,9 @@ export const getStorageUnitSubtrees = defineServiceFn({
   }
 });
 
-/**
- * Get storage unit parent ids with children
- *
- * @mcp read
- */
 export const getStorageUnitParentIdsWithChildren = defineServiceFn({
+  publish: "read",
+  title: "Get storage unit parent ids with children",
   input: z.looseObject({ locationId: z.string() }),
   permission: { "inventory.storageUnits": "View" },
   async run(ctx, input) {
@@ -5845,12 +5488,9 @@ export const getStorageUnitParentIdsWithChildren = defineServiceFn({
   }
 });
 
-/**
- * Search storage units with ancestors
- *
- * @mcp read
- */
 export const searchStorageUnitsWithAncestors = defineServiceFn({
+  publish: "read",
+  title: "Search storage units with ancestors",
   input: z.looseObject({ locationId: z.string(), search: z.string() }),
   permission: { "inventory.storageUnits": "View" },
   async run(ctx, input) {
@@ -5866,12 +5506,9 @@ export const searchStorageUnitsWithAncestors = defineServiceFn({
   }
 });
 
-/**
- * Get stock movements
- *
- * @mcp read
- */
 export const getStockMovements = defineServiceFn({
+  publish: "read",
+  title: "Get stock movements",
   input: z.looseObject({
     limit: z
       .number()
@@ -5894,12 +5531,9 @@ export const getStockMovements = defineServiceFn({
   }
 });
 
-/**
- * Get shipments
- *
- * @mcp read
- */
 export const getShipments = defineServiceFn({
+  publish: "read",
+  title: "Get shipments",
   input: z.looseObject({
     limit: z
       .number()
@@ -5922,12 +5556,9 @@ export const getShipments = defineServiceFn({
   }
 });
 
-/**
- * Get shipment
- *
- * @mcp read
- */
 export const getShipment = defineServiceFn({
+  publish: "read",
+  title: "Get shipment",
   input: z.looseObject({ shipmentId: z.string() }),
   permission: { "inventory.shipments": "View" },
   async run(ctx, input) {
@@ -5942,12 +5573,9 @@ export const getShipment = defineServiceFn({
   }
 });
 
-/**
- * Get shipment lines
- *
- * @mcp read
- */
 export const getShipmentLines = defineServiceFn({
+  publish: "read",
+  title: "Get shipment lines",
   input: z.looseObject({ shipmentId: z.string() }),
   permission: { "inventory.shipments": "View" },
   async run(ctx, input) {
@@ -5962,12 +5590,9 @@ export const getShipmentLines = defineServiceFn({
   }
 });
 
-/**
- * Get shipment related items
- *
- * @mcp read
- */
 export const getShipmentRelatedItems = defineServiceFn({
+  publish: "read",
+  title: "Get shipment related items",
   input: z.looseObject({
     shipmentId: z.string(),
     sourceDocumentId: z.string()
@@ -5992,12 +5617,9 @@ export const getShipmentRelatedItems = defineServiceFn({
   }
 });
 
-/**
- * Get shipment tracking
- *
- * @mcp read
- */
 export const getShipmentTracking = defineServiceFn({
+  publish: "read",
+  title: "Get shipment tracking",
   input: z.looseObject({ shipmentId: z.string() }),
   permission: { "inventory.shipments": "View" },
   async run(ctx, input) {
@@ -6012,12 +5634,9 @@ export const getShipmentTracking = defineServiceFn({
   }
 });
 
-/**
- * Get rental shipment lines
- *
- * @mcp read
- */
 export const getRentalShipmentLines = defineServiceFn({
+  publish: "read",
+  title: "Get rental shipment lines",
   input: z.looseObject({ shipmentId: z.string() }),
   permission: { "inventory.shipments": "View" },
   async run(ctx, input) {
@@ -6032,12 +5651,9 @@ export const getRentalShipmentLines = defineServiceFn({
   }
 });
 
-/**
- * Get rental receipt lines
- *
- * @mcp read
- */
 export const getRentalReceiptLines = defineServiceFn({
+  publish: "read",
+  title: "Get rental receipt lines",
   input: z.looseObject({ receiptId: z.string() }),
   permission: { "inventory.receipts": "View" },
   async run(ctx, input) {
@@ -6052,12 +5668,9 @@ export const getRentalReceiptLines = defineServiceFn({
   }
 });
 
-/**
- * Get shipping method
- *
- * @mcp read
- */
 export const getShippingMethod = defineServiceFn({
+  publish: "read",
+  title: "Get shipping method",
   input: z.looseObject({ shippingMethodId: z.string() }),
   permission: { "inventory.shippingMethods": "View" },
   async run(ctx, input) {
@@ -6072,12 +5685,9 @@ export const getShippingMethod = defineServiceFn({
   }
 });
 
-/**
- * Get shipping methods
- *
- * @mcp read
- */
 export const getShippingMethods = defineServiceFn({
+  publish: "read",
+  title: "Get shipping methods",
   input: z.looseObject({
     limit: z
       .number()
@@ -6100,12 +5710,9 @@ export const getShippingMethods = defineServiceFn({
   }
 });
 
-/**
- * Get shipping methods list
- *
- * @mcp read
- */
 export const getShippingMethodsList = defineServiceFn({
+  publish: "read",
+  title: "Get shipping methods list",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -6119,12 +5726,9 @@ export const getShippingMethodsList = defineServiceFn({
   }
 });
 
-/**
- * Get shipping terms list
- *
- * @mcp read
- */
 export const getShippingTermsList = defineServiceFn({
+  publish: "read",
+  title: "Get shipping terms list",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -6135,12 +5739,9 @@ export const getShippingTermsList = defineServiceFn({
   }
 });
 
-/**
- * Get tracked entities
- *
- * @mcp read
- */
 export const getTrackedEntities = defineServiceFn({
+  publish: "read",
+  title: "Get tracked entities",
   input: z.looseObject({
     limit: z
       .number()
@@ -6163,12 +5764,9 @@ export const getTrackedEntities = defineServiceFn({
   }
 });
 
-/**
- * Get tracked entities by make method id
- *
- * @mcp read
- */
 export const getTrackedEntitiesByMakeMethodId = defineServiceFn({
+  publish: "read",
+  title: "Get tracked entities by make method id",
   input: z.looseObject({ jobMakeMethodId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -6183,15 +5781,16 @@ export const getTrackedEntitiesByMakeMethodId = defineServiceFn({
   }
 });
 
-/**
- * Get tracked entity
- *
- * @param trackedEntityId - The id of the serial or lot, sent as `trackedEntityId`: this read takes no `id` field.
- *
- * @mcp read
- */
 export const getTrackedEntity = defineServiceFn({
-  input: z.looseObject({ trackedEntityId: z.string() }),
+  publish: "read",
+  title: "Get tracked entity",
+  input: z.looseObject({
+    trackedEntityId: z
+      .string()
+      .describe(
+        "The id of the serial or lot, sent as `trackedEntityId`: this read takes no `id` field."
+      )
+  }),
   permission: "employee",
   async run(ctx, input) {
     const entity = await service.getTrackedEntity(
@@ -6205,16 +5804,11 @@ export const getTrackedEntity = defineServiceFn({
   }
 });
 
-/**
- * Manual override of a tracked entity's expirationDate
- *
- * @remarks
- * An empty or missing `expirationDate` clears it. The `reason` is kept in the
- * entity's override history.
- *
- * @mcp
- */
 export const updateTrackedEntityExpiry = defineServiceFn({
+  publish: true,
+  title: "Manual override of a tracked entity's expirationDate",
+  description: `An empty or missing \`expirationDate\` clears it. The \`reason\` is kept in the
+entity's override history.`,
   input: z.looseObject({
     trackedEntityId: z.string(),
     expirationDate: z.string().nullable().optional(),
@@ -6243,18 +5837,13 @@ export const updateTrackedEntityExpiry = defineServiceFn({
   }
 });
 
-/**
- * Merge tracked entities into one lot.
- *
- * @remarks
- * Combines two or more Available lots of one item into ONE new lot: their
- * summed quantity, the earliest expiration date and the attributes every lot
- * shares. The merged lots become Consumed, and the new lot's genealogy names
- * each of them. It takes the first lot's number unless `readableId` names one.
- *
- * @mcp
- */
 export const mergeTrackedEntities = defineServiceFn({
+  publish: true,
+  title: "Merge tracked entities into one lot",
+  description: `Combines two or more Available lots of one item into ONE new lot: their
+summed quantity, the earliest expiration date and the attributes every lot
+shares. The merged lots become Consumed, and the new lot's genealogy names
+each of them. It takes the first lot's number unless \`readableId\` names one.`,
   input: z.object({
     trackedEntityIds: z.array(z.string()).min(2),
     readableId: z.string().nullable().optional()
@@ -6279,12 +5868,9 @@ export const mergeTrackedEntities = defineServiceFn({
   }
 });
 
-/**
- * Get warehouse transfers
- *
- * @mcp read
- */
 export const getWarehouseTransfers = defineServiceFn({
+  publish: "read",
+  title: "Get warehouse transfers",
   input: z.looseObject({
     limit: z
       .number()
@@ -6307,12 +5893,9 @@ export const getWarehouseTransfers = defineServiceFn({
   }
 });
 
-/**
- * Get warehouse transfer
- *
- * @mcp read
- */
 export const getWarehouseTransfer = defineServiceFn({
+  publish: "read",
+  title: "Get warehouse transfer",
   input: z.looseObject({ transferId: z.string() }),
   permission: { "inventory.warehouseTransfers": "View" },
   async run(ctx, input) {
@@ -6327,12 +5910,10 @@ export const getWarehouseTransfer = defineServiceFn({
   }
 });
 
-/**
- * The documents a warehouse transfer has raised: the shipments that send it out of the source location and the receipts that take it in at the destination
- *
- * @mcp read
- */
 export const getWarehouseTransferRelatedItems = defineServiceFn({
+  publish: "read",
+  title:
+    "The documents a warehouse transfer has raised: the shipments that send it out of the source location and the receipts that take it in at the destination",
   input: z.looseObject({ transferId: z.string() }),
   permission: { "inventory.warehouseTransfers": "View" },
   async run(ctx, input) {
@@ -6344,12 +5925,9 @@ export const getWarehouseTransferRelatedItems = defineServiceFn({
   }
 });
 
-/**
- * Get warehouse transfer line
- *
- * @mcp read
- */
 export const getWarehouseTransferLine = defineServiceFn({
+  publish: "read",
+  title: "Get warehouse transfer line",
   input: z.looseObject({ transferId: z.string(), lineId: z.string() }),
   permission: { "inventory.warehouseTransfers": "View" },
   async run(ctx, input) {
@@ -6365,12 +5943,9 @@ export const getWarehouseTransferLine = defineServiceFn({
   }
 });
 
-/**
- * Get warehouse transfer lines
- *
- * @mcp read
- */
 export const getWarehouseTransferLines = defineServiceFn({
+  publish: "read",
+  title: "Get warehouse transfer lines",
   input: z.looseObject({ transferId: z.string() }),
   permission: { "inventory.warehouseTransfers": "View" },
   async run(ctx, input) {
@@ -6385,12 +5960,9 @@ export const getWarehouseTransferLines = defineServiceFn({
   }
 });
 
-/**
- * Get stock movement effective quantity
- *
- * @mcp read
- */
 export const getStockMovementEffectiveQuantity = defineServiceFn({
+  publish: "read",
+  title: "Get stock movement effective quantity",
   input: z.looseObject({ itemLedgerId: z.string() }),
   permission: { "inventory.movements": "View" },
   async run(ctx, input) {
@@ -6405,17 +5977,12 @@ export const getStockMovementEffectiveQuantity = defineServiceFn({
   }
 });
 
-/**
- * Correct stock movement
- *
- * @remarks
- * Books one opposite movement so the posted movement's quantity becomes
- * `correctedQuantity` (signed, as the ledger stores it), dated with the
- * original and posted into its accounting period.
- *
- * @mcp
- */
 export const correctStockMovement = defineServiceFn({
+  publish: true,
+  title: "Correct stock movement",
+  description: `Books one opposite movement so the posted movement's quantity becomes
+\`correctedQuantity\` (signed, as the ledger stores it), dated with the
+original and posted into its accounting period.`,
   input: service.correctStockMovementInput,
   permission: service.postStockMovementCorrectionPermission,
   async run(ctx, input) {
@@ -6426,12 +5993,9 @@ export const correctStockMovement = defineServiceFn({
   }
 });
 
-/**
- * Get inventory counts
- *
- * @mcp read
- */
 export const getInventoryCounts = defineServiceFn({
+  publish: "read",
+  title: "Get inventory counts",
   input: z.looseObject({
     limit: z
       .number()
@@ -6454,12 +6018,9 @@ export const getInventoryCounts = defineServiceFn({
   }
 });
 
-/**
- * Get inventory count
- *
- * @mcp read
- */
 export const getInventoryCount = defineServiceFn({
+  publish: "read",
+  title: "Get inventory count",
   input: z.looseObject({ id: z.string() }),
   permission: { "inventory.inventoryCount": "View" },
   async run(ctx, input) {
@@ -6474,12 +6035,9 @@ export const getInventoryCount = defineServiceFn({
   }
 });
 
-/**
- * Get inventory count lines
- *
- * @mcp read
- */
 export const getInventoryCountLines = defineServiceFn({
+  publish: "read",
+  title: "Get inventory count lines",
   input: z.looseObject({
     inventoryCountId: z.string(),
     limit: z
@@ -6504,18 +6062,13 @@ export const getInventoryCountLines = defineServiceFn({
   }
 });
 
-/**
- * Get the groups of an inventory count
- *
- * @remarks
- * One row per item and storage unit: expected, counted and variance, and how
- * many units are Found, Missing, Unexpected, Not counted and without a serial
- * number. While the count is blind and not posted, `expectedQuantity` and
- * `variance` are left out.
- *
- * @mcp read
- */
 export const getInventoryCountGroups = defineServiceFn({
+  publish: "read",
+  title: "Get the groups of an inventory count",
+  description: `One row per item and storage unit: expected, counted and variance, and how
+many units are Found, Missing, Unexpected, Not counted and without a serial
+number. While the count is blind and not posted, \`expectedQuantity\` and
+\`variance\` are left out.`,
   input: z.looseObject({
     inventoryCountId: z.string(),
     limit: z
@@ -6570,12 +6123,9 @@ export const getInventoryCountGroups = defineServiceFn({
   }
 });
 
-/**
- * Get inventory count line summary
- *
- * @mcp read
- */
 export const getInventoryCountLineSummary = defineServiceFn({
+  publish: "read",
+  title: "Get inventory count line summary",
   input: z.looseObject({ inventoryCountId: z.string() }),
   permission: { "inventory.inventoryCount": "View" },
   async run(ctx, input) {
@@ -6587,12 +6137,9 @@ export const getInventoryCountLineSummary = defineServiceFn({
   }
 });
 
-/**
- * Get inventory count movements
- *
- * @mcp read
- */
 export const getInventoryCountMovements = defineServiceFn({
+  publish: "read",
+  title: "Get inventory count movements",
   input: z.looseObject({ inventoryCountId: z.string() }),
   permission: { "inventory.inventoryCount": "View" },
   async run(ctx, input) {
@@ -6607,12 +6154,9 @@ export const getInventoryCountMovements = defineServiceFn({
   }
 });
 
-/**
- * Delete inventory count
- *
- * @mcp destructive
- */
 export const deleteInventoryCount = defineServiceFn({
+  publish: "destructive",
+  title: "Delete inventory count",
   input: z.looseObject({ id: z.string() }),
   permission: { "inventory.inventoryCount": "Full" },
   async run(ctx, input) {
@@ -6646,16 +6190,11 @@ export const deleteInventoryCount = defineServiceFn({
   }
 });
 
-/**
- * Update inventory count line
- *
- * @remarks
- * Records the caller's count of one line; leaving out `countedQuantity`
- * clears it. Only a Draft count's lines change.
- *
- * @mcp
- */
 export const updateInventoryCountLine = defineServiceFn({
+  publish: true,
+  title: "Update inventory count line",
+  description: `Records the caller's count of one line; leaving out \`countedQuantity\`
+clears it. Only a Draft count's lines change.`,
   input: z.object({
     id: z.string().min(1),
     countedQuantity: z.number().min(0).optional()
@@ -6678,33 +6217,40 @@ export const updateInventoryCountLine = defineServiceFn({
   }
 });
 
-/**
- * Record a scanned code on an inventory count
- *
- * @remarks
- * The code is a serial or batch number, an item readable id, or a new number.
- * A unit already on the count in the storage unit is counted (1 for a serial,
- * `quantity` for a batch or an untracked item). A unit on the count in another
- * storage unit, or on no line, gets a new line that reads as Unexpected; the
- * post moves a known unit from its bin and creates a new one. The result's
- * `outcome` says what happened: `counted`, `added`, `alreadyCounted`, or what
- * the caller must send again — `ambiguous` (pick one of `itemIds`), `unknown`
- * (send `itemId` for a new number), `needsQuantity`, `needsUnitNumber` (scan
- * the serial or batch, not the item), `notInventory` (a Non-Inventory item has no
- * stock to count), `wrongStorageUnit`. Draft counts only.
- *
- * @param storageUnitId - The storage unit counted; left out for stock in no storage unit.
- * @param itemId - The item, when the code matches 2 or more items or is a new number.
- * @param quantity - A batch's or an untracked item's counted quantity.
- * @mcp
- */
 export const recordInventoryCountScan = defineServiceFn({
+  publish: true,
+  title: "Record a scanned code on an inventory count",
+  description: `The code is a serial or batch number, an item readable id, or a new number.
+A unit already on the count in the storage unit is counted (1 for a serial,
+\`quantity\` for a batch or an untracked item). A unit on the count in another
+storage unit, or on no line, gets a new line that reads as Unexpected; the
+post moves a known unit from its bin and creates a new one. The result's
+\`outcome\` says what happened: \`counted\`, \`added\`, \`alreadyCounted\`, or what
+the caller must send again — \`ambiguous\` (pick one of \`itemIds\`), \`unknown\`
+(send \`itemId\` for a new number), \`needsQuantity\`, \`needsUnitNumber\` (scan
+the serial or batch, not the item), \`notInventory\` (a Non-Inventory item has no
+stock to count), \`wrongStorageUnit\`. Draft counts only.`,
   input: z.object({
     inventoryCountId: z.string().min(1),
-    storageUnitId: z.string().nullable().optional(),
+    storageUnitId: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        "The storage unit counted; left out for stock in no storage unit."
+      ),
     code: z.string().trim().min(1),
-    itemId: z.string().optional(),
-    quantity: z.number().min(0).optional()
+    itemId: z
+      .string()
+      .optional()
+      .describe(
+        "The item, when the code matches 2 or more items or is a new number."
+      ),
+    quantity: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("A batch's or an untracked item's counted quantity.")
   }),
   permission: { "inventory.inventoryCount": "Edit" },
   async run(ctx, input) {
@@ -6727,16 +6273,11 @@ export const recordInventoryCountScan = defineServiceFn({
   }
 });
 
-/**
- * Add a unit to an inventory count by hand
- *
- * @remarks
- * The same as `recordInventoryCountScan`, with the item named: for a serial
- * or batch the counter reads off the unit, found on the shelf.
- *
- * @mcp
- */
 export const addInventoryCountUnit = defineServiceFn({
+  publish: true,
+  title: "Add a unit to an inventory count by hand",
+  description: `The same as \`recordInventoryCountScan\`, with the item named: for a serial
+or batch the counter reads off the unit, found on the shelf.`,
   input: z.object({
     inventoryCountId: z.string().min(1),
     storageUnitId: z.string().nullable().optional(),
@@ -6765,23 +6306,21 @@ export const addInventoryCountUnit = defineServiceFn({
   }
 });
 
-/**
- * Count the units with no serial number in one group
- *
- * @remarks
- * Units with no serial number cannot be told apart, so they are counted as a
- * quantity: the oldest `quantity` units are Found and the rest Missing. A
- * quantity above the number of such units is refused: scan or type a serial
- * number for each extra unit. Draft counts only.
- *
- * @param storageUnitId - The storage unit; left out for stock in no storage unit.
- * @mcp
- */
 export const setInventoryCountUnnumberedQuantity = defineServiceFn({
+  publish: true,
+  title: "Count the units with no serial number in one group",
+  description: `Units with no serial number cannot be told apart, so they are counted as a
+quantity: the oldest \`quantity\` units are Found and the rest Missing. A
+quantity above the number of such units is refused: scan or type a serial
+number for each extra unit. Draft counts only.`,
   input: z.object({
     inventoryCountId: z.string().min(1),
     itemId: z.string().min(1),
-    storageUnitId: z.string().nullable().optional(),
+    storageUnitId: z
+      .string()
+      .nullable()
+      .optional()
+      .describe("The storage unit; left out for stock in no storage unit."),
     quantity: z.number().int().min(0)
   }),
   permission: { "inventory.inventoryCount": "Edit" },
@@ -6813,17 +6352,12 @@ export const setInventoryCountUnnumberedQuantity = defineServiceFn({
   }
 });
 
-/**
- * Give a counted unit with no serial number a serial number
- *
- * @remarks
- * The unit must be on the count, counted Found, and have no serial number.
- * The number must not be on another unit of the item, on the shelf or on this
- * count. The post writes it to the unit. Draft counts only.
- *
- * @mcp
- */
 export const assignInventoryCountSerial = defineServiceFn({
+  publish: true,
+  title: "Give a counted unit with no serial number a serial number",
+  description: `The unit must be on the count, counted Found, and have no serial number.
+The number must not be on another unit of the item, on the shelf or on this
+count. The post writes it to the unit. Draft counts only.`,
   input: z.object({
     lineId: z.string().min(1),
     readableId: z.string().trim().min(1)
@@ -6859,22 +6393,17 @@ export const assignInventoryCountSerial = defineServiceFn({
   }
 });
 
-/**
- * Import the results of an inventory count
- *
- * @remarks
- * Each row names an item, a storage unit (empty for stock in no storage
- * unit), a serial or batch number (empty for an untracked item, or for a
- * serial with no number) and the counted quantity. Each (item, storage unit)
- * with a counted row is a full count: its units the rows leave out become
- * Missing, and units added while counting that the rows leave out are
- * removed. A row with a null quantity is not counted yet and leaves its unit
- * as it is. Non-Inventory items are refused. Rows resolve as a scan does. Nothing is written when any row has an error; the
- * result then lists `errors` with their line numbers. Draft counts only.
- *
- * @mcp
- */
 export const importInventoryCountResults = defineServiceFn({
+  publish: true,
+  title: "Import the results of an inventory count",
+  description: `Each row names an item, a storage unit (empty for stock in no storage
+unit), a serial or batch number (empty for an untracked item, or for a
+serial with no number) and the counted quantity. Each (item, storage unit)
+with a counted row is a full count: its units the rows leave out become
+Missing, and units added while counting that the rows leave out are
+removed. A row with a null quantity is not counted yet and leaves its unit
+as it is. Non-Inventory items are refused. Rows resolve as a scan does. Nothing is written when any row has an error; the
+result then lists \`errors\` with their line numbers. Draft counts only.`,
   input: z.object({
     inventoryCountId: z.string().min(1),
     rows: z
@@ -6907,16 +6436,11 @@ export const importInventoryCountResults = defineServiceFn({
   }
 });
 
-/**
- * Remove a unit added to an inventory count
- *
- * @remarks
- * Removes a line the counter added (an Unexpected unit). A line from the
- * snapshot cannot be removed; count it 0. Draft counts only.
- *
- * @mcp destructive
- */
 export const removeInventoryCountUnit = defineServiceFn({
+  publish: "destructive",
+  title: "Remove a unit added to an inventory count",
+  description: `Removes a line the counter added (an Unexpected unit). A line from the
+snapshot cannot be removed; count it 0. Draft counts only.`,
   input: z.object({ lineId: z.string().min(1) }),
   permission: { "inventory.inventoryCount": "Edit" },
   async run(ctx, { lineId }) {
@@ -6934,17 +6458,12 @@ export const removeInventoryCountUnit = defineServiceFn({
   }
 });
 
-/**
- * Confirm or reopen an inventory count
- *
- * @remarks
- * `Pending` confirms a Draft count for review; `Draft` reopens a Pending one
- * for entry. A count is posted only by `postInventoryCount`, which books its
- * variances; a Posted count stays Posted.
- *
- * @mcp
- */
 export const updateInventoryCountStatus = defineServiceFn({
+  publish: true,
+  title: "Confirm or reopen an inventory count",
+  description: `\`Pending\` confirms a Draft count for review; \`Draft\` reopens a Pending one
+for entry. A count is posted only by \`postInventoryCount\`, which books its
+variances; a Posted count stays Posted.`,
   input: z.object({
     id: z.string(),
     status: z.enum(["Draft", "Pending"])
@@ -6989,12 +6508,9 @@ export const updateInventoryCountStatus = defineServiceFn({
   }
 });
 
-/**
- * Update batch property order
- *
- * @mcp
- */
 export const updateBatchPropertyOrder = defineServiceFn({
+  publish: true,
+  title: "Update batch property order",
   input: z.looseObject({
     id: z.string().min(1),
     sortOrder: z.number().min(0),
@@ -7021,15 +6537,11 @@ export const updateBatchPropertyOrder = defineServiceFn({
   }
 });
 
-/**
- * Upsert batch property
- *
- * @remarks
- * A `list` property needs its `listOptions`; another type keeps none.
- *
- * @mcp
- */
 export const upsertBatchProperty = defineServiceFn({
+  publish: true,
+  title: "Upsert batch property",
+  description:
+    "A `list` property needs its `listOptions`; another type keeps none.",
   input: z
     .looseObject({
       id: z.string().optional(),
@@ -7122,18 +6634,13 @@ const kanbanInput = z
     }
   );
 
-/**
- * Create a kanban
- *
- * @remarks
- * A Buy kanban needs its supplier; a Transfer kanban needs a from and a to
- * storage unit, and only it can have a replenishment level. Neither storage
- * unit may be non-nettable. When the location's Kanbans printer auto-prints,
- * the new kanban's Create card is printed.
- *
- * @mcp
- */
 export const createKanban = defineServiceFn({
+  publish: true,
+  title: "Create a kanban",
+  description: `A Buy kanban needs its supplier; a Transfer kanban needs a from and a to
+storage unit, and only it can have a replenishment level. Neither storage
+unit may be non-nettable. When the location's Kanbans printer auto-prints,
+the new kanban's Create card is printed.`,
   input: kanbanInput,
   permission: { "inventory.kanbans": "Create" },
   async run(ctx, { id: _id, ...input }) {
@@ -7162,15 +6669,10 @@ export const createKanban = defineServiceFn({
   }
 });
 
-/**
- * Update a kanban
- *
- * @remarks
- * The same rules as `createKanban`.
- *
- * @mcp
- */
 export const updateKanban = defineServiceFn({
+  publish: true,
+  title: "Update a kanban",
+  description: "The same rules as `createKanban`.",
   input: kanbanInput.extend({
     id: z.string().describe("The kanban to update.")
   }),
@@ -7206,15 +6708,10 @@ export const updateKanban = defineServiceFn({
   }
 });
 
-/**
- * Create a storage unit
- *
- * @remarks
- * Upsert storage unit
- *
- * @mcp
- */
 export const createStorageUnit = defineServiceFn({
+  publish: true,
+  title: "Create a storage unit",
+  description: "Upsert storage unit",
   input: z.looseObject({
     name: z.string().min(1),
     locationId: z.string().min(1),
@@ -7250,15 +6747,10 @@ export const createStorageUnit = defineServiceFn({
   }
 });
 
-/**
- * Update a storage unit
- *
- * @remarks
- * Upsert storage unit
- *
- * @mcp
- */
 export const updateStorageUnit = defineServiceFn({
+  publish: true,
+  title: "Update a storage unit",
+  description: "Upsert storage unit",
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -7311,15 +6803,10 @@ export const updateStorageUnit = defineServiceFn({
   }
 });
 
-/**
- * Create a shipping method
- *
- * @remarks
- * Upsert shipping method
- *
- * @mcp
- */
 export const createShippingMethod = defineServiceFn({
+  publish: true,
+  title: "Create a shipping method",
+  description: "Upsert shipping method",
   input: z.looseObject({
     name: z.string().min(1),
     carrier: z.enum(["UPS", "FedEx", "USPS", "DHL", "Other"]),
@@ -7339,15 +6826,10 @@ export const createShippingMethod = defineServiceFn({
   }
 });
 
-/**
- * Update a shipping method
- *
- * @remarks
- * Upsert shipping method
- *
- * @mcp
- */
 export const updateShippingMethod = defineServiceFn({
+  publish: true,
+  title: "Update a shipping method",
+  description: "Upsert shipping method",
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -7375,16 +6857,11 @@ export const updateShippingMethod = defineServiceFn({
   }
 });
 
-/**
- * Create a stock transfer line
- *
- * @remarks
- * Adds a line to a Draft stock transfer: reopen a locked one first. The line
- * starts unpicked; picking moves stock through `pickStockTransferLine`.
- *
- * @mcp
- */
 export const createStockTransferLine = defineServiceFn({
+  publish: true,
+  title: "Create a stock transfer line",
+  description: `Adds a line to a Draft stock transfer: reopen a locked one first. The line
+starts unpicked; picking moves stock through \`pickStockTransferLine\`.`,
   input: z.object({
     stockTransferId: z.string().min(1),
     itemId: z.string().min(1),
@@ -7414,16 +6891,11 @@ export const createStockTransferLine = defineServiceFn({
   }
 });
 
-/**
- * Update a stock transfer line
- *
- * @remarks
- * Changes a line of a Draft stock transfer: reopen a locked one first. Its
- * picked quantity moves only by picking (`pickStockTransferLine`).
- *
- * @mcp
- */
 export const updateStockTransferLine = defineServiceFn({
+  publish: true,
+  title: "Update a stock transfer line",
+  description: `Changes a line of a Draft stock transfer: reopen a locked one first. Its
+picked quantity moves only by picking (\`pickStockTransferLine\`).`,
   input: z
     .object({
       stockTransferId: z.string().min(1),
@@ -7493,12 +6965,9 @@ export const updateStockTransferLine = defineServiceFn({
   }
 });
 
-/**
- * Get storage unit descendants
- *
- * @mcp read
- */
 export const getStorageUnitDescendants = defineServiceFn({
+  publish: "read",
+  title: "Get storage unit descendants",
   input: z.looseObject({ storageUnitId: z.string() }),
   permission: { "inventory.storageUnits": "View" },
   async run(ctx, input) {
@@ -7515,12 +6984,9 @@ export const getStorageUnitDescendants = defineServiceFn({
   }
 });
 
-/**
- * Expand storage unit ids with descendants
- *
- * @mcp read
- */
 export const expandStorageUnitIdsWithDescendants = defineServiceFn({
+  publish: "read",
+  title: "Expand storage unit ids with descendants",
   input: z.looseObject({ storageUnitIds: z.array(z.string()) }),
   permission: "employee",
   async run(ctx, input) {
@@ -7531,12 +6997,9 @@ export const expandStorageUnitIdsWithDescendants = defineServiceFn({
   }
 });
 
-/**
- * Get storage type usage
- *
- * @mcp read
- */
 export const getStorageTypeUsage = defineServiceFn({
+  publish: "read",
+  title: "Get storage type usage",
   input: z.looseObject({ id: z.string() }),
   permission: { anyOf: storageTypesGate("View") },
   async run(ctx, input) {
@@ -7551,16 +7014,11 @@ export const getStorageTypeUsage = defineServiceFn({
   }
 });
 
-/**
- * Delete storage type with cascade
- *
- * @remarks
- * A storage type that storage units still have is deleted only with
- * `cascade`, which takes it off those units in the same transaction.
- *
- * @mcp destructive
- */
 export const deleteStorageTypeWithCascade = defineServiceFn({
+  publish: "destructive",
+  title: "Delete storage type with cascade",
+  description: `A storage type that storage units still have is deleted only with
+\`cascade\`, which takes it off those units in the same transaction.`,
   input: z.looseObject({ id: z.string(), cascade: z.boolean().optional() }),
   permission: { anyOf: storageTypesGate("Full") },
   async run(ctx, { id, cascade }) {
@@ -7607,12 +7065,9 @@ export const deleteStorageTypeWithCascade = defineServiceFn({
   }
 });
 
-/**
- * Get storage types
- *
- * @mcp read
- */
 export const getStorageTypes = defineServiceFn({
+  publish: "read",
+  title: "Get storage types",
   input: z.looseObject({
     limit: z
       .number()
@@ -7635,12 +7090,9 @@ export const getStorageTypes = defineServiceFn({
   }
 });
 
-/**
- * Get storage type
- *
- * @mcp read
- */
 export const getStorageType = defineServiceFn({
+  publish: "read",
+  title: "Get storage type",
   input: z.looseObject({ id: z.string() }),
   permission: { anyOf: storageTypesGate("View") },
   async run(ctx, input) {
@@ -7655,12 +7107,9 @@ export const getStorageType = defineServiceFn({
   }
 });
 
-/**
- * Get storage types list
- *
- * @mcp read
- */
 export const getStorageTypesList = defineServiceFn({
+  publish: "read",
+  title: "Get storage types list",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -7671,15 +7120,10 @@ export const getStorageTypesList = defineServiceFn({
   }
 });
 
-/**
- * Create a storage type
- *
- * @remarks
- * Upsert storage type
- *
- * @mcp
- */
 export const createStorageType = defineServiceFn({
+  publish: true,
+  title: "Create a storage type",
+  description: "Upsert storage type",
   input: z.looseObject({
     name: z.string().min(1),
     nonNettable: z
@@ -7700,15 +7144,10 @@ export const createStorageType = defineServiceFn({
   }
 });
 
-/**
- * Update a storage type
- *
- * @remarks
- * Upsert storage type
- *
- * @mcp
- */
 export const updateStorageType = defineServiceFn({
+  publish: true,
+  title: "Update a storage type",
+  description: "Upsert storage type",
   input: z
     .looseObject({
       name: z.string().min(1),
@@ -7737,12 +7176,9 @@ export const updateStorageType = defineServiceFn({
   }
 });
 
-/**
- * Get shelf life for items
- *
- * @mcp read
- */
 export const getShelfLifeForItems = defineServiceFn({
+  publish: "read",
+  title: "Get shelf life for items",
   input: z.looseObject({ itemIds: z.array(z.string()) }),
   permission: { "inventory.receipts": "View" },
   async run(ctx, { itemIds }) {
@@ -7758,12 +7194,9 @@ export const getShelfLifeForItems = defineServiceFn({
   }
 });
 
-/**
- * Map of trackedEntityId → expirationDate (or null) for a set of ids
- *
- * @mcp read
- */
 export const getTrackedEntityExpirations = defineServiceFn({
+  publish: "read",
+  title: "Map of trackedEntityId → expirationDate (or null) for a set of ids",
   input: z.looseObject({ trackedEntityIds: z.array(z.string()) }),
   permission: { "inventory.trackedEntities": "View" },
   async run(ctx, { trackedEntityIds }) {
@@ -7788,12 +7221,9 @@ export const getTrackedEntityExpirations = defineServiceFn({
   }
 });
 
-/**
- * Get picking lists
- *
- * @mcp read
- */
 export const getPickingLists = defineServiceFn({
+  publish: "read",
+  title: "Get picking lists",
   input: z.looseObject({
     limit: z
       .number()
@@ -7819,12 +7249,9 @@ export const getPickingLists = defineServiceFn({
   }
 });
 
-/**
- * Get picking list
- *
- * @mcp read
- */
 export const getPickingList = defineServiceFn({
+  publish: "read",
+  title: "Get picking list",
   input: z.looseObject({ pickingListId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -7839,12 +7266,9 @@ export const getPickingList = defineServiceFn({
   }
 });
 
-/**
- * Get picks by job material
- *
- * @mcp read
- */
 export const getPicksByJobMaterial = defineServiceFn({
+  publish: "read",
+  title: "Get picks by job material",
   input: z.looseObject({ jobId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -7859,12 +7283,9 @@ export const getPicksByJobMaterial = defineServiceFn({
   }
 });
 
-/**
- * Get picking list lines
- *
- * @mcp read
- */
 export const getPickingListLines = defineServiceFn({
+  publish: "read",
+  title: "Get picking list lines",
   input: z.looseObject({ pickingListId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -7879,12 +7300,10 @@ export const getPickingListLines = defineServiceFn({
   }
 });
 
-/**
- * The documents around a picking list that its own row doesn't name: the jobs its lines pick for, with their status
- *
- * @mcp read
- */
 export const getPickingListRelatedItems = defineServiceFn({
+  publish: "read",
+  title:
+    "The documents around a picking list that its own row doesn't name: the jobs its lines pick for, with their status",
   input: z.looseObject({ pickingListId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -7896,13 +7315,10 @@ export const getPickingListRelatedItems = defineServiceFn({
   }
 });
 
-/**
- * Warehouse on-hand for each line of a picking list: every bin but lineside,
- * the unassigned bin included, keyed by picking list line id.
- *
- * @mcp read
- */
 export const getPickingListAvailability = defineServiceFn({
+  publish: "read",
+  title:
+    "Warehouse on-hand for each line of a picking list: every bin but lineside, the unassigned bin included, keyed by picking list line id",
   input: z.looseObject({ pickingListId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -7917,12 +7333,10 @@ export const getPickingListAvailability = defineServiceFn({
   }
 });
 
-/**
- * The recommended tracked entities (serial/batch lots) for each tracked picking line, in pick order — surfaced as at-a-glance subtext before the picker opens
- *
- * @mcp read
- */
 export const getPickingListRecommendations = defineServiceFn({
+  publish: "read",
+  title:
+    "The recommended tracked entities (serial/batch lots) for each tracked picking line, in pick order — surfaced as at-a-glance subtext before the picker opens",
   input: z.looseObject({ pickingListId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -7937,12 +7351,9 @@ export const getPickingListRecommendations = defineServiceFn({
   }
 });
 
-/**
- * Get picking list line
- *
- * @mcp read
- */
 export const getPickingListLine = defineServiceFn({
+  publish: "read",
+  title: "Get picking list line",
   input: z.looseObject({ lineId: z.string() }),
   permission: { "inventory.pickingLists": "View" },
   async run(ctx, input) {
@@ -7957,12 +7368,9 @@ export const getPickingListLine = defineServiceFn({
   }
 });
 
-/**
- * Delete picking list
- *
- * @mcp destructive
- */
 export const deletePickingList = defineServiceFn({
+  publish: "destructive",
+  title: "Delete picking list",
   input: z.looseObject({ pickingListId: z.string() }),
   permission: { "inventory.pickingLists": "Full" },
   async run(ctx, input) {
@@ -7980,12 +7388,9 @@ export const deletePickingList = defineServiceFn({
   }
 });
 
-/**
- * Get picking schedule
- *
- * @mcp read
- */
 export const getPickingSchedule = defineServiceFn({
+  publish: "read",
+  title: "Get picking schedule",
   input: z.looseObject({
     locationId: z.string(),
     search: z.string().nullable().optional()
@@ -8002,12 +7407,9 @@ export const getPickingSchedule = defineServiceFn({
   }
 });
 
-/**
- * Generate picking list
- *
- * @mcp destructive
- */
 export const generatePickingList = defineServiceFn({
+  publish: "destructive",
+  title: "Generate picking list",
   input: z.looseObject({
     jobOperationIds: z.array(z.string()),
     locationId: z.string(),
@@ -8027,16 +7429,11 @@ export const generatePickingList = defineServiceFn({
   }
 });
 
-/**
- * Create a warehouse transfer between locations
- *
- * @remarks
- * Create a Draft warehouse transfer between locations. Generates sequence ID
- * automatically. Its status moves only through `setWarehouseTransferStatus`.
- *
- * @mcp
- */
 export const insertWarehouseTransfer = defineServiceFn({
+  publish: true,
+  title: "Create a warehouse transfer between locations",
+  description: `Create a Draft warehouse transfer between locations. Generates sequence ID
+automatically. Its status moves only through \`setWarehouseTransferStatus\`.`,
   input: z.object({
     fromLocationId: z.string(),
     toLocationId: z.string(),
@@ -8059,16 +7456,11 @@ export const insertWarehouseTransfer = defineServiceFn({
   }
 });
 
-/**
- * Update an existing warehouse transfer
- *
- * @remarks
- * Only a Draft transfer's header changes: reopen it first. Its status moves
- * only through `setWarehouseTransferStatus`.
- *
- * @mcp
- */
 export const updateWarehouseTransfer = defineServiceFn({
+  publish: true,
+  title: "Update an existing warehouse transfer",
+  description: `Only a Draft transfer's header changes: reopen it first. Its status moves
+only through \`setWarehouseTransferStatus\`.`,
   input: z.object({
     id: z.string(),
     fromLocationId: z.string().optional(),
@@ -8094,17 +7486,12 @@ export const updateWarehouseTransfer = defineServiceFn({
   }
 });
 
-/**
- * Value an item's serial units on hand.
- *
- * @remarks
- * What each serial unit of the item on hand would leave stock at, valued the
- * way a shipment or a capitalization relieves it, keyed by tracked entity id.
- * With `locationId`, only the units at that location.
- *
- * @mcp read
- */
 export const getSerialUnitCosts = defineServiceFn({
+  publish: "read",
+  title: "Value an item's serial units on hand",
+  description: `What each serial unit of the item on hand would leave stock at, valued the
+way a shipment or a capitalization relieves it, keyed by tracked entity id.
+With \`locationId\`, only the units at that location.`,
   input: service.previewSerialUnitCostsInput,
   permission: service.previewSerialUnitCostsPermission,
   async run(ctx, input) {
@@ -8114,17 +7501,12 @@ export const getSerialUnitCosts = defineServiceFn({
   }
 });
 
-/**
- * Recost one serial unit in stock.
- *
- * @remarks
- * Re-books the unit's cost layer at `unitCost` and posts the difference
- * against the offset account. The unit must be the only one of its serial on
- * hand at one location, of a FIFO or LIFO item.
- *
- * @mcp
- */
 export const recostSerialUnit = defineServiceFn({
+  publish: true,
+  title: "Recost one serial unit in stock",
+  description: `Re-books the unit's cost layer at \`unitCost\` and posts the difference
+against the offset account. The unit must be the only one of its serial on
+hand at one location, of a FIFO or LIFO item.`,
   input: service.recostSerialUnitInput,
   permission: service.recostSerialUnitPermission,
   async run(ctx, input) {

@@ -47,7 +47,7 @@ function wireWorkflowDispatch() {
   // checked against the owner's permissions, read for this run.
   //
   // The dispatcher loads on the first workflow call: it carries the operation
-  // catalog (tool-metadata.json, ~20 MB), which the dev server would otherwise
+  // catalog (every service module), which the dev server would otherwise
   // hold from its first request, since it evaluates every route module.
   setWorkflowDispatch(async (name, { permissions, ...context }, args) => {
     const { callOperation } = await import("./v1+/lib/call.server");

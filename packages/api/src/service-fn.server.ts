@@ -477,10 +477,40 @@ type Outcome<R> = Result<
   | CarbonError<"internal" | "validation" | "forbidden" | "notFound">
 >;
 
+/**
+ * Whether, and how, an operation is on the API and the MCP. `true` classifies
+ * it from its permission (view only → READ, any delete → DESTRUCTIVE, else
+ * WRITE); `"read"` publishes a read gated on membership alone as READ;
+ * `"destructive"` marks a write that destroys data as DESTRUCTIVE, so an agent
+ * asks before it runs. Unset means a function the app calls and nobody else.
+ */
+export type Publish = true | "read" | "destructive";
+
+/** What a published operation says about itself, beside its input and permission. */
+export type ServiceFnDocs = {
+  /** The operation's name for a person: a plain sentence, no trailing period. */
+  title: string;
+  /** What it does, refuses and returns, for the agent and the API docs. */
+  description?: string;
+};
+
 export type ServiceFn<I extends z.ZodType, R> = {
   (ctx: ServiceContext, input: z.input<I>): Promise<Outcome<R>>;
   input: I;
+  /** The input validator, compiled on first use: what the call itself parses with. */
+  safeParse(input: unknown): z.ZodSafeParseResult<z.output<I>>;
+  /**
+   * The call for an input `safeParse` already accepted: the gate and `run`,
+   * without parsing again (a transform must not run twice).
+   */
+  callParsed(ctx: ServiceContext, input: z.output<I>): Promise<Outcome<R>>;
+  /** The gate as `defineServiceFn` checks it: `rule` with its reads widened (`readGate`). */
   permission: PermissionRule<z.output<I>>;
+  /** The permission as written, which the catalog publishes. */
+  rule: PermissionRule<z.output<I>>;
+  publish?: Publish;
+  title?: string;
+  description?: string;
 };
 
 /**
@@ -494,28 +524,43 @@ export type ServiceFn<I extends z.ZodType, R> = {
  * from inside another service function's `run` is not checked again, except
  * that a system-only function still admits only the system actor.
  */
-export function defineServiceFn<I extends z.ZodType, R>(definition: {
-  input: I;
-  permission: PermissionRule<z.output<I>>;
-  run(ctx: ServiceContext, input: z.output<I>): Promise<R>;
-}): ServiceFn<I, R> {
+export function defineServiceFn<I extends z.ZodType, R>(
+  definition: {
+    input: I;
+    permission: PermissionRule<z.output<I>>;
+    run(ctx: ServiceContext, input: z.output<I>): Promise<R>;
+  } & (
+    | ({ publish: Publish } & ServiceFnDocs)
+    | ({ publish?: undefined } & Partial<ServiceFnDocs>)
+  )
+): ServiceFn<I, R> {
   // Compiled on the first call, not at import: a module of service functions
   // would otherwise pay for every schema at startup, used or not.
   let schema: I | undefined;
   const permission = readGate(definition.permission);
 
+  const safeParse = (input: unknown) =>
+    (schema ??= z.compile(definition.input)).safeParse(input);
+
   const call = async (
     ctx: ServiceContext,
     input: z.input<I>
   ): Promise<Outcome<R>> => {
-    schema ??= z.compile(definition.input);
-    const parsed = schema.safeParse(input);
+    const parsed = safeParse(input);
     if (!parsed.success) {
       return failed(
         new CarbonError("validation", z.prettifyError(parsed.error))
       );
     }
+    return callParsed(ctx, parsed.data, input);
+  };
 
+  const callParsed = async (
+    ctx: ServiceContext,
+    data: z.output<I>,
+    input: unknown = data
+  ): Promise<Outcome<R>> => {
+    const parsed = { data };
     const refusal = await gate(
       ctx,
       permission,
@@ -577,7 +622,14 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 
   return Object.assign(call, {
     input: definition.input,
-    permission
+    safeParse,
+    callParsed: (ctx: ServiceContext, data: z.output<I>) =>
+      callParsed(ctx, data),
+    permission,
+    rule: definition.permission,
+    publish: definition.publish,
+    title: definition.title,
+    description: definition.description
   });
 }
 

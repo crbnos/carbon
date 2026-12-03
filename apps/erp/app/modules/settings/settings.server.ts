@@ -173,22 +173,17 @@ const billingAddressInput = z.object({
   fax: z.string().nullable().optional(),
   email: z.string().email().nullable().optional()
 });
-/**
- * Update the accounting settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether money shows its
- * trailing zeros, the fixed-asset tax depreciation (on or off, its rate, and
- * the deferred tax liability and expense accounts on the company's account
- * defaults), and the ASC 842 lease policy (the classification thresholds,
- * the default lessor discount rate and lessee incremental borrowing rate in
- * percentage points, the short-term lease expedient, and how many days ahead
- * a lease's owner is reminded). The lease policy applies to later lease
- * activations only.
- *
- * @mcp
- */
 export const updateAccountingSettings = defineServiceFn({
+  publish: true,
+  title: "Update the accounting settings",
+  description: `Writes the fields sent and leaves the rest: whether money shows its
+trailing zeros, the fixed-asset tax depreciation (on or off, its rate, and
+the deferred tax liability and expense accounts on the company's account
+defaults), and the ASC 842 lease policy (the classification thresholds,
+the default lessor discount rate and lessee incremental borrowing rate in
+percentage points, the short-term lease expedient, and how many days ahead
+a lease's owner is reminded). The lease policy applies to later lease
+activations only.`,
   input: z.object({
     showCurrencyTrailingZeros: z.boolean().optional(),
     assetTaxDepreciationEnabled: z.boolean().optional(),
@@ -242,20 +237,16 @@ export const updateAccountingSettings = defineServiceFn({
   }
 });
 
-/**
- * Write the journals the accounting cutover would have written for documents posted without one.
- *
- * @remarks
- * A company that enabled accounting before the enable wrote journals has
- * documents posted on or after its cutover with no journal. This runs the
- * `journal-legacy-documents` posting, which journals each of them, and
- * returns how many documents it journaled. A document that has a journal is
- * left alone, so a second run journals nothing. Refused before the
- * accounting cutover.
- *
- * @mcp
- */
 export const writeMissingJournals = defineServiceFn({
+  publish: true,
+  title:
+    "Write the journals the accounting cutover would have written for documents posted without one",
+  description: `A company that enabled accounting before the enable wrote journals has
+documents posted on or after its cutover with no journal. This runs the
+\`journal-legacy-documents\` posting, which journals each of them, and
+returns how many documents it journaled. A document that has a journal is
+left alone, so a second run journals nothing. Refused before the
+accounting cutover.`,
   input: z.object({}),
   permission: {
     "settings.accounting": "Edit",
@@ -282,25 +273,20 @@ export const writeMissingJournals = defineServiceFn({
   }
 });
 
-/**
- * Update the inventory settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: what a kanban card prints
- * (label, QR code or URL) and the size its label prints at (a letter sheet of
- * six, or a 4" x 2" or 3" x 2" thermal label), the shelf-life and expiry policy (the near-expiry
- * warning in days, null to turn the badges off; the default shelf life of a
- * new item; which inputs a calculated expiry reads; and what consuming an
- * expired entity does), whether finishing a picking list with unpicked
- * material warns or refuses, and when unconsumed picked material is returned
- * (when the job completes, or when each operation is done), and whether a
- * new receipt's lines start at a received quantity of 0 instead of the
- * quantity still to receive, and whether a purchase order receipt numbers
- * its batches from the purchase order and the day received.
- *
- * @mcp
- */
 export const updateInventorySettings = defineServiceFn({
+  publish: true,
+  title: "Update the inventory settings",
+  description: `Writes the fields sent and leaves the rest: what a kanban card prints
+(label, QR code or URL) and the size its label prints at (a letter sheet of
+six, or a 4" x 2" or 3" x 2" thermal label), the shelf-life and expiry policy (the near-expiry
+warning in days, null to turn the badges off; the default shelf life of a
+new item; which inputs a calculated expiry reads; and what consuming an
+expired entity does), whether finishing a picking list with unpicked
+material warns or refuses, and when unconsumed picked material is returned
+(when the job completes, or when each operation is done), and whether a
+new receipt's lines start at a received quantity of 0 instead of the
+quantity still to receive, and whether a purchase order receipt numbers
+its batches from the purchase order and the day received.`,
   input: z.object({
     kanbanOutput: z.enum(kanbanOutputTypes).optional(),
     kanbanLabelSize: z.enum(kanbanLabelSizes).optional(),
@@ -332,21 +318,16 @@ export const updateInventorySettings = defineServiceFn({
   }
 });
 
-/**
- * Update the invoicing settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: what happens to a recurring
- * invoice when the daily job creates it, the receivables email (the Reply-To
- * and a CC on automated invoice emails), who is also notified about
- * invoices, whether documents print the centralized receivables billing
- * address, that address itself (a null field clears it) and the default CC
- * on customer emails. "Post and Send via Stripe" is refused until Stripe is
- * connected in Integrations, or every recurring invoice would be held.
- *
- * @mcp
- */
 export const updateInvoicingSettings = defineServiceFn({
+  publish: true,
+  title: "Update the invoicing settings",
+  description: `Writes the fields sent and leaves the rest: what happens to a recurring
+invoice when the daily job creates it, the receivables email (the Reply-To
+and a CC on automated invoice emails), who is also notified about
+invoices, whether documents print the centralized receivables billing
+address, that address itself (a null field clears it) and the default CC
+on customer emails. "Post and Send via Stripe" is refused until Stripe is
+connected in Integrations, or every recurring invoice would be held.`,
   input: z.object({
     invoiceAutomation: z.enum(inheritableInvoiceAutomations).optional(),
     accountsReceivableEmail: z.string().email().nullable().optional(),
@@ -396,21 +377,16 @@ export const updateInvoicingSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the items settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether material ids are
- * generated from their properties, whether material sizes use metric units,
- * whether item ids may contain lowercase letters, whether the BoM explorer
- * shows readable ids, how strictly a released revision controls changes
- * (off, warn or enforce), whether a backflush consumes only from a line's Pull
- * From storage unit (strict backflush), and whether a strict backflush refuses
- * to take that storage unit below zero.
- *
- * @mcp
- */
 export const updateItemsSettings = defineServiceFn({
+  publish: true,
+  title: "Update the items settings",
+  description: `Writes the fields sent and leaves the rest: whether material ids are
+generated from their properties, whether material sizes use metric units,
+whether item ids may contain lowercase letters, whether the BoM explorer
+shows readable ids, how strictly a released revision controls changes
+(off, warn or enforce), whether a backflush consumes only from a line's Pull
+From storage unit (strict backflush), and whether a strict backflush refuses
+to take that storage unit below zero.`,
   input: z.object({
     materialGeneratedIds: z.boolean().optional(),
     useMetric: z.boolean().optional(),
@@ -433,26 +409,21 @@ export const updateItemsSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the production settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: who is notified when an
- * inventory or a sales job completes, whether opening an operation starts its
- * timer, whether the job traveler lists materials and operations, whether
- * tracked material is pre-selected without a picking list, when a produced
- * unit draws its serial number (when the job is created, when it is released,
- * or the first time the unit is worked on, scrapped or received), and whether
- * one location requires an assigned operator before the scheduler places work
- * there, whether travelers print at the pick, whether an operation needs its
- * tracked parts issued before completion, whether releasing a job creates
- * its picking list, and whether that list picks made parts from stock. The staffing rule lives on the location row and is written for the
- * company's own location only, so a settings admin without the resources
- * permission can still set it. Changing it re-plans the location.
- *
- * @mcp
- */
 export const updateProductionSettings = defineServiceFn({
+  publish: true,
+  title: "Update the production settings",
+  description: `Writes the fields sent and leaves the rest: who is notified when an
+inventory or a sales job completes, whether opening an operation starts its
+timer, whether the job traveler lists materials and operations, whether
+tracked material is pre-selected without a picking list, when a produced
+unit draws its serial number (when the job is created, when it is released,
+or the first time the unit is worked on, scrapped or received), and whether
+one location requires an assigned operator before the scheduler places work
+there, whether travelers print at the pick, whether an operation needs its
+tracked parts issued before completion, whether releasing a job creates
+its picking list, and whether that list picks made parts from stock. The staffing rule lives on the location row and is written for the
+company's own location only, so a settings admin without the resources
+permission can still set it. Changing it re-plans the location.`,
   input: z.object({
     inventoryJobCompletedNotificationGroup: notificationGroup.optional(),
     salesJobCompletedNotificationGroup: notificationGroup.optional(),
@@ -535,25 +506,20 @@ export const updateProductionSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the purchasing settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether documents print the
- * centralized payables billing address, that address itself (a null field
- * clears it), whether a supplier needs a contact with an email before its
- * documents issue, whether every supplier contact needs an email, whether the
- * RFQ and supplier quote send dialogs start with every part file ticked,
- * whether approving a purchase order needs the approver's
- * signature on file, when a purchase updates the item's price (on invoice post
- * or on order finalize), whether a receipt updates the supplier lead time,
- * whether supplier readable ids show, who is notified about supplier quotes,
- * the default CC on supplier emails, and which part numbers new purchase
- * order lines print (a supplier's own choice overrides it).
- *
- * @mcp
- */
 export const updatePurchasingSettings = defineServiceFn({
+  publish: true,
+  title: "Update the purchasing settings",
+  description: `Writes the fields sent and leaves the rest: whether documents print the
+centralized payables billing address, that address itself (a null field
+clears it), whether a supplier needs a contact with an email before its
+documents issue, whether every supplier contact needs an email, whether the
+RFQ and supplier quote send dialogs start with every part file ticked,
+whether approving a purchase order needs the approver's
+signature on file, when a purchase updates the item's price (on invoice post
+or on order finalize), whether a receipt updates the supplier lead time,
+whether supplier readable ids show, who is notified about supplier quotes,
+the default CC on supplier emails, and which part numbers new purchase
+order lines print (a supplier's own choice overrides it).`,
   input: z.object({
     accountsPayableAddress: z.boolean().optional(),
     accountsPayableBillingAddress: billingAddressInput.optional(),
@@ -605,24 +571,19 @@ export const updatePurchasingSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the quality settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether an inspection needs a
- * second person to sign it off, whether a serial unit with an open issue is on
- * hold on the shop floor, the sampling standard inspection plans use,
- * the open-issue target on the quality dashboard, and who is notified when a
- * gauge goes out of calibration. Then one location's goods-in storage units:
- * the inspection storage unit received parts wait in, and the rejected
- * storage unit rejected stock moves to (null clears one). Each must be an
- * active storage unit at that location. A location is a
- * resources record: without the resources update permission it is refused.
- * The location and the company settings are written in one transaction.
- *
- * @mcp
- */
 export const updateQualitySettings = defineServiceFn({
+  publish: true,
+  title: "Update the quality settings",
+  description: `Writes the fields sent and leaves the rest: whether an inspection needs a
+second person to sign it off, whether a serial unit with an open issue is on
+hold on the shop floor, the sampling standard inspection plans use,
+the open-issue target on the quality dashboard, and who is notified when a
+gauge goes out of calibration. Then one location's goods-in storage units:
+the inspection storage unit received parts wait in, and the rejected
+storage unit rejected stock moves to (null clears one). Each must be an
+active storage unit at that location. A location is a
+resources record: without the resources update permission it is refused.
+The location and the company settings are written in one transaction.`,
   input: z.object({
     enforceInspectionFourEyes: z.boolean().optional(),
     holdUnitsWithOpenIssues: z.boolean().optional(),
@@ -713,17 +674,12 @@ export const updateQualitySettings = defineServiceFn({
   }
 });
 
-/**
- * Update the resources settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: who is notified about a new
- * suggestion, and who is notified about a maintenance, quality, operations or
- * other dispatch.
- *
- * @mcp
- */
 export const updateResourcesSettings = defineServiceFn({
+  publish: true,
+  title: "Update the resources settings",
+  description: `Writes the fields sent and leaves the rest: who is notified about a new
+suggestion, and who is notified about a maintenance, quality, operations or
+other dispatch.`,
   input: z.object({
     suggestionNotificationGroup: notificationGroup.optional(),
     maintenanceDispatchNotificationGroup: notificationGroup.optional(),
@@ -765,23 +721,18 @@ export const updateResourcesSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the sales settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether a customer needs a
- * contact and location, whether every customer contact needs an email, whether customer readable ids show, the digital quote
- * (on or off, who is notified, and whether accepting one asks for a purchase
- * order), who is notified when an RFQ is ready and when a sales rule is
- * broken, the default markup per cost category on a quote line, the
- * level of the delivery date check a sales order line runs (an item's
- * Planning tab can override it per location), and which part numbers new
- * quote, sales order, invoice and packing slip lines print (a customer's own
- * choice overrides it).
- *
- * @mcp
- */
 export const updateSalesSettings = defineServiceFn({
+  publish: true,
+  title: "Update the sales settings",
+  description: `Writes the fields sent and leaves the rest: whether a customer needs a
+contact and location, whether every customer contact needs an email, whether customer readable ids show, the digital quote
+(on or off, who is notified, and whether accepting one asks for a purchase
+order), who is notified when an RFQ is ready and when a sales rule is
+broken, the default markup per cost category on a quote line, the
+level of the delivery date check a sales order line runs (an item's
+Planning tab can override it per location), and which part numbers new
+quote, sales order, invoice and packing slip lines print (a customer's own
+choice overrides it).`,
   input: z.object({
     requireCustomerContactAndLocation: z.boolean().optional(),
     requireCustomerContactEmail: z.boolean().optional(),
@@ -868,22 +819,17 @@ export const updatePeopleSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the time settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether timecards are on, the
- * timekeeping controls (Standard or DCAA), the entry window in days, the
- * timecard check on a submitted week (Off, Warn or Block), the
- * certification texts exempt and non-exempt staff sign at submit (empty
- * clears one), and the standard weekly hours an exempt employee's week is
- * diluted to. DCAA is refused without both certification texts, and,
- * when it turns on, while a Released standard project has no cost
- * objective.
- *
- * @mcp
- */
 export const updateTimeSettings = defineServiceFn({
+  publish: true,
+  title: "Update the time settings",
+  description: `Writes the fields sent and leaves the rest: whether timecards are on, the
+timekeeping controls (Standard or DCAA), the entry window in days, the
+timecard check on a submitted week (Off, Warn or Block), the
+certification texts exempt and non-exempt staff sign at submit (empty
+clears one), and the standard weekly hours an exempt employee's week is
+diluted to. DCAA is refused without both certification texts, and,
+when it turns on, while a Released standard project has no cost
+objective.`,
   input: z.object({
     timeCardEnabled: z.boolean().optional(),
     timekeepingControls: z.enum(timekeepingControlsModes).optional(),
@@ -923,23 +869,27 @@ export const updateTimeSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the service settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: the labor cost per hour, which
- * each service time entry posts its cost at, and the default bill rate per
- * hour, which a new service job copies. A null rate clears it.
- *
- * @param serviceLaborCostRate - The labor cost per hour, in the company's base currency.
- * @param serviceLaborBillRate - The default bill rate per hour, in the company's base currency.
- *
- * @mcp
- */
 export const updateServiceSettings = defineServiceFn({
+  publish: true,
+  title: "Update the service settings",
+  description: `Writes the fields sent and leaves the rest: the labor cost per hour, which
+each service time entry posts its cost at, and the default bill rate per
+hour, which a new service job copies. A null rate clears it.`,
   input: z.object({
-    serviceLaborCostRate: z.number().min(0).nullable().optional(),
-    serviceLaborBillRate: z.number().min(0).nullable().optional()
+    serviceLaborCostRate: z
+      .number()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe("The labor cost per hour, in the company's base currency."),
+    serviceLaborBillRate: z
+      .number()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe(
+        "The default bill rate per hour, in the company's base currency."
+      )
   }),
   permission: { "settings.service": "Edit" },
   async run(ctx, input) {
@@ -954,24 +904,20 @@ export const updateServiceSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the sequence settings.
- *
- * @remarks
- * How the `%{ww}` token counts weeks in document, serial and batch numbers:
- * `iso` (ISO 8601, the default: weeks start on Monday, and week 1 is the week
- * with the year's first Thursday) or `us` (weeks start on Sunday, and week 1
- * is the week of 1 January). In a format with `%{ww}` and no `%{mm}` or
- * `%{dd}`, `%{yyyy}` and `%{yy}` are the year the week belongs to. Numbers
- * already issued keep their week.
- *
- * @param sequenceWeekNumbering - `iso` or `us`.
- *
- * @mcp
- */
 export const updateSequenceSettings = defineServiceFn({
+  publish: true,
+  title: "Update the sequence settings",
+  description: `How the \`%{ww}\` token counts weeks in document, serial and batch numbers:
+\`iso\` (ISO 8601, the default: weeks start on Monday, and week 1 is the week
+with the year's first Thursday) or \`us\` (weeks start on Sunday, and week 1
+is the week of 1 January). In a format with \`%{ww}\` and no \`%{mm}\` or
+\`%{dd}\`, \`%{yyyy}\` and \`%{yy}\` are the year the week belongs to. Numbers
+already issued keep their week.`,
   input: z.object({
-    sequenceWeekNumbering: z.enum(weekNumberings).optional()
+    sequenceWeekNumbering: z
+      .enum(weekNumberings)
+      .optional()
+      .describe("`iso` or `us`.")
   }),
   permission: { "settings.sequences": "Edit" },
   async run(ctx, input) {
@@ -986,17 +932,12 @@ export const updateSequenceSettings = defineServiceFn({
   }
 });
 
-/**
- * Update the project settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest: whether timesheets need
- * approval before they post, and whether every project charge needs an
- * element.
- *
- * @mcp
- */
 export const updateProjectSettings = defineServiceFn({
+  publish: true,
+  title: "Update the project settings",
+  description: `Writes the fields sent and leaves the rest: whether timesheets need
+approval before they post, and whether every project charge needs an
+element.`,
   input: z.object({
     timesheetApprovalRequired: z.boolean().optional(),
     requireProjectElement: z.boolean().optional()
@@ -1014,20 +955,15 @@ export const updateProjectSettings = defineServiceFn({
   }
 });
 
-/**
- * Turn the company-wide two-factor requirement on or off.
- *
- * @remarks
- * Requiring two-factor authentication is a Business plan feature; turning it
- * off is always allowed, so a downgraded company is never locked out. When it
- * goes from off to on, every active employee is emailed. It is not announced
- * when the stored value was already on, when the stored value cannot be read,
- * or in a controlled environment, where two-factor is mandatory from the day
- * of deployment.
- *
- * @mcp
- */
 export const updateSecuritySettings = defineServiceFn({
+  publish: true,
+  title: "Turn the company-wide two-factor requirement on or off",
+  description: `Requiring two-factor authentication is a Business plan feature; turning it
+off is always allowed, so a downgraded company is never locked out. When it
+goes from off to on, every active employee is emailed. It is not announced
+when the stored value was already on, when the stored value cannot be read,
+or in a controlled environment, where two-factor is mandatory from the day
+of deployment.`,
   input: z.object({ requireMfa: z.boolean() }),
   permission: { "settings.security": "Edit" },
   async run(ctx, { requireMfa }) {
@@ -1075,28 +1011,23 @@ export const updateSecuritySettings = defineServiceFn({
 
 const employeeOrNone = z.string().min(1).nullable();
 
-/**
- * Update the planning settings.
- *
- * @remarks
- * Writes the fields sent and leaves the rest. The planning action owner
- * ladder: the company default responsible employee, one location's
- * responsible employee, and one item group's at a location (null clears a
- * rung, so it inherits from the one above). Each employee must be an active
- * employee of the company. The location's owner is written for the company's
- * own location only, so a settings admin without the locations permission
- * can still set it. Then whether purchase orders
- * the planning pages raise skip approval, the reschedule tolerance in days,
- * the default planning horizon in days (null for no time fence), the forecast
- * consumption window in weekly periods back and forward, the time of day
- * scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
- * it every 3 hours), and whether the planning grids and demand forecasts head
- * their weeks by calendar week (ISO 8601 week of the year) rather than
- * counting from the present week.
- *
- * @mcp
- */
 export const updatePlanningSettings = defineServiceFn({
+  publish: true,
+  title: "Update the planning settings",
+  description: `Writes the fields sent and leaves the rest. The planning action owner
+ladder: the company default responsible employee, one location's
+responsible employee, and one item group's at a location (null clears a
+rung, so it inherits from the one above). Each employee must be an active
+employee of the company. The location's owner is written for the company's
+own location only, so a settings admin without the locations permission
+can still set it. Then whether purchase orders
+the planning pages raise skip approval, the reschedule tolerance in days,
+the default planning horizon in days (null for no time fence), the forecast
+consumption window in weekly periods back and forward, the time of day
+scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
+it every 3 hours), and whether the planning grids and demand forecasts head
+their weeks by calendar week (ISO 8601 week of the year) rather than
+counting from the present week.`,
   input: z.object({
     defaultResponsibleEmployee: employeeOrNone.optional(),
     locationResponsibleEmployee: z
@@ -1230,24 +1161,25 @@ export const updatePlanningSettings = defineServiceFn({
     return input;
   }
 });
-/**
- * What a base currency change of a company would do.
- *
- * @remarks
- * The base currency can change until the company records its first
- * transaction. `blockers` lists why it cannot change now (empty when it can):
- * `ledger-has-amounts`, `has-documents`, `has-stock-or-costs`,
- * `has-fixed-assets`, `group-has-data` (a parent whose group holds data) or
- * `accounting-integration`. A change converts nothing: the counts are the
- * stored amounts that keep their numbers and are read in the new currency,
- * and the customers, suppliers and supplier parts set to the current base,
- * which move to the new one unless `keepRecordCurrencies` is sent.
- *
- * @param companyId - A company of the caller's group; the caller's own when omitted.
- * @mcp
- */
 export const getBaseCurrencyChange = defineServiceFn({
-  input: z.object({ companyId: z.string().optional() }),
+  publish: true,
+  title: "What a base currency change of a company would do",
+  description: `The base currency can change until the company records its first
+transaction. \`blockers\` lists why it cannot change now (empty when it can):
+\`ledger-has-amounts\`, \`has-documents\`, \`has-stock-or-costs\`,
+\`has-fixed-assets\`, \`group-has-data\` (a parent whose group holds data) or
+\`accounting-integration\`. A change converts nothing: the counts are the
+stored amounts that keep their numbers and are read in the new currency,
+and the customers, suppliers and supplier parts set to the current base,
+which move to the new one unless \`keepRecordCurrencies\` is sent.`,
+  input: z.object({
+    companyId: z
+      .string()
+      .optional()
+      .describe(
+        "A company of the caller's group; the caller's own when omitted."
+      )
+  }),
   permission: { "settings.company": "View" },
   async run(ctx, { companyId }) {
     const id = companyId ?? ctx.company.id;
@@ -1268,26 +1200,19 @@ export const getBaseCurrencyChange = defineServiceFn({
   }
 });
 
-/**
- * Update the company's details.
- *
- * @remarks
- * Writes the company's name, address, time zone, base currency, tax and
- * registration numbers and contact details. The base currency can change
- * until the company records its first transaction (see
- * `getBaseCurrencyChange`); a change is refused with its reasons after that.
- * A change converts nothing: stored amounts keep their numbers. In the same
- * transaction it deletes every exchange-rate override (denominated in the old
- * base), makes the new base active in the group's currencies, moves the item
- * price ladders to it and, unless `keepRecordCurrencies`, moves the
- * customers, suppliers, supplier parts and bank accounts set to the old base.
- * The company's cached time zone is dropped, so a new one applies at once.
- *
- * @param baseCurrencyCode - The new base currency; omit it to keep the current one.
- * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and bank accounts in the old base.
- * @mcp
- */
 export const updateCompanyDetails = defineServiceFn({
+  publish: true,
+  title: "Update the company's details",
+  description: `Writes the company's name, address, time zone, base currency, tax and
+registration numbers and contact details. The base currency can change
+until the company records its first transaction (see
+\`getBaseCurrencyChange\`); a change is refused with its reasons after that.
+A change converts nothing: stored amounts keep their numbers. In the same
+transaction it deletes every exchange-rate override (denominated in the old
+base), makes the new base active in the group's currencies, moves the item
+price ladders to it and, unless \`keepRecordCurrencies\`, moves the
+customers, suppliers, supplier parts and bank accounts set to the old base.
+The company's cached time zone is dropped, so a new one applies at once.`,
   input: companyDetailsValidator,
   permission: { "settings.company": "Edit" },
   async run(ctx, { keepRecordCurrencies, ...company }) {
@@ -1754,18 +1679,13 @@ export const removeLabelTemplate = defineServiceFn({
   }
 });
 
-/**
- * Delete a printer route.
- *
- * @remarks
- * Deletes the company's printer route and its API key, then clears it from
- * every printer assignment that named it (a location's default, each of its
- * context printers, and its work centers), so no assignment points at a printer that
- * is gone. The cached printer routing is dropped.
- *
- * @mcp destructive
- */
 export const removePrinterRoute = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a printer route",
+  description: `Deletes the company's printer route and its API key, then clears it from
+every printer assignment that named it (a location's default, each of its
+context printers, and its work centers), so no assignment points at a printer that
+is gone. The cached printer routing is dropped.`,
   input: z.object({ id: z.string().min(1) }),
   permission: { "settings.printing": "Edit" },
   async run(ctx, { id }) {
@@ -1850,19 +1770,14 @@ export const removePrinterRoute = defineServiceFn({
   }
 });
 
-/**
- * Assign a printer to a location, one of its contexts or a work center.
- *
- * @remarks
- * Sets which printer route a location prints to by default, for shipping,
- * for receiving, or at one of its work centers (`contextId` names the work
- * center), and whether it prints automatically. An empty route clears the
- * assignment, so the context falls back to the location's default. The
- * cached printer routing is dropped.
- *
- * @mcp
- */
 export const assignPrinter = defineServiceFn({
+  publish: true,
+  title: "Assign a printer to a location, one of its contexts or a work center",
+  description: `Sets which printer route a location prints to by default, for shipping,
+for receiving, or at one of its work centers (\`contextId\` names the work
+center), and whether it prints automatically. An empty route clears the
+assignment, so the context falls back to the location's default. The
+cached printer routing is dropped.`,
   input: updateAssignmentValidator,
   permission: { "settings.printing": "Edit" },
   async run(ctx, assignment) {
@@ -2001,15 +1916,10 @@ export const reprintPrintJob = defineServiceFn({
   }
 });
 
-/**
- * Delete a print job.
- *
- * @remarks
- * Deletes the company's print job from the print queue history.
- *
- * @mcp destructive
- */
 export const deletePrintJob = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a print job",
+  description: "Deletes the company's print job from the print queue history.",
   input: z.object({ printJobId: z.string().min(1) }),
   permission: { "settings.printing": "Edit" },
   async run(ctx, { printJobId }) {
@@ -2215,21 +2125,16 @@ export const saveDocumentEdit = defineServiceFn({
   }
 });
 
-/**
- * Save a document's layout.
- *
- * @remarks
- * Writes the company's template for one document type: its blocks, theme,
- * settings and the header and footer sections it uses. The logo and header
- * layout (`headerConfig`) is edited with the template but lives on the
- * company-wide header section, so it is saved onto that section in the same
- * transaction as the template, with the section's name and content kept, and
- * applies wherever the header is used. A built-in header section is forked
- * into the company's own copy.
- *
- * @mcp
- */
 export const saveDocumentTemplate = defineServiceFn({
+  publish: true,
+  title: "Save a document's layout",
+  description: `Writes the company's template for one document type: its blocks, theme,
+settings and the header and footer sections it uses. The logo and header
+layout (\`headerConfig\`) is edited with the template but lives on the
+company-wide header section, so it is saved onto that section in the same
+transaction as the template, with the section's name and content kept, and
+applies wherever the header is used. A built-in header section is forked
+into the company's own copy.`,
   input: z.object({
     documentType: documentTemplateTypeSchema,
     blocks: z.array(blockSchema),
@@ -2300,19 +2205,14 @@ export const saveDocumentTemplate = defineServiceFn({
   }
 });
 
-/**
- * Create or update a shared document section.
- *
- * @remarks
- * A section is company-wide rich text placed in a document's header, body or
- * footer. With an `id` the section is updated; editing a built-in section
- * forks it into the company's own copy under the same id, which then
- * overrides the built-in everywhere it is used. Without an `id` a section is
- * created.
- *
- * @mcp
- */
 export const saveDocumentSection = defineServiceFn({
+  publish: true,
+  title: "Create or update a shared document section",
+  description: `A section is company-wide rich text placed in a document's header, body or
+footer. With an \`id\` the section is updated; editing a built-in section
+forks it into the company's own copy under the same id, which then
+overrides the built-in everywhere it is used. Without an \`id\` a section is
+created.`,
   input: z.object({
     id: z.string().optional(),
     name: z.string().min(1),
@@ -2350,16 +2250,11 @@ export const saveDocumentSection = defineServiceFn({
   }
 });
 
-/**
- * Delete a shared document section.
- *
- * @remarks
- * Templates refer to their header and footer sections without a foreign
- * key: a template that used the deleted section renders without it.
- *
- * @mcp destructive
- */
 export const removeDocumentSection = defineServiceFn({
+  publish: "destructive",
+  title: "Delete a shared document section",
+  description: `Templates refer to their header and footer sections without a foreign
+key: a template that used the deleted section renders without it.`,
   input: z.object({ id: z.string().min(1) }),
   permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, { id }) {
@@ -2466,18 +2361,13 @@ export const revokeApiKey = defineServiceFn({
   }
 });
 
-/**
- * Disconnect an integration.
- *
- * @remarks
- * Marks the company's integration inactive, runs the integration's own
- * uninstall step (removing its webhooks, for example) and drops its cached
- * health. Integrations outside the always-available set need the plan's
- * integrations feature.
- *
- * @mcp destructive
- */
 export const deactivateCompanyIntegration = defineServiceFn({
+  publish: "destructive",
+  title: "Disconnect an integration",
+  description: `Marks the company's integration inactive, runs the integration's own
+uninstall step (removing its webhooks, for example) and drops its cached
+health. Integrations outside the always-available set need the plan's
+integrations feature.`,
   input: z.object({ id: z.string().min(1) }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, { id }) {
@@ -2600,16 +2490,11 @@ export const disconnectIntegrationConnection = defineServiceFn({
   }
 });
 
-/**
- * Turn audit logging on.
- *
- * @remarks
- * Records every change to the company's audited tables from now on. Audit
- * logging is a Business plan feature.
- *
- * @mcp
- */
 export const enableCompanyAuditLog = defineServiceFn({
+  publish: true,
+  title: "Turn audit logging on",
+  description: `Records every change to the company's audited tables from now on. Audit
+logging is a Business plan feature.`,
   input: z.object({}),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
@@ -2628,16 +2513,11 @@ export const enableCompanyAuditLog = defineServiceFn({
   }
 });
 
-/**
- * Turn audit logging off.
- *
- * @remarks
- * Stops recording changes; the log written so far is kept. A controlled
- * environment cannot turn audit logging off.
- *
- * @mcp destructive
- */
 export const disableCompanyAuditLog = defineServiceFn({
+  publish: "destructive",
+  title: "Turn audit logging off",
+  description: `Stops recording changes; the log written so far is kept. A controlled
+environment cannot turn audit logging off.`,
   input: z.object({}),
   permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
@@ -2797,40 +2677,44 @@ export const setRecordTags = defineServiceFn({
   }
 });
 
-/**
- * Set the custom field values of some records of one table.
- *
- * @remarks
- * Sets the fields sent on each record, as a record's properties panel saves
- * one field: a field not sent keeps its stored value, so two saves of
- * different fields of one record both stand, and a null removes a field of
- * a type that takes null.
- * Only the company's records change, and row-level security decides which of
- * them the caller may change. A table that takes no custom fields is refused.
- * So is a key that is not one of the table's custom fields, and a value its
- * field's input never sends, unless the records already hold that value,
- * which the call then leaves as it is. The values each data type takes:
- * Yes/No "on" or ""; Date a YYYY-MM-DD date or null; List one of the field's
- * options or null; Numeric a number, a numeric string or null; Text any
- * string; Link a web address or ""; User, Customer and Supplier an id. A File
- * field takes none. A call that changes no record is refused. An API key needs
- * Edit on the page that owns the table (Parts for part, Materials for
- * material; any item page for a table every item type shares, such as
- * makeMethod).
- *
- * @param table - A table with custom fields, such as part, customer, salesOrder or job. See settings_getCustomFieldsTables.
- * @param ids - The records to change, at most 100.
- * @param customFields - The fields to set, keyed by custom field id. See settings_getCustomFields.
- *
- * @returns The ids of the records changed.
- *
- * @mcp
- */
 export const setRecordCustomFields = defineServiceFn({
+  publish: true,
+  title: "Set the custom field values of some records of one table",
+  description: `Sets the fields sent on each record, as a record's properties panel saves
+one field: a field not sent keeps its stored value, so two saves of
+different fields of one record both stand, and a null removes a field of
+a type that takes null.
+Only the company's records change, and row-level security decides which of
+them the caller may change. A table that takes no custom fields is refused.
+So is a key that is not one of the table's custom fields, and a value its
+field's input never sends, unless the records already hold that value,
+which the call then leaves as it is. The values each data type takes:
+Yes/No "on" or ""; Date a YYYY-MM-DD date or null; List one of the field's
+options or null; Numeric a number, a numeric string or null; Text any
+string; Link a web address or ""; User, Customer and Supplier an id. A File
+field takes none. A call that changes no record is refused. An API key needs
+Edit on the page that owns the table (Parts for part, Materials for
+material; any item page for a table every item type shares, such as
+makeMethod).
+
+Returns The ids of the records changed.`,
   input: z.object({
-    table: z.string().min(1),
-    ids: z.array(z.string()).min(1).max(100),
-    customFields: z.record(z.string(), z.unknown())
+    table: z
+      .string()
+      .min(1)
+      .describe(
+        "A table with custom fields, such as part, customer, salesOrder or job. See settings_getCustomFieldsTables."
+      ),
+    ids: z
+      .array(z.string())
+      .min(1)
+      .max(100)
+      .describe("The records to change, at most 100."),
+    customFields: z
+      .record(z.string(), z.unknown())
+      .describe(
+        "The fields to set, keyed by custom field id. See settings_getCustomFields."
+      )
   }),
   permission: "employee",
   async run(ctx, { table, ids, customFields }) {
@@ -2930,17 +2814,12 @@ export const setRecordCustomFields = defineServiceFn({
   }
 });
 
-/**
- * Retry, re-send or skip accounting sync operations.
- *
- * @remarks
- * "Pending" queues each operation for sync again (retry, re-send);
- * "Skipped" drops it from the inbox. Each operation's transition is checked
- * against its current status, and one that cannot move is reported.
- *
- * @mcp
- */
 export const transitionSyncOperations = defineServiceFn({
+  publish: true,
+  title: "Retry, re-send or skip accounting sync operations",
+  description: `"Pending" queues each operation for sync again (retry, re-send);
+"Skipped" drops it from the inbox. Each operation's transition is checked
+against its current status, and one that cannot move is reported.`,
   input: z.object({
     ids: z
       .array(z.string().min(1))
@@ -3040,18 +2919,14 @@ export const saveAccountMappings = defineServiceFn({
     return { count: mappings.length };
   }
 });
-/**
- * Set which Carbon dimensions ride along on the journals pushed to an accounting integration.
- *
- * @remarks
- * Each slot pairs a Carbon dimension with one of the provider's analytics
- * targets; the slots are checked against the targets the provider declares
- * and its slot limit. No slots turns dimension sync off. Unmapped values are
- * warned about or dropped.
- *
- * @mcp
- */
 export const updateDimensionSync = defineServiceFn({
+  publish: true,
+  title:
+    "Set which Carbon dimensions ride along on the journals pushed to an accounting integration",
+  description: `Each slot pairs a Carbon dimension with one of the provider's analytics
+targets; the slots are checked against the targets the provider declares
+and its slot limit. No slots turns dimension sync off. Unmapped values are
+warned about or dropped.`,
   input: z.object({
     integrationId: z.string().min(1),
     slots: z.array(dimensionSlotEntrySchema),
@@ -3251,18 +3126,13 @@ export const saveTaxCodeMappings = defineServiceFn({
   }
 });
 
-/**
- * Turn an accounting integration's sync on or off.
- *
- * @remarks
- * A new connection starts with sync off. Turning it on is refused until
- * every required account is mapped, so the first push cannot park a wall of
- * unmapped-account warnings. Xero and QuickBooks Online also need a provider
- * rate for every tax code in each direction it is used in.
- *
- * @mcp
- */
 export const setIntegrationSyncEnabled = defineServiceFn({
+  publish: true,
+  title: "Turn an accounting integration's sync on or off",
+  description: `A new connection starts with sync off. Turning it on is refused until
+every required account is mapped, so the first push cannot park a wall of
+unmapped-account warnings. Xero and QuickBooks Online also need a provider
+rate for every tax code in each direction it is used in.`,
   input: z.object({
     integrationId: z.string().min(1),
     syncEnabled: z.boolean()
@@ -3351,21 +3221,16 @@ export const setIntegrationSyncEnabled = defineServiceFn({
   }
 });
 
-/**
- * Set how an accounting integration receives postings.
- *
- * @remarks
- * Posting sync is always on. Each journal-represented source type except
- * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
- * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
- * default). Receivables, payables, credit memos and supplier credits each go
- * as documents, as journals or not at all. A posting into a locked provider
- * period is parked or redated, and `lockDate` is the provider's lock date.
- * Keys this form does not own (the weekly reconciliation's) are kept.
- *
- * @mcp
- */
 export const updatePostingSync = defineServiceFn({
+  publish: true,
+  title: "Set how an accounting integration receives postings",
+  description: `Posting sync is always on. Each journal-represented source type except
+Manual is sent, individually or as a daily summary (\`sourceTypeConfigs\`:
+"<source type>|individual" or "|daily-summary"; an unlisted type takes its
+default). Receivables, payables, credit memos and supplier credits each go
+as documents, as journals or not at all. A posting into a locked provider
+period is parked or redated, and \`lockDate\` is the provider's lock date.
+Keys this form does not own (the weekly reconciliation's) are kept.`,
   input: z.object({
     integrationId: z.string().min(1),
     sourceTypeConfigs: z.array(
@@ -3543,12 +3408,9 @@ export const saveOeeDeviceMapping = defineServiceFn({
     return { externalDeviceId, workCenterId: workCenterId ?? null };
   }
 });
-/**
- * Get accounts payable billing address
- *
- * @mcp read
- */
 export const getAccountsPayableBillingAddress = defineServiceFn({
+  publish: "read",
+  title: "Get accounts payable billing address",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.purchasing": "View" },
   async run(ctx) {
@@ -3562,12 +3424,9 @@ export const getAccountsPayableBillingAddress = defineServiceFn({
   }
 });
 
-/**
- * Get accounts receivable billing address
- *
- * @mcp read
- */
 export const getAccountsReceivableBillingAddress = defineServiceFn({
+  publish: "read",
+  title: "Get accounts receivable billing address",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.invoicing": "View" },
   async run(ctx) {
@@ -3581,12 +3440,9 @@ export const getAccountsReceivableBillingAddress = defineServiceFn({
   }
 });
 
-/**
- * Get api keys
- *
- * @mcp
- */
 export const getApiKeys = defineServiceFn({
+  publish: true,
+  title: "Get api keys",
   input: z.looseObject({
     limit: z
       .number()
@@ -3609,12 +3465,9 @@ export const getApiKeys = defineServiceFn({
   }
 });
 
-/**
- * List the companies the caller belongs to, with their logo URLs.
- *
- * @mcp read
- */
 export const getCompanies = defineServiceFn({
+  publish: "read",
+  title: "List the companies the caller belongs to, with their logo URLs",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -3625,12 +3478,9 @@ export const getCompanies = defineServiceFn({
   }
 });
 
-/**
- * The companies a user can enter in the ERP
- *
- * @mcp read
- */
 export const getEmployeeCompanies = defineServiceFn({
+  publish: "read",
+  title: "The companies a user can enter in the ERP",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -3641,12 +3491,9 @@ export const getEmployeeCompanies = defineServiceFn({
   }
 });
 
-/**
- * Get industries
- *
- * @mcp read
- */
 export const getIndustries = defineServiceFn({
+  publish: "read",
+  title: "Get industries",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.company": "View" },
   async run(ctx) {
@@ -3654,12 +3501,9 @@ export const getIndustries = defineServiceFn({
   }
 });
 
-/**
- * Get company
- *
- * @mcp read
- */
 export const getCompany = defineServiceFn({
+  publish: "read",
+  title: "Get company",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3670,12 +3514,9 @@ export const getCompany = defineServiceFn({
   }
 });
 
-/**
- * Get company settings
- *
- * @mcp read
- */
 export const getCompanySettings = defineServiceFn({
+  publish: "read",
+  title: "Get company settings",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3686,12 +3527,9 @@ export const getCompanySettings = defineServiceFn({
   }
 });
 
-/**
- * Get config
- *
- * @mcp read
- */
 export const getConfig = defineServiceFn({
+  publish: "read",
+  title: "Get config",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.webhooks": "View" },
   async run(ctx) {
@@ -3699,12 +3537,9 @@ export const getConfig = defineServiceFn({
   }
 });
 
-/**
- * Get current sequence
- *
- * @mcp read
- */
 export const getCurrentSequence = defineServiceFn({
+  publish: "read",
+  title: "Get current sequence",
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "View" },
   async run(ctx, input) {
@@ -3719,12 +3554,9 @@ export const getCurrentSequence = defineServiceFn({
   }
 });
 
-/**
- * Get custom field
- *
- * @mcp read
- */
 export const getCustomField = defineServiceFn({
+  publish: "read",
+  title: "Get custom field",
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.customFields": "View" },
   async run(ctx, input) {
@@ -3735,12 +3567,9 @@ export const getCustomField = defineServiceFn({
   }
 });
 
-/**
- * Get custom fields
- *
- * @mcp read
- */
 export const getCustomFields = defineServiceFn({
+  publish: "read",
+  title: "Get custom fields",
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.customFields": "View" },
   async run(ctx, input) {
@@ -3755,23 +3584,11 @@ export const getCustomFields = defineServiceFn({
   }
 });
 
-/**
- * Create a custom field definition.
- *
- * @remarks
- * Adds a field to every record of one table, last in its order. A list field
- * needs at least one option. A name the table already has is refused.
- *
- * @param name - The field's label.
- * @param table - The table it belongs to, such as customer, supplier, part, purchaseOrder or salesOrder. See settings_getCustomFieldsTables.
- * @param dataTypeId - 1 Yes/No, 2 Date, 3 List, 4 Numeric, 5 Text, 6 User, 7 Customer, 8 Supplier, 9 File, 10 Link.
- * @param listOptions - The choices of a List field.
- * @param tags - Tags that limit the records it shows on.
- * @param required - Whether a record needs a value. Default false.
- *
- * @mcp
- */
 export const createCustomField = defineServiceFn({
+  publish: true,
+  title: "Create a custom field definition",
+  description: `Adds a field to every record of one table, last in its order. A list field
+needs at least one option. A name the table already has is refused.`,
   input: customFieldInputValidator,
   permission: { "settings.customFields": "Create" },
   async run(ctx, input) {
@@ -3787,29 +3604,34 @@ export const createCustomField = defineServiceFn({
   }
 });
 
-/**
- * Change a custom field definition.
- *
- * @remarks
- * Its table and data type cannot change, as in the field form. A field left
- * out keeps its value. A List field keeps at least one option. Needs Edit on
- * Custom Fields: the row's security policy asks it of an update.
- *
- * @param id - The custom field. See settings_getCustomField.
- * @param name - The field's label.
- * @param listOptions - The choices of a List field.
- * @param tags - Tags that limit the records it shows on.
- * @param required - Whether a record needs a value.
- *
- * @mcp
- */
 export const updateCustomField = defineServiceFn({
+  publish: true,
+  title: "Change a custom field definition",
+  description: `Its table and data type cannot change, as in the field form. A field left
+out keeps its value. A List field keeps at least one option. Needs Edit on
+Custom Fields: the row's security policy asks it of an update.`,
   input: z.object({
-    id: z.string().min(1),
-    name: z.string().trim().min(1, { message: "Name is required" }).optional(),
-    listOptions: z.string().min(1).array().optional(),
-    tags: z.array(z.string()).optional(),
-    required: z.boolean().optional()
+    id: z
+      .string()
+      .min(1)
+      .describe("The custom field. See settings_getCustomField."),
+    name: z
+      .string()
+      .trim()
+      .min(1, { message: "Name is required" })
+      .optional()
+      .describe("The field's label."),
+    listOptions: z
+      .string()
+      .min(1)
+      .array()
+      .optional()
+      .describe("The choices of a List field."),
+    tags: z
+      .array(z.string())
+      .optional()
+      .describe("Tags that limit the records it shows on."),
+    required: z.boolean().optional().describe("Whether a record needs a value.")
   }),
   // The field form's route requires Create; the row's RLS update needs Edit.
   permission: { "settings.customFields": "Edit" },
@@ -3864,15 +3686,15 @@ export const updateCustomField = defineServiceFn({
   }
 });
 
-/**
- * Delete a custom field definition.
- *
- * @param id - The custom field. See settings_getCustomField.
- *
- * @mcp destructive
- */
 export const deleteCustomField = defineServiceFn({
-  input: z.object({ id: z.string().min(1) }),
+  publish: "destructive",
+  title: "Delete a custom field definition",
+  input: z.object({
+    id: z
+      .string()
+      .min(1)
+      .describe("The custom field. See settings_getCustomField.")
+  }),
   permission: { "settings.customFields": "Full" },
   async run(ctx, { id }) {
     const deleted = await service.deleteCustomField(
@@ -3894,12 +3716,9 @@ export const deleteCustomField = defineServiceFn({
   }
 });
 
-/**
- * Get custom fields tables
- *
- * @mcp read
- */
 export const getCustomFieldsTables = defineServiceFn({
+  publish: "read",
+  title: "Get custom fields tables",
   input: z.looseObject({
     limit: z
       .number()
@@ -3922,12 +3741,9 @@ export const getCustomFieldsTables = defineServiceFn({
   }
 });
 
-/**
- * Get integration
- *
- * @mcp read
- */
 export const getIntegration = defineServiceFn({
+  publish: "read",
+  title: "Get integration",
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.integrations": "View" },
   async run(ctx, input) {
@@ -3942,12 +3758,9 @@ export const getIntegration = defineServiceFn({
   }
 });
 
-/**
- * Get kanban output setting
- *
- * @mcp read
- */
 export const getKanbanOutputSetting = defineServiceFn({
+  publish: "read",
+  title: "Get kanban output setting",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3961,12 +3774,9 @@ export const getKanbanOutputSetting = defineServiceFn({
   }
 });
 
-/**
- * Takes the next number of a sequence, which advances it
- *
- * @mcp
- */
 export const getNextSequence = defineServiceFn({
+  publish: true,
+  title: "Takes the next number of a sequence, which advances it",
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "Edit" },
   async run(ctx, input) {
@@ -3981,12 +3791,9 @@ export const getNextSequence = defineServiceFn({
   }
 });
 
-/**
- * Get plans
- *
- * @mcp read
- */
 export const getPlans = defineServiceFn({
+  publish: "read",
+  title: "Get plans",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -3994,12 +3801,9 @@ export const getPlans = defineServiceFn({
   }
 });
 
-/**
- * Get sequence
- *
- * @mcp read
- */
 export const getSequence = defineServiceFn({
+  publish: "read",
+  title: "Get sequence",
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "View" },
   async run(ctx, input) {
@@ -4014,12 +3818,9 @@ export const getSequence = defineServiceFn({
   }
 });
 
-/**
- * Get sequences
- *
- * @mcp read
- */
 export const getSequences = defineServiceFn({
+  publish: "read",
+  title: "Get sequences",
   input: z.looseObject({
     limit: z
       .number()
@@ -4042,12 +3843,9 @@ export const getSequences = defineServiceFn({
   }
 });
 
-/**
- * Get sequences list
- *
- * @mcp read
- */
 export const getSequencesList = defineServiceFn({
+  publish: "read",
+  title: "Get sequences list",
   input: z.looseObject({ table: z.string() }),
   permission: { "settings.sequences": "View" },
   async run(ctx, input) {
@@ -4062,12 +3860,9 @@ export const getSequencesList = defineServiceFn({
   }
 });
 
-/**
- * Get item serial sequences
- *
- * @mcp read
- */
 export const getItemSerialSequences = defineServiceFn({
+  publish: "read",
+  title: "Get item serial sequences",
   input: z.looseObject({
     limit: z
       .number()
@@ -4090,12 +3885,9 @@ export const getItemSerialSequences = defineServiceFn({
   }
 });
 
-/**
- * Get item serial sequence
- *
- * @mcp read
- */
 export const getItemSerialSequence = defineServiceFn({
+  publish: "read",
+  title: "Get item serial sequence",
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.serialNumbers": "View" },
   async run(ctx, input) {
@@ -4110,29 +3902,29 @@ export const getItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Create a item serial sequence
- *
- * @remarks
- * Gives an item its serial number sequence, as Settings → Serial Numbers →
- * New does; numbers are drawn only for serial- or batch-tracked items. A
- * unit's serial number is the prefix, the counter padded to `size` digits,
- * and the suffix.
- *
- * @param next - The last number issued (the form's Current), not the next one: the next unit gets next + step. Send 0 for a new sequence to start at step (1 with a step of 1).
- * @param step - How much the counter goes up per unit.
- * @param size - The counter's digits, zero-padded.
- *
- * @mcp
- */
 export const createItemSerialSequence = defineServiceFn({
+  publish: true,
+  title: "Create a item serial sequence",
+  description: `Gives an item its serial number sequence, as Settings → Serial Numbers →
+New does; numbers are drawn only for serial- or batch-tracked items. A
+unit's serial number is the prefix, the counter padded to \`size\` digits,
+and the suffix.`,
   input: z.object({
     itemId: z.string().min(1),
     prefix: z.string().optional(),
     suffix: z.string().optional(),
-    next: z.number().min(0),
-    step: z.number().min(1),
-    size: z.number().min(1).max(20),
+    next: z
+      .number()
+      .min(0)
+      .describe(
+        "The last number issued (the form's Current), not the next one: the next unit gets next + step. Send 0 for a new sequence to start at step (1 with a step of 1)."
+      ),
+    step: z.number().min(1).describe("How much the counter goes up per unit."),
+    size: z
+      .number()
+      .min(1)
+      .max(20)
+      .describe("The counter's digits, zero-padded."),
     serialNumberTiming: z
       .enum(serialNumberTimings)
       .nullable()
@@ -4164,29 +3956,29 @@ export const createItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Update a item serial sequence
- *
- * @remarks
- * Changes an item's serial number sequence, as its edit form in Settings →
- * Serial Numbers does. Serial numbers already issued keep their values. A
- * sequence stays on its item: an `itemId` other than its own is refused.
- *
- * @param next - The last number issued (the form's Current), not the next one: the next unit gets next + step.
- * @param step - How much the counter goes up per unit.
- * @param size - The counter's digits, zero-padded.
- *
- * @mcp
- */
 export const updateItemSerialSequence = defineServiceFn({
+  publish: true,
+  title: "Update a item serial sequence",
+  description: `Changes an item's serial number sequence, as its edit form in Settings →
+Serial Numbers does. Serial numbers already issued keep their values. A
+sequence stays on its item: an \`itemId\` other than its own is refused.`,
   input: z.object({
     id: z.string().min(1).describe("The serial sequence to change."),
     itemId: z.string().min(1),
     prefix: z.string().optional(),
     suffix: z.string().optional(),
-    next: z.number().min(0),
-    step: z.number().min(1),
-    size: z.number().min(1).max(20),
+    next: z
+      .number()
+      .min(0)
+      .describe(
+        "The last number issued (the form's Current), not the next one: the next unit gets next + step."
+      ),
+    step: z.number().min(1).describe("How much the counter goes up per unit."),
+    size: z
+      .number()
+      .min(1)
+      .max(20)
+      .describe("The counter's digits, zero-padded."),
     serialNumberTiming: z
       .enum(serialNumberTimings)
       .nullable()
@@ -4221,12 +4013,9 @@ export const updateItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Delete item serial sequence
- *
- * @mcp destructive
- */
 export const deleteItemSerialSequence = defineServiceFn({
+  publish: "destructive",
+  title: "Delete item serial sequence",
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.serialNumbers": "Full" },
   async run(ctx, input) {
@@ -4241,12 +4030,9 @@ export const deleteItemSerialSequence = defineServiceFn({
   }
 });
 
-/**
- * Get subsidiaries
- *
- * @mcp read
- */
 export const getSubsidiaries = defineServiceFn({
+  publish: "read",
+  title: "Get subsidiaries",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -4257,12 +4043,9 @@ export const getSubsidiaries = defineServiceFn({
   }
 });
 
-/**
- * Get subsidiary
- *
- * @mcp read
- */
 export const getSubsidiary = defineServiceFn({
+  publish: "read",
+  title: "Get subsidiary",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.companies": "View" },
   async run(ctx) {
@@ -4273,12 +4056,9 @@ export const getSubsidiary = defineServiceFn({
   }
 });
 
-/**
- * Get terms
- *
- * @mcp read
- */
 export const getTerms = defineServiceFn({
+  publish: "read",
+  title: "Get terms",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.documentTemplates": "View" },
   async run(ctx) {
@@ -4289,12 +4069,9 @@ export const getTerms = defineServiceFn({
   }
 });
 
-/**
- * Get document template
- *
- * @mcp read
- */
 export const getDocumentTemplate = defineServiceFn({
+  publish: "read",
+  title: "Get document template",
   input: z.looseObject({
     documentType: documentTemplateTypeSchema
   }),
@@ -4311,12 +4088,10 @@ export const getDocumentTemplate = defineServiceFn({
   }
 });
 
-/**
- * Load a stored document template as a `DocumentTemplate | null` ready to pass to a PDF (which runs it through `resolveTemplate`)
- *
- * @mcp read
- */
 export const getDocumentTemplateConfig = defineServiceFn({
+  publish: "read",
+  title:
+    "Load a stored document template as a `DocumentTemplate | null` ready to pass to a PDF (which runs it through `resolveTemplate`)",
   input: z.looseObject({
     documentType: z.enum([
       "purchaseOrder",
@@ -4342,12 +4117,9 @@ export const getDocumentTemplateConfig = defineServiceFn({
   }
 });
 
-/**
- * Get document sections
- *
- * @mcp read
- */
 export const getDocumentSections = defineServiceFn({
+  publish: "read",
+  title: "Get document sections",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.documentTemplates": "View" },
   async run(ctx) {
@@ -4358,12 +4130,10 @@ export const getDocumentSections = defineServiceFn({
   }
 });
 
-/**
- * Fetch the given section ids and return them keyed by id for rendering
- *
- * @mcp
- */
 export const resolveSections = defineServiceFn({
+  publish: true,
+  title:
+    "Fetch the given section ids and return them keyed by id for rendering",
   input: z.looseObject({ ids: z.array(z.string()) }),
   permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, input) {
@@ -4375,12 +4145,9 @@ export const resolveSections = defineServiceFn({
   }
 });
 
-/**
- * Get webhook
- *
- * @mcp read
- */
 export const getWebhook = defineServiceFn({
+  publish: "read",
+  title: "Get webhook",
   input: z.looseObject({ id: z.string() }),
   permission: { "settings.webhooks": "View" },
   async run(ctx, input) {
@@ -4391,12 +4158,9 @@ export const getWebhook = defineServiceFn({
   }
 });
 
-/**
- * Get webhooks
- *
- * @mcp read
- */
 export const getWebhooks = defineServiceFn({
+  publish: "read",
+  title: "Get webhooks",
   input: z.looseObject({
     limit: z
       .number()
@@ -4419,12 +4183,9 @@ export const getWebhooks = defineServiceFn({
   }
 });
 
-/**
- * Get webhook tables
- *
- * @mcp read
- */
 export const getWebhookTables = defineServiceFn({
+  publish: "read",
+  title: "Get webhook tables",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -4432,12 +4193,9 @@ export const getWebhookTables = defineServiceFn({
   }
 });
 
-/**
- * Update sequence
- *
- * @mcp
- */
 export const updateSequence = defineServiceFn({
+  publish: true,
+  title: "Update sequence",
   input: z.looseObject({
     table: z.string(),
     sequence: z.looseObject({

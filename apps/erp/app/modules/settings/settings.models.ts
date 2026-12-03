@@ -224,8 +224,14 @@ export type BaseCurrencyChangeBlocker =
 // bank accounts set to the old base onto the new one, unless this is on.
 export const companyDetailsValidator = companyValidator.extend({
   // Omitted when the form could not read the current base: the save keeps it.
-  baseCurrencyCode: zfd.text(z.string().optional()),
-  keepRecordCurrencies: zfd.checkbox()
+  baseCurrencyCode: zfd
+    .text(z.string().optional())
+    .describe("The new base currency; omit it to keep the current one."),
+  keepRecordCurrencies: zfd
+    .checkbox()
+    .describe(
+      "On a base currency change, leave customers, suppliers, supplier parts and bank accounts in the old base."
+    )
 });
 
 // The onboarding company step collects only the address; the industry choice
@@ -276,12 +282,38 @@ export const customFieldValidator = z
 /** A custom field definition as the API creates it: the form's fields, as JSON. */
 export const customFieldInputValidator = z
   .object({
-    name: z.string().trim().min(1, { message: "Name is required" }),
-    table: z.string().min(1, { message: "Table is required" }),
-    dataTypeId: z.number().int().min(1, { message: "Data type is required" }),
-    listOptions: z.string().min(1).array().optional(),
-    tags: z.array(z.string()).optional(),
-    required: z.boolean().optional()
+    name: z
+      .string()
+      .trim()
+      .min(1, { message: "Name is required" })
+      .describe("The field's label."),
+    table: z
+      .string()
+      .min(1, { message: "Table is required" })
+      .describe(
+        "The table it belongs to, such as customer, supplier, part, purchaseOrder or salesOrder. See settings_getCustomFieldsTables."
+      ),
+    dataTypeId: z
+      .number()
+      .int()
+      .min(1, { message: "Data type is required" })
+      .describe(
+        "1 Yes/No, 2 Date, 3 List, 4 Numeric, 5 Text, 6 User, 7 Customer, 8 Supplier, 9 File, 10 Link."
+      ),
+    listOptions: z
+      .string()
+      .min(1)
+      .array()
+      .optional()
+      .describe("The choices of a List field."),
+    tags: z
+      .array(z.string())
+      .optional()
+      .describe("Tags that limit the records it shows on."),
+    required: z
+      .boolean()
+      .optional()
+      .describe("Whether a record needs a value. Default false.")
   })
   .refine(listFieldHasOptions, listFieldOptionsIssue);
 

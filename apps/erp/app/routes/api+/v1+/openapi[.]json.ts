@@ -17,8 +17,8 @@ const FAILED_SPEC_COOLDOWN_MS = 30_000;
 
 async function generateSpec(): Promise<string> {
   // Not a module-scope import: the router is built over the whole operation
-  // catalog (tool-metadata.json, ~20 MB), and the dev server evaluates every
-  // route module up front.
+  // catalog (every service module and its generated facts), and the dev
+  // server evaluates every route module up front.
   const { router } = await import("./lib/router.server");
   const generator = new OpenAPIGenerator({
     schemaConverters: [new CarbonJsonSchemaConverter()]

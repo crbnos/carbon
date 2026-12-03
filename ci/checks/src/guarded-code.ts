@@ -104,11 +104,11 @@ const COMMENT_LINE = /^\s*(?:\/\*\*?|\*|\/\/)/;
  * block right above it (a hunk that edits a function's JSDoc edits that
  * function). A class is split into its methods, as the checks read it.
  */
-function functionSpans(source: string): Span[] {
+function functionSpans(source: string, file?: string): Span[] {
   const lines = source.split("\n");
   const text = blankComments(source);
   const lineAt = (offset: number) => text.slice(0, offset).split("\n").length;
-  const spans = topLevelRegions(text).map((r) => ({
+  const spans = topLevelRegions(source, file).map((r) => ({
     name: r.name,
     start: lineAt(r.start),
     end: lines.length
@@ -161,7 +161,7 @@ function changedLines(hunks: Hunk[], side: "old" | "new"): number[] {
 function spansOf(entry: GuardedEntry, source: string): Span[] {
   const names = new Set(entry.functions ?? []);
   return [
-    ...functionSpans(source).filter((s) => names.has(s.name)),
+    ...functionSpans(source, entry.file).filter((s) => names.has(s.name)),
     ...(entry.markers ?? []).flatMap((m) => markerSpans(source, m))
   ];
 }

@@ -46,6 +46,9 @@ export default defineConfig({
     "docs/.source/",
     "packages/database/src/types.ts",
     "packages/database/src/constants.ts",
+    "packages/database/src/company-tables.ts",
+    "packages/database/src/row-schemas.ts",
+    "apps/erp/app/routes/api+/v1+/lib/operation-facts.generated.server.ts",
     "packages/database/src/swagger-docs-schema.ts",
     "**/mcp*/lib/tools/",
     "**/mcp*/lib/server.ts"

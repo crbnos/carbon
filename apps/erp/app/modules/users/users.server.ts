@@ -70,48 +70,44 @@ const REFRESH_REFUSAL = {
   Extract<InviteRefresh, { failure: string }>["failure"],
   ErrorCategory
 >;
-// ---------------------------------------------------------------------------
-// Operations (`defineServiceFn`): what the routes, the API and MCP all run
-// ---------------------------------------------------------------------------
-//
-// The invite emails and the audit records show the request's IP, city and
-// user agent. They come from `ctx.origin`, which the entry point reads from
-// the request's headers, never from the input: a caller cannot set them.
-
-/**
- * Invite an employee: create their account in the company and email them
- * the invite link.
- *
- * @remarks
- * The person gets the employee type's permissions when they accept the
- * invite, which they do from the email, outside the API. Without role
- * authoring (the PERMISSIONS feature), the invite always gets the Admin
- * employee type, whatever was asked for. Only an Admin may invite someone as
- * Admin. A first-time invite writes the employee under the caller's
- * permissions, so it needs Edit on Accounts and Create on Employees as well;
- * an API key without them is refused. In a controlled environment the inviter
- * must attest the person is a U.S. person (a `validation` error otherwise).
- * Once SSO is on, an email outside its domains is refused (a `rule` error). A
- * deactivated or still-invited person is invited again: a new code, and the
- * link already sent stops working. Returns the new employee's user id.
- *
- * @param email - The person's email address. The invite link goes to it.
- * @param firstName - The person's first name.
- * @param lastName - The person's last name.
- * @param employeeType - The employee type that decides the person's permissions. See users_getEmployeeTypes.
- * @param locationId - The person's location. See resources_getLocations.
- * @param usPersonAttestation - Controlled environments only: the inviter attests the person is a U.S. person (22 CFR 120.62). Ignored elsewhere.
- *
- * @mcp
- */
 export const inviteEmployee = defineServiceFn({
+  publish: true,
+  title:
+    "Invite an employee: create their account in the company and email them the invite link",
+  description: `The person gets the employee type's permissions when they accept the
+invite, which they do from the email, outside the API. Without role
+authoring (the PERMISSIONS feature), the invite always gets the Admin
+employee type, whatever was asked for. Only an Admin may invite someone as
+Admin. A first-time invite writes the employee under the caller's
+permissions, so it needs Edit on Accounts and Create on Employees as well;
+an API key without them is refused. In a controlled environment the inviter
+must attest the person is a U.S. person (a \`validation\` error otherwise).
+Once SSO is on, an email outside its domains is refused (a \`rule\` error). A
+deactivated or still-invited person is invited again: a new code, and the
+link already sent stops working. Returns the new employee's user id.`,
   input: z.object({
-    email: z.string().email(),
-    firstName: z.string().min(1),
-    lastName: z.string().min(1),
-    employeeType: z.string().min(1),
-    locationId: z.string().min(1),
-    usPersonAttestation: z.boolean().default(false)
+    email: z
+      .string()
+      .email()
+      .describe("The person's email address. The invite link goes to it."),
+    firstName: z.string().min(1).describe("The person's first name."),
+    lastName: z.string().min(1).describe("The person's last name."),
+    employeeType: z
+      .string()
+      .min(1)
+      .describe(
+        "The employee type that decides the person's permissions. See users_getEmployeeTypes."
+      ),
+    locationId: z
+      .string()
+      .min(1)
+      .describe("The person's location. See resources_getLocations."),
+    usPersonAttestation: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Controlled environments only: the inviter attests the person is a U.S. person (22 CFR 120.62). Ignored elsewhere."
+      )
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, input) {
@@ -194,29 +190,29 @@ export const inviteEmployee = defineServiceFn({
     return { userId: created.userId };
   }
 });
-/**
- * Invite a customer contact: create their customer portal account and email
- * them the invite link.
- *
- * @remarks
- * The contact must be one of the customer's contacts and have an email
- * address. The person gets the customer portal permissions when they accept
- * the invite, which they do from the email, outside the API. A person who
- * already has an account or a pending invite in the company is refused (a
- * `conflict` error): users_resendInvites sends a pending invite again. A
- * person whose account was deactivated is invited again. The account is
- * written under the caller's permissions, so the caller also needs Edit on
- * Customers. Returns the new account's user id.
- *
- * @param customerContactId - The customer contact to invite. See sales_getCustomerContacts.
- * @param customerId - The contact's customer. See sales_getCustomers.
- *
- * @mcp
- */
 export const inviteCustomerContact = defineServiceFn({
+  publish: true,
+  title:
+    "Invite a customer contact: create their customer portal account and email them the invite link",
+  description: `The contact must be one of the customer's contacts and have an email
+address. The person gets the customer portal permissions when they accept
+the invite, which they do from the email, outside the API. A person who
+already has an account or a pending invite in the company is refused (a
+\`conflict\` error): users_resendInvites sends a pending invite again. A
+person whose account was deactivated is invited again. The account is
+written under the caller's permissions, so the caller also needs Edit on
+Customers. Returns the new account's user id.`,
   input: z.object({
-    customerContactId: z.string().min(1),
-    customerId: z.string().min(1)
+    customerContactId: z
+      .string()
+      .min(1)
+      .describe(
+        "The customer contact to invite. See sales_getCustomerContacts."
+      ),
+    customerId: z
+      .string()
+      .min(1)
+      .describe("The contact's customer. See sales_getCustomers.")
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { customerContactId, customerId }) {
@@ -250,29 +246,29 @@ export const inviteCustomerContact = defineServiceFn({
   }
 });
 
-/**
- * Invite a supplier contact: create their supplier portal account and email
- * them the invite link.
- *
- * @remarks
- * The contact must be one of the supplier's contacts and have an email
- * address. The person gets the supplier portal permissions when they accept
- * the invite, which they do from the email, outside the API. A person who
- * already has an account or a pending invite in the company is refused (a
- * `conflict` error): users_resendInvites sends a pending invite again. A
- * person whose account was deactivated is invited again. The account is
- * written under the caller's permissions, so the caller also needs Edit on
- * Suppliers. Returns the new account's user id.
- *
- * @param supplierContactId - The supplier contact to invite. See purchasing_getSupplierContacts.
- * @param supplierId - The contact's supplier. See purchasing_getSuppliers.
- *
- * @mcp
- */
 export const inviteSupplierContact = defineServiceFn({
+  publish: true,
+  title:
+    "Invite a supplier contact: create their supplier portal account and email them the invite link",
+  description: `The contact must be one of the supplier's contacts and have an email
+address. The person gets the supplier portal permissions when they accept
+the invite, which they do from the email, outside the API. A person who
+already has an account or a pending invite in the company is refused (a
+\`conflict\` error): users_resendInvites sends a pending invite again. A
+person whose account was deactivated is invited again. The account is
+written under the caller's permissions, so the caller also needs Edit on
+Suppliers. Returns the new account's user id.`,
   input: z.object({
-    supplierContactId: z.string().min(1),
-    supplierId: z.string().min(1)
+    supplierContactId: z
+      .string()
+      .min(1)
+      .describe(
+        "The supplier contact to invite. See purchasing_getSupplierContacts."
+      ),
+    supplierId: z
+      .string()
+      .min(1)
+      .describe("The contact's supplier. See purchasing_getSuppliers.")
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { supplierContactId, supplierId }) {
@@ -308,31 +304,29 @@ export const inviteSupplierContact = defineServiceFn({
   }
 });
 
-/**
- * Send invites again.
- *
- * @remarks
- * For a person who is invited and has not accepted, or whose account was
- * deactivated: what the Employees, Customers and Suppliers lists offer it
- * on. One user is re-invited at once: the invite gets a new code (the link
- * already sent stops working), its acceptance and revocation are cleared,
- * and its `createdAt` restarts the controlled-environment expiry. Several
- * users are queued as a job (`queued: true`), which sends the emails a few
- * moments later. Refused, for every user, when one is on the Admin type and
- * the caller is not an Admin (a `forbidden` error), has no invite here (a
- * `notFound` error), has an active account in the company, or was a customer
- * or supplier contact whose account was deactivated (a `rule` error; invite
- * that contact again with users_inviteCustomerContact or
- * users_inviteSupplierContact). An invite revoked after this call read it is
- * not sent (a `conflict` error for one user; the job skips it for several).
- *
- * @param userIds - The users to invite again, at least one. See users_getEmployees (status Invited or Inactive), users_getCustomers and users_getSuppliers.
- *
- * @mcp
- */
 export const resendInvites = defineServiceFn({
+  publish: true,
+  title: "Send invites again",
+  description: `For a person who is invited and has not accepted, or whose account was
+deactivated: what the Employees, Customers and Suppliers lists offer it
+on. One user is re-invited at once: the invite gets a new code (the link
+already sent stops working), its acceptance and revocation are cleared,
+and its \`createdAt\` restarts the controlled-environment expiry. Several
+users are queued as a job (\`queued: true\`), which sends the emails a few
+moments later. Refused, for every user, when one is on the Admin type and
+the caller is not an Admin (a \`forbidden\` error), has no invite here (a
+\`notFound\` error), has an active account in the company, or was a customer
+or supplier contact whose account was deactivated (a \`rule\` error; invite
+that contact again with users_inviteCustomerContact or
+users_inviteSupplierContact). An invite revoked after this call read it is
+not sent (a \`conflict\` error for one user; the job skips it for several).`,
   input: z.object({
-    userIds: z.array(z.string().min(1)).min(1)
+    userIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .describe(
+        "The users to invite again, at least one. See users_getEmployees (status Invited or Inactive), users_getCustomers and users_getSuppliers."
+      )
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, input) {
@@ -422,34 +416,33 @@ export const resendInvites = defineServiceFn({
   }
 });
 
-/**
- * Revoke pending invites, so the links already sent stop working.
- *
- * @remarks
- * Revoking deactivates the user, so it needs Full on Accounts, as the
- * lists' Revoke Invite does. Only an invite not yet accepted is taken:
- * every user must have an invite here that is not accepted, and no membership
- * in the company (an employee who already joined is deactivated with
- * users_deactivateUsers). Every invite still pending is marked revoked first,
- * and only its user is deactivated: an invite accepted in the meantime is
- * left alone. An invite already revoked is not revoked again, but its user is
- * deactivated again, which finishes a deactivation that did not run. One user
- * is deactivated at once (and, on Cloud, the subscription's seat count
- * updated); several are deactivated by a job, which skips a user whose invite
- * was sent again or accepted since. A deactivation that fails before it
- * changes the account leaves the invite pending; one that may have changed
- * it, or could not be queued, leaves the invite revoked, and the job or a
- * revoke sent again finishes it. Each revocation that stands is written to
- * the audit log when the company keeps one. Returns how many invites this
- * call revoked.
- *
- * @param userIds - The invited users, from 1 to 100. See users_getEmployees (status Invited) and users_getUnrevokedInviteEmails.
- *
- * @mcp destructive
- */
 export const revokeInvites = defineServiceFn({
+  publish: "destructive",
+  title: "Revoke pending invites, so the links already sent stop working",
+  description: `Revoking deactivates the user, so it needs Full on Accounts, as the
+lists' Revoke Invite does. Only an invite not yet accepted is taken:
+every user must have an invite here that is not accepted, and no membership
+in the company (an employee who already joined is deactivated with
+users_deactivateUsers). Every invite still pending is marked revoked first,
+and only its user is deactivated: an invite accepted in the meantime is
+left alone. An invite already revoked is not revoked again, but its user is
+deactivated again, which finishes a deactivation that did not run. One user
+is deactivated at once (and, on Cloud, the subscription's seat count
+updated); several are deactivated by a job, which skips a user whose invite
+was sent again or accepted since. A deactivation that fails before it
+changes the account leaves the invite pending; one that may have changed
+it, or could not be queued, leaves the invite revoked, and the job or a
+revoke sent again finishes it. Each revocation that stands is written to
+the audit log when the company keeps one. Returns how many invites this
+call revoked.`,
   input: z.object({
-    userIds: z.array(z.string().min(1)).min(1).max(100)
+    userIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(100)
+      .describe(
+        "The invited users, from 1 to 100. See users_getEmployees (status Invited) and users_getUnrevokedInviteEmails."
+      )
   }),
   permission: { "users.accounts": "Full" },
   async run(ctx, { userIds }) {
@@ -497,31 +490,29 @@ export const revokeInvites = defineServiceFn({
   }
 });
 
-/**
- * Deactivate users in the company: remove their access and their grants
- * here.
- *
- * @remarks
- * Takes employees, customer accounts and supplier accounts, active or still
- * invited. Each user loses their membership, their permissions and their
- * groups in the company, and their open invite here is revoked. An
- * employee's job record (title, location, manager) stays. Refuses the
- * caller's own account, an Admin's unless the caller is an Admin (a
- * `forbidden` error), and a user with no membership, account or invite in
- * the company (a `notFound` error). One user is deactivated at once, and
- * `message` says how it went; several are deactivated by a job
- * (`queued: true`) a few moments later. To give an employee access back,
- * send the invite again (users_resendInvites); a customer or supplier
- * contact is invited again with users_inviteCustomerContact or
- * users_inviteSupplierContact.
- *
- * @param userIds - The users to deactivate, at least one. See users_getEmployees, users_getCustomers and users_getSuppliers.
- *
- * @mcp destructive
- */
 export const deactivateUsers = defineServiceFn({
+  publish: "destructive",
+  title:
+    "Deactivate users in the company: remove their access and their grants here",
+  description: `Takes employees, customer accounts and supplier accounts, active or still
+invited. Each user loses their membership, their permissions and their
+groups in the company, and their open invite here is revoked. An
+employee's job record (title, location, manager) stays. Refuses the
+caller's own account, an Admin's unless the caller is an Admin (a
+\`forbidden\` error), and a user with no membership, account or invite in
+the company (a \`notFound\` error). One user is deactivated at once, and
+\`message\` says how it went; several are deactivated by a job
+(\`queued: true\`) a few moments later. To give an employee access back,
+send the invite again (users_resendInvites); a customer or supplier
+contact is invited again with users_inviteCustomerContact or
+users_inviteSupplierContact.`,
   input: z.object({
-    userIds: z.array(z.string().min(1)).min(1)
+    userIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .describe(
+        "The users to deactivate, at least one. See users_getEmployees, users_getCustomers and users_getSuppliers."
+      )
   }),
   permission: { "users.accounts": "Full" },
   async run(ctx, { userIds }) {
@@ -835,22 +826,19 @@ const groupMembers = z
   )
   .min(1);
 
-/**
- * Create a group with its members.
- *
- * @remarks
- * Needs Create on Groups, as the New Group form does. Members are users
- * (`user_<id>`) and groups (`group_<id>`), each the company's (a `notFound`
- * error otherwise); a member sent twice is saved once. The group and its
- * members are saved together, or neither is.
- *
- * @param name - The group's name.
- * @param selections - The members, at least one: `user_<userId>` (see users_getEmployees) or `group_<groupId>` (see users_getGroups).
- *
- * @mcp
- */
 export const createGroup = defineServiceFn({
-  input: z.object({ name: z.string().trim().min(1), selections: groupMembers }),
+  publish: true,
+  title: "Create a group with its members",
+  description: `Needs Create on Groups, as the New Group form does. Members are users
+(\`user_<id>\`) and groups (\`group_<id>\`), each the company's (a \`notFound\`
+error otherwise); a member sent twice is saved once. The group and its
+members are saved together, or neither is.`,
+  input: z.object({
+    name: z.string().trim().min(1).describe("The group's name."),
+    selections: groupMembers.describe(
+      "The members, at least one: `user_<userId>` (see users_getEmployees) or `group_<groupId>` (see users_getGroups)."
+    )
+  }),
   permission: { "users.groups": "Create" },
   async run(ctx, { name, selections }) {
     const members = service.groupMembersOf(selections);
@@ -870,27 +858,20 @@ export const createGroup = defineServiceFn({
   }
 });
 
-/**
- * Rename a group and replace its members.
- *
- * @remarks
- * Needs Edit on Groups. The members sent replace every member the group
- * had, in one write with the name. Each member must be the company's (a
- * `notFound` error otherwise) and a group is never its own member (a
- * `validation` error); a member sent twice is saved once. Refused when the
- * group is not the company's.
- *
- * @param id - The group. See users_getGroups.
- * @param name - The group's name.
- * @param selections - Every member, at least one: `user_<userId>` (see users_getEmployees) or `group_<groupId>` (see users_getGroups).
- *
- * @mcp
- */
 export const updateGroup = defineServiceFn({
+  publish: true,
+  title: "Rename a group and replace its members",
+  description: `Needs Edit on Groups. The members sent replace every member the group
+had, in one write with the name. Each member must be the company's (a
+\`notFound\` error otherwise) and a group is never its own member (a
+\`validation\` error); a member sent twice is saved once. Refused when the
+group is not the company's.`,
   input: z.object({
-    id: z.string().min(1),
-    name: z.string().trim().min(1),
-    selections: groupMembers
+    id: z.string().min(1).describe("The group. See users_getGroups."),
+    name: z.string().trim().min(1).describe("The group's name."),
+    selections: groupMembers.describe(
+      "Every member, at least one: `user_<userId>` (see users_getEmployees) or `group_<groupId>` (see users_getGroups)."
+    )
   }),
   permission: { "users.groups": "Edit" },
   async run(ctx, { id, name, selections }) {
@@ -1110,12 +1091,10 @@ export const certifyItarUser = defineServiceFn({
     });
   }
 });
-/**
- * The ITAR gate: does a valid, unexpired entity Rider acceptance exist for this company, and a valid user attestation for this user
- *
- * @mcp read
- */
 export const getItarCertificationStatus = defineServiceFn({
+  publish: "read",
+  title:
+    "The ITAR gate: does a valid, unexpired entity Rider acceptance exist for this company, and a valid user attestation for this user",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.itarCertifications": "View" },
   async run(ctx) {
@@ -1127,12 +1106,10 @@ export const getItarCertificationStatus = defineServiceFn({
   }
 });
 
-/**
- * The company's latest entity Rider acceptance, or null when nobody has accepted one yet
- *
- * @mcp read
- */
 export const getItarEntityCertification = defineServiceFn({
+  publish: "read",
+  title:
+    "The company's latest entity Rider acceptance, or null when nobody has accepted one yet",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -1146,12 +1123,10 @@ export const getItarEntityCertification = defineServiceFn({
   }
 });
 
-/**
- * Compliance report source: every active employee with their latest ITAR certification (version / date / expiry)
- *
- * @mcp read
- */
 export const getItarCertificationReport = defineServiceFn({
+  publish: "read",
+  title:
+    "Compliance report source: every active employee with their latest ITAR certification (version / date / expiry)",
   input: z.record(z.string(), z.unknown()),
   permission: { "settings.itarCertifications": "View" },
   async run(ctx) {
@@ -1165,12 +1140,9 @@ export const getItarCertificationReport = defineServiceFn({
   }
 });
 
-/**
- * Delete group
- *
- * @mcp destructive
- */
 export const deleteGroup = defineServiceFn({
+  publish: "destructive",
+  title: "Delete group",
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.groups": "Full" },
   async run(ctx, input) {
@@ -1181,12 +1153,9 @@ export const deleteGroup = defineServiceFn({
   }
 });
 
-/**
- * Get customers
- *
- * @mcp read
- */
 export const getCustomers = defineServiceFn({
+  publish: "read",
+  title: "Get customers",
   input: z.looseObject({
     limit: z
       .number()
@@ -1209,12 +1178,9 @@ export const getCustomers = defineServiceFn({
   }
 });
 
-/**
- * Get employee
- *
- * @mcp read
- */
 export const getEmployee = defineServiceFn({
+  publish: "read",
+  title: "Get employee",
   input: z.looseObject({ id: z.string() }),
   permission: { "users.accounts": "View" },
   async run(ctx, input) {
@@ -1229,12 +1195,9 @@ export const getEmployee = defineServiceFn({
   }
 });
 
-/**
- * Get unrevoked invite emails
- *
- * @mcp read
- */
 export const getUnrevokedInviteEmails = defineServiceFn({
+  publish: "read",
+  title: "Get unrevoked invite emails",
   input: z.record(z.string(), z.unknown()),
   permission: { "users.accounts": "View" },
   async run(ctx) {
@@ -1248,12 +1211,9 @@ export const getUnrevokedInviteEmails = defineServiceFn({
   }
 });
 
-/**
- * User ids in this company with a verified authenticator
- *
- * @mcp read
- */
 export const getUsersWithVerifiedMfa = defineServiceFn({
+  publish: "read",
+  title: "User ids in this company with a verified authenticator",
   input: z.record(z.string(), z.unknown()),
   permission: { "users.accounts": "View" },
   async run(ctx) {
@@ -1267,12 +1227,9 @@ export const getUsersWithVerifiedMfa = defineServiceFn({
   }
 });
 
-/**
- * Get employees
- *
- * @mcp read
- */
 export const getEmployees = defineServiceFn({
+  publish: "read",
+  title: "Get employees",
   input: z.looseObject({
     limit: z
       .number()
@@ -1295,12 +1252,9 @@ export const getEmployees = defineServiceFn({
   }
 });
 
-/**
- * Gets console operators — users with @console.internal emails
- *
- * @mcp read
- */
 export const getConsoleOperators = defineServiceFn({
+  publish: "read",
+  title: "Gets console operators (users with @console.internal emails)",
   input: z.looseObject({
     limit: z
       .number()
@@ -1323,12 +1277,9 @@ export const getConsoleOperators = defineServiceFn({
   }
 });
 
-/**
- * Get employee type
- *
- * @mcp read
- */
 export const getEmployeeType = defineServiceFn({
+  publish: "read",
+  title: "Get employee type",
   input: z.looseObject({ employeeTypeId: z.string() }),
   permission: { "users.employeeTypes": "View" },
   async run(ctx, input) {
@@ -1342,12 +1293,9 @@ export const getEmployeeType = defineServiceFn({
   }
 });
 
-/**
- * Get employee types
- *
- * @mcp read
- */
 export const getEmployeeTypes = defineServiceFn({
+  publish: "read",
+  title: "Get employee types",
   input: z.looseObject({
     limit: z
       .number()
@@ -1371,12 +1319,9 @@ export const getEmployeeTypes = defineServiceFn({
   }
 });
 
-/**
- * Get invitable
- *
- * @mcp read
- */
 export const getInvitable = defineServiceFn({
+  publish: "read",
+  title: "Get invitable",
   input: z.record(z.string(), z.unknown()),
   permission: { "users.accounts": "View" },
   async run(ctx) {
@@ -1387,12 +1332,9 @@ export const getInvitable = defineServiceFn({
   }
 });
 
-/**
- * Get modules
- *
- * @mcp read
- */
 export const getModules = defineServiceFn({
+  publish: "read",
+  title: "Get modules",
   input: z.record(z.string(), z.unknown()),
   permission: { "users.employeeTypes": "View" },
   async run() {
@@ -1400,12 +1342,9 @@ export const getModules = defineServiceFn({
   }
 });
 
-/**
- * Get group
- *
- * @mcp read
- */
 export const getGroup = defineServiceFn({
+  publish: "read",
+  title: "Get group",
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1416,12 +1355,9 @@ export const getGroup = defineServiceFn({
   }
 });
 
-/**
- * Get group members
- *
- * @mcp read
- */
 export const getGroupMembers = defineServiceFn({
+  publish: "read",
+  title: "Get group members",
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1435,12 +1371,9 @@ export const getGroupMembers = defineServiceFn({
   }
 });
 
-/**
- * Get groups
- *
- * @mcp read
- */
 export const getGroups = defineServiceFn({
+  publish: "read",
+  title: "Get groups",
   input: z.looseObject({
     limit: z
       .number()
@@ -1464,12 +1397,9 @@ export const getGroups = defineServiceFn({
   }
 });
 
-/**
- * Get group emails
- *
- * @mcp read
- */
 export const getGroupEmails = defineServiceFn({
+  publish: "read",
+  title: "Get group emails",
   input: z.looseObject({ groupIds: z.array(z.string()) }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1480,12 +1410,9 @@ export const getGroupEmails = defineServiceFn({
   }
 });
 
-/**
- * Get user select groups
- *
- * @mcp read
- */
 export const getUserSelectGroups = defineServiceFn({
+  publish: "read",
+  title: "Get user select groups",
   input: z.looseObject({
     type: z.string().optional(),
     search: z.string().optional(),
@@ -1505,12 +1432,9 @@ export const getUserSelectGroups = defineServiceFn({
   }
 });
 
-/**
- * Get user select group members
- *
- * @mcp read
- */
 export const getUserSelectGroupMembers = defineServiceFn({
+  publish: "read",
+  title: "Get user select group members",
   input: z.looseObject({ groupId: z.string() }),
   permission: { "users.accounts": "View" },
   async run(ctx, input) {
@@ -1525,12 +1449,9 @@ export const getUserSelectGroupMembers = defineServiceFn({
   }
 });
 
-/**
- * Search users for select
- *
- * @mcp read
- */
 export const searchUsersForSelect = defineServiceFn({
+  publish: "read",
+  title: "Search users for select",
   input: z.looseObject({
     q: z.string(),
     type: z.string().optional(),
@@ -1550,12 +1471,9 @@ export const searchUsersForSelect = defineServiceFn({
   }
 });
 
-/**
- * Resolve user select ids
- *
- * @mcp
- */
 export const resolveUserSelectIds = defineServiceFn({
+  publish: true,
+  title: "Resolve user select ids",
   input: z.looseObject({ ids: z.array(z.string()) }),
   permission: { "users.accounts": "Edit" },
   async run(ctx, input) {
@@ -1567,12 +1485,9 @@ export const resolveUserSelectIds = defineServiceFn({
   }
 });
 
-/**
- * Get suppliers
- *
- * @mcp read
- */
 export const getSuppliers = defineServiceFn({
+  publish: "read",
+  title: "Get suppliers",
   input: z.looseObject({
     limit: z
       .number()
@@ -1809,12 +1724,9 @@ export const setOwnFlag = defineServiceFn({
   }
 });
 
-/**
- * Get notification preferences
- *
- * @mcp read
- */
 export const getNotificationPreferences = defineServiceFn({
+  publish: "read",
+  title: "Get notification preferences",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -1829,12 +1741,9 @@ export const getNotificationPreferences = defineServiceFn({
   }
 });
 
-/**
- * Upsert notification preference
- *
- * @mcp
- */
 export const upsertNotificationPreference = defineServiceFn({
+  publish: true,
+  title: "Upsert notification preference",
   input: z.looseObject({
     topic: z.string(),
     channel: z.enum(["email", "slack"]),
@@ -1852,12 +1761,9 @@ export const upsertNotificationPreference = defineServiceFn({
   }
 });
 
-/**
- * Get account
- *
- * @mcp read
- */
 export const getAccount = defineServiceFn({
+  publish: "read",
+  title: "Get account",
   input: z.looseObject({ id: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1868,12 +1774,9 @@ export const getAccount = defineServiceFn({
   }
 });
 
-/**
- * Return the connected user's own profile (id, email, name)
- *
- * @mcp read
- */
 export const getCurrentUser = defineServiceFn({
+  publish: "read",
+  title: "Return the connected user's own profile (id, email, name)",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -1884,12 +1787,9 @@ export const getCurrentUser = defineServiceFn({
   }
 });
 
-/**
- * Get all attribute categories
- *
- * @mcp read
- */
 export const getAllAttributeCategories = defineServiceFn({
+  publish: "read",
+  title: "Get all attribute categories",
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
@@ -1904,12 +1804,9 @@ export const getAllAttributeCategories = defineServiceFn({
   }
 });
 
-/**
- * Get attribute category with values
- *
- * @mcp read
- */
 export const getAttributeCategoryWithValues = defineServiceFn({
+  publish: "read",
+  title: "Get attribute category with values",
   input: z.looseObject({ categoryId: z.string() }),
   permission: "employee",
   async run(ctx, input) {
@@ -1925,12 +1822,9 @@ export const getAttributeCategoryWithValues = defineServiceFn({
   }
 });
 
-/**
- * Update public account
- *
- * @mcp
- */
 export const updatePublicAccount = defineServiceFn({
+  publish: true,
+  title: "Update public account",
   input: z.looseObject({
     id: z.string(),
     firstName: z.string(),

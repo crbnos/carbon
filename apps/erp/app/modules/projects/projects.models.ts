@@ -366,7 +366,9 @@ export const projectElementValidator = z
     budget: zfd.numeric(z.number().min(0).optional()),
     itemId: zfd.text(z.string().optional()),
     // Markdown from the API, the rich-text document as JSON from the New element modal.
-    description: optionalTiptapDoc,
+    description: optionalTiptapDoc.describe(
+      "The description as Markdown: headings, **bold**, _italic_, lists, links, quotes and code."
+    ),
     labelIds: zfd.repeatableOfType(z.string()).optional()
   })
   .refine((data) => data.type !== "Parameter" || data.isChargeable !== true, {
@@ -485,7 +487,11 @@ export const projectElementFieldUpdateValidator = z.object({
   field: z.enum(projectElementEditableFields, {
     error: "Field is required"
   }),
-  value: zfd.text(z.string().optional())
+  value: zfd
+    .text(z.string().optional())
+    .describe(
+      "The new value as text; empty clears it. `description` takes Markdown."
+    )
 });
 
 // --- Trace links -------------------------------------------------------------
@@ -705,14 +711,22 @@ export const billableItemActionValidator = z
   .object({
     ids: zfd
       .repeatableOfType(z.string().min(1))
-      .pipe(
-        z.array(z.string()).min(1, { message: "Choose at least one item" })
-      ),
-    action: z.enum(billableItemActions, { error: "Action is required" }),
-    reason: zfd.text(z.string().trim().optional()),
-    unitPrice: zfd.numeric(
-      z.number().min(0, { message: "The price cannot be negative" }).optional()
-    )
+      .pipe(z.array(z.string()).min(1, { message: "Choose at least one item" }))
+      .describe("The billable items to change."),
+    action: z
+      .enum(billableItemActions, { error: "Action is required" })
+      .describe("`hold`, `release`, `writeOff` or `price`."),
+    reason: zfd
+      .text(z.string().trim().optional())
+      .describe("Required to hold or write off."),
+    unitPrice: zfd
+      .numeric(
+        z
+          .number()
+          .min(0, { message: "The price cannot be negative" })
+          .optional()
+      )
+      .describe("The new unit price (`price`, one item only).")
   })
   .refine(
     (data) =>
@@ -832,7 +846,10 @@ export const timesheetCellValidator = z.object({
 /** A project member: who may charge time to a project that restricts it. */
 export const projectMemberValidator = z.object({
   projectId: z.string().min(1, { message: "Project is required" }),
-  userId: z.string().min(1, { message: "Employee is required" })
+  userId: z
+    .string()
+    .min(1, { message: "Employee is required" })
+    .describe("The employee's user id.")
 });
 
 /** Submits a week of the timesheet. DCAA mode also certifies it. */
@@ -3341,12 +3358,22 @@ export function planElementsFromSource(args: {
 
 /** Create Job from a Make to Order plan-line material. */
 export const createJobFromMaterialValidator = z.object({
-  materialId: z.string().min(1, { message: "Material is required" }),
-  quantity: zfd.numeric(
-    z.number().gt(0, { message: "Quantity must be greater than 0" })
-  ),
-  dueDate: zfd.text(z.string().optional()),
-  locationId: z.string().min(1, { message: "Location is required" })
+  materialId: z
+    .string()
+    .min(1, { message: "Material is required" })
+    .describe(
+      "The Make to Order plan line (a `projectElementMaterial` id). See projects_getProjectElementPlanLines."
+    ),
+  quantity: zfd
+    .numeric(z.number().gt(0, { message: "Quantity must be greater than 0" }))
+    .describe("How many to make, in the plan line's unit. Above 0."),
+  dueDate: zfd
+    .text(z.string().optional())
+    .describe("The job's due date, `YYYY-MM-DD`. Left out, the job has none."),
+  locationId: z
+    .string()
+    .min(1, { message: "Location is required" })
+    .describe("The location that makes the job.")
 });
 
 /**
@@ -3354,12 +3381,22 @@ export const createJobFromMaterialValidator = z.object({
  * action adds the plan line, so the job's card shows on the task.
  */
 export const newProjectJobValidator = z.object({
-  itemId: z.string().min(1, { message: "Part is required" }),
-  quantity: zfd.numeric(
-    z.number().gt(0, { message: "Quantity must be greater than 0" })
-  ),
-  dueDate: zfd.text(z.string().optional()),
-  locationId: z.string().min(1, { message: "Location is required" })
+  itemId: z
+    .string()
+    .min(1, { message: "Part is required" })
+    .describe(
+      "A part the company makes (replenishment Make, or Buy and Make)."
+    ),
+  quantity: zfd
+    .numeric(z.number().gt(0, { message: "Quantity must be greater than 0" }))
+    .describe("How many to make, in the part's unit. Above 0."),
+  dueDate: zfd
+    .text(z.string().optional())
+    .describe("The job's due date, `YYYY-MM-DD`. Left out, the job has none."),
+  locationId: z
+    .string()
+    .min(1, { message: "Location is required" })
+    .describe("The location that makes the job.")
 });
 
 /**
@@ -3378,13 +3415,28 @@ export const NEW_PURCHASE_ORDER = "new";
 
 /** Create PO line from a Purchase to Order plan-line material. */
 export const createPurchaseOrderLineFromMaterialValidator = z.object({
-  materialId: z.string().min(1, { message: "Material is required" }),
-  supplierId: z.string().min(1, { message: "Supplier is required" }),
-  quantity: zfd.numeric(
-    z.number().gt(0, { message: "Quantity must be greater than 0" })
-  ),
-  requiredDate: zfd.text(z.string().optional()),
-  purchaseOrderId: z.string().min(1, { message: "Choose a purchase order" })
+  materialId: z
+    .string()
+    .min(1, { message: "Material is required" })
+    .describe(
+      "The Purchase to Order plan line (a `projectElementMaterial` id). See projects_getProjectElementPlanLines."
+    ),
+  supplierId: z
+    .string()
+    .min(1, { message: "Supplier is required" })
+    .describe("The supplier to buy from."),
+  quantity: zfd
+    .numeric(z.number().gt(0, { message: "Quantity must be greater than 0" }))
+    .describe("How many to buy, in the plan line's unit. Above 0."),
+  requiredDate: zfd
+    .text(z.string().optional())
+    .describe(
+      "The line's required date, `YYYY-MM-DD`. Left out, the line has none."
+    ),
+  purchaseOrderId: z
+    .string()
+    .min(1, { message: "Choose a purchase order" })
+    .describe("A Draft purchase order of the supplier, or `new` for a new one.")
 });
 
 /**

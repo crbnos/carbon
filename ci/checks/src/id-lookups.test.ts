@@ -5,8 +5,8 @@
 // `scripts/lib/id-lookups`: which operation lists the ids an input field takes.
 import type { ManifestEntry } from "@carbon/api";
 import { afterAll, describe, expect, it } from "vitest";
+import { lookupSentence } from "../../../packages/api/src/catalog.server";
 import {
-  lookupSentence,
   resolveIdLookups,
   type ViewBase,
   viewBaseTables

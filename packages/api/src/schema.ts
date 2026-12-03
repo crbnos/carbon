@@ -102,6 +102,37 @@ export function jsonSchemaInput(
   };
 }
 
+/**
+ * A service function's own validator (`ServiceFn.safeParse`) as a VALIDATING
+ * Standard Schema for `.input()`, carrying its JSON Schema for the OpenAPI
+ * document. It passes the PARSED value on: the handler calls
+ * `ServiceFn.callParsed`, so the input is parsed once and a transform runs
+ * once. `jsonSchema` is computed on first use; the router builds ~1900
+ * procedures at module load and the spec needs them only when rendered.
+ */
+export function zodInput(
+  safeParse: (value: unknown) => z.ZodSafeParseResult<unknown>,
+  jsonSchema: () => Record<string, unknown>
+): CarbonJsonSchema {
+  let converted: Record<string, unknown> | undefined;
+  return {
+    "~standard": {
+      version: 1,
+      vendor: CARBON_VENDOR,
+      validate: (value: unknown) => {
+        const result = safeParse(value);
+        return result.success
+          ? { value: result.data }
+          : { issues: result.error.issues };
+      }
+    },
+    get jsonSchema() {
+      converted ??= jsonSchema();
+      return converted;
+    }
+  };
+}
+
 function compileJsonSchema(schema: unknown): z.ZodType | null {
   try {
     return z.fromJSONSchema(schema as Parameters<typeof z.fromJSONSchema>[0]);

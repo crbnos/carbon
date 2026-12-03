@@ -7,9 +7,12 @@
 
 import type { ManifestEntry } from "@carbon/api";
 import { CarbonJsonSchemaConverter, jsonSchema } from "@carbon/api/schema";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { OpenAPIGenerator } from "@orpc/openapi";
 import { call, type ORPCError } from "@orpc/server";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { getUnitOfMeasuresList } from "~/modules/items/items.server";
 import { type AuthedContext, base } from "./base.server";
 import { outputSchema, shapeHttpBody } from "./operations.server";
 import { buildProcedure } from "./router.server";
@@ -99,7 +102,7 @@ describe("Carbon API v1 spec and response shaping", () => {
   });
 
   it("returns single results bare and lists in the { results, count } envelope", () => {
-    // Schema and runtime shaping both key off isListOperation; they must agree.
+    // A paged operation is known to be a list before it runs; its schema says so.
     const single = meta({
       responseSchema: { type: "object", properties: { id: { type: "string" } } }
     });
@@ -117,12 +120,16 @@ describe("Carbon API v1 spec and response shaping", () => {
     expect(wrapped.required).toEqual(["results"]);
     expect(outputSchema(meta({ responseSchema: undefined }))).toEqual({});
 
-    expect(shapeHttpBody(single, { data: { id: "x" } })).toEqual({ id: "x" });
-    expect(shapeHttpBody(list, { data: [1], count: 7 })).toEqual({
+    // The body is shaped from the dispatch result itself: a paged result is
+    // marked, any other array is a list.
+    expect(shapeHttpBody({ data: { id: "x" }, list: false })).toEqual({
+      id: "x"
+    });
+    expect(shapeHttpBody({ data: [1], count: 7, list: true })).toEqual({
       results: [1],
       count: 7
     });
-    expect(shapeHttpBody(list, { data: [] })).toEqual({
+    expect(shapeHttpBody({ data: [], list: true })).toEqual({
       results: [],
       count: null
     });
@@ -139,18 +146,18 @@ describe("Carbon API v1 spec and response shaping", () => {
   });
 
   it("names the failing fields when a real procedure rejects its input", async () => {
-    const procedure = buildProcedure(
-      meta({
-        schema: {
-          type: "object",
-          properties: {
-            name: { type: "string" },
-            quantity: { type: "number" }
-          },
-          required: ["name"]
-        }
+    const input = z.object({
+      name: z.string(),
+      quantity: z.number().optional()
+    });
+    const procedure = buildProcedure({
+      ...meta({}),
+      fn: defineServiceFn({
+        input,
+        permission: "employee",
+        run: async () => null
       })
-    );
+    });
 
     const err: any = await call(
       procedure,
@@ -170,14 +177,15 @@ describe("Carbon API v1 spec and response shaping", () => {
     cause: unknown,
     input: object = {}
   ): Promise<ORPCError<string, any>> {
-    const procedure = buildProcedure(
-      meta({
+    const procedure = buildProcedure({
+      ...meta({
         name: "items_getUnitOfMeasuresList",
         module: "items",
         serviceFn: { path: ["items", "getUnitOfMeasuresList"] },
         schema: { type: "object" }
-      })
-    );
+      }),
+      fn: getUnitOfMeasuresList
+    });
     const client = {
       from() {
         throw cause;

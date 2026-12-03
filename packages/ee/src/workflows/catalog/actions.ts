@@ -48,7 +48,7 @@ export interface ActionDeclarationLike {
   outputs: Record<string, ValueType>;
   batchable: boolean;
   requireOneOf?: string[][];
-  /** A tool name in tool-metadata.json, dispatched at run time. */
+  /** An operation name of the catalog (`module_function`), dispatched at run time. */
   call?: string;
   /** Set by the generator for the expanded update family; never hand-written. */
   update?: { entity: string };

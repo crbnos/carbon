@@ -29,6 +29,7 @@ cd tests && pnpm exec vitest list integration/platform
 - A call from jobs, ee or the MES into the ERP: `PostingContract`, `posting`.
 - A signed server-to-server call: `signInternalCall`, `verifyInternalCall` (`packages/api/src/internal-call.ts`).
 - The helpers around a one-function operation: `payload`, `unwrap`.
+- What the API and the MCP publish: `buildOperationCatalog`, `publishedPermission` (`packages/api/src/catalog.server.ts`).
 
 ## Domain terms
 
@@ -37,14 +38,15 @@ cd tests && pnpm exec vitest list integration/platform
 - Refusal — a returned `CarbonError`. `ctx.transaction` rolls back on a returned refusal, not only on a throw.
 - Internal error — a failure that is not the caller's. Its message is withheld and logged. A database refusal the caller can fix (a duplicate, a missing reference) goes out as that refusal instead (`databaseRefusal`).
 - Posting — an ERP write that `@carbon/jobs`, `@carbon/ee` or the MES needs but cannot import. The contract is here; the ERP registers the implementations with `registerPostings`. A new caller adds its posting to `PostingContract`, and the ERP fails to typecheck until it implements it.
-- Manifest — the generated list of every operation (`ManifestEntry`). The data is `tool-metadata.json` in the ERP, written by `pnpm generate:mcp` and not committed. Its digest is committed and checked by `pnpm check:manifest`.
-- Input and output wrappers — `jsonSchemaInput` validates a request. `jsonSchema` validates nothing, because the HTTP body is reshaped after the operation returns and does not match the declared response schema.
+- Catalog — every operation whose definition sets `publish`, built from the router at startup (`buildOperationCatalog`): its title, description and permission from the definition, its input schema from its zod validator, and from the generated `OPERATION_FACTS` what only the type checker knows: its response schema, whether a list pages, and where an id input comes from. The API and the MCP run from it.
+- Manifest — the catalog as data. `pnpm generate:mcp` writes the facts, then snapshots the catalog into `tool-manifest.digest.json` (committed; CI fails when stale) and the gitignored `tool-metadata.json` the docs read.
+- Input and output wrappers — `zodInput` validates a request with the operation's own validator and passes the original value through. `jsonSchemaInput` validates against a JSON Schema. `jsonSchema` validates nothing, because the HTTP body is reshaped after the operation returns and does not match the declared response schema.
 - Identity on a payload — `payload` overwrites `companyId` and the audit fields from the caller, whatever the input holds. `userId` is set only on request, because some inputs name another user with it.
 - Stock stripe — a project's stock, or common stock (null). See `apps/erp/app/modules/inventory/docs/inventory-system.md` (Project stock).
 
 ## Never
 
-- Hand-edit the manifest or its digest. Change the generator (`scripts/lib/service-fn-metadata.ts`) and the manifest types together.
+- Hand-edit the generated facts or the digest; run `pnpm generate:mcp`. The generator imports `classify` and `publishedPermission` from the catalog, so the two cannot disagree on a permission.
 - Import app code. An app hands in its router and context through `registerCarbon`, and the type of `api` through `Register` in `@carbon/auth/auth.server`.
 - Rename `packages/api/src/internal-call.ts` to a `.server` file. MES services that client components import load it lazily, and React Router refuses a `.server` import anywhere in the client graph.
 - Import `@orpc/openapi` as a value in `packages/api/src/schema.ts`. It is a devDependency; keep the import type-only.
@@ -56,7 +58,7 @@ cd tests && pnpm exec vitest list integration/platform
 - apps/mes — calls postings through the ERP's internal endpoint (`erpPosting`), with the input schemas of the client-safe `postings` export.
 - @carbon/jobs and @carbon/ee — call `posting` and `postingOrThrow`.
 - @carbon/auth — `authorize` returns the bound `api`. This package depends on it, never the reverse at run time.
-- scripts — `scripts/lib/service-fn-metadata.ts` and `scripts/lib/manifest-digest.ts` write and hash the manifest.
+- scripts — `scripts/lib/operation-facts.ts` writes the facts; `scripts/lib/manifest-digest.ts` hashes the manifest.
 - Browser — the MES client imports the `postings` and `stock-stripes` exports, so they must stay free of server imports. A `.server` export never reaches the browser.
 
 ## Typecheck

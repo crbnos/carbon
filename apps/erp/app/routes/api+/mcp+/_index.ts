@@ -26,7 +26,7 @@ import type { AuthedContext } from "../v1+/lib/base.server";
 //
 // They load on the first MCP request, not at module scope. The dev server
 // evaluates every route module on its first request, and the manifest
-// (tool-metadata.json, ~20 MB of JSON) plus the dispatcher it pulls in were
+// (the operation catalog over every service module) plus the dispatcher were
 // among the largest things it held — for a route most sessions never call.
 type McpDeps = McpServerDeps<AuthedContext>;
 let mcpDeps: Promise<McpDeps> | undefined;
@@ -34,19 +34,23 @@ function loadMcpDeps(): Promise<McpDeps> {
   if (mcpDeps) return mcpDeps;
   const loading: Promise<McpDeps> = Promise.all([
     import("../v1+/lib/call.server"),
-    import("../v1+/lib/operations.server"),
-    import("./lib/tool-metadata.json")
+    import("../v1+/lib/operations.server")
   ]).then(
-    ([{ callOperation }, { isListOperation, operationsByName }, json]) => {
-      const toolMetadata = json.default;
+    ([
+      { callOperation },
+      { OPERATIONS, isListOperation, operationsByName }
+    ]) => {
+      const tools: ManifestEntry[] = OPERATIONS;
       return {
         callOperation,
         operationsByName,
         isListOperation,
-        catalogSearch: createCatalogSearch(
-          toolMetadata.tools as unknown as ManifestEntry[]
-        ),
-        toolMetadata
+        catalogSearch: createCatalogSearch(tools),
+        toolMetadata: {
+          tools,
+          totalTools: tools.length,
+          modules: new Set(tools.map((tool) => tool.module)).size
+        }
       };
     }
   );

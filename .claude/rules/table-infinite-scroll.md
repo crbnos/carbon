@@ -52,7 +52,7 @@ Applies when you write or change an ERP list: its loader, its service query, its
 
 - Put an `.order()` before `setGenericQueryFilters`: the cursor follows only the sorts it applies.
 - Filter a search on a per-row computed text: Postgres builds every row's text before it can drop one.
-- Put `cursor` in an `@mcp` service function's input. MCP and the API page by `limit` + `offset`; a function only the loader calls carries no `@mcp` tag (`getAccountLedgerLines`).
+- Put `cursor` in a published service function's input. MCP and the API page by `limit` + `offset`; a function only the loader calls has no `publish` (`getAccountLedgerLines`).
 - Type a list's `dataKey`, `listKey` or `idColumn` in a table: `listInfinite` builds them from the registry, so they cannot drift.
 - Lock column widths with `table-layout: fixed`; `useGrowOnlyColumnWidths` holds each column at its widest so far.
 - Read a single-load list with `cursor: null`: it asks for one row over the limit, PostgREST's `max_rows` cuts it, and a full list looks complete.

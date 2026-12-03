@@ -560,8 +560,20 @@ export const rejectInspectionInput = z.object({
   id: z.string(),
   nonConformanceTypeId: z.string().nullish(),
   createNcr: z.boolean().default(true),
-  reason: z.string().trim().max(2000).nullish(),
-  requireOpen: z.boolean().optional()
+  reason: z
+    .string()
+    .trim()
+    .max(2000)
+    .nullish()
+    .describe(
+      "Why the lot is rejected. Required when no characteristic reached its rejection number and no sample failed (a suspected counterfeit, the wrong part, transit damage); stored as the lot's notes."
+    ),
+  requireOpen: z
+    .boolean()
+    .optional()
+    .describe(
+      "Refuse a lot that is already dispositioned. Left off, rejecting a rejected lot again retries its write-off."
+    )
 });
 
 export const rescheduleInput = z.object({ jobId: z.string() });

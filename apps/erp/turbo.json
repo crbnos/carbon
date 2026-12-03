@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "dependsOn": ["$TURBO_EXTENDS$"],
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/locale/locales/*/erp.po",
@@ -11,10 +11,10 @@
       ]
     },
     "test": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$"]
     },
     "typecheck": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "dependsOn": ["$TURBO_EXTENDS$"],
       // tests/ typechecks itself (@carbon/tests); the app's own tests import
       // these helpers.
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/tests/helpers/**/*.ts"],
