@@ -45,6 +45,19 @@ export const receipt = defineRecord({
       },
       /** What its pages must show. */
       assert: {
+        /** Its void dialog refuses, saying `reason`. */
+        async cannotVoid(reason: string | RegExp) {
+          await app.goto(`/x/receipt/${receipt.id}/details`);
+          await ui.press("More options");
+          await ui.press("Void");
+          await ui.in("dialog").press("Void Receipt", { saves: true });
+          await ui.in("dialog").sees("The receipt was not voided", reason);
+        },
+        /** Its lines go into this storage unit. */
+        async receivesInto(storageUnit: string) {
+          await app.goto(`/x/receipt/${receipt.id}/details`);
+          await ui.sees(storageUnit);
+        },
         /** Its post dialog refuses, saying `reason`. */
         async cannotPost(reason: string) {
           await app.goto(`/x/receipt/${receipt.id}/details`);

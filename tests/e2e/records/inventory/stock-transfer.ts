@@ -2,7 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  form,
+  type TestFormInput
+} from "@carbon/testing/helpers";
+import type { stockTransferLineValidator } from "~/modules/inventory/inventory.models";
+
+const line =
+  form<TestFormInput<typeof stockTransferLineValidator>>("stockTransfer.line");
 
 /** Started from what it moves: `receipt.putAway()`. */
 export const stockTransfer = defineRecord({
@@ -15,6 +23,21 @@ export const stockTransfer = defineRecord({
       async pick() {
         await app.goto(page);
         await ui.press("Pick", { saves: true });
+      },
+      /** Lets it be picked. */
+      async release() {
+        await app.goto(page);
+        await ui.press("Release", { saves: true });
+      },
+      /** Changes the line of `part`. */
+      async editLine(
+        part: { readableId: string },
+        input: TestFormInput<typeof stockTransferLineValidator>
+      ) {
+        await app.goto(page);
+        await ui.press(`Line options for ${part.readableId}`);
+        await ui.press("Edit Line");
+        await ui.save(line, input);
       },
       /** Puts its only line back where it was picked from. */
       async unpick() {

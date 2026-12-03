@@ -33,6 +33,17 @@ export const inspection = defineRecord({
         const id = await ui.recordId("issue");
         return bindRecord(issue, { id }, context);
       },
+      /** Accepts `accepted` of the lot; the rest is held under the issue this
+       *  opens. */
+      async acceptPart(accepted: number) {
+        await app.goto(`/x/inspection/${inspection.id}`);
+        await ui.press("Partial");
+        await ui.in("dialog").type("Accepted quantity", accepted);
+        await ui.in("dialog").type("Reason (optional)", faker.lorem.sentence());
+        await ui.in("dialog").press("Mark Partial", { saves: true });
+        const id = await ui.recordId("issue");
+        return bindRecord(issue, { id }, context);
+      },
       assert: {
         /** Opened again, its grid shows each reading: those in tolerance as
          *  typed, one out of it flagged as above or below its limits. */
