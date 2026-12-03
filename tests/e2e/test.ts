@@ -24,6 +24,7 @@ import { salesInvoice } from "./records/invoicing/sales-invoice.ts";
 import { itemPostingGroup } from "./records/items/item-posting-group.ts";
 import { part } from "./records/items/part.ts";
 import { service } from "./records/items/service.ts";
+import { assemblyInstructions } from "./records/production/assembly-instruction.ts";
 import { demandForecast } from "./records/production/demand-forecast.ts";
 import { bulkJobs, job } from "./records/production/job.ts";
 import { operationBatch } from "./records/production/operation-batch.ts";
@@ -51,6 +52,7 @@ export { expect } from "@carbon/testing/helpers";
 /** Every record a test can start from: `carbon.part.create(…)`. One line each. */
 function bindRecords(context: Context) {
   return {
+    assemblyInstructions: assemblyInstructions(context),
     bulkJobs: bindCreate(bulkJobs, context),
     contract: bindCreate(contract, context),
     customer: bindCreate(customer, context),
