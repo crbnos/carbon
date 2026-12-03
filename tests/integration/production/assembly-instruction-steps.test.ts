@@ -116,3 +116,47 @@ test("a published instruction's steps cannot be changed", async ({
     "Only draft instructions can be edited"
   );
 });
+
+test("a sub-assembly's steps play directly before it, and it joins the build at a later step", async ({
+  company
+}) => {
+  const steps = editor(company, await newInstruction(company));
+  const bracket = await steps.addStep("Bracket");
+  const frame = await steps.addStep("Frame");
+
+  const subAssembly = await steps.makeSubAssembly(bracket);
+  await steps.addStep("Bolts", subAssembly);
+  await steps.joinAt(subAssembly, frame);
+
+  expect(await steps.steps()).toEqual([
+    { step: "Bracket", in: "sub-assembly", joinsAt: null },
+    { step: "Bolts", in: "sub-assembly", joinsAt: null },
+    { step: "sub-assembly", in: null, joinsAt: "Frame" },
+    top("Frame")
+  ]);
+  // A step already in it, or its own step as the place it joins, is refused.
+  await expect(steps.makeSubAssembly(bracket)).rejects.toThrow(
+    "This step is already in a sub-assembly"
+  );
+  await expect(steps.joinAt(subAssembly, bracket)).rejects.toThrow(
+    "A sub-assembly can't be used by one of its own steps"
+  );
+});
+
+test("ungrouping a sub-assembly keeps its steps where they were, in the main build", async ({
+  company
+}) => {
+  const steps = editor(company, await newInstruction(company));
+  const bracket = await steps.addStep("Bracket");
+  await steps.addStep("Frame");
+  const subAssembly = await steps.makeSubAssembly(bracket);
+  await steps.addStep("Bolts", subAssembly);
+
+  await steps.ungroup(subAssembly);
+
+  expect(await steps.steps()).toEqual([
+    top("Bracket"),
+    top("Bolts"),
+    top("Frame")
+  ]);
+});
