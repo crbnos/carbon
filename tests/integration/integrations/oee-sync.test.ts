@@ -116,6 +116,8 @@ test("Sense being down stops the run at the first station, which keeps the error
     companyId: company.companyId,
     integrationId: "sense"
   });
+  if (run.skipped !== undefined)
+    throw new Error(`the run was skipped: ${run.skipped}`);
 
   expect(run.stopped).toMatch(/failed with 503/);
   expect(run.failed).toHaveLength(1);
@@ -148,6 +150,8 @@ test("a station that cannot be read keeps its error and cursor, and the others s
     companyId: company.companyId,
     integrationId: "sense"
   });
+  if (run.skipped !== undefined)
+    throw new Error(`the run was skipped: ${run.skipped}`);
 
   expect(run.stopped).toBeUndefined();
   expect(run.failed).toEqual([devices[1]?.id]);

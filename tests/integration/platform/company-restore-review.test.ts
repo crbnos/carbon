@@ -130,6 +130,7 @@ async function restore(f: Company, backup: string) {
     logger
   );
   if (!("snapshotPath" in result)) throw new Error("the restore was skipped");
+  if (!result.snapshotPath) throw new Error("the restore kept no snapshot");
   return { restoreRunId, snapshot: result.snapshotPath };
 }
 
