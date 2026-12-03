@@ -97,6 +97,8 @@ function StepLinkOption({
 }) {
   return (
     <CommandItem
+      // Its name and what it reads under it, as a reader names the option.
+      aria-label={[item.name, item.secondary].filter(Boolean).join(" ")}
       value={`${item.name} ${item.secondary ?? ""} ${item.id}`}
       onSelect={() => onAdd(item.id)}
       className="flex items-center justify-between gap-4"

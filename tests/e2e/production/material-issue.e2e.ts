@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { unique } from "@carbon/testing/helpers";
+import { faker, unique } from "@carbon/testing/helpers";
 import { type Carbon, test } from "../test.ts";
 
 test.describe("production.material-issue", () => {
@@ -80,6 +80,89 @@ test.describe("production.material-issue", () => {
       { quantity: 0.5, status: "Consumed" }
     ]);
   });
+
+  test("marking an assembly step done takes its parts from stock once per unit, and moves to the next unit", async ({
+    carbon
+  }) => {
+    const material = await carbon.part.create({
+      defaultStorageUnitId: undefined
+    });
+    const stocked = (await carbon.storageUnit.create()).name;
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: stocked,
+      quantity: 10
+    });
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 2 });
+    const operation = await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter(),
+      operationType: "Assembly"
+    });
+    await job.addMaterial({
+      part: material,
+      quantity: 1,
+      operation: operation.entered.description
+    });
+    await operation.addStep({
+      name: faker.commerce.productAdjective(),
+      image: pixel,
+      parts: [material]
+    });
+    await job.release();
+
+    await operation.markStepDone();
+    await material.assert.holds(stocked, "9");
+
+    // The view has moved to the next unit, whose step takes its own part.
+    await operation.markStepDone();
+    await material.assert.holds(stocked, "8");
+  });
+
+  test("a material whose own storage unit is short takes what that unit holds, then the rest from the fullest other", async ({
+    carbon
+  }) => {
+    // Its own storage unit, the part's default, holds 1; another holds 10.
+    const material = await carbon.part.create();
+    const own = await carbon.setup.storageUnit();
+    const other = (await carbon.storageUnit.create()).name;
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: own,
+      quantity: 1
+    });
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: other,
+      quantity: 10
+    });
+    const { operation } = await releasedJob(carbon, 1, material, 3);
+
+    await operation.logCompleted(1);
+
+    await material.assert.holds(other, "8");
+    await material.assert.hasStock(8);
+  });
+
+  test("an issue of a material whose own storage unit is empty comes from the unit that holds it", async ({
+    carbon
+  }) => {
+    // Its own storage unit, the part's default, is empty; another holds 10.
+    const material = await carbon.part.create();
+    const other = (await carbon.storageUnit.create()).name;
+    await material.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: other,
+      quantity: 10
+    });
+    const { operation } = await releasedJob(carbon, 1, material, 1);
+
+    await operation.issue(material, 1);
+
+    await material.assert.holds(other, "9");
+    await material.assert.hasStock(9);
+  });
 });
 
 /** A released job of `quantity`, with one operation that takes
@@ -104,3 +187,13 @@ async function releasedJob(
   await job.release();
   return { job, operation };
 }
+
+/** A 1 × 1 PNG: the smallest picture a browser draws. */
+const pixel = {
+  name: "step.png",
+  mimeType: "image/png",
+  buffer: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64"
+  )
+};

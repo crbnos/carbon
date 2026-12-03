@@ -32,6 +32,8 @@ export interface OperationInput {
   /** Where it is done, and the process done there, as their pickers list them
    *  (`carbon.setup.workCenter()`). */
   workCenter: { name: string; process: string };
+  /** What kind of work it is; an Assembly is worked step by step in the MES. */
+  operationType?: "Assembly";
 }
 
 /** A date as the app writes it: "Dec 5, 2026". */
@@ -48,6 +50,7 @@ export const operation = defineRecord({
     await ui.action("operation.showLabor").tap();
     const entered = await ui.save(newOperation, {
       processId: input.workCenter.process,
+      operationType: input.operationType,
       workCenterId: input.workCenter.name,
       description: faker.commerce.productDescription(),
       laborTime: faker.number.int({ min: 1, max: 60 })
@@ -93,15 +96,34 @@ export const operation = defineRecord({
         await ui.action("operation.logCompleted").tap();
         await ui.save(completed, { quantity });
       },
-      /** Adds a step named `name` to it, with `image` as its one slide. */
-      async addStep({ name, image }: { name: string; image: File }) {
+      /** Adds a step named `name` to it, with `image` as its one slide and
+       *  the `parts` of its materials put in at it. */
+      async addStep({
+        name,
+        image,
+        parts = []
+      }: {
+        name: string;
+        image: File;
+        parts?: { readableId: string; entered: { name?: string } }[];
+      }) {
         await app.goto(jobPage);
         await ui.named(operation.entered.description ?? "").click();
         await ui.press("Steps");
         await ui.press("Add Step");
         await ui.form("operation.step").attach("Add Slide", image);
+        for (const part of parts) {
+          await ui.press("Add parts");
+          await ui.press(`${part.readableId} ${part.entered.name}`);
+        }
         await ui.save(newStep, { name });
         await ui.sees(name);
+      },
+      /** Marks the current step of the current unit done, in the MES's
+       *  assembly view. */
+      async markStepDone() {
+        await openInMes();
+        await ui.press("Mark done", { saves: true });
       },
       /** Marks it done in the MES, whatever is still to make. */
       async finish() {
