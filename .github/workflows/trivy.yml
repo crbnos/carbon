@@ -332,17 +332,28 @@ jobs:
           echo "::error::Trivy could not scan $IMAGE after four tries."
           exit 1
 
+      # The report's script and Node version come from this workflow's commit:
+      # the image's commit can be older than the script.
+      - uses: actions/checkout@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          persist-credentials: false
+          path: .report
+          sparse-checkout: |
+            packages/dev/src/trivy-report.ts
+            .nvmrc
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
-          node-version-file: .nvmrc
+          node-version-file: .report/.nvmrc
           package-manager-cache: false
       - name: Report
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         env:
           IMAGE: ${{ matrix.image.name }}
         run: |
-          { echo "## $IMAGE"; node packages/dev/src/trivy-report.ts trivy.json; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## $IMAGE"; node .report/packages/dev/src/trivy-report.ts trivy.json; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Critical vulnerabilities with a fix
         run: |
