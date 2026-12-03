@@ -2471,13 +2471,9 @@ export const deleteUnitOfMeasure = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "parts.units": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteUnitOfMeasure(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+    const deleted = await service.deleteUnitOfMeasure(ctx.db, input.id);
+    // The tool has always answered with the deleted rows.
+    return deleted.map((row) => [row]);
   }
 });
 
@@ -3976,14 +3972,7 @@ export const getUnitOfMeasure = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "parts.units": "View" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.getUnitOfMeasure(
-        ctx.asCaller.supabase,
-        input.id as never,
-        ctx.company.id
-      )
-    );
+    return service.getUnitOfMeasure(ctx.db, input.id, ctx.company.id);
   }
 });
 
@@ -3996,13 +3985,7 @@ export const getUnitOfMeasureUsage = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "parts.units": "View" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.getUnitOfMeasureUsage(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+    return service.getUnitOfMeasureUsage(ctx.db, input.id);
   }
 });
 
@@ -4023,13 +4006,10 @@ export const getUnitOfMeasures = defineServiceFn({
   }),
   permission: { "parts.units": "View" },
   async run(ctx, input) {
-    return paged(
-      ctx,
-      await service.getUnitOfMeasures(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        payload(ctx, input).build() as never
-      )
+    return service.getUnitOfMeasures(
+      ctx.db,
+      ctx.company.id,
+      payload(ctx, input).build() as never
     );
   }
 });
@@ -4043,10 +4023,7 @@ export const getUnitOfMeasuresList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
   permission: "employee",
   async run(ctx) {
-    return unwrap(
-      ctx,
-      await service.getUnitOfMeasuresList(ctx.asCaller.supabase, ctx.company.id)
-    );
+    return service.getUnitOfMeasuresList(ctx.db, ctx.company.id);
   }
 });
 
@@ -6435,12 +6412,9 @@ export const createUnitOfMeasure = defineServiceFn({
   }),
   permission: { "parts.units": "Create" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertUnitOfMeasure(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
+    return service.upsertUnitOfMeasure(
+      ctx.db,
+      payload(ctx, input).forCreate() as never
     );
   }
 });
@@ -6513,12 +6487,9 @@ export const updateUnitOfMeasure = defineServiceFn({
     .required({ id: true }),
   permission: { "parts.units": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertUnitOfMeasure(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    return service.upsertUnitOfMeasure(
+      ctx.db,
+      payload(ctx, input).forUpdate() as never
     );
   }
 });

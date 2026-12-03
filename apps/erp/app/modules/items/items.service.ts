@@ -38,6 +38,7 @@ import {
   changeOrderStatus,
   makeMethodStatus
 } from "@carbon/database/lifecycle";
+import type { DatabaseClient } from "@carbon/database/postgrest";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
@@ -1039,13 +1040,8 @@ export async function deleteMethodOperationTool(
   );
 }
 
-export async function deleteUnitOfMeasure(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("unitOfMeasure").delete().eq("id", id).select("id")
-  );
+export function deleteUnitOfMeasure(db: DatabaseClient, id: string) {
+  return db.from("unitOfMeasure").delete().eq("id", id).select("id").single();
 }
 
 export async function getConfigurationRules(
@@ -2785,12 +2781,12 @@ export async function getTools(
   return query;
 }
 
-export async function getUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasure(
+  db: DatabaseClient,
   id: string,
   companyId: string
 ) {
-  return client
+  return db
     .from("unitOfMeasure")
     .select("*")
     .eq("id", id)
@@ -2803,23 +2799,20 @@ export async function getUnitOfMeasure(
  * empty means safe to delete (or id not visible to the caller). RPC-backed so
  * the answer doesn't depend on the caller's module permissions.
  */
-export async function getUnitOfMeasureUsage(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return client.rpc("get_unit_of_measure_usage", { p_id: id });
+export function getUnitOfMeasureUsage(db: DatabaseClient, id: string) {
+  return db.rpc("get_unit_of_measure_usage", { p_id: id });
 }
 
 export const UNIT_OF_MEASURES_PAGING: Paging = {
   defaultSorts: [{ column: "name", ascending: true }]
 };
 
-export async function getUnitOfMeasures(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasures(
+  db: DatabaseClient,
   companyId: string,
   args: GenericQueryFilters & { search: string | null }
 ) {
-  let query = client
+  let query = db
     .from("unitOfMeasure")
     .select("*", {
       count: listCount(args)
@@ -2830,19 +2823,15 @@ export async function getUnitOfMeasures(
     query = query.or(searchFilter(["name", "code"], args.search));
   }
 
-  query = setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
-  return query;
+  return setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
 }
 
 /**
  * Every unit of the company, inactive ones too: records that use an inactive
  * unit still show its name. The unit pickers offer active units only.
  */
-export async function getUnitOfMeasuresList(
-  client: SupabaseClient<Database>,
-  companyId: string
-) {
-  return client
+export function getUnitOfMeasuresList(db: DatabaseClient, companyId: string) {
+  return db
     .from("unitOfMeasure")
     .select("name, code, active")
     .eq("companyId", companyId)
@@ -7230,8 +7219,8 @@ export async function updateUnitsOfMeasureActive(
     .select("id");
 }
 
-export async function upsertUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function upsertUnitOfMeasure(
+  db: DatabaseClient,
   unitOfMeasure:
     | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
         companyId: string;
@@ -7245,7 +7234,7 @@ export async function upsertUnitOfMeasure(
       })
 ) {
   if ("id" in unitOfMeasure) {
-    return client
+    return db
       .from("unitOfMeasure")
       .update(sanitize(unitOfMeasure))
       .eq("id", unitOfMeasure.id)
@@ -7253,11 +7242,7 @@ export async function upsertUnitOfMeasure(
       .single();
   }
 
-  return client
-    .from("unitOfMeasure")
-    .insert([unitOfMeasure])
-    .select("id")
-    .single();
+  return db.from("unitOfMeasure").insert([unitOfMeasure]).select("id").single();
 }
 
 /**
