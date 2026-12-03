@@ -80,6 +80,7 @@ export const TestRegistry = {
     "onboarding.company",
     "onboarding.user",
     "operation.quantity",
+    "operation.step",
     "part",
     "part.costing",
     "part.inspection",

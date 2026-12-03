@@ -1562,6 +1562,7 @@ function StepsForm({
         onOpen={disclosure.onOpen}
       >
         <ValidatedForm
+          data-testid={getTestId("form", "operation.step")}
           action={path.to.newJobOperationStep}
           method="post"
           validator={operationStepValidator}

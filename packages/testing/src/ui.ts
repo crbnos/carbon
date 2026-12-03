@@ -54,6 +54,12 @@ export interface Ui {
    * this is then the dialog's own.
    */
   press(name: string, options?: { saves?: boolean }): Promise<void>;
+  /** Gives `file` to the file picker the button reading `name` opens, as a
+   *  person picks a file from their computer. */
+  attach(
+    name: string,
+    file: { name: string; mimeType: string; buffer: Buffer }
+  ): Promise<void>;
   /** Types into the box labelled so, for one that is in no form of its own. A
    *  date is given as YYYY-MM-DD. */
   type(label: string, value: string | number): Promise<void>;
@@ -440,6 +446,16 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
         }).not.toBe(leaving);
         await idle();
       }
+    },
+    async attach(name, file) {
+      await idle();
+      const chooser = page.waitForEvent("filechooser");
+      await scope
+        .getByRole("button", byName(withShortcut(name)))
+        .first()
+        .click();
+      await (await chooser).setFiles(file);
+      await idle();
     },
     async type(label, value) {
       await idle();

@@ -4,17 +4,24 @@
 
 import {
   defineRecord,
+  expect,
   faker,
   form,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type { nonScrapQuantityValidator } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
+import type { operationStepValidator } from "~/modules/shared/shared.models";
 
 const newOperation =
   form<TestFormInput<typeof jobOperationValidator>>("job.operation");
+const newStep =
+  form<TestFormInput<typeof operationStepValidator>>("operation.step");
 const completed =
   form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
+
+/** A file as a person picks it from their computer. */
+type File = { name: string; mimeType: string; buffer: Buffer };
 
 export interface OperationInput {
   job: { id: string };
@@ -66,6 +73,23 @@ export const operation = defineRecord({
         await ui.action("operation.logCompleted").tap();
         await ui.save(completed, { quantity });
       },
+      /** Adds a step named `name` to it, with `image` as its one slide. */
+      async addStep({ name, image }: { name: string; image: File }) {
+        await app.goto(jobPage);
+        await ui.named(operation.entered.description ?? "").click();
+        await ui.press("Steps");
+        await ui.press("Add Step");
+        await ui.form("operation.step").attach("Add Slide", image);
+        await ui.save(newStep, { name });
+        await ui.sees(name);
+      },
+      /** Marks it done in the MES, whatever is still to make. */
+      async finish() {
+        await openInMes();
+        await ui.press("More actions");
+        await ui.press("Mark as Done");
+        await ui.form("operation.quantity").submit();
+      },
       /** Completes the batch it is in, with what each job made. */
       async completeBatch(
         made: { job: { readableId: string }; quantity: number }[]
@@ -97,6 +121,24 @@ export const operation = defineRecord({
           await ui.named(operation.entered.description ?? "").click();
           await ui.action("operation.showLabor").tap();
           await ui.form("job.operation").shows(operation.entered);
+        },
+        /** Its MES page shows the step's slide, which opens full size and closes. */
+        async showsStepImageInMes(step: string) {
+          await openInMes();
+          await ui.sees(step);
+          await ui.press("Reference image 1");
+          await ui.in("dialog").press("Close");
+          await expect(ui.in("dialog").named("Close")).toHaveCount(0);
+        },
+        /** Logging `quantity` good parts in the MES is refused with `refusal`,
+         *  and nothing is logged. */
+        async refusesToLogCompleted(quantity: number, refusal: RegExp) {
+          await openInMes();
+          await ui.action("operation.logCompleted").tap();
+          await ui.save(completed, { quantity });
+          await ui.sees(refusal);
+          await openInMes();
+          await ui.sees(/^0 of \d+$/);
         },
         /** What its MES page says of its timer and the good parts logged. */
         async hasProgressInMes(progress: { timer: RegExp; completed: string }) {
