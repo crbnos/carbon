@@ -26086,7 +26086,8 @@ export async function synthesizeProjectRevenue(
   const monthStart = monthStartOf(periodEnd);
   const openIds = await clearProgressMonth(trx, ctx, { lines, monthStart });
   if (openIds.length === 0) return;
-  const open = lines.filter((line) => openIds.includes(line.id));
+  const openSet = new Set(openIds);
+  const open = lines.filter((line) => openSet.has(line.id));
 
   // A burden item has no ledger row: it counts by its own posting date.
   const earnedRows = await trx
