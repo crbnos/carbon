@@ -94,10 +94,13 @@ export function FieldMapping({
 }) {
   const { t } = useLingui();
   const initialized = useRef(false);
+  // Until the columns are matched there is no mapping to check: Next waits.
+  const [matching, setMatching] = useState(true);
   const { validate } = useFormContext();
   const { fileColumns, filePath, firstRows } = useCsvContext();
   const fetcher = useAction<typeof action>({
     onSettled: (data) => {
+      setMatching(false);
       if (data && Object.keys(data).length > 0 && !initialized.current) {
         initialized.current = true;
         setColumnMappings((prevMappings) => {
@@ -161,6 +164,7 @@ export function FieldMapping({
     ) {
       initialized.current = true;
       setColumnMappings(exactMatches);
+      setMatching(false);
       return;
     }
 
@@ -309,6 +313,8 @@ export function FieldMapping({
             <Button
               variant="secondary"
               type="button"
+              isDisabled={matching}
+              isLoading={matching}
               onClick={async () => {
                 if (currentStep === 0) {
                   const result = await validate();
