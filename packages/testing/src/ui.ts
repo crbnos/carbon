@@ -385,8 +385,17 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
       ))
         close.click();
     });
-    await introduction.click();
-    await expect(introduction).toHaveCount(0);
+    // The panel can be leaving on its own: the last page's, fading out after
+    // a move to a page with none. A click on it then waits for a button that
+    // never comes back, so each click is short and the panel's absence ends it.
+    await poll(
+      async () => {
+        if ((await introduction.count()) === 0) return true;
+        await introduction.click({ timeout: 1000 }).catch(() => undefined);
+        return (await introduction.count()) === 0;
+      },
+      { message: "the page's introduction would not close", timeout }
+    ).toBe(true);
     await settled(timeout);
   };
 
