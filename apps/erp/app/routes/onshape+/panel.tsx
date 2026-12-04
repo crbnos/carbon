@@ -41,7 +41,8 @@ function frameAncestors(...origins: (string | null)[]) {
 }
 
 /**
- * The one route Carbon allows to be framed, and only by Onshape.
+ * The one route Carbon allows to be framed: by Onshape, or by an integrations
+ * gateway in front of it.
  */
 export const headers: HeadersFunction = ({ loaderHeaders }) => ({
   "Content-Security-Policy":

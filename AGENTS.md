@@ -1,6 +1,6 @@
 # Carbon — Agent Guidelines
 
-Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`, `assembler` (Rust CAD geometry).
+Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`, `assembler` (Rust CAD geometry), `integrations-gateway` (Go; one Onshape listing for several instances).
 
 ## How this repo keeps its knowledge
 

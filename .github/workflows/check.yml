@@ -161,6 +161,31 @@ jobs:
       - *install
       - run: pnpm test ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
+  # The integrations gateway is Go with no module dependencies, so it needs
+  # none of the workspace install above: a Go toolchain and its own tests.
+  gateway:
+    name: Gateway
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/integrations-gateway/go.mod
+          # No go.sum (standard library only), so nothing to key a cache on.
+          cache: false
+      - name: Format, vet and test
+        working-directory: apps/integrations-gateway
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt would change: $unformatted" >&2
+            exit 1
+          fi
+          go vet ./...
+          go test ./...
+
   edge-functions:
     name: Edge Functions
     if: github.event_name == 'pull_request'
@@ -193,7 +218,7 @@ jobs:
   # forks: their token cannot edit the PR.
   label:
     name: Label
-    needs: [lint, typecheck, test, edge-functions]
+    needs: [lint, typecheck, test, gateway, edge-functions]
     if: >-
       !cancelled() && github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository

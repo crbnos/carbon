@@ -1,0 +1,19 @@
+{{define "head"}}<!doctype html>
+<html lang="en" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/static/gateway.css">
+</head>
+<body>{{end}}
+
+{{define "foot"}}<script src="/static/relay.js" defer></script>
+</body>
+</html>
+{{end}}
+
+{{define "options"}}<ul class="options">
+{{range .}}  <li><a class="option" href="{{.URL}}" data-instance="{{.ID}}"><span class="label">{{.Label}}</span><span class="host">{{.Host}}</span></a></li>
+{{end}}</ul>{{end}}
