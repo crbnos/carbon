@@ -31,9 +31,12 @@ import {
   indexFieldErrors,
   methodBomChanges,
   normalizeWarnings,
+  offeredDuplicates,
   patchPartStatuses,
+  removedDuplicates,
   replenishmentMismatches,
-  setAssetRows
+  setAssetRows,
+  setDuplicateKept
 } from "./review";
 import type { PanelPartStatus } from "./status";
 
@@ -489,7 +492,8 @@ describe("applyRequestBody", () => {
       edits: { "ASM-001": { name: "Base plate" } },
       excluded: ["PAD-005"],
       modelRows: [],
-      drawingRows: []
+      drawingRows: [],
+      removeLines: []
     });
   });
 
@@ -510,7 +514,8 @@ describe("applyRequestBody", () => {
       edits: { "PAD-005": { name: "Pad" } },
       excluded: [],
       modelRows: [],
-      drawingRows: []
+      drawingRows: [],
+      removeLines: []
     });
   });
 
@@ -925,6 +930,114 @@ describe("describeMethod", () => {
         new Set(["SUB-001"])
       )
     ).toEqual({ text: "SUB-001 · excluded", tone: "muted" });
+  });
+});
+
+describe("repeated hand lines", () => {
+  // ASM-001's Draft: PAD-005 x1 repeats Onshape's PAD-005 here, LEG-003 x1
+  // repeats SUB-1's line below; SUB-1 is written by the same push.
+  const repeated = (over: Partial<AssemblyPlanMethod> = {}) =>
+    method({
+      status: "draft",
+      parentItemId: "item-asm",
+      duplicates: [
+        {
+          readableId: "PAD-005",
+          quantity: 1,
+          lineId: "l-pad",
+          inThisMethod: true,
+          inSubAssemblies: []
+        },
+        {
+          readableId: "LEG-003",
+          quantity: 1,
+          lineId: "l-leg",
+          inThisMethod: false,
+          inSubAssemblies: ["SUB-1"]
+        }
+      ],
+      keeps: [{ readableId: "GLUE-01", quantity: 1, lineId: "l-glue" }],
+      ...over
+    });
+  const review = () =>
+    assemblyReview(
+      assemblyPlan({
+        methods: [
+          repeated(),
+          method({
+            parentPartNumber: "SUB-1",
+            writes: [
+              { index: "1", partNumber: "LEG-003", name: "Leg", quantity: 1 }
+            ]
+          })
+        ]
+      })
+    );
+  const ids = (map: Map<string, Array<{ lineId?: string }>>) =>
+    [...map.entries()].map(([parent, lines]) => [
+      parent,
+      lines.map((line) => line.lineId)
+    ]);
+
+  it("ticks every repeated line for removal and sends them", () => {
+    expect(ids(removedDuplicates(review()))).toEqual([
+      ["ASM-001", ["l-pad", "l-leg"]]
+    ]);
+    const body = applyRequestBody(review()) as { removeLines: string[] };
+    expect(body.removeLines).toEqual(["l-pad", "l-leg"]);
+  });
+
+  it("keeps an unticked line, and never offers a kept extra", () => {
+    const unticked = setDuplicateKept(review(), "l-pad", true);
+    expect(ids(removedDuplicates(unticked))).toEqual([["ASM-001", ["l-leg"]]]);
+    expect(ids(offeredDuplicates(unticked))).toEqual([
+      ["ASM-001", ["l-pad", "l-leg"]]
+    ]);
+    expect(
+      ids(removedDuplicates(setDuplicateKept(unticked, "l-pad", false)))
+    ).toEqual([["ASM-001", ["l-pad", "l-leg"]]]);
+  });
+
+  it("stops offering a line whose repeat is excluded", () => {
+    const excluded = { ...review(), excluded: new Set(["SUB-1", "PAD-005"]) };
+    expect(ids(offeredDuplicates(excluded))).toEqual([]);
+  });
+
+  it("counts removed and kept hand lines", () => {
+    expect(describeMethod(repeated(), new Set(), new Set(["l-pad"])).text).toBe(
+      "ASM-001 · Draft: 2 added, 0 replaced, 1 manual removed, 2 manual kept"
+    );
+  });
+
+  it("counts a push that only removes a repeated line", () => {
+    const plan = assemblyPlan({
+      items: [],
+      methods: [
+        method({
+          status: "draft",
+          parentItemId: "item-asm",
+          writes: [],
+          duplicates: [
+            {
+              readableId: "PAD-005",
+              quantity: 1,
+              lineId: "l-pad",
+              inThisMethod: true,
+              inSubAssemblies: []
+            }
+          ]
+        })
+      ]
+    });
+    plan.root = {
+      ...plan.root,
+      action: "reuse",
+      itemId: "item-asm",
+      released: { revision: "A" }
+    };
+    const pushing = assemblyReview(plan);
+    expect(applyCount(pushing)).toBe(1);
+    expect(applyCount(setDuplicateKept(pushing, "l-pad", true))).toBe(0);
   });
 });
 

@@ -16,6 +16,7 @@ export {
   changeNoticeDescriptionJson,
   createdItemExtras,
   defaultUnitOfMeasureCode,
+  duplicateRemovals,
   flattenNodes,
   mergeChangeNoticeEdit,
   mergeEditsForCreates,

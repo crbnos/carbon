@@ -100,6 +100,7 @@ import {
 import { generateTestLabelZPL } from "@carbon/documents/zpl";
 import type {
   DescriptionModes,
+  DuplicateLine,
   ItemEdit,
   ItemFieldSnapshot,
   MappedRowPlan,
@@ -177,6 +178,7 @@ import {
   loadReusableDrafts,
   ONSHAPE_OAUTH_SCOPES,
   type OnshapeOAuthIntegrationId,
+  pairCopiedLines,
   pairOwnedCopiedLines,
   peekPanelPlan,
   releaseExportSelection,
@@ -205,6 +207,7 @@ import {
   changeNoticeDescriptionJson,
   createdItemExtras,
   defaultUnitOfMeasureCode,
+  duplicateRemovals,
   externalIdForAssembly,
   externalIdForBomLine,
   externalIdForPart,
@@ -5262,9 +5265,18 @@ export async function ensureDraftMakeMethod(
     userId: string;
     /** Preloaded with `loadReusableDrafts`; null when none, omitted to read it here. */
     reusableDraft?: DraftCandidate | null;
+    /** Lines of the Active method whose copies the caller needs (`copiedLineIds`). */
+    mapLineIds?: string[];
   }
 ): Promise<
-  | { ok: true; id: string; created: boolean; version: number | null }
+  | {
+      ok: true;
+      id: string;
+      created: boolean;
+      version: number | null;
+      /** A new copy only: `mapLineIds` to their copies' ids, where paired. */
+      copiedLineIds: Map<string, string>;
+    }
   | { ok: false; error: string }
 > {
   const { itemId, activeMethodId, companyId, userId } = args;
@@ -5292,7 +5304,8 @@ export async function ensureDraftMakeMethod(
       ok: true,
       id: existing.id,
       created: false,
-      version: existing.version
+      version: existing.version,
+      copiedLineIds: new Map()
     };
   }
 
@@ -5313,7 +5326,7 @@ export async function ensureDraftMakeMethod(
   // The Draft, its copied BOM and routing, the line ownership and the marker
   // are one transaction: a failure in any of them leaves no Draft behind.
   try {
-    const draftId = await withTransaction(db, async (trx) => {
+    const copied = await withTransaction(db, async (trx) => {
       const draft = await createMakeMethodVersion(client, trx, {
         copyFromId: activeMethodId,
         // No `activate`: the push leaves live methods alone.
@@ -5326,11 +5339,12 @@ export async function ensureDraftMakeMethod(
           draft.error.message || "could not create a draft version"
         );
       }
-      await carryLineOwnership(trx, {
+      const copiedLineIds = await carryLineOwnership(trx, {
         sourceMethodId: activeMethodId,
         targetMethodId: draft.data.id,
         companyId,
-        userId
+        userId,
+        mapLineIds: args.mapLineIds ?? []
       });
       await trx
         .insertInto("externalIntegrationMapping")
@@ -5346,9 +5360,15 @@ export async function ensureDraftMakeMethod(
           createdBy: userId
         })
         .execute();
-      return draft.data.id;
+      return { draftId: draft.data.id, copiedLineIds };
     });
-    return { ok: true, id: draftId, created: true, version };
+    return {
+      ok: true,
+      id: copied.draftId,
+      created: true,
+      version,
+      copiedLineIds: copied.copiedLineIds
+    };
   } catch (error) {
     onshapeDraftMethodLogger.error("Failed to create an Onshape Draft", {
       companyId,
@@ -5370,6 +5390,7 @@ export async function ensureDraftMakeMethod(
  * Copy this integration's line mappings onto the copied lines: ownership is
  * keyed on line id, and unmapped copies would read as manual and be duplicated.
  * Runs in the transaction that copied the lines, so it reads them there.
+ * Returns the copies of `mapLineIds`, paired the same way.
  */
 async function carryLineOwnership(
   trx: KyselyTx,
@@ -5378,9 +5399,11 @@ async function carryLineOwnership(
     targetMethodId: string;
     companyId: string;
     userId: string;
+    mapLineIds: string[];
   }
-): Promise<void> {
-  const { sourceMethodId, targetMethodId, companyId, userId } = args;
+): Promise<Map<string, string>> {
+  const { sourceMethodId, targetMethodId, companyId, userId, mapLineIds } =
+    args;
 
   const mappings = await trx
     .selectFrom("externalIntegrationMapping")
@@ -5390,7 +5413,7 @@ async function carryLineOwnership(
     .where("entityType", "=", "methodMaterial")
     .where(sql<string>`"metadata"->>'makeMethodId'`, "=", sourceMethodId)
     .execute();
-  if (mappings.length === 0) return;
+  if (mappings.length === 0 && mapLineIds.length === 0) return new Map();
 
   const lines = (makeMethodId: string) =>
     trx
@@ -5411,6 +5434,15 @@ async function carryLineOwnership(
     targetLines,
     new Set(mappings.map((row) => row.entityId))
   );
+  const copies =
+    mapLineIds.length > 0
+      ? pairCopiedLines(sourceLines, targetLines)
+      : new Map<string, string>();
+  const copiedLineIds = new Map<string, string>();
+  for (const lineId of mapLineIds) {
+    const copy = copies.get(lineId);
+    if (copy) copiedLineIds.set(lineId, copy);
+  }
 
   const inserts = [];
   for (const mapping of mappings) {
@@ -5431,9 +5463,13 @@ async function carryLineOwnership(
       createdBy: userId
     });
   }
-  if (inserts.length === 0) return;
-
-  await trx.insertInto("externalIntegrationMapping").values(inserts).execute();
+  if (inserts.length > 0) {
+    await trx
+      .insertInto("externalIntegrationMapping")
+      .values(inserts)
+      .execute();
+  }
+  return copiedLineIds;
 }
 
 type MethodMaterialInsert =
@@ -5634,6 +5670,87 @@ export async function claimManualMethodLine(
     return {
       mappingId: null,
       error: error instanceof Error ? error.message : "line takeover failed"
+    };
+  }
+}
+
+/**
+ * Delete hand-entered BOM lines that repeat Onshape's, in one statement. A
+ * line goes only while it is on the named Draft, belongs to no correction and
+ * carries no `onshape-v2` ownership row: a review can be stale. Returns the
+ * ids deleted; any other line is left as it is.
+ */
+export async function removeManualMethodLines(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    lines: Array<{ lineId: string; makeMethodId: string }>;
+  }
+): Promise<
+  { removed: string[]; error: null } | { removed: null; error: string }
+> {
+  const { companyId, lines } = args;
+  if (lines.length === 0) return { removed: [], error: null };
+  try {
+    const deleted = await db
+      .deleteFrom("methodMaterial")
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or(
+          lines.map((line) =>
+            eb.and([
+              eb("id", "=", line.lineId),
+              eb("makeMethodId", "=", line.makeMethodId)
+            ])
+          )
+        )
+      )
+      .where("methodCorrectionId", "is", null)
+      // Active methods are never edited.
+      .where("makeMethodId", "in", (eb) =>
+        eb
+          .selectFrom("makeMethod")
+          .select("makeMethod.id")
+          .where("makeMethod.companyId", "=", companyId)
+          .where("makeMethod.status", "=", "Draft")
+      )
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom("externalIntegrationMapping")
+              .select("externalIntegrationMapping.id")
+              .where("externalIntegrationMapping.companyId", "=", companyId)
+              .where(
+                "externalIntegrationMapping.integration",
+                "=",
+                ONSHAPE_V2_INTEGRATION_ID
+              )
+              .where(
+                "externalIntegrationMapping.entityType",
+                "=",
+                "methodMaterial"
+              )
+              .whereRef(
+                "externalIntegrationMapping.entityId",
+                "=",
+                "methodMaterial.id"
+              )
+          )
+        )
+      )
+      .returning("id")
+      .execute();
+    return { removed: deleted.map((row) => row.id), error: null };
+  } catch (error) {
+    onshapePushLogger.error("Failed to remove repeated BOM lines for Onshape", {
+      companyId,
+      count: lines.length,
+      error
+    });
+    return {
+      removed: null,
+      error: error instanceof Error ? error.message : "line removal failed"
     };
   }
 }
@@ -6874,7 +6991,9 @@ export const onshapeAssemblyPushInput = z.object({
   /** Part numbers whose STEP model the reviewer picked. */
   modelRows: z.array(z.string().min(1)).default([]),
   /** Part numbers whose drawings the reviewer picked. */
-  drawingRows: z.array(z.string().min(1)).default([])
+  drawingRows: z.array(z.string().min(1)).default([]),
+  /** Hand-entered lines (line ids) the reviewer ticked for removal. */
+  removeLines: z.array(z.string().min(1)).default([])
 });
 
 type AssemblyPushSummary = {
@@ -6885,6 +7004,8 @@ type AssemblyPushSummary = {
   linesUnchanged: number;
   /** Manual lines now following Onshape; also counted in `linesWritten`. */
   linesTakenOver: number;
+  /** Manual lines removed for repeating a part Onshape lists. */
+  linesRemoved: number;
   descriptionsUpdated: number;
   /** Reused items whose mapped fields this push wrote. */
   fieldsUpdated: number;
@@ -6989,6 +7110,7 @@ export async function pushOnshapeAssembly(
     linesWritten: 0,
     linesUnchanged: 0,
     linesTakenOver: 0,
+    linesRemoved: 0,
     descriptionsUpdated: 0,
     fieldsUpdated: 0,
     methodsTouched: 0,
@@ -7343,6 +7465,34 @@ export async function pushOnshapeAssembly(
     })
   );
 
+  // Repeated hand lines the reviewer ticked, in methods this push writes. Only
+  // lines the plan offered are removed, and only after Onshape's line is written.
+  const writableParents = new Set(
+    plan.methods
+      .filter((planned) => {
+        const parentItem = itemByReadableId.get(planned.parentPartNumber);
+        return (
+          !!parentItem &&
+          methodByItemId.has(parentItem.id) &&
+          !refusalByItemId.has(parentItem.id)
+        );
+      })
+      .map((planned) => planned.parentPartNumber)
+  );
+  const plannedRemovals = duplicateRemovals(
+    plan.methods,
+    new Set(input.removeLines),
+    excluded,
+    (parent) => writableParents.has(parent)
+  );
+  for (const parent of [...plannedRemovals.keys()]) {
+    if (!writableParents.has(parent)) plannedRemovals.delete(parent);
+  }
+  // A new Draft copies the lines under new ids; the plan named the Active method's.
+  const copiedLineIdsByItemId = new Map<string, Map<string, string>>();
+  const targetLineId = (itemId: string, lineId: string) =>
+    copiedLineIdsByItemId.get(itemId)?.get(lineId) ?? lineId;
+
   // An Active method is written through a Draft, made before ownership is read:
   // ownership is keyed by method id, so a later Draft's lines would read as manual.
   const targetMethodByItemId = new Map<string, string>();
@@ -7447,8 +7597,10 @@ export async function pushOnshapeAssembly(
       }
       continue;
     }
+    const removals = plannedRemovals.get(planned.parentPartNumber) ?? [];
     if (
       !reusableDraftByItemId.has(parentItem.id) &&
+      removals.length === 0 &&
       !linesWouldChange(planned, method.id)
     ) {
       unchangedItemIds.add(parentItem.id);
@@ -7461,13 +7613,15 @@ export async function pushOnshapeAssembly(
       activeMethodId: method.id,
       companyId,
       userId,
-      reusableDraft: reusableDraftByItemId.get(parentItem.id) ?? null
+      reusableDraft: reusableDraftByItemId.get(parentItem.id) ?? null,
+      mapLineIds: removals.map((line) => line.lineId as string)
     });
     if (!draft.ok) {
       methodErrorByItemId.set(parentItem.id, draft.error);
       continue;
     }
     targetMethodByItemId.set(parentItem.id, draft.id);
+    copiedLineIdsByItemId.set(parentItem.id, draft.copiedLineIds);
     if (draft.created) {
       summary.draftVersionsCreated.push(
         draft.version === null
@@ -7498,6 +7652,14 @@ export async function pushOnshapeAssembly(
     );
   }
 
+  // Part numbers whose Onshape line this push left in place, per method parent.
+  const settledByParent = new Map<string, Set<string>>();
+  const settle = (parent: string, partNumber: string) => {
+    const settled = settledByParent.get(parent) ?? new Set<string>();
+    settled.add(partNumber);
+    settledByParent.set(parent, settled);
+  };
+
   for (const planned of plan.methods) {
     const parentLabel = planned.parentPartNumber;
     const parentItem = itemByReadableId.get(planned.parentPartNumber);
@@ -7509,9 +7671,13 @@ export async function pushOnshapeAssembly(
       continue;
     }
     if (unchangedItemIds.has(parentItem.id)) {
-      summary.linesUnchanged += planned.writes.filter(
+      const unchangedWrites = planned.writes.filter(
         (write) => !excluded.has(write.partNumber)
-      ).length;
+      );
+      summary.linesUnchanged += unchangedWrites.length;
+      for (const write of unchangedWrites) {
+        settle(parentLabel, write.partNumber);
+      }
       continue;
     }
     const refusal = refusalByItemId.get(parentItem.id);
@@ -7535,9 +7701,16 @@ export async function pushOnshapeAssembly(
       queue.push(row);
       reusableByItemId.set(row.itemId, queue);
     }
-    // Manual lines pair by part number in line order, as `pairManualLines` does at plan.
+    // Manual lines pair by part number in line order, as `pairManualLines` does at
+    // plan. A line ticked for removal is never taken over.
+    const ticked = new Set(
+      (plannedRemovals.get(parentLabel) ?? []).map((line) =>
+        targetLineId(parentItem.id, line.lineId as string)
+      )
+    );
     const manualByReadableId = new Map<string, ManualLineRow[]>();
     for (const row of ownership.manualRows.get(methodId) ?? []) {
+      if (ticked.has(row.lineId)) continue;
       const queue = manualByReadableId.get(row.readableId) ?? [];
       queue.push(row);
       manualByReadableId.set(row.readableId, queue);
@@ -7589,6 +7762,7 @@ export async function pushOnshapeAssembly(
           liveMappingIds.push(reuse.mappingId);
           order += 1;
           summary.linesUnchanged += 1;
+          settle(parentLabel, write.partNumber);
           continue;
         }
         const updated = await client
@@ -7629,6 +7803,7 @@ export async function pushOnshapeAssembly(
         liveMappingIds.push(reuse.mappingId);
         order += 1;
         summary.linesWritten += 1;
+        settle(parentLabel, write.partNumber);
         continue;
       }
 
@@ -7662,6 +7837,7 @@ export async function pushOnshapeAssembly(
         order += 1;
         summary.linesWritten += 1;
         summary.linesTakenOver += 1;
+        settle(parentLabel, write.partNumber);
         continue;
       }
 
@@ -7702,6 +7878,9 @@ export async function pushOnshapeAssembly(
       } else {
         summary.linesWritten += pendingInserts.length;
         liveMappingIds.push(...written.mappingIds);
+        for (const pending of pendingInserts) {
+          settle(parentLabel, String(pending.metadata.partNumber));
+        }
       }
     }
 
@@ -7757,6 +7936,25 @@ export async function pushOnshapeAssembly(
       }
     }
   }
+
+  await removeRepeatedManualLines({
+    db,
+    companyId,
+    plan,
+    plannedRemovals,
+    excluded,
+    settledByParent,
+    targetLine: (parent, lineId) => {
+      const parentItem = itemByReadableId.get(parent);
+      const makeMethodId = parentItem
+        ? targetMethodByItemId.get(parentItem.id)
+        : undefined;
+      return parentItem && makeMethodId
+        ? { lineId: targetLineId(parentItem.id, lineId), makeMethodId }
+        : null;
+    },
+    summary
+  });
 
   // A root released in Carbon keeps the link and model its release gave it.
   if (root.released) {
@@ -7880,6 +8078,89 @@ export async function pushOnshapeAssembly(
   });
 
   return panelReply({ summary }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/**
+ * Removes the repeated hand lines the reviewer ticked, once every method is
+ * written: a line goes only when Onshape's line for its part is in place in a
+ * method that lists it, so a failed write never loses demand.
+ */
+async function removeRepeatedManualLines(input: {
+  db: Kysely<KyselyDatabase>;
+  companyId: string;
+  plan: StoredAssemblyPlan;
+  plannedRemovals: Map<string, DuplicateLine[]>;
+  excluded: ReadonlySet<string>;
+  settledByParent: Map<string, Set<string>>;
+  /** The line's id on the Draft the push wrote, with that Draft. */
+  targetLine: (
+    parent: string,
+    lineId: string
+  ) => { lineId: string; makeMethodId: string } | null;
+  summary: AssemblyPushSummary;
+}): Promise<void> {
+  const { plannedRemovals, summary } = input;
+  if (plannedRemovals.size === 0) return;
+  const settled = duplicateRemovals(
+    input.plan.methods,
+    new Set(
+      [...plannedRemovals.values()].flatMap((lines) =>
+        lines.map((line) => line.lineId as string)
+      )
+    ),
+    input.excluded,
+    (parent, partNumber) =>
+      input.settledByParent.get(parent)?.has(partNumber) ?? false
+  );
+  const targets: Array<{
+    label: string;
+    lineId: string;
+    makeMethodId: string;
+  }> = [];
+  for (const [parent, lines] of plannedRemovals) {
+    const removable = new Set(
+      (settled.get(parent) ?? []).map((line) => line.lineId)
+    );
+    for (const line of lines) {
+      const label = `${parent} → ${line.readableId}`;
+      if (!removable.has(line.lineId)) {
+        summary.skipped.push(
+          `${label}: the line added by hand stays, because Onshape's line for this part was not written`
+        );
+        continue;
+      }
+      const target = input.targetLine(parent, line.lineId as string);
+      if (!target) {
+        summary.skipped.push(
+          `${label}: the line added by hand stays, because ${parent}'s BOM was not written`
+        );
+        continue;
+      }
+      targets.push({ label, ...target });
+    }
+  }
+  const result = await removeManualMethodLines(input.db, {
+    companyId: input.companyId,
+    lines: targets.map(({ lineId, makeMethodId }) => ({
+      lineId,
+      makeMethodId
+    }))
+  });
+  if (result.error !== null) {
+    summary.errors.push(
+      `The lines added by hand that repeat Onshape's were not removed (${result.error})`
+    );
+    return;
+  }
+  const removed = new Set(result.removed);
+  summary.linesRemoved += removed.size;
+  for (const target of targets) {
+    if (!removed.has(target.lineId)) {
+      summary.skipped.push(
+        `${target.label}: the line added by hand was not removed, because it changed since the review`
+      );
+    }
+  }
 }
 
 // Model rows per `onshape-panel-assets` event: each row's export is a step of

@@ -15,6 +15,7 @@ export { tieDrawings } from "../panel/drawings";
 export type { DraftCandidate } from "../panel/method-version";
 export {
   DRAFT_MARKER_ENTITY_TYPE,
+  pairCopiedLines,
   pairOwnedCopiedLines,
   pickReusableDraft
 } from "../panel/method-version";

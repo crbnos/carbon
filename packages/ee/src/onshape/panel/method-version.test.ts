@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   correlateCopiedLines,
+  pairCopiedLines,
   pairOwnedCopiedLines,
   pickReusableDraft
 } from "./method-version";
@@ -114,6 +115,24 @@ describe("pairOwnedCopiedLines", () => {
       new Set(["o1"])
     );
     expect(paired.get("o1")).toBe("t1");
+  });
+});
+
+describe("pairCopiedLines", () => {
+  it("names the copy of a manual line, beside an owned line on the same component", () => {
+    // A review names hand line m2 on the Active method; the push removes its copy.
+    const paired = pairCopiedLines(
+      [
+        { id: "o1", itemId: "item-a", order: 1, quantity: 5 },
+        { id: "m2", itemId: "item-a", order: 2, quantity: 1 },
+        { id: "z3", itemId: "item-b", order: 3, quantity: 0 }
+      ],
+      [line("t1", "item-a", 1), line("t2", "item-a", 2)]
+    );
+    expect([...paired]).toEqual([
+      ["o1", "t1"],
+      ["m2", "t2"]
+    ]);
   });
 });
 

@@ -377,7 +377,11 @@ export async function loadMethodLineOwnership(
         materialMakeMethodId: line.materialMakeMethodId
       });
     } else {
-      append(result.manual, methodId, { ...planLine, itemType: line.itemType });
+      append(result.manual, methodId, {
+        ...planLine,
+        itemType: line.itemType,
+        lineId: line.id
+      });
       append(result.manualRows, methodId, {
         lineId: line.id,
         itemId: line.itemId,

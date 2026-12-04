@@ -187,7 +187,9 @@ export function buildPartStatuses({
 
 /**
  * States as {@link PanelPartStatus}. A line is keyed by its `itemSource`, as an
- * assembly push writes it; a line without one can only reach `matched`.
+ * assembly push writes it. `bomOnly`: the row names no part in Onshape (a
+ * non-geometric BOM item), so it can never be linked; an item matches it by
+ * part number.
  */
 export type PanelAssemblyLineStatus = {
   index: string;
@@ -195,7 +197,7 @@ export type PanelAssemblyLineStatus = {
   partNumber: string | null;
   name: string | null;
   quantity: number;
-  state: "linked" | "matched" | "missing" | "released";
+  state: "linked" | "matched" | "missing" | "released" | "bomOnly";
   itemId: string | null;
   /** `released` only: the newest released revision. */
   releasedRevision?: string;
@@ -288,7 +290,11 @@ export function buildAssemblyLineStatuses({
       : undefined;
     return {
       ...line,
-      state: matched ? ("matched" as const) : ("missing" as const),
+      state: !matched
+        ? ("missing" as const)
+        : externalId
+          ? ("matched" as const)
+          : ("bomOnly" as const),
       itemId: matched?.id ?? null,
       lastSyncedAt: null
     };
