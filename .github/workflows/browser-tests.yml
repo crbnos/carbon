@@ -3,7 +3,9 @@ name: "E2E: browser"
 # The browser tests (tests/e2e) on demand. A `/e2e` comment on a pull request
 # dispatches this workflow (e2e-command.yml) with the pull request and its
 # commit: the tests the change reaches (`areasFilter` in @carbon/testing), or
-# the folders the comment names. The result comes back as one comment on the
+# the folders the comment names. A later `/e2e` on the same pull request runs
+# only the tests the commits since the last run reach, and those that failed
+# in it. The result comes back as one comment on the
 # pull request, edited on each run, and as a commit status on the commit
 # tested.
 #
@@ -93,11 +95,16 @@ jobs:
       pull-requests: write
       issues: write
       statuses: write
+      # The earlier run's report, for the files that failed in it.
+      actions: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       pr: ${{ steps.target.outputs.pr }}
       folders: ${{ steps.target.outputs.folders }}
       since: ${{ steps.target.outputs.since }}
+      base: ${{ steps.target.outputs.base }}
+      also: ${{ steps.target.outputs.also }}
+      scope: ${{ steps.target.outputs.scope }}
       comment: ${{ steps.say.outputs.comment }}
       marked: ${{ steps.say.outputs.marked }}
     env:
@@ -148,10 +155,51 @@ jobs:
               exit 1
             fi
           done
+          base="${since#origin/}"
+          scope="every test"
+          [ -n "$since" ] && scope="the tests the change reaches"
+          [ -n "$folders" ] && scope="\`$folders\`"
+
+          # A /e2e after an earlier run on this pull request tests only what
+          # changed since that run's commit, and the files that failed in it.
+          # The run before took the same step, so every test has passed on a
+          # commit since which nothing it reaches has changed. The earlier run
+          # is found by the commit status each run sets; one that tested some
+          # folders, ended before its report, or is not an ancestor (a force
+          # push) is passed over.
+          also=""
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ -n "$pr" ] && [ -n "$since" ]; then
+            for commit in $(gh api "repos/$GH_REPO/pulls/$pr/commits" --paginate --jq '.[].sha' | tac); do
+              [ "$commit" = "$sha" ] && continue
+              status=$(gh api "repos/$GH_REPO/commits/$commit/statuses" \
+                --jq '[.[] | select(.context == "E2E: browser")][0] // empty | "\(.description)|\(.target_url)"')
+              description="${status%%|*}"
+              run="${status##*/runs/}"
+              case "$description" in Passed | Failed) ;; *) continue ;; esac
+              [[ "$run" =~ ^[0-9]+$ ]] || continue
+              ahead=$(gh api "repos/$GH_REPO/compare/$commit...$sha" --jq .status)
+              case "$ahead" in ahead | identical) ;; *) continue ;; esac
+              rm -rf previous
+              gh run download "$run" --repo "$GH_REPO" --pattern 'browser-tests-*' --dir previous 2>/dev/null || continue
+              reports=(previous/browser-tests-*/report.json)
+              [ "${#reports[@]}" -eq 4 ] && [ -f "${reports[0]}" ] || continue
+              # Each report is data from a run of pull request code: only file
+              # names that look like test files are kept.
+              also=$(jq -r '.run.results[] | select(.status != "passed" and .status != "skipped") | .file' "${reports[@]}" \
+                | grep -E '^[a-z0-9][a-z0-9/._-]*\.e2e\.ts$' | grep -v '\.\.' | sort -u | paste -sd, -)
+              since="$commit"
+              scope="the tests the changes since \`${commit:0:10}\` reach"
+              [ -n "$also" ] && scope="$scope, and those that failed there"
+              break
+            done
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
           echo "since=$since" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "also=$also" >> "$GITHUB_OUTPUT"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
       # The run's state is one comment on the pull request, which the report
       # edits at the end: the one a /e2e comment was answered with, or, for a
@@ -164,8 +212,7 @@ jobs:
         env:
           SHA: ${{ steps.target.outputs.sha }}
           PR: ${{ steps.target.outputs.pr }}
-          FOLDERS: ${{ steps.target.outputs.folders }}
-          SINCE: ${{ steps.target.outputs.since }}
+          SCOPE: ${{ steps.target.outputs.scope }}
         run: |
           run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
           gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
@@ -176,11 +223,8 @@ jobs:
             echo "::error::\"$INPUT_COMMENT\" is not a comment's id" >&2
             exit 1
           fi
-          scope="every test"
-          [ -n "$SINCE" ] && scope="the tests the change reaches"
-          [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
           body=$(printf '### ⏳ Browser tests running\nOn `%s`, for %s. [Follow the run](%s).\n' \
-            "${SHA:0:10}" "$scope" "$run_url")
+            "${SHA:0:10}" "$SCOPE" "$run_url")
           id="$INPUT_COMMENT"
           if [ -z "$id" ]; then
             # Found by its first line, which a /e2e answer does not have.
@@ -288,8 +332,10 @@ jobs:
       CARBON_TEST_MES_IMAGE: ${{ inputs.images && format('{0}/carbon/mes:{1}', vars.IMAGE_REGISTRY, needs.start.outputs.sha) || '' }}
       FOLDERS: ${{ needs.start.outputs.folders }}
       # The tests this change reaches, by the files it changed since the
-      # base's branch; empty runs every test.
+      # base's branch or the earlier run's commit; empty runs every test.
       CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0}', needs.start.outputs.since) || '' }}
+      # The files that failed in the earlier run, run again beside them.
+      ALSO: ${{ needs.start.outputs.also && format('--also {0}', needs.start.outputs.also) || '' }}
     steps:
       # The pull request's code: the token is not left in .git/config for it.
       - uses: actions/checkout@v7
@@ -302,10 +348,10 @@ jobs:
       - name: Fetch the base branch's history
         if: needs.start.outputs.since != ''
         env:
-          SINCE: ${{ needs.start.outputs.since }}
+          BASE: ${{ needs.start.outputs.base }}
           TOKEN: ${{ github.token }}
         run: |
-          base="${SINCE#origin/}"
+          base="$BASE"
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
           git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
             --filter=blob:none --unshallow origin "+refs/heads/$base:refs/remotes/origin/$base"
@@ -390,7 +436,7 @@ jobs:
         run: >-
           packages/dev/bin/crbn test --e2e
           ${{ inputs.images && '--erp-image "$CARBON_TEST_ERP_IMAGE" --mes-image "$CARBON_TEST_MES_IMAGE"' || '--built' }}
-          -- $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
+          -- $FOLDERS $CHANGED $ALSO --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
       # One shard saves the snapshot it built. Never a run on main: that one
       # can be testing a fork's commit, and main's saved image is every pull
@@ -483,7 +529,7 @@ jobs:
       SHA: ${{ needs.start.outputs.sha }}
       PR: ${{ needs.start.outputs.pr }}
       FOLDERS: ${{ needs.start.outputs.folders }}
-      SINCE: ${{ needs.start.outputs.since }}
+      SCOPE: ${{ needs.start.outputs.scope }}
       RESULT: ${{ needs.test.result }}
       COMMENT: ${{ needs.start.outputs.comment }}
       MARKED: ${{ needs.start.outputs.marked }}
@@ -502,6 +548,9 @@ jobs:
             success) state=success; description="Passed" ;;
             *) state=failure; description="Failed" ;;
           esac
+          # A run of some folders proves nothing of the rest: a later run must
+          # not start from it (`Choose the commit and the folders`).
+          [ -n "$FOLDERS" ] && description="$description: some folders"
           gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
             -f state="$state" -f context="E2E: browser" \
             -f description="$description" -f target_url="$run_url" > /dev/null
@@ -515,11 +564,8 @@ jobs:
           full="$missing"
           [ -s report/comment.md ] && result=$(cat report/comment.md)
           [ -s report/results.md ] && full=$(cat report/results.md)
-          scope="every test"
-          [ -n "$SINCE" ] && scope="the tests the change reaches"
-          [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
           about=$(printf 'On `%s`, for %s · [every test, each failure'"'"'s trace and the apps'"'"' log](%s)' \
-            "${SHA:0:10}" "$scope" "$run_url")
+            "${SHA:0:10}" "$SCOPE" "$run_url")
           printf '%s\n\n<sub>%s</sub>\n' "$full" "$about" >> "$GITHUB_STEP_SUMMARY"
           [ -n "$PR" ] || exit 0
           body=$(printf '%s\n\n<sub>%s · `/e2e` runs the change'"'"'s tests, `/e2e all` every test, `/e2e failed` the failed ones again</sub>\n' \
