@@ -13,7 +13,7 @@ import {
   rows
 } from "../sql.ts";
 import type { Ctx } from "../types.ts";
-import { seedProductionRecord } from "./06-production.ts";
+import { seedProductionRecord } from "./production-record.ts";
 
 // "Fixed Reorder Quantity" with reorderPoint > 0 is the only policy that makes
 // a row visible in the planning RPC without demand rows. "Demand-Based Reorder"
