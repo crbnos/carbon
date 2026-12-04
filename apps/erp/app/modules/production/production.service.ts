@@ -32392,7 +32392,7 @@ export async function reviewProductionRecordVersion(
     .select(["id", "status"])
     .where("id", "=", jobId)
     .where("companyId", "=", companyId)
-    .forUpdate()
+    .forNoKeyUpdate()
     .executeTakeFirst();
   if (!job) {
     return ctx.error("notFound", "The job could not be found.");
@@ -32490,7 +32490,7 @@ export async function confirmProductionRecordVersion(
     .select(["id", "status"])
     .where("id", "=", jobId)
     .where("companyId", "=", companyId)
-    .forUpdate()
+    .forNoKeyUpdate()
     .executeTakeFirst();
   if (!job) {
     return ctx.error("notFound", "The job could not be found.");

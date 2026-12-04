@@ -21,10 +21,12 @@ function factQuantity(value: RecordQuantity | null | undefined): number | null {
   return value === null || value === undefined ? null : quantity(value);
 }
 
+// Each row's key is encoded once: encoding inside the comparator costs n log n encodings.
 function sortedFacts<T>(rows: T[]): T[] {
-  return [...rows].sort((a, b) =>
-    compareText(canonicalJson(a), canonicalJson(b))
-  );
+  return rows
+    .map((row) => ({ key: canonicalJson(row), row }))
+    .sort((a, b) => compareText(a.key, b.key))
+    .map(({ row }) => row);
 }
 
 function customFieldFacts(stored: unknown): Record<string, unknown> {
