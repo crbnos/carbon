@@ -38,7 +38,6 @@ let f: Company;
 let version1: string;
 
 test.beforeAll(async ({ db }) => {
-  if (!client) return;
   f = await createCompany(db);
   await seed(f, async (trx) => {
     await trx
@@ -318,4 +317,113 @@ test("a sub-assembly saves into its own item's active method, with its job or al
   });
   expect(await contents(subVersion2.data!.id)).toEqual(sub);
   expect(await contents(topMethod)).toEqual(top);
+});
+
+test("a sub-assembly with no make method left fails the save-back only when its BOM is saved", async () => {
+  const subId = `${f.prefix}-arch-sub`;
+  const topId = `${f.prefix}-arch-top`;
+  const jobId = `${f.prefix}-job-arch`;
+  let subMethod = "";
+  let topMethod = "";
+  await seed(f, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values(
+        [
+          { id: subId, name: "Hinge" },
+          { id: topId, name: "Door" }
+        ].map((item) => ({
+          ...item,
+          readableId: item.id.toUpperCase(),
+          type: "Part" as const,
+          itemTrackingType: "Inventory" as const,
+          replenishmentSystem: "Make" as const,
+          unitOfMeasureCode: "EA",
+          companyId: f.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+    const activate = async (itemId: string) =>
+      (
+        await trx
+          .updateTable("makeMethod")
+          .set({ status: "Active" })
+          .where("itemId", "=", itemId)
+          .where("companyId", "=", f.companyId)
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    subMethod = await activate(subId);
+    topMethod = await activate(topId);
+    // The sub-assembly has BOM lines but no operations.
+    await trx
+      .insertInto("methodMaterial")
+      .values({
+        makeMethodId: subMethod,
+        itemId: f.partId,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        quantity: 4,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await addRouting(trx, topMethod, "Assemble", {
+      itemId: subId,
+      methodType: "Make to Order",
+      quantity: 1,
+      materialMakeMethodId: subMethod
+    });
+    await trx
+      .insertInto("job")
+      .values({
+        id: jobId,
+        jobId: "J-arch",
+        itemId: topId,
+        quantity: 1,
+        unitOfMeasureCode: "EA",
+        locationId: f.locationId,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+
+  await getMethod(context(), {
+    type: "itemToJob",
+    sourceId: topId,
+    targetId: jobId,
+    parts: ALL_PARTS
+  });
+  await f.db
+    .updateTable("makeMethod")
+    .set({ status: "Archived" })
+    .where("id", "=", subMethod)
+    .execute();
+
+  // The routing alone has nothing to write at the sub-assembly's level.
+  await getMethod(context(), {
+    type: "jobToItem",
+    sourceId: jobId,
+    targetId: topMethod,
+    parts: { ...ALL_PARTS, billOfMaterial: false }
+  });
+  const saved = await contents(topMethod);
+  expect(saved.operations).toEqual(["Assemble"]);
+
+  await expect(
+    getMethod(context(), {
+      type: "jobToItem",
+      sourceId: jobId,
+      targetId: topMethod,
+      parts: ALL_PARTS
+    })
+  ).rejects.toThrow(`${subId.toUpperCase()} has no make method`);
+  expect(await contents(topMethod)).toEqual(saved);
+  expect(await contents(subMethod)).toEqual({
+    operations: [],
+    materials: [{ itemId: f.partId, quantity: 4, atOwnOperation: false }]
+  });
 });

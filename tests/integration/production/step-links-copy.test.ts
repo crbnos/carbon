@@ -43,7 +43,6 @@ let targetMethodId: string;
 const quoteId = () => `${f.prefix}-quote`;
 
 test.beforeAll(async ({ db }) => {
-  if (!client) return;
   f = await createCompany(db);
   toolId = `${f.prefix}-tool`;
   const targetItemId = `${f.prefix}-target`;

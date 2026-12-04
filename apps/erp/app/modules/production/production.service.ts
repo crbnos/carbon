@@ -16887,7 +16887,8 @@ export async function copyMethodCorrections(
       materialIdMap: Object.fromEntries(
         materials.map((material, i) => [material.id, materialIds[i]!])
       ),
-      stepMap: { ...args.stepIdMap, ...stepMap }
+      stepMap: { ...args.stepIdMap, ...stepMap },
+      companyId
     });
   }
 
@@ -17575,9 +17576,10 @@ async function copyMaterialStepLinks(
     target: "method" | "job" | "quote";
     materialIdMap: Record<string, string>;
     stepMap: Record<string, string>;
+    companyId: string;
   }
 ) {
-  const { source, target, materialIdMap, stepMap } = args;
+  const { source, target, materialIdMap, stepMap, companyId } = args;
   const sourceIds = Object.keys(materialIdMap);
   if (sourceIds.length === 0 || Object.keys(stepMap).length === 0) return;
 
@@ -17592,7 +17594,10 @@ async function copyMaterialStepLinks(
       SELECT ${materialColumn} AS "materialId",
         ${sql.ref(`${source}OperationStepId`)} AS "stepId", "quantity"
       FROM ${sql.table(`${source}MaterialStep`)}
-      WHERE ${materialColumn} IN (${sql.join(ids)})
+      WHERE ${materialColumn} IN (
+        SELECT "id" FROM ${sql.table(`${source}Material`)}
+        WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
+      )
     `.execute(trx);
     for (const link of rows) {
       const stepId = stepMap[link.stepId];
@@ -17623,6 +17628,7 @@ async function copyMaterialStepLinks(
       JOIN ${sql.table(`${target}OperationStep`)} AS s ON s."id" = v."stepId"
       JOIN ${sql.table(`${target}Operation`)} AS o ON o."id" = s."operationId"
       WHERE o.${level} = m.${level}
+        AND m."companyId" = ${companyId} AND o."companyId" = ${companyId}
     `.execute(trx);
   }
 }
@@ -17726,12 +17732,18 @@ async function insertSavedBackMaterials(
     materialIdMap: Object.fromEntries(
       lines.map((line, i) => [line.sourceId, ids[i]!])
     ),
-    stepMap
+    stepMap,
+    companyId
   });
 }
 
 type SaveBackNode<N> = {
-  data: { itemId: string; methodType: string; isRoot: boolean };
+  data: {
+    itemId: string;
+    itemReadableId: string;
+    methodType: string;
+    isRoot: boolean;
+  };
   children: N[];
 };
 
@@ -17768,10 +17780,13 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
     if (m.itemId && m.id) byItemId[m.itemId] = m.id;
   }
 
-  const byLevel = new Map<string, { itemId: string; target?: string }>();
+  const byLevel = new Map<
+    string,
+    { itemReadableId: string; target?: string }
+  >();
   for (const node of levels) {
     byLevel.set(args.level(node), {
-      itemId: node.data.itemId,
+      itemReadableId: node.data.itemReadableId,
       target: node.data.isRoot ? args.rootTarget : byItemId[node.data.itemId]
     });
   }
@@ -17787,7 +17802,7 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
       const entry = byLevel.get(level);
       if (!entry?.target) {
         throw new NotFoundError(
-          `No make method for item ${entry?.itemId ?? level}`
+          `${entry?.itemReadableId ?? level} has no make method that is not archived`
         );
       }
       return entry.target;
@@ -18275,7 +18290,8 @@ export async function getMethod(
                 materialIds[i]!
               ])
             ),
-            stepMap
+            stepMap,
+            companyId
           });
         }
       });
@@ -21717,8 +21733,11 @@ export async function getMethod(
 
         traverseJobMethod(jobMethodTree!, (node: JobMethodTreeItem) => {
           node.children.forEach((child) => {
-            // A zero-quantity BOM line is dropped from the saved method.
-            if (isZeroQuantity(child.data.quantity)) return;
+            // Lines are read only when the BOM is saved: a level with lines but
+            // no make method fails only then. A zero-quantity line is dropped.
+            if (!parts.billOfMaterial || isZeroQuantity(child.data.quantity)) {
+              return;
+            }
             materialInserts.push({
               sourceId: child.data.methodMaterialId,
               makeMethodId: targets.of(node.data.jobMaterialMakeMethodId),
@@ -22057,8 +22076,11 @@ export async function getMethod(
 
         traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
           node.children.forEach((child) => {
-            // A zero-quantity BOM line is dropped from the saved method.
-            if (isZeroQuantity(child.data.quantity)) return;
+            // Lines are read only when the BOM is saved: a level with lines but
+            // no make method fails only then. A zero-quantity line is dropped.
+            if (!parts.billOfMaterial || isZeroQuantity(child.data.quantity)) {
+              return;
+            }
             materialInserts.push({
               sourceId: child.data.methodMaterialId,
               makeMethodId: targets.of(node.data.jobMaterialMakeMethodId),
@@ -23344,7 +23366,8 @@ export async function getMethod(
             source: "method",
             target: "method",
             materialIdMap: Object.fromEntries(materialIdMap),
-            stepMap: routingStepIdMap
+            stepMap: routingStepIdMap,
+            companyId
           });
         }
 
@@ -23654,8 +23677,14 @@ export async function getMethod(
           quoteMethodTree,
           (node: QuoteMethodTreeItem) => {
             node.children.forEach((child) => {
-              // A zero-quantity BOM line is dropped from the saved method.
-              if (isZeroQuantity(child.data.quantity)) return;
+              // Lines are read only when the BOM is saved: a level with lines but
+              // no make method fails only then. A zero-quantity line is dropped.
+              if (
+                !parts.billOfMaterial ||
+                isZeroQuantity(child.data.quantity)
+              ) {
+                return;
+              }
               materialInserts.push({
                 sourceId: child.data.methodMaterialId,
                 makeMethodId: targets.of(node.data.quoteMaterialMakeMethodId),
@@ -23991,8 +24020,14 @@ export async function getMethod(
           quoteMethodTree!,
           (node: QuoteMethodTreeItem) => {
             node.children.forEach((child) => {
-              // A zero-quantity BOM line is dropped from the saved method.
-              if (isZeroQuantity(child.data.quantity)) return;
+              // Lines are read only when the BOM is saved: a level with lines but
+              // no make method fails only then. A zero-quantity line is dropped.
+              if (
+                !parts.billOfMaterial ||
+                isZeroQuantity(child.data.quantity)
+              ) {
+                return;
+              }
               materialInserts.push({
                 sourceId: child.data.methodMaterialId,
                 makeMethodId: targets.of(node.data.quoteMaterialMakeMethodId),
@@ -24766,23 +24801,21 @@ export async function getMethod(
               companyId,
               userId
             );
-            // The lines were written first: point them at the copied
-            // operations and steps that use them.
-            if (parts.billOfMaterial) {
-              await linkCopiedMaterials(trx, {
-                source: "quote",
-                target: "job",
-                materialIdMap: quoteMaterialIdToJobMaterialId,
-                operationIdMap: Object.fromEntries(
-                  (quoteOperations.data ?? []).map((operation, i) => [
-                    operation.id,
-                    operationIds[i]!.id
-                  ])
-                ),
-                stepMap,
-                companyId
-              });
-            }
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "job",
+              materialIdMap: quoteMaterialIdToJobMaterialId,
+              operationIdMap: Object.fromEntries(
+                (quoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
           // Quotes carry no corrections: take them from the item's make
           // method, mapped onto the quote's steps by name.
@@ -25185,23 +25218,21 @@ export async function getMethod(
               companyId,
               userId
             );
-            // The lines were written first: point them at the copied
-            // operations and steps that use them.
-            if (parts.billOfMaterial) {
-              await linkCopiedMaterials(trx, {
-                source: "quote",
-                target: "quote",
-                materialIdMap: quoteMaterialIdToQuoteMaterialId,
-                operationIdMap: Object.fromEntries(
-                  (sourceQuoteOperations.data ?? []).map((operation, i) => [
-                    operation.id,
-                    operationIds[i]!.id
-                  ])
-                ),
-                stepMap,
-                companyId
-              });
-            }
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "quote",
+              materialIdMap: quoteMaterialIdToQuoteMaterialId,
+              operationIdMap: Object.fromEntries(
+                (sourceQuoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
         } // end if (parts.billOfProcess)
       });
@@ -25771,23 +25802,21 @@ export async function getMethod(
               companyId,
               userId
             );
-            // The lines were written first: point them at the copied
-            // operations and steps that use them.
-            if (parts.billOfMaterial) {
-              await linkCopiedMaterials(trx, {
-                source: "quote",
-                target: "quote",
-                materialIdMap: quoteMaterialIdToQuoteMaterialId,
-                operationIdMap: Object.fromEntries(
-                  (sourceQuoteOperations.data ?? []).map((operation, i) => [
-                    operation.id,
-                    operationIds[i]!.id
-                  ])
-                ),
-                stepMap,
-                companyId
-              });
-            }
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "quote",
+              materialIdMap: quoteMaterialIdToQuoteMaterialId,
+              operationIdMap: Object.fromEntries(
+                (sourceQuoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
         }
       });
