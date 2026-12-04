@@ -1659,6 +1659,8 @@ export const manifest = {
   }),
   salesRfqLine: company(),
   scrapReason: company({ read: "employee" }),
+  // Written over the server's Kysely connection only, after the approver's PIN.
+  scrapRequest: company({ create: false, update: false, delete: false }),
   scriptRun: policies({ select: authenticated }),
   searchIndexRegistry: serviceOnly(),
   sequence: company(),

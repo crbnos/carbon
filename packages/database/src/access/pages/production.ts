@@ -32,10 +32,16 @@ export const PAGES = [
       "productionEvent",
       "productionQuantity",
       "rework",
-      "capacityReservation"
+      "capacityReservation",
+      "scrapRequest"
     ],
     readers: ["ability"],
-    paths: ["/x/production/jobs", "/x/job/", "/x/production/time-analysis"]
+    paths: [
+      "/x/production/jobs",
+      "/x/job/",
+      "/x/production/time-analysis",
+      "/x/production/scrap-approvals"
+    ]
   },
   {
     id: "production.batches",

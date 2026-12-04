@@ -26,6 +26,8 @@ const DATABASE_WORKERS = 5;
 // deadlocks with every other test's company and broadcast. They run after the
 // rest, one at a time.
 const ALONE = [
+  // Two cases watch scrapRequest with a trigger of their own.
+  "integration/inventory/scrap-approval.test.ts",
   "integration/platform/authz-helpers.test.ts",
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"

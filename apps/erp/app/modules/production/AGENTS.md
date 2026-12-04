@@ -38,6 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
+- Scrap that a scrap approval rule puts an approver in front of: `approveErpScrap` (`production.service.ts`) on the ERP's job quantities, `postScrapWithApproval` (`apps/mes/app/services/scrap-approval.server.ts`) at the tablet; the rules and the record live in `packages/ee/src/approvals/scrap.server.ts`.
 
 ## Domain terms
 
