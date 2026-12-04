@@ -104,7 +104,11 @@ export default defineConfig({
       args: [
         // No GPU to use in the runner's container (Linux: CI, and `crbn test`
         // off macOS): drawing in Chromium's own process skips its software
-        // GPU process, a fifth of the run. On a Mac the browser runs outside
+        // GPU process, a fifth of the run. Mesa's llvmpipe in its place
+        // (--use-angle=gl --ignore-gpu-blocklist under Xvfb), faster for
+        // WebGL, drew these 2D pages slower: 25 tests summed 597-866 s against
+        // 502-631 s; the whole suite on Blacksmith's 4 machines, 1,067 s of
+        // test steps against 969 s. On a Mac the browser runs outside
         // Docker and draws with the GPU; turned off there, 25 tests took
         // 443-519 s summed against 381-396 s, and one timed out.
         ...(process.platform === "linux" ? ["--disable-gpu"] : []),
