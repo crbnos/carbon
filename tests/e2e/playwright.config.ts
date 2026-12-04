@@ -91,7 +91,10 @@ export default defineConfig({
     // Every action and page load has 30 s, as the suite's tests were written for.
     actionTimeout: 30_000,
     navigationTimeout: 30_000,
-    trace: "retain-on-failure",
+    // Actions, network and screenshots, kept when a test fails. Without each
+    // action's DOM snapshot, which took most of tracing's time: the same 22
+    // tests summed 284 s against 390 s with them.
+    trace: { mode: "retain-on-failure", snapshots: false },
     launchOptions: {
       args: [
         // No GPU to use (the runner's container, CI): drawing in Chromium's

@@ -33,9 +33,6 @@ function setting(name: string): string {
   return value;
 }
 
-/** A built file of the app, as the server sent it. */
-type Asset = { headers: Record<string, string>; body: Buffer };
-
 /** A signed-in session: cookies and local storage, or the file that holds them. */
 export type Session = Parameters<BrowserContext["setStorageState"]>[0];
 
@@ -45,7 +42,7 @@ export type Session = Parameters<BrowserContext["setStorageState"]>[0];
  */
 export const test = base.extend<
   { fakerSeed: number; ui: Ui },
-  { workerSession: Session; assets: Map<string, Asset> }
+  { workerSession: Session }
 >({
   // The signed-in session a worker's tests start from: the project's
   // `storageState`, or one a suite makes per worker by overriding this.
@@ -63,34 +60,11 @@ export const test = base.extend<
     await use(workerSession);
   },
   // Each test has a context of its own, with its own trace and nothing left
-  // by the test before. A new context starts with an empty cache, so the
-  // app's built files (/assets/, named by their content: they never change
-  // under a name) are kept per worker and given to each new context.
-  assets: [
-    // oxlint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern
-    async ({}, use) => {
-      await use(new Map());
-    },
-    { scope: "worker" }
-  ],
-  context: async ({ context, assets }, use) => {
-    await context.route(/\/assets\//, async (route) => {
-      const url = route.request().url();
-      let asset = assets.get(url);
-      if (!asset) {
-        const response = await route.fetch();
-        if (!response.ok()) return route.fulfill({ response });
-        asset = {
-          headers: response.headers(),
-          body: await response.body()
-        };
-        assets.set(url, asset);
-      }
-      await route.fulfill({ status: 200, ...asset });
-    });
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
-    await use(context);
-  },
+  // by the test before. Nothing routes its requests: one route of Playwright's
+  // stops every request of the context in Node and turns the browser's HTTP
+  // cache off, and V8's code cache with it. Serving the app's files from a
+  // per-worker cache that way made the tests slower (median 17.5 s a test,
+  // 13.4 s without).
   // Every test starts the same sequence, so what it makes up depends on neither
   // the other tests nor the worker it runs in, and CARBON_TEST_SEED repeats it.
   fakerSeed: [
