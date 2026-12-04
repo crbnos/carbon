@@ -67,7 +67,7 @@ import {
 } from "./Card";
 import { Checkbox } from "./Checkbox";
 import type { ChoiceCardOption } from "./ChoiceCard";
-import { ChoiceCardGroup } from "./ChoiceCard";
+import { ChoiceCardGroup, MultiChoiceCardGroup } from "./ChoiceCard";
 import type { ChoiceSelectOption } from "./ChoiceSelect";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { ClientOnly } from "./ClientOnly";
@@ -693,6 +693,7 @@ export {
   ModalTitle,
   ModalTrigger,
   MoneyText,
+  MultiChoiceCardGroup,
   MultiSelect,
   multiSelectTriggerVariants,
   NavRail,
