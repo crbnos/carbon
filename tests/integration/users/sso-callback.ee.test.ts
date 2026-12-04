@@ -297,5 +297,5 @@ test("an invited email on a proven domain is signed in to the connection's compa
     .select("acceptedAt")
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  expect(invite.acceptedAt).not.toBeNull();
+  expect(invite).toEqual({ acceptedAt: expect.any(Date) });
 });
