@@ -104,18 +104,14 @@ export const reportPinValidator = z.object({
 /**
  * URL search params for the /x/reports financial statements. Parsed with
  * safeParse in the loaders — invalid params fall back to defaults rather than
- * failing the report.
+ * failing the report. A date that is not a real calendar day (`2026-13-01`)
+ * reads as absent, so the loader uses its default for that date only and keeps
+ * the other params.
  */
 export const financialReportParamsValidator = z.object({
   companies: z.string().optional(),
-  startDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-  endDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+  startDate: z.iso.date().optional().catch(undefined),
+  endDate: z.iso.date().optional().catch(undefined),
   columns: z.enum(financialReportColumns).catch("month").default("month"),
   showTranslated: z
     .string()

@@ -21,6 +21,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuCalendarDays, LuCheck, LuChevronLeft } from "react-icons/lu";
+import { z } from "zod";
 import { useUrlParams } from "~/hooks";
 
 type PeriodSelectorVariant = "range" | "asOf";
@@ -58,6 +59,12 @@ function fiscalYearStart(date: CalendarDate, startMonth: number): CalendarDate {
   return date.set({ year, month: startMonth, day: 1 });
 }
 
+// A date param that is not a real calendar day reads as absent, as the report
+// loaders read it, instead of throwing in the label or the picker.
+function dateParam(value: string | null): string | undefined {
+  return value && z.iso.date().safeParse(value).success ? value : undefined;
+}
+
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
@@ -91,8 +98,8 @@ const PeriodSelector = ({
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"presets" | "custom">("presets");
 
-  const startDate = params.get("startDate") ?? undefined;
-  const endDate = params.get("endDate") ?? undefined;
+  const startDate = dateParam(params.get("startDate"));
+  const endDate = dateParam(params.get("endDate"));
 
   const [draftStart, setDraftStart] = useState<string | undefined>(startDate);
   const [draftEnd, setDraftEnd] = useState<string | undefined>(endDate);
