@@ -151,12 +151,25 @@ describe("appEnv", () => {
       RESEND_API_KEY: "",
       INNGEST_DEV: "1",
       INNGEST_BASE_URL: "http://127.0.0.1:5004",
-      INNGEST_SERVE_HOST: "http://127.0.0.1:6001"
+      // Inngest runs in a container: 127.0.0.1 there is its own.
+      INNGEST_SERVE_HOST: "http://host.docker.internal:6001"
     });
     for (const name of ["ERP_URL", "MES_URL", "SUPABASE_URL"]) {
       expect(new URL(env[name] ?? "").hostname).toBe("127.0.0.1");
     }
     expect(env.SESSION_SECRET).toHaveLength(64);
+  });
+
+  it("sends the apps' mail to the run's own mailbox server", () => {
+    const env = appEnv({ ...stack, smtpPort: 5005, mailPort: 5006 }, jwt, {
+      erp: 6001,
+      mes: 6002
+    });
+    expect(env).toMatchObject({
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: "5005",
+      RESEND_API_KEY: ""
+    });
   });
 });
 

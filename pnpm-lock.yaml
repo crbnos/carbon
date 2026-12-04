@@ -2271,6 +2271,9 @@ importers:
       '@medicomind/rolldown-compression':
         specifier: 'catalog:'
         version: 2.5.3(rolldown@1.2.12)
+      better-all:
+        specifier: 0.0.10
+        version: 0.0.10
       citty:
         specifier: ^0.1.6
         version: 0.1.6
@@ -11225,6 +11228,9 @@ packages:
 
   bcrypt-pbkdf@1.0.2:
     resolution: {integrity: sha512-qeFIXtP4MSoi6NLqO12WfqARWWuCKi2Rn/9hJLEmtB5yTNr9DqFWkJRCf2qShWzPeAMRnOgCrq0sg/KLv5ES9w==}
+
+  better-all@0.0.10:
+    resolution: {integrity: sha512-xjT8etIijc7026iD5bx7BDc1pbjzPu2cVi5Pf76i9PFnPS8hesw+vMlVTc3Edjije2Gjnsb+/3+TKLVKa5JOpQ==}
 
   bidi-js@1.0.3:
     resolution: {integrity: sha512-RKshQI1R3YQ+n9YJz2QQ147P66ELpa1FQEg20Dk8oW9t2KgLbpDLLp9aGZ7y8WHSshDknG0bknqGw5/tyCs5tw==}
@@ -24826,6 +24832,8 @@ snapshots:
   bcrypt-pbkdf@1.0.2:
     dependencies:
       tweetnacl: 0.14.5
+
+  better-all@0.0.10: {}
 
   bidi-js@1.0.3:
     dependencies:

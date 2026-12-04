@@ -2,9 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { readFile } from "node:fs/promises";
 import { formatDate } from "@carbon/utils/date";
 import { faker } from "@faker-js/faker/locale/en";
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request
+} from "@playwright/test";
 import { any, type FieldValue, type FieldValues, type Form } from "./form.ts";
 import { getTestId, type TestIdName } from "./registry.ts";
 
@@ -37,6 +43,9 @@ export interface Ui {
   /** Passes once each `text` is on the page here, exactly. A date is given as
    *  YYYY-MM-DD and read as the app writes it; undefined is skipped. */
   sees(...texts: (string | RegExp | undefined)[]): Promise<void>;
+  /** Passes when none of `texts` is on the page here once it is idle: a test
+   *  that checks something did not happen pairs it with a `sees` of when it does. */
+  lacks(...texts: (string | RegExp)[]): Promise<void>;
   /** The page's title: its first heading. */
   title(): Promise<string>;
   /** What the page gives for a term of a list, for a test that must act on
@@ -46,17 +55,39 @@ export interface Ui {
    *  "T-100 Bracket", "JE-" for the one journal a search found. */
   named(record: string | RegExp): Locator;
   /**
-   * Taps the button, link, choice or menu item that reads `name`. With `saves`, also
+   * Taps the button, link, choice, switch, menu item or list option that reads `name`. With `saves`, also
    * waits for the save it starts. An open dialog hides the page behind it, so
    * this is then the dialog's own.
    */
   press(name: string, options?: { saves?: boolean }): Promise<void>;
+  /** Gives `file` to the file picker the button reading `name` opens, as a
+   *  person picks a file from their computer. */
+  attach(
+    name: string,
+    file: { name: string; mimeType: string; buffer: Buffer }
+  ): Promise<void>;
   /** Types into the box labelled so, for one that is in no form of its own. A
    *  date is given as YYYY-MM-DD. */
   type(label: string, value: string | number): Promise<void>;
+  /** What the list labelled so shows picked, for a test that puts back
+   *  what it changed. */
+  chosen(label: string): Promise<string>;
   /** Picks `value` from the list labelled so, for one that is in no form of
-   *  its own or that saves when it is picked. */
-  choose(label: string, value: string): Promise<void>;
+   *  its own or that saves when it is picked; `any` picks one it lists. */
+  choose(label: string, value: string | typeof any): Promise<void>;
+  /** Picks `file` in the file box labelled so, from the chooser it opens. */
+  upload(label: string, file: UploadFile): Promise<void>;
+  /** Taps the link or menu item that reads `name` and returns the file it
+   *  downloads, as the person gets it. Fails when the download does. */
+  download(name: string): Promise<{ name: string; text: string }>;
+  /** Taps the button or link that reads `name`, which opens a file in a new
+   *  tab (a PDF), and returns that file's type and bytes, as the signed-in
+   *  person gets them; the tab is closed again. */
+  openFile(name: string): Promise<{ type: string; body: Buffer }>;
+  /** Types into the list labelled so to look for `text`, as a person does
+   *  in a picker that lists nothing they want until searched (the people
+   *  pickers). The list stays open; `press` picks from it. */
+  search(label: string, text: string): Promise<void>;
   /** Types into a cell of a grid, found as a reader finds it: the row that
    *  holds `row`, under the heading `column`. */
   enter(row: string, column: string, value: string | number): Promise<void>;
@@ -76,6 +107,9 @@ export interface Ui {
   /** Waits until the page is hydrated and no navigation or request runs. */
   idle(): Promise<void>;
 }
+
+/** A text file a person picks to upload: `{ name: "wbs.csv", mimeType: "text/csv", text }`. */
+export type UploadFile = { name: string; mimeType: string; text: string };
 
 /** What a form is filled with: any field may be one of those its picker lists. */
 type Filling<Input extends FieldValues> = {
@@ -243,6 +277,13 @@ async function openInApp(to: string): Promise<"loaded" | "reload"> {
 /** Opens the app's pages: `app.goto("/x/part/new")`. */
 export interface App {
   goto(path: string): Promise<void>;
+  /**
+   * Follows a link from the open page to `path` through the app's own
+   * router, even to the same page of another record, which `goto` loads in
+   * full. A page that changes only its record stays mounted: what it took
+   * from the last record must still give way to the new one's.
+   */
+  follow(path: string): Promise<void>;
 }
 
 /**
@@ -253,12 +294,36 @@ export interface App {
  * so. Either way it returns once the page is live, as every `ui` call waits
  * for: a page rendered on the server shows its links before they work.
  */
-export function createApp(page: Page, baseURL: string): App {
-  const open = async (path: string) => {
+class PageApp implements App {
+  constructor(
+    private readonly page: Page,
+    private readonly baseURL: string
+  ) {}
+
+  async goto(path: string) {
+    await this.open(path);
+    await createUi(this.page).idle();
+  }
+
+  async follow(path: string) {
+    const { page } = this;
+    const ui = createUi(page);
+    await ui.idle();
+    await page.evaluate(async (to) => {
+      await Reflect.get(window, "__reactRouterDataRouter").navigate(to);
+    }, path);
+    await poll(() => new URL(page.url()).pathname, {
+      message: `the app did not follow the link to ${path}`
+    }).toBe(new URL(path, page.url()).pathname);
+    await ui.idle();
+  }
+
+  private async open(path: string) {
+    const { page } = this;
     const at = page.url();
     if (at.startsWith("http")) {
       // As `page.goto` reads it: a path is the ERP's, from any app's page.
-      const target = new URL(path, baseURL);
+      const target = new URL(path, this.baseURL);
       const opened =
         target.origin === new URL(at).origin &&
         (await page.evaluate(openInApp, target.pathname + target.search)) ===
@@ -266,13 +331,12 @@ export function createApp(page: Page, baseURL: string): App {
       if (opened) return;
     }
     await page.goto(path);
-  };
-  return {
-    async goto(path) {
-      await open(path);
-      await createUi(page).idle();
-    }
-  };
+  }
+}
+
+/** The app's pages in `page`; paths are `baseURL`'s. */
+export function createApp(page: Page, baseURL: string): App {
+  return new PageApp(page, baseURL);
 }
 
 /**
@@ -307,55 +371,69 @@ const poll = <T>(
     { intervals: [25, 50, 100], ...options }
   );
 
-/** `scope` narrows every lookup to a dialog or form. */
+/** The app as a test uses it in `page`; `scope` narrows every lookup to a
+ *  dialog or form. */
 export function createUi(page: Page, scope: Page | Locator = page): Scope {
-  // A loaded machine can take seconds to settle a page; waiting costs nothing
-  // once it has.
-  const settled = async (timeout = ANSWER_TIMEOUT) => {
-    await poll(() => page.evaluate(isAppIdle), {
-      message: "the app never became idle",
-      timeout
-    }).toBe(true);
-  };
+  return new PageUi(page, scope);
+}
+
+/**
+ * `Ui` on one page, within `scope`. A narrower part of the page (a dialog, a
+ * form, a line) is another `PageUi` on the same page.
+ */
+class PageUi implements Scope {
   // A page's introduction, shown to a user until they dismiss it, lies over
   // the page's corner and what is under it. A person closes it and goes on.
-  const introduction = page
-    .getByRole("complementary", byName("Introduction"))
-    .getByRole("button", byName("Dismiss"));
-  const idle = async (timeout = ANSWER_TIMEOUT) => {
-    await settled(timeout);
+  private readonly introduction: Locator;
+
+  constructor(
+    private readonly page: Page,
+    private readonly scope: Page | Locator = page
+  ) {
+    this.introduction = page
+      .getByRole("complementary", byName("Introduction"))
+      .getByRole("button", byName("Dismiss"));
+  }
+
+  async idle(timeout = ANSWER_TIMEOUT) {
+    const { page, introduction } = this;
+    await this.settled(timeout);
     if ((await introduction.count()) === 0) return;
-    await introduction.click();
-    await expect(introduction).toHaveCount(0);
-    await settled(timeout);
-  };
+    // A toast can lie over its Dismiss, and one the mouse rests on never
+    // times out: close them first, as a person would.
+    await page.evaluate(() => {
+      for (const close of document.querySelectorAll<HTMLElement>(
+        "[data-sonner-toast] [data-close-button]"
+      ))
+        close.click();
+    });
+    // The panel can be leaving on its own: the last page's, fading out after
+    // a move to a page with none. A click on it then waits for a button that
+    // never comes back, so each click is short and the panel's absence ends it.
+    await poll(
+      async () => {
+        if ((await introduction.count()) === 0) return true;
+        await introduction.click({ timeout: 1000 }).catch(() => undefined);
+        return (await introduction.count()) === 0;
+      },
+      { message: "the page's introduction would not close", timeout }
+    ).toBe(true);
+    await this.settled(timeout);
+  }
 
-  /** Taps `control`, then waits for the save it starts and the reload after. */
-  const answered = async (what: string, control: Locator) => {
-    // Set in the page before the tap, so it sees the tap's click first.
-    await page.evaluate(watchSave);
-    await control.click();
-    await poll(() => page.evaluate(saveEnded), {
-      message: `${what} saved nothing (a field error?)`,
-      timeout: ANSWER_TIMEOUT
-    }).toBe(true);
-    await idle();
-  };
-
-  const within = (id: string) => createUi(page, scope.getByTestId(id));
-
-  const action = (name: TestIdName<"action">): Action => {
+  action(name: TestIdName<"action">): Action {
+    const { page } = this;
     const id = getTestId("action", name);
-    const locator = scope.getByTestId(id);
+    const locator = this.scope.getByTestId(id);
     return {
       locator,
-      async tap(options = {}) {
-        await idle();
+      tap: async (options = {}) => {
+        await this.idle();
         await expect(
           locator,
           `${id} needs an accessible name`
         ).toHaveAccessibleName(/\S/);
-        if (options.waitForSubmission) return answered(id, locator);
+        if (options.waitForSubmission) return this.answered(id, locator);
         const leaving = page.url();
         await locator.click();
         if (!options.waitForPage) return;
@@ -363,204 +441,388 @@ export function createUi(page: Page, scope: Page | Locator = page): Scope {
           message: `${id} opened no other page`,
           timeout: ANSWER_TIMEOUT
         }).not.toBe(leaving);
-        await idle();
+        await this.idle();
       }
     };
-  };
+  }
 
-  const submit = () => action("submit").tap({ waitForSubmission: true });
+  dialog(name: TestIdName<"dialog">) {
+    return this.within(getTestId("dialog", name));
+  }
 
-  const field = (name: string) => scope.getByTestId(getTestId("field", name));
+  form(name: TestIdName<"form">) {
+    return this.within(getTestId("form", name));
+  }
 
-  const fill = async (name: string, value: FieldValue | typeof any) => {
-    await idle();
-    return fillField(page, field(name), value, getTestId("field", name));
-  };
+  in(role: Role, name?: string | { holding: string }) {
+    const { page, scope } = this;
+    return createUi(
+      page,
+      name === undefined
+        ? scope.getByRole(role)
+        : typeof name === "string"
+          ? scope.getByRole(role, byName(name))
+          : scope
+              .getByRole(role)
+              .filter({ has: page.getByText(startsWith(name.holding)) })
+    );
+  }
 
-  return {
-    action,
-    dialog: (name) => within(getTestId("dialog", name)),
-    form: (name) => within(getTestId("form", name)),
-    in: (role, name) =>
-      createUi(
-        page,
-        name === undefined
-          ? scope.getByRole(role)
-          : typeof name === "string"
-            ? scope.getByRole(role, byName(name))
-            : scope
-                .getByRole(role)
-                .filter({ has: page.getByText(startsWith(name.holding)) })
-      ),
-    status: () => createUi(page, scope.getByRole("group", byName("Status"))),
-    properties: () =>
-      createUi(page, scope.getByRole("region", byName("Properties"))),
-    line: (text) =>
-      createUi(
-        page,
+  status() {
+    return createUi(this.page, this.scope.getByRole("group", byName("Status")));
+  }
+
+  properties() {
+    return createUi(
+      this.page,
+      this.scope.getByRole("region", byName("Properties"))
+    );
+  }
+
+  line(text: string) {
+    const { page, scope } = this;
+    return createUi(
+      page,
+      scope
+        .getByRole("listitem")
+        .or(scope.getByRole("group"))
+        .filter({ has: page.getByText(startsWith(text)) })
+    );
+  }
+
+  async press(name: string, { saves = false } = {}) {
+    const { page, scope } = this;
+    await this.idle();
+    const read = withShortcut(name);
+    const control = scope
+      .getByRole("button", byName(read))
+      .or(scope.getByRole("link", byName(read)))
+      .or(scope.getByRole("menuitem", byName(read)))
+      .or(scope.getByRole("tab", byName(read)))
+      .or(scope.getByRole("radio", byName(read)))
+      .or(scope.getByRole("checkbox", byName(read)))
+      // A choice in an open list that adds it where it is pressed.
+      .or(scope.getByRole("option", byName(read)))
+      // A setting that saves as it is switched.
+      .or(scope.getByRole("switch", byName(read)))
+      // A field that opens a list, and an item of a tree list (the people pickers).
+      .or(scope.getByRole("combobox", byName(read)))
+      .or(scope.getByRole("treeitem", byName(read)))
+      // Two that read the same are the same to a reader, such as an empty
+      // list's "Add Line Item" and the one below every list.
+      .first();
+    // A link that leads to another page: the next step waits until this
+    // one is left, or it could press the same control again on it. The
+    // link's own address can lag a step behind as the page redraws.
+    const leaving = new URL(page.url()).pathname;
+    const href = await control.getAttribute("href");
+    const leaves =
+      href !== null && new URL(href, page.url()).pathname !== leaving;
+    if (saves) await this.answered(name, control);
+    else await control.click();
+    if (leaves) {
+      await poll(() => new URL(page.url()).pathname, {
+        message: `${name} did not leave ${leaving}`,
+        timeout: ANSWER_TIMEOUT
+      }).not.toBe(leaving);
+      await this.idle();
+    }
+  }
+
+  async attach(
+    name: string,
+    file: { name: string; mimeType: string; buffer: Buffer }
+  ) {
+    await this.idle();
+    const chooser = this.page.waitForEvent("filechooser");
+    await this.scope
+      .getByRole("button", byName(withShortcut(name)))
+      .first()
+      .click();
+    await (await chooser).setFiles(file);
+    await this.idle();
+  }
+
+  async type(label: string, value: string | number) {
+    const { scope } = this;
+    await this.idle();
+    if (isDate(String(value)))
+      return fillDate(
+        scope.getByRole("group", byName(label)),
+        String(value),
+        label
+      );
+    const box = scope.getByRole("textbox", byName(labelled(label)));
+    await box.fill(String(value));
+    await box.press("Tab");
+    // One that saves as it is left is busy until the answer lands.
+    await this.idle();
+  }
+
+  async chosen(label: string) {
+    await this.idle();
+    const trigger = this.scope.getByRole("combobox", byName(labelled(label)));
+    const popoverId = await trigger.getAttribute("aria-controls");
+    return popoverId ? this.page.evaluate(labelOf, popoverId) : textOf(trigger);
+  }
+
+  async choose(label: string, value: string | typeof any) {
+    const { page } = this;
+    await this.idle();
+    const trigger = this.scope.getByRole("combobox", byName(labelled(label)));
+    await pick(page, trigger, value, label);
+    // A list that takes several stays open.
+    if ((await trigger.getAttribute("aria-expanded")) === "true") {
+      const listed = await trigger.getAttribute("aria-controls");
+      await page
+        .locator(`[id="${listed}"]`)
+        .getByRole("combobox")
+        .press("Escape");
+    }
+    await this.idle();
+  }
+
+  async upload(label: string, file: UploadFile) {
+    await this.idle();
+    const choosing = this.page.waitForEvent("filechooser");
+    await this.scope.getByLabel(labelled(label)).click();
+    await (
+      await choosing
+    ).setFiles({
+      name: file.name,
+      mimeType: file.mimeType,
+      buffer: Buffer.from(file.text)
+    });
+    await this.idle();
+  }
+
+  async download(name: string) {
+    const { page, scope } = this;
+    await this.idle();
+    const control = scope
+      .getByRole("link", byName(name))
+      .or(scope.getByRole("menuitem", byName(name)))
+      .first();
+    const downloading = page.waitForEvent("download", {
+      timeout: ANSWER_TIMEOUT
+    });
+    await control.click();
+    const file = await downloading;
+    const failure = await file.failure();
+    if (failure) throw new Error(`${name} downloaded nothing: ${failure}`);
+    return {
+      name: file.suggestedFilename(),
+      text: await readFile(await file.path(), "utf8")
+    };
+  }
+
+  async openFile(name: string) {
+    const { page, scope } = this;
+    await this.idle();
+    const control = scope
+      .getByRole("button", byName(name))
+      .or(scope.getByRole("link", byName(name)))
+      .or(scope.getByRole("menuitem", byName(name)))
+      .first();
+    // The new tab's first request is the file: a headless browser
+    // downloads a PDF, so the tab itself never shows an address. A popup's
+    // first request comes before its frame does.
+    const fromTab = (request: Request) => {
+      try {
+        return request.frame().page() !== page;
+      } catch {
+        return true;
+      }
+    };
+    const requested = page.context().waitForEvent("request", {
+      predicate: (request) => request.isNavigationRequest() && fromTab(request),
+      timeout: ANSWER_TIMEOUT
+    });
+    const opening = page.context().waitForEvent("page", {
+      timeout: ANSWER_TIMEOUT
+    });
+    await control.click();
+    const at = (await requested).url();
+    const response = await page.request.get(at);
+    await (await opening).close();
+    if (!response.ok())
+      throw new Error(`${name} opened ${at}: ${response.status()}`);
+    return {
+      type: response.headers()["content-type"] ?? "",
+      body: await response.body()
+    };
+  }
+
+  async search(label: string, text: string) {
+    await this.idle();
+    const box = this.scope.getByRole("combobox", byName(labelled(label)));
+    await box.click();
+    await box.pressSequentially(text);
+  }
+
+  async enter(row: string, column: string, value: string | number) {
+    const { page, scope } = this;
+    await this.idle();
+    const headings = scope.getByRole("columnheader");
+    const at = async () => {
+      const texts = await headings.allInnerTexts();
+      return texts.findIndex((text) => text.trim() === column);
+    };
+    await poll(at, {
+      message: `no grid here has a column ${column}`
+    }).toBeGreaterThanOrEqual(0);
+    const cell = scope
+      .getByRole("row")
+      .filter({ has: page.getByText(startsWith(row)) })
+      .getByRole("gridcell")
+      .or(
         scope
-          .getByRole("listitem")
-          .or(scope.getByRole("group"))
-          .filter({ has: page.getByText(startsWith(text)) })
-      ),
-    async press(name, { saves = false } = {}) {
-      await idle();
-      const read = withShortcut(name);
-      const control = scope
-        .getByRole("button", byName(read))
-        .or(scope.getByRole("link", byName(read)))
-        .or(scope.getByRole("menuitem", byName(read)))
-        .or(scope.getByRole("tab", byName(read)))
-        .or(scope.getByRole("radio", byName(read)))
-        .or(scope.getByRole("checkbox", byName(read)))
-        // A field that opens a list, and an item of a tree list (the people pickers).
-        .or(scope.getByRole("combobox", byName(read)))
-        .or(scope.getByRole("treeitem", byName(read)))
-        // Two that read the same are the same to a reader, such as an empty
-        // list's "Add Line Item" and the one below every list.
-        .first();
-      // A link that leads to another page: the next step waits until this
-      // one is left, or it could press the same control again on it. The
-      // link's own address can lag a step behind as the page redraws.
-      const leaving = new URL(page.url()).pathname;
-      const href = await control.getAttribute("href");
-      const leaves =
-        href !== null && new URL(href, page.url()).pathname !== leaving;
-      if (saves) await answered(name, control);
-      else await control.click();
-      if (leaves) {
-        await poll(() => new URL(page.url()).pathname, {
-          message: `${name} did not leave ${leaving}`,
-          timeout: ANSWER_TIMEOUT
-        }).not.toBe(leaving);
-        await idle();
-      }
-    },
-    async type(label, value) {
-      await idle();
-      if (isDate(String(value)))
-        return fillDate(
-          scope.getByRole("group", byName(label)),
-          String(value),
-          label
-        );
-      const box = scope.getByRole("textbox", byName(labelled(label)));
-      await box.fill(String(value));
-      await box.press("Tab");
-      // One that saves as it is left is busy until the answer lands.
-      await idle();
-    },
-    async choose(label, value) {
-      await idle();
-      const trigger = scope.getByRole("combobox", byName(labelled(label)));
-      await pick(page, trigger, value, label);
-      // A list that takes several stays open.
-      if ((await trigger.getAttribute("aria-expanded")) === "true") {
-        const listed = await trigger.getAttribute("aria-controls");
-        await page
-          .locator(`[id="${listed}"]`)
-          .getByRole("combobox")
-          .press("Escape");
-      }
-      await idle();
-    },
-    async enter(row, column, value) {
-      await idle();
-      const headings = scope.getByRole("columnheader");
-      const at = async () => {
-        const texts = await headings.allInnerTexts();
-        return texts.findIndex((text) => text.trim() === column);
-      };
-      await poll(at, {
-        message: `no grid here has a column ${column}`
-      }).toBeGreaterThanOrEqual(0);
-      const cell = scope
-        .getByRole("row")
-        .filter({ has: page.getByText(startsWith(row)) })
-        .getByRole("gridcell")
-        .or(
-          scope
-            .getByRole("row")
-            .filter({ has: page.getByText(startsWith(row)) })
-            .getByRole("cell")
-        )
-        .nth(await at());
-      await cell.click();
-      const box = cell.getByRole("textbox");
-      await box.fill(String(value));
-      await box.press("Tab");
-      await idle();
-    },
-    async sees(...texts) {
-      await idle();
-      for (const text of texts) {
-        if (text === undefined) continue;
-        const read = typeof text === "string" ? written(text) : text;
-        await expect(
-          scope.getByText(read, { exact: true }).first(),
-          `the page does not show ${text}`
-        ).toBeVisible();
-      }
-    },
-    async read(label) {
-      await idle();
-      let value = "";
-      await poll(
-        async () => {
-          value = await page.evaluate(definitionOf, label);
-          return value;
-        },
-        { message: `the page gives no ${label}` }
-      ).not.toBe("");
-      return value;
-    },
-    async title() {
-      await idle();
-      return textOf(scope.getByRole("heading").first());
-    },
-    named(record) {
-      const name = typeof record === "string" ? startsWith(record) : record;
-      return scope
-        .getByRole("link", byName(name))
-        .or(scope.getByRole("button", byName(name)));
-    },
-    fill,
-    submit,
-    async save<Input extends FieldValues>(
-      { name: form }: Form<Input>,
-      input: Filling<NoInfer<Input>>
-    ) {
-      const scope = within(getTestId("form", form));
-      const entered: FieldValues = {};
-      for (const [name, value] of Object.entries(input)) {
-        if (value !== undefined) entered[name] = await scope.fill(name, value);
-      }
-      await scope.submit();
-      const refusal = await page.evaluate(fieldError, getTestId("form", form));
-      if (refusal) throw new Error(`${form} was not saved: ${refusal}`);
-      return entered as Input;
-    },
-    async shows(values) {
-      await idle();
-      for (const [name, value] of Object.entries(values)) {
-        if (value === undefined) continue;
-        await poll(() => readField(page, field(name), value), {
-          message: `${getTestId("field", name)} shows something else`
-        }).toEqual(value);
-      }
-    },
-    async recordId(name) {
-      await idle();
-      const { pathname } = new URL(page.url());
-      const opened = `/x/${name}/`;
-      const [id] = pathname.slice(opened.length).split("/");
-      if (!pathname.startsWith(opened) || !id || id === "new") {
-        throw new Error(`no ${name} was made: the page is ${pathname}`);
-      }
-      return id;
-    },
-    idle: () => idle()
-  };
+          .getByRole("row")
+          .filter({ has: page.getByText(startsWith(row)) })
+          .getByRole("cell")
+      )
+      .nth(await at());
+    await cell.click();
+    const box = cell.getByRole("textbox");
+    await box.fill(String(value));
+    await box.press("Tab");
+    await this.idle();
+  }
+
+  async sees(...texts: (string | RegExp | undefined)[]) {
+    await this.idle();
+    for (const text of texts) {
+      if (text === undefined) continue;
+      const read = typeof text === "string" ? written(text) : text;
+      await expect(
+        this.scope.getByText(read, { exact: true }).first(),
+        `the page does not show ${text}`
+      ).toBeVisible();
+    }
+  }
+
+  async lacks(...texts: (string | RegExp)[]) {
+    await this.idle();
+    for (const text of texts) {
+      const read = typeof text === "string" ? written(text) : text;
+      await expect(
+        this.scope.getByText(read, { exact: true }),
+        `the page shows ${text}`
+      ).toHaveCount(0);
+    }
+  }
+
+  async read(label: string) {
+    await this.idle();
+    let value = "";
+    await poll(
+      async () => {
+        value = await this.page.evaluate(definitionOf, label);
+        return value;
+      },
+      { message: `the page gives no ${label}` }
+    ).not.toBe("");
+    return value;
+  }
+
+  async title() {
+    const { page, scope } = this;
+    await this.idle();
+    // A dialog that saved a record and led to its page can still be closing
+    // over it, and its heading ("Build") would be read as the record's.
+    if (scope === page) await expect(page.getByRole("dialog")).toHaveCount(0);
+    return textOf(scope.getByRole("heading").first());
+  }
+
+  named(record: string | RegExp) {
+    const name = typeof record === "string" ? startsWith(record) : record;
+    return this.scope
+      .getByRole("link", byName(name))
+      .or(this.scope.getByRole("button", byName(name)));
+  }
+
+  async fill(name: string, value: FieldValue | typeof any) {
+    await this.idle();
+    return fillField(
+      this.page,
+      this.field(name),
+      value,
+      getTestId("field", name)
+    );
+  }
+
+  submit() {
+    return this.action("submit").tap({ waitForSubmission: true });
+  }
+
+  async save<Input extends FieldValues>(
+    { name: form }: Form<Input>,
+    input: Filling<NoInfer<Input>>
+  ) {
+    const inForm = this.within(getTestId("form", form));
+    const entered: FieldValues = {};
+    for (const [name, value] of Object.entries(input)) {
+      if (value !== undefined) entered[name] = await inForm.fill(name, value);
+    }
+    await inForm.submit();
+    const refusal = await this.page.evaluate(
+      fieldError,
+      getTestId("form", form)
+    );
+    if (refusal) throw new Error(`${form} was not saved: ${refusal}`);
+    return entered as Input;
+  }
+
+  async shows(values: FieldValues) {
+    await this.idle();
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) continue;
+      await poll(() => readField(this.page, this.field(name), value), {
+        message: `${getTestId("field", name)} shows something else`
+      }).toEqual(value);
+    }
+  }
+
+  async recordId(name: string) {
+    await this.idle();
+    const { pathname } = new URL(this.page.url());
+    const opened = `/x/${name}/`;
+    const [id] = pathname.slice(opened.length).split("/");
+    if (!pathname.startsWith(opened) || !id || id === "new") {
+      throw new Error(`no ${name} was made: the page is ${pathname}`);
+    }
+    return id;
+  }
+
+  // A loaded machine can take seconds to settle a page; waiting costs nothing
+  // once it has.
+  private async settled(timeout = ANSWER_TIMEOUT) {
+    await poll(() => this.page.evaluate(isAppIdle), {
+      message: "the app never became idle",
+      timeout
+    }).toBe(true);
+  }
+
+  /** Taps `control`, then waits for the save it starts and the reload after. */
+  private async answered(what: string, control: Locator) {
+    const { page } = this;
+    // Set in the page before the tap, so it sees the tap's click first.
+    await page.evaluate(watchSave);
+    await control.click();
+    await poll(() => page.evaluate(saveEnded), {
+      message: `${what} saved nothing (a field error?)`,
+      timeout: ANSWER_TIMEOUT
+    }).toBe(true);
+    await this.idle();
+  }
+
+  private within(id: string) {
+    return createUi(this.page, this.scope.getByTestId(id));
+  }
+
+  private field(name: string) {
+    return this.scope.getByTestId(getTestId("field", name));
+  }
 }
 
 /** The roles a field is filled through: what the person using it finds. */

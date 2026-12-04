@@ -13,6 +13,29 @@ describe("runnerArgs", () => {
     ).toEqual({ args: ["sales", "--shard", "1/4"], changedSince: "abc123" });
   });
 
+  it("takes --also and its test files out, to run beside the change's", () => {
+    expect(
+      runnerArgs([
+        "--changed-since",
+        "abc123",
+        "--also",
+        "sales/quote.e2e.ts,purchasing/lease.e2e.ts",
+        "--shard",
+        "1/4"
+      ])
+    ).toEqual({
+      args: ["--shard", "1/4"],
+      changedSince: "abc123",
+      also: ["sales/quote.e2e.ts", "purchasing/lease.e2e.ts"]
+    });
+  });
+
+  it("refuses --also with no test files", () => {
+    expect(() => runnerArgs(["--also", "--retries", "0"])).toThrow(
+      "--also takes test files of tests/e2e, comma-separated"
+    );
+  });
+
   it("refuses --changed-since with no ref", () => {
     expect(() => runnerArgs(["--changed-since", "--retries", "0"])).toThrow(
       "--changed-since takes a git ref"

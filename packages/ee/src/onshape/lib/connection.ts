@@ -81,6 +81,23 @@ type CompanyIntegrationRow =
   Database["public"]["Tables"]["companyIntegration"]["Row"];
 
 /**
+ * Whether released Onshape assets sync onto Carbon items: the connection is
+ * active and its owner turned asset sync on. The backfill route, its job and
+ * the go-forward sync all gate on this, so none runs while the others refuse.
+ */
+export function isOnshapeAssetSyncOn(
+  connection: Pick<CompanyIntegrationRow, "active" | "metadata"> | null
+): boolean {
+  if (!connection?.active) return false;
+  const metadata = connection.metadata;
+  return (
+    typeof metadata === "object" &&
+    !Array.isArray(metadata) &&
+    metadata.assetSyncEnabled === true
+  );
+}
+
+/**
  * The company's Onshape connection, whichever of the two it is. Prefers the
  * ACTIVE row; a company holds at most one active Onshape connection (the
  * settings save and both OAuth callbacks refuse a second), so the order only

@@ -903,6 +903,9 @@ msgstr "{assigned, plural, one {# iş günü için atandı} other {# iş günü 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {# iş günü için atandı} other {# iş günü için atandı}}; {skipped, plural, one {# zaten rezerv edilmiş veya izin günü korunmuş} other {# zaten rezerv edilmiş veya izin günü korunmuş}}"
 
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {hedeften # gün geride} other {hedeften # gün geride}}"
+
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {Hedeften # gün geride} other {Hedeften # gün geride}}"
 
@@ -3141,6 +3144,10 @@ msgstr "ACWP"
 
 msgid "Add"
 msgstr "Ekle"
+
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "{0} ekle"
 
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
@@ -7348,6 +7355,9 @@ msgstr "Bir parti numarası seçin"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Birlikte çalışabilecek operasyonları görmek için toplu işlenebilir bir işlem seçin."
+
+msgid "Choose a CSV file"
+msgstr "Bir CSV dosyası seçin"
 
 msgid "Choose a customer"
 msgstr "Müşteri seç"

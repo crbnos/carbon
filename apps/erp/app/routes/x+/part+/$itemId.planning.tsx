@@ -163,8 +163,9 @@ export async function action(args: ActionFunctionArgs) {
   if (validation.error) return validationError(validation.error);
   const result = await api.items.updateItemPlanning({
     ...validation.data,
-    // the form always posts the fence: an emptied field inherits
+    // the form always posts the fence and the check: an emptied field inherits
     planningTimeFenceDays: validation.data.planningTimeFenceDays ?? null,
+    deliveryDateControl: validation.data.deliveryDateControl ?? null,
     itemId,
     customFields: setCustomFields(formData)
   });

@@ -27,7 +27,7 @@ cd packages/testing && pnpm exec vitest list
 
 - Test id names and kinds: `TestRegistry`, `getTestId` in `src/registry.ts`.
 - Filling forms, pressing buttons and reading pages: the `Ui` interface and `createUi` in `src/ui.ts`.
-- Declaring a record and giving it to a test: `defineRecord`, `bindCreate`, `bindRecord` in `src/record.ts`.
+- Declaring a record and giving it to a test: a class extending `TestRecord` (its `create`, its actions as methods, `assert`), and `bindCreate`, `bindRecord` in `src/record.ts`.
 - What every test gets (`ui`): `test` in `src/helpers.ts`.
 - A form's input type from the app's validator: `TestFormInput`, `form`, `any` in `src/form.ts`.
 - Finished records to copy: `tests/e2e/records/`.
@@ -54,7 +54,7 @@ cd packages/testing && pnpm exec vitest list
 ## How it connects
 
 - apps and UI packages (`apps/erp`, `apps/mes`, `packages/form`, `packages/react`, `packages/ee`) import `getTestId` from the root export. `src/registry.ts` imports nothing, so it is safe in the browser.
-- tests/e2e imports the helpers. `tests/e2e/test.ts` extends `test` with every record as `carbon`.
+- tests/e2e imports the helpers. `tests/e2e/test.ts` extends `test` with `carbon`, the test user's `Actor`: its page, `ui`, `app` and every record; `carbon.browser.new()` is another actor in a browser of its own.
 - CI imports `./areas`, `./app-image` and `./results-table` to pick, start and report a browser run.
 - This package must not import app code. A validator is imported by the record, with `import type`.
 - Renaming or removing a test id breaks a fork's tests. Ask first.

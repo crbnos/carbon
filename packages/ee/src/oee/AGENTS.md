@@ -8,7 +8,7 @@ An OEE provider reports when each machine runs. Carbon records that run time as 
 # The attribution engine, the Sense adapter and its webhook
 cd packages/ee && pnpm exec vitest list src/oee src/sense
 # Integration tests: run on every pull request
-cd tests && pnpm exec vitest list integration/integrations/oee-sync-device integration/production/machine-time
+cd tests && pnpm exec vitest list integration/integrations/oee-sync integration/production/machine-time
 # The review queue's filters and suggestions
 cd apps/erp && pnpm exec vitest list app/modules/production/ui/MachineTime
 ```
@@ -23,7 +23,6 @@ cd apps/erp && pnpm exec vitest list app/modules/production/ui/MachineTime
 - Unmapping or remapping a device first ends the sensor's open time on the old work center, then posts it (`deleteWorkCenterDevice`, `upsertWorkCenterDevice`).
 - Uninstalling Sense ends the sensor time of every Sense device and keeps the mappings, so a reconnect resumes from each cursor (`senseOnUninstall`).
 - A repeated End never moves an end time or ends a newer event (`endMachineProductionEvent`, `endProductionEvent`).
-- A provider outage stops the whole run. Any other device error goes on that device's `lastSyncError`, and its cursor does not move (`oee-sync`).
 - A change still pending after a plan schedules one delayed recheck of that device (`recheckAt`).
 - Two concurrent posts of one event: the second is refused with 409 (`PRODUCTION_EVENT_POSTED_CONCURRENTLY_ERROR`).
 

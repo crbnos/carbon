@@ -759,9 +759,13 @@ export const itemPlanningValidator = z
     planningTimeFenceDays: zfd.numeric(
       z.number().int().min(0).nullable().optional()
     ),
-    // The delivery date check level of this item at this location. Empty =
-    // the company's level (Settings → Sales).
-    deliveryDateControl: zfd.text(z.enum(deliveryDateControlTypes).optional()),
+    // The delivery date check level of this item at this location. null =
+    // the company's level (Settings → Sales); left out = keep the stored
+    // value. A form posts an empty field as left out, so the planning routes
+    // send it as null.
+    deliveryDateControl: zfd.text(
+      z.enum(deliveryDateControlTypes).nullable().optional()
+    ),
     // the ownership ladder's leaf override (spec §P1.3): this item at this
     // location; empty = inherit item group → location → company default
     responsibleEmployee: zfd.text(z.string().optional()),

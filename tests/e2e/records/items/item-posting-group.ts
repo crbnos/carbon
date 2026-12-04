@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  defineRecord,
   faker,
   form,
+  type Made,
   type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -16,18 +17,17 @@ type Input = TestFormInput<typeof itemPostingGroupValidator>;
 
 const newRecord = form<Input>("itemPostingGroup");
 
-export const itemPostingGroup = defineRecord({
-  name: "itemPostingGroup",
+async function create({ app, ui }: RecordContext, input: Input = {}) {
+  await app.goto("/x/items/groups/new");
+  const entered = await ui.save(newRecord, {
+    name: unique(faker.commerce.department()),
+    description: faker.commerce.productDescription(),
+    ...input
+  });
+  return { name: entered.name ?? "", entered };
+}
 
-  async create({ app, ui }: RecordContext, input: Input = {}) {
-    await app.goto("/x/items/groups/new");
-    const entered = await ui.save(newRecord, {
-      name: unique(faker.commerce.department()),
-      description: faker.commerce.productDescription(),
-      ...input
-    });
-    return { name: entered.name ?? "", entered };
-  },
-
-  actions: () => ({ assert: {} })
-});
+export class ItemPostingGroup extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "itemPostingGroup";
+  static readonly create = create;
+}

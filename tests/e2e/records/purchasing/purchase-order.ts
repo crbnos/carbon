@@ -4,9 +4,11 @@
 
 import {
   bindRecord,
-  defineRecord,
   faker,
   form,
+  type Made,
+  type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -14,8 +16,8 @@ import type {
   purchaseOrderLineValidator,
   purchaseOrderValidator
 } from "~/modules/purchasing/purchasing.models";
-import { receipt } from "../inventory/receipt.ts";
-import { purchaseInvoice } from "../invoicing/purchase-invoice.ts";
+import { Receipt } from "../inventory/receipt.ts";
+import { PurchaseInvoice } from "../invoicing/purchase-invoice.ts";
 import { laterDate } from "../made-up.ts";
 
 type LineInput = TestFormInput<typeof purchaseOrderLineValidator>;
@@ -36,97 +38,99 @@ export type PurchaseOrderLineInput = Omit<LineInput, "itemId"> & {
   part: { readableId: string };
 };
 
-export const purchaseOrder = defineRecord({
-  name: "purchaseOrder",
+async function create(
+  { app, ui }: RecordContext,
+  { supplier }: { supplier: Supplier }
+) {
+  await app.goto("/x/purchase-order/new");
+  const entered = await ui.save(newOrder, {
+    supplierId: supplier.name,
+    supplierReference: unique("Q").replace(" ", "-"),
+    supplierLocationId: supplier.location,
+    supplierContactId: supplier.contact
+  });
+  return { id: await ui.recordId("purchase-order"), entered };
+}
 
-  async create({ app, ui }, { supplier }: { supplier: Supplier }) {
-    await app.goto("/x/purchase-order/new");
-    const entered = await ui.save(newOrder, {
-      supplierId: supplier.name,
-      supplierReference: unique("Q").replace(" ", "-"),
-      supplierLocationId: supplier.location,
-      supplierContactId: supplier.contact
-    });
-    return { id: await ui.recordId("purchase-order"), entered };
-  },
+export class PurchaseOrder extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "purchaseOrder";
+  static readonly create = create;
 
-  actions: (order, context) => {
-    const { app, ui } = context;
-    const page = `/x/purchase-order/${order.id}/details`;
-    return {
-      async addLine({ part, ...line }: PurchaseOrderLineInput) {
-        await app.goto(page);
-        // Opens the line form in a drawer; nothing is sent yet.
-        await ui.action("purchaseOrder.addLine").tap();
-        const entered = await ui.save(newLine, {
-          itemId: part.readableId,
-          description: faker.commerce.productDescription(),
-          requiredDate: laterDate(),
-          promisedDate: laterDate(),
-          ...line
-        });
-        return { part, entered };
-      },
-
-      /** Sends the order to the supplier: it can then be received. */
-      async finalize() {
-        await app.goto(page);
-        await ui.action("purchaseOrder.finalize").tap();
-        await ui.dialog("purchaseOrder.finalize").submit();
-      },
-
-      /** Starts a receipt for everything outstanding. It stays a draft until posted. */
-      async receive() {
-        await app.goto(page);
-        await ui
-          .action("purchaseOrder.receive")
-          .tap({ waitForSubmission: true });
-        const id = await ui.recordId("receipt");
-        return bindRecord(receipt, { id }, context);
-      },
-
-      /** Makes a draft invoice of what was received. */
-      async invoice() {
-        await app.goto(page);
-        await ui.action("purchaseOrder.invoice").tap({ waitForPage: true });
-        const id = await ui.recordId("purchase-invoice");
-        return bindRecord(purchaseInvoice, { id }, context);
-      },
-
-      /** What its pages must show. */
-      assert: {
-        /** The order's page shows what was `entered`. */
-        async matchesEntered() {
-          await app.goto(page);
-          const { entered } = order;
-          await ui
-            .properties()
-            .sees(
-              entered.supplierId,
-              entered.supplierReference,
-              entered.supplierLocationId,
-              entered.supplierContactId
-            );
-        },
-
-        /** The line's form shows what was `entered` on it. */
-        async hasLine(line: {
-          part: { readableId: string };
-          entered: LineInput;
-        }) {
-          await app.goto(page);
-          await ui.named(line.part.readableId).click();
-          // An existing line's dates are set beside its form, each on its own.
-          const { requiredDate, promisedDate, ...entered } = line.entered;
-          await ui.form("purchaseOrder.line").shows(entered);
-          await ui.shows({ requiredDate, promisedDate });
-        },
-
-        async hasStatus(status: string) {
-          await app.goto(page);
-          await ui.status().sees(status);
-        }
-      }
-    };
+  private get page() {
+    return `/x/purchase-order/${this.made.id}/details`;
   }
-});
+
+  async addLine({ part, ...line }: PurchaseOrderLineInput) {
+    await this.app.goto(this.page);
+    // Opens the line form in a drawer; nothing is sent yet.
+    await this.ui.action("purchaseOrder.addLine").tap();
+    const entered = await this.ui.save(newLine, {
+      itemId: part.readableId,
+      description: faker.commerce.productDescription(),
+      requiredDate: laterDate(),
+      promisedDate: laterDate(),
+      ...line
+    });
+    return { part, entered };
+  }
+
+  /** Sends the order to the supplier: it can then be received. */
+  async finalize() {
+    await this.app.goto(this.page);
+    await this.ui.action("purchaseOrder.finalize").tap();
+    await this.ui.dialog("purchaseOrder.finalize").submit();
+  }
+
+  /** Starts a receipt for everything outstanding. It stays a draft until posted. */
+  async receive() {
+    await this.app.goto(this.page);
+    await this.ui
+      .action("purchaseOrder.receive")
+      .tap({ waitForSubmission: true });
+    const id = await this.ui.recordId("receipt");
+    return bindRecord(Receipt, { id }, this.context);
+  }
+
+  /** Makes a draft invoice of what was received. */
+  async invoice() {
+    await this.app.goto(this.page);
+    await this.ui.action("purchaseOrder.invoice").tap({ waitForPage: true });
+    const id = await this.ui.recordId("purchase-invoice");
+    return bindRecord(PurchaseInvoice, { id }, this.context);
+  }
+
+  /** What its pages must show. */
+  readonly assert = {
+    /** The order's page shows what was `entered`. */
+    matchesEntered: async () => {
+      await this.app.goto(this.page);
+      const { entered } = this.made;
+      await this.ui
+        .properties()
+        .sees(
+          entered.supplierId,
+          entered.supplierReference,
+          entered.supplierLocationId,
+          entered.supplierContactId
+        );
+    },
+
+    /** The line's form shows what was `entered` on it. */
+    hasLine: async (line: {
+      part: { readableId: string };
+      entered: LineInput;
+    }) => {
+      await this.app.goto(this.page);
+      await this.ui.named(line.part.readableId).click();
+      // An existing line's dates are set beside its form, each on its own.
+      const { requiredDate, promisedDate, ...entered } = line.entered;
+      await this.ui.form("purchaseOrder.line").shows(entered);
+      await this.ui.shows({ requiredDate, promisedDate });
+    },
+
+    hasStatus: async (status: string) => {
+      await this.app.goto(this.page);
+      await this.ui.status().sees(status);
+    }
+  };
+}
