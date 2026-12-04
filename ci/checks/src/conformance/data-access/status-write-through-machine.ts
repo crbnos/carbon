@@ -21,12 +21,14 @@ import { lineOf } from "../../sources/text";
 //  - its predicate calls the machine: `.in("status", salesOrderStatus.from(to))`
 //    or `.where("status", "in", salesOrderStatus.from(to))`, or
 //  - it is an `updateRowsById` handed the machine as its last argument, or
-//  - the function it is in calls `<machine>.from(` or `<machine>.can(`: the
-//    from-states were computed into a local first, or the function locked the
-//    row and asked `can(current, to)` before writing.
+//  - its predicate names a local the function assigned from `<machine>.from(`
+//    (`const allowed = jobStatus.from(to)`, then `.in("status", allowed)`), or
+//  - the function asks `<machine>.can(` before the write: it locked the row
+//    and checked `can(current, to)`.
 // The machine is found by name only (`<table><Column>`), so an import under
 // another name is not seen. The check cannot see that the value written is
-// the `to` the machine was asked about.
+// the `to` the machine was asked about, nor that a `can(` before the write
+// guards this write and not another.
 //
 // `status-write-guarded` checks that the write is guarded at all; this check
 // checks the guard comes from the machine.
@@ -67,7 +69,13 @@ export const statusWriteThroughMachine = defineCheck({
             if (write.guards.includes(`${machine}.from(`)) continue;
             // `updateRowsById(db, table, companyId, rows, machine)` asks it per row.
             if (write.guards.trim() === machine) continue;
-            if (new RegExp(`\\b${machine}\\.(?:from|can)\\(`).test(body)) {
+            const before = region ? text.slice(region.start, write.index) : "";
+            if (new RegExp(`\\b${machine}\\.can\\(`).test(before)) continue;
+            if (
+              fromLocals(body, machine).some((local) =>
+                new RegExp(`\\b${local}\\b`).test(write.guards)
+              )
+            ) {
               continue;
             }
             const fn = region?.name ?? "<top level>";
@@ -87,3 +95,15 @@ export const statusWriteThroughMachine = defineCheck({
     };
   }
 });
+
+/** Locals the function assigns from `<machine>.from(…)`. */
+function fromLocals(body: string, machine: string): string[] {
+  return [
+    ...body.matchAll(
+      new RegExp(
+        `\\b(?:const|let)\\s+(\\w+)\\s*=[^;]*?\\b${machine}\\.from\\(`,
+        "g"
+      )
+    )
+  ].map((match) => match[1] ?? "");
+}

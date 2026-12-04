@@ -12,7 +12,7 @@ import {
   getCompanyTimeZone
 } from "@carbon/database";
 import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
-import { fixedAssetStatus } from "@carbon/database/lifecycle";
+import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -562,7 +562,8 @@ export const reverseDepreciationRun = defineServiceFn({
       });
       return { id: depreciationRunId, readableId: reversed.depreciationRunId };
     } catch (err) {
-      return err instanceof service.RunReversalError
+      return err instanceof service.RunReversalError ||
+        err instanceof MoveRefusedError
         ? ctx.error("rule", err.message, err)
         : ctx.error("internal", "Failed to reverse depreciation run", err);
     }
@@ -857,7 +858,8 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
         deleted: reversed.deleted
       };
     } catch (err) {
-      return err instanceof service.RunReversalError
+      return err instanceof service.RunReversalError ||
+        err instanceof MoveRefusedError
         ? ctx.error("rule", err.message, err)
         : ctx.error(
             "internal",

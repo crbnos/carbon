@@ -118,11 +118,6 @@ const OPAQUE_CALLS = new Set(["rpc", "rpcRows", "rpcValue"]);
 /** How many calls deep the walk follows building blocks. */
 const MAX_CALL_DEPTH = 6;
 
-/**
- * A supabase `.from(…)`: not a storage bucket, and not a global's `from`
- * (`Array.from`, `Buffer.from`, `Observable.from`) — a query client is never
- * a capitalised global.
- */
 const LIFECYCLE_MODULE = "@carbon/database/lifecycle";
 
 /**
@@ -152,6 +147,11 @@ function isMachine(receiver: Node): boolean {
   });
 }
 
+/**
+ * A supabase `.from(…)`: not a storage bucket, and not a global's `from`
+ * (`Array.from`, `Buffer.from`, `Observable.from`) — a query client is never
+ * a capitalised global.
+ */
 function isQueryFrom(call: CallExpression, name: string): boolean {
   if (name !== "from" || isStorageFrom(call)) return false;
   const callee = unwrap(call.expression);

@@ -86,6 +86,40 @@ describe("status-write-through-machine", () => {
     ).toEqual([]);
   });
 
+  it("passes a write whose predicate is a local computed from the machine", () => {
+    expect(
+      snippets(`export async function moveSalesOrder(client, id, to, among) {
+  const allowed = salesOrderStatus.from(to);
+  return client
+    .from("salesOrder")
+    .update({ status: to })
+    .eq("id", id)
+    .in("status", among ? allowed.filter((s) => among.includes(s)) : allowed);
+}
+`)
+    ).toEqual([]);
+  });
+
+  it("status-write-through-machine flags a blind write beside a guarded one in the same function", () => {
+    expect(
+      snippets(`export async function cancelAndClose(client, id) {
+  await client.from("salesOrder").update({ status: "Cancelled" }).eq("id", id).in("status", salesOrderStatus.from("Cancelled"));
+  return client.from("salesOrder").update({ status: "Closed" }).eq("id", id);
+}
+`)
+    ).toEqual(["cancelAndClose: salesOrder.status"]);
+  });
+
+  it("status-write-through-machine flags a write made before the machine is asked", () => {
+    expect(
+      snippets(`export async function moveSalesOrder(db, id, to, current) {
+  await db.updateTable("salesOrder").set({ status: to }).where("id", "=", id).execute();
+  return salesOrderStatus.can(current, to);
+}
+`)
+    ).toEqual(["moveSalesOrder: salesOrder.status"]);
+  });
+
   it("flags a write when only another column's machine was asked", () => {
     expect(
       snippets(`export async function closeBoth(client, id) {

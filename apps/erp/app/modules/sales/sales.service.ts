@@ -77,6 +77,7 @@ import {
   customerContractStatus,
   fixedAssetStatus,
   jobStatus,
+  MoveRefusedError,
   projectBillableItemStatus,
   quoteLineStatus,
   quoteStatus,
@@ -19784,6 +19785,7 @@ async function returnResidual(
         })
         .where("id", "=", trackedEntityId)
         .where("companyId", "=", companyId)
+        .where("status", "in", trackedEntityStatus.from("Available"))
         .execute();
       await insertUnitActivity(trx, {
         type: "Return to Inventory",
@@ -26212,7 +26214,9 @@ async function processProjectBillingContract(
       AND b."status"::text = ANY(${[...projectBillableItemStatus.from("Billed", ["Unbilled"])]}::text[])
   `.execute(trx);
   if (Number(billed.numAffectedRows ?? 0) < stamps.length) {
-    throw new Error(projectBillableItemStatus.refusal(null, "Billed"));
+    throw new MoveRefusedError(
+      projectBillableItemStatus.refusal(null, "Billed")
+    );
   }
 
   return {

@@ -65,6 +65,7 @@ import {
   inventoryCountStatus,
   jobOperationStatus,
   jobStatus,
+  MoveRefusedError,
   pickingListLineStatus,
   pickingListStatus,
   purchaseOrderStatus,
@@ -4587,6 +4588,7 @@ export async function completeStockTransfer(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", completable)
       .execute();
     return null;
   });
@@ -12171,7 +12173,7 @@ export async function postInventoryCount(
       .executeTakeFirst();
 
     if (!posted) {
-      throw new Error(inventoryCountStatus.refusal(null, "Posted"));
+      throw new MoveRefusedError(inventoryCountStatus.refusal(null, "Posted"));
     }
   });
 

@@ -9,7 +9,11 @@ import type { Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
 import { withTransaction } from "./client.ts";
-import { inspectionStatus, trackedEntityStatus } from "./lifecycle/index.ts";
+import {
+  inspectionStatus,
+  MoveRefusedError,
+  trackedEntityStatus
+} from "./lifecycle/index.ts";
 import { RoundingMode, round } from "./precision.ts";
 import {
   errResult,
@@ -420,7 +424,9 @@ export async function cancelManualInspection(
         args.companyId
       );
       if (!inspectionStatus.can(locked.status, "Cancelled")) {
-        throw new Error(inspectionStatus.refusal(locked.status, "Cancelled"));
+        throw new MoveRefusedError(
+          inspectionStatus.refusal(locked.status, "Cancelled")
+        );
       }
       await releaseManualInspectionEntities(
         trx,

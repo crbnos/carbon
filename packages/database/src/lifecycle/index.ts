@@ -6,7 +6,12 @@
  * Every lifecycle column's machine, one file per table beside this one. Import
  * a machine from here: `import { salesOrderStatus } from "@carbon/database/lifecycle"`.
  */
-export { defineMachine, type Machine, type MachineSpec } from "./machine";
+export {
+  defineMachine,
+  type Machine,
+  type MachineSpec,
+  MoveRefusedError
+} from "./machine";
 
 export { accountingPeriodCloseStatus } from "./accountingPeriod";
 export { accountingSyncOperationStatus } from "./accountingSyncOperation";

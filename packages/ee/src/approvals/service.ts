@@ -12,6 +12,7 @@ import {
 import {
   approvalRequestStatus,
   changeOrderStatus,
+  MoveRefusedError,
   projectChangeRequestStatus,
   purchaseOrderStatus,
   qualityDocumentStatus,
@@ -224,7 +225,9 @@ export async function approveRequest(
         .executeTakeFirst();
 
       if (!updatedApproval) {
-        throw new Error(approvalRequestStatus.refusal(null, "Approved"));
+        throw new MoveRefusedError(
+          approvalRequestStatus.refusal(null, "Approved")
+        );
       }
 
       // 2. Update document status based on type
@@ -261,7 +264,9 @@ export async function approveRequest(
           .executeTakeFirst();
 
         if (!poUpdate) {
-          throw new Error(purchaseOrderStatus.refusal(null, calculatedStatus));
+          throw new MoveRefusedError(
+            purchaseOrderStatus.refusal(null, calculatedStatus)
+          );
         }
       } else if (documentType === "qualityDocument") {
         const qdUpdate = await trx
@@ -278,7 +283,9 @@ export async function approveRequest(
           .executeTakeFirst();
 
         if (!qdUpdate) {
-          throw new Error(qualityDocumentStatus.refusal(null, "Active"));
+          throw new MoveRefusedError(
+            qualityDocumentStatus.refusal(null, "Active")
+          );
         }
       } else if (documentType === "supplier") {
         const supplierUpdate = await trx
@@ -295,7 +302,9 @@ export async function approveRequest(
           .executeTakeFirst();
 
         if (!supplierUpdate) {
-          throw new Error(supplierSupplierStatus.refusal(null, "Active"));
+          throw new MoveRefusedError(
+            supplierSupplierStatus.refusal(null, "Active")
+          );
         }
       } else if (documentType === "projectChangeRequest") {
         // Only the status moves here. The ERP route applies the change
@@ -321,7 +330,9 @@ export async function approveRequest(
           .executeTakeFirst();
 
         if (!changeRequestUpdate) {
-          throw new Error(projectChangeRequestStatus.refusal(null, "Approved"));
+          throw new MoveRefusedError(
+            projectChangeRequestStatus.refusal(null, "Approved")
+          );
         }
       } else if (documentType === "changeOrder") {
         // Approval is the gate on Engineering Complete -> Implementation, so
@@ -344,7 +355,9 @@ export async function approveRequest(
           .executeTakeFirst();
 
         if (!changeOrderUpdate) {
-          throw new Error(changeOrderStatus.refusal(null, "Implementation"));
+          throw new MoveRefusedError(
+            changeOrderStatus.refusal(null, "Implementation")
+          );
         }
       }
 
@@ -1210,7 +1223,9 @@ export async function rejectRequest(
         .executeTakeFirst();
 
       if (!updatedApproval) {
-        throw new Error(approvalRequestStatus.refusal(null, "Rejected"));
+        throw new MoveRefusedError(
+          approvalRequestStatus.refusal(null, "Rejected")
+        );
       }
 
       // 2. Update document status based on type
@@ -1233,7 +1248,9 @@ export async function rejectRequest(
           .executeTakeFirst();
 
         if (!poUpdate) {
-          throw new Error(purchaseOrderStatus.refusal(null, "Rejected"));
+          throw new MoveRefusedError(
+            purchaseOrderStatus.refusal(null, "Rejected")
+          );
         }
       }
       // Note: qualityDocument rejection doesn't change status (stays Draft),
@@ -1258,7 +1275,9 @@ export async function rejectRequest(
           .executeTakeFirst();
 
         if (!supplierUpdate) {
-          throw new Error(supplierSupplierStatus.refusal(null, "Rejected"));
+          throw new MoveRefusedError(
+            supplierSupplierStatus.refusal(null, "Rejected")
+          );
         }
       }
 
@@ -1284,7 +1303,9 @@ export async function rejectRequest(
           .executeTakeFirst();
 
         if (!changeRequestUpdate) {
-          throw new Error(projectChangeRequestStatus.refusal(null, "Rejected"));
+          throw new MoveRefusedError(
+            projectChangeRequestStatus.refusal(null, "Rejected")
+          );
         }
       }
 

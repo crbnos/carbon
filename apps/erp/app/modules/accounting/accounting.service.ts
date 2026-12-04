@@ -131,6 +131,7 @@ import {
   customerContractRevenueStatus,
   fixedAssetStatus,
   journalStatus,
+  MoveRefusedError,
   purchaseInvoiceStatus,
   reimbursementStatus,
   revenueRecognitionScheduleStatus,
@@ -11608,7 +11609,7 @@ export async function postDisposal(
       .where("status", "in", fixedAssetStatus.from("Disposed"))
       .executeTakeFirst();
     if (!disposed.numUpdatedRows) {
-      throw new Error(fixedAssetStatus.refusal(null, "Disposed"));
+      throw new MoveRefusedError(fixedAssetStatus.refusal(null, "Disposed"));
     }
   });
 }

@@ -8,7 +8,11 @@ import type { Insertable, Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
 import { withTransaction } from "./client.ts";
-import { inspectionStatus, trackedEntityStatus } from "./lifecycle/index.ts";
+import {
+  inspectionStatus,
+  MoveRefusedError,
+  trackedEntityStatus
+} from "./lifecycle/index.ts";
 import { EPSILON, round } from "./precision.ts";
 import {
   assertReceiptNotVoided,
@@ -494,7 +498,9 @@ export async function dispositionInspection(
       }
 
       if (!inspectionStatus.can(inspection.status, lotStatus)) {
-        throw new Error(inspectionStatus.refusal(inspection.status, lotStatus));
+        throw new MoveRefusedError(
+          inspectionStatus.refusal(inspection.status, lotStatus)
+        );
       }
       const wasOpen = !isInspectionClosed(inspection.status);
 

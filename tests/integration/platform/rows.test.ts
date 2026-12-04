@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { MoveRefusedError } from "@carbon/database/lifecycle";
 import {
   deleteRows,
   insertRows,
@@ -210,7 +211,7 @@ test("a filter value shaped like a comparison is a value, not SQL", async ({
   ).toBe(everyone.length);
 });
 
-test("updateRowsById handed a machine moves the rows it allows and throws on a row it refuses", async ({
+test("updateRowsById handed a machine moves the rows it allows, checks each move of a row in order, and refuses with the row's state", async ({
   connect
 }) => {
   const db = await connect();
@@ -242,13 +243,24 @@ test("updateRowsById handed a machine moves the rows it allows and throws on a r
   });
   await db
     .insertInto("location")
-    .values([location("Open"), location("Closed")])
+    .values([location("Open"), location("Closed"), location("Ready")])
     .execute();
-  // A stand-in machine on `name`: only an Open row may move to Shipped.
+  // A stand-in machine on `name`: Open and Ready may move to Shipped, and
+  // Shipped to Delivered. Closed is final.
+  const moves: Record<string, string[]> = {
+    Open: ["Shipped"],
+    Ready: ["Shipped"],
+    Shipped: ["Delivered"],
+    Closed: []
+  };
+  const can = (from: string, to: string) =>
+    from === to || (moves[from] ?? []).includes(to);
   const machine = {
     column: "name",
-    from: (to: string) => (to === "Shipped" ? ["Open", "Shipped"] : [to]),
-    refusal: (_: null, to: string) => `cannot move to ${to}`
+    can,
+    from: (to: string) => Object.keys(moves).filter((from) => can(from, to)),
+    refusal: (current: string | null, to: string) =>
+      `A ${current ?? "changed"} row cannot move to ${to}`
   };
   const names = async () =>
     (
@@ -267,16 +279,59 @@ test("updateRowsById handed a machine moves the rows it allows and throws on a r
     [{ id: `${prefix}-Open`, data: { name: "Shipped", city: "Austin" } }],
     machine
   );
-  expect(await names()).toEqual(["Closed", "Shipped"]);
+  expect(await names()).toEqual(["Closed", "Shipped", "Ready"]);
+
+  const refused = updateRowsById(
+    db,
+    "location",
+    companyId,
+    [{ id: `${prefix}-Closed`, data: { name: "Shipped", city: "Austin" } }],
+    machine
+  );
+  await expect(refused).rejects.toBeInstanceOf(MoveRefusedError);
+  await expect(refused).rejects.toMatchObject({
+    status: 422,
+    message: "A Closed row cannot move to Shipped"
+  });
+  expect(await names()).toEqual(["Closed", "Shipped", "Ready"]);
+
+  // Ready → Shipped → Delivered in one call: each step is a move, though
+  // Ready → Delivered alone is not.
+  await updateRowsById(
+    db,
+    "location",
+    companyId,
+    [
+      { id: `${prefix}-Ready`, data: { name: "Shipped" } },
+      { id: `${prefix}-Ready`, data: { name: "Delivered" } }
+    ],
+    machine
+  );
+  expect(await names()).toEqual(["Closed", "Shipped", "Delivered"]);
 
   await expect(
     updateRowsById(
       db,
       "location",
       companyId,
-      [{ id: `${prefix}-Closed`, data: { name: "Shipped", city: "Austin" } }],
+      [
+        { id: `${prefix}-Open`, data: { name: "Delivered" } },
+        { id: `${prefix}-Open`, data: { name: "Open" } }
+      ],
       machine
     )
-  ).rejects.toThrow("cannot move to Shipped");
-  expect(await names()).toEqual(["Closed", "Shipped"]);
+  ).rejects.toMatchObject({
+    message: "A Delivered row cannot move to Open"
+  });
+
+  await expect(
+    updateRowsById(
+      db,
+      "location",
+      companyId,
+      [{ id: `${prefix}-Missing`, data: { name: "Shipped" } }],
+      machine
+    )
+  ).rejects.toThrow(`location: no row for ${prefix}-Missing`);
+  expect(await names()).toEqual(["Closed", "Shipped", "Delivered"]);
 });

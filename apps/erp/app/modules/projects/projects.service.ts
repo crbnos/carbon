@@ -52,6 +52,7 @@ import {
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import {
+  MoveRefusedError,
   projectBillableItemStatus,
   projectBorrowStatus,
   projectChangeRequestStatus,
@@ -6965,7 +6966,7 @@ export async function postTimesheet(
           AND t."status"::text = ANY(${[...timesheetEntryStatus.from("Posted")]}::text[])
       `.execute(trx);
     if (Number(posted.numAffectedRows ?? 0) < plan.stamps.length) {
-      throw new Error(timesheetEntryStatus.refusal(null, "Posted"));
+      throw new MoveRefusedError(timesheetEntryStatus.refusal(null, "Posted"));
     }
 
     // A re-diluted entry carries its new rate and factor, so a later

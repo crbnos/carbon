@@ -69,6 +69,20 @@ export type Machine<S extends string, K extends string = never> = Omit<
   refusal(current: S | null, to: S): string;
 };
 
+/**
+ * A write the machine refused, thrown with `refusal(current, to)` as its
+ * message. `status` 422: the caller can fix it, so `toServerFnError` reports a
+ * rule refusal with the sentence, not a server failure.
+ */
+export class MoveRefusedError extends Error {
+  readonly status = 422;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "MoveRefusedError";
+  }
+}
+
 /** Declares a lifecycle. It throws when the declaration names a state that is not in `states`. */
 export function defineMachine<S extends string, K extends string = never>(
   spec: MachineSpec<S, K>

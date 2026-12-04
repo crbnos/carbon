@@ -431,7 +431,24 @@ export const setSalesRfqStatus = defineServiceFn({
       return ctx.error("internal", "Failed to update RFQ status", update.error);
     }
     if (update.data.length === 0) {
-      return ctx.error("rule", salesRfqStatus.refusal(null, status));
+      const current = await client
+        .from("salesRfq")
+        .select("status")
+        .eq("id", id)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read rfq status",
+          current.error
+        );
+      }
+      if (!current.data) return ctx.error("notFound", "RFQ not found");
+      return ctx.error(
+        "rule",
+        salesRfqStatus.refusal(current.data.status, status)
+      );
     }
     return { id, status };
   }
@@ -1943,7 +1960,24 @@ export const setQuoteStatus = defineServiceFn({
       );
     }
     if (update.data.length === 0) {
-      return ctx.error("rule", quoteStatus.refusal(null, status));
+      const current = await ctx.asCaller.supabase
+        .from("quote")
+        .select("status")
+        .eq("id", quoteId)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read quote status",
+          current.error
+        );
+      }
+      if (!current.data) return ctx.error("notFound", "Quote not found");
+      return ctx.error(
+        "rule",
+        quoteStatus.refusal(current.data.status, status)
+      );
     }
     return { quoteId, status };
   }
@@ -2058,7 +2092,24 @@ export const setSalesOrderStatus = defineServiceFn({
       );
     }
     if (update.data.length === 0) {
-      return ctx.error("rule", salesOrderStatus.refusal(null, status));
+      const current = await ctx.asCaller.supabase
+        .from("salesOrder")
+        .select("status")
+        .eq("id", salesOrderId)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read sales order status",
+          current.error
+        );
+      }
+      if (!current.data) return ctx.error("notFound", "Sales order not found");
+      return ctx.error(
+        "rule",
+        salesOrderStatus.refusal(current.data.status, status)
+      );
     }
     return { salesOrderId, status, message: "Updated sales order status" };
   }
