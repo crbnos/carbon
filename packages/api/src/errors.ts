@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { rawDatabaseError } from "@carbon/database/database-error";
 import { getLogger } from "@carbon/logger";
 import { isZodError, summarizeZodIssues } from "@carbon/utils/error-reason";
 
@@ -85,7 +86,8 @@ const CONNECTION_FAILURES = new Set([
  * failure, a SQLSTATE of a server class, or Kysely's `NoResultError` (a
  * `…OrThrow` read our code expected to find a row). Its text is for the log.
  */
-export function isServerFailure(err: unknown): boolean {
+export function isServerFailure(error: unknown): boolean {
+  const err = rawDatabaseError(error);
   if (err === null || typeof err !== "object") return false;
   const e = err as Record<string, unknown>;
   // Node's system errors (ECONNREFUSED, ETIMEDOUT, ENOTFOUND, …) name their syscall.
@@ -103,7 +105,8 @@ export function isServerFailure(err: unknown): boolean {
 
 /** Structural (plus `pg`'s fixed connection messages): an authored message
  *  naming a table is still shown. */
-export function isDataLayerError(err: unknown): boolean {
+export function isDataLayerError(error: unknown): boolean {
+  const err = rawDatabaseError(error);
   if (err === null || typeof err !== "object") return false;
   const e = err as Record<string, unknown>;
   if (e.code === RAISED_EXCEPTION) return false;

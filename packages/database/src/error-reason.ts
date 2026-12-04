@@ -8,6 +8,8 @@
 // RAISE, an exception's message). Values are never repeated: only column,
 // table and constraint names, which are the API's own field names.
 
+import { DatabaseError } from "./database-error.ts";
+
 export type FailureReasonCode =
   | "duplicate"
   | "stillUsed"
@@ -158,6 +160,8 @@ const REASONS: Record<string, (f: Fields) => FailureReason> = {
 };
 
 function candidates(error: unknown): unknown[] {
+  // A DatabaseError's own code and message are ours; the driver's error says why.
+  if (DatabaseError.is(error)) return [error.cause];
   return [error, (error as { cause?: unknown } | null | undefined)?.cause];
 }
 
@@ -285,6 +289,10 @@ export function describeCause(cause: unknown): FailureReason | null {
   if (cause === null || cause === undefined) return null;
   if (typeof cause === "string") return cause ? raw(cause) : null;
   if (typeof cause !== "object") return null;
+  // Without a reason, a DatabaseError's own text is a placeholder: the
+  // driver's error says what happened.
+  if (DatabaseError.is(cause))
+    return cause.reason ?? describeCause(cause.cause);
 
   const e = cause as Record<string, unknown>;
   if (isFailureReason(e.reason)) return e.reason;

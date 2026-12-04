@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { TaggedError } from "better-result";
+import { DatabaseError, type PostgrestFailure } from "../database-error.ts";
 import {
   authoredReason,
   databaseReason,
@@ -12,26 +12,7 @@ import {
   reasonText
 } from "../error-reason.ts";
 
-/** What PostgREST answers when a query fails, or what it builds for a failed fetch. */
-export type PostgrestFailure = {
-  code?: string;
-  message?: string;
-  details?: string | null;
-  hint?: string | null;
-};
-
-/**
- * A query that failed. `reason` is set when the caller can act on it (a
- * duplicate, a missing reference, no row): its text is safe to show and is
- * `message`. `cause` is PostgREST's own error, for the log only: it quotes
- * Postgres and the schema.
- */
-export class DatabaseError extends TaggedError("DatabaseError")<{
-  message: string;
-  reason: FailureReason | null;
-  code: string;
-  cause: PostgrestFailure;
-}> {}
+export { DatabaseError, type PostgrestFailure };
 
 /** PostgREST's code for a `.single()` that found no row (or several). */
 const NO_ROW = "PGRST116";

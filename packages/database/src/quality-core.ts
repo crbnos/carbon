@@ -6,6 +6,7 @@
 // engine (`./quality.ts`) shares.
 import type { Transaction } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
+import { rawDatabaseError } from "./database-error.ts";
 import { inspectionStatus } from "./lifecycle/index.ts";
 
 type Ok<T> = { data: T; error: null };
@@ -20,7 +21,10 @@ export function errResult(message: string, blockers?: unknown): Err {
 }
 
 export function isDatabaseError(err: unknown): boolean {
-  const e = err as { code?: unknown; severity?: unknown } | null;
+  const e = rawDatabaseError(err) as {
+    code?: unknown;
+    severity?: unknown;
+  } | null;
   return typeof e?.code === "string" && typeof e?.severity === "string";
 }
 

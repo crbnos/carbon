@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { toKyselyDatabaseError } from "@carbon/database/client";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { InvalidInputError, ServerFnError, toServerFnError } from "./errors";
@@ -124,5 +125,42 @@ describe("toServerFnError", () => {
     expect(toError(thrown)).toBe(thrown);
     expect(thrown).toBeInstanceOf(ServerFnError);
     expect(thrown.body).toEqual({ invalidLineIds: ["l1"] });
+  });
+});
+
+describe("toServerFnError, for the DatabaseError a Kysely query throws", () => {
+  const pgError = (message: string, fields: Record<string, string>) =>
+    Object.assign(new Error(message), { severity: "ERROR", ...fields });
+
+  it.each([
+    [
+      "a duplicate",
+      pgError('duplicate key value violates "receiptLine_pkey"', {
+        code: "23505"
+      })
+    ],
+    [
+      "a message raised by our own SQL",
+      pgError("Close the period first", { code: "P0001" })
+    ],
+    [
+      "too many clients",
+      Object.assign(new Error("sorry, too many clients already"), {
+        code: "53300",
+        severity: "FATAL"
+      })
+    ],
+    ["a lost connection", new Error("Connection terminated unexpectedly")]
+  ])("answers %s as for the driver's own error", (_, driverError) => {
+    const wrapped = toServerFnError(
+      "test",
+      toKyselyDatabaseError(driverError),
+      400
+    );
+    const raw = toServerFnError("test", driverError, 400);
+    expect({ message: wrapped.message, status: wrapped.status }).toEqual({
+      message: raw.message,
+      status: raw.status
+    });
   });
 });

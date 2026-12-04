@@ -89,6 +89,6 @@ test("a period cannot close under a posting that resolved it", async ({
           .where("companyId", "=", companyId)
           .execute()
       )
-    ).rejects.toThrow(/lock timeout/);
+    ).rejects.toMatchObject({ code: "55P03" }); // lock_not_available
   });
 });

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { toKyselyDatabaseError } from "@carbon/database/client";
 import {
   Result as QueryResult,
   toDatabaseError
@@ -561,6 +562,38 @@ describe("a body that returns a query's Result", () => {
       expect(after.error).toBeInstanceOf(CarbonError);
     }
   );
+});
+
+// Kysely's queries now throw a DatabaseError around node-postgres's error;
+// the refusal a caller sees is the one the driver's own error gave.
+describe("a body whose Kysely query throws", () => {
+  const throwing = (error: unknown) =>
+    defineServiceFn({
+      input: z.object({}),
+      permission: {},
+      async run() {
+        throw error;
+      }
+    });
+  const pgError = (message: string, fields: Record<string, string>) =>
+    Object.assign(new Error(message), { severity: "ERROR", ...fields });
+
+  it.each([
+    [
+      "a duplicate",
+      pgError('duplicate key value violates unique constraint "item_key"', {
+        code: "23505",
+        detail: 'Key ("readableId")=(P-1) already exists.'
+      })
+    ],
+    ["a trigger's RAISE", pgError("Close the period first", { code: "P0001" })],
+    ["a lost connection", new Error("Connection terminated unexpectedly")]
+  ])("refuses %s as the driver's error did", async (_, driverError) => {
+    const before = await throwing(driverError)(ctx, {});
+    const after = await throwing(toKyselyDatabaseError(driverError))(ctx, {});
+    expect(toResult(after)).toEqual(toResult(before));
+    expect(after.error).toBeInstanceOf(CarbonError);
+  });
 });
 
 describe("originOf", () => {

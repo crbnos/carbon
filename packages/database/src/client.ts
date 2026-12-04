@@ -4,6 +4,7 @@
 
 import { getLogger } from "@carbon/logger";
 import {
+  type DatabaseConnection,
   type Driver,
   Kysely,
   type KyselyConfig,
@@ -15,6 +16,8 @@ import {
 } from "kysely";
 import type { KyselifyDatabase } from "kysely-supabase";
 import * as pg from "pg";
+import { DatabaseError } from "./database-error";
+import { authoredReason, databaseReason, reasonText } from "./error-reason";
 import type { Database as SupabaseDatabase } from "./types";
 
 const logger = getLogger("database");
@@ -171,8 +174,54 @@ interface PgDriverConstructor {
   new (config: PostgresDialectConfig): Driver;
 }
 
+const FAILED = "The database could not complete the request.";
+
+/**
+ * A Kysely query's failure as the `DatabaseError` a PostgREST query gives,
+ * with the same `reason`. node-postgres's own error is its `cause`.
+ */
+export function toKyselyDatabaseError(error: unknown): DatabaseError {
+  if (DatabaseError.is(error)) return error;
+  const code = (error as { code?: unknown } | null)?.code;
+  const reason = authoredReason(error) ?? databaseReason(error);
+  return new DatabaseError({
+    message: reason ? reasonText(reason) : FAILED,
+    reason,
+    code: typeof code === "string" ? code : "",
+    cause: error instanceof Error ? error : { message: String(error) }
+  });
+}
+
+const MAPPED = Symbol("errors mapped");
+
+// A query's error leaves the connection as a DatabaseError. Kysely gives
+// plugins only results, so the connection is where errors can be caught; the
+// driver reuses connections, so each is changed once.
+function mapErrors(connection: DatabaseConnection): DatabaseConnection {
+  const marked = connection as DatabaseConnection & { [MAPPED]?: true };
+  if (marked[MAPPED]) return connection;
+  const execute = connection.executeQuery.bind(connection);
+  const stream = connection.streamQuery.bind(connection);
+  marked.executeQuery = async (query) => {
+    try {
+      return await execute(query);
+    } catch (error) {
+      throw toKyselyDatabaseError(error);
+    }
+  };
+  marked.streamQuery = async function* (query, chunkSize) {
+    try {
+      yield* stream(query, chunkSize);
+    } catch (error) {
+      throw toKyselyDatabaseError(error);
+    }
+  };
+  marked[MAPPED] = true;
+  return connection;
+}
+
 export function getPostgresClient<D = KyselyDatabase>(
-  pool: pg.Pool,
+  pool: PostgresDialectConfig["pool"],
   driver: PgDriverConstructor,
   log?: KyselyConfig["log"]
 ): Kysely<D> {
@@ -180,7 +229,12 @@ export function getPostgresClient<D = KyselyDatabase>(
     log,
     dialect: {
       createAdapter: () => new PostgresAdapter(),
-      createDriver: () => new driver({ pool }),
+      createDriver: () => {
+        const instance = new driver({ pool });
+        const acquire = instance.acquireConnection.bind(instance);
+        instance.acquireConnection = async () => mapErrors(await acquire());
+        return instance;
+      },
       createIntrospector: (db: Kysely<unknown>) => new PostgresIntrospector(db),
       createQueryCompiler: () => new PostgresQueryCompiler()
     }

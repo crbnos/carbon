@@ -20,6 +20,7 @@
     "./fetch-all": "./src/fetch-all.ts",
     "./job-quantities-engine": "./src/job-quantities-engine.ts",
     "./json": "./src/json.ts",
+    "./database-error": "./src/database-error.ts",
     "./error-reason": "./src/error-reason.ts",
     "./postgrest": "./src/postgrest/index.ts",
     "./price-trace": "./src/price-trace.ts",
