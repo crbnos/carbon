@@ -29,7 +29,7 @@ name: "E2E: browser"
 # (`crbn test --erp-image …`).
 #
 # A pull request that changes this workflow or the suite's settings runs it
-# too, to prove it.
+# too, to prove it, unless it comes from a fork.
 on:
   pull_request:
     branches: [main]
@@ -89,6 +89,9 @@ concurrency:
 jobs:
   start:
     name: Start
+    # A fork's pull request runs only when an owner, member or collaborator
+    # comments /e2e (e2e-command.yml), never on its own push.
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
