@@ -5694,6 +5694,9 @@ msgstr "Disponible en el plan Business"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Números de serie y lotes de producción Disponibles o Suspendidos. Los disponibles pasan a Suspendido hasta que se determine la disposición de la inspección."
 
+msgid "Available to promise"
+msgstr "Disponible para prometer"
+
 msgid "Avatar style"
 msgstr "Estilo de avatar"
 
@@ -14617,6 +14620,9 @@ msgstr "Verificación de cuatro ojos habilitada"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "El stock libre a {promised} es solo {free}."
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "Existencias libres cada semana que podrían prometerse a un nuevo pedido de venta: la línea discontinua escalonada."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Congelar el sistema antiguo, sin nuevas transacciones"
@@ -30993,8 +30999,8 @@ msgstr "Suministro / demanda"
 msgid "Supply & Demand"
 msgstr "Suministro y Demanda"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Gráfico de suministro y demanda durante {weeks} semanas: el stock disponible previsto comienza en {start}, termina en {end} y el mínimo es {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Gráfico de suministro y demanda de {weeks} semanas: las existencias previstas empiezan en {start}, terminan en {end} y el mínimo es {lowest}; {free} disponible para prometer esta semana."
 
 msgid "Supply and demand chart: no data."
 msgstr "Gráfico de suministro y demanda: sin datos."

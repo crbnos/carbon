@@ -4,13 +4,17 @@
 
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { consumableInWholeAssemblies } from "@carbon/database/supersession-pick";
 import {
+  freeStockByWeek,
   jobCompletionDate,
-  purchaseOrderLineArrivalDate
+  loadSupplyAndDemand,
+  purchaseOrderLineArrivalDate,
+  supplyAndDemandKey
 } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
@@ -34,6 +38,7 @@ const defaultResponse = {
   demandForecast: [],
   demandForecastSources: [],
   supply: [],
+  availableToPromise: [],
   periods: [],
   quantityOnHand: 0,
   quantityNonNettable: 0,
@@ -183,6 +188,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     today,
     PLANNING_WEEKS
   );
+  const todayIso = today.toString();
 
   const [
     demand,
@@ -192,7 +198,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     openJobMaterials,
     openProductionOrders,
     openPurchaseOrderLines,
-    demandForecastSources
+    demandForecastSources,
+    freeStock
   ] = await Promise.all([
     getItemDemand(client, {
       itemId,
@@ -211,7 +218,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       locationId,
       periods: periods.map((p) => p.id ?? ""),
       companyId
-    })
+    }),
+    // The flows the delivery date check promises against. Read as the
+    // service role: every stock stripe and project must count, as there, and
+    // the route has already authorized the item.
+    loadSupplyAndDemand({
+      client: getCarbonServiceRole(),
+      companyId,
+      keys: [{ itemId, locationId }],
+      todayByLocation: new Map([[locationId, todayIso]]),
+      excludeSalesOrderLineIds: []
+    }).then(
+      (flows) => ({
+        data: flows.get(supplyAndDemandKey(itemId, locationId)) ?? null,
+        error: null as unknown
+      }),
+      (error: unknown) => ({ data: null, error })
+    )
   ]);
 
   // Merge planner-authored projections into the forecast series, NET of MRP
@@ -262,6 +285,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       )
     );
   }
+  // A failed read must not chart as "nothing free to promise".
+  if (freeStock.error) {
+    return data(
+      defaultResponse,
+      await flash(request, error(freeStock.error, "Failed to load free stock"))
+    );
+  }
 
   // The card shows physical on-hand; the projection starts from nettable
   // stock, read from the same aggregate runMrp plans against.
@@ -281,8 +311,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       lines: openJobMaterials.data ?? []
     }
   );
-
-  const todayIso = today.toString();
 
   const purchaseOrderLines = (openPurchaseOrderLines.data ?? []).map(
     (line) => ({
@@ -316,11 +344,24 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ]
   );
 
+  // Available to promise per chart week: the smallest projected balance from
+  // that week on, never below 0, so a later order's stock is never promised
+  // twice. The weeks start on Sunday, as `getOrCreatePeriods` makes them.
+  const weeks = periods.map((p) => p.startDate ?? "");
+  const free = freeStock.data
+    ? freeStockByWeek({ ...freeStock.data, weeks, todayIso })
+    : weeks.map(() => 0);
+  const availableToPromise = periods.map((p, index) => ({
+    periodId: p.id ?? "",
+    quantity: free[index] ?? 0
+  }));
+
   return {
     demand: demand.actuals,
     demandForecast,
     demandForecastSources: demandForecastSources.data ?? [],
     supply,
+    availableToPromise,
     periods,
     quantityOnHand,
     quantityNonNettable,

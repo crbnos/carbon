@@ -5694,6 +5694,9 @@ msgstr "Available on the Business plan"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 
+msgid "Available to promise"
+msgstr "Available to promise"
+
 msgid "Avatar style"
 msgstr "Avatar style"
 
@@ -14617,6 +14620,9 @@ msgstr "Four-eyes enforcement enabled"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Free stock by {promised} is only {free}."
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "Free stock each week that a new sales order could be promised — the dashed step line."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Freeze the old system, no new transactions"
@@ -30993,8 +30999,8 @@ msgstr "Supply / demand"
 msgid "Supply & Demand"
 msgstr "Supply & Demand"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
 
 msgid "Supply and demand chart: no data."
 msgstr "Supply and demand chart: no data."

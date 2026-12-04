@@ -5694,6 +5694,9 @@ msgstr "Доступно в плане Business"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Доступные или приостановленные серийные номера и серии. Доступные переходят в статус «Приостановлено» до вынесения решения по контролю."
 
+msgid "Available to promise"
+msgstr "Доступно для обещания"
+
 msgid "Avatar style"
 msgstr "Стиль аватара"
 
@@ -14617,6 +14620,9 @@ msgstr "Контроль четырех глаз включен"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Свободный запас на {promised} составляет всего {free}."
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "Свободный запас по неделям, который можно пообещать новому заказу покупателя — пунктирная ступенчатая линия."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Заморозить старую систему, новых транзакций нет"
@@ -30993,8 +30999,8 @@ msgstr "Обеспечение / потребность"
 msgid "Supply & Demand"
 msgstr "Обеспечение и потребность"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый остаток начинается с {start}, заканчивается на {end}, минимум {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый запас на начало — {start}, на конец — {end}, минимум — {lowest}; {free} доступно для обещания на этой неделе."
 
 msgid "Supply and demand chart: no data."
 msgstr "График обеспечения и потребности: нет данных."
