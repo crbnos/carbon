@@ -2087,13 +2087,13 @@ export function batchProperties(ctx: ValidationCtx): void {
 export function openingStock(ctx: ValidationCtx): void {
   const { dataset, ix, fail, need } = ctx;
   const { trackingByItem, isTracked } = ix;
-  const trackedShelves = new Set(
-    dataset.inventory.onHandTracked.flatMap((tracked) =>
-      tracked.shelf === undefined
-        ? []
-        : [onHandKey(tracked.item, tracked.shelf)]
-    )
-  );
+  const trackedShelves = new Map<string, Set<string>>();
+  for (const tracked of dataset.inventory.onHandTracked) {
+    if (tracked.shelf === undefined) continue;
+    const shelves = trackedShelves.get(tracked.item) ?? new Set<string>();
+    shelves.add(tracked.shelf);
+    trackedShelves.set(tracked.item, shelves);
+  }
   for (const stock of dataset.inventory.openingStock) {
     const where = `inventory.openingStock "${stock.item}"`;
     need("item", "inventory.openingStock", stock.item);
@@ -2102,7 +2102,7 @@ export function openingStock(ctx: ValidationCtx): void {
     // tracked shelf covers, and no lot or serial owns that stock.
     if (
       isTracked(stock.item) &&
-      !trackedShelves.has(onHandKey(stock.item, stock.shelf))
+      !trackedShelves.get(stock.item)?.has(stock.shelf)
     ) {
       fail(
         `${where}: ${trackingByItem.get(stock.item)}-tracked stock at "${stock.shelf}" has no inventory.onHandTracked entry with that shelf`

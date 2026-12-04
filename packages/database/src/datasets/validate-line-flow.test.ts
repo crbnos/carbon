@@ -194,6 +194,32 @@ describe("line-flow validation", () => {
     );
   });
 
+  // Joined as "item @ shelf", these two would share one key.
+  it("never lets another item's tracked entry cover an item's opening stock", () => {
+    const violations = violationsOn(
+      withLineFlow({
+        inventory: {
+          openingStock: [
+            ...motor.inventory.openingStock,
+            { item: "MAG-NDFB-38", qty: 12, shelf: "Zone @ Rack" }
+          ],
+          onHandTracked: [
+            ...motor.inventory.onHandTracked,
+            {
+              item: "MAG-NDFB-38 @ Zone",
+              shelf: "Rack",
+              entities: [{ readableId: "LOT-JOINED", quantity: 12 }]
+            }
+          ]
+        }
+      }),
+      "no inventory.onHandTracked entry"
+    );
+    expect(violations).toEqual([
+      'inventory.openingStock "MAG-NDFB-38": Batch-tracked stock at "Zone @ Rack" has no inventory.onHandTracked entry with that shelf'
+    ]);
+  });
+
   it("refuses a tracked item's opening stock when its tracked entry has no shelf", () => {
     const violations = violationsOn(
       withTracked("ENC-INC-2048", { shelf: undefined }),
