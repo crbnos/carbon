@@ -245,7 +245,9 @@ export function planningColumns<T extends PlanningRow>(ctx: {
         />
       ),
       meta: {
-        icon: <LuTrendingDown />
+        icon: <LuTrendingDown />,
+        filter: { type: "dateRange" },
+        exportValue: (row: PlanningRow) => row.firstNegativeDate ?? null
       }
     } as ColumnDef<PlanningRow>,
     latestOrderDate: {
@@ -262,6 +264,7 @@ export function planningColumns<T extends PlanningRow>(ctx: {
       ),
       meta: {
         icon: <LuCalendarClock />,
+        filter: { type: "dateRange" },
         exportValue: latestOrderDateExportValue
       }
     } as ColumnDef<PlanningRow>,
