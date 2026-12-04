@@ -57,7 +57,7 @@ export function getEffectiveDefaultMarkups(
   return enabled ? defaultMarkups : {};
 }
 
-// What a quote line price starts from when it is not the item's sale price.
+/** What a quote line price starts from when it is not the item's sale price. */
 export const QUOTE_BASE_PRICE_SOURCES = {
   costPlus: "Cost + Markup",
   supplier: "Supplier Price"
@@ -576,9 +576,11 @@ export function rentalLineDocuments(
   return { shipment, receipt };
 }
 
-// The surcharge one configuration price adds for a line's configuration: the
-// amount per unit of a numeric value (`value` null), else the amount when the
-// chosen value equals `value` (a list option, or "true" for a boolean).
+/**
+ * The surcharge one configuration price adds for a line's configuration: the
+ * amount per unit of a numeric value (`value` null), else the amount when the
+ * chosen value equals `value` (a list option, or "true" for a boolean).
+ */
 export function configurationSurcharge(
   price: PricingRuleConfigurationPrice,
   configuration: Record<string, unknown>
@@ -592,12 +594,14 @@ export function configurationSurcharge(
   return String(chosen) === price.value ? price.amount : 0;
 }
 
-// A signed per-unit surcharge for one configuration parameter value. `value`
-// is the list option (or "true" for a boolean); null prices a numeric
-// parameter per unit of its value. `label` is the parameter's label when the
-// rule was saved, so the price trace can name it without a lookup. Defined
-// here rather than in sales.models so the pricing engine (and its tests) stay
-// out of the models import graph; pricingRuleValidator reuses it.
+/**
+ * A signed per-unit surcharge for one configuration parameter value. `value`
+ * is the list option (or "true" for a boolean); null prices a numeric
+ * parameter per unit of its value. `label` is the parameter's label when the
+ * rule was saved, so the price trace can name it without a lookup. Defined
+ * here rather than in sales.models so the pricing engine (and its tests) stay
+ * out of the models import graph; pricingRuleValidator reuses it.
+ */
 export const pricingRuleConfigurationPriceValidator = z.object({
   key: z.string().min(1),
   value: z.string().nullable(),
@@ -623,8 +627,10 @@ type PricingRuleRow = Omit<MatchedRule, "configurationPrices"> & {
   configurationPrices: unknown;
 };
 
-// A `pricingRule` row as the engine reads it. Only a Configuration rule
-// carries configuration prices.
+/**
+ * A `pricingRule` row as the engine reads it. Only a Configuration rule
+ * carries configuration prices.
+ */
 export function toMatchedRule(row: PricingRuleRow): MatchedRule {
   return {
     id: row.id,
@@ -803,8 +809,10 @@ export function resolveJobConfiguration(
   };
 }
 
-// A stored line configuration (JSONB), or null when it is empty or not an
-// object.
+/**
+ * A stored line configuration (JSONB), or null when it is empty or not an
+ * object.
+ */
 export function asConfiguration(value: unknown): Configuration | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   return Object.keys(value).length > 0 ? (value as Configuration) : null;
@@ -961,9 +969,11 @@ export async function getDefaultRentalRates(
   return { data: result, error: null };
 }
 
-// Who a price override applies to: one customer, one customer type, or every
-// customer. A row with neither id applies to every customer, so writing one
-// must be asked for (`allCustomers`), never reached by leaving both ids out.
+/**
+ * Who a price override applies to: one customer, one customer type, or every
+ * customer. A row with neither id applies to every customer, so writing one
+ * must be asked for (`allCustomers`), never reached by leaving both ids out.
+ */
 export type PriceOverrideScope = {
   customerId?: string;
   customerTypeId?: string;
@@ -987,9 +997,11 @@ export function priceOverrideScopeError(
   return null;
 }
 
-// The override scopes whose items a price list shows: the scope's own, and
-// the broader ones it inherits (a customer's type, then all customers), so
-// every item whose price differs for that scope is listed.
+/**
+ * The override scopes whose items a price list shows: the scope's own, and
+ * the broader ones it inherits (a customer's type, then all customers), so
+ * every item whose price differs for that scope is listed.
+ */
 export function priceListOverrideScopes(
   scope: PriceOverrideScope,
   customerTypeIdOfCustomer: string | null
@@ -1031,15 +1043,17 @@ export function customerPortalServesFile(path: string) {
   return CUSTOMER_PORTAL_FILE_TYPES.has(getFileExtension(fileName));
 }
 
-// Sales orders the portal never lists: not yet confirmed, or called off.
+/** Sales orders the portal never lists: not yet confirmed, or called off. */
 export const CUSTOMER_PORTAL_HIDDEN_ORDER_STATUSES = [
   "Draft",
   "Needs Approval",
   "Cancelled"
 ] as const;
 
-// A portal set to expire on a day stops working at the start of that day in
-// the company's timezone. A blank date stores no expiry.
+/**
+ * A portal set to expire on a day stops working at the start of that day in
+ * the company's timezone. A blank date stores no expiry.
+ */
 export function customerPortalExpiresAt(
   date: string | undefined,
   timeZone: string
@@ -1048,7 +1062,7 @@ export function customerPortalExpiresAt(
   return toZoned(parseDate(date), timeZone).toAbsoluteString();
 }
 
-// The day a stored expiry falls on in the company's timezone, for the form.
+/** The day a stored expiry falls on in the company's timezone, for the form. */
 export function customerPortalExpiryDate(
   expiresAt: string | null,
   timeZone: string
@@ -1070,8 +1084,10 @@ export function customerPortalExpired(
 
 export type CustomerPortalRefusal = "expired";
 
-// Why an open portal link must not be served, or null when it may be. Every
-// share route answers through this, so a new route cannot skip a check.
+/**
+ * Why an open portal link must not be served, or null when it may be. Every
+ * share route answers through this, so a new route cannot skip a check.
+ */
 export function customerPortalRefusal(
   portal: { expiresAt: string | null },
   nowInstant: string
@@ -1080,9 +1096,11 @@ export function customerPortalRefusal(
   return null;
 }
 
-// A new expiry that has already passed would make a link that never works.
-// Saving a portal whose stored expiry has passed, without changing it, is
-// allowed, so an expired portal can still be edited.
+/**
+ * A new expiry that has already passed would make a link that never works.
+ * Saving a portal whose stored expiry has passed, without changing it, is
+ * allowed, so an expired portal can still be edited.
+ */
 export function customerPortalExpiryRefused(
   expiresAt: string | null,
   storedExpiresAt: string | null,
@@ -1097,9 +1115,11 @@ export function customerPortalExpiryRefused(
   );
 }
 
-// The first day the Expires On picker offers: tomorrow in the company's
-// calendar, or the portal's own stored date when that has already passed, so
-// an expired portal can be edited without changing it.
+/**
+ * The first day the Expires On picker offers: tomorrow in the company's
+ * calendar, or the portal's own stored date when that has already passed, so
+ * an expired portal can be edited without changing it.
+ */
 export function customerPortalEarliestExpiry(
   companyToday: string,
   storedExpiresOn?: string
@@ -1124,6 +1144,26 @@ export const DELIVERY_CHECKED_LINE_TYPES: ReadonlySet<SalesOrderLineType> =
   new Set<SalesOrderLineType>(["Part", "Material", "Tool", "Consumable"]);
 type DeliveryDateConstraint =
   Database["public"]["Enums"]["deliveryDateConstraint"];
+
+/**
+ * Splits delivery checks into rounds that hold at most one check per item
+ * and location. The engine lets checks of one item and location in one call
+ * claim stock from each other, as the lines of one order do; a quote's
+ * quantity breaks are alternatives, so each must be checked alone. Pure.
+ */
+export function deliveryCheckRounds<
+  T extends { itemId: string | null; locationId: string | null }
+>(checks: T[]): T[][] {
+  const rounds: T[][] = [];
+  const countByKey = new Map<string, number>();
+  for (const check of checks) {
+    const key = `${check.itemId}:${check.locationId}`;
+    const round = countByKey.get(key) ?? 0;
+    countByKey.set(key, round + 1);
+    (rounds[round] ??= []).push(check);
+  }
+  return rounds;
+}
 
 export type StoredDeliveryDate = {
   deliveryDateStatus: DeliveryDateStatus | null;

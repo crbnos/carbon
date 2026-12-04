@@ -101,8 +101,10 @@ test("a lease run stamps its lessee schedule lines and Reverse Run clears them",
     dimensionIds: {}
   });
   const afterPost = await stamp();
-  expect(afterPost.journalId).toBe(posted.journalId);
-  expect(afterPost.postedAt).not.toBeNull();
+  expect(afterPost).toEqual({
+    journalId: posted.journalId,
+    postedAt: expect.any(Date)
+  });
   const journal = await db
     .selectFrom("journal")
     .select("sourceType")

@@ -1252,7 +1252,12 @@ test("a job cannot consume to an element that capitalizes: the issue and the com
     id: job.operationId,
     quantity: 1
   });
-  expect(issued.error).not.toBeNull();
+  expect(issued.error).toMatchObject({
+    status: 422,
+    message: expect.stringMatching(
+      /capitalizes this cost\. A capital job builds its asset under construction, so it cannot consume to the project\.$/
+    )
+  });
 
   await expect(
     sql`SELECT complete_job_to_inventory(${job.jobId}, ${1}::numeric, NULL, ${locationId}, ${f.companyId}, 'system')`.execute(

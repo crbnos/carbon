@@ -9,6 +9,7 @@ import {
   toDocumentAmount
 } from "@carbon/database/accounting-currency";
 import type { KyselyTx } from "@carbon/database/client";
+import { paymentStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { now as currentTime } from "@internationalized/date";
 import { createMappingService } from "./external-mapping";
@@ -508,7 +509,7 @@ export async function upsertLocalPaymentDraft(
   let paymentRowId: string;
   if (existingPayment) {
     paymentRowId = existingPayment.id;
-    await tx
+    const redrafted = await tx
       .updateTable("payment")
       .set({
         status: "Draft",
@@ -524,7 +525,11 @@ export async function upsertLocalPaymentDraft(
       })
       .where("id", "=", paymentRowId)
       .where("companyId", "=", companyId)
-      .execute();
+      .where("status", "in", paymentStatus.from("Draft"))
+      .returning("id")
+      .executeTakeFirst();
+    // Posted since it was read: leave it, as the plan does for a Posted payment.
+    if (!redrafted) return { paymentRowId, family, postAction: "none" };
   } else {
     const readableId = await getNextReadableId();
     const inserted = await tx

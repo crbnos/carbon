@@ -386,7 +386,7 @@ const remoteBill: Qbo.Bill = {
 describe("QBO inbound bill", () => {
   it("stores the reciprocal rate and document amounts on its own company's bill", async () => {
     const own = { integration: "quickbooks", companyId: "company-1" };
-    const bill = { createdBy: "user-1", exchangeRate: 1 };
+    const bill = { createdBy: "user-1", exchangeRate: 1, status: "Draft" };
     const { db, write } = inbound({
       externalIntegrationMapping: [
         { ...own, entityType: "bill", entityId: "pi_1", externalId: "qb-1" },

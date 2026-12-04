@@ -77,10 +77,12 @@ const sessionStorage = createCookieSessionStorage({
 
 const log = getLogger("auth", "session");
 
-// The Web Push endpoint of this browser, set when the user enables browser
-// notifications. Signing out (clearAuthCookies) deletes the endpoint's
-// subscription rows, so a browser nobody is signed into stops receiving
-// pushes — whichever path signed it out.
+/**
+ * The Web Push endpoint of this browser, set when the user enables browser
+ * notifications. Signing out (clearAuthCookies) deletes the endpoint's
+ * subscription rows, so a browser nobody is signed into stops receiving
+ * pushes — whichever path signed it out.
+ */
 export const pushEndpointCookie = createCookie(authCookieName("carbon-push"), {
   ...signedCookieOptions,
   // Browsers cap a cookie's lifetime at 400 days.

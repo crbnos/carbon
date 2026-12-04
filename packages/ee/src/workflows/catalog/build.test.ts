@@ -212,7 +212,8 @@ describe("buildCatalog — labels", () => {
 
   it("emits a label for every event", () => {
     for (const id of Object.keys(built.events)) {
-      expect(built.labels[id]).toBeDefined();
+      // A sentence: a capital letter, then more than one word.
+      expect(built.labels[id], id).toMatch(/^[A-Z].* /);
     }
   });
 

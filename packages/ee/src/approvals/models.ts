@@ -6,7 +6,7 @@ import type { Database } from "@carbon/database";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
-// The approve / reject form every approval document type posts.
+/** The approve / reject form every approval document type posts. */
 export const approvalDecisionValidator = z.object({
   approvalRequestId: z
     .string()

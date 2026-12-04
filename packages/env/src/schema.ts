@@ -22,8 +22,10 @@ export type Group =
   | "observability"
   | "dev";
 
-// A feature is a group that is allowed to be off. It is "half-configured" when
-// some of its `needed` variables are set and others are not.
+/**
+ * A feature is a group that is allowed to be off. It is "half-configured" when
+ * some of its `needed` variables are set and others are not.
+ */
 export const FEATURES = {
   email: "Email",
   stripe: "Stripe",

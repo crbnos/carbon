@@ -49,7 +49,6 @@
     "build": "node ./scripts/generate-fonts.mjs",
     "clean": "rimraf .turbo node_modules dist",
     "email:previews": "node ./scripts/email-dev.mjs ./src/email/previews",
-    "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

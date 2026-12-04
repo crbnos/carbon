@@ -909,7 +909,9 @@ describe("goods-in inspection hold edges", () => {
         projectId: stripe
       });
     expect(await setTo(3, projectId)).toBeNull();
-    expect(await setTo(3, null)).not.toBeNull();
+    expect(await setTo(3, null)).toMatch(
+      /is held for inspection in .*\. Quality must decide its inspection lot before it can move\.$/
+    );
   });
 
   const moveOut = (storageUnitId: string, quantity: number, key: string) =>
@@ -1415,7 +1417,7 @@ describe("goods-in inspection hold edges", () => {
           nonConformanceId: issueId
         })
       ).error
-    ).toBeTruthy();
+    ).toMatchObject({ cause: { code: "CARBON_NOT_APPLIED" } });
     expect(
       await f.db
         .selectFrom("nonConformanceItemTrackedEntity")
@@ -1681,7 +1683,10 @@ describe("goods-in inspection hold edges", () => {
       field: "receivedQuantity",
       value: "-5"
     });
-    expect(negative.error).not.toBeNull();
+    expect(negative.error).toMatchObject({
+      category: "validation",
+      message: "Received quantity cannot be negative"
+    });
     expect(
       (
         await inventory.updateReceiptLines(ctx, {

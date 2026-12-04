@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { OAUTH_POPUP_MESSAGE } from "./oauth-popup";
 import { oauthPopupResponse } from "./settings.service";
+import { OAUTH_POPUP_MESSAGE } from "./settings.utils";
 
 describe("oauthPopupResponse", () => {
   it("renders an html page carrying the result and the fallback url", async () => {

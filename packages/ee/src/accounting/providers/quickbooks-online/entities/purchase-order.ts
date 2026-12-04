@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { deriveRate, round, SCALE } from "@carbon/database/precision";
 import {
   effectiveComponents,
@@ -665,7 +666,7 @@ export class QboPurchaseOrderSyncer extends BaseEntitySyncer<
       );
     }
 
-    await tx
+    const mirrored = await tx
       .updateTable("purchaseOrder")
       .set({
         status: data.status,
@@ -674,7 +675,18 @@ export class QboPurchaseOrderSyncer extends BaseEntitySyncer<
       })
       .where("id", "=", existingLocalId)
       .where("companyId", "=", this.companyId)
-      .execute();
+      .where(
+        "status",
+        "in",
+        data.status
+          ? purchaseOrderStatus.from(data.status)
+          : purchaseOrderStatus.states
+      )
+      .returning("id")
+      .executeTakeFirst();
+    // The remote moved it where Carbon's lifecycle refuses (reopened a
+    // document Carbon voided or closed): Carbon's state stands.
+    if (!mirrored) return existingLocalId;
 
     return existingLocalId;
   }

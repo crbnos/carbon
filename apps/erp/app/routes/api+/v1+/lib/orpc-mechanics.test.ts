@@ -90,7 +90,10 @@ describe("Carbon API v1 spec and response shaping", () => {
     expect(responses["404"].content["application/json"].schema).toEqual({
       $ref: "#/components/schemas/Error"
     });
-    expect(responses["401"].content["text/plain"]).toBeDefined();
+    expect(responses["401"]).toEqual({
+      description: "No API key, or not a valid one.",
+      content: { "text/plain": { schema: { type: "string" } } }
+    });
     expect(spec.components.schemas.Error.required).toEqual([
       "code",
       "status",

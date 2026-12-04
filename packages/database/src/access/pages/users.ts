@@ -6,8 +6,10 @@ import type { Page } from "../registry";
 
 export const LABEL = "Users";
 
-// A grant belongs to a role, a person or an API key: the column it sets picks
-// its page (Employee Types, Accounts, or Settings → API Keys).
+/**
+ * A grant belongs to a role, a person or an API key: the column it sets picks
+ * its page (Employee Types, Accounts, or Settings → API Keys).
+ */
 export const PAGES = [
   {
     id: "users.accounts",

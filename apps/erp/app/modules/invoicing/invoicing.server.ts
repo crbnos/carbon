@@ -9,6 +9,12 @@ import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import {
+  approvalRequestStatus,
+  forceDeleteRequestStatus,
+  purchaseInvoiceStatus,
+  salesInvoiceStatus
+} from "@carbon/database/lifecycle";
 import * as paymentRequests from "@carbon/database/payment-requests";
 import { deriveRate } from "@carbon/database/precision";
 import { getAdminApprovers, isCompanyAdmin } from "@carbon/ee/approvals.server";
@@ -791,7 +797,7 @@ export const postSalesInvoice = defineServiceFn({
       .update({ status: "Pending" })
       .eq("id", invoiceId)
       .eq("companyId", companyId)
-      .eq("status", "Draft")
+      .in("status", salesInvoiceStatus.from("Pending", ["Draft"]))
       .select("id")
       .maybeSingle();
     if (claimed.error) {
@@ -825,7 +831,7 @@ export const postSalesInvoice = defineServiceFn({
         .update({ status: "Draft" })
         .eq("id", invoiceId)
         .eq("companyId", companyId)
-        .eq("status", "Pending");
+        .in("status", salesInvoiceStatus.from("Draft", ["Pending"]));
       if (released.error) {
         logger.error("Failed to release a failed post", {
           companyId,
@@ -1128,7 +1134,7 @@ export const postPurchaseInvoice = defineServiceFn({
       .update({ status: "Pending" })
       .eq("id", invoiceId)
       .eq("companyId", companyId)
-      .eq("status", "Draft")
+      .in("status", purchaseInvoiceStatus.from("Pending", ["Draft"]))
       .select("id");
     if (claimed.error) {
       return ctx.error(
@@ -1152,7 +1158,7 @@ export const postPurchaseInvoice = defineServiceFn({
         .update({ status: "Draft" })
         .eq("id", invoiceId)
         .eq("companyId", companyId)
-        .eq("status", "Pending");
+        .in("status", purchaseInvoiceStatus.from("Draft", ["Pending"]));
       if (reverted.error) {
         logger.error("Failed to return a purchase invoice to Draft", {
           companyId,
@@ -4518,10 +4524,11 @@ export const decideDocumentForceDelete = defineServiceFn({
         }
 
         const now = datetime.timestamp();
+        const approvalTo = decision === "approve" ? "Approved" : "Rejected";
         await db
           .updateTable("approvalRequest")
           .set({
-            status: decision === "approve" ? "Approved" : "Rejected",
+            status: approvalTo,
             decisionBy: userId,
             decisionAt: now,
             decisionNotes: notes || null,
@@ -4530,11 +4537,17 @@ export const decideDocumentForceDelete = defineServiceFn({
           })
           .where("id", "=", approval.id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            approvalRequestStatus.from(approvalTo, ["Pending"])
+          )
           .execute();
+        const requestTo = decision === "approve" ? "Executed" : "Rejected";
         await db
           .updateTable("forceDeleteRequest")
           .set({
-            status: decision === "approve" ? "Executed" : "Rejected",
+            status: requestTo,
             decidedBy: userId,
             decidedAt: now,
             decisionNotes: notes || null,
@@ -4543,6 +4556,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           })
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
+          .where("status", "in", forceDeleteRequestStatus.from(requestTo))
           .execute();
         return request;
       })
@@ -4642,6 +4656,7 @@ export const cancelDocumentForceDelete = defineServiceFn({
         })
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
+        .where("status", "in", forceDeleteRequestStatus.from("Cancelled"))
         .execute();
       await db
         .updateTable("approvalRequest")
@@ -4649,7 +4664,11 @@ export const cancelDocumentForceDelete = defineServiceFn({
         .where("documentType", "=", "documentForceDelete")
         .where("documentId", "=", requestId)
         .where("companyId", "=", companyId)
-        .where("status", "=", "Pending")
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Cancelled", ["Pending"])
+        )
         .execute();
       return request;
     });

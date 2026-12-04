@@ -3,6 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import {
+  purchasingRfqStatus,
+  quoteStatus,
+  supplierQuoteStatus
+} from "@carbon/database/lifecycle";
 import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { NotificationEvent } from "@carbon/notifications";
@@ -129,7 +134,8 @@ export const cleanupFunction = inngest.createFunction(
           .in(
             "id",
             expiredSupplierQuotes.data.map((quote) => quote.id)
-          );
+          )
+          .in("status", supplierQuoteStatus.from("Expired", ["Active"]));
 
         if (expireSupplierQuotes.error) {
           logger.error("Error updating expired supplier quotes", {
@@ -162,6 +168,10 @@ export const cleanupFunction = inngest.createFunction(
           .in(
             "id",
             expiredRfqs.data.map((rfq) => rfq.id)
+          )
+          .in(
+            "status",
+            purchasingRfqStatus.from("Closed", ["Draft", "Requested"])
           );
 
         if (closeRfqs.error) {
@@ -185,7 +195,8 @@ export const cleanupFunction = inngest.createFunction(
           .in(
             "id",
             expiredQuotes.data.map((quote) => quote.id)
-          );
+          )
+          .in("status", quoteStatus.from("Expired", ["Sent"]));
 
         if (expireQuotes.error) {
           logger.error("Error updating expired quotes", {

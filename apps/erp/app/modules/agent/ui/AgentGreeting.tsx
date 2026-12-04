@@ -5,7 +5,9 @@
 import { useState } from "react";
 import { pickGreeting } from "./greetings";
 
-// A static greeting bubble shown before any conversation starts. Chosen once per mount.
+/**
+ * A static greeting bubble shown before any conversation starts. Chosen once per mount.
+ */
 export function AgentGreeting() {
   const [greeting] = useState(pickGreeting);
   return (

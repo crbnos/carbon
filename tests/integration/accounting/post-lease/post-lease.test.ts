@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { journalHeader } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createLease,
@@ -191,7 +192,11 @@ test("modify remeasures from the effective month and keeps posted months", async
     paymentFrequency: "Monthly",
     annualEscalationPercent: 0
   });
-  expect(unposted.error).not.toBeNull();
+  expect(unposted.error).toMatchObject({
+    status: 400,
+    message:
+      "Post the lease run for 2027-01-31 first: the months before the change must be on the books"
+  });
 
   await postScheduleThrough(db, {
     companyId: draft.companyId,
@@ -228,7 +233,9 @@ test("modify remeasures from the effective month and keeps posted months", async
   expect(Number(modification.liabilityAfter)).toBeGreaterThan(
     Number(modification.liabilityBefore)
   );
-  expect(modification.journalId).not.toBeNull();
+  expect(
+    await journalHeader(draft.db, draft.companyId, modification.journalId)
+  ).toEqual({ sourceType: "Lease", status: "Posted" });
 });
 
 test("modify is refused while a draft lease run holds a later row", async ({
@@ -732,7 +739,11 @@ test("an open-ended lease activates Short-Term, and is refused without the short
         name: "x"
       })
     ).error
-  ).not.toBeNull();
+  ).toMatchObject({
+    status: 400,
+    message:
+      "A short-term asset has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
+  });
   expect(
     (
       await run(f, {
@@ -1096,7 +1107,10 @@ test("cancel is refused once a lease run posted a month", async ({ db }) => {
 test("a Draft lease is deleted, not cancelled", async ({ db }) => {
   const draft = await createLease(db);
   const refused = await run(draft, { type: "cancel", leaseId: draft.leaseId });
-  expect(refused.error).not.toBeNull();
+  expect(refused.error).toMatchObject({
+    status: 400,
+    message: "A Draft lease is deleted, not cancelled; delete it instead"
+  });
   expect((await lease(draft)).status).toBe("Draft");
 });
 

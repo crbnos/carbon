@@ -48,7 +48,7 @@ export const contactsValidator = z.object({
   champion: z.string().optional()
 });
 
-// The /x/get-started/state.toggle action payload, discriminated by intent.
+/** The /x/get-started/state.toggle action payload, discriminated by intent. */
 export const stateActionValidator = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("setCheck"),

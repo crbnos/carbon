@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { posting } from "@carbon/api/postings.server";
+import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
 import {
   findPaymentRequests,
   PAYMENT_REQUEST_ID_PREFIX,
@@ -198,7 +199,7 @@ export async function postRampInvoice(
     .update({ status: "Pending" })
     .eq("id", invoiceRowId)
     .eq("companyId", ctx.companyId)
-    .eq("status", "Draft")
+    .in("status", purchaseInvoiceStatus.from("Pending", ["Draft"]))
     .select("id")
     .maybeSingle();
   if (pending.error || !pending.data) {

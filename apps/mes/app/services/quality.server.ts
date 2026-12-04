@@ -76,11 +76,13 @@ export type CreateQualityIssueArgs = {
   inspectionId?: string;
 };
 
-// MES-owned NCR creation for a job operation: sequence, nonConformance insert,
-// the nonConformanceJobOperation / item / tracked-entity links, and the
-// follow-up tasks posting — with compensating deletes on failure.
-// Extracted from the quality-issue.new route so the inspection reject route
-// can create the same job-operation-aware issue.
+/**
+ * MES-owned NCR creation for a job operation: sequence, nonConformance insert,
+ * the nonConformanceJobOperation / item / tracked-entity links, and the
+ * follow-up tasks posting — with compensating deletes on failure.
+ * Extracted from the quality-issue.new route so the inspection reject route
+ * can create the same job-operation-aware issue.
+ */
 export async function createQualityIssue(
   serviceRole: ServiceRole,
   args: CreateQualityIssueArgs
@@ -260,9 +262,11 @@ export async function createQualityIssue(
   return { data: { id: nonConformanceId }, error: null, message: null };
 }
 
-// Everything the disposition / complete-passed routes need to turn a verdict
-// into physical postings, recomputed fresh from the DB on every POST (client
-// form fields are operator intent, never trusted arithmetic).
+/**
+ * Everything the disposition / complete-passed routes need to turn a verdict
+ * into physical postings, recomputed fresh from the DB on every POST (client
+ * form fields are operator intent, never trusted arithmetic).
+ */
 export type InspectionOutcomeState = {
   inspection: any;
   jobOperationId: string;
@@ -477,9 +481,11 @@ export async function getInspectionOutcomeState(
   };
 }
 
-// One `issue` serial-complete per unit (quantity 1), carrying the provenance
-// links. Sequential on purpose: each complete mints the next Reserved entity
-// and backflushes; stops at the first failure and reports how far it got.
+/**
+ * One `issue` serial-complete per unit (quantity 1), carrying the provenance
+ * links. Sequential on purpose: each complete mints the next Reserved entity
+ * and backflushes; stops at the first failure and reports how far it got.
+ */
 export async function postSerialCompletions(
   serviceRole: ServiceRole,
   args: {
@@ -541,11 +547,13 @@ export async function postSerialCompletions(
   return { completed: completedEntityIds.length, error };
 }
 
-// Non-serial completion: one bulk Production posting (batch entities
-// accumulate via the issue posting; untracked inserts + backflushes here).
-// The row links the inspection plus the lowest unlinked passed sample as a
-// serializing representative — concurrent posts collide on the sample link's
-// UNIQUE index instead of double-counting.
+/**
+ * Non-serial completion: one bulk Production posting (batch entities
+ * accumulate via the issue posting; untracked inserts + backflushes here).
+ * The row links the inspection plus the lowest unlinked passed sample as a
+ * serializing representative — concurrent posts collide on the sample link's
+ * UNIQUE index instead of double-counting.
+ */
 export async function postBulkCompletion(
   serviceRole: ServiceRole,
   client: SupabaseClient<Database>,
@@ -687,12 +695,13 @@ export async function checkRequiredScans(
   return { error: null, message: null };
 }
 
-// Auto-creates the optional NCR documenting a rejected (or partially rejected)
-// inspection lot — failed features (measured values vs. spec) + sampling
-// summary in the description — and links it back via nonConformanceInspection.
-// Purely documentation: the physical outcome (scrap/rework/complete) is
-// orchestrated by the disposition route, never by the NCR. Lifted from the
-// retired inspection-lot reject route.
+/**
+ * Auto-creates the optional NCR documenting a rejected (or partially rejected)
+ * inspection lot — failed features (measured values vs. spec) + sampling
+ * summary in the description — and links it back via nonConformanceInspection.
+ * Purely documentation: the physical outcome (scrap/rework/complete) is
+ * orchestrated by the disposition route, never by the NCR.
+ */
 export async function createInspectionRejectionIssue(
   serviceRole: ServiceRole,
   args: {

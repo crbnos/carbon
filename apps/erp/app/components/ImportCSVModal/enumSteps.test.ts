@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { fieldMappings } from "~/modules/shared/imports.models";
+import { fieldMappings } from "~/modules/shared/shared.models";
 import { isColumnMapped, isEnumStepAsked } from "./enumSteps";
 
 const askedSteps = (

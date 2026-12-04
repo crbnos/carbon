@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { paybackVariance, planBorrowMatching } from "./stock-transfer-plan";
+import { paybackVariance, planBorrowMatching } from "./projects.service";
 
 describe("project stock transfer plan", () => {
   it("settles a payback against the open borrows in order", () => {

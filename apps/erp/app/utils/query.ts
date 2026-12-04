@@ -367,7 +367,7 @@ export const filterOperatorLabels = Object.entries(filterOperators).map(
   })
 );
 
-// Array values sort by their first entry.
+/** Array values sort by their first entry. */
 export function pageInMemory<T extends Record<string, unknown>>(
   rows: T[],
   searchParams: URLSearchParams,

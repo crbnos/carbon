@@ -207,9 +207,11 @@ describe("synthesizeFallbackMotion", () => {
 
     // The same slider with the rail absent from the present set (not yet
     // installed) synthesizes freely — nothing is mated on the canvas.
-    expect(
-      synthesizeFallbackMotion(index, ["slider"], new Set())
-    ).not.toBeNull();
+    expect(synthesizeFallbackMotion(index, ["slider"], new Set())).toEqual({
+      type: "linear",
+      direction: [-0, -0, -1],
+      distance: 25
+    });
   });
 
   it("ignores components that are not in the present set", () => {

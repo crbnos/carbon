@@ -9,13 +9,15 @@ import { dissolveBatches } from "~/modules/production/production.server";
 import { serviceContext } from "~/modules/service-context.server";
 import { startBackgroundBulkAction } from "~/utils/table-jobs.server";
 
-// Bulk dissolve (`dissolveBatches`): one dissolve per selected Planned or
-// Active batch. Each is independent: a batch that has recorded production is
-// refused and reported in `failed` while the rest still dissolve; a
-// Completing or Completed batch is skipped. `{ allMatching }` in
-// place of `batchIds` dissolves every matching batch in the background job
-// instead. Fetcher-driven; the table toasts the summary and the loader
-// revalidates.
+/**
+ * Bulk dissolve (`dissolveBatches`): one dissolve per selected Planned or
+ * Active batch. Each is independent: a batch that has recorded production is
+ * refused and reported in `failed` while the rest still dissolve; a
+ * Completing or Completed batch is skipped. `{ allMatching }` in
+ * place of `batchIds` dissolves every matching batch in the background job
+ * instead. Fetcher-driven; the table toasts the summary and the loader
+ * revalidates.
+ */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   const auth = await authorize(request, { "production.batches": "Edit" });

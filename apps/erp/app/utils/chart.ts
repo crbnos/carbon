@@ -92,8 +92,10 @@ function niceNum(value: number, round: boolean) {
   return niceFraction * 10 ** exponent;
 }
 
-// Build evenly-spaced, round Y-axis ticks (and matching domain bounds) that
-// cover [min,max] and always include 0. Steps are >=1 since quantities are whole.
+/**
+ * Build evenly-spaced, round Y-axis ticks (and matching domain bounds) that
+ * cover [min,max] and always include 0. Steps are >=1 since quantities are whole.
+ */
 export function niceAxis(min: number, max: number, tickCount = 6) {
   let lo = min;
   let hi = max;

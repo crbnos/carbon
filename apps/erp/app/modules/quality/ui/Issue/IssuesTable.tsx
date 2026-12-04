@@ -43,7 +43,7 @@ import { path } from "~/utils/path";
 import {
   nonConformancePriority,
   nonConformanceSource,
-  nonConformanceStatus
+  nonConformanceStatuses
 } from "../../quality.models";
 import type { Issue } from "../../types";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
@@ -101,7 +101,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
           icon: <LuCircleGauge />,
           filter: {
             type: "static",
-            options: nonConformanceStatus.map((status) => ({
+            options: nonConformanceStatuses.map((status) => ({
               label: status,
               value: status
             }))

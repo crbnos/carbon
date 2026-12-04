@@ -164,16 +164,20 @@ export type BomExplosionOutput = {
   commonSurplusDraws: Map<string, number>;
 };
 
-// Composite map keys join their parts with a control character. Ids are
-// caller-supplied TEXT — bulk imports mint UUIDs with hyphens — so no printable
-// delimiter is collision-safe. Joining on "-" truncated hyphenated item ids on
-// parse and collapsed distinct (item, period) pairs into duplicate rows
-// (Postgres 21000 on the batched upsert).
+/**
+ * Composite map keys join their parts with a control character. Ids are
+ * caller-supplied TEXT — bulk imports mint UUIDs with hyphens — so no printable
+ * delimiter is collision-safe. Joining on "-" truncated hyphenated item ids on
+ * parse and collapsed distinct (item, period) pairs into duplicate rows
+ * (Postgres 21000 on the batched upsert).
+ */
 export const KEY_SEP = "\x1f";
 
-// The netting segment is the last part of every key (Projects Phase 2b): ''
-// is common, a project id is a project with project stock. A key built
-// without a segment is in the common segment.
+/**
+ * The netting segment is the last part of every key (Projects Phase 2b): ''
+ * is common, a project id is a project with project stock. A key built
+ * without a segment is in the common segment.
+ */
 export const COMMON_SEGMENT = "";
 
 export function makeKey(
@@ -280,13 +284,15 @@ export function childDemand(
     : target;
 }
 
-// Low-level code = the deepest level at which an item appears in any BOM,
-// i.e. the longest root-to-item path. Computed as longest-path-in-a-DAG via
-// Kahn's topological order: each BOM edge is relaxed exactly once, O(items +
-// edges). The previous implementation enumerated every root-to-item PATH with
-// a copied visited-set per child — worst-case exponential on shared
-// subassemblies, and it silently truncated cycles, so a corrupt BOM planned
-// quietly wrong instead of being reported.
+/**
+ * Low-level code = the deepest level at which an item appears in any BOM,
+ * i.e. the longest root-to-item path. Computed as longest-path-in-a-DAG via
+ * Kahn's topological order: each BOM edge is relaxed exactly once, O(items +
+ * edges). The previous implementation enumerated every root-to-item PATH with
+ * a copied visited-set per child — worst-case exponential on shared
+ * subassemblies, and it silently truncated cycles, so a corrupt BOM planned
+ * quietly wrong instead of being reported.
+ */
 export function computeLowLevelCodes(bomByItem: Map<string, BomChild[]>): {
   llc: Map<string, number>;
   cycleItemIds: Set<string>;

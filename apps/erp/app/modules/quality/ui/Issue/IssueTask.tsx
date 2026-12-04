@@ -79,12 +79,10 @@ export function ItemProgress({ items }: { items: IssueItem[] }) {
 
 function SupplierAssignment({
   task,
-  type,
   supplierIds,
   isDisabled = false
 }: {
   task: IssueActionTask;
-  type: "investigation" | "action";
   supplierIds: string[];
   isDisabled?: boolean;
 }) {
@@ -102,17 +100,8 @@ function SupplierAssignment({
     task.supplierId;
 
   const handleChange = (supplierId: string) => {
-    const table =
-      type === "investigation"
-        ? "nonConformanceInvestigationTask"
-        : "nonConformanceActionTask";
-
     supplierAction.submit(
-      {
-        id: task.id!,
-        supplierId: supplierId || "",
-        table
-      },
+      { id: task.id!, supplierId: supplierId || "" },
       { method: "post", action: path.to.issueTaskSupplier }
     );
     setOpen(false);
@@ -201,7 +190,7 @@ export function TaskItem({
   dragControls
 }: {
   task: IssueActionTask | IssueReviewer;
-  type: "investigation" | "action" | "review";
+  type: "action" | "review";
   suppliers: { supplierId: string; externalLinkId: string | null }[];
   isDisabled?: boolean;
   showDragHandle?: boolean;
@@ -316,10 +305,9 @@ export function TaskItem({
               />
             </>
           )}
-          {(type === "investigation" || type === "action") && (
+          {type === "action" && (
             <SupplierAssignment
               task={task as IssueActionTask}
-              type={type}
               supplierIds={suppliers.map((s) => s.supplierId)}
               isDisabled={isDisabled}
             />
@@ -337,7 +325,7 @@ function useTaskNotes({
 }: {
   initialContent: JSONContent;
   taskId: string;
-  type: "investigation" | "action" | "approval" | "review";
+  type: "action" | "approval" | "review";
 }) {
   const { id: userId } = useUser();
   const { carbon } = useCarbon();
@@ -397,7 +385,7 @@ function useTaskStatus({
     status: IssueActionTask["status"];
     assignee: string | null;
   };
-  type: "investigation" | "action" | "approval" | "review";
+  type: "action" | "approval" | "review";
   onChange?: (status: IssueActionTask["status"]) => void;
 }) {
   const { submit } = useAction<typeof taskStatusAction>();
@@ -443,7 +431,7 @@ export function IssueTaskStatus({
     status: IssueActionTask["status"];
     assignee: string | null;
   };
-  type: "investigation" | "action" | "approval" | "review";
+  type: "action" | "approval" | "review";
   className?: string;
   onChange?: (status: IssueActionTask["status"]) => void;
   isDisabled?: boolean;
@@ -469,10 +457,8 @@ export function IssueTaskStatus({
   );
 }
 
-function getTable(type: "investigation" | "action" | "approval" | "review") {
+function getTable(type: "action" | "approval" | "review") {
   switch (type) {
-    case "investigation":
-      return "nonConformanceInvestigationTask";
     case "action":
       return "nonConformanceActionTask";
     case "approval":

@@ -108,6 +108,8 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `test-mocks-own-module`: no `vi.mock` of a relative or `~/` path, a `@carbon/*` package, or an unresolved package.
 - `database-tests-home`: a test that needs a database lives in `tests/integration`.
 - `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
+- `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
+- `unit-test-no-database`: a test beside the code opens no database or Supabase client, and reads no `DATABASE_URL` or `SUPABASE_DB_URL`.
 - `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
 ## Copy from

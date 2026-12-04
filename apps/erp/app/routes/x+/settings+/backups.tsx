@@ -44,13 +44,11 @@ import { z } from "zod";
 import { DateTime } from "~/components";
 import { Confirm } from "~/components/Modals";
 import { SettingsPageHeading } from "~/components/SettingsPage";
-import type { CompanyBackupSummary } from "~/modules/settings/backups.service";
+import type { CompanyBackupSummary } from "~/modules/settings/settings.service";
 import {
   deleteCompanyBackup,
   getCompanyExportRun,
-  getCompanyRestoreRuns
-} from "~/modules/settings/backups.service";
-import {
+  getCompanyRestoreRuns,
   canManageBackups,
   dismissCompanyExportFailure,
   exportCompanyBackup,

@@ -9,9 +9,11 @@ ARG SOURCEMAPS=0
 # Lockfile, patches and workspace manifests only. Both installs build on this,
 # so they rerun when a dependency changes, not on every source edit.
 # slim, not the full node image — every native dep ships prebuilt, nothing needs the toolchain.
-FROM node:24.22.1-slim AS manifests
+FROM node:26.14.0-slim AS manifests
 WORKDIR /repo
-RUN corepack enable
+# Node 25 and later no longer bundle corepack. 0.36.0 is the one Node 24 shipped,
+# and it runs the pnpm of package.json's packageManager.
+RUN npm install --global corepack@0.36.0 && corepack enable
 # Store on a cache mount, so a lockfile change fetches only what is new.
 ENV pnpm_config_store_dir=/pnpm/store
 # The pull request checked the lockfile against minimumReleaseAge; here that
@@ -54,9 +56,9 @@ RUN --mount=type=cache,id=turbo,target=/repo/.turbo,sharing=locked \
 # not build on `deps`. It keeps the supabase CLI and oxc-node that `runner`
 # strips for its CVE posture, so it is never exposed and is scanned
 # report-only. Kept BEFORE `runner` so `runner` stays the default build stage.
-FROM node:24.22.1-slim AS bootstrap-deps
+FROM node:26.14.0-slim AS bootstrap-deps
 WORKDIR /repo
-RUN corepack enable
+RUN npm install --global corepack@0.36.0 && corepack enable
 ENV pnpm_config_store_dir=/pnpm/store
 # The pull request checked the lockfile against minimumReleaseAge; here that
 # only re-reads the registry for every package.
@@ -132,13 +134,13 @@ RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d
 COPY packages/config ./packages/config
 COPY packages/database ./packages/database
 
-FROM node:24.22.1-slim AS bootstrap
+FROM node:26.14.0-slim AS bootstrap
 # slim ships no CA certs, and the supabase CLI is a Go binary that verifies TLS
 # against the system store — migrations default to sslmode=require.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-RUN corepack enable
+RUN npm install --global corepack@0.36.0 && corepack enable
 # Runs as node (uid 1000), never root, and owns what it may write: the
 # supabase CLI keeps state in packages/database/supabase/.temp.
 # Pre-seeded corepack cache, so `pnpm exec` never dials npmjs from the migrate Job.
@@ -177,13 +179,18 @@ RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' \
 
 # Debian slim with only the Node binary of the node image: the same glibc
 # build, without the npm, corepack, yarn and headers that image adds around it.
-FROM debian:bookworm-slim AS runner
+FROM debian:trixie-slim AS runner
 ARG APP
 # The server runs as node (uid 1000, as in the official image), never root. It
 # reads the files copied below and writes only to the temp dir.
 RUN groupadd --gid 1000 node \
     && useradd --uid 1000 --gid node --shell /bin/sh --create-home node
-COPY --from=node:24.22.1-slim /usr/local/bin/node /usr/local/bin/node
+# Node 26's binary links libatomic, which debian:trixie-slim does not ship (the
+# node image installs it for itself).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=node:26.14.0-slim /usr/local/bin/node /usr/local/bin/node
 WORKDIR /repo
 ENV NODE_ENV=production
 ENV PORT=3000

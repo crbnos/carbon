@@ -18,12 +18,14 @@ export const config = {
   runtime: "nodejs"
 };
 
-// POST: kick off the Onshape released-asset backfill for the current company —
-// through whichever Onshape connection it has (public or Government), so both
-// integrations share this action endpoint.
-// Admin-only. Gated on the SAME configurable flag the job checks
-// (companyIntegration.metadata.assetSyncEnabled) so it can't be run unless the
-// company has turned Onshape asset sync on.
+/**
+ * POST: kick off the Onshape released-asset backfill for the current company —
+ * through whichever Onshape connection it has (public or Government), so both
+ * integrations share this action endpoint.
+ * Admin-only. Gated on the SAME configurable flag the job checks
+ * (companyIntegration.metadata.assetSyncEnabled) so it can't be run unless the
+ * company has turned Onshape asset sync on.
+ */
 export async function action({ request }: ActionFunctionArgs) {
   const { client, companyId, userId } = await authorize(request, {
     "settings.integrations": "Edit"

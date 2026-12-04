@@ -27,6 +27,7 @@ import {
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
 import { USER, unwrap, seed } from "@tests/helpers/company";
+import { journalHeader } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -158,7 +159,9 @@ test("enabling accounting writes legacy depreciation and scrap journals again, a
   expect(journalOf.get(runs.before)).toBeNull();
   expect(journalOf.get(runs.soldAfter)).toBeNull();
   const depreciationJournalId = journalOf.get(runs.after);
-  expect(depreciationJournalId).toBeTruthy();
+  expect(
+    await journalHeader(db, company.companyId, depreciationJournalId)
+  ).toEqual({ sourceType: "Asset Depreciation", status: "Posted" });
 
   const disposal = await db
     .selectFrom("fixedAssetDisposal")
@@ -166,7 +169,9 @@ test("enabling accounting writes legacy depreciation and scrap journals again, a
     .where("fixedAssetId", "=", assets.scrapped)
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  expect(disposal.journalId).toBeTruthy();
+  expect(
+    await journalHeader(db, company.companyId, disposal.journalId)
+  ).toEqual({ sourceType: "Asset Disposal", status: "Posted" });
 
   const journals = await db
     .selectFrom("journal")
@@ -327,7 +332,6 @@ test("enabling accounting writes a legacy recognition run again, and deferred re
     journalId: null
   });
   const journalId = byId.get(current.id)!.journalId;
-  expect(journalId).toBeTruthy();
   const run = await db
     .selectFrom("revenueRecognitionRun")
     .select("journalId")
@@ -335,13 +339,14 @@ test("enabling accounting writes a legacy recognition run again, and deferred re
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   expect(run.journalId).toBe(journalId);
-  const journal = await db
-    .selectFrom("journal")
-    .select(["status", "sourceType", "description"])
-    .where("id", "=", journalId!)
-    .where("companyId", "=", company.companyId)
-    .executeTakeFirstOrThrow();
-  expect(journal).toEqual({
+  expect(
+    await db
+      .selectFrom("journal")
+      .select(["status", "sourceType", "description"])
+      .where("id", "=", journalId!)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirst()
+  ).toEqual({
     status: "Posted",
     sourceType: "Revenue Recognition",
     description: "Revenue Recognition RR-LEGACY"

@@ -112,8 +112,10 @@ export const WORK_CENTERS = [
   }
 ];
 
-// A small shop runs more than one process through the same bench, so a work
-// center can appear more than once here.
+/**
+ * A small shop runs more than one process through the same bench, so a work
+ * center can appear more than once here.
+ */
 export const WORK_CENTER_PROCESS_LINKS: Array<[string, string]> = [
   ["VMC Cell 1", "CNC Milling"],
   ["VMC Cell 1", "Deburr & Finish"],
@@ -164,8 +166,10 @@ export const PLANT: PlantSpec = {
   timezone: "America/Chicago"
 };
 
-// Two production shifts plus Saturday overtime — how a job shop absorbs the
-// short-lead-time work it wins.
+/**
+ * Two production shifts plus Saturday overtime — how a job shop absorbs the
+ * short-lead-time work it wins.
+ */
 export const SHIFTS: ShiftSpec[] = [
   {
     name: "First Shift",
@@ -211,8 +215,10 @@ export const WAREHOUSES: WarehouseSpec[] = [
 
 export const STORAGE_TYPES = ["Shelf", "Bin", "Rack", "Quarantine"];
 
-// Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
-// error, so the racking rows are listed rather than generated.
+/**
+ * Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
+ * error, so the racking rows are listed rather than generated.
+ */
 export const SHELVES: ShelfSpec[] = [
   { name: "Rack-1", warehouse: "Main", storageType: "Rack" },
   { name: "B1-L1", warehouse: "Main", storageType: "Bin", parent: "Rack-1" },
@@ -239,8 +245,10 @@ export const PRINTER_ROUTE: PrinterRouteSpec = {
   printerUrl: "http://192.168.20.31:9100"
 };
 
-// Contractors are individuals who reference a supplierContact for their
-// identity, so they need an agency supplier to hang off.
+/**
+ * Contractors are individuals who reference a supplierContact for their
+ * identity, so they need an agency supplier to hang off.
+ */
 export const CONTRACTOR_AGENCY: ContractorAgencySpec = {
   name: "Rockford Technical Staffing",
   type: "Services",
@@ -505,8 +513,10 @@ export const SUPPLIER_CONTACTS = [
   }
 ];
 
-// Backs the outside-processing steps in the routings — each `sp:` ref key is
-// supplier + process, so two finishers can hold the same process.
+/**
+ * Backs the outside-processing steps in the routings — each `sp:` ref key is
+ * supplier + process, so two finishers can hold the same process.
+ */
 export const SUPPLIER_PROCESSES = [
   { supplier: "Anvil Finishing Group", process: "Outside Processing" },
   { supplier: "Forge Heat Treating", process: "Outside Processing" },
@@ -794,7 +804,7 @@ export const NO_QUOTE_REASONS = [
   "Material Not Sourced"
 ];
 
-// Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date).
+/** Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date). */
 export const HOLIDAYS: HolidaySpec[] = [
   { name: "Shop Anniversary Day", dateOffset: 40 },
   { name: "IMTS Week Shutdown", dateOffset: 100 },
@@ -809,8 +819,10 @@ export const TAGS: TagSpec[] = [
   { name: "Calibrated", table: "tool" }
 ];
 
-// Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
-// Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+/**
+ * Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
+ * Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+ */
 export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
   substances: [
     { name: "Tool Steel", code: "TS" },

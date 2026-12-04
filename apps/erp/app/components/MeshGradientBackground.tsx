@@ -7,9 +7,11 @@ import { themeByName } from "@carbon/utils/themes";
 import { MeshGradient } from "@paper-design/shaders-react";
 import { useEffect, useState } from "react";
 
-// Theme-aware Paper Shaders mesh-gradient backdrop. Used behind the onboarding
-// flow and the Implementation Hub so both share the same soft, animated canvas.
-// Each theme carries its four colors per mode (`mesh` in @carbon/utils).
+/**
+ * Theme-aware Paper Shaders mesh-gradient backdrop. Used behind the onboarding
+ * flow and the Implementation Hub so both share the same soft, animated canvas.
+ * Each theme carries its four colors per mode (`mesh` in @carbon/utils).
+ */
 export function getMeshColors(theme: string, mode: string): string[] {
   const { mesh } = themeByName(theme);
   return [...(mode === "light" ? mesh.light : mesh.dark)];
@@ -20,8 +22,10 @@ export function getMeshBackgroundGradient(theme: string, mode: string) {
   return `linear-gradient(to bottom right, ${colors[1]} 35.67%, ${colors[0]} 88.95%)`;
 }
 
-// Absolute-positioned background layer. Parent must be `relative`; render real
-// content as a sibling with `relative z-10` on top.
+/**
+ * Absolute-positioned background layer. Parent must be `relative`; render real
+ * content as a sibling with `relative z-10` on top.
+ */
 export function MeshGradientBackground({
   className,
   theme: themeOverride,

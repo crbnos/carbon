@@ -4,13 +4,15 @@
 
 import type { AssemblySpec } from "../../types.ts";
 
-// Animated 3D work instructions over the bundled servo motor model (an original,
-// generated model — see assets/ATTRIBUTION.md). Node ids are graph.json keys from
-// that exact file; regenerate them whenever the model is re-baked.
-//
-// Built as a chain: magnets go onto the rotor core, the core goes onto the shaft
-// as the rotor assembly; the wound stator and the terminal box are built on their
-// own and join the frame in the main build.
+/**
+ * Animated 3D work instructions over the bundled servo motor model (an original,
+ * generated model — see assets/ATTRIBUTION.md). Node ids are graph.json keys from
+ * that exact file; regenerate them whenever the model is re-baked.
+ *
+ * Built as a chain: magnets go onto the rotor core, the core goes onto the shaft
+ * as the rotor assembly; the wound stator and the terminal box are built on their
+ * own and join the frame in the main build.
+ */
 export const motorAssembly: AssemblySpec = {
   model: "servo-motor-9000",
   name: "TD-9000 Servo Motor — Build Sequence",

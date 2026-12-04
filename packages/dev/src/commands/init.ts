@@ -16,12 +16,14 @@ import { removeStaleSkillCopies } from "../services/skills.js";
 import { projectName } from "../topology.js";
 import { canonicalSlug, persistSlug } from "../worktree.js";
 
-// `crbn init` — provision the CURRENT worktree so it matches a `crbn checkout`
-// worktree: a deterministic, branch-derived slug (`.carbon-worktree`), the
-// copy-files (`.env`) synced from the main checkout, and the AI skills linked.
-// Idempotent. Leaves the heavy stack boot — ports, `.env.local`, containers —
-// to `crbn up`. Shared by `crbn new`, the `checkout` post-create hook, and
-// Conductor's `setup` script (which creates the worktree itself, then calls us).
+/**
+ * `crbn init` — provision the CURRENT worktree so it matches a `crbn checkout`
+ * worktree: a deterministic, branch-derived slug (`.carbon-worktree`), the
+ * copy-files (`.env`) synced from the main checkout, and the AI skills linked.
+ * Idempotent. Leaves the heavy stack boot — ports, `.env.local`, containers —
+ * to `crbn up`. Shared by `crbn new`, the `checkout` post-create hook, and
+ * Conductor's `setup` script (which creates the worktree itself, then calls us).
+ */
 export async function initWorktree(opts?: {
   /** Worktree to provision. Defaults to the current one. */
   root?: string;

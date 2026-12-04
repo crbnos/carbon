@@ -28,7 +28,7 @@ describe("datasetUnitOfMeasureCodes", () => {
       // The imperial units are the ones a metric company holds inactive.
       expect(codes.has("EA")).toBe(true);
       for (const code of codes) {
-        expect(getStandardUnitOfMeasure(code), code).toBeDefined();
+        expect(getStandardUnitOfMeasure(code), code).toMatchObject({ code });
       }
     }
   });

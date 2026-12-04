@@ -13,6 +13,7 @@
 // Spec: `.ai/specs/2026-10-11-lessee-leases.md` → Notifications.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { leaseLineStatus, leaseStatus } from "@carbon/database/lifecycle";
 import { parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 
@@ -188,7 +189,7 @@ export async function expireLeases(
         updatedAt: sql`now()`
       })
       .where("companyId", "=", companyId)
-      .where("status", "=", "Active")
+      .where("status", "in", leaseStatus.from("Expired", ["Active"]))
       .where("endDate", "<", today)
       .where((eb) =>
         eb.not(
@@ -234,7 +235,7 @@ export async function expireLeases(
         updatedAt: sql`now()`
       })
       .where("companyId", "=", companyId)
-      .where("status", "=", "Active")
+      .where("status", "in", leaseLineStatus.from("Expired", ["Active"]))
       .where(
         "leaseId",
         "in",

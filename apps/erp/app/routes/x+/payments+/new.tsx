@@ -39,19 +39,21 @@ import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "payments");
 
-// Loader pre-fills the form. Query params:
-//   customerId  -> seeds counterparty + paymentType=Receipt
-//   supplierId  -> seeds counterparty + paymentType=Disbursement
-//   invoiceId   -> one or more; their open balances, less any advance held
-//                  for their orders, are summed into the total and (on
-//                  submit) one application is seeded per invoice
-//   amount      -> fallback total when no invoiceId is supplied
-//   salesOrderId / rentalAgreementId / customerContractId -> seeds the
-//                  deposit document
-//   purchaseOrderId -> seeds the supplier prepayment's order
-//   financingRequestId -> the contract financing request the payment receives
 export const meta = newRecordMeta("Payment");
 
+/**
+ * Loader pre-fills the form. Query params:
+ *   customerId  -> seeds counterparty + paymentType=Receipt
+ *   supplierId  -> seeds counterparty + paymentType=Disbursement
+ *   invoiceId   -> one or more; their open balances, less any advance held
+ *                  for their orders, are summed into the total and (on
+ *                  submit) one application is seeded per invoice
+ *   amount      -> fallback total when no invoiceId is supplied
+ *   salesOrderId / rentalAgreementId / customerContractId -> seeds the
+ *                  deposit document
+ *   purchaseOrderId -> seeds the supplier prepayment's order
+ *   financingRequestId -> the contract financing request the payment receives
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, api } = await authorize(request, {
     "invoicing.payments": "Create"

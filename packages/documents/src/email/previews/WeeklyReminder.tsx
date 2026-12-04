@@ -4,8 +4,10 @@
 
 import { WeeklyReminderEmail } from "../WeeklyReminderEmail";
 
-// Preview fixture — the weekly outstanding-trainings digest sent by the
-// scheduled weekly job. Not shipped (not exported from index.ts).
+/**
+ * Preview fixture — the weekly outstanding-trainings digest sent by the
+ * scheduled weekly job. Not shipped (not exported from index.ts).
+ */
 export default function WeeklyReminderPreview() {
   return (
     <WeeklyReminderEmail

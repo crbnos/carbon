@@ -41,4 +41,4 @@ pnpm --filter @carbon/content lint
 ```
 
 - Writing docs pages: `.claude/rules/agent-knowledge-base.md` and the `carbon-docs` skill.
-- The agent's use of these pages: `apps/erp/app/modules/agent/agent.kb.ts`.
+- The agent's use of these pages: `searchDocs` and `readDoc` in `apps/erp/app/modules/agent/agent.service.ts`.

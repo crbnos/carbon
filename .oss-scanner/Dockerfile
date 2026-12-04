@@ -12,7 +12,7 @@
 # The Node image already has git, g++, make and perl. Every native build and the
 # final image start here, so the package mirror is hit once, not once per stage:
 # four parallel toolchain installs from a slow mirror took 25 minutes on their own.
-FROM node:24.22.1-bookworm AS toolchain
+FROM node:26.14.0-bookworm AS toolchain
 RUN apt-get update && apt-get install -y --no-install-recommends \
       cmake ninja-build libeigen3-dev libopenblas-dev gfortran \
     && rm -rf /var/lib/apt/lists/*
@@ -69,7 +69,8 @@ ENV CI=1 \
 # corepack links pnpm into /usr/local/bin, so it is enabled as root. Everything
 # after runs as the node image's node user (uid 1000), which owns what it
 # writes: /src and the Rust toolchain's home.
-RUN corepack enable
+# Node 25 and later no longer bundle corepack: 0.36.0 is the one Node 24 shipped.
+RUN npm install --global corepack@0.36.0 && corepack enable
 COPY --chown=node:node . /src
 WORKDIR /src
 USER node

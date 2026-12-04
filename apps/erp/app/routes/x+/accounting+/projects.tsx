@@ -5,7 +5,7 @@
 import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import { path } from "~/utils/path";
 
-// Projects moved to their own module; keep old links working.
+/** Projects moved to their own module; keep old links working. */
 export async function loader() {
   throw redirect(path.to.projects);
 }

@@ -276,7 +276,7 @@ test("the rate run computes YTD Actual rates through the cascade and writes the 
   expect(runs[0]).toMatchObject({
     fiscalYear: 2026,
     periodNumber: 3,
-    error: null
+    error: null,
+    ratesComputedAt: expect.any(Date)
   });
-  expect(runs[0]!.ratesComputedAt).not.toBeNull();
 });

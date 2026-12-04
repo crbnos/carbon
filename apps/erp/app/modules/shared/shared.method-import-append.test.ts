@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { LOCKED_REVISION_MESSAGE } from "~/modules/items/items.service";
-import { fieldMappings } from "./imports.models";
+import { fieldMappings } from "./shared.models";
 import {
   methodImportLock,
   methodVersionIssue,

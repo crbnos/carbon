@@ -355,7 +355,10 @@ describe("pageOfUrl", () => {
     urls.push("", "/", "/x", "/somewhere/else", "x/inventory/receipts");
     for (const url of urls)
       expect(pagesOfUrl(url, PAGES), url).toEqual(resplit(url, PAGES));
-  });
+    // Every URL against every path, the slow way, on purpose: about 0.2 s
+    // alone, and over the default 5 s on a CI runner that runs the other
+    // packages' tests beside it.
+  }, 60_000);
 
   it("keeps a tie in the order of the pages it is given", () => {
     const pages = [

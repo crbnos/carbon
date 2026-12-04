@@ -62,8 +62,10 @@ export interface OnshapeBackfillInput {
   pageLimit?: number; // revisions per page (default 50)
 }
 
-// One matched export+attach, produced by the page-match step and executed as
-// its own Inngest step.
+/**
+ * One matched export+attach, produced by the page-match step and executed as
+ * its own Inngest step.
+ */
 export interface OnshapeBackfillWorkItem {
   kind: "model" | "drawing";
   label: string; // for logs, e.g. "model PRT-002033 rev A"
@@ -89,9 +91,11 @@ export interface OnshapeBackfillPageResult {
 
 const MAX_CONSECUTIVE_FAILURES = 5;
 
-// Shared gate for the Onshape asset-sync jobs: run only when the integration is
-// active AND asset sync is enabled. One definition so the backfill and go-forward
-// gates can't silently drift apart.
+/**
+ * Shared gate for the Onshape asset-sync jobs: run only when the integration is
+ * active AND asset sync is enabled. One definition so the backfill and go-forward
+ * gates can't silently drift apart.
+ */
 export async function isOnshapeAssetSyncEnabled(
   carbon: CarbonClient,
   companyId: string
@@ -150,9 +154,11 @@ async function itemHasPdfDocument(
   return (docs.data?.length ?? 0) > 0;
 }
 
-// One page of the backfill: fetch a page of released revisions and match them to
-// Carbon items locally (no exports here — those run as per-item steps). Exported
-// so the Inngest function can run each page match as its own memoized step.
+/**
+ * One page of the backfill: fetch a page of released revisions and match them to
+ * Carbon items locally (no exports here — those run as per-item steps). Exported
+ * so the Inngest function can run each page match as its own memoized step.
+ */
 export async function matchOnshapeBackfillPage(
   carbon: CarbonClient,
   input: OnshapeBackfillInput & { onshapeCompanyId: string },
@@ -340,7 +346,7 @@ export async function matchBackfillRevisions(
   return result;
 }
 
-// What a matched drawing exports: the `onshape-drawing-sync` run's input.
+/** What a matched drawing exports: the `onshape-drawing-sync` run's input. */
 export function backfillDrawingInput(
   input: Pick<OnshapeBackfillInput, "companyId" | "userId">,
   workItem: OnshapeBackfillWorkItem
@@ -357,7 +363,7 @@ export function backfillDrawingInput(
   };
 }
 
-// What a matched model exports: the `onshape-element-sync` run's input.
+/** What a matched model exports: the `onshape-element-sync` run's input. */
 export function backfillElementInput(
   input: Pick<OnshapeBackfillInput, "companyId" | "userId">,
   workItem: OnshapeBackfillWorkItem

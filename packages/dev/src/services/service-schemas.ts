@@ -79,8 +79,10 @@ ${body}
 `;
 }
 
-// The services are ready for Carbon's migrations before their own have all
-// run, so wait until none has been added for 3 seconds.
+/**
+ * The services are ready for Carbon's migrations before their own have all
+ * run, so wait until none has been added for 3 seconds.
+ */
 export async function waitForServiceMigrations(db: DbTarget): Promise<void> {
   const count = () =>
     withAdmin(db, async (c) => {

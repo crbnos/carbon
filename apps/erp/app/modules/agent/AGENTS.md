@@ -23,7 +23,7 @@ Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages):
 
 ## Never
 
-- Import `@ai-sdk/anthropic` outside the provider registry, `apps/erp/app/modules/agent/agent.provider.ts`.
+- Import `@ai-sdk/anthropic` outside the provider registry, `agentModel` in `apps/erp/app/modules/agent/agent.service.ts`.
 - Import `ai` in code that must run on Node below 22. v7 is ESM-only.
 - Remove ai 4 from the lockfile. It comes from `linguito`, the dev-only translation CLI, and nothing imports it.
 

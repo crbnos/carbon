@@ -7,7 +7,7 @@
  * resolver post-receipt and the inspection engine (`./quality.ts`) use to
  * snapshot a plan onto each lot.
  *
- * Mirrors apps/erp/app/modules/quality/samplingStandards.ts (the ERP's fuller
+ * Mirrors apps/erp/app/modules/quality/quality.utils.ts (the ERP's fuller
  * table set) — keep the two in sync.
  */
 
@@ -882,9 +882,11 @@ export type FeatureSamplingRule = {
   samplingSeverity?: InspectionSeverity | null;
 };
 
-// Per-feature resolution: a feature's own rule wins, else the inspection
-// document's default rule, else 100% inspection. Mirrors samplingStandards.ts
-// — keep in sync.
+/**
+ * Per-feature resolution: a feature's own rule wins, else the inspection
+ * document's default rule, else 100% inspection. Mirrors quality.utils.ts
+ * — keep in sync.
+ */
 export function resolveFeatureSamplingPlan(
   feature: FeatureSamplingRule | null | undefined,
   defaultPlan: SamplingPlanInput | null | undefined,

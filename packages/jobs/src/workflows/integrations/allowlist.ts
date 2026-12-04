@@ -166,11 +166,12 @@ export interface AllowlistEntry {
  *     the Console list must be edited to match exactly, and a scope not demonstrated
  *     on video is refused. Pick the narrowest scope that covers each endpoint, and
  *     name the endpoint next to it — Calendar's row below does. Sept 2026.
+ *
+ * Keyed by the shared piece-name union rather than string, and NOT Partial:
+ * a name added to `ActivepiecesPiece` without an entry here refuses to compile,
+ * as does an entry whose key the union does not know. Runtime piece names come
+ * from stored node data and go through `allowlistEntry` below instead.
  */
-// Keyed by the shared piece-name union rather than string, and NOT Partial:
-// a name added to `ActivepiecesPiece` without an entry here refuses to compile,
-// as does an entry whose key the union does not know. Runtime piece names come
-// from stored node data and go through `allowlistEntry` below instead.
 export const PIECE_ALLOWLIST: Record<ActivepiecesPiece, AllowlistEntry> = {
   "google-calendar": {
     package: "@activepieces/piece-google-calendar",

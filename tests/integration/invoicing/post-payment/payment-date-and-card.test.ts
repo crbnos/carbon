@@ -282,5 +282,5 @@ test("deleting a Draft payment releases its integration mappings", async ({
   await postPaymentTransaction(db, { ...company.args, paymentId: postedId });
   expect(
     (await deletePayment(db, postedId, company.companyId)).error
-  ).not.toBeNull();
+  ).toMatchObject({ code: "CARBON_NOT_APPLIED" });
 });

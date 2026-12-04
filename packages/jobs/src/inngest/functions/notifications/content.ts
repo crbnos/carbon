@@ -28,8 +28,10 @@ type NotificationDocumentType =
   | ApprovalDocumentType
   | RecurringInvoicingDocumentType;
 
-// The ERP's /api/link route resolves event + documentId to the right page
-// (switching the user's active company first) — route shapes never leak here.
+/**
+ * The ERP's /api/link route resolves event + documentId to the right page
+ * (switching the user's active company first) — route shapes never leak here.
+ */
 export function buildNotificationLink(
   event: NotificationEvent,
   documentId: string,
@@ -41,8 +43,10 @@ export function buildNotificationLink(
   return `${ERP_URL}/api/link?${params.toString()}`;
 }
 
-// Routed through /api/link so the company-switch flow runs before landing on
-// the settings page.
+/**
+ * Routed through /api/link so the company-switch flow runs before landing on
+ * the settings page.
+ */
 export function buildNotificationSettingsLink(companyId: string): string {
   const params = new URLSearchParams({
     page: "notification-settings",
@@ -51,8 +55,10 @@ export function buildNotificationSettingsLink(companyId: string): string {
   return `${ERP_URL}/api/link?${params.toString()}`;
 }
 
-// One document inside a digest-shaped notification. documentId + description
-// drive the in-app child rows; the rest renders in the digest email.
+/**
+ * One document inside a digest-shaped notification. documentId + description
+ * drive the in-app child rows; the rest renders in the digest email.
+ */
 export type DigestItem = {
   documentId: string;
   // Full sentence for the in-app child row.
@@ -81,8 +87,10 @@ export type NotificationContent = {
   };
 };
 
-// Format an ISO date column for a detail row ("Aug 14, 2026"). Returns null for
-// missing/invalid values so the row is dropped rather than shown blank.
+/**
+ * Format an ISO date column for a detail row ("Aug 14, 2026"). Returns null for
+ * missing/invalid values so the row is dropped rather than shown blank.
+ */
 export function formatDetailDate(value?: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -97,7 +105,7 @@ export function formatDetailDate(value?: string | null): string | null {
   });
 }
 
-// Format a monetary amount for a detail row using the document's currency.
+/** Format a monetary amount for a detail row using the document's currency. */
 export function formatDetailAmount(
   amount: number | null | undefined,
   currencyCode: string | null | undefined
@@ -113,8 +121,10 @@ export function formatDetailAmount(
   }
 }
 
-// Build a details array, dropping any row whose value is missing/empty so the
-// email/slack/in-app never render a label with a blank value.
+/**
+ * Build a details array, dropping any row whose value is missing/empty so the
+ * email/slack/in-app never render a label with a blank value.
+ */
 export function buildDetails(
   rows: Array<{ label: string; value: string | null | undefined }>
 ): NotificationDetail[] {
@@ -1701,8 +1711,10 @@ export function getActorLabel(type: NotificationEvent): string | null {
   }
 }
 
-// Adds the "who did this" row (from = assigner/requester/approver/rejecter).
-// The sender is filtered out of recipients upstream.
+/**
+ * Adds the "who did this" row (from = assigner/requester/approver/rejecter).
+ * The sender is filtered out of recipients upstream.
+ */
 export async function getNotificationContent(
   client: ReturnType<typeof getCarbonServiceRole>,
   type: NotificationEvent,
@@ -1731,8 +1743,10 @@ export async function getNotificationContent(
   return content;
 }
 
-// Template dispatch: add a case to give a notification type its own email;
-// everything else renders the generic NotificationEmail card.
+/**
+ * Template dispatch: add a case to give a notification type its own email;
+ * everything else renders the generic NotificationEmail card.
+ */
 export function getNotificationEmailComponent(args: {
   companyId: string;
   content: NotificationContent;

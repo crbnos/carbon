@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createClient } from "@supabase/supabase-js";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -67,8 +66,9 @@ describe("a posting's refusal", () => {
 
 describe("a caller's permission", () => {
   it("is resolved on the input as the posting's schema parses it", async () => {
-    // The tests' service-role key: the caller is the system.
-    const client = createClient("http://localhost", "test");
+    // A caller holding the unit tests' service-role key is the system; the
+    // runner reads only the key, so no client is needed.
+    const client = { supabaseKey: "test" } as never;
 
     const result = await invokePosting(
       { ...handles, client },

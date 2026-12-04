@@ -6,7 +6,7 @@ import { insertCompany, seed } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
-import { importPayrollTotals } from "~/modules/shared/payroll-total-import";
+import { importPayrollTotals } from "~/modules/shared/shared.service";
 
 const USER = "system";
 

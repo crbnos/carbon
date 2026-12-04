@@ -260,7 +260,11 @@ test("a job is not created for another company's item", async ({
     jobFor(company, otherCompany.assemblyId)
   );
 
-  expect(result.error).not.toBeNull();
+  expect(result.error).toMatchObject({
+    category: "notFound",
+    message:
+      "The item could not be found. It may have been deleted, or it belongs to another company."
+  });
   expect(
     await db
       .selectFrom("job")

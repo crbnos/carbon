@@ -4,7 +4,8 @@
 
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import type { Json } from "@carbon/database";
+import type { Database, Json } from "@carbon/database";
+import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { isUnsafeStoragePath, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { postSuggestionToCarbonSlack } from "@carbon/lib/slack.server";
@@ -34,7 +35,6 @@ import {
   isValidTrainingGuideKey,
   locationValidator,
   maintenanceDispatchEventValidator,
-  maintenanceDispatchStatus,
   maintenanceDispatchValidator,
   maintenanceFailureModeType,
   maintenanceScheduleValidator,
@@ -982,11 +982,20 @@ export const updateMaintenanceDispatchField = defineServiceFn({
       update.actualEndTime = now;
     }
 
-    const updated = await client
+    let write = client
       .from("maintenanceDispatch")
       .update(unchecked(update))
       .in("id", ids)
       .eq("companyId", companyId);
+    if (field === "status") {
+      write = write.in(
+        "status",
+        maintenanceDispatchStatus.from(
+          fieldValue as Database["public"]["Enums"]["maintenanceDispatchStatus"]
+        )
+      );
+    }
+    const updated = await write;
     if (updated.error) {
       return ctx.error(
         "internal",
@@ -1023,8 +1032,8 @@ export const updateMaintenanceDispatchField = defineServiceFn({
  * Set a maintenance dispatch's status.
  *
  * @remarks
- * Any status, so a Completed or Cancelled dispatch can be reopened. In
- * Progress stamps the actual start; Completed and Cancelled clear the
+ * Any status the dispatch can move to: a Completed or Cancelled one
+ * reopens to Open. In Progress stamps the actual start; Completed and Cancelled clear the
  * assignee; any other status clears the actual end, since the work has not
  * ended (a stale end would let the scheduler book the machine of a reopened
  * dispatch). Completing closes every open timecard, so their labor is posted;
@@ -1035,7 +1044,7 @@ export const updateMaintenanceDispatchField = defineServiceFn({
 export const setMaintenanceDispatchStatus = defineServiceFn({
   input: z.object({
     dispatchId: z.string(),
-    status: z.enum(maintenanceDispatchStatus)
+    status: z.enum(maintenanceDispatchStatus.states)
   }),
   permission: { "resources.dispatches": "Edit" },
 
@@ -1056,6 +1065,7 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
       })
       .eq("id", dispatchId)
       .eq("companyId", ctx.company.id)
+      .in("status", maintenanceDispatchStatus.from(status))
       .select("id, takesWorkCenterOffline, workCenterId");
     if (update.error) {
       return ctx.error(
@@ -1065,7 +1075,24 @@ export const setMaintenanceDispatchStatus = defineServiceFn({
       );
     }
     if (update.data.length === 0) {
-      return ctx.error("notFound", "Dispatch not found");
+      const current = await ctx.asCaller.supabase
+        .from("maintenanceDispatch")
+        .select("status")
+        .eq("id", dispatchId)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read the dispatch",
+          current.error
+        );
+      }
+      if (!current.data) return ctx.error("notFound", "Dispatch not found");
+      return ctx.error(
+        "rule",
+        maintenanceDispatchStatus.refusal(current.data.status, status)
+      );
     }
 
     // The status decides whether an offline dispatch still holds its machine.
@@ -2827,12 +2854,14 @@ export const getProcesses = defineServiceFn({
  * @mcp read
  */
 export const getProcessesList = defineServiceFn({
-  input: z.record(z.string(), z.unknown()),
+  input: z.looseObject({ includeInactive: z.boolean().optional() }),
   permission: "employee",
-  async run(ctx) {
+  async run(ctx, { includeInactive }) {
     return unwrap(
       ctx,
-      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id)
+      await service.getProcessesList(ctx.asCaller.supabase, ctx.company.id, {
+        includeInactive
+      })
     );
   }
 });

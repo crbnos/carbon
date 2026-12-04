@@ -175,12 +175,22 @@ describe("variableTree", () => {
     expect(tree).toHaveLength(1);
     expect(tree[0].item).toBeUndefined();
     expect(tree[0].children?.map((c) => c.label)).toEqual(["subject"]);
-    expect(tree[0].children?.[0].item).toBeDefined();
+    expect(tree[0].children?.[0].item).toEqual({
+      helper: "text",
+      id: '{"kind":"ref","nodeId":"t1","output":"subject","path":[]}',
+      label: "When Order Created › subject",
+      leaf: "subject"
+    });
   });
 
   it("opens an entity output into its properties", () => {
     const [record] = variableTree([variable], catalog)[0].children ?? [];
-    expect(record.item).toBeDefined();
+    expect(record.item).toEqual({
+      helper: "salesOrder record",
+      id: '{"kind":"ref","nodeId":"t1","output":"record","path":[]}',
+      label: "When Order Created › Record",
+      leaf: "Record"
+    });
     expect(record.children?.length).toBeGreaterThan(1);
   });
 
@@ -276,7 +286,12 @@ describe("variableTree", () => {
   it("offers the record itself in a text field, and its properties", () => {
     const [record] =
       variableTree([variable], catalog, { textOnly: true })[0].children ?? [];
-    expect(record.item).toBeDefined();
+    expect(record.item).toEqual({
+      helper: "salesOrder record",
+      id: '{"kind":"ref","nodeId":"t1","output":"record","path":[]}',
+      label: "When Order Created › Record",
+      leaf: "Record"
+    });
     expect(record.children?.length).toBeGreaterThan(0);
     expect(
       variableMenuItems([variable], catalog, { textOnly: true }).map((item) =>

@@ -12,8 +12,10 @@ import type { action } from "~/routes/x+/training+/update";
 import { path } from "~/utils/path";
 import { getYouTubeVideoId } from "../../resources.models";
 
-// YouTube's own embedded player, from the privacy-enhanced domain (no
-// cookies until the viewer presses play).
+/**
+ * YouTube's own embedded player, from the privacy-enhanced domain (no
+ * cookies until the viewer presses play).
+ */
 export function TrainingVideoPlayer({ videoUrl }: { videoUrl: string }) {
   const { t } = useLingui();
   const videoId = getYouTubeVideoId(videoUrl);

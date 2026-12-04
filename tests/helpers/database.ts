@@ -130,3 +130,18 @@ export async function withRefusedWrites<T>(
     await sql`DROP VIEW pg_temp.${sql.id(table)}`.execute(db);
   }
 }
+
+/** The source and status of the company's journal `id` names, or undefined
+ *  when it names none: what a posting's returned journal id must point at. */
+export function journalHeader(
+  db: Db,
+  companyId: string,
+  id: string | null | undefined
+) {
+  return db
+    .selectFrom("journal")
+    .select(["sourceType", "status"])
+    .where("id", "=", id ?? "")
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+}

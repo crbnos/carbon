@@ -7,7 +7,7 @@ import {
   type JournalEntryImportLookups,
   planJournalEntryImport,
   readJournalEntryRow
-} from "./journal-entry-import";
+} from "./shared.service";
 
 const record = (overrides: Record<string, string> = {}) => ({
   journalReference: "GJ-1",

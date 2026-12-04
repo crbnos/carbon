@@ -26,8 +26,10 @@ import {
   journalPostingStatus,
   postingStatusFor,
   readAccountingCutoverDate,
-  resolveDefaultAccount
+  resolveDefaultAccount,
+  type OptionalDefaultRole
 } from "@carbon/database/journal-posting-status";
+import { serviceJobStatus } from "@carbon/database/lifecycle";
 import { EPSILON, round } from "@carbon/database/precision";
 import { inOrder, maybeSingle, rpcValue } from "@carbon/database/rows";
 import { getNextSequence } from "@carbon/database/sequence";
@@ -35,6 +37,7 @@ import { ServiceJobEstimateEmail } from "@carbon/documents/email";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { credit, debit } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import {
   coverageAccountRole,
@@ -76,13 +79,6 @@ import {
   TIME_ENTRY_BEFORE_CUTOVER_ERROR
 } from "../shared/shared.service";
 import { getUser } from "../users/users.service";
-import { planServiceJobInvoiceLines } from "./service-job-invoice-plan";
-import {
-  buildCoverageReclassLines,
-  buildServiceTimeCostGroups,
-  type ServiceJobJournalLine,
-  serviceCoverageAccount
-} from "./service-job-plan";
 import type {
   customerAssetPatchValidator,
   customerAssetValidator,
@@ -130,7 +126,10 @@ const CUSTOMER_ASSET_COLUMNS =
  * `CUSTOMER_ASSET_COLUMNS` filters `openServiceJobs` on them, so the embedded
  * count is the asset's open jobs only.
  */
-const CLOSED_SERVICE_JOB_STATUSES = '("Completed","Invoiced","Cancelled")';
+const CLOSED_SERVICE_JOB_STATUSES = `(${serviceJobStatus.states
+  .filter((status) => serviceJobStatus.is("locked", status))
+  .map((status) => `"${status}"`)
+  .join(",")})`;
 
 /**
  * Lists the company's customer assets. Filters: customer, item, the
@@ -2580,12 +2579,6 @@ async function refuseReopenOfDepartedUnit(
   }
 }
 
-const COMPLETABLE_STATUSES: ReadonlySet<string> = new Set([
-  "Open",
-  "In Progress",
-  "On Hold"
-]);
-
 /**
  * Completes, reopens or changes the coverage of a service job, or posts its
  * time, in one transaction with the job row locked.
@@ -2628,7 +2621,7 @@ export async function postServiceJob(
           serviceJobId: input.serviceJobId,
           companyId
         });
-        if (!COMPLETABLE_STATUSES.has(job.status)) {
+        if (!serviceJobStatus.is("completable", job.status)) {
           throw new InvalidInputError(
             `A job that is ${job.status} cannot be completed.`
           );
@@ -2671,6 +2664,7 @@ export async function postServiceJob(
           })
           .where("id", "=", job.id)
           .where("companyId", "=", companyId)
+          .where("status", "in", serviceJobStatus.from("Completed"))
           .execute();
 
         await refreshJobReturnOrder(
@@ -2716,6 +2710,11 @@ export async function postServiceJob(
           })
           .where("id", "=", job.id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            serviceJobStatus.from("In Progress", ["Completed"])
+          )
           .execute();
 
         await refreshJobReturnOrder(
@@ -3130,6 +3129,7 @@ export async function createServiceInvoice(
       })
       .where("id", "=", job.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", serviceJobStatus.from("Invoiced", ["Completed"]))
       .execute();
 
     return {
@@ -3246,4 +3246,273 @@ export async function emailServiceJobEstimate(
     ],
     companyId
   });
+}
+
+// Service job invoice plan
+
+// The invoice lines of a Completed Billable service job, pure.
+// `createServiceInvoice` (`service.service.ts`) reads the job and writes what
+// this returns.
+// - Time and Materials: one labor line at Σ billable hours × the job's bill
+//   rate, then one line per billable Part, then one line per billable Charge.
+// - Fixed Price: one line, the job's fixed price.
+// Every line is a Service line. The labor and fixed price lines have no item;
+// their description names them.
+// Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md` → Postings, rule 4;
+// `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md` → 4.
+
+export type ServiceInvoiceJob = {
+  /** The readable job id, for the refusals. */
+  serviceJobId: string;
+  billingMethod: ServiceBillingMethod;
+  fixedPrice: number | null;
+  /** The job's bill rate per hour at invoicing; null when it has none. */
+  laborBillRate: number | null;
+};
+
+export type ServiceInvoiceTime = {
+  hours: number;
+  billable: boolean;
+};
+
+export type ServiceInvoiceItem = {
+  lineType: Database["public"]["Enums"]["serviceJobItemLineType"];
+  itemId: string;
+  /** The line's own description, else the item's name. */
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  billable: boolean;
+  unitOfMeasureCode: string | null;
+};
+
+/**
+ * A Service line. The labor line and the Fixed Price line have no item: the
+ * quantity is hours, or 1 for a Fixed Price job. They carry the default unit,
+ * since an invoice line needs one.
+ */
+export type PlannedServiceJobInvoiceLine = {
+  invoiceLineType: "Service";
+  itemId: string | null;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  unitOfMeasureCode: string;
+};
+
+const DEFAULT_UNIT_OF_MEASURE = "EA";
+
+/** Refused when billable hours need the job's bill rate and it has none. */
+export const SERVICE_JOB_BILL_RATE_MISSING = "Set the job's bill rate first.";
+
+/** Refused when a Fixed Price job has no price to bill. */
+export const SERVICE_JOB_FIXED_PRICE_MISSING =
+  "Set the job's fixed price first.";
+
+/** The description of a Fixed Price job's one invoice line. */
+export const SERVICE_JOB_FIXED_PRICE_LINE = "Fixed price service";
+
+/** The description of a Time and Materials job's labor line. */
+export const SERVICE_JOB_LABOR_LINE = "Labor";
+
+/**
+ * The lines of a service job's invoice, in order. Refuses a Fixed Price job
+ * with no fixed price, billable hours on a job with no bill rate, and a job
+ * with nothing to bill.
+ */
+export function planServiceJobInvoiceLines(args: {
+  job: ServiceInvoiceJob;
+  time: ServiceInvoiceTime[];
+  items: ServiceInvoiceItem[];
+}): PlannedServiceJobInvoiceLine[] {
+  const { job } = args;
+
+  // One line: the fixed price, with no item.
+  if (job.billingMethod === "Fixed Price") {
+    if (job.fixedPrice === null) {
+      throw new InvalidInputError(SERVICE_JOB_FIXED_PRICE_MISSING);
+    }
+    return [
+      {
+        invoiceLineType: "Service",
+        itemId: null,
+        description: SERVICE_JOB_FIXED_PRICE_LINE,
+        quantity: 1,
+        unitPrice: round(job.fixedPrice),
+        unitOfMeasureCode: DEFAULT_UNIT_OF_MEASURE
+      }
+    ];
+  }
+
+  // One labor line with no item: every billable hour at the job's bill rate.
+  const hours = args.time.reduce(
+    (sum, entry) => (entry.billable ? sum + entry.hours : sum),
+    0
+  );
+
+  const lines: PlannedServiceJobInvoiceLine[] = [];
+  if (hours > EPSILON) {
+    if (job.laborBillRate === null) {
+      throw new InvalidInputError(SERVICE_JOB_BILL_RATE_MISSING);
+    }
+    lines.push({
+      invoiceLineType: "Service",
+      itemId: null,
+      description: SERVICE_JOB_LABOR_LINE,
+      quantity: round(hours),
+      unitPrice: round(job.laborBillRate),
+      unitOfMeasureCode: DEFAULT_UNIT_OF_MEASURE
+    });
+  }
+
+  for (const lineType of ["Part", "Charge"] as const) {
+    for (const item of args.items) {
+      if (item.lineType !== lineType || !item.billable) continue;
+      if (item.quantity <= EPSILON) continue;
+      lines.push({
+        invoiceLineType: "Service",
+        itemId: item.itemId,
+        description: item.description,
+        quantity: round(item.quantity),
+        unitPrice: round(item.unitPrice),
+        unitOfMeasureCode: item.unitOfMeasureCode ?? DEFAULT_UNIT_OF_MEASURE
+      });
+    }
+  }
+
+  if (lines.length === 0) {
+    throw new InvalidInputError(
+      `Service job ${job.serviceJobId} has no billable time, part or charge to invoice.`
+    );
+  }
+  return lines;
+}
+
+// Service job plan
+
+// The journal lines a service job posts, pure: the coverage account its cost
+// goes to, the cost groups of its time entries, and the reclass a coverage
+// change writes for the parts already issued. `postServiceJob` and the `serviceJob*`
+// issue types (`service.service.ts`, `inventory.service.ts`) read the
+// database and write what this returns.
+// Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md` → Postings.
+
+/** The account defaults a service job posting reads. */
+export type ServiceJobAccountDefaults = {
+  costOfServiceAccount: string | null;
+  costOfGoodsSoldAccount: string;
+  warrantyExpenseAccount: string | null;
+  laborAbsorptionAccount: string | null;
+  retainedEarningsAccount: string;
+};
+
+/** "Set the Warranty Expense account in Accounting → Default Accounts." */
+export const MISSING_WARRANTY_EXPENSE_ACCOUNT =
+  "Set the Warranty Expense account in Accounting → Default Accounts.";
+
+/**
+ * The account a job's cost goes to. Billable and Contract work is a cost of
+ * service, which falls back to Cost of Goods Sold. Warranty work is warranty
+ * expense: a feature default with no fallback and no stand-in, so an empty
+ * one refuses the posting in every company state.
+ */
+export function serviceCoverageAccount(
+  defaults: Pick<
+    ServiceJobAccountDefaults,
+    | "costOfServiceAccount"
+    | "costOfGoodsSoldAccount"
+    | "warrantyExpenseAccount"
+    | "retainedEarningsAccount"
+  >,
+  coverage: ServiceCoverage,
+  postingStatus: AutomaticJournalStatus
+): string {
+  if (coverageAccountRole(coverage) === "warrantyExpenseAccount") {
+    if (!defaults.warrantyExpenseAccount) {
+      throw new InvalidInputError(MISSING_WARRANTY_EXPENSE_ACCOUNT);
+    }
+    return defaults.warrantyExpenseAccount;
+  }
+  return resolveDefaultAccount(defaults, "costOfServiceAccount", postingStatus)
+    .accountId;
+}
+
+/** What the coverage account's line is called in the journal. */
+export function coverageLineDescription(coverage: ServiceCoverage): string {
+  return coverage === "Warranty" ? "Warranty Expense" : "Cost of Service";
+}
+
+/** A journal line the posting writes, amount signed by the journal's
+ *  convention (a debit to an expense account is positive). */
+export type ServiceJobJournalLine = {
+  accountId: string;
+  description: string;
+  amount: number;
+  /** Set on a Provisional stand-in line that the cutover re-points. */
+  accountDefaultRole: OptionalDefaultRole | null;
+};
+
+/**
+ * What a job's closed time entries should have posted: per entry, Dr the
+ * coverage account / Cr labor absorption at hours × the entry's cost rate,
+ * keyed by the entry (`journalReference.to.serviceJobTime`). An entry that
+ * costs nothing has no groups, so its prior lines reverse. The reconcile
+ * (`reconcileServiceJobTime`) diffs this against what the journal holds.
+ */
+export function buildServiceTimeCostGroups(args: {
+  entries: { id: string; hours: number; unitCost: number }[];
+  coverageAccountId: string;
+  laborAbsorptionAccountId: string;
+  dimensions: LaborDimension[];
+}): LaborGroup[] {
+  const groups: LaborGroup[] = [];
+  for (const entry of args.entries) {
+    const cost = round(Number(entry.hours) * Number(entry.unitCost));
+    if (cost <= EPSILON) continue;
+    const reference = journalReference.to.serviceJobTime(entry.id);
+    groups.push(
+      {
+        reference,
+        accountId: args.coverageAccountId,
+        dimensions: [...args.dimensions],
+        amount: debit("expense", cost)
+      },
+      {
+        reference,
+        accountId: args.laborAbsorptionAccountId,
+        dimensions: [...args.dimensions],
+        amount: credit("expense", cost)
+      }
+    );
+  }
+  return groups;
+}
+
+/**
+ * The parts reclass a coverage change writes: Dr the new coverage account /
+ * Cr the old one, at what the job's issued parts cost net of returns. No lines
+ * when nothing is expensed or both coverages post to one account.
+ */
+export function buildCoverageReclassLines(args: {
+  from: { coverage: ServiceCoverage; accountId: string };
+  to: { coverage: ServiceCoverage; accountId: string };
+  partsCost: number;
+}): ServiceJobJournalLine[] {
+  const cost = round(args.partsCost);
+  if (Math.abs(cost) < EPSILON) return [];
+  if (args.from.accountId === args.to.accountId) return [];
+  return [
+    {
+      accountId: args.to.accountId,
+      description: `${coverageLineDescription(args.to.coverage)}: parts reclass`,
+      amount: debit("expense", cost),
+      accountDefaultRole: null
+    },
+    {
+      accountId: args.from.accountId,
+      description: `${coverageLineDescription(args.from.coverage)}: parts reclass`,
+      amount: credit("expense", cost),
+      accountDefaultRole: null
+    }
+  ];
 }

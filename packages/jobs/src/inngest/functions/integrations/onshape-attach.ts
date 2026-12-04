@@ -40,9 +40,11 @@ export interface OnshapeAssetFile {
   bytes: Uint8Array;
 }
 
-// A raw model export already in temp-staging, put there by whoever fetched it
-// (the assembler's `fetch`, or the no-assembler fallback). Never read here: a
-// whole-vehicle STEP export reaches several GB.
+/**
+ * A raw model export already in temp-staging, put there by whoever fetched it
+ * (the assembler's `fetch`, or the no-assembler fallback). Never read here: a
+ * whole-vehicle STEP export reaches several GB.
+ */
 export interface OnshapeModelFile {
   fileName: string;
   stagedPath: string; // key in TEMP_STAGING_BUCKET
@@ -168,12 +170,14 @@ async function ensureImmutableModel(
   return modelId;
 }
 
-// An export with no immutable source (an assembly, or a workspace part with
-// no microversion) is named by its bytes. Unchanged bytes reuse their model.
-// Changed bytes get a new model: every derived file (the compacted raw, the
-// preview, the assembly graph) is keyed by the model id, and a durable copy is
-// never overwritten, so refreshing a model in place kept the old geometry.
-// The bytes' hash comes from whoever staged them, so nothing reads them again.
+/**
+ * An export with no immutable source (an assembly, or a workspace part with
+ * no microversion) is named by its bytes. Unchanged bytes reuse their model.
+ * Changed bytes get a new model: every derived file (the compacted raw, the
+ * preview, the assembly graph) is keyed by the model id, and a durable copy is
+ * never overwritten, so refreshing a model in place kept the old geometry.
+ * The bytes' hash comes from whoever staged them, so nothing reads them again.
+ */
 export function contentSourceId(
   companyId: string,
   itemId: string,

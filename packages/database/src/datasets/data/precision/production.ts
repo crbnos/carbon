@@ -333,8 +333,10 @@ export const JOBS: JobSpec[] = [
   }
 ];
 
-// Two recent shifts, seven and six days before the anchor. One group per
-// operation, in operation order.
+/**
+ * Two recent shifts, seven and six days before the anchor. One group per
+ * operation, in operation order.
+ */
 export const SHIFTS: ShiftEventSpec[][] = [
   [
     {
@@ -384,9 +386,11 @@ export const SHIFTS: ShiftEventSpec[][] = [
   ]
 ];
 
-// Tracked components consumed into the first unit. Item, lot/serial id, and how
-// many of that lot went in — two heat lots of 6061 is what one HMA-4000's
-// machined parts were cut from.
+/**
+ * Tracked components consumed into the first unit. Item, lot/serial id, and how
+ * many of that lot went in — two heat lots of 6061 is what one HMA-4000's
+ * machined parts were cut from.
+ */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
   { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2608", quantity: 26 },
   { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2609", quantity: 18 },
@@ -468,8 +472,10 @@ export const PICKING_LISTS: PickingListSpec[] = [
   }
 ];
 
-// Calls from the floor on the in-progress job: one still waiting at the
-// running operation, one answered yesterday.
+/**
+ * Calls from the floor on the in-progress job: one still waiting at the
+ * running operation, one answered yesterday.
+ */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
     job: "in-progress",

@@ -332,7 +332,15 @@ test("a due early-return credit is drafted on its own credit memo, alone when no
     .where("id", "=", credit.id)
     .executeTakeFirstOrThrow();
   expect(row).toEqual({ status: "Invoiced", memoId: drafted.creditMemoId });
-  expect(drafted.creditMemoId).not.toBeNull();
+  // The credit lands on a Draft credit memo.
+  expect(
+    await f.db
+      .selectFrom("memo")
+      .select(["direction", "status"])
+      .where("id", "=", drafted.creditMemoId!)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirst()
+  ).toEqual({ direction: "Credit", status: "Draft" });
 });
 
 test("an open-ended agreement is invoiced at most 12 periods ahead, its missing periods cut first", async ({
@@ -587,7 +595,22 @@ test("an early invoice with an early-return credit due needs permission to creat
     input
   );
   expect(drafted.error).toBeNull();
-  expect(drafted.data?.invoiceId).not.toBeNull();
-  expect(drafted.data?.creditMemoId).not.toBeNull();
+  expect(
+    await rental.db
+      .selectFrom("salesInvoiceLine")
+      .select("rentalAgreementId")
+      .distinct()
+      .where("invoiceId", "=", drafted.data?.invoiceId ?? "")
+      .where("companyId", "=", rental.companyId)
+      .execute()
+  ).toEqual([{ rentalAgreementId: rental.agreementId }]);
+  expect(
+    await rental.db
+      .selectFrom("memo")
+      .select(["direction", "status"])
+      .where("id", "=", drafted.data?.creditMemoId ?? "")
+      .where("companyId", "=", rental.companyId)
+      .executeTakeFirst()
+  ).toEqual({ direction: "Credit", status: "Draft" });
   expect(drafted.data?.earlyReturnCredit).toBe(100);
 });

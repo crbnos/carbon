@@ -21,7 +21,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuCheck, LuChevronDown, LuTriangleAlert, LuX } from "react-icons/lu";
 
-// A row of the `gauges` view (every column is nullable on a view).
+/** A row of the `gauges` view (every column is nullable on a view). */
 export type GaugeOption = {
   id: string | null;
   gaugeId: string | null;

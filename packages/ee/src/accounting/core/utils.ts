@@ -152,9 +152,6 @@ export class HTTPClient {
   }
 }
 
-// /********************************************************\
-// *                     Custom Errors Start                *
-// \********************************************************/
 export class NotImplementedError extends Error {
   constructor(name: string) {
     super(`Method ${name} is not implemented.`);
@@ -296,9 +293,6 @@ export class AccountingApiError extends Error {
     return this.details.providerMessage || this.details.statusText;
   }
 }
-// /********************************************************\
-// *                     Custom Errors End                  *
-// \********************************************************/
 
 // /********************************************************\
 // *              Xero Error Parsing Start                  *

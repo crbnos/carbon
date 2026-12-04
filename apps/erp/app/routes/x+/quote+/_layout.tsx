@@ -19,8 +19,10 @@ export const handle: Handle = {
   to: path.to.sales
 };
 
-// The only check on this layout's own URL, which has no index route; the
-// children gate themselves.
+/**
+ * The only check on this layout's own URL, which has no index route; the
+ * children gate themselves.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   await authorize(request, { "sales.quotes": "View" });
 

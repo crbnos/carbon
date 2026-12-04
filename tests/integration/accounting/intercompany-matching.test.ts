@@ -239,6 +239,9 @@ test("another group's trades are neither matched nor matchable from here", async
     }),
     {}
   );
-  expect(foreign.error).not.toBeNull();
+  expect(foreign.error).toMatchObject({
+    category: "rule",
+    message: "Insufficient permissions to match intercompany transactions"
+  });
   expect(await tradesOf(db, other)).toEqual(unmatched);
 });
