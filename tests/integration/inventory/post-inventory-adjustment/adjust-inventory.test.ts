@@ -327,29 +327,49 @@ describe("an adjustment read against its item", () => {
     expect(await ledger(itemId)).toEqual([]);
   });
 
-  // Given a new id, a scrap failed on "Tracked entity not found" for an id
-  // the caller never sent.
-  test("refuses a scrap of a batch item that names no lot", async () => {
+  // The quantities page's Untracked row of a batch item holds stock from
+  // before the item was tracked; its scrap names no lot. Given a new id, it
+  // failed on "Tracked entity not found" for an id the caller never sent.
+  test("takes a scrap of a batch item that names no lot from stock with no lot only", async () => {
     const itemId = await item("scrap", "Batch");
     const id = await lot(
       itemId,
       { locationId: f.locationId, storageUnitId: binA },
       6
     );
+    const scrap = (quantity: number) =>
+      adjust({
+        adjustmentType: "Scrap",
+        itemId,
+        locationId: f.locationId,
+        storageUnitId: binA,
+        scrapReasonId,
+        quantity
+      });
 
-    const result = await adjust({
-      adjustmentType: "Scrap",
-      itemId,
-      locationId: f.locationId,
-      storageUnitId: binA,
-      scrapReasonId,
-      quantity: 1
-    });
-
-    expect(result.error?.message).toBe(
-      "Name the serial or lot to scrap: send trackedEntityId"
+    expect((await scrap(1)).error?.message).toBe(
+      "Insufficient quantity for scrap"
     );
-    expect(await ledger(itemId)).toEqual([[id, 6]]);
+    await seed(f, (trx) =>
+      trx
+        .insertInto("itemLedger")
+        .values({
+          itemId,
+          quantity: 3,
+          locationId: f.locationId,
+          storageUnitId: binA,
+          entryType: "Positive Adjmt.",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    expect((await scrap(2)).error).toBeNull();
+    expect(await ledger(itemId)).toEqual([
+      [id, 6],
+      [null, 3],
+      [null, -2]
+    ]);
   });
 
   // Given a new id, the move found no stock of that id to move and answered
@@ -428,9 +448,10 @@ describe("an adjustment read against its item", () => {
     ]);
   });
 
-  // As the MES posts it: no serial or lot named.
-  test("books an increase of a batch item that names no lot as a new lot", async () => {
-    const itemId = await item("mes", "Batch");
+  // An API or MCP caller may name no lot and no number: the lot it would
+  // start has no batch number to trace it by.
+  test("refuses an increase of a batch item that names no lot and no number", async () => {
+    const itemId = await item("no-number", "Batch");
 
     const result = await adjust({
       adjustmentType: "Positive Adjmt.",
@@ -440,21 +461,8 @@ describe("an adjustment read against its item", () => {
       quantity: 5
     });
 
-    expect(result.error).toBeNull();
-    const rows = await f.db
-      .selectFrom("itemLedger as il")
-      .leftJoin("trackedEntity as te", "te.id", "il.trackedEntityId")
-      .select(["il.quantity", "te.status", "te.quantity as lot"])
-      .where("il.itemId", "=", itemId)
-      .where("il.companyId", "=", f.companyId)
-      .execute();
-    expect(
-      rows.map((row) => ({
-        quantity: Number(row.quantity),
-        status: row.status,
-        lot: Number(row.lot)
-      }))
-    ).toEqual([{ quantity: 5, status: "Available", lot: 5 }]);
+    expect(result.error?.message).toBe("Batch number is required");
+    expect(await ledger(itemId)).toEqual([]);
   });
 
   /** Scraps the whole lot from bin A, as the quantities page does. */

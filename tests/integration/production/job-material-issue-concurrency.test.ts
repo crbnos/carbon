@@ -259,9 +259,10 @@ test("a step issue planned before an operation completion committed issues nothi
 
 // A step issue locks the job material, then its strict bin; the job's
 // backflush draws under the strict bin lock, then writes the material. A
-// third connection holds the material's item row, so the backflush stops on
+// third connection holds the job's location row, so the backflush stops on
 // its ledger row's foreign key check, holding what it has locked, until the
-// step issue waits on it.
+// step issue waits on it. (Not the item row: the step issue reads the item
+// under a share lock before it draws.)
 test("under strict backflush, a step issue and the job's backflush at once both complete", async ({
   company,
   connect
@@ -285,7 +286,7 @@ test("under strict backflush, a step issue and the job's backflush at once both 
     );
 
     holding = holder.transaction().execute(async (trx) => {
-      await sql`SELECT 1 FROM "item" WHERE id = ${item} FOR UPDATE`.execute(
+      await sql`SELECT 1 FROM "location" WHERE id = ${company.locationId} FOR UPDATE`.execute(
         trx
       );
       held.resolve();

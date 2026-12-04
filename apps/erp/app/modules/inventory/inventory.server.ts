@@ -3809,9 +3809,12 @@ export const postInventoryCount = defineServiceFn({
  * with that quantity, even when a lot with that number exists; a decrease
  * takes the one numbered `readableId` in `storageUnitId` (with no number,
  * stock with no number in the unit, else the unit's only serial or lot); a
- * scrap, and a move to another storage unit (`originalStorageUnitId`), need
- * `trackedEntityId`; an unscrap without it restores stock with no serial or
- * lot. A `trackedEntityId` that names no serial or lot is a new one, as the
+ * scrap takes stock with no number in the unit; a move to another storage
+ * unit (`originalStorageUnitId`) needs `trackedEntityId`; an unscrap without
+ * it is refused, since it would add stock with no number. An increase that
+ * creates a serial or lot, or raises one that has no number, needs
+ * `readableId`, and a blank `readableId` for an existing serial or lot is
+ * refused. A `trackedEntityId` that names no serial or lot is a new one, as the
  * page sends: an increase creates it, a decrease is taken as above, and a
  * move is refused. A serial item moves one unit at a time, and an increase
  * that would give a serial more than one unit is refused.
@@ -3824,8 +3827,8 @@ export const postInventoryCount = defineServiceFn({
  * method, and an unscrap restores the cost the scrap took.
  *
  * @param quantity - A positive magnitude: `adjustmentType` says which way stock moves. For a set quantity, the quantity on hand to reach.
- * @param trackedEntityId - The serial or lot to adjust: one of this item with stock at `locationId`. Leave it out for a new serial or lot, and for an item that is not Serial or Batch.
- * @param readableId - The serial or batch number. It numbers a new serial or lot, finds the one a decrease takes when `trackedEntityId` is left out, and renames the one `trackedEntityId` names.
+ * @param trackedEntityId - The serial or lot to adjust: one of this item with stock at `locationId`, or the Scrapped one to unscrap. Leave it out for a new serial or lot, for a scrap of stock with no number, and for an item that is not Serial or Batch.
+ * @param readableId - The serial or batch number. Required for a new serial or lot. It finds the one a decrease takes when `trackedEntityId` is left out, and renames the one `trackedEntityId` names (never to blank).
  * @param expirationDate - The expiry of the serial or lot (YYYY-MM-DD). A new one left without takes the item's fixed-duration shelf life; a change to an existing one is kept in its history.
  * @param projectId - The project that owns untracked stock or a new serial or lot: a project that keeps project stock. Left out, common stock. An existing serial or lot stays with its owner.
  *
