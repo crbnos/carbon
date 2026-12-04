@@ -354,18 +354,37 @@ async function runnerImage(root: string): Promise<string> {
   return `mcr.microsoft.com/playwright:v${version}-noble`;
 }
 
-/** Playwright's arguments, with `--changed-since <ref>`, which Playwright
- *  does not know, taken out as the ref: the config picks the tests it reaches. */
+/** Playwright's arguments, with the two it does not know taken out:
+ *  `--changed-since <ref>`, by which the config picks the tests a change
+ *  reaches, and `--also <files>`, test files of tests/e2e run beside them
+ *  (the ones that failed in the run before). */
 export function runnerArgs(args: readonly string[]): {
   args: string[];
   changedSince?: string;
+  also?: string[];
 } {
-  const at = args.indexOf("--changed-since");
-  if (at < 0) return { args: [...args] };
-  const changedSince = args[at + 1];
-  if (!changedSince || changedSince.startsWith("-"))
-    throw new Error("--changed-since takes a git ref");
-  return { args: args.toSpliced(at, 2), changedSince };
+  let rest = [...args];
+  const take = (option: string, problem: string) => {
+    const at = rest.indexOf(option);
+    if (at < 0) return undefined;
+    const value = rest[at + 1];
+    if (!value || value.startsWith("-")) throw new Error(problem);
+    rest = rest.toSpliced(at, 2);
+    return value;
+  };
+  const changedSince = take(
+    "--changed-since",
+    "--changed-since takes a git ref"
+  );
+  const also = take(
+    "--also",
+    "--also takes test files of tests/e2e, comma-separated"
+  );
+  return {
+    args: rest,
+    ...(changedSince ? { changedSince } : {}),
+    ...(also ? { also: also.split(",").filter(Boolean) } : {})
+  };
 }
 
 /** Whether a container on the host network reaches this machine's ports:
@@ -494,7 +513,7 @@ async function e2eSuite(
   await waitForLogin(env.ERP_URL ?? "");
   log(`the apps answer in ${seconds(start)} (log: tests/e2e/.e2e/app.log)`);
 
-  const { args, changedSince } = runnerArgs(options.args);
+  const { args, changedSince, also } = runnerArgs(options.args);
   const runnerEnv = {
     CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
     CARBON_TEST_MES_URL: env.MES_URL ?? "",
@@ -503,6 +522,7 @@ async function e2eSuite(
       ? { CARBON_TEST_MAIL_URL: `http://127.0.0.1:${stack.addresses.mailPort}` }
       : {}),
     ...(changedSince ? { CARBON_TEST_CHANGED_SINCE: changedSince } : {}),
+    ...(also ? { CARBON_TEST_ALSO: also.join(",") } : {}),
     ...(process.env.CARBON_TEST_SOURCE_URL
       ? { CARBON_TEST_SOURCE_URL: process.env.CARBON_TEST_SOURCE_URL }
       : {}),

@@ -63,9 +63,16 @@ if (since && process.env.CARBON_TEST_REACHED === undefined) {
     (await changedTests(since)) ?? null
   );
 }
-const reached: string[] | null = JSON.parse(
+const changeReached: string[] | null = JSON.parse(
   process.env.CARBON_TEST_REACHED ?? "null"
 );
+// With CARBON_TEST_ALSO (`--also <files>`), these test files run beside the
+// change's: the ones that failed in the run before.
+const also = (process.env.CARBON_TEST_ALSO ?? "")
+  .split(",")
+  .filter(Boolean)
+  .map((file) => `tests/e2e/${file}`);
+const reached = changeReached && [...new Set([...changeReached, ...also])];
 
 export default defineConfig({
   testDir: import.meta.dirname,
