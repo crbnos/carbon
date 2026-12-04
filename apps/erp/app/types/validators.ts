@@ -43,8 +43,16 @@ export const hasContactNameOrEmail = (data: {
     data.firstName?.trim() || data.lastName?.trim() || data.email?.trim()
   );
 
+/**
+ * The refusal when a contact has no name and no email. Read this, not
+ * `contactNameOrEmailMessage.message`: zod's `refine` moves `message` to
+ * `error` on the object it is given, so that field is undefined once a
+ * validator using it has loaded.
+ */
+export const CONTACT_NAME_OR_EMAIL_REQUIRED = "Enter a name or an email";
+
 export const contactNameOrEmailMessage = {
-  message: "Enter a name or an email",
+  message: CONTACT_NAME_OR_EMAIL_REQUIRED,
   path: ["firstName"]
 };
 

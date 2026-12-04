@@ -184,6 +184,7 @@ import {
 } from "~/modules/settings/settings.service";
 import { getUser } from "~/modules/users/users.service";
 import {
+  CONTACT_NAME_OR_EMAIL_REQUIRED,
   contactNameOrEmailMessage,
   hasContactNameOrEmail
 } from "~/types/validators";
@@ -3367,7 +3368,7 @@ export async function updateSupplierContact(
             email: merged.email ?? undefined
           })
         ) {
-          return contactNameOrEmailMessage.message;
+          return CONTACT_NAME_OR_EMAIL_REQUIRED;
         }
         if (
           !merged.email?.trim() &&
