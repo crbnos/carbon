@@ -2263,6 +2263,7 @@ export const path = {
     planningGroup: (id: string) =>
       generatePath(`${x}/projects/planning-groups/${id}`),
     planningGroups: `${x}/projects/planning-groups`,
+    planningRuns: `${x}/production/planning-runs`,
     planningSettings: `${x}/settings/planning`,
     postJournalEntry: (id: string) =>
       generatePath(`${x}/journal-entry/${id}/post`),

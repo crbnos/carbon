@@ -1026,8 +1026,10 @@ Copy the scheduler's notify, debounce and replan pattern (`notifyScheduleInputsC
     minute at most.
 - **The 3-hourly cron and the daily `mrpRunTime` stay** as the backstop for a missed
   call site and for the weekly roll.
-- **Every run writes a `planningRun` row**: trigger, cause, timing, change counts and
-  the rough-cut load. Keep the newest 200 rows per company.
+- **Every run writes a `planningRun` row** — built (2026-12): trigger, reason, status,
+  timing, item count, planned-order and planning-action counts, open action count,
+  error; the newest 200 rows per company. The 2b-only columns of the Phase 2b SQL
+  below (`loadSummary`, `triggerKind`, `ordersUnchanged`) are not built.
 
 The time fence (§2a.4) is the guard that makes live replanning safe. Near-term orders
 stop moving however often the plan runs.

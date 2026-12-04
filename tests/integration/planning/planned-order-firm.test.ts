@@ -601,7 +601,8 @@ describe("a planned order change re-plans", () => {
       type: "company",
       id: f.companyId,
       companyId: f.companyId,
-      userId: USER
+      userId: USER,
+      trigger: "Manual"
     });
     expect(run.error).toBeNull();
     return f.db

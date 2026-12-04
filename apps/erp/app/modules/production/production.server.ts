@@ -223,7 +223,9 @@ export const planDraftJob = defineServiceFn({
       type: "job",
       id: jobId,
       companyId,
-      userId
+      userId,
+      trigger: "Document",
+      triggerReason: `job ${jobId} planned`
     });
     if (mrp.error) {
       logger.error("MRP failed after planning a Draft job", {
@@ -308,7 +310,9 @@ export const releaseCheckedJobs = defineServiceFn({
         type: "job",
         id,
         companyId,
-        userId
+        userId,
+        trigger: "Document",
+        triggerReason: `job ${id} released`
       });
       if (mrp.error) {
         logger.error("MRP failed during job release", {
@@ -837,7 +841,9 @@ export const resumeJob = defineServiceFn({
       type: "job",
       id: jobId,
       companyId,
-      userId
+      userId,
+      trigger: "Document",
+      triggerReason: `job ${jobId} resumed`
     });
     if (mrp.error) {
       logger.error("MRP failed while resuming a job", {
@@ -8404,7 +8410,9 @@ export const runMRP = defineServiceFn({
         type,
         id,
         companyId: ctx.company.id,
-        userId: ctx.auditUserId
+        userId: ctx.auditUserId,
+        // a person or an agent asked for it; the tool's input stays as it is
+        trigger: "Manual"
       })
     );
   }

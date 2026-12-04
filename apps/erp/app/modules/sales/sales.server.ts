@@ -2465,7 +2465,9 @@ export const confirmSalesOrder = defineServiceFn({
       type: "salesOrder",
       id: salesOrderId,
       companyId,
-      userId
+      userId,
+      trigger: "Document",
+      triggerReason: `sales order ${salesOrderId} confirmed`
     });
 
     trackWorkEvent("sales_order_confirmed", {
