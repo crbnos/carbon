@@ -22,12 +22,17 @@
 import {
   type CalendarDate,
   CalendarDateTime,
-  fromAbsolute,
-  getDayOfWeek,
-  toCalendarDate,
+  parseDate,
   toZoned
 } from "@internationalized/date";
-import { DAY_MS, HOUR_MS } from "./date-utils.ts";
+import {
+  DAY_MS,
+  HOUR_MS,
+  type LocalDay,
+  localDayOf,
+  MINUTE_MS,
+  SECOND_MS
+} from "./date-utils.ts";
 
 export type CalendarShiftRow = {
   dayOfWeek: number; // 0 = Sunday .. 6 = Saturday
@@ -71,6 +76,21 @@ export function shiftTimeToDate(
   )
     .toDate()
     .getTime();
+}
+
+/** `shiftTimeToDate`, without the conversion on a day no clock change touches. */
+function shiftTimeOn(day: LocalDay, time: string, timezone: string): number {
+  if (day.end - day.start !== DAY_MS) {
+    return shiftTimeToDate(parseDate(day.dateKey), time, timezone);
+  }
+  const [h, m, s] = time.split(":").map((v) => Number(v));
+  // "24:00" is midnight, as the conversion reads it.
+  return (
+    day.start +
+    ((h ?? 0) % 24) * HOUR_MS +
+    (m ?? 0) * MINUTE_MS +
+    (s ?? 0) * SECOND_MS
+  );
 }
 
 /** Clip an interval to [rangeStart, rangeEnd); null if empty. */
@@ -126,36 +146,25 @@ export function expandCalendar(
     return [{ start: rangeStart, end: rangeEnd }];
   }
 
-  // Iterate local calendar days covering the range (pad one day each side
-  // so overnight shifts and tz offsets can't clip the boundary days).
+  // From the day before: its overnight shift can reach into the range.
   const intervals: { start: number; end: number }[] = [];
-  const startLocal = toCalendarDate(fromAbsolute(rangeStart, timezone));
-  let dayCursor: CalendarDate = startLocal.subtract({ days: 1 });
-  const lastDay = rangeEnd + DAY_MS;
-
-  for (
-    ;
-    dayCursor.toDate("UTC").getTime() <= lastDay;
-    dayCursor = dayCursor.add({ days: 1 })
-  ) {
-    const dow = getDayOfWeek(dayCursor, "en-US"); // weekday of the local date
+  let day = localDayOf(localDayOf(rangeStart, timezone).start - 1, timezone);
+  while (day.start < rangeEnd) {
+    const nextDay = localDayOf(day.end, timezone);
     for (const shift of shifts) {
-      if (shift.dayOfWeek !== dow) continue;
-      const start = shiftTimeToDate(dayCursor, shift.startTime, timezone);
-      let end = shiftTimeToDate(dayCursor, shift.endTime, timezone);
+      if (shift.dayOfWeek !== day.weekday) continue;
+      const start = shiftTimeOn(day, shift.startTime, timezone);
+      let end = shiftTimeOn(day, shift.endTime, timezone);
       if (end <= start) {
         // overnight shift: ends the next local day
-        end = shiftTimeToDate(
-          dayCursor.add({ days: 1 }),
-          shift.endTime,
-          timezone
-        );
+        end = shiftTimeOn(nextDay, shift.endTime, timezone);
       }
       const clipped = clip(start, end, rangeStart, rangeEnd);
       if (clipped) {
         intervals.push(clipped);
       }
     }
+    day = nextDay;
   }
 
   return mergeIntervals(intervals);
@@ -312,7 +321,6 @@ export function subtractIntervals(
   return result;
 }
 
-/** Whether an instant falls inside any window. */
 /**
  * The earliest working instant >= `from` inside `windows`. When `from` already
  * falls inside a window it is returned unchanged; otherwise it snaps forward to
@@ -335,15 +343,6 @@ export function nextWorkingInstant(
     if (w.start > from && (best === null || w.start < best)) best = w.start;
   }
   return best ?? from;
-}
-
-export function coversInstant(windows: CalendarWindow[], at: number): boolean {
-  for (const w of windows) {
-    if (w.start <= at && w.end > at) {
-      return true;
-    }
-  }
-  return false;
 }
 
 export type SlotResult = { start: number; end: number } | null;
