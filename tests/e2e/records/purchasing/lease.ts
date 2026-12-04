@@ -31,7 +31,11 @@ export const lease = defineRecord({
   /** The setup's first step; the lease is a draft until it is activated. */
   async create(
     { app, ui },
-    { supplier, openEnded }: { supplier: Supplier; openEnded?: boolean }
+    {
+      supplier,
+      openEnded,
+      commencementDate = inDays(-2)
+    }: { supplier: Supplier; openEnded?: boolean; commencementDate?: string }
   ) {
     await app.goto("/x/lease/new");
     // It runs until ended on notice; else the term the form proposes.
@@ -41,8 +45,8 @@ export const lease = defineRecord({
       supplierLocationId: supplier.location,
       supplierContactId: supplier.contact,
       locationId: "Headquarters",
-      // Before today in every time zone, so a payment is due.
-      commencementDate: inDays(-2),
+      // By default before today in every time zone, so a payment is due.
+      commencementDate,
       assignee: any,
       description: faker.lorem.sentence()
     });

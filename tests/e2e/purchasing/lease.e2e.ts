@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { inDays } from "../records/made-up.ts";
+import { inDays, thisMonthStart } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
 test.describe("purchasing.lease", () => {
@@ -45,7 +45,12 @@ test.describe("purchasing.lease", () => {
     carbon
   }) => {
     const supplier = await carbon.approvedSupplier();
-    const lease = await carbon.lease.create({ supplier });
+    // Its first lease month ends with this calendar month, so this month's
+    // run has it due whatever day the test runs.
+    const lease = await carbon.lease.create({
+      supplier,
+      commencementDate: thisMonthStart()
+    });
     const ended = await lease.addAsset({ paymentAmount: 1500 });
     const kept = await lease.addAsset({ paymentAmount: 900 });
     await lease.activate();
