@@ -15,7 +15,7 @@ import type { addressValidator } from "~/modules/settings/settings.models";
 import type { onboardingUserValidator } from "~/modules/users/users.models";
 import { newestMail } from "../mail.ts";
 import { activateAccounting } from "./accounting/activation.ts";
-import { storageUnit } from "./inventory/storage-unit.ts";
+import { StorageUnit } from "./inventory/storage-unit.ts";
 import { address, website } from "./made-up.ts";
 import { requireSupplierApproval } from "./settings/approval-rule.ee.ts";
 import { setGoodsInStorage } from "./settings/goods-in-storage.ts";
@@ -93,8 +93,8 @@ export async function setUpCompany(page: Page, context: RecordContext) {
     .toMatch(/^\/x(\/|$)/);
   await activateAccounting(context, company.name ?? "");
   await requireSupplierApproval(context);
-  const inspection = await storageUnit.create(context);
-  const rejected = await storageUnit.create(context);
+  const inspection = await StorageUnit.create(context);
+  const rejected = await StorageUnit.create(context);
   await setGoodsInStorage(context, "Headquarters", {
     inspection: inspection.name,
     rejected: rejected.name

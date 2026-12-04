@@ -3,11 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  defineRecord,
   expect,
   faker,
   form,
+  type Made,
   type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -34,47 +35,47 @@ async function pickMembers(ui: RecordContext["ui"], members: Members) {
   }
 }
 
-export const group = defineRecord({
-  name: "group",
+async function create({ app, ui }: RecordContext, members: Members) {
+  await app.goto("/x/users/groups/new");
+  await pickMembers(ui, members);
+  const entered = await ui.save(newGroup, {
+    name: unique(faker.commerce.department())
+  });
+  return { name: entered.name ?? "", entered };
+}
 
-  async create({ app, ui }: RecordContext, members: Members) {
-    await app.goto("/x/users/groups/new");
-    await pickMembers(ui, members);
-    const entered = await ui.save(newGroup, {
-      name: unique(faker.commerce.department())
-    });
-    return { name: entered.name ?? "", entered };
-  },
+export class Group extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "group";
+  static readonly create = create;
 
-  actions: (group, { app, ui }) => {
-    /** Its form, opened from the list of groups. */
-    const open = async () => {
-      await app.goto("/x/users/groups");
-      await ui.named(group.name).click();
-    };
-    return {
-      /** Adds members to it and saves it. */
-      async add(members: Members) {
-        await open();
-        await pickMembers(ui, members);
-        await ui.form("group").submit();
-      },
-      /** Takes `member` off its list and saves it. */
-      async remove(member: string) {
-        await open();
-        await ui.press(`Remove ${member}`);
-        await ui.form("group").submit();
-      },
-      assert: {
-        /** Its form lists exactly these members. */
-        async hasMembers(members: string[]) {
-          await open();
-          for (const member of members) {
-            await expect(ui.named(`Remove ${member}`)).toBeVisible();
-          }
-          await expect(ui.named("Remove ")).toHaveCount(members.length);
-        }
-      }
-    };
+  /** Its form, opened from the list of groups. */
+  private async open() {
+    await this.app.goto("/x/users/groups");
+    await this.ui.named(this.made.name).click();
   }
-});
+
+  /** Adds members to it and saves it. */
+  async add(members: Members) {
+    await this.open();
+    await pickMembers(this.ui, members);
+    await this.ui.form("group").submit();
+  }
+
+  /** Takes `member` off its list and saves it. */
+  async remove(member: string) {
+    await this.open();
+    await this.ui.press(`Remove ${member}`);
+    await this.ui.form("group").submit();
+  }
+
+  readonly assert = {
+    /** Its form lists exactly these members. */
+    hasMembers: async (members: string[]) => {
+      await this.open();
+      for (const member of members) {
+        await expect(this.ui.named(`Remove ${member}`)).toBeVisible();
+      }
+      await expect(this.ui.named("Remove ")).toHaveCount(members.length);
+    }
+  };
+}

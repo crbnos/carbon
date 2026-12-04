@@ -4,9 +4,10 @@
 
 import {
   bindRecord,
-  defineRecord,
   faker,
   form,
+  type Made,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -22,7 +23,7 @@ import type {
 } from "~/modules/items/items.models";
 import type { itemInspectionDocumentAssignmentValidator } from "~/modules/quality/quality.models";
 import type { Context } from "../../context.ts";
-import { stockTransfer } from "../inventory/stock-transfer.ts";
+import { StockTransfer } from "../inventory/stock-transfer.ts";
 import { inDays } from "../made-up.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
@@ -61,269 +62,273 @@ export type AdjustmentInput = Omit<
     | "Scrap";
 };
 
-export const part = defineRecord({
-  name: "part",
+async function create({ app, ui, setup }: Context, input: PartInput = {}) {
+  const replenishmentSystem = input.replenishmentSystem ?? "Buy";
+  const postingGroupId = await setup.itemPostingGroup();
+  // A bin to keep it in, at the user's location.
+  const defaultStorageUnitId = await setup.storageUnit();
+  await app.goto("/x/part/new");
+  const entered = await ui.save(newPart, {
+    id: unique("T").replace(" ", "-"),
+    name: faker.commerce.productName(),
+    replenishmentSystem,
+    postingGroupId,
+    defaultStorageUnitId,
+    // A made part's cost comes from its method, and only it has a lot size.
+    ...(replenishmentSystem === "Buy"
+      ? { unitCost: Number(faker.commerce.price()) }
+      : { lotSize: faker.number.int({ min: 1, max: 50 }) }),
+    description: faker.commerce.productDescription(),
+    ...input
+  });
+  return {
+    id: await ui.recordId("part"),
+    /** Its part ID, which the item pickers list it by. */
+    readableId: entered.id ?? "",
+    entered
+  };
+}
 
-  async create({ app, ui, setup }: Context, input: PartInput = {}) {
-    const replenishmentSystem = input.replenishmentSystem ?? "Buy";
-    const postingGroupId = await setup.itemPostingGroup();
-    // A bin to keep it in, at the user's location.
-    const defaultStorageUnitId = await setup.storageUnit();
-    await app.goto("/x/part/new");
-    const entered = await ui.save(newPart, {
-      id: unique("T").replace(" ", "-"),
-      name: faker.commerce.productName(),
-      replenishmentSystem,
-      postingGroupId,
-      defaultStorageUnitId,
-      // A made part's cost comes from its method, and only it has a lot size.
-      ...(replenishmentSystem === "Buy"
-        ? { unitCost: Number(faker.commerce.price()) }
-        : { lotSize: faker.number.int({ min: 1, max: 50 }) }),
-      description: faker.commerce.productDescription(),
+export class Part extends TestRecord<Made<typeof create>, Context> {
+  static readonly recordName = "part";
+  static readonly create = create;
+
+  /** Saves the part's costing form. */
+  async setCost(cost: CostInput) {
+    await this.app.goto(`/x/part/${this.made.id}/costing`);
+    await this.ui.save(costing, cost);
+  }
+
+  /** What is received of it waits for an inspection to `plan`. */
+  async requireReceiptInspection(plan: { name: string }) {
+    await this.app.goto(`/x/part/${this.made.id}/quality`);
+    await this.ui.save(inspection, { inspectionDocumentId: plan.name });
+  }
+
+  /** Changes what a storage unit holds of it, as Update Inventory does. */
+  async adjustInventory({ adjustment: type, ...input }: AdjustmentInput) {
+    const { ui } = this;
+    await this.app.goto(`/x/part/${this.made.id}/inventory`);
+    await ui.press("Update Inventory");
+    await ui.form("inventoryAdjustment").choose("Adjustment Type", type);
+    await ui.save(adjustment, input);
+  }
+
+  /** Which promised dates an order is warned about. */
+  async checkDeliveryDatesBy(check: "None" | "Lead Time") {
+    await this.app.goto(`/x/part/${this.made.id}/planning`);
+    await this.ui.save(planning, { deliveryDateControl: check });
+  }
+
+  /** Leaves it to the company's check. */
+  async clearDeliveryDateCheck() {
+    const { ui } = this;
+    await this.app.goto(`/x/part/${this.made.id}/planning`);
+    await ui.form("part.planning").press("Clear Delivery Date Check");
+    await ui.form("part.planning").submit();
+  }
+
+  /** Moves `quantity` of the only lot in the storage unit `from` to the
+   *  one `to`; returns the stock transfer that records the move. */
+  async moveStock({
+    from,
+    to,
+    quantity
+  }: {
+    from: string;
+    to: string;
+    quantity: number;
+  }) {
+    const { app, ui } = this;
+    await app.goto(`/x/part/${this.made.id}/inventory`);
+    await ui.in("group", from).press("Actions");
+    await ui.press("Move to Another Storage Unit");
+    await ui.in("dialog").choose("To", to);
+    await ui.in("dialog").type("Quantity", quantity);
+    await ui.in("dialog").press("Move", { saves: true });
+    // The toast names the transfer that recorded the move.
+    const recorded = await ui.named(/^ST\d+$/).getAttribute("href");
+    await app.goto(recorded ?? "");
+    const id = await ui.recordId("stock-transfer");
+    return bindRecord(StockTransfer, { id }, this.context);
+  }
+
+  /** Phases it out in favour of `successor`, from today. */
+  async supersede({
+    successor,
+    ...input
+  }: Omit<
+    TestFormInput<typeof itemSupersessionValidator>,
+    "successorItemId"
+  > & { successor: { readableId: string } }) {
+    await this.app.goto(`/x/part/${this.made.id}/planning`);
+    await this.ui.save(supersession, {
+      supersessionMode: "Prefer New",
+      discontinuationDate: inDays(0),
+      successorItemId: successor.readableId,
+      successorEffectivityDate: inDays(0),
       ...input
     });
-    return {
-      id: await ui.recordId("part"),
-      /** Its part ID, which the item pickers list it by. */
-      readableId: entered.id ?? "",
-      entered
-    };
-  },
-
-  actions: (part, context) => {
-    const { app, ui } = context;
-    return {
-      /** Saves the part's costing form. */
-      async setCost(cost: CostInput) {
-        await app.goto(`/x/part/${part.id}/costing`);
-        await ui.save(costing, cost);
-      },
-
-      /** Days it takes to buy. */
-      /** What is received of it waits for an inspection to `plan`. */
-      async requireReceiptInspection(plan: { name: string }) {
-        await app.goto(`/x/part/${part.id}/quality`);
-        await ui.save(inspection, { inspectionDocumentId: plan.name });
-      },
-
-      /** Changes what a storage unit holds of it, as Update Inventory does. */
-      async adjustInventory({ adjustment: type, ...input }: AdjustmentInput) {
-        await app.goto(`/x/part/${part.id}/inventory`);
-        await ui.press("Update Inventory");
-        await ui.form("inventoryAdjustment").choose("Adjustment Type", type);
-        await ui.save(adjustment, input);
-      },
-
-      /** Which promised dates an order is warned about. */
-      async checkDeliveryDatesBy(check: "None" | "Lead Time") {
-        await app.goto(`/x/part/${part.id}/planning`);
-        await ui.save(planning, { deliveryDateControl: check });
-      },
-
-      /** Leaves it to the company's check. */
-      async clearDeliveryDateCheck() {
-        await app.goto(`/x/part/${part.id}/planning`);
-        await ui.form("part.planning").press("Clear Delivery Date Check");
-        await ui.form("part.planning").submit();
-      },
-
-      /** Moves `quantity` of the only lot in the storage unit `from` to the
-       *  one `to`; returns the stock transfer that records the move. */
-      async moveStock({
-        from,
-        to,
-        quantity
-      }: {
-        from: string;
-        to: string;
-        quantity: number;
-      }) {
-        await app.goto(`/x/part/${part.id}/inventory`);
-        await ui.in("group", from).press("Actions");
-        await ui.press("Move to Another Storage Unit");
-        await ui.in("dialog").choose("To", to);
-        await ui.in("dialog").type("Quantity", quantity);
-        await ui.in("dialog").press("Move", { saves: true });
-        // The toast names the transfer that recorded the move.
-        const recorded = await ui.named(/^ST\d+$/).getAttribute("href");
-        await app.goto(recorded ?? "");
-        const id = await ui.recordId("stock-transfer");
-        return bindRecord(stockTransfer, { id }, context);
-      },
-
-      /** Phases it out in favour of `successor`, from today. */
-      async supersede({
-        successor,
-        ...input
-      }: Omit<
-        TestFormInput<typeof itemSupersessionValidator>,
-        "successorItemId"
-      > & { successor: { readableId: string } }) {
-        await app.goto(`/x/part/${part.id}/planning`);
-        await ui.save(supersession, {
-          supersessionMode: "Prefer New",
-          discontinuationDate: inDays(0),
-          successorItemId: successor.readableId,
-          successorEffectivityDate: inDays(0),
-          ...input
-        });
-      },
-
-      /** Adds `quantity` of `component` to its bill of material. */
-      async addMaterial(input: {
-        part: { readableId: string };
-        quantity: number;
-        /** The storage unit, at the user's location, it is taken from. */
-        storageUnit?: string;
-      }) {
-        await app.goto(`/x/part/${part.id}/details`);
-        await ui.press("Add Item");
-        if (input.storageUnit) {
-          // A new line opens with its source shown. Picking the part fills
-          // the line from it, but not where it is taken from.
-          await ui
-            .form("method.material")
-            .choose("Storage Unit", input.storageUnit);
-        }
-        await ui.save(material, {
-          itemId: input.part.readableId,
-          quantity: input.quantity
-        });
-      },
-
-      /** Runs planning again, as Recalculate on a planning page does. */
-      async recalculatePlanning() {
-        await app.goto("/x/purchasing/planning");
-        await ui.press("Recalculate", { saves: true });
-      },
-
-      async setLeadTime(days: number) {
-        await app.goto(`/x/part/${part.id}/purchasing`);
-        await ui.save(purchasing, { leadTime: days });
-      },
-
-      /** Takes the only unit in stock out of it, to be rented out. */
-      async capitalize({ serialNumber }: { serialNumber: string }) {
-        await app.goto(`/x/part/${part.id}/inventory`);
-        await ui.sees(serialNumber);
-        await ui.press("Actions");
-        await ui.press("Capitalize as Fixed Asset");
-        await ui.save(capitalization, {
-          fixedAssetClassId: "Rental Fleet",
-          name: unique(faker.commerce.productName())
-        });
-        const id = await ui.recordId("fixed-asset");
-        await app.goto(`/x/fixed-asset/${id}`);
-        // Its title is how the pickers list it.
-        return { id, readableId: await ui.title() };
-      },
-
-      /** What its pages must show. */
-      assert: {
-        /** Its pages show these, of what its forms hold. */
-        async matches({
-          name,
-          description,
-          replenishmentSystem,
-          postingGroupId,
-          unitOfMeasureCode,
-          unitCost,
-          costingMethod,
-          defaultStorageUnitId
-        }: PartInput & CostInput) {
-          await app.goto(`/x/part/${part.id}/details`);
-          const details = [
-            name,
-            description,
-            replenishmentSystem,
-            postingGroupId,
-            unitOfMeasureCode
-          ];
-          await ui
-            .properties()
-            .sees(...details.flatMap((value) => value ?? []));
-          await app.goto(`/x/part/${part.id}/costing`);
-          await ui.form("part.costing").shows({ unitCost, costingMethod });
-          await app.goto(`/x/part/${part.id}/inventory`);
-          await ui.shows({ defaultStorageUnitId });
-        },
-
-        /** Its successor is superseded in turn: `chain` reads "A → B → C". */
-        async warnsOfChain(chain: string) {
-          await app.goto(`/x/part/${part.id}/planning`);
-          await ui.sees(
-            "Supersession chain detected",
-            `${chain}. Consider pointing this part directly at the final successor.`
-          );
-        },
-
-        /** It replaces `predecessor`, in the `mode` set on that part. */
-        async supersedes(predecessor: { readableId: string }, mode: string) {
-          await app.goto(`/x/part/${part.id}/planning`);
-          await ui
-            .in("listitem", { holding: predecessor.readableId })
-            .sees(mode);
-        },
-
-        /** A planning page proposes `action` for it ("Order 10 …"). */
-        async isPlanned(where: "purchasing" | "production", action: RegExp) {
-          await app.goto(`/x/${where}/planning?search=${part.readableId}`);
-          await ui.sees(action);
-        },
-
-        /** A planning page lists nothing of it. */
-        async isNotPlanned(where: "purchasing" | "production") {
-          await app.goto(`/x/${where}/planning?search=${part.readableId}`);
-          await ui.sees("No data exists");
-        },
-
-        /** What one storage unit holds of it: lots and quantities. */
-        async holds(storageUnit: string, ...texts: string[]) {
-          await app.goto(`/x/part/${part.id}/inventory`);
-          await ui.in("group", storageUnit).sees(...texts);
-        },
-
-        /** Its lots of one batch number, each by its quantity and status. */
-        async hasLots(
-          batch: string,
-          lots: { quantity: number; status: string }[]
-        ) {
-          await app.goto(`/x/inventory/tracked-entities?search=${batch}`);
-          for (const { quantity, status } of lots) {
-            await ui.in("row", { holding: String(quantity) }).sees(status);
-          }
-        },
-
-        /** Stock on hand that planning does not count on: it is in storage
-         *  units that are non-nettable. */
-        async leavesOutOfPlanning(quantity: number) {
-          await app.goto(`/x/part/${part.id}/planning`);
-          await ui.sees(
-            `${quantity} in non-nettable storage, not planned against`
-          );
-        },
-
-        /** Whether it is active: only an active part reaches the item pickers. */
-        async isActive(active: boolean) {
-          await app.goto(`/x/part/${part.id}/details`);
-          await ui.properties().shows({ active });
-        },
-
-        /** It is set to be replaced by no other part. */
-        async hasNoSupersession() {
-          await app.goto(`/x/part/${part.id}/planning`);
-          await ui
-            .form("part.supersession")
-            .shows({ supersessionMode: "None" });
-        },
-
-        /** Quantity on hand, as every stock screen shows it. */
-        async hasStock(quantity: number) {
-          await app.goto(`/x/part/${part.id}/inventory`);
-          await ui.in("group", "Quantity on Hand").sees(String(quantity));
-        }
-      }
-    };
   }
-});
+
+  /** Adds `quantity` of `component` to its bill of material. */
+  async addMaterial(input: {
+    part: { readableId: string };
+    quantity: number;
+    /** The storage unit, at the user's location, it is taken from. */
+    storageUnit?: string;
+  }) {
+    const { ui } = this;
+    await this.app.goto(`/x/part/${this.made.id}/details`);
+    await ui.press("Add Item");
+    if (input.storageUnit) {
+      // A new line opens with its source shown. Picking the part fills
+      // the line from it, but not where it is taken from.
+      await ui
+        .form("method.material")
+        .choose("Storage Unit", input.storageUnit);
+    }
+    await ui.save(material, {
+      itemId: input.part.readableId,
+      quantity: input.quantity
+    });
+  }
+
+  /** Runs planning again, as Recalculate on a planning page does. */
+  async recalculatePlanning() {
+    await this.app.goto("/x/purchasing/planning");
+    await this.ui.press("Recalculate", { saves: true });
+  }
+
+  /** Days it takes to buy. */
+  async setLeadTime(days: number) {
+    await this.app.goto(`/x/part/${this.made.id}/purchasing`);
+    await this.ui.save(purchasing, { leadTime: days });
+  }
+
+  /** Takes the only unit in stock out of it, to be rented out. */
+  async capitalize({ serialNumber }: { serialNumber: string }) {
+    const { app, ui } = this;
+    await app.goto(`/x/part/${this.made.id}/inventory`);
+    await ui.sees(serialNumber);
+    await ui.press("Actions");
+    await ui.press("Capitalize as Fixed Asset");
+    await ui.save(capitalization, {
+      fixedAssetClassId: "Rental Fleet",
+      name: unique(faker.commerce.productName())
+    });
+    const id = await ui.recordId("fixed-asset");
+    await app.goto(`/x/fixed-asset/${id}`);
+    // Its title is how the pickers list it.
+    return { id, readableId: await ui.title() };
+  }
+
+  /** What its pages must show. */
+  readonly assert = {
+    /** Its pages show these, of what its forms hold. */
+    matches: async ({
+      name,
+      description,
+      replenishmentSystem,
+      postingGroupId,
+      unitOfMeasureCode,
+      unitCost,
+      costingMethod,
+      defaultStorageUnitId
+    }: PartInput & CostInput) => {
+      const { app, ui } = this;
+      await app.goto(`/x/part/${this.made.id}/details`);
+      const details = [
+        name,
+        description,
+        replenishmentSystem,
+        postingGroupId,
+        unitOfMeasureCode
+      ];
+      await ui.properties().sees(...details.flatMap((value) => value ?? []));
+      await app.goto(`/x/part/${this.made.id}/costing`);
+      await ui.form("part.costing").shows({ unitCost, costingMethod });
+      await app.goto(`/x/part/${this.made.id}/inventory`);
+      await ui.shows({ defaultStorageUnitId });
+    },
+
+    /** Its successor is superseded in turn: `chain` reads "A → B → C". */
+    warnsOfChain: async (chain: string) => {
+      await this.app.goto(`/x/part/${this.made.id}/planning`);
+      await this.ui.sees(
+        "Supersession chain detected",
+        `${chain}. Consider pointing this part directly at the final successor.`
+      );
+    },
+
+    /** It replaces `predecessor`, in the `mode` set on that part. */
+    supersedes: async (predecessor: { readableId: string }, mode: string) => {
+      await this.app.goto(`/x/part/${this.made.id}/planning`);
+      await this.ui
+        .in("listitem", { holding: predecessor.readableId })
+        .sees(mode);
+    },
+
+    /** A planning page proposes `action` for it ("Order 10 …"). */
+    isPlanned: async (where: "purchasing" | "production", action: RegExp) => {
+      await this.app.goto(
+        `/x/${where}/planning?search=${this.made.readableId}`
+      );
+      await this.ui.sees(action);
+    },
+
+    /** A planning page lists nothing of it. */
+    isNotPlanned: async (where: "purchasing" | "production") => {
+      await this.app.goto(
+        `/x/${where}/planning?search=${this.made.readableId}`
+      );
+      await this.ui.sees("No data exists");
+    },
+
+    /** What one storage unit holds of it: lots and quantities. */
+    holds: async (storageUnit: string, ...texts: string[]) => {
+      await this.app.goto(`/x/part/${this.made.id}/inventory`);
+      await this.ui.in("group", storageUnit).sees(...texts);
+    },
+
+    /** Its lots of one batch number, each by its quantity and status. */
+    hasLots: async (
+      batch: string,
+      lots: { quantity: number; status: string }[]
+    ) => {
+      await this.app.goto(`/x/inventory/tracked-entities?search=${batch}`);
+      for (const { quantity, status } of lots) {
+        await this.ui.in("row", { holding: String(quantity) }).sees(status);
+      }
+    },
+
+    /** Stock on hand that planning does not count on: it is in storage
+     *  units that are non-nettable. */
+    leavesOutOfPlanning: async (quantity: number) => {
+      await this.app.goto(`/x/part/${this.made.id}/planning`);
+      await this.ui.sees(
+        `${quantity} in non-nettable storage, not planned against`
+      );
+    },
+
+    /** Whether it is active: only an active part reaches the item pickers. */
+    isActive: async (active: boolean) => {
+      await this.app.goto(`/x/part/${this.made.id}/details`);
+      await this.ui.properties().shows({ active });
+    },
+
+    /** It is set to be replaced by no other part. */
+    hasNoSupersession: async () => {
+      await this.app.goto(`/x/part/${this.made.id}/planning`);
+      await this.ui
+        .form("part.supersession")
+        .shows({ supersessionMode: "None" });
+    },
+
+    /** Quantity on hand, as every stock screen shows it. */
+    hasStock: async (quantity: number) => {
+      await this.app.goto(`/x/part/${this.made.id}/inventory`);
+      await this.ui.in("group", "Quantity on Hand").sees(String(quantity));
+    }
+  };
+}

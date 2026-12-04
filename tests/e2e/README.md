@@ -1,6 +1,6 @@
 # Browser tests
 
-These drive the built ERP and the built MES in a browser, in production mode, and check what they show, as someone clicking through them would. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui` and `defineRecord`.
+These drive the built ERP and the built MES in a browser, in production mode, and check what they show, as someone clicking through them would. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui`, and record classes (`TestRecord`).
 
 | File | What it holds |
 | --- | --- |

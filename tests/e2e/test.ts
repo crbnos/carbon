@@ -4,72 +4,75 @@
 
 import { env } from "node:process";
 import {
+  type App,
   bindCreate,
   createApp,
   createUi,
   faker,
-  test as base
+  test as base,
+  type Ui
 } from "@carbon/testing/helpers";
-import type { Context, Setup } from "./context.ts";
-import { fixedAsset } from "./records/accounting/fixed-asset.ts";
-import { periodClose } from "./records/accounting/period-close.ts";
+import type { Page } from "@playwright/test";
+import type { Browser, Context, Setup } from "./context.ts";
+import { FixedAsset } from "./records/accounting/fixed-asset.ts";
+import { PeriodClose } from "./records/accounting/period-close.ts";
 import {
-  depreciationRun,
-  leaseRun,
-  revenueRun
+  DepreciationRun,
+  LeaseRun,
+  RevenueRun
 } from "./records/accounting/period-run.ts";
-import { kanban } from "./records/inventory/kanban.ts";
-import { pickingList } from "./records/inventory/picking-list.ts";
-import { storageType } from "./records/inventory/storage-type.ts";
+import { Kanban } from "./records/inventory/kanban.ts";
+import { PickingList } from "./records/inventory/picking-list.ts";
+import { StorageType } from "./records/inventory/storage-type.ts";
 import {
-  storageUnit,
-  storageUnitImport
+  StorageUnit,
+  StorageUnitImport
 } from "./records/inventory/storage-unit.ts";
-import { warehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
-import { memo } from "./records/invoicing/memo.ts";
-import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
-import { salesInvoice } from "./records/invoicing/sales-invoice.ts";
-import { changeNotice } from "./records/items/change-notice.ts";
-import { itemPostingGroup } from "./records/items/item-posting-group.ts";
-import { part } from "./records/items/part.ts";
-import { service } from "./records/items/service.ts";
+import { WarehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
+import { Memo } from "./records/invoicing/memo.ts";
+import { PurchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
+import { SalesInvoice } from "./records/invoicing/sales-invoice.ts";
+import { ChangeNotice } from "./records/items/change-notice.ts";
+import { ItemPostingGroup } from "./records/items/item-posting-group.ts";
+import { Part } from "./records/items/part.ts";
+import { Service } from "./records/items/service.ts";
 import { setUpCompany, signIn, signUp } from "./records/onboarding.ts";
 import { assemblyInstructions } from "./records/production/assembly-instruction.ts";
-import { demandForecast } from "./records/production/demand-forecast.ts";
-import { bulkJobs, job } from "./records/production/job.ts";
+import { DemandForecast } from "./records/production/demand-forecast.ts";
+import { BulkJobs, Job } from "./records/production/job.ts";
 import { machineTime } from "./records/production/machine-time.ts";
-import { operationBatch } from "./records/production/operation-batch.ts";
-import { operation } from "./records/production/operation.ts";
-import { project } from "./records/projects/project.ts";
-import { lease } from "./records/purchasing/lease.ts";
-import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
-import { supplierQuote } from "./records/purchasing/supplier-quote.ts";
-import { supplierType } from "./records/purchasing/supplier-type.ts";
-import { supplier } from "./records/purchasing/supplier.ts";
-import { inspectionPlan } from "./records/quality/inspection-plan.ts";
-import { location } from "./records/resources/location.ts";
-import { maintenanceDispatch } from "./records/resources/maintenance-dispatch.ts";
-import { process } from "./records/resources/process.ts";
-import { training } from "./records/resources/training.ts";
-import { workCenter } from "./records/resources/work-center.ts";
-import { contract } from "./records/sales/contract.ts";
-import { customerPortal } from "./records/sales/customer-portal.ts";
-import { customerType } from "./records/sales/customer-type.ts";
-import { customer } from "./records/sales/customer.ts";
-import { quote } from "./records/sales/quote.ts";
-import { rentalAgreement } from "./records/sales/rental-agreement.ts";
-import { salesOrder } from "./records/sales/sales-order.ts";
+import { OperationBatch } from "./records/production/operation-batch.ts";
+import { Operation } from "./records/production/operation.ts";
+import { Project } from "./records/projects/project.ts";
+import { Lease } from "./records/purchasing/lease.ts";
+import { PurchaseOrder } from "./records/purchasing/purchase-order.ts";
+import { SupplierQuote } from "./records/purchasing/supplier-quote.ts";
+import { SupplierType } from "./records/purchasing/supplier-type.ts";
+import { Supplier } from "./records/purchasing/supplier.ts";
+import { InspectionPlan } from "./records/quality/inspection-plan.ts";
+import { Location } from "./records/resources/location.ts";
+import { MaintenanceDispatch } from "./records/resources/maintenance-dispatch.ts";
+import { Process } from "./records/resources/process.ts";
+import { Training } from "./records/resources/training.ts";
+import { WorkCenter } from "./records/resources/work-center.ts";
+import { Contract } from "./records/sales/contract.ts";
+import { CustomerPortal } from "./records/sales/customer-portal.ts";
+import { CustomerType } from "./records/sales/customer-type.ts";
+import { Customer } from "./records/sales/customer.ts";
+import { Quote } from "./records/sales/quote.ts";
+import { RentalAgreement } from "./records/sales/rental-agreement.ts";
+import { SalesOrder } from "./records/sales/sales-order.ts";
 import {
   laborRates,
-  serviceJob,
+  ServiceJob,
   setLaborRates
 } from "./records/service/service-job.ts";
-import { apiKey } from "./records/settings/api-key.ts";
+import { ApiKey } from "./records/settings/api-key.ts";
 import { companySettings } from "./records/settings/company-settings.ts";
-import { ssoConnection } from "./records/settings/sso-connection.ee.ts";
-import { employeeType } from "./records/users/employee-type.ts";
-import { employee } from "./records/users/employee.ts";
-import { group } from "./records/users/group.ts";
+import { SsoConnection } from "./records/settings/sso-connection.ee.ts";
+import { EmployeeType } from "./records/users/employee-type.ts";
+import { Employee } from "./records/users/employee.ts";
+import { Group } from "./records/users/group.ts";
 
 export { expect } from "@carbon/testing/helpers";
 
@@ -77,79 +80,107 @@ export { expect } from "@carbon/testing/helpers";
 function bindRecords(context: Context) {
   return {
     assemblyInstructions: assemblyInstructions(context),
-    apiKey: bindCreate(apiKey, context),
-    bulkJobs: bindCreate(bulkJobs, context),
-    changeNotice: bindCreate(changeNotice, context),
-    contract: bindCreate(contract, context),
-    customer: bindCreate(customer, context),
-    customerPortal: bindCreate(customerPortal, context),
-    customerType: bindCreate(customerType, context),
-    demandForecast: bindCreate(demandForecast, context),
-    depreciationRun: bindCreate(depreciationRun, context),
-    employee: bindCreate(employee, context),
-    employeeType: bindCreate(employeeType, context),
-    fixedAsset: bindCreate(fixedAsset, context),
-    group: bindCreate(group, context),
-    inspectionPlan: bindCreate(inspectionPlan, context),
-    itemPostingGroup: bindCreate(itemPostingGroup, context),
-    job: bindCreate(job, context),
-    kanban: bindCreate(kanban, context),
-    lease: bindCreate(lease, context),
-    leaseRun: bindCreate(leaseRun, context),
-    location: bindCreate(location, context),
+    apiKey: bindCreate(ApiKey, context),
+    bulkJobs: bindCreate(BulkJobs, context),
+    changeNotice: bindCreate(ChangeNotice, context),
+    contract: bindCreate(Contract, context),
+    customer: bindCreate(Customer, context),
+    customerPortal: bindCreate(CustomerPortal, context),
+    customerType: bindCreate(CustomerType, context),
+    demandForecast: bindCreate(DemandForecast, context),
+    depreciationRun: bindCreate(DepreciationRun, context),
+    employee: bindCreate(Employee, context),
+    employeeType: bindCreate(EmployeeType, context),
+    fixedAsset: bindCreate(FixedAsset, context),
+    group: bindCreate(Group, context),
+    inspectionPlan: bindCreate(InspectionPlan, context),
+    itemPostingGroup: bindCreate(ItemPostingGroup, context),
+    job: bindCreate(Job, context),
+    kanban: bindCreate(Kanban, context),
+    lease: bindCreate(Lease, context),
+    leaseRun: bindCreate(LeaseRun, context),
+    location: bindCreate(Location, context),
     machineTime: machineTime(context),
-    memo: bindCreate(memo, context),
-    maintenanceDispatch: bindCreate(maintenanceDispatch, context),
-    operation: bindCreate(operation, context),
-    operationBatch: bindCreate(operationBatch, context),
-    part: bindCreate(part, context),
-    periodClose: bindCreate(periodClose, context),
-    pickingList: bindCreate(pickingList, context),
-    process: bindCreate(process, context),
-    project: bindCreate(project, context),
-    purchaseInvoice: bindCreate(purchaseInvoice, context),
-    purchaseOrder: bindCreate(purchaseOrder, context),
-    quote: bindCreate(quote, context),
-    rentalAgreement: bindCreate(rentalAgreement, context),
-    revenueRun: bindCreate(revenueRun, context),
-    salesInvoice: bindCreate(salesInvoice, context),
-    salesOrder: bindCreate(salesOrder, context),
-    service: bindCreate(service, context),
+    memo: bindCreate(Memo, context),
+    maintenanceDispatch: bindCreate(MaintenanceDispatch, context),
+    operation: bindCreate(Operation, context),
+    operationBatch: bindCreate(OperationBatch, context),
+    part: bindCreate(Part, context),
+    periodClose: bindCreate(PeriodClose, context),
+    pickingList: bindCreate(PickingList, context),
+    process: bindCreate(Process, context),
+    project: bindCreate(Project, context),
+    purchaseInvoice: bindCreate(PurchaseInvoice, context),
+    purchaseOrder: bindCreate(PurchaseOrder, context),
+    quote: bindCreate(Quote, context),
+    rentalAgreement: bindCreate(RentalAgreement, context),
+    revenueRun: bindCreate(RevenueRun, context),
+    salesInvoice: bindCreate(SalesInvoice, context),
+    salesOrder: bindCreate(SalesOrder, context),
+    service: bindCreate(Service, context),
     settings: companySettings(context),
-    serviceJob: bindCreate(serviceJob, context),
-    ssoConnection: bindCreate(ssoConnection, context),
-    storageType: bindCreate(storageType, context),
-    storageUnit: bindCreate(storageUnit, context),
-    storageUnitImport: bindCreate(storageUnitImport, context),
-    supplier: bindCreate(supplier, context),
-    supplierQuote: bindCreate(supplierQuote, context),
-    supplierType: bindCreate(supplierType, context),
-    training: bindCreate(training, context),
-    warehouseTransfer: bindCreate(warehouseTransfer, context),
-    workCenter: bindCreate(workCenter, context)
+    serviceJob: bindCreate(ServiceJob, context),
+    ssoConnection: bindCreate(SsoConnection, context),
+    storageType: bindCreate(StorageType, context),
+    storageUnit: bindCreate(StorageUnit, context),
+    storageUnitImport: bindCreate(StorageUnitImport, context),
+    supplier: bindCreate(Supplier, context),
+    supplierQuote: bindCreate(SupplierQuote, context),
+    supplierType: bindCreate(SupplierType, context),
+    training: bindCreate(Training, context),
+    warehouseTransfer: bindCreate(WarehouseTransfer, context),
+    workCenter: bindCreate(WorkCenter, context)
   };
 }
 
 /** A supplier as the pickers list it: what a record that buys from one takes. */
-type Supplier = { name: string; location: string; contact: string };
+type ApprovedSupplier = { name: string; location: string; contact: string };
 
 /** What the tests of one worker share, each made by the first test that
  *  needs it: the setup records and the approved supplier. */
 type Shared = {
   [Name in keyof Setup]?: ReturnType<Setup[Name]>;
-} & { approvedSupplier?: Promise<Supplier> };
+} & { approvedSupplier?: Promise<ApprovedSupplier> };
 
-export type Carbon = ReturnType<typeof bindRecords> & {
-  /** What a new company lacks, made once per worker: `carbon.setup.workCenter()`. */
-  setup: Setup;
-  /** A browser of its own, beside the test's: `carbon.browser.new()`. */
-  browser: Context["browser"];
+type Records = ReturnType<typeof bindRecords>;
+
+/**
+ * A person at the app in a browser of their own: its page, how a test uses it
+ * (`ui`, `app`), and every record bound to it (`them.salesOrder.create()`).
+ * `carbon` is the test's user; `carbon.browser.new()` makes another, signed
+ * out, beside it.
+ */
+export interface Actor extends Records {}
+export class Actor implements Browser {
+  readonly ui: Ui;
+  readonly app: App;
+
+  constructor(
+    readonly page: Page,
+    baseURL: string,
+    /** What a new company lacks, made once per worker: `carbon.setup.workCenter()`. */
+    readonly setup: Setup,
+    /** A browser of its own, beside the test's: `carbon.browser.new()`. */
+    readonly browser: Context["browser"],
+    public signedIn: boolean
+  ) {
+    this.ui = createUi(page);
+    this.app = createApp(page, baseURL);
+    Object.assign(
+      this,
+      bindRecords({ app: this.app, ui: this.ui, setup, browser })
+    );
+  }
+}
+
+/** The test's user. */
+export type Carbon = Actor & {
   /**
    * A supplier asked for approval and approved, through its pages, once per
    * worker: approving one takes a test 15 seconds, and only the supplier's own
    * tests are about it.
    */
-  approvedSupplier(): Promise<Supplier>;
+  approvedSupplier(): Promise<ApprovedSupplier>;
 };
 
 /** A new address for a worker's person: a plus alias of the test user's, so
@@ -201,7 +232,7 @@ export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
     { scope: "worker" }
   ],
   carbon: async (
-    { page, baseURL, ui, shared, fakerSeed, browser, locale },
+    { page, baseURL, shared, fakerSeed, browser, locale },
     use
   ) => {
     /** Makes `name` once per worker; a failure lets the next test try again. */
@@ -225,38 +256,28 @@ export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
 
     const setup: Setup = {
       customerType: () =>
-        once(
-          "customerType",
-          async () => (await records.customerType.create()).name
-        ),
+        once("customerType", async () => (await me.customerType.create()).name),
       supplierType: () =>
-        once(
-          "supplierType",
-          async () => (await records.supplierType.create()).name
-        ),
+        once("supplierType", async () => (await me.supplierType.create()).name),
       itemPostingGroup: () =>
         once(
           "itemPostingGroup",
-          async () => (await records.itemPostingGroup.create()).name
+          async () => (await me.itemPostingGroup.create()).name
         ),
       process: () =>
-        once("process", async () => (await records.process.create()).name),
+        once("process", async () => (await me.process.create()).name),
       workCenter: () =>
         once("workCenter", async () => {
-          const made = await records.workCenter.create({
+          const made = await me.workCenter.create({
             process: await setup.process()
           });
           return { name: made.name, process: made.process };
         }),
       storageUnit: () =>
-        once(
-          "storageUnit",
-          async () => (await records.storageUnit.create()).name
-        ),
+        once("storageUnit", async () => (await me.storageUnit.create()).name),
       laborRates: () =>
         once("laborRates", async () => {
-          const app = createApp(page, baseURL ?? "");
-          await setLaborRates({ app, ui }, laborRates);
+          await setLaborRates(me, laborRates);
           return laborRates;
         })
     };
@@ -270,36 +291,30 @@ export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
           storageState: { cookies: [], origins: [] }
         });
         others.push(context);
-        const theirs = await context.newPage();
-        return {
-          page: theirs,
-          ui: createUi(theirs),
-          app: createApp(theirs, baseURL ?? ""),
-          signedIn: false
-        };
+        return new Actor(
+          await context.newPage(),
+          baseURL ?? "",
+          setup,
+          browsers,
+          false
+        );
       }
     };
-    const records = bindRecords({
-      app: createApp(page, baseURL ?? ""),
-      ui,
-      setup,
-      browser: browsers
-    });
+    const me = new Actor(page, baseURL ?? "", setup, browsers, true);
 
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
-    await use({
-      ...records,
-      setup,
-      browser: browsers,
-      approvedSupplier: () =>
-        once("approvedSupplier", async () => {
-          const supplier = await records.supplier.create();
-          await supplier.requestApproval();
-          await supplier.approve();
-          const { name, location, contact } = supplier;
-          return { name, location, contact };
-        })
-    });
+    await use(
+      Object.assign(me, {
+        approvedSupplier: () =>
+          once("approvedSupplier", async () => {
+            const supplier = await me.supplier.create();
+            await supplier.requestApproval();
+            await supplier.approve();
+            const { name, location, contact } = supplier;
+            return { name, location, contact };
+          })
+      })
+    );
     await Promise.all(others.map((context) => context.close()));
   }
 });

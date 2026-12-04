@@ -4,11 +4,12 @@
 
 import {
   any,
-  defineRecord,
   expect,
   faker,
   form,
+  type Made,
   type RecordContext,
+  TestRecord,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type { Page } from "@playwright/test";
@@ -20,60 +21,59 @@ type Input = TestFormInput<typeof createEmployeeValidator>;
 
 const newEmployee = form<Input>("employee");
 
+async function create({ app, ui }: RecordContext, input: Input = {}) {
+  await app.goto("/x/users/employees/new");
+  const firstName = faker.person.firstName();
+  const lastName = faker.person.lastName();
+  const entered = await ui.save(newEmployee, {
+    // faker's own emails repeat across runs, and an address is invited once.
+    email:
+      `${firstName}.${crypto.randomUUID().slice(0, 8)}@example.com`.toLowerCase(),
+    firstName,
+    lastName,
+    employeeType: any,
+    ...input
+  });
+  return {
+    id: await ui.recordId("person"),
+    name: `${entered.firstName} ${entered.lastName}`,
+    entered
+  };
+}
+
 /** A person invited to the company: an employee of it, not signed in until
  *  they join from the invite mailed to them. */
-export const employee = defineRecord({
-  name: "employee",
+export class Employee extends TestRecord<Made<typeof create>, Context> {
+  static readonly recordName = "employee";
+  static readonly create = create;
 
-  async create({ app, ui }: RecordContext, input: Input = {}) {
-    await app.goto("/x/users/employees/new");
-    const firstName = faker.person.firstName();
-    const lastName = faker.person.lastName();
-    const entered = await ui.save(newEmployee, {
-      // faker's own emails repeat across runs, and an address is invited once.
-      email:
-        `${firstName}.${crypto.randomUUID().slice(0, 8)}@example.com`.toLowerCase(),
-      firstName,
-      lastName,
-      employeeType: any,
-      ...input
-    });
-    return {
-      id: await ui.recordId("person"),
-      name: `${entered.firstName} ${entered.lastName}`,
-      entered
-    };
-  },
-
-  actions: (person, { browser }: Context) => {
-    /** The link of the invite mailed to them. */
-    const inviteLink = async () => {
-      const mail = await newestMail(
-        person.entered.email ?? "",
-        /^You have been invited to join /
-      );
-      const [link] = mail.text.match(/https?:\/\/\S+\/invite\/[\w-]+/) ?? [];
-      if (!link) throw new Error(`the invite to ${person.name} has no link`);
-      return link;
-    };
-    return {
-      inviteLink,
-      /**
-       * Joins from the invite mailed to them, in `into` or a new browser of
-       * its own, and returns that browser signed in as them.
-       */
-      async join(into?: Browser): Promise<Browser> {
-        const at = into ?? (await browser.new());
-        await join(at.page, await inviteLink(), {
-          someoneElseSignedIn: at.signedIn
-        });
-        at.signedIn = true;
-        return at;
-      },
-      assert: {}
-    };
+  /** The link of the invite mailed to them. */
+  async inviteLink() {
+    const { name, entered } = this.made;
+    const mail = await newestMail(
+      entered.email ?? "",
+      /^You have been invited to join /
+    );
+    const [link] = mail.text.match(/https?:\/\/\S+\/invite\/[\w-]+/) ?? [];
+    if (!link) throw new Error(`the invite to ${name} has no link`);
+    return link;
   }
-});
+
+  /**
+   * Joins from the invite mailed to them, in `into` or a new browser of its
+   * own, and returns that browser signed in as them.
+   */
+  async join(into?: Browser): Promise<Browser> {
+    const at = into ?? (await this.context.browser.new());
+    await join(at.page, await this.inviteLink(), {
+      someoneElseSignedIn: at.signedIn
+    });
+    at.signedIn = true;
+    return at;
+  }
+
+  readonly assert = {};
+}
 
 /**
  * Joins the company from an invite's link in `page`, as its person does.

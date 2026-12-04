@@ -3,9 +3,10 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import {
-  defineRecord,
   form,
+  type Made,
   type RecordContext,
+  TestRecord,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type {
@@ -50,43 +51,44 @@ export const idpMetadata = (entityId: string) =>
   </md:IDPSSODescriptor>
 </md:EntityDescriptor>`;
 
+/** Connects the company to an identity provider by its metadata. */
+async function create(
+  { app, ui }: RecordContext,
+  input: TestFormInput<typeof ssoConnectionValidator>
+) {
+  await app.goto("/x/settings/security");
+  const entered = await ui.save(connection, input);
+  return { entered };
+}
+
 /** The company's SAML single sign-on, on Settings › Security. */
-export const ssoConnection = defineRecord({
-  name: "ssoConnection",
+export class SsoConnection extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "ssoConnection";
+  static readonly create = create;
 
-  /** Connects the company to an identity provider by its metadata. */
-  async create(
-    { app, ui }: RecordContext,
-    input: TestFormInput<typeof ssoConnectionValidator>
-  ) {
-    await app.goto("/x/settings/security");
-    const entered = await ui.save(connection, input);
-    return { entered };
-  },
+  /** Claims an email domain for it; the claim waits for its DNS proof. */
+  async addDomain(domain: string) {
+    await this.app.goto("/x/settings/security");
+    await this.ui.save(newDomain, { domain });
+  }
 
-  actions: (_, { app, ui }) => ({
-    /** Claims an email domain for it; the claim waits for its DNS proof. */
-    async addDomain(domain: string) {
-      await app.goto("/x/settings/security");
-      await ui.save(newDomain, { domain });
-    },
-    /** Asks for the proof of its one domain claim. */
-    async verifyDomain() {
-      await app.goto("/x/settings/security");
-      await ui.press("Verify", { saves: true });
-    },
-    /** Takes its one domain off it, after saying yes to the warning. */
-    async removeDomain() {
-      await app.goto("/x/settings/security");
-      await ui.press("Remove");
-      await ui.press("Remove", { saves: true });
-    },
-    /** Turns single sign-on off for the company. */
-    async deactivate() {
-      await app.goto("/x/settings/security");
-      await ui.press("Deactivate");
-      await ui.press("Deactivate", { saves: true });
-    },
-    assert: {}
-  })
-});
+  /** Asks for the proof of its one domain claim. */
+  async verifyDomain() {
+    await this.app.goto("/x/settings/security");
+    await this.ui.press("Verify", { saves: true });
+  }
+
+  /** Takes its one domain off it, after saying yes to the warning. */
+  async removeDomain() {
+    await this.app.goto("/x/settings/security");
+    await this.ui.press("Remove");
+    await this.ui.press("Remove", { saves: true });
+  }
+
+  /** Turns single sign-on off for the company. */
+  async deactivate() {
+    await this.app.goto("/x/settings/security");
+    await this.ui.press("Deactivate");
+    await this.ui.press("Deactivate", { saves: true });
+  }
+}

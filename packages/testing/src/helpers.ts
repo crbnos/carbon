@@ -13,10 +13,12 @@ import { type App, createApp, createUi, type Ui } from "./ui.ts";
 export { expect } from "@playwright/test";
 export { faker };
 export {
+  type Bound,
   bindCreate,
   bindRecord,
-  defineRecord,
+  type Made,
   type RecordContext,
+  TestRecord,
   unique
 } from "./record.ts";
 export { any, form, type TestFormInput } from "./form.ts";

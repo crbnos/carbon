@@ -4,9 +4,11 @@
 
 import {
   bindRecord,
-  defineRecord,
   expect,
   form,
+  type Made,
+  type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -17,128 +19,133 @@ import type {
 import { expectJournal } from "../journal.ts";
 import { laterDate } from "../made-up.ts";
 import type { Customer } from "../sales/sales-order.ts";
-import { newPayment, payment, paymentInput } from "./payment.ts";
+import { newPayment, Payment, paymentInput } from "./payment.ts";
 
 const newInvoice =
   form<TestFormInput<typeof salesInvoiceValidator>>("salesInvoice");
 const newLine =
   form<TestFormInput<typeof salesInvoiceLineValidator>>("salesInvoice.line");
 
+/** A draft invoice to `customer`, from Headquarters. Left out: the invoice
+ *  customer and currency, which the customer fills. */
+async function create(
+  { app, ui }: RecordContext,
+  { customer }: { customer: Customer }
+) {
+  await app.goto("/x/sales-invoice/new");
+  await ui.save(newInvoice, {
+    customerId: customer.name,
+    customerReference: unique("PO").replace(" ", "-"),
+    invoiceCustomerLocationId: customer.location,
+    invoiceCustomerContactId: customer.contact,
+    dateDue: laterDate(),
+    paymentTermId: "Net 30",
+    locationId: "Headquarters"
+  });
+  return { id: await ui.recordId("sales-invoice") };
+}
+
 /** Made from its shipment (`shipment.invoice()`), or on its own. */
-export const salesInvoice = defineRecord({
-  name: "salesInvoice",
+export class SalesInvoice extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "salesInvoice";
+  static readonly create = create;
 
-  /** A draft invoice to `customer`, from Headquarters. Left out: the invoice
-   *  customer and currency, which the customer fills. */
-  async create({ app, ui }, { customer }: { customer: Customer }) {
-    await app.goto("/x/sales-invoice/new");
-    await ui.save(newInvoice, {
-      customerId: customer.name,
-      customerReference: unique("PO").replace(" ", "-"),
-      invoiceCustomerLocationId: customer.location,
-      invoiceCustomerContactId: customer.contact,
-      dateDue: laterDate(),
-      paymentTermId: "Net 30",
-      locationId: "Headquarters"
-    });
-    return { id: await ui.recordId("sales-invoice") };
-  },
-
-  actions: (invoice: { id: string }, context) => {
-    const { app, ui } = context;
-    const details = `/x/sales-invoice/${invoice.id}/details`;
-    /** Voids it from its header's menu, whatever the answer. */
-    const startToVoid = async () => {
-      await app.goto(details);
-      await ui.press(`Actions for ${await ui.title()}`);
-      await ui.press("Void");
-      await ui.press("Void Invoice", { saves: true });
-    };
-    return {
-      /** Charges `quantity` of a service, by the name its picker lists. */
-      async addLine(line: {
-        service: string;
-        quantity: number;
-        unitPrice: number;
-      }) {
-        await app.goto(details);
-        await ui.press("Add Line Item");
-        await ui.save(newLine, {
-          itemId: line.service,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice
-        });
-      },
-
-      /** Voids it: what it posted is reversed. */
-      async void() {
-        await startToVoid();
-        await ui.sees("Sales invoice voided");
-      },
-
-      async post() {
-        await app.goto(`/x/sales-invoice/${invoice.id}/details`);
-        await ui.action("salesInvoice.post").tap();
-        await ui.dialog("salesInvoice.post").submit();
-      },
-
-      /** Starts a payment of what is owed, or of `totalAmount`. It stays a
-       *  draft until posted. */
-      async pay(input: { totalAmount?: number } = {}) {
-        await app.goto(`/x/sales-invoice/${invoice.id}/details`);
-        const invoiceName = await ui.title();
-        await ui.action("salesInvoice.pay").tap();
-        const entered = await ui.save(newPayment, {
-          ...paymentInput(),
-          ...input
-        });
-        const id = await ui.recordId("payments");
-        return bindRecord(
-          payment,
-          { id, entered, invoice: invoiceName },
-          context
-        );
-      },
-
-      /** What its pages must show. */
-      assert: {
-        /** What it put in the general ledger, by account number. */
-        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
-          expectJournal(context, `/x/sales-invoice/${invoice.id}`, accounts),
-        async hasStatus(status: string) {
-          await app.goto(`/x/sales-invoice/${invoice.id}`);
-          await ui.status().sees(status);
-        },
-        /** The jobs server gives it `status` within a minute: a person
-         *  opening the invoice again sees it. */
-        async becomes(status: string) {
-          await expect(async () => {
-            await app.goto(`/x/sales-invoice/${invoice.id}`);
-            await ui.status().sees(status);
-          }).toPass({ timeout: 60_000 });
-        },
-        /** Voiding it is refused while a payment settles it. */
-        async cannotVoidWhilePaid() {
-          await startToVoid();
-          await ui.sees(
-            "Cannot void a sales invoice with payments or credits applied. Reverse them first."
-          );
-        },
-        /** It has a line of `billed`, and none of `notBilled`. */
-        async billsOnly(billed: string, notBilled: string) {
-          await app.goto(`/x/sales-invoice/${invoice.id}/details`);
-          await expect(ui.named(billed)).toBeVisible();
-          await expect(ui.named(notBilled)).toHaveCount(0);
-        },
-        /** It bills `customer`, as its invoice customer, in `currency`. */
-        async bills(customer: string, currency: string) {
-          await app.goto(`/x/sales-invoice/${invoice.id}/details`);
-          await expect(
-            ui.named(`Edit Invoice Customer: ${customer}`)
-          ).toBeVisible();
-          await expect(ui.named(`Edit Currency: ${currency}`)).toBeVisible();
-        }
-      }
-    };
+  private get details() {
+    return `/x/sales-invoice/${this.made.id}/details`;
   }
-});
+
+  /** Voids it from its header's menu, whatever the answer. */
+  private async startToVoid() {
+    const { ui } = this;
+    await this.app.goto(this.details);
+    await ui.press(`Actions for ${await ui.title()}`);
+    await ui.press("Void");
+    await ui.press("Void Invoice", { saves: true });
+  }
+
+  /** Charges `quantity` of a service, by the name its picker lists. */
+  async addLine(line: {
+    service: string;
+    quantity: number;
+    unitPrice: number;
+  }) {
+    await this.app.goto(this.details);
+    await this.ui.press("Add Line Item");
+    await this.ui.save(newLine, {
+      itemId: line.service,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice
+    });
+  }
+
+  /** Voids it: what it posted is reversed. */
+  async void() {
+    await this.startToVoid();
+    await this.ui.sees("Sales invoice voided");
+  }
+
+  async post() {
+    await this.app.goto(`/x/sales-invoice/${this.made.id}/details`);
+    await this.ui.action("salesInvoice.post").tap();
+    await this.ui.dialog("salesInvoice.post").submit();
+  }
+
+  /** Starts a payment of what is owed, or of `totalAmount`. It stays a
+   *  draft until posted. */
+  async pay(input: { totalAmount?: number } = {}) {
+    const { ui } = this;
+    await this.app.goto(`/x/sales-invoice/${this.made.id}/details`);
+    const invoiceName = await ui.title();
+    await ui.action("salesInvoice.pay").tap();
+    const entered = await ui.save(newPayment, {
+      ...paymentInput(),
+      ...input
+    });
+    const id = await ui.recordId("payments");
+    return bindRecord(
+      Payment,
+      { id, entered, invoice: invoiceName },
+      this.context
+    );
+  }
+
+  /** What its pages must show. */
+  readonly assert = {
+    /** What it put in the general ledger, by account number. */
+    hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
+      expectJournal(this.context, `/x/sales-invoice/${this.made.id}`, accounts),
+    hasStatus: async (status: string) => {
+      await this.app.goto(`/x/sales-invoice/${this.made.id}`);
+      await this.ui.status().sees(status);
+    },
+    /** The jobs server gives it `status` within a minute: a person
+     *  opening the invoice again sees it. */
+    becomes: async (status: string) => {
+      await expect(async () => {
+        await this.app.goto(`/x/sales-invoice/${this.made.id}`);
+        await this.ui.status().sees(status);
+      }).toPass({ timeout: 60_000 });
+    },
+    /** Voiding it is refused while a payment settles it. */
+    cannotVoidWhilePaid: async () => {
+      await this.startToVoid();
+      await this.ui.sees(
+        "Cannot void a sales invoice with payments or credits applied. Reverse them first."
+      );
+    },
+    /** It has a line of `billed`, and none of `notBilled`. */
+    billsOnly: async (billed: string, notBilled: string) => {
+      await this.app.goto(`/x/sales-invoice/${this.made.id}/details`);
+      await expect(this.ui.named(billed)).toBeVisible();
+      await expect(this.ui.named(notBilled)).toHaveCount(0);
+    },
+    /** It bills `customer`, as its invoice customer, in `currency`. */
+    bills: async (customer: string, currency: string) => {
+      await this.app.goto(`/x/sales-invoice/${this.made.id}/details`);
+      await expect(
+        this.ui.named(`Edit Invoice Customer: ${customer}`)
+      ).toBeVisible();
+      await expect(this.ui.named(`Edit Currency: ${currency}`)).toBeVisible();
+    }
+  };
+}
