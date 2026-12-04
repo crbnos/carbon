@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS "productionRecord" (
 - Immutability: a BEFORE interceptor `check_production_record_lock` refuses any UPDATE of a `Confirmed` row except `status` → `Superseded`, refuses any change to a `Superseded` row, and refuses DELETE of a `Confirmed` or `Superseded` row. A company deletion is not refused. Unlike `check_workflow_version_lock`, it applies to system writes too.
 - Retention: a Confirmed version is never deleted while the company exists, so the 3-year rule holds.
 
-Two nullable columns on `companySettings` hold the heading of the printed record (`20261202122501_production-record.sql`):
+Two nullable columns on `companySettings` hold the heading of the printed record (`20261204060000_production-record.sql`):
 
 ```sql
 ALTER TABLE "companySettings"

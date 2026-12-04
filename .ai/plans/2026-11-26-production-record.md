@@ -14,10 +14,10 @@
 > **Changes after review (2026-11-30 and 2026-12-01).** The spec changelog has the detail.
 >
 > 1. Custom fields: the header lists the Job's custom fields. The loader resolves a user, customer or supplier id to its name.
-> 2. Heading: `companySettings.productionRecordTitle` and `productionRecordSubtitle` set the PDF heading (`20261202122501_production-record.sql`). The PDF route reads them at print time; they are not in the snapshot or its hash.
+> 2. Heading: `companySettings.productionRecordTitle` and `productionRecordSubtitle` set the PDF heading (`20261204060000_production-record.sql`). The PDF route reads them at print time; they are not in the snapshot or its hash.
 > 3. Equipment: a step lists the work centers of its production events only. Tools are gone.
 > 4. Closed jobs: Review opens on a Completed or a Closed Job.
-> 5. Scrap index: `20261202122501_production-record.sql` adds an index for the loader's scrap read.
+> 5. Scrap index: `20261204060000_production-record.sql` adds an index for the loader's scrap read.
 > 6. Tests in CI: the live tests are in `tests/integration/production/` (`production-record-lock.test.ts`, `production-record-review-concurrency.test.ts`, `production-record-scrap.test.ts`). The Database tests workflow runs them.
 > 7. Unplanned return: a return with no material picked draws down the job's lines (`drawDownUnplannedReturn`, `inventory.service.ts`) and adds no line. Spec decision 20.
 > 8. Superseded versions: the PDF footer, a line under the title and a page banner name the version that replaced it (`supersededBy` from `getProductionRecord`).
