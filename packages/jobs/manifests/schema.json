@@ -1842,6 +1842,32 @@
       ]
     },
     {
+      "name": "planningRun",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "trigger",
+        "triggerReason",
+        "status",
+        "startedAt",
+        "completedAt",
+        "itemCount",
+        "plannedOrdersCreated",
+        "plannedOrdersUpdated",
+        "plannedOrdersDeleted",
+        "planningActionsCreated",
+        "planningActionsUpdated",
+        "planningActionsDeleted",
+        "openActionCount",
+        "errorMessage",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "pricingRule",
       "rows": 0,
       "columns": [

@@ -3024,6 +3024,12 @@ msgstr "कार्रवाई प्रकार"
 msgid "Actions"
 msgstr "कार्य"
 
+msgid "Actions created"
+msgstr "बनाई गई कार्रवाइयाँ"
+
+msgid "Actions deleted"
+msgstr "हटाई गई कार्रवाइयाँ"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "{0} के लिए कार्रवाइयाँ"
@@ -3048,6 +3054,9 @@ msgstr "{recordName} के लिए क्रियाएँ"
 
 msgid "Actions for {rowLabel}"
 msgstr "{name} के लिए क्रियाएँ"
+
+msgid "Actions updated"
+msgstr "अपडेट की गई कार्रवाइयाँ"
 
 msgid "Activate"
 msgstr "सक्रिय करें"
@@ -19563,6 +19572,9 @@ msgstr "MRP और पिकिंग इस इकाई और इसके �
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP अगले रन पर योजना समूह के आदेशों को इसके सदस्यों के लिए जाँचता है।"
 
+msgid "MRP Runs"
+msgstr "MRP रन"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP हर 3 घंटे में स्वचालित रूप से चलता है, लेकिन आप इसे यहां मैन्युअल रूप से चला सकते हैं।"
 
@@ -22315,6 +22327,9 @@ msgstr "एक परिवर्तन सूचना खोलें"
 msgid "Open Account Mapping"
 msgstr "खाता मैपिंग खोलें"
 
+msgid "Open actions"
+msgstr "खुली कार्रवाइयाँ"
+
 msgid "Open Actions"
 msgstr "खुली कार्रवाइयाँ"
 
@@ -22786,8 +22801,17 @@ msgstr "ऑर्डरिंग"
 msgid "Orders"
 msgstr "आदेश"
 
+msgid "Orders created"
+msgstr "बनाए गए ऑर्डर"
+
+msgid "Orders deleted"
+msgstr "हटाए गए ऑर्डर"
+
 msgid "Orders submitted"
 msgstr "ऑर्डर जमा किए गए"
+
+msgid "Orders updated"
+msgstr "अपडेट किए गए ऑर्डर"
 
 msgid "Orientation"
 msgstr "दिशा"
@@ -30247,6 +30271,9 @@ msgstr "शुरुआत करें"
 
 msgid "Started"
 msgstr "शुरू किया गया"
+
+msgid "Started by"
+msgstr "शुरू करने वाला"
 
 msgid "Starting"
 msgstr "शुरुआत"

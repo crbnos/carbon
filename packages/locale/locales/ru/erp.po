@@ -3024,6 +3024,12 @@ msgstr "Типы действий"
 msgid "Actions"
 msgstr "Действия"
 
+msgid "Actions created"
+msgstr "Создано действий"
+
+msgid "Actions deleted"
+msgstr "Удалено действий"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "Действия для {0}"
@@ -3048,6 +3054,9 @@ msgstr "Действия для {recordName}"
 
 msgid "Actions for {rowLabel}"
 msgstr "Действия для {rowLabel}"
+
+msgid "Actions updated"
+msgstr "Обновлено действий"
 
 msgid "Activate"
 msgstr "Активировать"
@@ -19563,6 +19572,9 @@ msgstr "MRP и отбор игнорируют запас в этой едини
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP привязывает заказы группы планирования к ее членам при следующем запуске."
 
+msgid "MRP Runs"
+msgstr "Запуски MRP"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP запускается автоматически каждые 3 часа, но вы можете запустить его вручную здесь."
 
@@ -22315,6 +22327,9 @@ msgstr "Открыть Извещение об изменении"
 msgid "Open Account Mapping"
 msgstr "Открыть распределение счетов"
 
+msgid "Open actions"
+msgstr "Открытые действия"
+
 msgid "Open Actions"
 msgstr "Открытые действия"
 
@@ -22786,8 +22801,17 @@ msgstr "Заказ"
 msgid "Orders"
 msgstr "Заказы"
 
+msgid "Orders created"
+msgstr "Создано заказов"
+
+msgid "Orders deleted"
+msgstr "Удалено заказов"
+
 msgid "Orders submitted"
 msgstr "Заказы отправлены"
+
+msgid "Orders updated"
+msgstr "Обновлено заказов"
 
 msgid "Orientation"
 msgstr "Ориентация"
@@ -30247,6 +30271,9 @@ msgstr "Начните с"
 
 msgid "Started"
 msgstr "Начал"
+
+msgid "Started by"
+msgstr "Запустил"
 
 msgid "Starting"
 msgstr "Запуск"

@@ -20,7 +20,9 @@ export const NOT_LIFECYCLE_ENUMS = new Set([
   "gaugeCalibrationStatus",
   // One job's own progress, written only by that job.
   "modelProcessingStatus",
-  "documentExtractionStatus"
+  "documentExtractionStatus",
+  // A run's outcome, written once when the run ends.
+  "planningRunStatus"
 ]);
 
 /**
