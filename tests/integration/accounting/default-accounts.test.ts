@@ -133,3 +133,57 @@ test("an empty shipping revenue account is refused, not read as left out", () =>
     false
   ]);
 });
+
+test("a blank optional default account is saved as no account", async ({
+  client,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const shipping = `${company.companyId}-shipping`;
+  await db
+    .insertInto("account")
+    .values({
+      id: shipping,
+      name: "shipping",
+      class: "Revenue",
+      incomeBalance: "Income Statement",
+      companyGroupId: company.groupId,
+      createdBy: "system"
+    } as never)
+    .execute();
+  await db
+    .updateTable("accountDefault")
+    .set({
+      salesShippingRevenueAccount: shipping,
+      serviceRevenueAccount: company.account("control")
+    })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const before = (await getDefaultAccounts(client, company.companyId))
+    .data as Record<string, string | null>;
+  const accounts = Object.fromEntries(
+    Object.keys(defaultAccountValidator.shape).map((key) => [
+      key,
+      before[key] ?? company.account("control")
+    ])
+  );
+
+  // The defaults form posts a cleared optional field as "", and each
+  // column is a foreign key to an account.
+  const { error } = await updateDefaultAccounts(client, {
+    ...defaultAccountValidator.parse({
+      ...accounts,
+      serviceRevenueAccount: "",
+      costOfServiceAccount: ""
+    }),
+    companyId: company.companyId,
+    updatedBy: "system"
+  });
+
+  expect(error).toBeNull();
+  const after = (await getDefaultAccounts(client, company.companyId)).data;
+  expect([after?.serviceRevenueAccount, after?.costOfServiceAccount]).toEqual([
+    null,
+    null
+  ]);
+});
