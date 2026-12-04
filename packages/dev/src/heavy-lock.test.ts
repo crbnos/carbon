@@ -17,9 +17,14 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
-const run = (...args: string[]) => {
+// As on a laptop: CI runs the command without the lock (the last test).
+const run = (...args: string[]) => runWith({ CI: "" }, ...args);
+
+const runWith = (env: Record<string, string>, ...args: string[]) => {
   const started = performance.now();
-  const child = spawn(script, args, { env: { ...process.env, HOME: home } });
+  const child = spawn(script, args, {
+    env: { ...process.env, HOME: home, ...env }
+  });
   return new Promise<{ code: number | null; ms: number }>((resolve) =>
     child.on("exit", (code) =>
       resolve({ code, ms: performance.now() - started })
@@ -44,4 +49,13 @@ it("holds the lock while a command that replaces its process runs", async () => 
 
 it("passes the command's exit code through", async () => {
   expect((await run("sh", "-c", "exit 7")).code).toBe(7);
+});
+
+it("runs the command straight away in CI, the lock held or not", async () => {
+  const first = run("sleep", "1.5");
+  await new Promise((r) => setTimeout(r, 300));
+  const second = await runWith({ CI: "true" }, "true");
+  expect(second.code).toBe(0);
+  expect(second.ms).toBeLessThan(900);
+  expect((await first).code).toBe(0);
 });

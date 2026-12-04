@@ -322,6 +322,9 @@ catalogs:
     tinyglobby:
       specifier: 0.2.17
       version: 0.2.17
+    tsrs:
+      specifier: 7.1.0-beta.tsrs9
+      version: 7.1.0-beta.tsrs9
     typescript:
       specifier: 7.1.0-beta
       version: 7.1.0-beta
@@ -424,6 +427,7 @@ overrides:
 patchedDependencies:
   '@react-router/dev@7.18.5': 26f651e284eca5bd3bc5389f089a09f3ae8d2dbb58b8b3bee0321aebb2960a03
   '@vercel/react-router@1.2.6': fdc988df95f5639f888c552079014d0e615cb4c762f8c25a16d43e4498e21a6a
+  kysely@0.28.17: fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a
   linguito@0.5.2: a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9
   vite@8.3.3: bfbc624a57532fd1559f5580f0327f34a4ae87ee51b66aea3af0cbf740ad3064
   yoga-layout@2.0.1: 47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5
@@ -956,7 +960,7 @@ importers:
         version: 9.3.22
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       localforage:
         specifier: 1.10.0
         version: 1.10.0
@@ -1095,6 +1099,9 @@ importers:
       tiny-invariant:
         specifier: 1.3.3
         version: 1.3.3
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0-beta.tsrs9
       tus-js-client:
         specifier: 4.3.1
         version: 4.3.1
@@ -1350,7 +1357,7 @@ importers:
         version: 9.3.22
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       localforage:
         specifier: 1.10.0
         version: 1.10.0
@@ -2199,7 +2206,7 @@ importers:
         version: 16.3.1
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       libpg-query:
         specifier: 18.1.5
         version: 18.1.5
@@ -2496,7 +2503,7 @@ importers:
         version: 6.0.11
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
@@ -2863,7 +2870,7 @@ importers:
         version: 3.54.2(@opentelemetry/core@2.12.0)(encoding@0.1.13)(express@5.2.1)(fastify@5.12.6)(typescript@7.1.0-beta)(zod@4.6.6)
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
@@ -3214,7 +3221,7 @@ importers:
         version: 3.12.0
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -4109,7 +4116,7 @@ importers:
         version: link:../apps/erp
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       mes:
         specifier: workspace:*
         version: link:../apps/mes
@@ -4119,6 +4126,9 @@ importers:
       pg:
         specifier: 8.20.0
         version: 8.20.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0-beta.tsrs9
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
@@ -10034,6 +10044,58 @@ packages:
 
   '@ts-morph/common@0.11.1':
     resolution: {integrity: sha512-7hWZS0NRpEsNV8vWJzg7FEz6V8MaLNeJOmwmghqUXTpzk16V1LLZhdo+4QvE/+zv4cVci0OviuJFnqhEfoV3+g==}
+
+  '@tsrs/darwin-arm64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-YeIoghmK7gQRonpAInC5ahdaWc3PQHphj9UHHq5HWQpdam0L/zN1cnX0q8gW2SZcyLSpLePC8HXS6TkZA4woHw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@tsrs/darwin-x64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-5cK/Oqyf3ufhAvvOvBlHcMjNMgO9FRenhgTYwtYjBVwyfKWtHt7BT9SO4HonytpEFb3DltH5kMpnjnTBRtRGzA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@tsrs/linux-arm64-gnu@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-Zx7sc+WNpeuHx1DewX7AwASaok/OhDmmRdhxBAW23yjuRB/HSQmI/eXCnMfIDxmzwIsx8k0JwTftTCqC9xv75w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@tsrs/linux-arm64-musl@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-yp/XO9wRI3+V4FxV4wActbBHvdl+NrWAnDbU+rAUqpi0rEYQaIrzX9MXT0pge7P5Q7V5gaIcbUkd+pvIUiwVdg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@tsrs/linux-x64-gnu@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-BOkXk6VjU/A1eFLfpFJWn5hFFw8CuPiXbAPLyh7fff2rfOHv6R6ANG5jHMW5F6+WUglQ5f23xmEO5pyAZ8Ij3A==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@tsrs/linux-x64-musl@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-EGXW/6Sinz3KShqnp/7YgtBi824dphhdWbeSLV+dNkQ2p/PkMsZ8Sv4AXeZW9lB58tH+6aXIxoKRrowlepQWxw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@tsrs/win32-arm64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-toM96S6AK23wX3B8B5V0VoxLpq32GjAbvMy2NZkBE9IPvUcaqpJgmgdoCoN5QMB8/JPbu02Sea4MjWSpBJNE+A==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@tsrs/win32-x64@7.1.0-beta.tsrs9':
+    resolution: {integrity: sha512-9aPDaO3DA7yOCT+DbqBuxAl4hmTwU2Rf8ORXf1zC0r1BknPxzxiKQp/O0rlDsrNSSnqEXny2IkXkk4p95LRdUQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
 
   '@turbo/darwin-64@2.11.13':
     resolution: {integrity: sha512-5IT29i4j55E5O66+la7L8Y46ut7dFaNZqrgUIYYNtcpMt9Ql7aYnSQb/6tZ+prE2AfX1RBCAtRJE41txS2rG3w==}
@@ -16249,6 +16311,11 @@ packages:
 
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
+
+  tsrs@7.1.0-beta.tsrs9:
+    resolution: {integrity: sha512-anmjUQqES1sKE3R6SxedCXTKPDoV1OTMRFMLqQeppHYDoVvTs9D27qziKpsLSOizv5oqx78cugXmPNh8KULDpA==}
+    engines: {node: '>=16.20.0'}
+    hasBin: true
 
   tsscmp@1.0.6:
     resolution: {integrity: sha512-LxhtAkPDTkVCMQjt2h6eBVY28KCjikZqZfMcC15YBeNjkgUpdCfBu5HoiOTDu86v6smE8yOjyEktJ8hlbANHQA==}
@@ -23617,6 +23684,30 @@ snapshots:
       mkdirp: 1.0.4
       path-browserify: 1.0.1
 
+  '@tsrs/darwin-arm64@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/darwin-x64@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-arm64-gnu@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-arm64-musl@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-x64-gnu@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/linux-x64-musl@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/win32-arm64@7.1.0-beta.tsrs9':
+    optional: true
+
+  '@tsrs/win32-x64@7.1.0-beta.tsrs9':
+    optional: true
+
   '@turbo/darwin-64@2.11.13':
     optional: true
 
@@ -27210,10 +27301,10 @@ snapshots:
 
   kysely-supabase@0.2.1(kysely@0.28.17)(supabase@2.122.1):
     dependencies:
-      kysely: 0.28.17
+      kysely: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       supabase: 2.122.1
 
-  kysely@0.28.17: {}
+  kysely@0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a): {}
 
   lazystream@1.0.1:
     dependencies:
@@ -30577,6 +30668,17 @@ snapshots:
   tslib@1.14.1: {}
 
   tslib@2.8.1: {}
+
+  tsrs@7.1.0-beta.tsrs9:
+    optionalDependencies:
+      '@tsrs/darwin-arm64': 7.1.0-beta.tsrs9
+      '@tsrs/darwin-x64': 7.1.0-beta.tsrs9
+      '@tsrs/linux-arm64-gnu': 7.1.0-beta.tsrs9
+      '@tsrs/linux-arm64-musl': 7.1.0-beta.tsrs9
+      '@tsrs/linux-x64-gnu': 7.1.0-beta.tsrs9
+      '@tsrs/linux-x64-musl': 7.1.0-beta.tsrs9
+      '@tsrs/win32-arm64': 7.1.0-beta.tsrs9
+      '@tsrs/win32-x64': 7.1.0-beta.tsrs9
 
   tsscmp@1.0.6: {}
 
