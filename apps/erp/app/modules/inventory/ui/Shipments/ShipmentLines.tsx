@@ -44,7 +44,7 @@ import {
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LuCheck,
   LuCircleAlert,
@@ -868,7 +868,7 @@ function BatchForm({
   const [error, setError] = useState<string | null>(null);
   // A number left before the item's batches arrived (a scanner is faster than
   // the list) is checked, and saved, once they do: it is not "not found".
-  const [unchecked, setUnchecked] = useState<typeof values | null>(null);
+  const unchecked = useRef<typeof values | null>(null);
   const { carbon } = useCarbon();
 
   // Check if the batch number is valid and in the list
@@ -944,7 +944,7 @@ function BatchForm({
     async (newValues: typeof values, isNew = false) => {
       if (!shipment?.id || !newValues.number.trim()) return;
       if (!batchNumbers?.data) {
-        setUnchecked(newValues);
+        unchecked.current = newValues;
         return;
       }
 
@@ -1040,10 +1040,11 @@ function BatchForm({
   );
 
   useEffect(() => {
-    if (!unchecked || !batchNumbers?.data) return;
-    setUnchecked(null);
-    updateBatchNumber(unchecked, true);
-  }, [batchNumbers?.data, unchecked, updateBatchNumber]);
+    const waiting = unchecked.current;
+    if (!waiting || !batchNumbers?.data) return;
+    unchecked.current = null;
+    updateBatchNumber(waiting, true);
+  }, [batchNumbers?.data, updateBatchNumber]);
 
   // Same discoverability fix as SerialForm: the input stays free-text for
   // scanners, and the QR affordance opens the list of batches this line accepts.
@@ -1203,9 +1204,7 @@ function SerialForm({
   );
   // Numbers left before the item's serials arrived are checked, and saved,
   // once they do: they are not "not found".
-  const [unchecked, setUnchecked] = useState<{ index: number; id: string }[]>(
-    []
-  );
+  const unchecked = useRef<{ index: number; id: string }[]>([]);
 
   // Check for duplicates within the current form
   const validateSerialNumber = useCallback(
@@ -1260,10 +1259,12 @@ function SerialForm({
     async (serialNumber: { index: number; id: string }) => {
       if (!shipment?.id || !serialNumber.id) return;
       if (!serialNumbersData?.data) {
-        setUnchecked((prev) => [
-          ...prev.filter((other) => other.index !== serialNumber.index),
+        unchecked.current = [
+          ...unchecked.current.filter(
+            (other) => other.index !== serialNumber.index
+          ),
           serialNumber
-        ]);
+        ];
         return;
       }
 
@@ -1365,10 +1366,11 @@ function SerialForm({
   );
 
   useEffect(() => {
-    if (!unchecked.length || !serialNumbersData?.data) return;
-    setUnchecked([]);
-    for (const serialNumber of unchecked) updateSerialNumber(serialNumber);
-  }, [serialNumbersData?.data, unchecked, updateSerialNumber]);
+    const waiting = unchecked.current;
+    if (!waiting.length || !serialNumbersData?.data) return;
+    unchecked.current = [];
+    for (const serialNumber of waiting) updateSerialNumber(serialNumber);
+  }, [serialNumbersData?.data, updateSerialNumber]);
 
   // The input stays free-text so a barcode scanner can drive it, but that left
   // no way to discover a valid number without the physical label in hand. The
