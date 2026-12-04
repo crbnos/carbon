@@ -938,14 +938,28 @@ async function pick(
   const popoverId = await trigger.getAttribute("aria-controls");
   if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
   await trigger.click();
+  let clickedAt = Date.now();
   const popover = page.locator(`[id="${popoverId}"]`);
   const search = popover.getByRole("combobox");
   const options = popover.getByRole("option");
   // Some lists show nothing until searched (the people pickers): a person
   // types the name they are after first.
-  await poll(async () => (await options.count()) + (await search.count()), {
-    message: `${label} lists nothing`
-  }).toBeGreaterThan(0);
+  await poll(
+    async () => {
+      // A click while the page still draws itself (a field taking focus) can
+      // leave the list shut: a person who sees it still shut a moment later
+      // clicks it again. Sooner, the list may only be opening.
+      if (
+        Date.now() - clickedAt > 1000 &&
+        (await trigger.getAttribute("aria-expanded")) === "false"
+      ) {
+        await trigger.click();
+        clickedAt = Date.now();
+      }
+      return (await options.count()) + (await search.count());
+    },
+    { message: `${label} lists nothing` }
+  ).toBeGreaterThan(0);
   if (value !== any && (await search.count()) > 0) {
     await search.fill(String(value));
   }
