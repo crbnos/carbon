@@ -21,6 +21,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { intro, log as clackLog, outro } from "@clack/prompts";
+import { allSettled } from "better-all";
 import { execa } from "execa";
 import { join } from "pathe";
 import pc from "picocolors";
@@ -444,47 +445,69 @@ async function e2eSuite(
   options: TestOptions,
   running: Running
 ): Promise<Ended> {
-  const image = await runnerImage(root);
-  // Pulled first, with no time limit: the probe below runs the image and has
-  // one, and a first pull can take longer than the probe may.
-  if (!options.headed) {
-    const inspected = await execa("docker", ["image", "inspect", image], {
-      reject: false
-    });
-    if (inspected.exitCode !== 0) {
+  // The runner image, the stack and the build need nothing of each other, so
+  // they start together; the probe waits for the image, and the apps below for
+  // the stack and the build. Every one ends before a failure is thrown: one
+  // still starting would leave its stack up after the run stopped.
+  const startup = await allSettled({
+    async image() {
+      const image = await runnerImage(root);
+      // Pulled with no time limit: the probe runs the image and has one, and
+      // a first pull can take longer than the probe may.
+      if (options.headed) return image;
+      const inspected = await execa("docker", ["image", "inspect", image], {
+        reject: false
+      });
+      if (inspected.exitCode !== 0) {
+        const start = performance.now();
+        await execa("docker", ["pull", "--quiet", image]);
+        log(`pulled ${image} in ${seconds(start)}`);
+      }
+      return image;
+    },
+    async networking() {
+      if (options.headed) return;
+      if (!(await hostNetworking(await this.$.image))) {
+        throw new Error(
+          "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."
+        );
+      }
+    },
+    async stack() {
+      const stack = await startTestStack({ root, services: "e2e", log });
+      // Stopped with the run whatever else fails.
+      running.stacks.push(stack);
+      return stack;
+    },
+    async built() {
+      if (!buildsApps(options)) return;
       const start = performance.now();
-      await execa("docker", ["pull", "--quiet", image]);
-      log(`pulled ${image} in ${seconds(start)}`);
+      const built = await runInherit(
+        "pnpm",
+        [
+          "exec",
+          "turbo",
+          "run",
+          "build",
+          "--filter=erp",
+          "--filter=mes",
+          "--output-logs=errors-only"
+        ],
+        root
+      );
+      if (!built) throw new Error("the apps did not build");
+      log(`built the apps in ${seconds(start)}`);
     }
+  });
+  for (const task of Object.values(startup)) {
+    if (task.status === "rejected") throw task.reason;
   }
-  if (!options.headed && !(await hostNetworking(image))) {
-    throw new Error(
-      "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."
-    );
-  }
-  const stack = await startTestStack({ root, services: "e2e", log });
-  running.stacks.push(stack);
+  const image = startup.image.status === "fulfilled" ? startup.image.value : "";
+  const stack =
+    startup.stack.status === "fulfilled" ? startup.stack.value : undefined;
+  if (!stack) throw new Error("the browser stack did not start");
   const ports = stack.appPorts;
   if (!ports) throw new Error("the browser stack has no app ports");
-
-  if (buildsApps(options)) {
-    const start = performance.now();
-    const built = await runInherit(
-      "pnpm",
-      [
-        "exec",
-        "turbo",
-        "run",
-        "build",
-        "--filter=erp",
-        "--filter=mes",
-        "--output-logs=errors-only"
-      ],
-      root
-    );
-    if (!built) throw new Error("the apps did not build");
-    log(`built the apps in ${seconds(start)}`);
-  }
 
   const env = appEnv(stack.addresses, stack.jwt, ports);
   // Through execa: its `cleanup` stops the apps if crbn itself dies.
