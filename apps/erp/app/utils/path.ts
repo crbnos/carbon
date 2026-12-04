@@ -3090,9 +3090,11 @@ export const getParams = (request: Request) => {
 
 export { getPrivateUrl, getRawModelUrl } from "@carbon/files/media";
 
-// Map an item to its type-specific detail route. Used where a CO references an
-// item by name and we want a link to the item page. Assemblies and unknown/blank
-// types default to the Part route (assemblies are Parts in practice).
+/**
+ * Map an item to its type-specific detail route. Used where a CO references an
+ * item by name and we want a link to the item page. Assemblies and unknown/blank
+ * types default to the Part route (assemblies are Parts in practice).
+ */
 export const getItemDetailPath = (
   type: string | null | undefined,
   id: string

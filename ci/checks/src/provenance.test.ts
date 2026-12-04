@@ -38,7 +38,6 @@ const UNPROVEN_CHECKS = new Set([
   "list-select-covers-columns",
   "loader-reads-through-api",
   "mes-unit-write-resolves-unit",
-  "module-shape",
   "moved-tables-covered",
   "no-authz-ddl-in-migrations",
   "no-bare-outlet",
@@ -94,7 +93,7 @@ const UNPROVEN_CHECKS = new Set([
 // had been built from file names, which hid `account-fk-classified` (it shares
 // one file with `account-fk-restrict`) and `route-action-shape` (a lint plugin). Both
 // predate this rule.
-const UNPROVEN_CEILING = 60;
+const UNPROVEN_CEILING = 59;
 
 const isCheck = (value: unknown): value is Check =>
   typeof value === "object" &&

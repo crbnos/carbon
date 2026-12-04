@@ -36,9 +36,9 @@ cd packages/utils && pnpm exec vitest list src/timekeeping src/contract-funding 
 
 - Every timekeeping rule: `packages/utils/src/timekeeping.ts`. The ERP and the MES both go through the `save-timesheet-entry` and `submit-timesheet-week` postings, so the rules live in one place.
 - A DCAA cell save: `checkDcaaEntry`; shop time: `loadShopLabor`, `syncShopTimesheet` (`production.service.ts`).
-- Dilution and re-dilution: `planDilution`, `planRedilutionPostings` (`apps/erp/app/modules/projects/timesheet-posting-plan.ts`).
+- Dilution and re-dilution: `planDilution`, `planRedilutionPostings` (`apps/erp/app/modules/projects/projects.service.ts`).
 - Allowability at posting: `isUnallowableCharge`, `loadUnallowableAccountIds`.
-- CLIN sections and ACRN allocation: `apps/erp/app/modules/sales/contract-clin.ts`, `packages/utils/src/contract-funding.ts`.
+- CLIN sections and ACRN allocation: `apps/erp/app/modules/sales/sales.service.ts`, `packages/utils/src/contract-funding.ts`.
 - R&D tax: `packages/utils/src/rd-tax.ts`, `getRdLedgerRows`, `resolveRdDefaults`.
 
 ## Domain terms

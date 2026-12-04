@@ -21,9 +21,11 @@ const modelUploadForm = z.object({
   jobId: zfd.text(z.string().optional())
 });
 
-// The browser's second step after it has staged the file. API callers use the
-// `items_createModelUploadUrl` + `items_insertModelUpload` tools: the same
-// operation.
+/**
+ * The browser's second step after it has staged the file. API callers use the
+ * `items_createModelUploadUrl` + `items_insertModelUpload` tools: the same
+ * operation.
+ */
 export async function action(args: ActionFunctionArgs) {
   // Authenticate before the multipart body is read.
   const { api } = await authorize(args.request);

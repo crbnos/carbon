@@ -254,7 +254,10 @@ describe("a lot on a picking list", () => {
       quantity: 9
     });
 
-    expect(error).not.toBeNull();
+    expect(error).toMatchObject({
+      category: "validation",
+      message: "Pick of 9 exceeds the 8 on hand for this lot"
+    });
     expect((await lots(company)).map((lot) => lot.stock)).toEqual([
       { [pick.shelf]: 8 }
     ]);

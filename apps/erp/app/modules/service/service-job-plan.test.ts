@@ -9,7 +9,7 @@ import {
   buildServiceTimeCostGroups,
   MISSING_WARRANTY_EXPENSE_ACCOUNT,
   serviceCoverageAccount
-} from "./service-job-plan";
+} from "./service.service";
 
 const defaults = {
   costOfServiceAccount: "cos",

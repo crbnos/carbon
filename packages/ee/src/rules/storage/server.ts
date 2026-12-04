@@ -224,8 +224,10 @@ const LOADERS: Record<ValueOptionsLoader, LoaderFn | null> = {
 
 const EMPTY_RESOLVER = (): undefined => undefined;
 
-// Exported for the sales evaluator (`../sales/server.ts`) — same loaders,
-// same `{condition[N].name}` semantics, one implementation.
+/**
+ * Exported for the sales evaluator (`../sales/server.ts`) — same loaders,
+ * same `{condition[N].name}` semantics, one implementation.
+ */
 export async function buildConditionValueResolver(
   client: Client,
   companyId: string,

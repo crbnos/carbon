@@ -353,8 +353,10 @@ export const themeSchema = z.object({
   text: z.string().regex(HEX_COLOR).default(DEFAULT_THEME.text)
 });
 
-// Body fonts offered in the editor. Helvetica/Times/Courier are PDF built-ins; the
-// rest are bundled (see pdf/fonts.ts).
+/**
+ * Body fonts offered in the editor. Helvetica/Times/Courier are PDF built-ins; the
+ * rest are bundled (see pdf/fonts.ts).
+ */
 export const DOCUMENT_FONTS = [
   { value: "Inter", label: "Inter", kind: "Sans" },
   { value: "Helvetica", label: "Helvetica", kind: "Sans" },

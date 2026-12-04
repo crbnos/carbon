@@ -8,8 +8,10 @@ import type { ActionFunctionArgs } from "react-router";
 import { inventoryCountImportValidator } from "~/modules/inventory/inventory.models";
 import { parseInventoryCountCsv } from "~/modules/inventory/inventory.utils";
 
-// A count results file. A file that does not parse returns its errors and
-// writes nothing.
+/**
+ * A count results file. A file that does not parse returns its errors and
+ * writes nothing.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(inventoryCountImportValidator).request(args, {
     params: ["id"]

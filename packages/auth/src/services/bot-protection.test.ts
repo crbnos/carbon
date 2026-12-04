@@ -25,6 +25,7 @@ const base = (overrides: Partial<Env> = {}): Env => ({
 const BOTID = { provider: "botid" };
 const TURNSTILE = { provider: "turnstile", siteKey: "site" };
 const cloudOnVercel = { CarbonEdition: Edition.Cloud, IS_VERCEL: true };
+const BLOCKED = "Bot verification failed. Please try again.";
 
 describe("resolveBotProtection", () => {
   it.each<[string, Partial<Env>, unknown]>([
@@ -114,7 +115,7 @@ describe("verifyBotProtection", () => {
     const verify = await onTurnstile();
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    expect(await verify({ ip: "1.2.3.4" })).not.toBeNull();
+    expect(await verify({ ip: "1.2.3.4" })).toBe(BLOCKED);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -142,7 +143,7 @@ describe("verifyBotProtection", () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("down");
     });
-    expect(await verify({ token: "t", ip: "1.2.3.4" })).not.toBeNull();
+    expect(await verify({ token: "t", ip: "1.2.3.4" })).toBe(BLOCKED);
   });
 
   it("fails open when BotID itself throws", async () => {

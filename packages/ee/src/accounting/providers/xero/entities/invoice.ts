@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
+import { salesInvoiceStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
@@ -509,7 +510,7 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
     }
 
     // Update invoice header (mapping is handled by linkEntities in base class)
-    await tx
+    const mirrored = await tx
       .updateTable("salesInvoice")
       .set({
         status: data.status,
@@ -524,7 +525,19 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
         updatedAt: datetime.timestamp()
       })
       .where("id", "=", existingLocalId)
-      .execute();
+      .where("companyId", "=", this.companyId)
+      .where(
+        "status",
+        "in",
+        data.status
+          ? salesInvoiceStatus.from(data.status)
+          : salesInvoiceStatus.states
+      )
+      .returning("id")
+      .executeTakeFirst();
+    // The remote moved it where Carbon's lifecycle refuses (reopened a
+    // document Carbon voided or closed): Carbon's state stands.
+    if (!mirrored) return existingLocalId;
 
     // Note: We don't update line items from Xero to preserve Carbon's line structure
     // Lines are only updated from Carbon -> Xero direction

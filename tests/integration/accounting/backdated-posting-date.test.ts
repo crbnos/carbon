@@ -588,7 +588,10 @@ for (const document of documents) {
     });
     const racing = { ...company, ctx: { ...company.ctx, db } };
     const posted = await postings[document](racing, id, day(company, -1));
-    expect(posted.error).not.toBeNull();
+    // An invoice sees the enable inside its transaction; a memo before it.
+    expect(posted.error?.message).toMatch(
+      /^(Accounting was just set up\. Post the document again\.|Accounting is enabled\. A document posts on today's date\.)$/
+    );
     expect(await journalsOf(company)).toEqual([]);
   });
 }
@@ -714,7 +717,10 @@ test("a posting date that is not a calendar date is refused", async ({
 }) => {
   const id = await drafts.memo(company);
   const posted = await postings.memo(company, id, "2026-02-30");
-  expect(posted.error).not.toBeNull();
+  expect(posted.error).toMatchObject({
+    status: 400,
+    message: "Invalid input — postingDate: Invalid ISO date"
+  });
   expect(await journalsOf(company)).toEqual([]);
 });
 

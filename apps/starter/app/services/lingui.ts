@@ -37,8 +37,10 @@ export function getCatalog(locale?: string | null): Messages {
   return cache.get(resolveLanguage(locale)) ?? {};
 }
 
-// Switching language re-runs the root loader with a new cookie, but the client
-// only preloaded the language it hydrated with — fetch the new one and re-render.
+/**
+ * Switching language re-runs the root loader with a new cookie, but the client
+ * only preloaded the language it hydrated with — fetch the new one and re-render.
+ */
 export function useCatalog(locale?: string | null): Messages {
   const language = resolveLanguage(locale);
   const [, rerender] = useReducer((n: number) => n + 1, 0);

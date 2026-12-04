@@ -37,6 +37,20 @@ import { toJson } from "@carbon/database/json";
 import type { AccountClass } from "@carbon/database/ledger";
 import { debit, toStoredAmount } from "@carbon/database/ledger";
 import {
+  approvalRequestStatus,
+  inspectionStatus,
+  leaseLineStatus,
+  leasePaymentStatus,
+  leaseStatus,
+  purchaseOrderForceDeleteRequestStatus,
+  purchaseOrderStatus,
+  purchaseReturnOrderStatus,
+  purchasingRfqStatus,
+  receiptStatus,
+  supplierQuoteStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import {
   assertBalanced,
   equals,
   applyRate,
@@ -91,6 +105,7 @@ import {
 } from "@carbon/files";
 import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { async } from "@carbon/utils/async";
@@ -163,7 +178,6 @@ import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getUnreleasedChangeOrderIssue } from "~/modules/items/items.service";
 import { getEmployeeJob } from "~/modules/people/people.service";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import {
   getCompany,
   getCompanySettings
@@ -195,7 +209,7 @@ import type { PurchaseInvoice } from "../invoicing/types";
 import {
   claimPlanningActions,
   releasePlanningActionClaims
-} from "../production/planning-action-claims";
+} from "../production/production.service";
 import { planningSegmentFilter } from "../production/ui/Planning/planning-action-scope";
 import { isItemTaxable } from "../sales/sales.service";
 import * as sharedPostings from "../shared/shared.service";
@@ -217,9 +231,9 @@ import {
   isContactEmailRequired,
   designatedApproverId,
   resolveAccountingPeriod,
-  upsertExternalLink
+  upsertExternalLink,
+  updateSortOrder
 } from "../shared/shared.service";
-import { updateSortOrder } from "../shared/sort-order";
 import type {
   leasePaymentValidator,
   leaseValidator,
@@ -398,9 +412,11 @@ export async function deletePurchaseOrderLine(
   );
 }
 
-// Creates a new Draft PO header + delivery + payment via insertPurchaseOrder
-// and copies the source PO's lines into it. Receipt/invoice progress is
-// reset; only the order/line definition is duplicated.
+/**
+ * Creates a new Draft PO header + delivery + payment via insertPurchaseOrder
+ * and copies the source PO's lines into it. Receipt/invoice progress is
+ * reset; only the order/line definition is duplicated.
+ */
 export async function duplicatePurchaseOrder(
   client: SupabaseClient<Database>,
   {
@@ -941,11 +957,13 @@ export async function getPurchasingDocumentsAssignedToMe(
   return merged;
 }
 
-// What the row's Order / Make button offers (the grid RPC's orderQuantity,
-// from MRP's open new-supply actions), then the part number so a page is
-// stable when many rows have nothing to order. An item has one row per
-// netting segment ('' is common, then each project with project stock), so
-// the segment breaks the tie between its rows before the id does.
+/**
+ * What the row's Order / Make button offers (the grid RPC's orderQuantity,
+ * from MRP's open new-supply actions), then the part number so a page is
+ * stable when many rows have nothing to order. An item has one row per
+ * netting segment ('' is common, then each project with project stock), so
+ * the segment breaks the tie between its rows before the id does.
+ */
 export const PURCHASING_PLANNING_PAGING: Paging = {
   defaultSorts: [
     { column: "orderQuantity", ascending: false },
@@ -1455,7 +1473,9 @@ export async function getDefaultPurchaseOrderSupplierParties(
   );
 }
 
-// The PO PDF's supplier address and contact, else the supplier's defaults; display only.
+/**
+ * The PO PDF's supplier address and contact, else the supplier's defaults; display only.
+ */
 export async function withSupplierPartyFallback<
   T extends Parameters<typeof withDefaultSupplierPrintFields>[0]
 >(
@@ -1525,13 +1545,15 @@ export async function withSupplierPartyFallback<
   });
 }
 
-// Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
-// contact + address, one query per role. Queries supplierPayment/supplierShipping as
-// the FROM table (forward FK to supplierContact/supplierLocation) rather than
-// embedding them into `suppliers` — their FK back to supplier is composite
-// (supplierId, companyId), which supabase-js's type generator marks `isOneToOne:
-// false` even though supplierId alone is the real PK, so a reverse embed would type
-// (and risk behaving) as an array instead of a single object.
+/**
+ * Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
+ * contact + address, one query per role. Queries supplierPayment/supplierShipping as
+ * the FROM table (forward FK to supplierContact/supplierLocation) rather than
+ * embedding them into `suppliers` — their FK back to supplier is composite
+ * (supplierId, companyId), which supabase-js's type generator marks `isOneToOne:
+ * false` even though supplierId alone is the real PK, so a reverse embed would type
+ * (and risk behaving) as an array instead of a single object.
+ */
 export async function getSupplierReportContacts(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1960,13 +1982,19 @@ export async function finalizePurchaseOrder(
     updateData.orderDate = datetime.today(companyTz).toString();
   }
 
-  return requireAffected(
-    client
-      .from("purchaseOrder")
-      .update(updateData)
-      .eq("id", purchaseOrderId)
-      .select("id")
-  );
+  const updated = await client
+    .from("purchaseOrder")
+    .update(updateData)
+    .eq("id", purchaseOrderId)
+    .in("status", purchaseOrderStatus.from(status))
+    .select("id");
+  if (updated.error || updated.data.length > 0) return updated;
+  return {
+    data: null,
+    error: new InvalidInputError(
+      purchaseOrderStatus.refusal(purchaseOrder.data?.status ?? null, status)
+    )
+  };
 }
 
 /** Not published: `purchasing_sendSupplierQuoteToSupplier` sends a quote, with its share link and email. */
@@ -2074,6 +2102,7 @@ export async function setPurchaseOrderStatus(
     .set({ status, assignee, updatedBy, updatedAt: datetime.timestamp() })
     .where("id", "=", id)
     .where("companyId", "=", companyId)
+    .where("status", "in", purchaseOrderStatus.from(status))
     .executeTakeFirst();
   return Number(result.numUpdatedRows ?? 0);
 }
@@ -2111,7 +2140,7 @@ export async function submitPurchaseOrderForApproval(
     priorVersion?: PurchaseOrderVersion;
   }
 ) {
-  let update = db
+  const updated = await db
     .updateTable("purchaseOrder")
     .set({
       status: "Needs Approval",
@@ -2120,12 +2149,25 @@ export async function submitPurchaseOrderForApproval(
       updatedAt: datetime.timestamp()
     })
     .where("id", "=", id)
-    .where("companyId", "=", companyId);
-  if (fromStatuses) update = update.where("status", "in", [...fromStatuses]);
-  const updated = await update.executeTakeFirst();
+    .where("companyId", "=", companyId)
+    .where(
+      "status",
+      "in",
+      purchaseOrderStatus.from("Needs Approval", fromStatuses)
+    )
+    .executeTakeFirst();
   if (Number(updated.numUpdatedRows ?? 0) !== 1) {
     if (fromStatuses) return false;
-    throw new NotFoundError("Purchase order not found");
+    const current = await db
+      .selectFrom("purchaseOrder")
+      .select("status")
+      .where("id", "=", id)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!current) throw new NotFoundError("Purchase order not found");
+    throw new InvalidInputError(
+      purchaseOrderStatus.refusal(current.status, "Needs Approval")
+    );
   }
 
   const pending = await db
@@ -2420,7 +2462,7 @@ export async function restorePurchaseOrderVersion(
       .set({ status, exchangeRate: version.exchangeRate, ...stamp })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "=", "Rejected")
+      .where("status", "in", purchaseOrderStatus.from(status, ["Rejected"]))
       .execute();
     return true;
   });
@@ -3117,7 +3159,11 @@ export async function restatePurchaseOrderStatus(
       .set({ status, updatedBy: userId, updatedAt: datetime.timestamp() })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...PURCHASE_ORDER_AMENDABLE_STATUSES])
+      .where(
+        "status",
+        "in",
+        purchaseOrderStatus.from(status, PURCHASE_ORDER_AMENDABLE_STATUSES)
+      )
       .execute();
     return status;
   });
@@ -3254,7 +3300,11 @@ export async function reopenPurchaseOrderAsRevision(
     }))
     .where("id", "=", id)
     .where("companyId", "=", companyId)
-    .where("status", "in", [...PURCHASE_ORDER_LOCKED_STATUSES])
+    .where(
+      "status",
+      "in",
+      purchaseOrderStatus.from(status, PURCHASE_ORDER_LOCKED_STATUSES)
+    )
     .where("orderDate", "is not", null)
     .executeTakeFirst();
 
@@ -4657,6 +4707,7 @@ export async function shortClosePurchaseOrderLine(
       })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchaseOrderStatus.from(status))
       .execute();
 
     return { found: true, refusal: null, status };
@@ -5878,7 +5929,7 @@ export async function updatePurchasingRFQStatus(
     updatedBy: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("purchasingRfq")
     .update({
       status: args.status,
@@ -5887,8 +5938,14 @@ export async function updatePurchasingRFQStatus(
       updatedAt: new Date().toISOString()
     })
     .eq("id", args.id)
+    .in("status", purchasingRfqStatus.from(args.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (updated.error || updated.data) return updated;
+  return {
+    data: null,
+    error: ruleError(purchasingRfqStatus.refusal(null, args.status))
+  };
 }
 
 export async function getLinkedSupplierQuotes(
@@ -5921,7 +5978,7 @@ export async function getLinkedPurchasingRfqs(
     .eq("supplierQuoteId", supplierQuoteId);
 }
 
-// Get sibling quotes (quotes sharing any RFQ with current quote)
+/** Sibling quotes: the quotes that share any RFQ with the current quote. */
 export async function getSiblingQuotesForQuote(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
@@ -6017,7 +6074,6 @@ export async function getSupplierQuotesForComparison(
   };
 }
 
-// Get RFQ suppliers with their supplier info
 export async function getPurchasingRFQSuppliersWithLinks(
   client: SupabaseClient<Database>,
   purchasingRfqId: string
@@ -6866,6 +6922,7 @@ export async function confirmPurchaseReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchaseReturnOrderStatus.from(status, ["Draft"]))
       .execute();
   });
 }
@@ -6933,6 +6990,11 @@ export async function reopenPurchaseReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where(
+        "status",
+        "in",
+        purchaseReturnOrderStatus.from("Draft", ["To Ship", "Cancelled"])
+      )
       .execute();
   });
 }
@@ -6998,6 +7060,7 @@ export async function cancelPurchaseReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchaseReturnOrderStatus.from("Cancelled"))
       .execute();
 
     return { id };
@@ -7082,6 +7145,7 @@ export async function shortClosePurchaseReturnOrderLine(
         })
         .where("id", "=", purchaseReturnOrderId)
         .where("companyId", "=", companyId)
+        .where("status", "in", purchaseReturnOrderStatus.from(status))
         .execute();
     }
   });
@@ -8571,6 +8635,7 @@ async function releaseLeasePayments(
     })
     .where("companyId", "=", companyId)
     .where("purchaseInvoiceLineId", "in", purchaseInvoiceLineIds)
+    .where("status", "in", leasePaymentStatus.from("Pending"))
     .execute();
 }
 
@@ -9238,7 +9303,7 @@ export async function sharedSupplierQuote(
   const quote = await ctx.asSystem.supabase
     .from("supplierQuote")
     .select(
-      "id, createdBy, exchangeRate, externalLinkId, externalNotes, supplierId, quotedDate"
+      "id, createdBy, exchangeRate, externalLinkId, externalNotes, status, supplierId, quotedDate"
     )
     .eq("id", supplierQuoteId)
     .eq("companyId", ctx.company.id)
@@ -9434,7 +9499,7 @@ export async function cancelPendingApprovals(
     .where("documentType", "=", "purchaseOrder")
     .where("documentId", "in", purchaseOrderIds)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Pending")
+    .where("status", "in", approvalRequestStatus.from("Cancelled", ["Pending"]))
     .returning("id")
     .execute();
 }
@@ -9844,7 +9909,11 @@ export async function restorePurchaseOrderReceived(
       .set({ status, updatedBy: userId, updatedAt: now })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+      .where(
+        "status",
+        "in",
+        purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+      )
       .execute();
   });
 }
@@ -9988,7 +10057,11 @@ export async function reverseReceiptsByAdjustment(
           .where("companyId", "=", companyId)
           .where("sourceDocument", "=", "Receipt")
           .where("sourceDocumentId", "=", receipt.id)
-          .where("status", "in", ["Pending", "In Progress"])
+          .where(
+            "status",
+            "in",
+            inspectionStatus.from("Cancelled", ["Pending", "In Progress"])
+          )
           .execute()
       );
     }
@@ -10091,17 +10164,16 @@ export async function reverseReceiptsByAdjustment(
           .returning("id")
           .executeTakeFirstOrThrow();
         for (const entity of entities) {
+          const status =
+            entity.status === "Scrapped" || entity.status === "Rejected"
+              ? entity.status
+              : "Consumed";
           await trx
             .updateTable("trackedEntity")
-            .set({
-              quantity: 0,
-              status:
-                entity.status === "Scrapped" || entity.status === "Rejected"
-                  ? entity.status
-                  : "Consumed"
-            })
+            .set({ quantity: 0, status })
             .where("id", "=", entity.id)
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from(status))
             .execute();
           await trx
             .insertInto("trackedActivityInput")
@@ -10126,6 +10198,7 @@ export async function reverseReceiptsByAdjustment(
         })
         .where("id", "=", receipt.id)
         .where("companyId", "=", companyId)
+        .where("status", "in", receiptStatus.from("Voided"))
         .execute();
       await sql`SELECT public.refresh_receipt_inspection_status(${receipt.id})`.execute(
         trx
@@ -10249,6 +10322,14 @@ export async function claimPurchaseOrderForceDeleteRequest(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
+    .where(
+      "status",
+      "in",
+      purchaseOrderForceDeleteRequestStatus.from("Approving", [
+        "Pending",
+        "Approving"
+      ])
+    )
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -10276,7 +10357,11 @@ export async function releaseExpiredPurchaseOrderForceDeleteClaim(
     .set({ status: "Pending", decidedBy: null, decidedAt: null })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      purchaseOrderForceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedAt", "<", sql<string>`now() - interval '10 minutes'`)
     .execute();
 }
@@ -10301,7 +10386,11 @@ export async function releasePurchaseOrderForceDeleteClaim(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      purchaseOrderForceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedBy", "=", userId)
     .execute();
 }
@@ -10756,7 +10845,7 @@ export async function finalizeSupplierQuote(
   await db.transaction().execute(async (trx) => {
     const quote = await trx
       .selectFrom("supplierQuote")
-      .select(["id", "supplierId", "currencyCode", "exchangeRate"])
+      .select(["id", "status", "supplierId", "currencyCode", "exchangeRate"])
       .where("id", "=", supplierQuoteId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
@@ -10812,7 +10901,7 @@ export async function finalizeSupplierQuote(
       );
     }
 
-    await trx
+    const activated = await trx
       .updateTable("supplierQuote")
       .set({
         status: "Active",
@@ -10821,7 +10910,14 @@ export async function finalizeSupplierQuote(
       })
       .where("id", "=", supplierQuoteId)
       .where("companyId", "=", companyId)
-      .execute();
+      .where("status", "in", supplierQuoteStatus.from("Active"))
+      .returning("id")
+      .executeTakeFirst();
+    if (!activated) {
+      throw new InvalidInputError(
+        supplierQuoteStatus.refusal(quote.status, "Active")
+      );
+    }
 
     const pricedLines = lines.flatMap((line) => {
       const linePrices = pricesByLine[line.id] ?? [];
@@ -11137,6 +11233,7 @@ export async function finalizePurchasingRfq(
       })
       .where("id", "=", rfqId)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchasingRfqStatus.from("Requested", ["Draft"]))
       .execute();
 
     return created;
@@ -11746,11 +11843,13 @@ export type LeaseLineRow = {
 const num = (value: unknown): number | null =>
   value === null || value === undefined ? null : Number(value);
 
-// Re-read under the caller's company and lock: the id comes from the payload,
-// and the permission check proves nothing about it. The lock serializes two
-// actions on one lease (a double-clicked Activate, a Modify racing a
-// Terminate of one asset). DATE columns are selected as text — the lease
-// math works on `YYYY-MM-DD` strings.
+/**
+ * Re-read under the caller's company and lock: the id comes from the payload,
+ * and the permission check proves nothing about it. The lock serializes two
+ * actions on one lease (a double-clicked Activate, a Modify racing a
+ * Terminate of one asset). DATE columns are selected as text — the lease
+ * math works on `YYYY-MM-DD` strings.
+ */
 export async function lockLease(
   trx: Trx,
   companyId: string,
@@ -12976,6 +13075,11 @@ async function endAsset(
   }
 ): Promise<void> {
   const { companyId, userId } = args;
+  const current =
+    args.lines.find((line) => line.id === args.leaseLineId)?.status ?? null;
+  if (!current || !leaseLineStatus.can(current, args.status)) {
+    throw new InvalidInputError(leaseLineStatus.refusal(current, args.status));
+  }
   const now = datetime.timestamp();
   await trx
     .updateTable("leaseLine")
@@ -12992,6 +13096,11 @@ async function endAsset(
     (line) => line.id !== args.leaseLineId && line.status === "Active"
   );
   if (stillActive) return;
+  if (!leaseStatus.can(args.lease.status, args.status)) {
+    throw new InvalidInputError(
+      leaseStatus.refusal(args.lease.status, args.status)
+    );
+  }
   await trx
     .updateTable("lease")
     .set({
@@ -14048,6 +14157,11 @@ async function activate(
           .set({ status: "Skipped", updatedBy: userId, updatedAt: now })
           .where("id", "in", inOpening)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            leasePaymentStatus.from("Skipped", ["Pending"])
+          )
           .execute();
       }
     }
@@ -14077,6 +14191,7 @@ async function activate(
       })
       .where("id", "=", lease.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", leaseStatus.from("Active", ["Draft"]))
       .execute();
     return { id: lease.id };
   });
@@ -14200,6 +14315,7 @@ async function cancel(
       })
       .where("id", "=", lease.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", leaseStatus.from("Cancelled"))
       .execute();
     return { id: lease.id };
   });
@@ -14515,6 +14631,7 @@ async function draftLeaseInvoices(
         updatedAt: sql`now()`
       }))
       .where("companyId", "=", companyId)
+      .where("status", "in", leasePaymentStatus.from("Invoiced", ["Pending"]))
       .where(
         "id",
         "in",

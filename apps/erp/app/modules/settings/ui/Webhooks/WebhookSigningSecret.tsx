@@ -25,8 +25,10 @@ type SigningSecretResponse =
   | { secret: string; error: null }
   | { secret: null; error: string };
 
-// Lives inside the webhook drawer's form, so it submits with fetcher calls,
-// never a nested <form>.
+/**
+ * Lives inside the webhook drawer's form, so it submits with fetcher calls,
+ * never a nested <form>.
+ */
 export default function WebhookSigningSecret({
   webhookId,
   isDisabled

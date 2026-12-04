@@ -791,7 +791,12 @@ describe("Use As Is goes to Put Away", () => {
       /not part of this Put Away/
     );
     // A unit the lot passed is not taken from the rejected unit's line.
-    expect((await pick(fromRejected.id, passed!)).error).not.toBeNull();
+    expect((await pick(fromRejected.id, passed!)).error).toMatchObject({
+      status: 400,
+      message: expect.stringMatching(
+        /is not in this line's source storage unit$/
+      )
+    });
     expect((await pick(fromRejected.id, kept!)).error).toBeNull();
     expect((await pick(fromReceived.id, passed!)).error).toBeNull();
 

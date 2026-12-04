@@ -21,11 +21,13 @@ import { scrapTrackedEntityValidator } from "#/services/models";
 import { path } from "#/utils/path";
 import ScrapReason from "./ScrapReason";
 
-// Scrap an already-made / issued BOM entity from the Materials section (both
-// the operation and assembly views share this). Pull-from-inventory parts are
-// scrapped from stock (requirement stays open for a replacement pull);
-// Make-to-Order subassemblies flip to Scrapped and — when makeReplacement is
-// checked — reopen their routing and spawn a replacement unit.
+/**
+ * Scrap an already-made / issued BOM entity from the Materials section (both
+ * the operation and assembly views share this). Pull-from-inventory parts are
+ * scrapped from stock (requirement stays open for a replacement pull);
+ * Make-to-Order subassemblies flip to Scrapped and — when makeReplacement is
+ * checked — reopen their routing and spawn a replacement unit.
+ */
 export function ScrapEntityModal({
   materialId,
   trackedEntityId,

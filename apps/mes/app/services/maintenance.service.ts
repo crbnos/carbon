@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { erpPosting } from "#/services/erp";
@@ -63,10 +64,12 @@ export async function getMaintenanceDispatch(
     .single();
 }
 
-// The employee's open event on ONE dispatch. Scoped to the dispatch (an open
-// event elsewhere must not hide this one) and tolerant of duplicates: a bare
-// `.maybeSingle()` errored on a second open row, the page read "not working",
-// and every Play click stacked another open event.
+/**
+ * The employee's open event on ONE dispatch. Scoped to the dispatch (an open
+ * event elsewhere must not hide this one) and tolerant of duplicates: a bare
+ * `.maybeSingle()` errored on a second open row, the page read "not working",
+ * and every Play click stacked another open event.
+ */
 export async function getActiveMaintenanceEventByEmployee(
   client: SupabaseClient<Database>,
   args: { dispatchId: string; employeeId: string; companyId: string }
@@ -133,8 +136,10 @@ export async function startMaintenanceEvent(
     .single();
 }
 
-// Ends every open event the employee has on the dispatch, not just one id, so
-// a pause also closes any duplicate an earlier double-start left open.
+/**
+ * Ends every open event the employee has on the dispatch, not just one id, so
+ * a pause also closes any duplicate an earlier double-start left open.
+ */
 export async function endMaintenanceEvent(
   client: SupabaseClient<Database>,
   args: {
@@ -158,9 +163,11 @@ export async function endMaintenanceEvent(
     .select("id");
 }
 
-// Reconcile the dispatches' labor postings with their time entries (the
-// post-maintenance-event posting — idempotent, so call it after any
-// entry ends or the dispatch completes).
+/**
+ * Reconcile the dispatches' labor postings with their time entries (the
+ * post-maintenance-event posting — idempotent, so call it after any
+ * entry ends or the dispatch completes).
+ */
 export async function postMaintenanceLabor(
   client: SupabaseClient<Database>,
   args: { maintenanceDispatchIds: string[]; companyId: string; userId: string }
@@ -184,7 +191,7 @@ export async function updateMaintenanceDispatchStatus(
     companyId: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("maintenanceDispatch")
     .update({
       status: args.status,
@@ -195,8 +202,16 @@ export async function updateMaintenanceDispatchStatus(
     })
     .eq("id", args.dispatchId)
     .eq("companyId", args.companyId)
+    .in("status", maintenanceDispatchStatus.from(args.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!updated.error && !updated.data) {
+    return {
+      data: null,
+      error: { message: maintenanceDispatchStatus.refusal(null, args.status) }
+    };
+  }
+  return updated;
 }
 
 export async function assignMaintenanceDispatch(
@@ -208,7 +223,7 @@ export async function assignMaintenanceDispatch(
     companyId: string;
   }
 ) {
-  return client
+  const assigned = await client
     .from("maintenanceDispatch")
     .update({
       assignee: args.assignee,
@@ -217,8 +232,16 @@ export async function assignMaintenanceDispatch(
     })
     .eq("id", args.dispatchId)
     .eq("companyId", args.companyId)
+    .in("status", maintenanceDispatchStatus.from("Assigned"))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!assigned.error && !assigned.data) {
+    return {
+      data: null,
+      error: { message: maintenanceDispatchStatus.refusal(null, "Assigned") }
+    };
+  }
+  return assigned;
 }
 
 export async function getMaintenanceDispatchEvents(

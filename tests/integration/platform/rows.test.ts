@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { MoveRefusedError } from "@carbon/database/lifecycle";
 import {
   deleteRows,
   insertRows,
@@ -9,7 +10,8 @@ import {
   neq,
   selectRow,
   selectRows,
-  updateRows
+  updateRows,
+  updateRowsById
 } from "@carbon/database/rows";
 import { testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -207,4 +209,129 @@ test("a filter value shaped like a comparison is a value, not SQL", async ({
   expect(
     (await selectRows(db, "company", { id: neq("no-such-company") })).length
   ).toBe(everyone.length);
+});
+
+test("updateRowsById handed a machine moves the rows it allows, checks each move of a row in order, and refuses with the row's state", async ({
+  connect
+}) => {
+  const db = await connect();
+  const prefix = testId();
+  const companyId = `${prefix}-company`;
+  await db
+    .insertInto("companyGroup")
+    .values({ id: `${prefix}-group`, name: prefix, createdBy: "system" })
+    .execute();
+  await db
+    .insertInto("company")
+    .values({
+      id: companyId,
+      name: prefix,
+      companyGroupId: `${prefix}-group`,
+      baseCurrencyCode: "USD",
+      timezone: "UTC"
+    })
+    .execute();
+  const location = (name: string) => ({
+    id: `${prefix}-${name}`,
+    name,
+    addressLine1: "1 Main St",
+    city: "Boston",
+    postalCode: "02110",
+    timezone: "UTC",
+    companyId,
+    createdBy: "system"
+  });
+  await db
+    .insertInto("location")
+    .values([location("Open"), location("Closed"), location("Ready")])
+    .execute();
+  // A stand-in machine on `name`: Open and Ready may move to Shipped, and
+  // Shipped to Delivered. Closed is final.
+  const moves: Record<string, string[]> = {
+    Open: ["Shipped"],
+    Ready: ["Shipped"],
+    Shipped: ["Delivered"],
+    Closed: []
+  };
+  const can = (from: string, to: string) =>
+    from === to || (moves[from] ?? []).includes(to);
+  const machine = {
+    column: "name",
+    can,
+    from: (to: string) => Object.keys(moves).filter((from) => can(from, to)),
+    refusal: (current: string | null, to: string) =>
+      `A ${current ?? "changed"} row cannot move to ${to}`
+  };
+  const names = async () =>
+    (
+      await db
+        .selectFrom("location")
+        .select(["id", "name"])
+        .where("companyId", "=", companyId)
+        .orderBy("id")
+        .execute()
+    ).map((row) => row.name);
+
+  await updateRowsById(
+    db,
+    "location",
+    companyId,
+    [{ id: `${prefix}-Open`, data: { name: "Shipped", city: "Austin" } }],
+    machine
+  );
+  expect(await names()).toEqual(["Closed", "Shipped", "Ready"]);
+
+  const refused = updateRowsById(
+    db,
+    "location",
+    companyId,
+    [{ id: `${prefix}-Closed`, data: { name: "Shipped", city: "Austin" } }],
+    machine
+  );
+  await expect(refused).rejects.toBeInstanceOf(MoveRefusedError);
+  await expect(refused).rejects.toMatchObject({
+    status: 422,
+    message: "A Closed row cannot move to Shipped"
+  });
+  expect(await names()).toEqual(["Closed", "Shipped", "Ready"]);
+
+  // Ready → Shipped → Delivered in one call: each step is a move, though
+  // Ready → Delivered alone is not.
+  await updateRowsById(
+    db,
+    "location",
+    companyId,
+    [
+      { id: `${prefix}-Ready`, data: { name: "Shipped" } },
+      { id: `${prefix}-Ready`, data: { name: "Delivered" } }
+    ],
+    machine
+  );
+  expect(await names()).toEqual(["Closed", "Shipped", "Delivered"]);
+
+  await expect(
+    updateRowsById(
+      db,
+      "location",
+      companyId,
+      [
+        { id: `${prefix}-Open`, data: { name: "Delivered" } },
+        { id: `${prefix}-Open`, data: { name: "Open" } }
+      ],
+      machine
+    )
+  ).rejects.toMatchObject({
+    message: "A Delivered row cannot move to Open"
+  });
+
+  await expect(
+    updateRowsById(
+      db,
+      "location",
+      companyId,
+      [{ id: `${prefix}-Missing`, data: { name: "Shipped" } }],
+      machine
+    )
+  ).rejects.toThrow(`location: no row for ${prefix}-Missing`);
+  expect(await names()).toEqual(["Closed", "Shipped", "Delivered"]);
 });

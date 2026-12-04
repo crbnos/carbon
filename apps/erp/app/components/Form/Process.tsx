@@ -117,8 +117,10 @@ export const useProcesses = (keepId?: string | null) => {
   return options;
 };
 
-// A process pick replaces a description only while it is empty or a process's
-// name: text the person wrote stays.
+/**
+ * A process pick replaces a description only while it is empty or a process's
+ * name: text the person wrote stays.
+ */
 export const useIsDefaultOperationDescription = () => {
   const processes = useProcesses();
   return useCallback(

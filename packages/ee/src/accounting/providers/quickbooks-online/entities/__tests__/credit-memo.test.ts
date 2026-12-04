@@ -123,7 +123,7 @@ describe("buildQboCreditMemoPayload", () => {
     // SILENTLY ignored by QBO, so the ItemRef must always be present and the
     // Amount must never be zero.
     const line = payload.Line[0]!;
-    expect(line.SalesItemLineDetail?.ItemRef).toBeDefined();
+    expect(line.SalesItemLineDetail?.ItemRef).toEqual({ value: "901" });
     expect(line.Amount).toBeGreaterThan(0);
 
     // Base currency: no FX fields at all.

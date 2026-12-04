@@ -15,5 +15,4 @@ export const inngest = new Inngest({
   logger: createInngestLogger()
 });
 
-// Re-export the typed client for use in functions
 export type InngestClient = typeof inngest;

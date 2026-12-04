@@ -21,13 +21,15 @@ import {
 import ChangeNoticeStatusFlow from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatusFlow";
 import { path } from "~/utils/path";
 
-// Top-level change-order detail (the CO overview) — mirrors the sales order
-// `$orderId.details` and the quality issue `$id.details`: the CO-wide state flow,
-// the two rich-text narrative fields (reason for change + description, edited the
-// same way as the issue's description), the total changes rollup (every affected
-// item's authoring diff), and the action tasks (with the shared "Add Actions"
-// picker). Affected items live in their own line routes (`$id.$affectedId.details`),
-// linked from the explorer.
+/**
+ * Top-level change-order detail (the CO overview) — mirrors the sales order
+ * `$orderId.details` and the quality issue `$id.details`: the CO-wide state flow,
+ * the two rich-text narrative fields (reason for change + description, edited the
+ * same way as the issue's description), the total changes rollup (every affected
+ * item's authoring diff), and the action tasks (with the shared "Add Actions"
+ * picker). Affected items live in their own line routes (`$id.$affectedId.details`),
+ * linked from the explorer.
+ */
 export default function ChangeNoticeDetailsRoute() {
   const { id } = useParams();
   if (!id) throw new Error("Could not find id");

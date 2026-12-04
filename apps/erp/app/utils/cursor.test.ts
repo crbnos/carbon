@@ -343,6 +343,11 @@ describe("toPage", () => {
       ],
       { limit: 1, sorts: [{ column: "customFields->>color", ascending: true }] }
     );
-    expect(page.nextCursor).not.toBeNull();
+    // Neither row has a color, so the cursor carries null for it.
+    expect(decodeCursor(page.nextCursor)).toEqual({
+      values: [null],
+      id: "x",
+      keys: ["customFields->>color:asc"]
+    });
   });
 });

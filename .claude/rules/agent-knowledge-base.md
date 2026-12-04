@@ -33,10 +33,10 @@ No database or browser test covers the agent's threads.
 ## Where to start reading
 
 - What each consumer reads: `agentDocs` (`docs/content/src/agent-kb.ts`), `parsePage` and `stripComponents` (`docs/content/src/corpus.ts`), `docs/lib/corpus.ts` (llms.txt), `docs/app/api/search/route.ts` (site search).
-- The agent's doc search and reads: `searchDocs`, `readDoc` (`agent.kb.ts`), over `createDocSearch` (`packages/ee/src/mcp/doc-search.ts`).
-- The agent's tools: `createAgentTools` (`agent.tools.ts`).
+- The agent's doc search and reads: `searchDocs`, `readDoc` (`agent.service.ts`), over `createDocSearch` (`packages/ee/src/mcp/doc-search.ts`).
+- The agent's tools: `createAgentTools` (`agent.service.ts`).
 - A turn: `startAgentTurn` (`agent.server.ts`), then `streamChat` (`agent.service.ts`).
-- Stored rows ↔ model and panel messages: `buildModelHistory`, `toDisplayMessages`, `toStoredParts` (`agent.history.ts`).
+- Stored rows ↔ model and panel messages: `buildModelHistory`, `toDisplayMessages`, `toStoredParts` (`agent.service.ts`).
 
 ## Domain terms
 

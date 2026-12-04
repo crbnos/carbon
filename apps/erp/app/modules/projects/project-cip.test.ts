@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { assetCostIncrements, buildProjectCipRow } from "./project-cip";
+import { assetCostIncrements, buildProjectCipRow } from "./projects.service";
 
 const base = {
   companyId: "co-1",

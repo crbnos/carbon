@@ -13,9 +13,11 @@ import type {
   WarehouseTransferSpec
 } from "../../types.ts";
 
-// Opening inventory — realistic quantities for a precision motor shop.
-// Parts that are bought (Buy replenishment) get stock; Make parts do not.
-// Every `shelf` must match a ShelfSpec name in foundation.ts or the row is lost.
+/**
+ * Opening inventory — realistic quantities for a precision motor shop.
+ * Parts that are bought (Buy replenishment) get stock; Make parts do not.
+ * Every `shelf` must match a ShelfSpec name in foundation.ts or the row is lost.
+ */
 export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "MAG-NDFB-45", qty: 483, shelf: "Magnet-Vault" },
   { item: "MAG-NDFB-38", qty: 360, shelf: "Magnet-Vault" },
@@ -38,7 +40,7 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "CN-BRG-GREASE", qty: 12, shelf: "A2-L2" }
 ];
 
-// Backs the tracked slice of the opening stock above.
+/** Backs the tracked slice of the opening stock above. */
 export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   {
     item: "MAG-NDFB-45",
@@ -100,7 +102,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   }
 ];
 
-// LOT-CU18-2609 above expires in 30 days so the expiry chips show amber.
+/** LOT-CU18-2609 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
   { item: "MAT-CU-18AWG", days: 270 }
 ];
@@ -204,7 +206,9 @@ export const INVENTORY_COUNTS: InventoryCountSpec[] = [
   }
 ];
 
-// Only the Completed move changes stock, so it's dated after the posted count above.
+/**
+ * Only the Completed move changes stock, so it's dated after the posted count above.
+ */
 export const STOCK_TRANSFERS: StockTransferSpec[] = [
   {
     key: "st-completed",
@@ -232,7 +236,7 @@ export const STOCK_TRANSFERS: StockTransferSpec[] = [
   }
 ];
 
-// HQ has no bins, so completed receipts land shelfless.
+/** HQ has no bins, so completed receipts land shelfless. */
 export const WAREHOUSE_TRANSFERS: WarehouseTransferSpec[] = [
   {
     key: "wt-completed",

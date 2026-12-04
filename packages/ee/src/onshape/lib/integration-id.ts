@@ -4,9 +4,11 @@
 
 import type { OnshapeIntegrationId } from "./connection";
 
-// The panel app's grant; the mapping namespace of both panel grants. Sync rows
-// (`onshape`, `onshape-government`) are BOM-import bookkeeping: the item lock,
-// card and Detach read `onshape-v2` only, never an `"onshape"` literal.
+/**
+ * The panel app's grant; the mapping namespace of both panel grants. Sync rows
+ * (`onshape`, `onshape-government`) are BOM-import bookkeeping: the item lock,
+ * card and Detach read `onshape-v2` only, never an `"onshape"` literal.
+ */
 export const ONSHAPE_V2_INTEGRATION_ID = "onshape-v2";
 
 /**

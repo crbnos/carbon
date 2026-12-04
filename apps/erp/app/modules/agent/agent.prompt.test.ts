@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, it } from "vitest";
-import { buildSystemPrompt } from "./agent.prompt";
+import { buildSystemPrompt } from "./agent.service";
 
 it("gives the model the company's date, not the server's", () => {
   expect(buildSystemPrompt({ today: "2026-09-30" })).toContain(

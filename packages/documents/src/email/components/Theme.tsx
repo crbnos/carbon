@@ -9,7 +9,9 @@ import { Font, Head, Html, pixelBasedPreset, Tailwind } from "react-email";
 // Re-export Button component for convenience
 export { Button } from "./Button";
 
-// Email-optimized theme colors (avoiding pure white/black for better email client compatibility)
+/**
+ * Email-optimized theme colors (avoiding pure white/black for better email client compatibility)
+ */
 export const emailTheme = {
   light: {
     background: "#ffffff",
@@ -65,7 +67,7 @@ export function darkModeMedia(rules: string) {
   return `@media (prefers-color-scheme: dark) {${scoped}}`;
 }
 
-// Industry-standard dark mode CSS for email clients
+/** Industry-standard dark mode CSS for email clients */
 export const getEmailDarkModeCSS = () => {
   return `
     /* Root CSS for email dark mode support */
@@ -234,7 +236,7 @@ export function EmailThemeProvider({
   );
 }
 
-// Email-optimized theme classes (no Tailwind dependencies)
+/** Email-optimized theme classes (no Tailwind dependencies) */
 export function getEmailThemeClasses() {
   return {
     // Base classes that work across email clients
@@ -255,7 +257,7 @@ export function getEmailThemeClasses() {
   };
 }
 
-// Utility to get inline styles (fallback for older email clients)
+/** Utility to get inline styles (fallback for older email clients) */
 export function getEmailInlineStyles(mode: "light" | "dark" = "light") {
   const theme = emailTheme[mode];
   return {
@@ -282,7 +284,6 @@ export function getEmailInlineStyles(mode: "light" | "dark" = "light") {
   };
 }
 
-// Simplified theme hook
 export function useEmailTheme() {
   return {
     classes: getEmailThemeClasses(),

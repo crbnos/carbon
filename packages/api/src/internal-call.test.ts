@@ -94,7 +94,7 @@ describe("internal calls", () => {
         body,
         NOW + INTERNAL_CALL_WINDOW_MS
       )
-    ).not.toBeNull();
+    ).toMatchObject(call);
     expect(
       verifyInternalCall(
         SECRET,

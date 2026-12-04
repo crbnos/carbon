@@ -50,8 +50,10 @@ import {
   supersessionModes
 } from "../../items.models";
 
-// Derived lifecycle status shown on the item header (PRD: Active has no badge).
-// Labelled with the mode name so it matches the mode picker exactly.
+/**
+ * Derived lifecycle status shown on the item header (PRD: Active has no badge).
+ * Labelled with the mode name so it matches the mode picker exactly.
+ */
 export function getItemLifecycleStatus(
   mode: SupersessionMode | null | undefined
 ): { label: string; color: "green" | "blue" | "orange" | "red" } | null {

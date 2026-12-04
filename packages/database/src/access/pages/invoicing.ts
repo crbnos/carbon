@@ -6,8 +6,10 @@ import type { Page } from "../registry";
 
 export const LABEL = "Invoicing";
 
-// A memo carries exactly one of customerId and supplierId: that, not its
-// direction (Credit or Debit, on both pages), picks its page.
+/**
+ * A memo carries exactly one of customerId and supplierId: that, not its
+ * direction (Credit or Debit, on both pages), picks its page.
+ */
 export const PAGES = [
   {
     id: "invoicing.payables",

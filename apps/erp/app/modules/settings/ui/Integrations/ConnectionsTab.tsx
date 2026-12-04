@@ -27,7 +27,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { LuPlug, LuUnplug } from "react-icons/lu";
-import { getIntegrationError } from "~/modules/settings/integration-errors";
+import { getIntegrationError } from "~/modules/settings/settings.utils";
 import { path } from "~/utils/path";
 import { suggestConnectionName } from "./connectionName";
 

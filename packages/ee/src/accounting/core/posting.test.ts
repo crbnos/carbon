@@ -729,7 +729,9 @@ describe("zero journals", () => {
       { accountId: "acct_b", amount: -0.004 }
     ]);
 
-    expect(getZeroJournalSkipReason(subCent)).not.toBeNull();
+    expect(getZeroJournalSkipReason(subCent)).toBe(
+      "Journal JE-j1 has no non-zero lines; there is nothing to post to the provider"
+    );
   });
 
   it("still pushes a journal with one non-zero pair beside a zero pair", () => {
@@ -767,7 +769,9 @@ describe("zero journals", () => {
 
     expect(aggregate.journal.lines).toEqual([]);
     expect(isZeroJournal(aggregate.journal.lines)).toBe(true);
-    expect(getZeroJournalSkipReason(aggregate.journal)).not.toBeNull();
+    expect(getZeroJournalSkipReason(aggregate.journal)).toBe(
+      "Journal Daily summary 2026-07-08 has no non-zero lines; there is nothing to post to the provider"
+    );
   });
 
   it("keeps the zero rule out of the preflight, so a zero member nets into its daily batch", () => {

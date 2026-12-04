@@ -17,14 +17,16 @@ describe("floorRule", () => {
           batchStatus,
           jobStatus: "Ready"
         })
-      ).not.toBeNull();
+      ).toBe("This operation's batch could not be checked");
     }
   );
 
   it("refuses a batched operation whose batch is Planned", () => {
     expect(
       floorRule({ jobOperationBatchId: "bat_1", batchStatus: "Planned" })
-    ).not.toBeNull();
+    ).toBe(
+      "This operation is part of a batch that has not been released to the floor"
+    );
   });
 
   it.each(["Active", "Completing"])(
@@ -41,8 +43,8 @@ describe("floorRule", () => {
   );
 
   it("refuses an unbatched operation on an unreleased job", () => {
-    expect(
-      floorRule({ jobOperationBatchId: null, jobStatus: "Planned" })
-    ).not.toBeNull();
+    expect(floorRule({ jobOperationBatchId: null, jobStatus: "Planned" })).toBe(
+      "This operation's job has not been released to the floor"
+    );
   });
 });

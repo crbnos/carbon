@@ -356,7 +356,10 @@ test("a release that fails part-way leaves the notice open, and releasing it aga
     id
   );
 
-  expect(failed.error).not.toBeNull();
+  expect(failed.error).toMatchObject({
+    category: "internal",
+    message: "Failed to apply change notice"
+  });
   expect(await statusOf(company, id)).toBe("Implementation");
   expect(await supersessions(company)).toEqual([]);
   // The New Part went first and is done; the Revision is not.
@@ -418,6 +421,9 @@ test("another company's notice is not released", async ({
 
   const result = await release(as.system(), id);
 
-  expect(result.error).not.toBeNull();
+  expect(result.error).toMatchObject({
+    category: "rule",
+    message: "Change notice not found"
+  });
   expect(await statusOf(otherCompany, id)).toBe("Implementation");
 });

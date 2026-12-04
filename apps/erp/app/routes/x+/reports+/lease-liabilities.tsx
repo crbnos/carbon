@@ -44,7 +44,7 @@ import {
   useQuantityFormatter,
   useUrlParams
 } from "~/hooks";
-import type { LeaseLiabilityRow } from "~/modules/accounting/lease-liabilities";
+import type { LeaseLiabilityRow } from "~/modules/accounting/accounting.utils";
 import { useLesseeClassificationLabel } from "~/modules/purchasing/ui/Leases";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";

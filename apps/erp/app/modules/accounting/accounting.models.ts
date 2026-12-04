@@ -95,15 +95,17 @@ export const accountClassTypes = [
 
 export const financialReportColumns = ["month", "quarter", "year"] as const;
 
-// Pin/unpin toggle on the reports hub (/x/accounting/reports)
+/** Pin/unpin toggle on the reports hub (/x/accounting/reports) */
 export const reportPinValidator = z.object({
   reportKey: z.string().min(1),
   pinned: z.enum(["true", "false"])
 });
 
-// URL search params for the /x/reports financial statements. Parsed with
-// safeParse in the loaders — invalid params fall back to defaults rather than
-// failing the report.
+/**
+ * URL search params for the /x/reports financial statements. Parsed with
+ * safeParse in the loaders — invalid params fall back to defaults rather than
+ * failing the report.
+ */
 export const financialReportParamsValidator = z.object({
   companies: z.string().optional(),
   startDate: z
@@ -133,8 +135,10 @@ export const analyticsReportKeys = [
 ] as const;
 export type AnalyticsReportKey = (typeof analyticsReportKeys)[number];
 
-// Account scope: exactly one selector. "scrapAccounts" resolves at runtime to
-// accountDefault.scrapAccount (getScrapAccountIds in accounting.service.ts).
+/**
+ * Account scope: exactly one selector. "scrapAccounts" resolves at runtime to
+ * accountDefault.scrapAccount (getScrapAccountIds in accounting.service.ts).
+ */
 export type AnalyticsAccountScope =
   | { classes: (typeof accountClassTypes)[number][] }
   | { types: (typeof accountTypes)[number][] }
@@ -182,10 +186,12 @@ export const analyticsReports: Record<
 export const pivotMeasures = ["amount", "quantity", "count"] as const;
 export type PivotMeasure = (typeof pivotMeasures)[number];
 
-// Purchases report — grouping fields (columns on the purchase invoice line /
-// its header), NOT journal dimensions. The purchases pivot RPC resolves each
-// to a value id; the report reuses the shared PivotState (rows/columnAxis hold
-// these field keys).
+/**
+ * Purchases report — grouping fields (columns on the purchase invoice line /
+ * its header), NOT journal dimensions. The purchases pivot RPC resolves each
+ * to a value id; the report reuses the shared PivotState (rows/columnAxis hold
+ * these field keys).
+ */
 export const purchaseGroupingFields = [
   "supplier",
   "supplierType",
@@ -204,15 +210,17 @@ export const pivotColumnAxisValidator = z.discriminatedUnion("type", [
 ]);
 export type PivotColumnAxis = z.infer<typeof pivotColumnAxisValidator>;
 
-// Pivot state, encoded in the URL as:
-//   rows    = comma-separated dimension ids (or "et:<entityType>" aliases), max 2
-//   col     = "period:month|quarter|year" or "dim:<dimensionId>"
-//   measure = amount|quantity|count; pct=1 for percent-of-column-total
-//   filters = URL-encoded JSON [{dimensionId, valueIds}]
-//   accounts = comma-separated account ids narrowing the report's account scope
-//   sort    = "<columnKey|__total__|__label__>:asc|desc" (row sort; omit for the
-//             default ABS(measure) descending)
-//   startDate/endDate — same params ReportFilters writes
+/**
+ * Pivot state, encoded in the URL as:
+ *   rows    = comma-separated dimension ids (or "et:<entityType>" aliases), max 2
+ *   col     = "period:month|quarter|year" or "dim:<dimensionId>"
+ *   measure = amount|quantity|count; pct=1 for percent-of-column-total
+ *   filters = URL-encoded JSON [{dimensionId, valueIds}]
+ *   accounts = comma-separated account ids narrowing the report's account scope
+ *   sort    = "<columnKey|__total__|__label__>:asc|desc" (row sort; omit for the
+ *             default ABS(measure) descending)
+ *   startDate/endDate — same params ReportFilters writes
+ */
 export const pivotStateValidator = z.object({
   rows: z.array(z.string().min(1)).max(2).default([]),
   columnAxis: pivotColumnAxisValidator.default({
@@ -284,8 +292,10 @@ export function applyPivotDisplayParams(
 
 export const reportViewVisibilities = ["Private", "Company"] as const;
 
-// Save-view modal on the analytics reports; config is a JSON-encoded
-// PivotState re-parsed with pivotStateValidator in the route action.
+/**
+ * Save-view modal on the analytics reports; config is a JSON-encoded
+ * PivotState re-parsed with pivotStateValidator in the route action.
+ */
 export const reportViewValidator = z.object({
   id: zfd.text(z.string().optional()),
   reportKey: z.enum(analyticsReportKeys),
@@ -450,9 +460,11 @@ export const currencyValidator = z.object({
   )
 });
 
-// The currency drawer saves its config and its exchange rate with one button.
-// The rate is pinned as an override only when it differs from the rate in
-// effect, so saving the config never freezes the market rate.
+/**
+ * The currency drawer saves its config and its exchange rate with one button.
+ * The rate is pinned as an override only when it differs from the rate in
+ * effect, so saving the config never freezes the market rate.
+ */
 export const currencyFormValidator = currencyValidator.extend({
   rate: zfd.numeric(
     z.number().positive({ message: "Rate must be positive" }).optional()
@@ -799,8 +811,10 @@ export const journalEntrySourceTypes = [
   "Lease Run"
 ] as const;
 
-// Provisional: written before the accounting cutover, counts nowhere.
-// Superseded: a Provisional journal dated before the cutover.
+/**
+ * Provisional: written before the accounting cutover, counts nowhere.
+ * Superseded: a Provisional journal dated before the cutover.
+ */
 export const journalEntryStatuses = Constants.public.Enums.journalEntryStatus;
 
 export const periodCloseStatuses = ["Open", "Locked", "Closed"] as const;
@@ -833,15 +847,19 @@ export const periodCloseTaskTypes = ["Auto", "Action", "Manual"] as const;
 export const periodCloseTaskSeverities = ["Blocker", "Warning"] as const;
 export const periodCloseTaskStatuses = ["Open", "Done", "Skipped"] as const;
 
-// Complete an Action/Manual checklist task (Auto tasks are system-evaluated).
+/**
+ * Complete an Action/Manual checklist task (Auto tasks are system-evaluated).
+ */
 export const closeTaskCompleteValidator = z.object({
   intent: z.literal("completeTask"),
   taskId: z.string().min(1, { message: "Task is required" }),
   notes: zfd.text(z.string().optional())
 });
 
-// Skip a Warning/Manual task — a non-empty reason is always required, and the
-// service additionally rejects skipping Blocker tasks.
+/**
+ * Skip a Warning/Manual task — a non-empty reason is always required, and the
+ * service additionally rejects skipping Blocker tasks.
+ */
 export const closeTaskSkipValidator = z.object({
   intent: z.literal("skipTask"),
   taskId: z.string().min(1, { message: "Task is required" }),
@@ -851,7 +869,9 @@ export const closeTaskSkipValidator = z.object({
     .min(1, { message: "A reason is required to skip a task" })
 });
 
-// Add an ad-hoc task to a single period's checklist (definitionId stays null).
+/**
+ * Add an ad-hoc task to a single period's checklist (definitionId stays null).
+ */
 export const addCloseTaskValidator = z.object({
   intent: z.literal("addTask"),
   periodId: z.string().min(1, { message: "Period is required" }),
@@ -863,7 +883,7 @@ export const addCloseTaskValidator = z.object({
   assigneeId: zfd.text(z.string().optional())
 });
 
-// Create/update a company-level close task definition (template row).
+/** Create/update a company-level close task definition (template row). */
 export const periodCloseTaskDefinitionValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
@@ -1405,8 +1425,10 @@ const registrationDatesInOrder = {
   path: ["endDate"]
 };
 
-// Plain-zod fields, read by the service functions (and MCP) as they are; the
-// form validators below wrap the same fields with `zfd` preprocessors.
+/**
+ * Plain-zod fields, read by the service functions (and MCP) as they are; the
+ * form validators below wrap the same fields with `zfd` preprocessors.
+ */
 export const taxCodeComponentFields = {
   id: z
     .string()

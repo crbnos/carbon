@@ -279,7 +279,7 @@ export const SERVICES: ItemSpec[] = [
   }
 ];
 
-// Make parts — BOM/BOP built programmatically in the tier
+/** Make parts — BOM/BOP built programmatically in the tier */
 export const MAKE_PARTS: ItemSpec[] = [
   {
     readableId: "SAT-1000",
@@ -373,10 +373,12 @@ export const MAKE_PARTS: ItemSpec[] = [
   }
 ];
 
-// BOMs and BOPs, in the order they are inserted.
-// Fractional per-unit quantities are kept to halves, quarters and eighths.
-// Extended quantity is float multiplication, so 0.05 x 3 renders as
-// 0.15000000000000002 on the shop floor — these values multiply out clean.
+/**
+ * BOMs and BOPs, in the order they are inserted.
+ * Fractional per-unit quantities are kept to halves, quarters and eighths.
+ * Extended quantity is float multiplication, so 0.05 x 3 renders as
+ * 0.15000000000000002 on the shop floor — these values multiply out clean.
+ */
 export const METHODS: MakeMethodSpec[] = [
   {
     readableId: "BUS-STR-001",
@@ -725,7 +727,6 @@ export const METHODS: MakeMethodSpec[] = [
   }
 ];
 
-// Which supplier can supply what
 export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   {
     supplier: "CelestialElex",
@@ -803,8 +804,10 @@ export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   }
 ];
 
-// PROP-001 still names VLV-SOLENOID-LP (8 on shelf A3-L2), so Consume First
-// keeps pulling the old valve until the shelf is empty, then swaps to Gen2.
+/**
+ * PROP-001 still names VLV-SOLENOID-LP (8 on shelf A3-L2), so Consume First
+ * keeps pulling the old valve until the shelf is empty, then swaps to Gen2.
+ */
 export const SUPERSESSIONS: SupersessionSpec[] = [
   {
     predecessor: "VLV-SOLENOID-LP",
@@ -916,7 +919,9 @@ export const REVISION_LADDER: RevisionLadderSpec[] = [
   }
 ];
 
-// A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+/**
+ * A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+ */
 export const INSPECTION_PLANS: InspectionPlanSpec[] = [
   {
     key: "EPS-PCB-FPT",

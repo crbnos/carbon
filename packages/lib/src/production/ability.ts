@@ -15,8 +15,10 @@ type Client = SupabaseClient<Database>;
 export type ProcessAbilityPolicy =
   Database["public"]["Enums"]["processAbilityPolicy"];
 
-// What an operator lacks to work on an operation whose process requires an
-// ability. getAbilityShortfall returns null when nothing is missing.
+/**
+ * What an operator lacks to work on an operation whose process requires an
+ * ability. getAbilityShortfall returns null when nothing is missing.
+ */
 export type AbilityShortfall = {
   policy: ProcessAbilityPolicy;
   processName: string;
@@ -108,8 +110,10 @@ function abilityRefusalMessage(shortfall: AbilityShortfall): string {
   return `You need the ${shortfall.processName} ability to work on this operation.${expired} ${how}`;
 }
 
-// The refusal text when the operator may not do production work on this
-// operation (the process's policy is 'Block'); null when the work may go ahead.
+/**
+ * The refusal text when the operator may not do production work on this
+ * operation (the process's policy is 'Block'); null when the work may go ahead.
+ */
 export async function abilityBlockRefusal(
   client: Client,
   args: { operationId: string; employeeId: string; companyId: string }

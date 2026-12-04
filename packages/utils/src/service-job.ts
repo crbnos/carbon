@@ -8,6 +8,7 @@
 // Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md`
 
 import type { Database } from "@carbon/database";
+import { serviceJobStatus } from "@carbon/database/lifecycle";
 import { equals, round } from "@carbon/database/precision";
 
 type Enums = Database["public"]["Enums"];
@@ -17,16 +18,10 @@ type ServiceBillingMethod = Enums["serviceBillingMethod"];
 type ServiceEstimateStatus = Enums["serviceEstimateStatus"];
 
 /** A Completed, Invoiced or Cancelled job takes no more edits. */
-export const SERVICE_JOB_LOCKED_STATUSES = [
-  "Completed",
-  "Invoiced",
-  "Cancelled"
-] as const satisfies readonly ServiceJobStatus[];
+export const SERVICE_JOB_LOCKED_STATUSES = serviceJobStatus.sets.locked;
 
 export function isServiceJobLocked(status: string | null | undefined): boolean {
-  return SERVICE_JOB_LOCKED_STATUSES.includes(
-    status as (typeof SERVICE_JOB_LOCKED_STATUSES)[number]
-  );
+  return serviceJobStatus.is("locked", status);
 }
 
 /**

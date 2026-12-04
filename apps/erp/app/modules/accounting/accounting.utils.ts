@@ -2,9 +2,28 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { journalReference } from "@carbon/database";
+import { journalReference, type Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import {
+  ACCOUNT_DEFAULT_COLUMNS,
+  ACCOUNT_TYPES,
+  type AccountImportContext,
+  type AccountType,
+  assetClassKey,
+  assetClassLabel,
+  type ChartImportRow,
+  classOfAccountType,
+  type DefaultImportRow,
+  FIXED_ASSET_CLASS_COLUMNS,
+  ROLE_NAMES,
+  requiredRoles
+} from "@carbon/database/account-import";
 import { dayBeforeCutover } from "@carbon/database/accounting-cutover";
+import {
+  debitSigned,
+  isAccountClass,
+  type AccountClass
+} from "@carbon/database/ledger";
 import { applyRate, equals, round } from "@carbon/database/precision";
 import {
   chargedTaxPercent,
@@ -13,9 +32,11 @@ import {
   type TaxCodeInput,
   type TaxComponentInput
 } from "@carbon/database/tax-components";
+import { parseCsv, parseCsvLines, type CsvLine } from "@carbon/files/csv";
 import {
   type PeriodPostingSource,
-  toStoredAmount
+  toStoredAmount,
+  fiscalYearAndPeriodFor
 } from "@carbon/utils/accounting";
 import {
   CalendarDate,
@@ -1599,11 +1620,13 @@ export function taxCodeRate(code: TaxCodeInput, date: string): number {
   return round(effectiveTaxPercent(effectiveComponents(code, date)));
 }
 
-// The "Lock the period" checklist step is an Action task whose completion IS the
-// Open -> Locked transition. Its status is derived from the period's closeStatus
-// (Locked/Closed => Done) rather than a stored task status, and its button drives
-// lock/unlock instead of a generic "Mark Done". Identified by name (a stable,
-// non-deletable system definition).
+/**
+ * The "Lock the period" checklist step is an Action task whose completion IS the
+ * Open -> Locked transition. Its status is derived from the period's closeStatus
+ * (Locked/Closed => Done) rather than a stored task status, and its button drives
+ * lock/unlock instead of a generic "Mark Done". Identified by name (a stable,
+ * non-deletable system definition).
+ */
 export const LOCK_PERIOD_TASK_NAME = "Lock the period";
 
 /**
@@ -1813,6 +1836,1242 @@ export const importChartOfAccountsPermission = {
   "accounting.defaultAccounts": "Edit",
   "accounting.assetClasses": "Edit"
 } satisfies PageGate;
+
+// Trial balance
+
+/**
+ * The account fields a trial balance row is built from. Balances arrive
+ * natural-signed (positive = the account's normal side), as the balance RPC
+ * returns them.
+ */
+export type TrialBalanceAccount = {
+  id: string;
+  number: string | null;
+  name: string | null;
+  class: string | null;
+  incomeBalance?: string | null;
+  isGroup: boolean | null;
+  balanceAtDate?: number | null;
+  netChange?: number | null;
+  translatedBalance?: number | null;
+  /** Gross debits in the range, a magnitude. Without them the net change is
+   *  shown on its side. */
+  debits?: number | null;
+  /** Gross credits in the range, a magnitude. */
+  credits?: number | null;
+};
+
+/**
+ * One posting account of the trial balance. Balances are debit-signed — a
+ * debit is positive and a credit negative, whatever the account's class — so
+ * every column sums the way an accountant reads it: Beginning, Year-End Close
+ * and Ending total zero, and Debits equal Credits. `debits` / `credits` are
+ * magnitudes; `close` is what moved to Retained Earnings at a fiscal year end
+ * inside the range, debit-signed. Each row holds
+ * `beginning + debits − credits + close = ending`.
+ */
+export type TrialBalanceRow = {
+  id: string;
+  number: string | null;
+  name: string | null;
+  beginning: number;
+  debits: number;
+  credits: number;
+  close: number;
+  ending: number;
+  translatedEnding: number | null;
+};
+
+export type TrialBalanceTotals = Omit<
+  TrialBalanceRow,
+  "id" | "number" | "name" | "translatedEnding"
+> & { translatedEnding: number | null };
+
+function toDebitSigned(accountClass: string | null, amount: number) {
+  return isAccountClass(accountClass)
+    ? debitSigned(accountClass, amount)
+    : amount;
+}
+
+/**
+ * Closes the income statement into Retained Earnings at each fiscal year end,
+ * as a posted year-end close would, without posting one. Revenue and Expense
+ * accounts keep only the activity of the fiscal year that holds the date
+ * (Beginning: the year holding the range start; Ending: the year holding the
+ * range end), and Retained Earnings takes everything earlier. Balances stay
+ * natural-signed, and `netChange` becomes `ending − beginning`, so a range that
+ * crosses a fiscal year end carries the close in it.
+ *
+ * `closedAtStart` / `closedAtEnd` are each account's cumulative natural-signed
+ * balance on the day before the fiscal year holding the range start / end
+ * begins. With no Retained Earnings account the balances are returned as they
+ * are, because the profit would have nowhere to go.
+ */
+export function closeIncomeStatement<T extends TrialBalanceAccount>(
+  accounts: T[],
+  args: {
+    retainedEarningsAccountId: string | null | undefined;
+    closedAtStart: Record<string, number>;
+    closedAtEnd: Record<string, number>;
+  }
+): T[] {
+  // The defaults save does not check the class of the account it maps, and a
+  // profit closed anywhere but a Balance Sheet equity account would not tie.
+  const retainedEarnings = accounts.find(
+    (a) =>
+      a.id === args.retainedEarningsAccountId &&
+      !a.isGroup &&
+      a.class === "Equity" &&
+      a.incomeBalance !== "Income Statement"
+  );
+  if (!retainedEarnings) return accounts;
+
+  const isIncomeStatement = (a: T) =>
+    !a.isGroup && a.incomeBalance === "Income Statement";
+
+  // Debit-signed income statement total moved to Retained Earnings.
+  let closedStart = 0;
+  let closedEnd = 0;
+  for (const a of accounts) {
+    if (!isIncomeStatement(a)) continue;
+    closedStart += toDebitSigned(a.class, args.closedAtStart[a.id] ?? 0);
+    closedEnd += toDebitSigned(a.class, args.closedAtEnd[a.id] ?? 0);
+  }
+
+  return accounts.map((a) => {
+    const ending = a.balanceAtDate ?? 0;
+    const beginning = ending - (a.netChange ?? 0);
+    let rolledEnding: number;
+    let rolledBeginning: number;
+    if (isIncomeStatement(a)) {
+      rolledEnding = ending - (args.closedAtEnd[a.id] ?? 0);
+      rolledBeginning = beginning - (args.closedAtStart[a.id] ?? 0);
+    } else if (a.id === retainedEarnings.id) {
+      rolledEnding = ending + toDebitSigned(a.class, closedEnd);
+      rolledBeginning = beginning + toDebitSigned(a.class, closedStart);
+    } else {
+      return a;
+    }
+    return {
+      ...a,
+      balanceAtDate: rolledEnding,
+      netChange: rolledEnding - rolledBeginning
+    };
+  });
+}
+
+/**
+ * The trial balance: every posting account (never a group — a group's balance
+ * is its accounts' balances counted again) in account-number order, filtered
+ * by number or name.
+ */
+export function getTrialBalanceRows(
+  accounts: TrialBalanceAccount[],
+  search: string
+): TrialBalanceRow[] {
+  const query = search.trim().toLowerCase();
+
+  return accounts
+    .filter((account) => !account.isGroup)
+    .filter(
+      (account) =>
+        !query ||
+        account.name?.toLowerCase().includes(query) ||
+        account.number?.toLowerCase().includes(query)
+    )
+    .sort(
+      (a, b) =>
+        (a.number ?? "").localeCompare(b.number ?? "", undefined, {
+          numeric: true
+        }) || (a.name ?? "").localeCompare(b.name ?? "")
+    )
+    .map((account) => {
+      const ending = toDebitSigned(account.class, account.balanceAtDate ?? 0);
+      const netChange = toDebitSigned(account.class, account.netChange ?? 0);
+      const beginning = ending - netChange;
+      const hasGross = account.debits != null && account.credits != null;
+      const debits = hasGross
+        ? (account.debits ?? 0)
+        : netChange > 0
+          ? netChange
+          : 0;
+      const credits = hasGross
+        ? (account.credits ?? 0)
+        : netChange < 0
+          ? -netChange
+          : 0;
+      return {
+        id: account.id,
+        number: account.number,
+        name: account.name,
+        beginning,
+        debits,
+        credits,
+        close: round(netChange - (debits - credits)),
+        ending,
+        translatedEnding:
+          account.translatedBalance == null
+            ? null
+            : toDebitSigned(account.class, account.translatedBalance)
+      };
+    });
+}
+
+/**
+ * A row as the account ledger drawer's summary: `netChange` is the movement
+ * its lines add up to, and `close` the unposted part no line shows, so
+ * `opening + netChange + close = closing`.
+ */
+export function trialBalanceLedgerSummary(row: TrialBalanceRow) {
+  return {
+    opening: row.beginning,
+    netChange: round(row.debits - row.credits),
+    close: row.close,
+    closing: row.ending
+  };
+}
+
+/** Column totals, summed first and rounded once. */
+export function getTrialBalanceTotals(
+  rows: TrialBalanceRow[]
+): TrialBalanceTotals {
+  let beginning = 0;
+  let debits = 0;
+  let credits = 0;
+  let close = 0;
+  let ending = 0;
+  let translatedEnding: number | null = null;
+  for (const row of rows) {
+    beginning += row.beginning;
+    debits += row.debits;
+    credits += row.credits;
+    close += row.close;
+    ending += row.ending;
+    if (row.translatedEnding != null) {
+      translatedEnding = (translatedEnding ?? 0) + row.translatedEnding;
+    }
+  }
+  return {
+    beginning: round(beginning),
+    debits: round(debits),
+    credits: round(credits),
+    close: round(close),
+    ending: round(ending),
+    translatedEnding: translatedEnding == null ? null : round(translatedEnding)
+  };
+}
+
+/** The Year-End Close column shows only when the range crosses a fiscal year
+ *  end, i.e. some row moved a balance to Retained Earnings. */
+export function hasYearEndClose(rows: TrialBalanceRow[]) {
+  return rows.some((row) => row.close !== 0);
+}
+
+// Trial balance CSV import
+
+// The prior system's trial balance as a CSV, imported in the accounting enable
+// wizard. Pure: the route reads the chart of accounts and saves the lines.
+
+/** The columns the CSV must have, by header name. */
+export const TRIAL_BALANCE_CSV_COLUMNS = [
+  "accountNumber",
+  "debit",
+  "credit"
+] as const;
+
+type AmountColumn = "debit" | "credit";
+
+/**
+ * Why a CSV was not imported. Each error carries what the editor needs to say
+ * it in the user's language. `line` is the line in the file; the header is
+ * line 1.
+ */
+export type TrialBalanceCsvError =
+  | { code: "empty-file" }
+  | { code: "missing-columns"; columns: string[] }
+  | { code: "missing-account-number"; line: number }
+  | {
+      code: "invalid-amount";
+      line: number;
+      accountNumber: string;
+      column: AmountColumn;
+      value: string;
+    }
+  | {
+      // A comma in an amount: a decimal comma (1234,56), both separators
+      // (1.234,56 or 1,234.56) or a thousands separator (1,234). The import
+      // cannot tell them apart, so it refuses them all.
+      code: "ambiguous-amount";
+      line: number;
+      accountNumber: string;
+      column: AmountColumn;
+      value: string;
+    }
+  | {
+      code: "duplicate-account";
+      line: number;
+      firstLine: number;
+      accountNumber: string;
+    }
+  | { code: "unknown-account"; accountNumber: string };
+
+/** A row of the CSV, with its amounts. */
+export type TrialBalanceCsvRow = {
+  line: number;
+  accountNumber: string;
+  debit: number;
+  credit: number;
+};
+
+/** A row mapped to its account. */
+export type TrialBalanceCsvLine = {
+  accountId: string;
+  debit: number;
+  credit: number;
+};
+
+type AmountResult =
+  | { amount: number }
+  | { error: "invalid-amount" | "ambiguous-amount" };
+
+/**
+ * A CSV amount: empty is zero; otherwise digits with an optional point and
+ * decimals, zero or more. A comma is refused rather than guessed: `1,234` is
+ * a thousand in one convention and one and a fraction in another.
+ */
+export function parseTrialBalanceAmount(value: unknown): AmountResult {
+  const text = String(value ?? "").trim();
+  if (text === "") return { amount: 0 };
+  if (text.includes(",")) return { error: "ambiguous-amount" };
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return { error: "invalid-amount" };
+  return { amount: Number(text) };
+}
+
+/**
+ * The rows of a trial balance CSV with the columns `accountNumber`, `debit`
+ * and `credit`, or every reason it cannot be imported. A row may carry both a
+ * debit and a credit: the saved journal nets them. An account number on two
+ * rows is refused rather than summed.
+ */
+export function parseTrialBalanceCsv(
+  csv: string
+):
+  | { rows: TrialBalanceCsvRow[]; errors: null }
+  | { rows: null; errors: TrialBalanceCsvError[] } {
+  const parsed = parseCsv<Record<string, unknown>>(csv);
+  const missing = TRIAL_BALANCE_CSV_COLUMNS.filter(
+    (column) => !parsed.fields.includes(column)
+  );
+  if (missing.length > 0) {
+    return {
+      rows: null,
+      errors: [{ code: "missing-columns", columns: missing }]
+    };
+  }
+
+  const errors: TrialBalanceCsvError[] = [];
+  const rows: TrialBalanceCsvRow[] = [];
+  const firstLineByAccount = new Map<string, number>();
+  parsed.rows.forEach((row, index) => {
+    const line = index + 2;
+    const accountNumber = String(row.accountNumber ?? "").trim();
+    if (!accountNumber) {
+      errors.push({ code: "missing-account-number", line });
+      return;
+    }
+
+    const firstLine = firstLineByAccount.get(accountNumber);
+    if (firstLine !== undefined) {
+      errors.push({
+        code: "duplicate-account",
+        line,
+        firstLine,
+        accountNumber
+      });
+      return;
+    }
+    firstLineByAccount.set(accountNumber, line);
+
+    const amounts: Partial<Record<AmountColumn, number>> = {};
+    for (const column of ["debit", "credit"] as const) {
+      const result = parseTrialBalanceAmount(row[column]);
+      if ("error" in result) {
+        errors.push({
+          code: result.error,
+          line,
+          accountNumber,
+          column,
+          value: String(row[column] ?? "").trim()
+        });
+      } else {
+        amounts[column] = result.amount;
+      }
+    }
+    if (amounts.debit !== undefined && amounts.credit !== undefined) {
+      rows.push({
+        line,
+        accountNumber,
+        debit: amounts.debit,
+        credit: amounts.credit
+      });
+    }
+  });
+
+  return errors.length > 0 ? { rows: null, errors } : { rows, errors: null };
+}
+
+/**
+ * The CSV's rows on their accounts, by account number. A row with neither a
+ * debit nor a credit is dropped. Every number with no account is an error.
+ */
+export function mapTrialBalanceAccounts(
+  rows: TrialBalanceCsvRow[],
+  accountIdByNumber: ReadonlyMap<string, string>
+):
+  | { lines: TrialBalanceCsvLine[]; errors: null }
+  | { lines: null; errors: TrialBalanceCsvError[] } {
+  const errors: TrialBalanceCsvError[] = [];
+  const lines: TrialBalanceCsvLine[] = [];
+  for (const row of rows) {
+    const accountId = accountIdByNumber.get(row.accountNumber);
+    if (!accountId) {
+      errors.push({
+        code: "unknown-account",
+        accountNumber: row.accountNumber
+      });
+    } else if (row.debit !== 0 || row.credit !== 0) {
+      lines.push({ accountId, debit: row.debit, credit: row.credit });
+    }
+  }
+  return errors.length > 0 ? { lines: null, errors } : { lines, errors: null };
+}
+
+// Chart of accounts CSV import
+
+// The two files of a chart of accounts import. The chart says which accounts
+// exist; the default accounts file says which of them each default role uses.
+// Pure: the route plans and applies the rows
+// (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+
+/** The columns of the chart template, in order. */
+export const CHART_CSV_COLUMNS = [
+  "Account Number",
+  "Account Name",
+  "Class",
+  "Type",
+  "Group"
+] as const;
+
+type ChartTemplateRow = Record<(typeof CHART_CSV_COLUMNS)[number], string>;
+
+/** The chart template: the group's active accounts, by number, under their
+ *  group. Uploaded unchanged, it keeps every account as it is. */
+export function chartTemplate(ctx: AccountImportContext): ChartTemplateRow[] {
+  const groupName = new Map(
+    ctx.chart.filter((a) => a.isGroup).map((a) => [a.id, a.name])
+  );
+  return ctx.chart
+    .filter((a) => !a.isGroup && a.active)
+    .sort((a, b) =>
+      (a.number ?? "").localeCompare(b.number ?? "", undefined, {
+        numeric: true
+      })
+    )
+    .map((a) => ({
+      "Account Number": a.number ?? "",
+      "Account Name": a.name,
+      Class: a.class ?? "",
+      Type: a.accountType ?? "",
+      Group: a.parentId ? (groupName.get(a.parentId) ?? "") : ""
+    }));
+}
+
+/** The columns of the default accounts template, in order. */
+export const DEFAULT_ACCOUNTS_CSV_COLUMNS = [
+  "Key",
+  "Default",
+  "Required",
+  "Current Account",
+  "Account Number"
+] as const;
+
+type DefaultAccountsTemplateRow = Record<
+  (typeof DEFAULT_ACCOUNTS_CSV_COLUMNS)[number],
+  string
+>;
+
+/** The default accounts template: one row per default role of the importing
+ *  company, then one per account of each fixed asset class in the group. The
+ *  Account Number column is left blank for the customer's numbers. */
+export function defaultAccountsTemplate(
+  ctx: AccountImportContext
+): DefaultAccountsTemplateRow[] {
+  const accountById = new Map(ctx.chart.map((a) => [a.id, a]));
+  const label = (accountId: string | null | undefined) => {
+    const account = accountId ? accountById.get(accountId) : undefined;
+    if (!account) return "";
+    return account.number ? `${account.number} ${account.name}` : account.name;
+  };
+  const required = new Set<string>(requiredRoles());
+  const defaults = ctx.defaultsByCompany[ctx.importingCompanyId];
+
+  const roles = ACCOUNT_DEFAULT_COLUMNS.map((column) => ({
+    Key: column,
+    Default: ROLE_NAMES[column],
+    Required: required.has(column) ? "Yes" : "No",
+    "Current Account": label(defaults?.[column]),
+    "Account Number": ""
+  }));
+
+  // Every class name of the group: the planner needs each one's accounts.
+  // The importing company's class shows its current accounts.
+  const classByName = new Map<string, (typeof ctx.fixedAssetClasses)[number]>();
+  for (const fac of ctx.fixedAssetClasses) {
+    const seen = classByName.get(fac.name);
+    if (!seen || fac.companyId === ctx.importingCompanyId) {
+      classByName.set(fac.name, fac);
+    }
+  }
+  const assetClasses = [...classByName.values()].flatMap((fac) =>
+    FIXED_ASSET_CLASS_COLUMNS.map((column) => ({
+      Key: assetClassKey(fac.name, column),
+      Default: assetClassLabel(fac.name, column),
+      Required: "Yes",
+      "Current Account": label(fac.accounts[column]),
+      "Account Number": ""
+    }))
+  );
+
+  return [...roles, ...assetClasses];
+}
+
+/** Why a file was not read. `line` is the line in the file; the header is 1. */
+export type AccountImportCsvError =
+  | { code: "empty-file" }
+  | { code: "unreadable-file" }
+  | { code: "too-large" }
+  | { code: "missing-columns"; columns: string[] }
+  | { code: "missing-number"; line: number }
+  | { code: "missing-name"; line: number }
+  | { code: "missing-group"; line: number }
+  | { code: "missing-key"; line: number }
+  | { code: "invalid-class"; line: number; value: string };
+
+type CsvResult<Row> =
+  | { rows: Row[]; errors: null }
+  | { rows: null; errors: AccountImportCsvError[] };
+
+const normalize = (value: string) =>
+  value.trim().toLowerCase().replace(/\s+/g, " ");
+
+const CLASS_SYNONYMS: Record<string, AccountClass> = {
+  asset: "Asset",
+  assets: "Asset",
+  liability: "Liability",
+  liabilities: "Liability",
+  equity: "Equity",
+  revenue: "Revenue",
+  revenues: "Revenue",
+  income: "Revenue",
+  "other income": "Revenue",
+  expense: "Expense",
+  expenses: "Expense",
+  "other expense": "Expense",
+  "cost of goods sold": "Expense",
+  "cost of sales": "Expense"
+};
+
+/** An account class from the words a chart export uses, or null. */
+export function normalizeAccountClass(value: string): AccountClass | null {
+  return CLASS_SYNONYMS[normalize(value)] ?? null;
+}
+
+const TYPE_SYNONYMS: Record<string, AccountType> = {
+  "accounts receivable (a/r)": "Accounts Receivable",
+  "accounts payable (a/p)": "Accounts Payable",
+  "current asset": "Other Current Asset",
+  "current assets": "Other Current Asset",
+  "other current assets": "Other Current Asset",
+  "fixed assets": "Fixed Asset",
+  "other assets": "Other Asset",
+  "current liability": "Other Current Liability",
+  "current liabilities": "Other Current Liability",
+  "other current liabilities": "Other Current Liability",
+  "credit card": "Credit Card",
+  "credit cards": "Credit Card",
+  "long term liabilities": "Long Term Liability",
+  "long-term liability": "Long Term Liability",
+  equity: "Equity - No Close",
+  "cost of sales": "Cost of Goods Sold",
+  cogs: "Cost of Goods Sold",
+  expenses: "Expense",
+  "other expenses": "Other Expense",
+  revenue: "Income"
+};
+
+/** A Carbon account type from the words a chart export uses, or null. */
+export function normalizeAccountType(value: string): AccountType | null {
+  const wanted = normalize(value);
+  const exact = ACCOUNT_TYPES.find((t) => normalize(t) === wanted);
+  return exact ?? TYPE_SYNONYMS[wanted] ?? null;
+}
+
+/** The header and the records after it, or why the file cannot be read. */
+function readCsv(
+  csv: string
+):
+  | { header: string[]; records: CsvLine[]; error: null }
+  | { error: AccountImportCsvError } {
+  const { lines, errors } = parseCsvLines(csv);
+  if (errors.some((e) => e.type === "Quotes")) {
+    return { error: { code: "unreadable-file" } };
+  }
+  const [header, ...records] = lines;
+  if (!header) return { error: { code: "empty-file" } };
+  return {
+    header: header.cells.map(normalize),
+    records,
+    error: null
+  };
+}
+
+// Header names other systems export, in the order they are tried. A column
+// is used once, so "Account" names the number when both could match.
+const CHART_COLUMN_ALIASES = {
+  number: [
+    "account number",
+    "account code",
+    "account no",
+    "account num",
+    "acct number",
+    "acct code",
+    "acct no",
+    "gl account",
+    "gl account number",
+    "gl code",
+    "code",
+    "number",
+    "no",
+    "account"
+  ],
+  name: [
+    "account name",
+    "name",
+    "account description",
+    "account title",
+    "description",
+    "title",
+    "full name"
+  ],
+  class: [
+    "class",
+    "account class",
+    "account type",
+    "category",
+    "account category",
+    "classification",
+    "type"
+  ],
+  type: [
+    "account subtype",
+    "subtype",
+    "sub type",
+    "detail type",
+    "account detail type",
+    "type"
+  ],
+  group: [
+    "group",
+    "group name",
+    "account group",
+    "parent grouping",
+    "parent group",
+    "grouping",
+    "parent account",
+    "parent",
+    "report group"
+  ],
+  status: ["status", "active", "is active", "account status"]
+} as const;
+
+type ChartField = keyof typeof CHART_COLUMN_ALIASES;
+
+const CHART_FIELD_LABELS: Record<"number" | "name" | "group", string> = {
+  number: "Account Number",
+  name: "Account Name",
+  group: "Group"
+};
+
+/** The column index of each field: the first unused header that matches. */
+function matchColumns(header: string[]) {
+  const columns: Partial<Record<ChartField, number>> = {};
+  const used = new Set<number>();
+  for (const field of Object.keys(CHART_COLUMN_ALIASES) as ChartField[]) {
+    for (const alias of CHART_COLUMN_ALIASES[field]) {
+      const index = header.findIndex((h, i) => !used.has(i) && h === alias);
+      if (index !== -1) {
+        columns[field] = index;
+        used.add(index);
+        break;
+      }
+    }
+  }
+  return columns;
+}
+
+const INACTIVE = new Set(["inactive", "archived", "false", "no", "0"]);
+
+/** The customer's chart of accounts: one row per account. */
+export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
+  const file = readCsv(csv);
+  if (file.error) return { rows: null, errors: [file.error] };
+  const columns = matchColumns(file.header);
+  const missing = (["number", "name", "group"] as const)
+    .filter((field) => columns[field] === undefined)
+    .map((field) => CHART_FIELD_LABELS[field]);
+  if (missing.length > 0) {
+    return {
+      rows: null,
+      errors: [{ code: "missing-columns", columns: missing }]
+    };
+  }
+  if (file.records.length === 0) {
+    return { rows: null, errors: [{ code: "empty-file" }] };
+  }
+
+  const errors: AccountImportCsvError[] = [];
+  const rows: ChartImportRow[] = [];
+  for (const { line, cells } of file.records) {
+    const read = (field: ChartField) => {
+      const index = columns[field];
+      return index === undefined ? "" : (cells[index] ?? "");
+    };
+    // An inactive account in the export is not part of the new chart.
+    if (INACTIVE.has(normalize(read("status")))) continue;
+    const number = read("number");
+    const name = read("name");
+    const group = read("group");
+    if (!number) errors.push({ code: "missing-number", line });
+    if (!name) errors.push({ code: "missing-name", line });
+    if (!group) errors.push({ code: "missing-group", line });
+
+    // Exports often put a type ("Bank") in the class column.
+    const classValue = read("class");
+    const namedClass = classValue ? normalizeAccountClass(classValue) : null;
+    const typeInClass =
+      classValue && !namedClass ? normalizeAccountType(classValue) : null;
+    const accountClass =
+      namedClass ?? (typeInClass ? classOfAccountType(typeInClass) : null);
+    if (classValue && !accountClass) {
+      errors.push({ code: "invalid-class", line, value: classValue });
+    }
+    // A detail type Carbon has no type for falls back to the class's default.
+    const typeValue = read("type");
+    const accountType: AccountType | null =
+      (typeValue ? normalizeAccountType(typeValue) : null) ?? typeInClass;
+
+    if (!number || !name || !group) continue;
+    rows.push({ line, number, name, class: accountClass, accountType, group });
+  }
+
+  return errors.length > 0 ? { rows: null, errors } : { rows, errors: null };
+}
+
+/** The default accounts file: one row per default role, with the number of
+ *  the customer's account that takes it. */
+export function parseDefaultsCsv(csv: string): CsvResult<DefaultImportRow> {
+  const file = readCsv(csv);
+  if (file.error) return { rows: null, errors: [file.error] };
+  // The key is what the template writes; a hand-made file may name the
+  // default by its label instead.
+  const keyIndex = [
+    file.header.indexOf("key"),
+    file.header.indexOf("default")
+  ].find((i) => i !== -1);
+  const numberIndex = file.header.indexOf("account number");
+  if (keyIndex === undefined || numberIndex === -1) {
+    return {
+      rows: null,
+      errors: [
+        {
+          code: "missing-columns",
+          columns: [
+            ...(keyIndex === undefined ? ["Key"] : []),
+            ...(numberIndex === -1 ? ["Account Number"] : [])
+          ]
+        }
+      ]
+    };
+  }
+  if (file.records.length === 0) {
+    return { rows: null, errors: [{ code: "empty-file" }] };
+  }
+
+  const errors: AccountImportCsvError[] = [];
+  const rows: DefaultImportRow[] = [];
+  for (const { line, cells } of file.records) {
+    const key = cells[keyIndex] ?? "";
+    if (!key) {
+      errors.push({ code: "missing-key", line });
+      continue;
+    }
+    rows.push({ line, key, number: cells[numberIndex] || null });
+  }
+
+  return errors.length > 0 ? { rows: null, errors } : { rows, errors: null };
+}
+
+// Lease liabilities
+
+// The lessee's Lease Liabilities report (ASC 842-20-50), pure: the balances
+// and maturity analysis per leased asset, and the lease cost for a period.
+// `getLeaseLiabilities` (accounting.service.ts) reads the rows and calls these.
+
+type LesseeClassification = Database["public"]["Enums"]["lesseeClassification"];
+type CapitalizedClassification = Exclude<LesseeClassification, "Short-Term">;
+
+/** How many fiscal years the maturity analysis lists before "Thereafter". */
+export const LEASE_MATURITY_YEARS = 5;
+
+/** The current portion is the principal of this many schedule lines (one
+ *  year of monthly lines) after `asOf`. */
+const CURRENT_PORTION_LINES = 12;
+
+/** One leased asset (a lease component), with its lease's terms. */
+export type LeaseLiabilityLease = {
+  /** `lease.id`. */
+  id: string;
+  /** `leaseLine.id`: the schedule lines and payments are the asset's. */
+  leaseLineId: string;
+  /** The readable lease number. */
+  leaseId: string;
+  name: string;
+  /** The leased asset's description. */
+  asset: string;
+  supplierName: string | null;
+  /** The lease's status. */
+  status: Database["public"]["Enums"]["leaseStatus"];
+  classification: LesseeClassification | null;
+  commencementDate: string;
+  /** The day the asset left the books — its Termination or Purchase event —
+   *  or null while it has not. An asset of an Active lease can end on its
+   *  own, so this is never the lease's end date. */
+  endedOn: string | null;
+  /** Annual percentage points (6 = 6 %). */
+  discountRate: number;
+  initialLiability: number | null;
+  initialRouAsset: number | null;
+};
+
+/** The lease columns `leaseLiabilityAssets` reads. */
+export type LeaseLiabilityLeaseRow = {
+  id: string;
+  leaseId: string;
+  name: string;
+  supplierName: string | null;
+  status: Database["public"]["Enums"]["leaseStatus"];
+  commencementDate: string;
+  discountRate: number;
+};
+
+/** The leased-asset (`leaseLine`) columns `leaseLiabilityAssets` reads. */
+export type LeaseLiabilityAssetRow = {
+  id: string;
+  leaseId: string;
+  description: string;
+  status: Database["public"]["Enums"]["leaseLineStatus"];
+  lesseeClassification: LesseeClassification | null;
+  initialLiability: number | null;
+  initialRouAsset: number | null;
+};
+
+/** A `leaseEvent` row; only Termination and Purchase end an asset. */
+export type LeaseLiabilityEvent = {
+  leaseLineId: string;
+  eventType: Database["public"]["Enums"]["leaseEventType"];
+  effectiveDate: string;
+};
+
+/**
+ * One entry per leased asset whose lease was read, with its lease's terms and
+ * its own end: the date of its Termination or Purchase event when the asset
+ * is Terminated or Purchased. An asset whose lease is not in `leases` (the
+ * caller reads only leases past Draft and not Cancelled) is left out: those
+ * assets never were on the books.
+ */
+export function leaseLiabilityAssets(
+  leases: LeaseLiabilityLeaseRow[],
+  assets: LeaseLiabilityAssetRow[],
+  events: LeaseLiabilityEvent[]
+): LeaseLiabilityLease[] {
+  const leaseById = new Map(leases.map((lease) => [lease.id, lease]));
+  const endedOn = new Map<string, string>();
+  for (const event of events) {
+    if (event.eventType !== "Termination" && event.eventType !== "Purchase") {
+      continue;
+    }
+    const known = endedOn.get(event.leaseLineId);
+    if (!known || event.effectiveDate > known) {
+      endedOn.set(event.leaseLineId, event.effectiveDate);
+    }
+  }
+  return assets.flatMap((asset) => {
+    const lease = leaseById.get(asset.leaseId);
+    if (!lease) return [];
+    const ended = asset.status === "Terminated" || asset.status === "Purchased";
+    return [
+      {
+        id: lease.id,
+        leaseLineId: asset.id,
+        leaseId: lease.leaseId,
+        name: lease.name,
+        asset: asset.description,
+        supplierName: lease.supplierName,
+        status: lease.status,
+        classification: asset.lesseeClassification,
+        commencementDate: lease.commencementDate,
+        endedOn: ended ? (endedOn.get(asset.id) ?? null) : null,
+        discountRate: lease.discountRate,
+        initialLiability: asset.initialLiability,
+        initialRouAsset: asset.initialRouAsset
+      }
+    ];
+  });
+}
+
+export type LeaseLiabilityScheduleLine = {
+  leaseLineId: string;
+  periodDate: string;
+  principalAmount: number;
+  closingLiability: number;
+  closingRouAsset: number;
+};
+
+export type LeaseLiabilityPayment = {
+  leaseLineId: string;
+  dueDate: string;
+  amount: number;
+};
+
+export type LeaseLiabilityRow = {
+  id: string;
+  leaseLineId: string;
+  leaseId: string;
+  name: string;
+  asset: string;
+  supplierName: string | null;
+  classification: CapitalizedClassification;
+  /** Schedule months after `asOf`. */
+  remainingMonths: number;
+  discountRate: number;
+  liability: number;
+  /** Principal the next 12 schedule lines after `asOf` pay down; all of it
+   *  when the asset ends within them. */
+  currentPortion: number;
+  nonCurrentPortion: number;
+  netRou: number;
+  /** Undiscounted payments still to come, by fiscal year. */
+  maturityByFiscalYear: Record<number, number>;
+  maturityThereafter: number;
+  undiscountedPayments: number;
+};
+
+export type LeaseLiabilityTotals = {
+  classification: CapitalizedClassification;
+  liability: number;
+  currentPortion: number;
+  nonCurrentPortion: number;
+  netRou: number;
+  maturityByFiscalYear: Record<number, number>;
+  maturityThereafter: number;
+  undiscountedPayments: number;
+  /** Undiscounted payments − liability. */
+  imputedInterest: number;
+  /** Years, weighted by liability. Null with no liability. */
+  weightedAverageRemainingTermYears: number | null;
+  /** Percentage points, weighted by the remaining undiscounted payments. */
+  weightedAverageDiscountRate: number | null;
+};
+
+export type LeaseLiabilitySummary = {
+  asOf: string;
+  /** The fiscal years the maturity analysis lists, ascending. */
+  fiscalYears: number[];
+  rows: LeaseLiabilityRow[];
+  totals: LeaseLiabilityTotals[];
+};
+
+const CAPITALIZED: CapitalizedClassification[] = ["Operating", "Finance"];
+
+function groupByAsset<T extends { leaseLineId: string }>(rows: T[]) {
+  const byAsset = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = byAsset.get(row.leaseLineId) ?? [];
+    list.push(row);
+    byAsset.set(row.leaseLineId, list);
+  }
+  return byAsset;
+}
+
+/**
+ * The lessee's lease balances as of `asOf` (spec §11). One row per leased
+ * asset classified Operating or Finance whose lease has commenced by `asOf`
+ * and that is still on the books: it has schedule months after `asOf`, or it
+ * ends after `asOf` (`endedOn`). A Terminated or Purchased asset drops out on
+ * its own end date. Its schedule stops at that date, so before it the asset
+ * can have no month left and still carry a liability.
+ *
+ * The balance is the schedule's: the liability and the net ROU are the
+ * closing figures of the last month dated on or before `asOf` (before the
+ * first month, the amounts at commencement). The current portion is the
+ * principal of the next 12 schedule lines — lines, not a 12-month date
+ * window, which loses a line whenever the window ends a day short of a month
+ * end (as of 28 February in the year before a leap year). An asset that
+ * ends within those lines takes its whole liability as current: the end
+ * settles what the lines do not pay down. The maturity analysis takes the
+ * payment rows that month's closing liability still discounts — those due
+ * after it — so the undiscounted total less the liability is the interest the
+ * remaining months will charge. It reads due dates, not the rows' status,
+ * which is today's and not the status on `asOf`.
+ *
+ * Years in the maturity analysis are fiscal years (`startMonth`, 1–12): the
+ * one the day after `asOf` falls in and the four after it, then
+ * "Thereafter".
+ */
+export function summarizeLeaseLiabilities(
+  leases: LeaseLiabilityLease[],
+  lines: LeaseLiabilityScheduleLine[],
+  payments: LeaseLiabilityPayment[],
+  { asOf, startMonth }: { asOf: string; startMonth: number }
+): LeaseLiabilitySummary {
+  const asOfDate = parseDate(asOf);
+  const dayAfter = asOfDate.add({ days: 1 });
+  const firstYear = fiscalYearAndPeriodFor(
+    dayAfter.year,
+    dayAfter.month,
+    startMonth
+  ).fiscalYear;
+  const fiscalYears = Array.from(
+    { length: LEASE_MATURITY_YEARS },
+    (_, index) => firstYear + index
+  );
+  const lastYear = fiscalYears[fiscalYears.length - 1] ?? firstYear;
+
+  const linesByAsset = groupByAsset(lines);
+  const paymentsByAsset = groupByAsset(payments);
+
+  const rows: LeaseLiabilityRow[] = [];
+  for (const lease of leases) {
+    const classification = lease.classification;
+    if (classification !== "Operating" && classification !== "Finance") {
+      continue;
+    }
+    if (lease.initialLiability === null) continue;
+    if (lease.status === "Draft" || lease.status === "Cancelled") continue;
+    if (lease.commencementDate > asOf) continue;
+    if (lease.endedOn !== null && lease.endedOn <= asOf) continue;
+
+    const schedule = [...(linesByAsset.get(lease.leaseLineId) ?? [])].sort(
+      (a, b) =>
+        a.periodDate < b.periodDate ? -1 : a.periodDate > b.periodDate ? 1 : 0
+    );
+    const remaining = schedule.filter((line) => line.periodDate > asOf);
+    if (remaining.length === 0 && lease.endedOn === null) continue;
+    const last = schedule.filter((line) => line.periodDate <= asOf).at(-1);
+
+    const liability = last ? last.closingLiability : lease.initialLiability;
+    const netRou = last
+      ? last.closingRouAsset
+      : (lease.initialRouAsset ?? lease.initialLiability);
+
+    // Accumulate at full precision; round once per figure.
+    const nextYear = remaining.slice(0, CURRENT_PORTION_LINES);
+    const lastOfYear = nextYear.at(-1);
+    const endsWithinYear =
+      lease.endedOn !== null &&
+      (nextYear.length < CURRENT_PORTION_LINES ||
+        (lastOfYear !== undefined && lease.endedOn <= lastOfYear.periodDate));
+    const principalNextYear = endsWithinYear
+      ? liability
+      : nextYear.reduce((sum, line) => sum + line.principalAmount, 0);
+    const currentPortion = round(
+      Math.min(Math.max(principalNextYear, 0), liability)
+    );
+
+    const maturity: Record<number, number> = {};
+    let thereafter = 0;
+    let undiscounted = 0;
+    for (const payment of paymentsByAsset.get(lease.leaseLineId) ?? []) {
+      if (last && payment.dueDate <= last.periodDate) continue;
+      const { fiscalYear } = fiscalYearAndPeriodFor(
+        Number(payment.dueDate.slice(0, 4)),
+        Number(payment.dueDate.slice(5, 7)),
+        startMonth
+      );
+      undiscounted += payment.amount;
+      if (fiscalYear > lastYear) {
+        thereafter += payment.amount;
+        continue;
+      }
+      // A payment the closing liability still holds that fell due between
+      // that month end and `asOf` belongs to the first year.
+      const year = Math.max(fiscalYear, firstYear);
+      maturity[year] = (maturity[year] ?? 0) + payment.amount;
+    }
+    for (const year of Object.keys(maturity)) {
+      maturity[Number(year)] = round(maturity[Number(year)] ?? 0);
+    }
+
+    rows.push({
+      id: lease.id,
+      leaseLineId: lease.leaseLineId,
+      leaseId: lease.leaseId,
+      name: lease.name,
+      asset: lease.asset,
+      supplierName: lease.supplierName,
+      classification,
+      remainingMonths: remaining.length,
+      discountRate: lease.discountRate,
+      liability: round(liability),
+      currentPortion,
+      nonCurrentPortion: round(liability - currentPortion),
+      netRou: round(netRou),
+      maturityByFiscalYear: maturity,
+      maturityThereafter: round(thereafter),
+      undiscountedPayments: round(undiscounted)
+    });
+  }
+
+  rows.sort((a, b) =>
+    a.leaseId < b.leaseId
+      ? -1
+      : a.leaseId > b.leaseId
+        ? 1
+        : a.asset.localeCompare(b.asset)
+  );
+
+  const totals = CAPITALIZED.map((classification): LeaseLiabilityTotals => {
+    const group = rows.filter((row) => row.classification === classification);
+    const sum = (pick: (row: LeaseLiabilityRow) => number) =>
+      group.reduce((total, row) => total + pick(row), 0);
+    const liability = sum((row) => row.liability);
+    const undiscounted = sum((row) => row.undiscountedPayments);
+    const maturity: Record<number, number> = {};
+    for (const year of fiscalYears) {
+      maturity[year] = round(sum((row) => row.maturityByFiscalYear[year] ?? 0));
+    }
+    return {
+      classification,
+      liability: round(liability),
+      currentPortion: round(sum((row) => row.currentPortion)),
+      nonCurrentPortion: round(sum((row) => row.nonCurrentPortion)),
+      netRou: round(sum((row) => row.netRou)),
+      maturityByFiscalYear: maturity,
+      maturityThereafter: round(sum((row) => row.maturityThereafter)),
+      undiscountedPayments: round(undiscounted),
+      imputedInterest: round(undiscounted - liability),
+      weightedAverageRemainingTermYears:
+        liability > 0
+          ? round(
+              sum((row) => row.liability * row.remainingMonths) / liability / 12
+            )
+          : null,
+      weightedAverageDiscountRate:
+        undiscounted > 0
+          ? round(
+              sum((row) => row.discountRate * row.undiscountedPayments) /
+                undiscounted
+            )
+          : null
+    };
+  });
+
+  return { asOf, fiscalYears, rows, totals };
+}
+
+export type LeaseCostScheduleRow = {
+  /** The asset (`leaseLine.id`) the row's schedule line belongs to. */
+  leaseLineId: string;
+  type: Database["public"]["Enums"]["revenueScheduleType"];
+  amount: number;
+};
+
+export type LeaseCostInvoiceLine = {
+  /** The asset of the line's payment row; null for a variable charge. */
+  leaseLineId: string | null;
+  leasePaymentId: string | null;
+  /** The line's amount in base currency, before tax. */
+  amount: number;
+};
+
+export type LeaseCostSummary = {
+  operatingLeaseCost: number;
+  financeAmortization: number;
+  financeInterest: number;
+  shortTermLeaseCost: number;
+  variableLeaseCost: number;
+  /** Fixed payments of Operating leases: amounts in the liability. */
+  cashPaidOperating: number;
+  /** Fixed payments of Finance leases: amounts in the liability. */
+  cashPaidFinance: number;
+};
+
+/**
+ * Lease cost for a period (ASC 842-20-50-4), from the lease rows the lease
+ * run posted (`scheduleRows`) and the posted purchase invoice Lease lines
+ * (`invoiceLines`), both already limited to the period. An Operating lease's
+ * Interest and Amortization rows are one straight-line cost; a Finance
+ * lease's are its interest and its ROU amortization. A Lease line with no
+ * payment row is a variable charge; one with a payment row is the cost of a
+ * Short-Term lease, else cash paid for an amount in the liability.
+ */
+export function summarizeLeaseCosts(
+  classificationByAsset: Map<string, LesseeClassification>,
+  scheduleRows: LeaseCostScheduleRow[],
+  invoiceLines: LeaseCostInvoiceLine[]
+): LeaseCostSummary {
+  const totals = {
+    operatingLeaseCost: 0,
+    financeAmortization: 0,
+    financeInterest: 0,
+    shortTermLeaseCost: 0,
+    variableLeaseCost: 0,
+    cashPaidOperating: 0,
+    cashPaidFinance: 0
+  };
+  for (const row of scheduleRows) {
+    const classification = classificationByAsset.get(row.leaseLineId);
+    if (classification === "Operating") {
+      totals.operatingLeaseCost += row.amount;
+    } else if (classification === "Finance") {
+      if (row.type === "Interest") totals.financeInterest += row.amount;
+      if (row.type === "Amortization") totals.financeAmortization += row.amount;
+    }
+  }
+  for (const line of invoiceLines) {
+    if (!line.leasePaymentId || !line.leaseLineId) {
+      totals.variableLeaseCost += line.amount;
+      continue;
+    }
+    const classification = classificationByAsset.get(line.leaseLineId);
+    if (classification === "Short-Term") {
+      totals.shortTermLeaseCost += line.amount;
+    } else if (classification === "Operating") {
+      totals.cashPaidOperating += line.amount;
+    } else if (classification === "Finance") {
+      totals.cashPaidFinance += line.amount;
+    }
+  }
+  return {
+    operatingLeaseCost: round(totals.operatingLeaseCost),
+    financeAmortization: round(totals.financeAmortization),
+    financeInterest: round(totals.financeInterest),
+    shortTermLeaseCost: round(totals.shortTermLeaseCost),
+    variableLeaseCost: round(totals.variableLeaseCost),
+    cashPaidOperating: round(totals.cashPaidOperating),
+    cashPaidFinance: round(totals.cashPaidFinance)
+  };
+}
 
 /**
  * The last date a manual reversal can take: the end of the current month, or

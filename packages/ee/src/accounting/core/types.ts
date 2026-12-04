@@ -59,9 +59,6 @@ import {
 
 const logger = getLogger("ee", "accounting");
 
-// /********************************************************\
-// *                  Provider Types Start                  *
-// \********************************************************/
 export type ProviderCredentials = z.output<typeof ProviderCredentialsSchema>;
 export type ProviderIntegrationMetadata = z.infer<
   typeof ProviderIntegrationMetadataSchema
@@ -319,10 +316,6 @@ export abstract class BaseProvider {
 }
 
 // /********************************************************\
-// *                   Provider Types End                   *
-// \********************************************************/
-
-// /********************************************************\
 // *                    Sync Types Start                    *
 // \********************************************************/
 
@@ -346,7 +339,6 @@ export type SystemOfRecord = "carbon" | "accounting";
 // 2. CONFIGURATION INTERFACES
 // ============================================================================
 
-// Core domain types
 export type AccountingEntityType =
   | "customer"
   | "vendor"

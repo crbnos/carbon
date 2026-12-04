@@ -10,10 +10,12 @@ import { getEmailInlineStyles, getEmailThemeClasses } from "./Theme";
 /** The card's phone-width rule, for the document email's <head>. */
 export const documentCardStyles = flatCardOnPhones("doc-card", "20px 16px");
 
-// The bordered card a document email sits in. Classic Outlook ignores
-// max-width, so an MSO-only ghost table holds it to 600px there; every
-// other client skips the conditional comments. The spans host the comments
-// the way react-email's own Button does, since React cannot render one.
+/**
+ * The bordered card a document email sits in. Classic Outlook ignores
+ * max-width, so an MSO-only ghost table holds it to 600px there; every
+ * other client skips the conditional comments. The spans host the comments
+ * the way react-email's own Button does, since React cannot render one.
+ */
 export function DocumentCard({ children }: { children: React.ReactNode }) {
   return (
     <>

@@ -172,7 +172,10 @@ test("time is assigned once", async ({ company }) => {
   const jobOperationId = await operation(company);
   await assign(company, id, jobOperationId);
 
-  expect((await assign(company, id, jobOperationId)).error).not.toBeNull();
+  // Assigned time is no longer waiting.
+  expect((await assign(company, id, jobOperationId)).error).toBe(
+    "Machine time not found"
+  );
   expect((await stateOf(company)).events).toHaveLength(1);
 });
 
@@ -182,8 +185,12 @@ test("a machine that is still running has no time to assign or dismiss yet", asy
   const { id } = await unattributed(company, { open: true });
   const jobOperationId = await operation(company);
 
-  expect((await assign(company, id, jobOperationId)).error).not.toBeNull();
-  expect((await dismiss(company, id)).error).not.toBeNull();
+  expect((await assign(company, id, jobOperationId)).error).toBe(
+    "The machine is still running"
+  );
+  expect((await dismiss(company, id)).error).toBe(
+    "Machine time not found, or the machine is still running"
+  );
   expect(await stateOf(company)).toEqual({ waiting: [id], events: [] });
 });
 
@@ -199,7 +206,11 @@ test.for([
     const { id } = await unattributed(company);
     const jobOperationId = await operation(company, status);
 
-    expect((await assign(company, id, jobOperationId)).error).not.toBeNull();
+    expect((await assign(company, id, jobOperationId)).error).toBe(
+      "operation" in status
+        ? `The operation is ${status.operation}`
+        : "Cannot modify a locked job. Reopen it first."
+    );
     expect(await stateOf(company)).toEqual({ waiting: [id], events: [] });
   }
 );
@@ -213,9 +224,15 @@ test("a company assigns its own time to its own operations only", async ({
   const ourOperation = await operation(company);
   const theirOperation = await operation(otherCompany);
 
-  expect((await assign(company, ours.id, theirOperation)).error).not.toBeNull();
-  expect((await assign(company, theirs.id, ourOperation)).error).not.toBeNull();
-  expect((await dismiss(company, theirs.id)).error).not.toBeNull();
+  expect((await assign(company, ours.id, theirOperation)).error).toBe(
+    "Operation not found"
+  );
+  expect((await assign(company, theirs.id, ourOperation)).error).toBe(
+    "Machine time not found"
+  );
+  expect((await dismiss(company, theirs.id)).error).toBe(
+    "Machine time not found, or the machine is still running"
+  );
 
   expect(await stateOf(company)).toEqual({ waiting: [ours.id], events: [] });
   expect(await stateOf(otherCompany)).toEqual({

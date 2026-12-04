@@ -7,12 +7,12 @@ import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
-import { nonConformanceStatus } from "~/modules/quality/quality.models";
+import { nonConformanceStatuses } from "~/modules/quality/quality.models";
 import { path, requestReferrer } from "~/utils/path";
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(
-    z.object({ status: z.enum(nonConformanceStatus).exclude(["Closed"]) })
+    z.object({ status: z.enum(nonConformanceStatuses).exclude(["Closed"]) })
   ).request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;
   const { id } = input.params;

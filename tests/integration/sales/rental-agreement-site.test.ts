@@ -117,7 +117,16 @@ async function draftInvoice(f: RentalFixture) {
     fromPeriodStart: firstPeriodStart,
     canDraftCreditMemo: true
   });
-  expect(drafted.invoiceId).not.toBeNull();
+  // The invoice drafted bills this agreement.
+  expect(
+    await f.db
+      .selectFrom("salesInvoiceLine")
+      .select("rentalAgreementId")
+      .distinct()
+      .where("invoiceId", "=", drafted.invoiceId!)
+      .where("companyId", "=", f.companyId)
+      .execute()
+  ).toEqual([{ rentalAgreementId: f.agreementId }]);
   return drafted.invoiceId!;
 }
 

@@ -64,24 +64,37 @@ test("shipping revenue is kept, or set to an active Revenue account of the compa
       updatedBy: "system"
     });
 
-  for (const id of [
-    "missing",
-    await account("foreign", { companyGroupId: otherCompany.groupId }),
-    await account("inactive", { active: false }),
-    await account("group", { isGroup: true }),
-    await account("expense", { class: "Expense" }),
-    await account("asset", { incomeBalance: "Balance Sheet" }),
-    accounts.salesAccount!
-  ]) {
+  const notLeaf = {
+    message:
+      "Shipping revenue must be an active Revenue leaf account in this company group"
+  };
+  const sameAsSales = {
+    message: "Select a shipping revenue account distinct from Sales"
+  };
+  for (const [id, refusal] of [
+    ["missing", notLeaf],
+    [
+      await account("foreign", { companyGroupId: otherCompany.groupId }),
+      notLeaf
+    ],
+    [await account("inactive", { active: false }), notLeaf],
+    [await account("group", { isGroup: true }), notLeaf],
+    [await account("expense", { class: "Expense" }), notLeaf],
+    [await account("asset", { incomeBalance: "Balance Sheet" }), notLeaf],
+    [accounts.salesAccount!, sameAsSales]
+  ] as const) {
     const { error } = await save({ salesShippingRevenueAccount: id });
-    expect(error).toBeTruthy();
+    expect(error).toMatchObject(refusal);
     expect(await stored()).toEqual(before);
   }
   // The account kept is checked too: Sales may not move onto it.
-  expect((await save({ salesAccount: shipping })).error).toBeTruthy();
+  expect((await save({ salesAccount: shipping })).error).toMatchObject(
+    sameAsSales
+  );
+  // An unknown company has no defaults row to update.
   expect(
     (await save({ salesShippingRevenueAccount: shipping }, "unknown")).error
-  ).toBeTruthy();
+  ).toMatchObject({ code: "PGRST116" });
   // Another company's group does not have this account.
   expect(
     (
@@ -90,7 +103,7 @@ test("shipping revenue is kept, or set to an active Revenue account of the compa
         otherCompany.companyId
       )
     ).error
-  ).toBeTruthy();
+  ).toMatchObject(notLeaf);
   expect(await stored()).toEqual(before);
   expect(await stored(otherCompany.companyId)).toEqual(theirs);
 

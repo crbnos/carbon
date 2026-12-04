@@ -10,7 +10,6 @@ Repository: https://github.com/midday-ai/zuno
 
 import { z } from "zod";
 
-// Base schemas
 export const BaseEntitySchema = z.object({
   id: z.string(),
   createdAt: z.string().datetime(),
@@ -19,7 +18,6 @@ export const BaseEntitySchema = z.object({
   remoteWasDeleted: z.boolean().optional()
 });
 
-// Address schema (reusable)
 export const AddressSchema = z.object({
   type: z.enum(["billing", "shipping", "mailing"]).optional(),
   street: z.string().optional(),
@@ -30,14 +28,12 @@ export const AddressSchema = z.object({
   country: z.string().optional()
 });
 
-// Phone number schema
 export const PhoneNumberSchema = z.object({
   type: z.enum(["home", "work", "mobile", "fax"]).optional(),
   number: z.string(),
   isPrimary: z.boolean().optional()
 });
 
-// Enhanced attachment schema with comprehensive file support
 export const AttachmentSchema = BaseEntitySchema.extend({
   filename: z.string(),
   originalFilename: z.string().optional(),
@@ -66,7 +62,6 @@ export const AttachmentSchema = BaseEntitySchema.extend({
   metadata: z.record(z.string(), z.any()).optional() // Provider-specific metadata
 });
 
-// Account schema for chart of accounts
 export const AccountSchema = BaseEntitySchema.extend({
   name: z.string(),
   code: z.string().optional(),
@@ -100,7 +95,6 @@ export const AccountSchema = BaseEntitySchema.extend({
   routingNumber: z.string().optional()
 });
 
-// Enhanced customer schema
 export const CustomerSchema = BaseEntitySchema.extend({
   name: z.string(),
   displayName: z.string().optional(),
@@ -125,7 +119,6 @@ export const CustomerSchema = BaseEntitySchema.extend({
   attachments: z.array(AttachmentSchema).optional()
 });
 
-// Vendor/Supplier schema
 export const VendorSchema = BaseEntitySchema.extend({
   name: z.string(),
   displayName: z.string().optional(),
@@ -148,7 +141,6 @@ export const VendorSchema = BaseEntitySchema.extend({
   attachments: z.array(AttachmentSchema).optional()
 });
 
-// Item/Product schema
 export const ItemSchema = BaseEntitySchema.extend({
   name: z.string(),
   description: z.string().optional(),
@@ -169,7 +161,6 @@ export const ItemSchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Enhanced invoice schema with attachments
 export const InvoiceSchema = BaseEntitySchema.extend({
   number: z.string(),
   customerId: z.string(),
@@ -219,7 +210,6 @@ export const InvoiceSchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Bill schema (for vendor bills)
 export const BillSchema = BaseEntitySchema.extend({
   number: z.string(),
   vendorId: z.string(),
@@ -266,7 +256,6 @@ export const BillSchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Enhanced transaction schema with attachments and reconciliation
 export const TransactionSchema = BaseEntitySchema.extend({
   type: z.enum([
     "payment",
@@ -316,7 +305,6 @@ export const TransactionSchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Expense schema
 export const ExpenseSchema = BaseEntitySchema.extend({
   amount: z.number(),
   currency: z.string(),
@@ -357,7 +345,6 @@ export const ExpenseSchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Journal Entry schema
 export const JournalEntrySchema = BaseEntitySchema.extend({
   number: z.string(),
   date: z.string().datetime(),
@@ -392,7 +379,6 @@ export const JournalEntrySchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Payment schema
 export const PaymentSchema = BaseEntitySchema.extend({
   amount: z.number(),
   currency: z.string(),
@@ -423,7 +409,6 @@ export const PaymentSchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Company info schema
 export const CompanyInfoSchema = BaseEntitySchema.extend({
   name: z.string(),
   legalName: z.string().optional(),
@@ -442,7 +427,6 @@ export const CompanyInfoSchema = BaseEntitySchema.extend({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Enhanced provider-specific metadata
 export const ProviderMetadataSchema = z.object({
   provider: z.enum(["xero", "sage", "quickbooks"]),
   externalId: z.string(),
@@ -453,7 +437,6 @@ export const ProviderMetadataSchema = z.object({
   customFields: z.record(z.string(), z.any()).optional()
 });
 
-// Enhanced API Request/Response schemas
 export const ApiRequestSchema = z.object({
   provider: z.enum(["xero", "sage", "quickbooks"]),
   includeAttachments: z.boolean().default(false),
@@ -469,7 +452,6 @@ export const PaginationSchema = z.object({
   cursor: z.string().optional()
 });
 
-// Bulk export request schema
 export const BulkExportSchema = z.object({
   provider: z.enum(["xero", "sage", "quickbooks"]),
   entityTypes: z.array(
@@ -499,7 +481,6 @@ export const BulkExportSchema = z.object({
   batchSize: z.number().min(1).max(1000).default(100)
 });
 
-// Export types
 export type Customer = z.infer<typeof CustomerSchema>;
 export type Vendor = z.infer<typeof VendorSchema>;
 export type Item = z.infer<typeof ItemSchema>;

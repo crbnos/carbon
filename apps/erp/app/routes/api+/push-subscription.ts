@@ -28,8 +28,10 @@ const rememberEndpoint = async (endpoint: string) => ({
   "Set-Cookie": await pushEndpointCookie.serialize(endpoint)
 });
 
-// GET ?endpoint= — are browser notifications on in this browser for the
-// signed-in user? Read-only: opening a page never claims the browser.
+/**
+ * GET ?endpoint= — are browser notifications on in this browser for the
+ * signed-in user? Read-only: opening a page never claims the browser.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, userId } = await authorize(request);
 
@@ -63,9 +65,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   );
 }
 
-// This browser's Web Push subscription for the signed-in user.
-// PUT saves it (also from service-worker.js after a pushsubscriptionchange),
-// DELETE removes it.
+/**
+ * This browser's Web Push subscription for the signed-in user.
+ * PUT saves it (also from service-worker.js after a pushsubscriptionchange),
+ * DELETE removes it.
+ */
 export async function action({ request }: ActionFunctionArgs) {
   const { client, companyId, userId } = await authorize(request);
 

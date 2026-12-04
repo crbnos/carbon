@@ -8,14 +8,14 @@ import pc from "picocolors";
 import { copyFromMain, copyList } from "../copy-files.js";
 import { getWorktreeRoot, mainCheckoutRoot } from "../git.js";
 
-// `crbn env sync`: the package.json#crbn.copy files.
+/** `crbn env sync`: the package.json#crbn.copy files. */
 export async function envSync() {
   intro("Carbon · env sync");
   const root = await getWorktreeRoot();
   await report(root, copyList(await mainCheckoutRoot(root)), "synced");
 }
 
-// `crbn copy <file...>`: any files, at the same path as in main.
+/** `crbn copy <file...>`: any files, at the same path as in main. */
 export async function copy(files: string[]) {
   intro("Carbon · copy");
   if (files.length === 0) {

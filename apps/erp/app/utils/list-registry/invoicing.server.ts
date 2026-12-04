@@ -201,7 +201,7 @@ export const reimbursementsList = searchList({
   params: { status: "status", employeeId: "employeeId" }
 });
 
-// The invoicing lists. Each entry follows `sales.server.ts`.
+/** The invoicing lists. Each entry follows `sales.server.ts`. */
 export const invoicingLists: Record<string, ListDefinition> = {
   [salesInvoicesList.key]: salesInvoicesList,
   [purchaseInvoicesList.key]: purchaseInvoicesList,

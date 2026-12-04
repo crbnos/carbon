@@ -159,8 +159,10 @@ export const scarValidator = z.object({
     })
 });
 
-// Unauthenticated: the share link is the only credential, so it states the
-// company and the actor.
+/**
+ * Unauthenticated: the share link is the only credential, so it states the
+ * company and the actor.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(scarValidator).request(args, {
     params: ["id"]

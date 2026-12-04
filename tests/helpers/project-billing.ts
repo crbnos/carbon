@@ -18,7 +18,7 @@ import type { Database } from "@carbon/database";
 import {
   buildProjectLedgerRow,
   insertProjectLedgerRows
-} from "~/modules/projects/project-posting";
+} from "~/modules/projects/projects.service";
 import {
   insertAccountDefaults,
   insertCompany,

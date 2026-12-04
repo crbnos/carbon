@@ -4,8 +4,10 @@
 
 import { useRealtimeTable } from "@carbon/query";
 
-// Live-sync the Implementation Hub both directions: any change by Carbon staff or
-// the customer's own users re-runs the hub loaders for every open client.
+/**
+ * Live-sync the Implementation Hub both directions: any change by Carbon staff or
+ * the customer's own users re-runs the hub loaders for every open client.
+ */
 export function useImplementationRealtime(companyId: string) {
   useRealtimeTable({ companyId, table: "implementationHub" });
   useRealtimeTable({ companyId, table: "implementationCheckState" });

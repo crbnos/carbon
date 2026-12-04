@@ -339,7 +339,8 @@ describe("reordering a configuration parameter", () => {
       configurationParameterGroupId: ids.otherCompanyGroup
     });
 
-    expect(result.error).not.toBeNull();
+    // The update matched no row of this company.
+    expect(result.error).toMatchObject({ reason: { code: "notApplied" } });
     expect(
       await db
         .selectFrom("configurationParameter")

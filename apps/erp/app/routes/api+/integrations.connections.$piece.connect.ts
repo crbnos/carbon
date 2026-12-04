@@ -14,11 +14,11 @@ import {
 } from "@carbon/jobs/integrations";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { pieceConnectRefusal } from "~/modules/settings/settings.service";
 import type {
   IntegrationErrorCode,
   SharedIntegrationErrorCode
-} from "~/modules/settings/integration-errors";
-import { pieceConnectRefusal } from "~/modules/settings/settings.service";
+} from "~/modules/settings/settings.utils";
 
 export const config = {
   runtime: "nodejs"
@@ -28,7 +28,7 @@ export const config = {
  * Builds the vendor's consent URL: the piece supplies `authUrl` and `scope` (an
  * allowlist row may override either), the allowlist row supplies which env vars hold
  * our OAuth app. Returns `{ url }`, so the client opens it in a popup, or
- * `{ error }` — a `connection` code from `integration-errors.ts`, worded in the UI.
+ * `{ error }` — a `connection` code from `integrationErrors` (`settings.utils.ts`), worded in the UI.
  *
  * The `{ url }` response sets the state cookie (`issueOAuthState`): single-use,
  * bound to this user and company, and carrying the account name and, for

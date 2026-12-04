@@ -17,8 +17,10 @@ const GAP: Record<number, string> = {
   4: "gap-4"
 };
 
-// Stretches children to full width — `VStack` is `items-start`, which shrinks
-// every child to its content.
+/**
+ * Stretches children to full width — `VStack` is `items-start`, which shrinks
+ * every child to its content.
+ */
 export function FormStack({
   spacing = 4,
   children

@@ -68,7 +68,7 @@ export const consoleOperatorsList = searchList({
   service: getConsoleOperators
 });
 
-// The users lists. Each entry follows `sales.server.ts`.
+/** The users lists. Each entry follows `sales.server.ts`. */
 export const usersLists: Record<string, ListDefinition> = {
   [employeeAccountsList.key]: employeeAccountsList,
   [employeeTypesList.key]: employeeTypesList,

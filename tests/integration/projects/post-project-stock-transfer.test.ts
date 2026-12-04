@@ -155,8 +155,7 @@ test("a Transfer moves stock from common stock to a project at cost", async ({
     .select(["status", "postedAt"])
     .where("id", "=", transferId)
     .executeTakeFirstOrThrow();
-  expect(header.status).toEqual("Posted");
-  expect(header.postedAt).not.toBeNull();
+  expect(header).toEqual({ status: "Posted", postedAt: expect.any(Date) });
   const line = await f.db
     .selectFrom("projectStockTransferLine")
     .select("unitCost")

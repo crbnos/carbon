@@ -104,10 +104,12 @@ type SlideAnnotation = {
   toolId?: string | null;
 };
 
-// An empty step description is persisted by the ERP editors as
-// JSON.stringify({}) === "{}" (and some legacy rows carry it as a tiptap doc
-// whose only text is literally "{}"). Treat an empty object, empty doc, or
-// "{}"-only text as "no description" so we render nothing instead of a bare "{}".
+/**
+ * An empty step description is persisted by the ERP editors as
+ * JSON.stringify({}) === "{}" (and some legacy rows carry it as a tiptap doc
+ * whose only text is literally "{}"). Treat an empty object, empty doc, or
+ * "{}"-only text as "no description" so we render nothing instead of a bare "{}".
+ */
 export function hasStepDescription(
   description: JobOperationStep["description"]
 ): boolean {
@@ -121,9 +123,11 @@ export function hasStepDescription(
   return documentHasImages(doc);
 }
 
-// The limits a Measurement must fall within, in its unit, as the step lists
-// and the record windows state them. Both limits are inclusive: a value equal
-// to either one passes.
+/**
+ * The limits a Measurement must fall within, in its unit, as the step lists
+ * and the record windows state them. Both limits are inclusive: a value equal
+ * to either one passes.
+ */
 export function useMeasurementLimits(step: {
   minValue: number | null;
   maxValue: number | null;
@@ -341,10 +345,12 @@ type StepSlide = {
   annotations: unknown;
 };
 
-// A step's reference material: its image slides from the Bill of Process (a
-// slide is image XOR model; model slides need a modelUpload join these loaders
-// don't fetch, so only image slides render), the rich-text description, and
-// the parts it @-mentions. Shared by the job's step list and the batch view.
+/**
+ * A step's reference material: its image slides from the Bill of Process (a
+ * slide is image XOR model; model slides need a modelUpload join these loaders
+ * don't fetch, so only image slides render), the rich-text description, and
+ * the parts it @-mentions. Shared by the job's step list and the batch view.
+ */
 export function StepMedia({
   description,
   slides,

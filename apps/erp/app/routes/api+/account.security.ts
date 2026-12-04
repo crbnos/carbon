@@ -11,7 +11,7 @@ import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 
-// Data and writes for the Security pane of the account settings modal.
+/** Data and writes for the Security pane of the account settings modal. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { userId } = await authorize(request);
   const serviceRole = getCarbonServiceRole();

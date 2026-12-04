@@ -38,8 +38,10 @@ const response = z.discriminatedUnion("type", [
   })
 ]);
 
-// Unauthenticated: the share link is the only credential, so the quote it
-// names states the company and the actor.
+/**
+ * Unauthenticated: the share link is the only credential, so the quote it
+ * names states the company and the actor.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(response).request(args, { params: ["id"] });
   if ("invalid" in input) {

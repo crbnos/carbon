@@ -19,8 +19,10 @@ const LINE_METHODS: ReadonlySet<string> = new Set(
   Constants.public.Enums.methodType
 );
 export const CHECK_DEBOUNCE_MS = 400;
-// The spinner shows only for a check still running after this long, as the
-// tables do (`useSpinDelay`), so a fast answer never flashes one.
+/**
+ * The spinner shows only for a check still running after this long, as the
+ * tables do (`useSpinDelay`), so a fast answer never flashes one.
+ */
 export const SPINNER_DELAY_MS = 300;
 
 export type DeliveryDateCheckLine = {

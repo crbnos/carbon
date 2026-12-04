@@ -67,11 +67,13 @@ export interface PaymentJournalAccounts {
   fxLossAccountId: string | null;
 }
 
-// A fee withheld by a payment processor BEFORE the cash reaches the bank (e.g.
-// Stripe Connect's per-charge commission) — never a fee billed separately. The
-// caller resolves the account (a per-integration override or the company's
-// service-charge default) and converts nothing; `amount` is in the payment's
-// own currency, same as `totalAmount`, and gets the same exchangeRate applied.
+/**
+ * A fee withheld by a payment processor BEFORE the cash reaches the bank (e.g.
+ * Stripe Connect's per-charge commission) — never a fee billed separately. The
+ * caller resolves the account (a per-integration override or the company's
+ * service-charge default) and converts nothing; `amount` is in the payment's
+ * own currency, same as `totalAmount`, and gets the same exchangeRate applied.
+ */
 export interface PaymentJournalFeeInput {
   amount: number;
   accountId: string;

@@ -47,7 +47,7 @@ interface FormData {
   [key: string]: string | number | boolean | MaterialConfigurationData;
 }
 
-// The values a configurator collects, keyed by configurationParameter key.
+/** The values a configurator collects, keyed by configurationParameter key. */
 export type ConfiguratorValues = FormData;
 
 interface ParameterFieldProps {

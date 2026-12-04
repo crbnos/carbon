@@ -180,7 +180,7 @@ export const contractorsList = searchList({
   service: getContractors
 });
 
-// The resources lists. Each entry follows `sales.server.ts`.
+/** The resources lists. Each entry follows `sales.server.ts`. */
 export const resourcesLists: Record<string, ListDefinition> = {
   [abilitiesList.key]: abilitiesList,
   [contractorsList.key]: contractorsList,

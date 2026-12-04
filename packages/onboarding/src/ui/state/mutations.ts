@@ -32,8 +32,10 @@ export type HubMutation =
   | { intent: "setStatus"; status: HubStatus }
   | { intent: "setContacts"; contacts: HubContacts };
 
-// Shape a mutation into flat string fields for FormData submission. JSON-encodes
-// the structured payloads exactly as the server validator expects to parse them.
+/**
+ * Shape a mutation into flat string fields for FormData submission. JSON-encodes
+ * the structured payloads exactly as the server validator expects to parse them.
+ */
 export function toFormFields(m: HubMutation): Record<string, string> {
   switch (m.intent) {
     case "setCheck":

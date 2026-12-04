@@ -24,7 +24,7 @@ export type PhotoCaptures = {
   keepFullResolution: boolean;
 };
 
-// Keeps the numbered strip on one row of a tablet.
+/** Keeps the numbered strip on one row of a tablet. */
 export const MAX_PHOTO_CAPTURES = 10;
 export const PHOTO_MAX_DIMENSION = 3000;
 

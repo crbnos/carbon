@@ -32,8 +32,10 @@ const LABEL_TONE: Record<PortTone, string> = {
   failure: "text-red-600 dark:text-red-400"
 };
 
-// Always to the right of its handle, never the left — the left edge belongs to the
-// incoming edge. Anchors on a zero-width box sitting on the card's right border.
+/**
+ * Always to the right of its handle, never the left — the left edge belongs to the
+ * incoming edge. Anchors on a zero-width box sitting on the card's right border.
+ */
 export function PortLabel({
   label,
   tone = "default",

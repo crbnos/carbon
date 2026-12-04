@@ -46,10 +46,12 @@ async function sweepIfOperationDone(
   await returnPickedRemainders(serviceRole, args);
 }
 
-// Progressive completion while the lot stays open: any unit that passed
-// inspection can move on immediately, without waiting for the disposition.
-// Explicit (a button, not auto-on-pass) so a verdict typo doesn't need a
-// compensating transaction — un-posted verdicts stay editable.
+/**
+ * Progressive completion while the lot stays open: any unit that passed
+ * inspection can move on immediately, without waiting for the disposition.
+ * Explicit (a button, not auto-on-pass) so a verdict typo doesn't need a
+ * compensating transaction — un-posted verdicts stay editable.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

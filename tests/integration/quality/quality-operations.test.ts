@@ -680,7 +680,10 @@ describe("a risk", () => {
       title: "Renamed"
     });
 
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({
+      category: "internal",
+      cause: { message: "refused" }
+    });
     expect(await risksOf(company)).toMatchObject([{ title: risk.title }]);
   });
 });

@@ -6,7 +6,6 @@ import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IssueTaskType } from "../slack/lib/service";
 
-// Integration types
 export interface CompanyIntegration {
   id: string;
   companyId: string;
@@ -14,7 +13,6 @@ export interface CompanyIntegration {
   active: boolean;
 }
 
-// Base notification event types
 export interface BaseNotificationEvent {
   companyId: string;
   userId: string;
@@ -69,20 +67,17 @@ export type NotificationEvent =
   | TaskStatusChangedEvent
   | TaskAssignedEvent;
 
-// Notification service interface
 export interface NotificationService {
   id: string;
   name: string;
   send(event: NotificationEvent, config: any): Promise<void>;
 }
 
-// Context for notification services
 export interface NotificationContext {
   client: SupabaseClient<Database>;
   serviceRole?: SupabaseClient<Database>;
 }
 
-// Service registry
 export interface NotificationServiceRegistry {
   register(service: NotificationService): void;
   getService(id: string): NotificationService | undefined;

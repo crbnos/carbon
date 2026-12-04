@@ -23,8 +23,10 @@ import type { InventoryCountUnitOutcome } from "~/modules/inventory/inventory.se
 import type { action as unitAction } from "~/routes/x+/inventory-count+/$id.units.new";
 import { path } from "~/utils/path";
 
-// What the count still needs to record a unit: the item (a new number, or a
-// code that matches 2 or more items) or the quantity (a batch).
+/**
+ * What the count still needs to record a unit: the item (a new number, or a
+ * code that matches 2 or more items) or the quantity (a batch).
+ */
 export type InventoryCountUnitPrompt = {
   code?: string;
   storageUnitId: string | null;

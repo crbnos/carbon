@@ -10,12 +10,14 @@ import { INTERRUPTED } from "../../../workflows/engine/ledger";
 import { compactForLog } from "../../../workflows/retention";
 import { inngest } from "../../client";
 
-// Three tiers: full step detail for a week, a summary for a month, run headers
-// for a quarter. Pass order: reap → purge-headers → compact → drop-detail.
-// Compact runs BEFORE deleting their steps so compactedAt is always set first.
-// These ages are repeated in `util.workflow_run_retention_has_work` (the
-// migration that defines it). Change both;
-// the `scheduled-sql-constants` check (@carbon/checks) fails when they disagree.
+/**
+ * Three tiers: full step detail for a week, a summary for a month, run headers
+ * for a quarter. Pass order: reap → purge-headers → compact → drop-detail.
+ * Compact runs BEFORE deleting their steps so compactedAt is always set first.
+ * These ages are repeated in `util.workflow_run_retention_has_work` (the
+ * migration that defines it). Change both;
+ * the `scheduled-sql-constants` check (@carbon/checks) fails when they disagree.
+ */
 export const STALE_RUN_HOURS = 24;
 export const FULL_DETAIL_DAYS = 7;
 export const COMPACT_DETAIL_DAYS = 30;

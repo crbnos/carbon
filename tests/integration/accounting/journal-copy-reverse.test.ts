@@ -309,7 +309,10 @@ test("Copy Entry refuses another company's journal and leaves no Draft", async (
   const copied = await copyJournalEntry(as.employee(ACCOUNTING), {
     id: journalId
   });
-  expect(copied.error).not.toBeNull();
+  expect(copied.error).toMatchObject({
+    category: "notFound",
+    message: "Journal entry not found"
+  });
   const drafts = await company.db
     .selectFrom("journal")
     .select("id")

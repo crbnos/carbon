@@ -43,7 +43,7 @@ import { useCurrencyFormatter, usePermissions, useUrlParams } from "~/hooks";
 import {
   agingBucketMessages,
   daysPastDue
-} from "~/modules/invoicing/invoicing.reports";
+} from "~/modules/invoicing/invoicing.utils";
 import { path } from "~/utils/path";
 import { CounterpartyDocuments } from "./CounterpartyDocuments";
 import type {
@@ -83,8 +83,10 @@ type ARAPWorkbenchProps = {
 // subledger-vs-GL comparison.
 const VARIANCE_EPSILON = 0.005;
 
-// Single workbench rendered by both the receivables and payables routes. The
-// two routes differ only in which RPCs they call; the presentation is shared.
+/**
+ * Single workbench rendered by both the receivables and payables routes. The
+ * two routes differ only in which RPCs they call; the presentation is shared.
+ */
 export function ARAPWorkbench({
   side,
   result,

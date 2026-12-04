@@ -88,7 +88,7 @@ test("an edit started after posting's parent lock waits and then refuses", async
     const mutation = await edit;
     expect(mutation.status).toEqual("rejected");
     if (mutation.status === "rejected") {
-      expect(String(mutation.reason).includes("immutable")).toBeTruthy();
+      expect(String(mutation.reason)).toContain("immutable");
     }
   } finally {
     resumePosting.resolve();

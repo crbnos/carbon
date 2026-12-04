@@ -88,8 +88,10 @@ export const documentsList = {
   ...documentExport
 } satisfies ListDefinition;
 
-// The "Recent" view has its own default order, so it is its own list: the
-// cursor must follow the order the query uses.
+/**
+ * The "Recent" view has its own default order, so it is its own list: the
+ * cursor must follow the order the query uses.
+ */
 export const recentDocumentsList = {
   key: "recent-documents",
   gate: { documents: "View" },
@@ -98,7 +100,7 @@ export const recentDocumentsList = {
   ...documentExport
 } satisfies ListDefinition;
 
-// The documents lists. Each entry follows `sales.server.ts`.
+/** The documents lists. Each entry follows `sales.server.ts`. */
 export const documentsLists: Record<string, ListDefinition> = {
   [documentsList.key]: documentsList,
   [recentDocumentsList.key]: recentDocumentsList

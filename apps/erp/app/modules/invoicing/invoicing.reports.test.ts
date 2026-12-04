@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { agingCsvTable, daysPastDue } from "./invoicing.reports";
+import { agingCsvTable, daysPastDue } from "./invoicing.utils";
 
 describe("agingCsvTable", () => {
   const labels = {

@@ -24,8 +24,10 @@ interface Props {
   verificationCode?: string;
 }
 
-// The email-verification code (packages/auth verification.server.ts). It
-// has no link to follow, so no button: the code is the whole message.
+/**
+ * The email-verification code (packages/auth verification.server.ts). It
+ * has no link to follow, so no button: the code is the whole message.
+ */
 export const VerificationEmail = ({
   email = "user@example.com",
   verificationCode = "123456"

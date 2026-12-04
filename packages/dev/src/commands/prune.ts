@@ -44,11 +44,13 @@ import {
 
 type Slots = Record<string, { worktreeRoot: string }>;
 
-// A stack is prunable when nothing can reach it any more: its slot points at a
-// directory that is gone (worktree deleted without `crbn remove`), or it has no
-// slot at all. Slots are compared by directory, not `git worktree list` — the
-// registry is machine-wide and holds other clones too. `all` takes every stack
-// instead; live worktrees keep their slot and rebuild on the next `crbn up`.
+/**
+ * A stack is prunable when nothing can reach it any more: its slot points at a
+ * directory that is gone (worktree deleted without `crbn remove`), or it has no
+ * slot at all. Slots are compared by directory, not `git worktree list` — the
+ * registry is machine-wide and holds other clones too. `all` takes every stack
+ * instead; live worktrees keep their slot and rebuild on the next `crbn up`.
+ */
 export function planPrune(
   slots: Slots,
   stackProjects: string[],

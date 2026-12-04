@@ -14,6 +14,7 @@
 // PROPAGATE to the caller — a run must not report success with stale actions.
 
 import type { DB } from "@carbon/database/client";
+import { planningActionStatus } from "@carbon/database/lifecycle";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
 import { equals } from "@carbon/database/precision";
@@ -363,6 +364,10 @@ export async function writePlanningActionDiff(
       )
     );
     const valueColumns = sql.join(["id", ...columns].map((c) => sql.id(c)));
+    // The diff's only status patch reopens a dismissed action.
+    const reopens = columns.includes("status")
+      ? sql`AND t."status"::text = ANY(${[...planningActionStatus.from("Open")]}::text[])`
+      : sql``;
 
     for (let i = 0; i < rows.length; i += BATCH_SIZE) {
       const values = sql.join(
@@ -375,6 +380,7 @@ export async function writePlanningActionDiff(
         WHERE t."id" = v."id"
           AND t."companyId" = ${companyId}
           AND t."status" <> 'Actioned'
+          ${reopens}
       `.execute(trx);
     }
   }

@@ -32,8 +32,8 @@ cd apps/erp && pnpm exec vitest list app/modules/service
 - Complete, reopen and coverage changes, and what each posts: `postServiceJob` (`service.service.ts`).
 - The cost of every time entry: `reconcileServiceJobTime` (`service.service.ts`).
 - The lock every write checks first: `editableServiceJob` (`service.service.ts`).
-- What a job's invoice bills: `planServiceJobInvoiceLines` (`service-job-invoice-plan.ts`), `createServiceInvoice` (`service.server.ts`).
-- Jobs made by an RMA receipt: `createServiceJobsForReturn` (`apps/erp/app/modules/inventory/receipt-service-return.ts`).
+- What a job's invoice bills: `planServiceJobInvoiceLines` (`service.service.ts`), `createServiceInvoice` (`service.server.ts`).
+- Jobs made by an RMA receipt: `createServiceJobsForReturn` (`apps/erp/app/modules/inventory/inventory.service.ts`).
 - Status rules shared with the MES: `packages/utils/src/service-job.ts`.
 
 ## Domain terms

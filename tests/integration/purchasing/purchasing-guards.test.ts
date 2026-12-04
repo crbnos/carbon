@@ -41,7 +41,11 @@ test("a delete that fails leaves the approval requests pending", async ({
     purchaseOrderIds: [f.ids.order]
   });
 
-  expect(result.error).not.toBeNull();
+  expect(result.error).toMatchObject({
+    category: "conflict",
+    message:
+      'Failed to delete purchase orders: It is still used by a "purchaseInvoiceLine" record; remove that first.'
+  });
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 });

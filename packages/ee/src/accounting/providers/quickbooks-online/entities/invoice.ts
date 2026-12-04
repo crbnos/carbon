@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
+import { salesInvoiceStatus } from "@carbon/database/lifecycle";
 import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import { createMappingService } from "../../../core/external-mapping";
@@ -537,7 +538,7 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
       );
     }
 
-    await tx
+    const mirrored = await tx
       .updateTable("salesInvoice")
       .set({
         status: data.status,
@@ -547,7 +548,19 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
         updatedAt: datetime.timestamp()
       })
       .where("id", "=", existingLocalId)
-      .execute();
+      .where("companyId", "=", this.companyId)
+      .where(
+        "status",
+        "in",
+        data.status
+          ? salesInvoiceStatus.from(data.status)
+          : salesInvoiceStatus.states
+      )
+      .returning("id")
+      .executeTakeFirst();
+    // The remote moved it where Carbon's lifecycle refuses (reopened a
+    // document Carbon voided or closed): Carbon's state stands.
+    if (!mirrored) return existingLocalId;
 
     // Line items are not updated from QBO to preserve Carbon's line
     // structure (Xero-syncer parity)

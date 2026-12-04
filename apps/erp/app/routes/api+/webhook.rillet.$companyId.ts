@@ -18,7 +18,7 @@ import { data } from "react-router";
 import { z } from "zod";
 import { getIntegration } from "~/modules/settings/settings.service";
 
-// Needs node:crypto for constant-time HMAC comparison
+/** Needs node:crypto for constant-time HMAC comparison */
 export const config = { runtime: "nodejs" };
 
 const logger = getLogger("erp", "webhook", "rillet");

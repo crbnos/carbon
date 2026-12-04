@@ -10,9 +10,11 @@ import { quoteDeliveryDateCheckValidator } from "~/modules/sales/sales.models";
 
 const logger = getLogger("erp", "quote-delivery-date");
 
-// The delivery date check of a quote's quantity breaks, as the quote shows
-// them. A read, so the quote caches it by URL and does not revalidate.
-// Each `entry` is `quoteLineId:quantity[:leadTime]`.
+/**
+ * The delivery date check of a quote's quantity breaks, as the quote shows
+ * them. A read, so the quote caches it by URL and does not revalidate.
+ * Each `entry` is `quoteLineId:quantity[:leadTime]`.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { quoteId } = params;
   const entries = new URL(request.url).searchParams

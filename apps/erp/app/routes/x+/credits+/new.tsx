@@ -35,9 +35,11 @@ import type { Handle } from "~/utils/handle";
 import { newRecordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
 
-// One create route, two presentations. ?party (from the originating list)
-// picks the type; Supplier Credit is a supplier Debit, Credit Memo a customer
-// Credit. The title and breadcrumb follow it; the breadcrumb links back to the matching list.
+/**
+ * One create route, two presentations. ?party (from the originating list)
+ * picks the type; Supplier Credit is a supplier Debit, Credit Memo a customer
+ * Credit. The title and breadcrumb follow it; the breadcrumb links back to the matching list.
+ */
 export const meta: MetaFunction<typeof loader> = (args) =>
   newRecordMeta(
     args.loaderData?.type === "supplierCredit"

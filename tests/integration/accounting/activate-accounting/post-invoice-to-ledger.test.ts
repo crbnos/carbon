@@ -672,7 +672,10 @@ test("writes up the opening layer for the units on hand, sends the used units to
     eligible: false,
     reason: "The invoice's payable is already in the GL."
   });
-  expect((await postToLedger(f, invoiceId)).error).not.toBeNull();
+  expect((await postToLedger(f, invoiceId)).error).toMatchObject({
+    status: 400,
+    message: "The invoice's payable is already in the GL."
+  });
   expect((await paySupplier(f, invoiceId, 30)).error).toBeNull();
   expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
 });
@@ -1321,7 +1324,11 @@ test("refuses an invoice posted on or after the cutover", async ({ db }) => {
     eligible: false,
     reason: expect.stringMatching(/before the accounting cutover/)
   });
-  expect((await postToLedger(f, invoiceId)).error).not.toBeNull();
+  expect((await postToLedger(f, invoiceId)).error).toMatchObject({
+    status: 400,
+    message:
+      "Only an invoice posted before the accounting cutover can be posted this way."
+  });
   // Nothing was written.
   const journals = await f.db
     .selectFrom("journal")

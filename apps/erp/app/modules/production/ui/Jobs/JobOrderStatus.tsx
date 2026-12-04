@@ -22,8 +22,10 @@ import {
 } from "../../production.models";
 import type { ItemOrderStatus } from "../../types";
 
-// Presentation only — precedence lives in getJobOrderStatusCategory (shared with
-// the status filter); this maps the resolved category to an icon + label.
+/**
+ * Presentation only — precedence lives in getJobOrderStatusCategory (shared with
+ * the status filter); this maps the resolved category to an icon + label.
+ */
 export function JobOrderStatusBadge({
   status,
   itemId,

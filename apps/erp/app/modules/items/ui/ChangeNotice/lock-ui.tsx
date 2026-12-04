@@ -23,9 +23,11 @@ import type { ChangeNotice } from "../../types";
 // hint.
 // -----------------------------------------------------------------------------
 
-// Matches the lock affordance BillOfMaterial / BillOfProcess render inline, so
-// every frozen card looks the same. Cards that expose a title slot use this;
-// BOM/BOP take a bare `disabledReason` and wrap it themselves.
+/**
+ * Matches the lock affordance BillOfMaterial / BillOfProcess render inline, so
+ * every frozen card looks the same. Cards that expose a title slot use this;
+ * BOM/BOP take a bare `disabledReason` and wrap it themselves.
+ */
 export function LockedHint({ reason }: { reason?: ReactNode }) {
   const { t } = useLingui();
 
@@ -43,10 +45,12 @@ export function LockedHint({ reason }: { reason?: ReactNode }) {
   );
 }
 
-// The engineering-edit lock of the open change notice workspace, read from the
-// $id loader: closed, being implemented, or waiting for approval. The UI half of
-// the server's getChangeNoticeEngineeringLock; `reason` is translated here
-// because macros cannot run server-side.
+/**
+ * The engineering-edit lock of the open change notice workspace, read from the
+ * $id loader: closed, being implemented, or waiting for approval. The UI half of
+ * the server's getChangeNoticeEngineeringLock; `reason` is translated here
+ * because macros cannot run server-side.
+ */
 export function useChangeNoticeEngineeringLock(changeNoticeId: string) {
   const { t } = useLingui();
   const routeData = useRouteData<{
@@ -72,9 +76,11 @@ export type ChangeNoticeDraftLock = {
   readableId: string;
 };
 
-// A Draft method still stamped with a changeOrderId is owned by that notice —
-// the stamp is cleared at release, so its presence alone means "authored there".
-// The number is resolved separately and may be missing; the id is not.
+/**
+ * A Draft method still stamped with a changeOrderId is owned by that notice —
+ * the stamp is cleared at release, so its presence alone means "authored there".
+ * The number is resolved separately and may be missing; the id is not.
+ */
 export function getChangeNoticeDraftLock(
   changeOrderId: string | null | undefined,
   changeNotices: ChangeNoticeForItem[] | null | undefined

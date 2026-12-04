@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { salesOrderStatus } from "@carbon/database/lifecycle";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { SelectControlled, ValidatedForm } from "@carbon/form";
 import {
@@ -315,6 +316,10 @@ const SalesOrderHeader = () => {
   // Phones lead the action bar with the control the desktop highlights for
   // this status, with Invoice beside Ship when both are due.
   const orderStatus = routeData?.salesOrder?.status ?? "";
+  const nextStatuses: readonly NonNullable<SalesOrder["status"]>[] = routeData
+    ?.salesOrder?.status
+    ? salesOrderStatus.next(routeData.salesOrder.status)
+    : [];
   const isDraft = orderStatus === "Draft";
   const isShipStep = ["To Ship", "To Ship and Invoice"].includes(orderStatus);
   const isInvoiceStep = ["To Invoice", "To Ship and Invoice"].includes(
@@ -372,7 +377,7 @@ const SalesOrderHeader = () => {
       <DropdownMenuSeparator />
       <DropdownMenuItem
         disabled={
-          ["Draft"].includes(routeData?.salesOrder?.status ?? "") ||
+          !nextStatuses.includes("Draft") ||
           statusFetcher.state !== "idle" ||
           !permissions.has({ "sales.salesOrders": "Edit" })
         }
@@ -495,9 +500,7 @@ const SalesOrderHeader = () => {
                 leftIcon={<LuCircleStop />}
                 onClick={cancelDisclosure.onOpen}
                 isDisabled={
-                  ["Cancelled", "Closed", "Completed", "Invoiced"].includes(
-                    routeData?.salesOrder?.status ?? ""
-                  ) ||
+                  !nextStatuses.includes("Cancelled") ||
                   statusFetcher.state !== "idle" ||
                   !permissions.has({ "sales.salesOrders": "Edit" })
                 }
