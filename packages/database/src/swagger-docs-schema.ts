@@ -70587,6 +70587,9 @@ export default {
             $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
           },
           {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
             $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
           },
           {
@@ -70615,9 +70618,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
           },
           {
             $ref: "#/parameters/select"
@@ -70703,6 +70703,9 @@ export default {
             $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
           },
           {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
             $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
           },
           {
@@ -70731,9 +70734,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -70773,6 +70773,9 @@ export default {
             $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
           },
           {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
             $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
           },
           {
@@ -70801,9 +70804,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
           },
           {
             $ref: "#/parameters/body.productionRecord"
@@ -178783,11 +178783,11 @@ export default {
         "formatVersion",
         "snapshot",
         "snapshotHash",
+        "factsHash",
         "reviewedBy",
         "reviewedAt",
         "createdBy",
-        "createdAt",
-        "factsHash"
+        "createdAt"
       ],
       properties: {
         id: {
@@ -178827,6 +178827,10 @@ export default {
           format: "jsonb"
         },
         snapshotHash: {
+          format: "text",
+          type: "string"
+        },
+        factsHash: {
           format: "text",
           type: "string"
         },
@@ -178877,10 +178881,6 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
-          type: "string"
-        },
-        factsHash: {
-          format: "text",
           type: "string"
         }
       },
@@ -242470,6 +242470,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.productionRecord.factsHash": {
+      name: "factsHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.productionRecord.correctionReason": {
       name: "correctionReason",
       required: false,
@@ -242526,12 +242532,6 @@ export default {
     },
     "rowFilter.productionRecord.updatedAt": {
       name: "updatedAt",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.productionRecord.factsHash": {
-      name: "factsHash",
       required: false,
       in: "query",
       type: "string"
