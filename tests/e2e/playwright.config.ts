@@ -91,9 +91,11 @@ export default defineConfig({
     // Every action and page load has 30 s, as the suite's tests were written for.
     actionTimeout: 30_000,
     navigationTimeout: 30_000,
-    // Actions, network and screenshots, kept when a test fails. Without each
-    // action's DOM snapshot, which took most of tracing's time: the same 22
-    // tests summed 284 s against 390 s with them.
+    // Actions and screenshots, kept when a test fails. Without each action's
+    // DOM snapshot, which took most of tracing's time: the same 22 tests
+    // summed 284 s against 390 s with them. Playwright then records no
+    // network either: a failed test's requests are its "network" attachment
+    // (`network` in @carbon/testing).
     trace: { mode: "retain-on-failure", snapshots: false },
     launchOptions: {
       args: [

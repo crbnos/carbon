@@ -6,6 +6,8 @@ import { faker } from "@faker-js/faker/locale/en";
 import {
   type BrowserContext,
   type Dialog,
+  type Request,
+  type Response,
   test as base
 } from "@playwright/test";
 import { type App, createApp, createUi, type Ui } from "./ui.ts";
@@ -41,7 +43,7 @@ export type Session = Parameters<BrowserContext["setStorageState"]>[0];
  * records: `test.extend({ carbon: … })` with `bindCreate`.
  */
 export const test = base.extend<
-  { fakerSeed: number; ui: Ui },
+  { fakerSeed: number; ui: Ui; network: void },
   { workerSession: Session }
 >({
   // The signed-in session a worker's tests start from: the project's
@@ -80,6 +82,61 @@ export const test = base.extend<
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use(createUi(page));
   },
+  // What the test's page asked for, attached as "network" when the test
+  // fails: the trace records no network without its DOM snapshots, which the
+  // suite leaves out (`tests/e2e/playwright.config.ts`). A request with no
+  // answer yet is one a wait that ran out may have waited for. Set up after
+  // `page`, so it is read before the page closes and ends what is in flight.
+  network: [
+    async ({ page }, use, testInfo) => {
+      const context = page.context();
+      const start = performance.now();
+      type Sent = {
+        at: number;
+        ended?: number;
+        status?: number;
+        failure?: string;
+      };
+      const sent = new Map<Request, Sent>();
+      const onRequest = (request: Request) => {
+        sent.set(request, { at: performance.now() });
+      };
+      const onResponse = (response: Response) => {
+        const entry = sent.get(response.request());
+        if (entry) entry.status = response.status();
+      };
+      const onEnd = (request: Request) => {
+        const entry = sent.get(request);
+        if (!entry) return;
+        entry.ended = performance.now();
+        entry.failure = request.failure()?.errorText;
+      };
+      context.on("request", onRequest);
+      context.on("response", onResponse);
+      context.on("requestfinished", onEnd);
+      context.on("requestfailed", onEnd);
+      await use();
+      context.off("request", onRequest);
+      context.off("response", onResponse);
+      context.off("requestfinished", onEnd);
+      context.off("requestfailed", onEnd);
+      if (testInfo.status === testInfo.expectedStatus) return;
+      const lines = [...sent].map(([request, entry]) => {
+        const at = ((entry.at - start) / 1000).toFixed(3);
+        const took =
+          entry.ended === undefined
+            ? "no answer yet"
+            : `${Math.round(entry.ended - entry.at)} ms`;
+        const outcome = entry.failure ?? entry.status ?? "";
+        return `${at} s  ${request.method()} ${outcome}  ${took}  ${request.url()}`;
+      });
+      await testInfo.attach("network", {
+        body: lines.join("\n"),
+        contentType: "text/plain"
+      });
+    },
+    { auto: true }
+  ],
   // No test answers a browser dialog (confirm, alert): one the app opens is
   // dismissed and fails the test, where Playwright would dismiss it unseen.
   page: async ({ page }, use) => {
