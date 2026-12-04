@@ -32,7 +32,7 @@ env:
   TURBO_SCM_BASE: HEAD^1
   TURBO_SCM_HEAD: HEAD
 
-# Three jobs that need the workspace installed, started together: a job is a
+# Four jobs that need the workspace installed, started together: a job is a
 # fresh runner, and its setup (about a minute) cost more than most checks.
 # Test is the longest, so nothing waits in front of it.
 jobs:
@@ -135,9 +135,22 @@ jobs:
       - *setup
       - *install
       - run: pnpm run typegen
-      # The docs site is the Docs workflow's (docs.yml).
+      # The docs site is the Docs workflow's (docs.yml); the ERP has its own job.
       # On main, everything: the cache it saves is what pull requests restore.
-      - run: pnpm run typecheck --filter='!docs' ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+      - run: pnpm run typecheck --filter='!docs' --filter='!erp' ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+
+  # The ERP's typecheck on a runner of its own: beside the tests typecheck it
+  # waited on heavy-lock (packages/dev/bin/heavy-lock), the two together
+  # needing about 14 GB of the runner's 16.
+  typecheck-erp:
+    name: Typecheck (ERP)
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup
+      - *install
+      - run: pnpm run typegen
+      - run: pnpm exec turbo run typecheck --filter=erp ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   test:
     name: Test
