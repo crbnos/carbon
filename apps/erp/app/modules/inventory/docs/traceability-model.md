@@ -6,7 +6,8 @@ Serial and batch lineage: tracked entities, the activities that consume and prod
 
 ```bash
 # Split, merge, drain and pick rules: pure functions
-cd packages/utils && pnpm exec vitest list src/batch-split src/batch-merge src/entity-drain src/pick-guards
+cd packages/database && pnpm exec vitest list src/batch-split
+cd packages/utils && pnpm exec vitest list src/batch-merge src/entity-drain src/pick-guards
 # The lineage graph: clustering, layout, step records
 cd apps/erp && pnpm exec vitest list app/modules/inventory/ui/Traceability
 # Postings that move tracked stock (picks, issues, scrap, counts, shipments)
@@ -29,7 +30,7 @@ cd tests && pnpm exec vitest list integration/inventory
 
 ## Where to start reading
 
-- Split and merge records: `buildBatchSplitRecords`, `buildMergeRecords` (`packages/utils/src/batch-split.ts`), `buildBatchMergeRecords` (`batch-merge.ts`).
+- Split and merge records: `buildBatchSplitRecords`, `buildMergeRecords` (`packages/database/src/batch-split.ts`, shared with the demo datasets), `buildBatchMergeRecords` (`batch-merge.ts`).
 - The quantity rules: `settleQuantity`, `statusAfterQuantityChange` (`entity-drain.ts`), `isFullDraw`, `resolvePick` (`pick-guards.ts`).
 - The bin a lot posts at: `resolveTrackedEntityBin`.
 - The graph: `fetchLineageSubgraph`, `fetchJobScopedLineage` (`inventory.service.ts`), then `clusterEntities`.

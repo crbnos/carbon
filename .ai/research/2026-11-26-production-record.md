@@ -105,7 +105,7 @@ An existing seed read by `attributes->>Job`: `fetchJobScopedLineage` (IS:10508-1
 ## 7. Purchase trail (tracked lots)
 
 - A receipt lot is created by RPC `update_receipt_line_batch_tracking`. It sets `attributes = {"Receipt Line": receiptLine.id, Receipt: receipt.id, Supplier?}` and `readableId = batch number`, with `sourceDocument='Item'` (`MIG/20260923220000_receipt-batch-tracking-settle-status.sql:18, 66-73, 96-120`). Attribute keys are typed in `packages/utils/src/types.ts:52-80`.
-- A partial-draw split child copies the parent's `attributes` and `readableId`, and adds `"Split From Entity ID"` (`packages/utils/src/batch-split.ts:159-178`). So a consumed child still has `Receipt` and `Receipt Line`. Merged lots carry `"Merged From Entity IDs"` (types.ts:75); I did not trace merges further.
+- A partial-draw split child copies the parent's `attributes` and `readableId`, and adds `"Split From Entity ID"` (`buildBatchSplitRecords`, `packages/database/src/batch-split.ts`). So a consumed child still has `Receipt` and `Receipt Line`. Merged lots carry `"Merged From Entity IDs"` (types.ts:75); I did not trace merges further.
 - `receipt.id` -> `receipt.receiptId` (readable), `sourceDocument` (enum, includes `'Purchase Order'`), `sourceDocumentId` (= `purchaseOrder.id`), `sourceDocumentReadableId`, `supplierId`, `postingDate` (T:67241-67249; T:114817-114828).
 - `purchaseOrder.purchaseOrderId` is the readable PO number (T:59630). `receiptLine.lineId`, `receivedQuantity`, `unitOfMeasure`, `unitPrice` (T:67695-67706). I did not confirm that `lineId` = purchaseOrderLine id.
 - Posting also writes `trackedActivity type 'Receive'` with `attributes {"Purchase Order": receipt.sourceDocumentId, Receipt, Employee}` and outputs the lots (IS:17933-17980).

@@ -2,12 +2,27 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { nanoid } from "nanoid";
+import {
+  type BatchSplitInput,
+  buildBatchSplitRecords,
+  isFullDraw
+} from "../../batch-split.ts";
+import { round } from "../../precision.ts";
 import {
   insertProductionRecordVersion,
   loadProductionRecord
 } from "../../production-record-reads.ts";
 import { resolveDate, resolveTimestamp } from "../dates.ts";
-import { insertId, insertRow, kyselyOn, maybeOne, need, rows } from "../sql.ts";
+import {
+  insertId,
+  insertRow,
+  kyselyOn,
+  maybeOne,
+  need,
+  one,
+  rows
+} from "../sql.ts";
 import type {
   Ctx,
   DayOffset,
@@ -88,13 +103,10 @@ export async function seedGenealogy(
     // historical lot/serial with no purchase history, created consumed.
     const childId =
       input.receipt !== undefined
-        ? await consumeReceivedLot(
-            ctx,
-            jobId,
-            input,
-            0,
-            assembly.consume.entityStatus
-          )
+        ? await consumeReceivedLot(ctx, jobId, input, 0, {
+            sourceDocument: assembly.consume.sourceDocument,
+            sourceDocumentId: jobId
+          })
         : await insertId(ctx, "trackedEntity", {
             quantity: input.quantity,
             status: assembly.consume.entityStatus,
@@ -127,47 +139,92 @@ export async function seedGenealogy(
 
 /**
  * Takes `quantity` of a lot a receipt minted off its shelf, as a tracked Job
- * Consumption does: drained to 0 it is Consumed, a partial draw stays as it was.
+ * Consumption does, and returns the entity the Consume activity takes as input:
+ * the lot itself on a full draw, else the child `buildBatchSplitRecords` splits off.
  */
 async function consumeReceivedLot(
   ctx: Ctx,
   jobId: string,
   input: { item: string; readableId: string; quantity: number },
   postingOffset: DayOffset,
-  consumedStatus: string
+  activitySource: { sourceDocument: string; sourceDocumentId: string }
 ): Promise<string> {
   const item = need(ctx.refs.items, input.item, "item");
-  const entityId = need(
-    ctx.refs.misc,
-    `te:${input.readableId}`,
-    "tracked entity"
-  );
-  await ctx.client.query(
-    `UPDATE "trackedEntity"
-     SET quantity = GREATEST(quantity - $1, 0),
-         status = CASE WHEN quantity - $1 <= 0 THEN $2 ELSE status END,
-         "updatedBy" = $3
-     WHERE id = $4 AND "companyId" = $5`,
-    [input.quantity, consumedStatus, ctx.userId, entityId, ctx.companyId]
-  );
-  await insertRow(ctx, "itemLedger", {
-    entryType: "Consumption",
-    documentType: "Job Consumption",
-    documentId: jobId,
-    itemId: item.id,
-    locationId: ctx.refs.locations.Plant ?? ctx.locationId,
+  const lotId = need(ctx.refs.misc, `te:${input.readableId}`, "tracked entity");
+  const bin = {
     storageUnitId: need(
       ctx.refs.misc,
       `teShelf:${input.readableId}`,
       "tracked entity shelf"
     ),
-    quantity: -input.quantity,
-    trackedEntityId: entityId,
-    postingDate: resolveDate(ctx.anchor, postingOffset),
-    companyId: ctx.companyId,
-    createdBy: ctx.userId
+    locationId: ctx.refs.locations.Plant ?? ctx.locationId
+  };
+  const postingDate = resolveDate(ctx.anchor, postingOffset);
+  const lot = await one<BatchSplitInput["parent"] & { quantity: string }>(
+    ctx.client,
+    `SELECT id, "readableId", quantity, "sourceDocument", "sourceDocumentId",
+       "sourceDocumentReadableId", "itemId", "expirationDate"::text AS "expirationDate",
+       attributes
+     FROM "trackedEntity" WHERE id = $1 AND "companyId" = $2`,
+    [lotId, ctx.companyId]
+  );
+
+  let consumedId = lotId;
+  if (isFullDraw(Number(lot.quantity), input.quantity)) {
+    // As the app's full draw: the status moves, the quantity stays.
+    await ctx.client.query(
+      `UPDATE "trackedEntity"
+       SET status = $1, "updatedBy" = $2
+       WHERE id = $3 AND "companyId" = $4`,
+      ["Consumed", ctx.userId, lotId, ctx.companyId]
+    );
+  } else {
+    const split = buildBatchSplitRecords({
+      parent: { ...lot, quantity: Number(lot.quantity) },
+      drawQuantity: input.quantity,
+      childId: nanoid(),
+      splitActivityId: nanoid(),
+      activitySourceDocument: activitySource.sourceDocument,
+      activitySourceDocumentId: activitySource.sourceDocumentId,
+      bin,
+      itemLedgerItemId: item.id,
+      companyId: ctx.companyId,
+      userId: ctx.userId,
+      postingDate,
+      childStatus: "Consumed"
+    });
+    const { attributes, ...child } = split.childEntityInsert;
+    await insertRow(ctx, "trackedEntity", {
+      ...child,
+      attributes: JSON.stringify(attributes)
+    });
+    await insertRow(ctx, "trackedActivity", {
+      ...split.activityInsert,
+      attributes: JSON.stringify(split.activityInsert.attributes)
+    });
+    await insertRow(ctx, "trackedActivityInput", split.activityInputInsert);
+    await insertRow(ctx, "trackedActivityOutput", split.activityOutputInsert);
+    await ctx.client.query(
+      `UPDATE "trackedEntity" SET quantity = $1, "updatedBy" = $2
+       WHERE id = $3 AND "companyId" = $4`,
+      [split.parentUpdate.quantity, ctx.userId, lotId, ctx.companyId]
+    );
+    for (const row of split.ledgerInserts)
+      await insertRow(ctx, "itemLedger", row);
+    consumedId = child.id;
+  }
+
+  await insertRow(ctx, "itemLedger", {
+    entryType: "Consumption",
+    documentType: "Job Consumption",
+    documentId: jobId,
+    itemId: item.id,
+    ...bin,
+    quantity: -round(input.quantity),
+    trackedEntityId: consumedId,
+    postingDate
   });
-  return entityId;
+  return consumedId;
 }
 
 /** A Consume activity with the consumed entity as its input; returns its id. */
@@ -238,7 +295,7 @@ export async function seedProductionRecordInputs(
       jobId,
       input,
       spec?.completedDateOffset ?? 0,
-      "Consumed"
+      { sourceDocument: "Job Material", sourceDocumentId: material.id }
     );
     await insertConsumeActivity(ctx, {
       jobId,

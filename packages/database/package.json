@@ -38,6 +38,7 @@
     "./lease-months": "./src/lease-months.ts",
     "./rental-periods": "./src/rental-periods.ts",
     "./lessor-lease": "./src/lessor-lease.ts",
+    "./batch-split": "./src/batch-split.ts",
     "./run-journals": "./src/run-journals.ts",
     "./run-type": "./src/run-type.ts",
     "./picked-consumption": "./src/picked-consumption.ts",
