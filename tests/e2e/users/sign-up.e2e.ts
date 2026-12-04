@@ -22,7 +22,7 @@ test.describe("users.sign-up", () => {
     carbon
   }) => {
     test.setTimeout(300_000);
-    const { page, ui, app } = await carbon.someoneElse();
+    const { page, ui, app } = await carbon.browser.new();
     const email = `${crypto.randomUUID().slice(0, 8)}@example.com`;
     await signUp(page, { app, ui }, email);
 

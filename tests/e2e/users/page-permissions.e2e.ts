@@ -5,7 +5,6 @@
 import { expect, form, type TestFormInput } from "@carbon/testing/helpers";
 import type { Page } from "@playwright/test";
 import type { employeeValidator } from "~/modules/users/users.models";
-import { join } from "../records/users/employee.ts";
 import { test } from "../test.ts";
 
 const access = form<TestFormInput<typeof employeeValidator>>("employee.access");
@@ -142,8 +141,7 @@ test.describe("users.page-permissions", () => {
       "Receipts: View"
     ]);
     const person = await carbon.employee.create({ employeeType: type.name });
-    const them = await carbon.someoneElse();
-    await join(them.page, await person.inviteLink());
+    const them = await person.join();
     const opens = async (path: string) => {
       await them.page.goto(path);
       return new URL(them.page.url()).pathname === path;

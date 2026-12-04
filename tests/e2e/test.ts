@@ -4,15 +4,12 @@
 
 import { env } from "node:process";
 import {
-  type App,
   bindCreate,
   createApp,
   createUi,
   faker,
-  test as base,
-  type Ui
+  test as base
 } from "@carbon/testing/helpers";
-import type { Page } from "@playwright/test";
 import type { Context, Setup } from "./context.ts";
 import { fixedAsset } from "./records/accounting/fixed-asset.ts";
 import { periodClose } from "./records/accounting/period-close.ts";
@@ -145,26 +142,14 @@ type Shared = {
 export type Carbon = ReturnType<typeof bindRecords> & {
   /** What a new company lacks, made once per worker: `carbon.setup.workCenter()`. */
   setup: Setup;
+  /** A browser of its own, beside the test's: `carbon.browser.new()`. */
+  browser: Context["browser"];
   /**
    * A supplier asked for approval and approved, through its pages, once per
    * worker: approving one takes a test 15 seconds, and only the supplier's own
    * tests are about it.
    */
   approvedSupplier(): Promise<Supplier>;
-  /**
-   * Someone else, in a browser of their own: their own cookies, so signing
-   * them in leaves the test's user signed in on `page`. Signed out until they
-   * join from an invite (`join` in records/users/employee.ts) or sign up.
-   * Their browser closes with the test.
-   */
-  someoneElse(): Promise<Someone>;
-};
-
-/** Another person at the app, with the records bound to their own page. */
-export type Someone = ReturnType<typeof bindRecords> & {
-  page: Page;
-  ui: Ui;
-  app: App;
 };
 
 /** A new address for a worker's person: a plus alias of the test user's, so
@@ -275,37 +260,37 @@ export const test = base.extend<{ carbon: Carbon }, { shared: Shared }>({
           return laborRates;
         })
     };
+    const others: Awaited<ReturnType<typeof browser.newContext>>[] = [];
+    const browsers: Context["browser"] = {
+      new: async () => {
+        // Not the suite's saved session, which a context made here would get.
+        const context = await browser.newContext({
+          baseURL,
+          locale,
+          storageState: { cookies: [], origins: [] }
+        });
+        others.push(context);
+        const theirs = await context.newPage();
+        return {
+          page: theirs,
+          ui: createUi(theirs),
+          app: createApp(theirs, baseURL ?? ""),
+          signedIn: false
+        };
+      }
+    };
     const records = bindRecords({
       app: createApp(page, baseURL ?? ""),
       ui,
-      setup
+      setup,
+      browser: browsers
     });
-
-    const others: Awaited<ReturnType<typeof browser.newContext>>[] = [];
-    const someoneElse = async (): Promise<Someone> => {
-      // Not the suite's saved session, which a context made here would get.
-      const context = await browser.newContext({
-        baseURL,
-        locale,
-        storageState: { cookies: [], origins: [] }
-      });
-      others.push(context);
-      const theirs = await context.newPage();
-      const theirUi = createUi(theirs);
-      const theirApp = createApp(theirs, baseURL ?? "");
-      return {
-        ...bindRecords({ app: theirApp, ui: theirUi, setup }),
-        page: theirs,
-        ui: theirUi,
-        app: theirApp
-      };
-    };
 
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- a Playwright fixture hands its value to use(); it is not a React hook
     await use({
       ...records,
       setup,
-      someoneElse,
+      browser: browsers,
       approvedSupplier: () =>
         once("approvedSupplier", async () => {
           const supplier = await records.supplier.create();

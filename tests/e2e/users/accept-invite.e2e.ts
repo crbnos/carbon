@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "@carbon/testing/helpers";
-import { join } from "../records/users/employee.ts";
 import { test } from "../test.ts";
 
 test.describe("users.accept-invite", () => {
@@ -18,18 +17,16 @@ test.describe("users.accept-invite", () => {
       await carbon.employee.create(),
       await carbon.employee.create()
     ];
-    const { page } = await carbon.someoneElse();
-    await join(page, await first.inviteLink());
-    const link = await second.inviteLink();
-
-    await join(page, link, { someoneElseSignedIn: true });
+    // The first invitee joins, then opens the second one's invite there.
+    const shared = await first.join();
+    const { page } = await second.join(shared);
 
     await page.goto("/x?account=profile");
     await expect(page.getByRole("textbox", { name: "First Name" })).toHaveValue(
       second.entered.firstName ?? ""
     );
     // The link is spent.
-    await page.goto(link);
+    await page.goto(await second.inviteLink());
     await expect(
       page.getByRole("heading", { name: "Invalid Invite" })
     ).toBeVisible();
@@ -43,9 +40,7 @@ test.describe("users.accept-invite", () => {
     ui
   }) => {
     const person = await carbon.employee.create();
-    const them = await carbon.someoneElse();
-
-    await join(them.page, await person.inviteLink());
+    const them = await person.join();
 
     await them.app.goto("/x?account=profile");
     await expect(

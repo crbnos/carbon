@@ -32,7 +32,7 @@ test.describe("sales.customer-portal", () => {
     await portal.assert.expiresOn(portal.entered.expiresOn ?? "");
 
     // Someone with the link and no account at all.
-    const { page } = await carbon.someoneElse();
+    const { page } = await carbon.browser.new();
     const response = await page.goto(portal.link);
     expect(response?.status()).toBe(200);
     const row = page

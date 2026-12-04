@@ -13,6 +13,7 @@ import {
 } from "@carbon/testing/helpers";
 import type { Page } from "@playwright/test";
 import type { createEmployeeValidator } from "~/modules/users/users.models";
+import type { Browser, Context } from "../../context.ts";
 import { newestMail } from "../../mail.ts";
 
 type Input = TestFormInput<typeof createEmployeeValidator>;
@@ -44,9 +45,9 @@ export const employee = defineRecord({
     };
   },
 
-  actions: (person) => ({
+  actions: (person, { browser }: Context) => {
     /** The link of the invite mailed to them. */
-    async inviteLink() {
+    const inviteLink = async () => {
       const mail = await newestMail(
         person.entered.email ?? "",
         /^You have been invited to join /
@@ -54,9 +55,24 @@ export const employee = defineRecord({
       const [link] = mail.text.match(/https?:\/\/\S+\/invite\/[\w-]+/) ?? [];
       if (!link) throw new Error(`the invite to ${person.name} has no link`);
       return link;
-    },
-    assert: {}
-  })
+    };
+    return {
+      inviteLink,
+      /**
+       * Joins from the invite mailed to them, in `into` or a new browser of
+       * its own, and returns that browser signed in as them.
+       */
+      async join(into?: Browser): Promise<Browser> {
+        const at = into ?? (await browser.new());
+        await join(at.page, await inviteLink(), {
+          someoneElseSignedIn: at.signedIn
+        });
+        at.signedIn = true;
+        return at;
+      },
+      assert: {}
+    };
+  }
 });
 
 /**
@@ -64,7 +80,7 @@ export const employee = defineRecord({
  * Where someone else is signed in, Join signs them out and opens the invite
  * again; Join then signs the invited person in.
  */
-export async function join(
+async function join(
   page: Page,
   link: string,
   { someoneElseSignedIn = false } = {}
