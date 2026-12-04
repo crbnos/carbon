@@ -34,7 +34,6 @@ import {
 import { pickApps, pickBorrowSlug } from "../prompts.js";
 import { withExponentialBackoff } from "../retry.js";
 import {
-  assemblerMissingPrerequisite,
   installDeps,
   spawnApps,
   spawnAssembler,
@@ -44,6 +43,10 @@ import {
   syncEnvSymlinks,
   whenAuxAppExits
 } from "../services/apps.js";
+import {
+  assemblerMissingPrerequisite,
+  printAssemblerSetup
+} from "../services/assembler-setup.js";
 import {
   allImagesPresentLocally,
   bootSharedForIsolated,
@@ -364,7 +367,16 @@ export async function up(opts: UpOpts = {}) {
     process.env.CARBON_EDITION === "cloud" ? spawnStripeListener(root) : null;
   if (stripe) log.info("stripe listener spawned (CARBON_EDITION=cloud)");
   if (selectedApps.includes("assembler")) {
-    spawnAssembler({ root, ports: ctx.ports });
+    spawnAssembler({
+      root,
+      ports: ctx.ports,
+      alsoRunning: APPS.filter(
+        (a) =>
+          a.id !== "assembler" &&
+          a.kind !== "service" &&
+          selectedApps.includes(a.id)
+      ).map((a) => a.label)
+    });
   }
   if (selectedApps.includes("email")) {
     spawnEmailPreview({ root, ports: ctx.ports });
@@ -409,19 +421,20 @@ async function selectApps(opts: UpOpts): Promise<AppId[]> {
     ? // --all takes the assembler only when its one-time native build exists;
       // picked on its own, a missing build fails below.
       APPS.map((a) => a.id).filter((id) => {
-        if (id !== "assembler" || assemblerMissingPrerequisite() === null) {
-          return true;
-        }
-        log.warn(
-          "assembler skipped from --all: Rust, FCL or its OCCT build isn't present (pick the assembler on its own to see what to install)"
-        );
-        return false;
+        if (id !== "assembler") return true;
+        const setup = assemblerMissingPrerequisite();
+        if (setup) log.warn(setup.skipped);
+        return setup === null;
       })
     : await pickApps();
   // Before booting anything heavy.
   if (selected.includes("assembler")) {
-    const missing = assemblerMissingPrerequisite();
-    if (missing) throw new Error(missing);
+    const setup = assemblerMissingPrerequisite();
+    if (setup) {
+      // Not a throw: citty prints a thrown error with its stack, twice.
+      printAssemblerSetup(setup);
+      process.exit(1);
+    }
   }
   return selected;
 }

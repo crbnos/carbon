@@ -11,6 +11,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { stripVTControlCharacters } from "node:util";
 import { join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PortMap } from "../worktree.js";
@@ -18,6 +19,7 @@ import {
   assemblerCargoTargetDir,
   cargoBinary,
   spawnApps,
+  spawnAssembler,
   spawnEmailPreview,
   stopAuxApps,
   whenAuxAppExits
@@ -229,6 +231,68 @@ describe("aux app lifecycle", () => {
 
     await expect(exited).resolves.toBeUndefined();
   }, 20_000);
+
+  describe("spawnAssembler", () => {
+    let out: string[];
+
+    beforeEach(() => {
+      out = [];
+      vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+        out.push(stripVTControlCharacters(String(chunk)));
+        return true;
+      });
+      vi.stubEnv("CARGO_TARGET_DIR", join(root, "target"));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    });
+
+    const spawnFakeAssembler = (code: string) =>
+      spawnAssembler({
+        root,
+        ports: { PORT_ASSEMBLER: 39004 } as unknown as PortMap,
+        alsoRunning: ["ERP", "MES"],
+        command: () => ({ file: process.execPath, args: ["-e", code] })
+      });
+
+    it("says the assembler stopped when it exits on its own, after its last error", async () => {
+      spawnFakeAssembler(
+        "console.error('lock file version 4 requires'); process.exit(101)"
+      );
+      await waitFor(() => out.join("").includes("assembler stopped"));
+      const text = out.join("");
+      expect(text).toContain(
+        "asm | assembler stopped (exit 101): see the errors above. ERP and MES are still running; fix it and run crbn up again."
+      );
+      expect(text.indexOf("lock file version 4")).toBeLessThan(
+        text.indexOf("assembler stopped")
+      );
+    }, 20_000);
+
+    it("stays quiet when crbn stops it", async () => {
+      const child = spawnFakeAssembler("setInterval(() => {}, 1 << 30)");
+      await waitFor(() => typeof child?.pid === "number");
+      stopAuxApps();
+      const node = child?.nodeChildProcess;
+      await waitFor(() => node?.exitCode !== null || node?.signalCode !== null);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(out.join("")).not.toContain("assembler stopped");
+    }, 20_000);
+
+    it("warns that the first build is slow only while no build exists", () => {
+      spawnFakeAssembler("");
+      expect(out.join("")).toContain(
+        "asm | first build: several minutes; later runs rebuild only what changed"
+      );
+      out.length = 0;
+      mkdirSync(join(root, "target", "release"), { recursive: true });
+      writeFileSync(join(root, "target", "release", "assembler"), "");
+      spawnFakeAssembler("");
+      expect(out.join("")).not.toContain("first build");
+    });
+  });
 });
 
 describe("assemblerCargoTargetDir", () => {

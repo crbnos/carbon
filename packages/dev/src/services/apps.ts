@@ -251,85 +251,24 @@ export function spawnApps(opts: {
 
 const ASSEMBLER_PREFIX = pc.yellow(pc.bold("asm | "));
 
-/** Where the one-time OCCT build lives: per machine, shared by every worktree. */
-function occtPrefix(): string {
-  return (
-    process.env.OCCT_PREFIX ||
-    join(homedir(), ".cache", "carbon-occt", "8.0.0-p1")
-  );
-}
-
 /**
  * The cargo the assembler runs with: the first on PATH, else rustup's default
  * home — a shell started before Rust was installed has not sourced
  * `~/.cargo/env` yet, and that must not read as "Rust is missing".
  */
 export function cargoBinary(
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (path: string) => boolean = existsSync
 ): string | null {
   for (const dir of (env.PATH ?? "").split(delimiter)) {
-    if (dir && existsSync(join(dir, "cargo"))) return join(dir, "cargo");
+    if (dir && exists(join(dir, "cargo"))) return join(dir, "cargo");
   }
   const fallback = join(
     env.CARGO_HOME || join(homedir(), ".cargo"),
     "bin",
     "cargo"
   );
-  return existsSync(fallback) ? fallback : null;
-}
-
-/**
- * The FCL headers the `collision` crate compiles against, at the prefix its
- * build.rs resolves (`FCL_PREFIX`, else Homebrew's `opt` layout on macOS, else
- * `/usr`). Missing, the assembler build fails minutes in on a C++ include.
- */
-function fclInstalled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const prefix =
-    env.FCL_PREFIX ||
-    (process.platform === "darwin"
-      ? process.arch === "arm64"
-        ? "/opt/homebrew/opt/fcl"
-        : "/usr/local/opt/fcl"
-      : "/usr");
-  return existsSync(join(prefix, "include", "fcl"));
-}
-
-/**
- * What the assembler still needs on this machine, as the message that says how
- * to install it, or null when Rust, FCL and the OCCT build are all present.
- * `crbn up` checks it before booting anything, because `cargo run --release`
- * would otherwise fail minutes in on a missing tool, header or library. It
- * never installs or builds them itself.
- */
-export function assemblerMissingPrerequisite(): string | null {
-  const instead = "  then re-run, or run without the assembler app.";
-  if (cargoBinary() === null) {
-    return [
-      "Assembler selected, but Rust (cargo) isn't installed.",
-      "  install it once per machine:",
-      "    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh",
-      instead
-    ].join("\n");
-  }
-  if (!fclInstalled()) {
-    return [
-      "Assembler selected, but the FCL collision library isn't installed.",
-      "  install it once per machine (pulls libccd, eigen, octomap):",
-      "    brew install fcl            # Linux: libfcl-dev, or set FCL_PREFIX",
-      instead
-    ].join("\n");
-  }
-  if (!existsSync(occtPrefix())) {
-    return [
-      "Assembler selected, but its OCCT dependency isn't built.",
-      `  expected: ${occtPrefix()}`,
-      "  build it once per machine (~15-30 min, every worktree shares it):",
-      "    brew install cmake ninja   # once; the script needs cmake",
-      "    apps/assembler/scripts/build-occt.sh",
-      instead
-    ].join("\n");
-  }
-  return null;
+  return exists(fallback) ? fallback : null;
 }
 
 /**
@@ -349,6 +288,8 @@ export function assemblerCargoTargetDir(env: NodeJS.ProcessEnv): string {
 const auxChildren = new Set<ResultPromise>();
 // The ones whose exit ends a run with no dev servers: not the stripe listener.
 const watchedChildren = new Set<ResultPromise>();
+// The ones crbn itself stopped: their exit is not a failure to report.
+const stoppedChildren = new WeakSet<ResultPromise>();
 
 let auxShutdownHooked = false;
 
@@ -369,8 +310,10 @@ function trackAuxChild(child: ResultPromise, watched = true): ResultPromise {
 
 export function stopAuxApps(): void {
   for (const child of auxChildren) {
-    if (child.nodeChildProcess.exitCode === null)
+    if (child.nodeChildProcess.exitCode === null) {
+      stoppedChildren.add(child);
       killGroup(child.nodeChildProcess);
+    }
   }
 }
 
@@ -384,8 +327,11 @@ export function whenAuxAppExits(): Promise<void> {
 export function spawnAssembler(opts: {
   root: string;
   ports: PortMap;
+  /** The other apps' labels, named when the assembler stops on its own. */
+  alsoRunning?: string[];
+  command?: () => { file: string; args: string[] };
 }): ResultPromise | null {
-  const { root, ports } = opts;
+  const { root, ports, alsoRunning = [] } = opts;
   const port = ports.PORT_ASSEMBLER;
   const prefix = ASSEMBLER_PREFIX;
 
@@ -395,22 +341,24 @@ export function spawnAssembler(opts: {
   // directory is shared across worktrees (`assemblerCargoTargetDir`). Run from
   // the workspace root so cargo resolves the `assembler` package.
   const cargo = cargoBinary();
-  const file = cargo ?? "cargo";
-  const args = ["run", "--release", "-p", "assembler"];
+  const { file, args } = opts.command?.() ?? {
+    file: cargo ?? "cargo",
+    args: ["run", "--release", "-p", "assembler"]
+  };
   const cwd = root;
   // Merge the worktree .env* stack so the assembler shares the same REDIS_URL as
   // the apps (keys are asm:-prefixed, so sharing the logical DB is safe).
   const appEnv = spawnAppEnv(root, "assembler");
   // ASSEMBLER_DEV_MODE=true also disables TLS verification in the service, so
-  // portless's self-signed CA needs no extra trust wiring. Passing
-  // REDIS_URL points the service at the stateless Redis-backed job +
-  // result store; unset (no worktree REDIS_URL) => in-memory, single-process.
+  // portless's self-signed CA needs no extra trust wiring. REDIS_URL is the
+  // service's job + result store; without it the service refuses to start.
   // Put cargo's own directory first on PATH, so rustc and the rustup proxies
   // resolve even when cargo was found only in ~/.cargo/bin.
   const pathEnv = appEnv.PATH ?? process.env.PATH ?? "";
+  const targetDir = assemblerCargoTargetDir({ ...process.env, ...appEnv });
   const extraEnv: NodeJS.ProcessEnv = {
     ...(cargo ? { PATH: `${dirname(cargo)}${delimiter}${pathEnv}` } : {}),
-    CARGO_TARGET_DIR: assemblerCargoTargetDir({ ...process.env, ...appEnv }),
+    CARGO_TARGET_DIR: targetDir,
     PORT: String(port),
     ASSEMBLER_SERVICE_API_KEY: "dev-local-key",
     ASSEMBLER_DEV_MODE: "true",
@@ -423,6 +371,11 @@ export function spawnAssembler(opts: {
         : "cargo run --release"
     )}\n`
   );
+  if (!existsSync(join(targetDir, "release", "assembler"))) {
+    process.stderr.write(
+      `${prefix}${pc.dim("first build: several minutes; later runs rebuild only what changed")}\n`
+    );
+  }
 
   const child = execa(file, args, {
     cwd,
@@ -436,6 +389,21 @@ export function spawnAssembler(opts: {
   });
 
   prefixOutput(child, prefix, isNoiseLine);
+  // Without this line a failed build or a refused start ends in cargo's last
+  // error while the other apps keep running, and nothing says it stopped.
+  // "close" fires after the output above it is flushed.
+  child.nodeChildProcess.once("close", (code, signal) => {
+    if (code === 0 || stoppedChildren.has(child)) return;
+    const others =
+      alsoRunning.length > 1
+        ? `${alsoRunning.slice(0, -1).join(", ")} and ${alsoRunning.at(-1)} are still running; `
+        : alsoRunning.length === 1
+          ? `${alsoRunning[0]} is still running; `
+          : "";
+    process.stderr.write(
+      `${prefix}${pc.red(`assembler stopped (${code === null ? signal : `exit ${code}`}): see the errors above.`)} ${others}fix it and run crbn up again.\n`
+    );
+  });
 
   return trackAuxChild(child);
 }
