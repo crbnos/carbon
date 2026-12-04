@@ -42,8 +42,11 @@ export const employeeType = defineRecord({
     async change(presses: string[]) {
       await app.goto("/x/users/employee-types");
       await ui.named(type.name).click();
-      for (const control of presses) await ui.press(control);
-      await ui.form("employeeType").submit();
+      // In the form: before its drawer opens, the sidebar's links read the
+      // same as the modules (Inventory).
+      const form = ui.form("employeeType");
+      for (const control of presses) await form.press(control);
+      await form.submit();
     },
     assert: {}
   })
