@@ -259,6 +259,24 @@ const JOB_TRAVELER_MERGE_FIELDS = [
   value("company.country", "Company Country", "Company")
 ] as const satisfies readonly MergeField[];
 
+// The record is evidence: no document can give one of its values another value.
+// No quantity: a figure must print in a default text, and record values print from code.
+const PRODUCTION_RECORD_MERGE_FIELDS = [
+  locked("job.number", "Job Number", "Job"),
+  locked("job.item", "Item", "Job"),
+  locked("job.location", "Location", "Job"),
+  locked("job.startDate", "Start Date", "Job"),
+  locked("job.endDate", "End Date", "Job"),
+  locked("record.version", "Version", "Production Record"),
+  locked("record.reviewedBy", "Reviewed By", "Production Record"),
+  locked("record.reviewedDate", "Review Date", "Production Record"),
+  locked("record.confirmedBy", "Confirmed By", "Production Record"),
+  locked("record.confirmedDate", "Confirmation Date", "Production Record"),
+  locked("record.supersededBy", "Superseded By Version", "Production Record"),
+  locked("record.supersededDate", "Superseded Date", "Production Record"),
+  locked("company.name", "Company Name", "Company")
+] as const satisfies readonly MergeField[];
+
 const ISSUE_MERGE_FIELDS = [
   locked("issue.number", "Issue Number", "Issue"),
   value("issue.name", "Issue Name", "Issue"),
@@ -297,6 +315,7 @@ export const MERGE_FIELDS = {
   packingSlip: PACKING_SLIP_MERGE_FIELDS,
   stockTransfer: STOCK_TRANSFER_MERGE_FIELDS,
   jobTraveler: JOB_TRAVELER_MERGE_FIELDS,
+  productionRecord: PRODUCTION_RECORD_MERGE_FIELDS,
   issue: ISSUE_MERGE_FIELDS,
   trackingLabel: TRACKING_LABEL_MERGE_FIELDS
 } as const satisfies Record<DocumentTemplateType, readonly MergeField[]>;

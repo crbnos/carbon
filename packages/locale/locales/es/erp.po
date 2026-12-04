@@ -7851,6 +7851,9 @@ msgstr "Valor predeterminado de la Empresa ({companyLabel})"
 msgid "Company default updated"
 msgstr "Predeterminado de la empresa actualizado"
 
+msgid "Company details"
+msgstr "Datos de la empresa"
+
 msgid "Company Email"
 msgstr "Correo Electrónico de la Empresa"
 
@@ -8216,6 +8219,9 @@ msgstr "Confirmar Omisión"
 
 msgid "Confirm version {version}"
 msgstr "Confirmar versión {version}"
+
+msgid "Confirmation Date"
+msgstr "Fecha de Confirmación"
 
 msgid "Confirmed"
 msgstr "Confirmado"
@@ -24426,15 +24432,6 @@ msgstr "Cantidad de Producción"
 msgid "Production Record"
 msgstr "Registro de producción"
 
-msgid "Production Record heading updated"
-msgstr "Encabezado del registro de producción actualizado"
-
-msgid "Production Record subtitle"
-msgstr "Subtítulo del registro de producción"
-
-msgid "Production Record title"
-msgstr "Título del registro de producción"
-
 msgid "Production settings updated"
 msgstr "Configuración de producción actualizada"
 
@@ -25758,6 +25755,9 @@ msgstr "Registrado que el instrumento de medición fue ajustado durante esta cal
 
 msgid "Recorded the customer's answer"
 msgstr "Se registró la respuesta del cliente"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "Los valores registrados se imprimen tal como se registraron y no se pueden editar."
 
 msgid "Records"
 msgstr "Registros"
@@ -27232,6 +27232,9 @@ msgstr "Revisar una corrección"
 
 msgid "Review again"
 msgstr "Revisar de nuevo"
+
+msgid "Review Date"
+msgstr "Fecha de Revisión"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Revisa los cambios de cada elemento y confirma — liberar no se puede deshacer."
@@ -29550,6 +29553,9 @@ msgstr "Mostrar ingresos por ventas mensuales"
 msgid "Show more"
 msgstr "Mostrar más"
 
+msgid "Show on this document"
+msgstr "Mostrar en este documento"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "Mostrar un único número de inventario en el que confíen tanto el piso como la oficina"
 
@@ -30719,9 +30725,15 @@ msgstr "Reemplazado"
 msgid "Superseded By"
 msgstr "Reemplazado por"
 
+msgid "Superseded By Version"
+msgstr "Reemplazado por la versión"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "Reemplazado por la versión {0} el {supersededOn}"
+
+msgid "Superseded Date"
+msgstr "Fecha de Reemplazo"
 
 msgid "Supersedes"
 msgstr "Reemplaza"
@@ -32199,9 +32211,6 @@ msgstr "Los grados que clasifican tus materiales"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "La cuenta de grupo a la que se agrupa esta cuenta; determina su tipo, clase y colocación en el estado."
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "El encabezado del registro de producción impreso. El subtítulo se imprime debajo del título, una línea por cada línea que escribas."
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "El costo por hora de la mano de obra del operario en este centro de trabajo; combinado con horas de mano de obra registradas para cargar el costo de mano de obra al producto en proceso de la orden de trabajo."
 
@@ -33397,6 +33406,9 @@ msgstr "Este departamento no tiene centros de trabajo en {locationName}. Selecci
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "Este departamento no tiene centros de trabajo en esta ubicación. Seleccione otro departamento o ubicación."
+
+msgid "This document cannot print this layout."
+msgstr "Este documento no puede imprimir este diseño."
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "Este enlace de descarga ha vencido. Solicite uno nuevo."

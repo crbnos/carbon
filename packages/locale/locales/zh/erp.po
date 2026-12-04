@@ -7851,6 +7851,9 @@ msgstr "公司默认值 ({companyLabel})"
 msgid "Company default updated"
 msgstr "公司默认值已更新"
 
+msgid "Company details"
+msgstr "公司信息"
+
 msgid "Company Email"
 msgstr "公司电子邮件"
 
@@ -8216,6 +8219,9 @@ msgstr "确认跳过"
 
 msgid "Confirm version {version}"
 msgstr "确认版本 {version}"
+
+msgid "Confirmation Date"
+msgstr "确认日期"
 
 msgid "Confirmed"
 msgstr "已确认"
@@ -24426,15 +24432,6 @@ msgstr "生产数量"
 msgid "Production Record"
 msgstr "生产记录"
 
-msgid "Production Record heading updated"
-msgstr "生产记录标题已更新"
-
-msgid "Production Record subtitle"
-msgstr "生产记录副标题"
-
-msgid "Production Record title"
-msgstr "生产记录标题"
-
 msgid "Production settings updated"
 msgstr "生产设置已更新"
 
@@ -25758,6 +25755,9 @@ msgstr "记录在此校准期间调整了量具；影响校准周期的重新计
 
 msgid "Recorded the customer's answer"
 msgstr "已记录客户的答复"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "记录的值按记录内容打印，无法编辑。"
 
 msgid "Records"
 msgstr "记录"
@@ -27232,6 +27232,9 @@ msgstr "评审更正"
 
 msgid "Review again"
 msgstr "再次评审"
+
+msgid "Review Date"
+msgstr "评审日期"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "评审每个物料的更改，然后确认——发布无法撤销。"
@@ -29550,6 +29553,9 @@ msgstr "显示每月收入"
 msgid "Show more"
 msgstr "显示更多"
 
+msgid "Show on this document"
+msgstr "在此文件中显示"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "显示一个楼层和办公室都信任的库存数字"
 
@@ -30719,9 +30725,15 @@ msgstr "已被取代"
 msgid "Superseded By"
 msgstr "被替代为"
 
+msgid "Superseded By Version"
+msgstr "取代版本"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "已被版本 {0} 取代，取代日期 {supersededOn}"
+
+msgid "Superseded Date"
+msgstr "取代日期"
 
 msgid "Supersedes"
 msgstr "取代"
@@ -32199,9 +32211,6 @@ msgstr "对原材料进行分类的等级"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "该账户汇总到的集团账户；确定其类型、级别和报表中的位置。"
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "打印的生产记录标题。副标题打印在标题下方，每输入一行即打印一行。"
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "此工作中心的操作员人工时薪；与记录的人工小时数相结合，将人工成本计入工单的在制品。"
 
@@ -33397,6 +33406,9 @@ msgstr "此部门在 {locationName} 没有工作中心。选择另一个部门�
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "此部门在此地点没有工作中心。选择另一个部门或地点。"
+
+msgid "This document cannot print this layout."
+msgstr "此文件无法打印此布局。"
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "此下载链接已过期。请索取新链接。"

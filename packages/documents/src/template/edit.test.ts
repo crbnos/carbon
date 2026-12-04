@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { resolveTemplate } from "./defaults";
 import {
   applyDocumentEdit,
+  type DocumentEdit,
   diffDocumentEdit,
   editToPrint,
   isEmptyDocumentEdit,
@@ -14,8 +15,11 @@ import {
   validateDocumentEdit,
   withoutLockedValues
 } from "./edit";
+import { isEditableValue } from "./merge";
+import { allMergeFields } from "./mergeFields";
 import {
   blockSchema,
+  type DocumentBlock,
   type DocumentTemplate,
   toDocumentTemplate
 } from "./schema";
@@ -96,6 +100,100 @@ describe("applyDocumentEdit", () => {
   it("returns the template unchanged without an edit", () => {
     const template = companyTemplate();
     expect(applyDocumentEdit(template, null)).toBe(template);
+  });
+});
+
+const addedBlock: DocumentBlock = {
+  id: "added",
+  type: "richText",
+  visible: true,
+  content: { type: "doc", content: [] }
+};
+
+const ids = (blocks: { id: string }[]) => blocks.map((b) => b.id);
+
+describe("a document's own layout", () => {
+  const template = resolveTemplate("purchaseOrder", null);
+  const templateIds = ids(template.blocks);
+  const printedIds = (settings: DocumentEdit["settings"]) =>
+    ids(applyDocumentEdit(template, { blocks: {}, settings }).blocks);
+
+  it("prints a section added to one document after the template's blocks", () => {
+    expect(printedIds({ added: [addedBlock] })).toEqual([
+      ...templateIds,
+      "added"
+    ]);
+  });
+
+  it("prints the blocks in the document's order, with the header first", () => {
+    expect(
+      printedIds({ added: [addedBlock], order: ["added", ...templateIds] })
+    ).toEqual([
+      "header",
+      "added",
+      ...templateIds.filter((id) => id !== "header")
+    ]);
+  });
+
+  // An order saved before the template gained a block must not drop that block.
+  it("puts a block the template gained later after its template neighbour", () => {
+    const printed = printedIds({
+      order: [
+        "watermark",
+        "header",
+        "parties",
+        "lineItems",
+        "summary",
+        "notes",
+        "approval"
+      ]
+    });
+    expect(printed[printed.indexOf("summary") + 1]).toBe("terms");
+    expect(printed).toEqual([
+      "header",
+      "watermark",
+      "parties",
+      "lineItems",
+      "summary",
+      "terms",
+      "notes",
+      "approval"
+    ]);
+  });
+
+  it("keeps the Summary after the Line Items whatever the order", () => {
+    const order = [
+      ...templateIds.filter((id) => id !== "lineItems"),
+      "lineItems"
+    ];
+    expect(order.indexOf("summary")).toBeLessThan(order.indexOf("lineItems"));
+    expect(printedIds({ order })).toEqual([
+      "header",
+      "watermark",
+      "parties",
+      "notes",
+      "terms",
+      "approval",
+      "lineItems",
+      "summary"
+    ]);
+  });
+
+  it("ignores an ordered id the template no longer has", () => {
+    const printed = printedIds({ order: ["gone", ...templateIds] });
+    expect(printed).not.toContain("gone");
+    expect(printed).toEqual([
+      "header",
+      ...templateIds.filter((id) => id !== "header")
+    ]);
+  });
+
+  it("carries the header parts into the printed settings", () => {
+    const printed = applyDocumentEdit(template, {
+      blocks: {},
+      settings: { headerOptions: { showLogo: false } }
+    });
+    expect(printed.settings.headerOptions).toEqual({ showLogo: false });
   });
 });
 
@@ -204,6 +302,58 @@ describe("diffDocumentEdit", () => {
       })
     ).toBe("truncate");
   });
+
+  it("keeps an added section whole, and no order when it is only appended", () => {
+    const base = resolveTemplate("purchaseOrder", null);
+    expect(
+      diffDocumentEdit("purchaseOrder", base, {
+        ...base,
+        blocks: [...base.blocks, addedBlock]
+      })
+    ).toEqual({ blocks: {}, settings: { added: [addedBlock] } });
+  });
+
+  it("keeps the order when the draft moved a block", () => {
+    const base = resolveTemplate("purchaseOrder", null);
+    const notes = base.blocks.find((b) => b.id === "notes")!;
+    const blocks = base.blocks
+      .filter((b) => b !== notes)
+      .flatMap((b) => (b.id === "terms" ? [b, notes] : [b]));
+    expect(
+      diffDocumentEdit("purchaseOrder", base, { ...base, blocks }).settings
+        .order
+    ).toEqual(ids(blocks));
+  });
+
+  it("keeps the header parts the draft sets", () => {
+    const base = resolveTemplate("purchaseOrder", null);
+    expect(
+      diffDocumentEdit("purchaseOrder", base, {
+        ...base,
+        settings: {
+          ...base.settings,
+          headerOptions: { showCompanyDetails: false }
+        }
+      }).settings.headerOptions
+    ).toEqual({ showCompanyDetails: false });
+  });
+
+  it("prints the editor's layout once applied to the template", () => {
+    // A template with no watermark: the editor's rail starts at the header.
+    const base = resolveTemplate("productionRecord", null);
+    const output = base.blocks.find((b) => b.id === "recordOutput")!;
+    const blocks = [
+      ...base.blocks
+        .filter((b) => b !== output)
+        .flatMap((b) => (b.id === "recordMaterials" ? [output, b] : [b])),
+      addedBlock
+    ];
+    const edit = diffDocumentEdit("productionRecord", base, {
+      ...base,
+      blocks
+    });
+    expect(ids(applyDocumentEdit(base, edit).blocks)).toEqual(ids(blocks));
+  });
 });
 
 describe("validateDocumentEdit", () => {
@@ -242,6 +392,128 @@ describe("validateDocumentEdit", () => {
     const problems = validateDocumentEdit("purchaseOrder", template, edit);
     expect(problems).toMatchObject([{ code: "valueLocked" }]);
     expect(problems.every(isFigureProblem)).toBe(true);
+  });
+
+  it("refuses a value edit on a production record", () => {
+    const record = resolveTemplate("productionRecord", null);
+    const edit = {
+      blocks: {},
+      settings: { valueEdits: { document: { "job.number": "JOB-9" } } }
+    };
+    expect(
+      validateDocumentEdit("productionRecord", record, edit)
+    ).toMatchObject([{ code: "valueLocked" }]);
+  });
+
+  // The editor hides the switch, but a hand-made save must not drop the sign-off.
+  it("refuses hiding a block that must print, and still hides one that may", () => {
+    const record = resolveTemplate("productionRecord", null);
+    const edit = {
+      blocks: {
+        recordIdentification: { visible: false },
+        recordSignOff: { visible: false },
+        recordScrap: { visible: false }
+      },
+      settings: {}
+    };
+    expect(validateDocumentEdit("productionRecord", record, edit)).toEqual([
+      {
+        blockId: "recordIdentification",
+        field: "visible",
+        code: "notHideable",
+        message: "Identification: cannot be hidden"
+      },
+      {
+        blockId: "recordSignOff",
+        field: "visible",
+        code: "notHideable",
+        message: "Sign-off: cannot be hidden"
+      }
+    ]);
+  });
+
+  it("offers a production record no value to change", () => {
+    expect(allMergeFields("productionRecord").filter(isEditableValue)).toEqual(
+      []
+    );
+  });
+
+  // The editor offers only extension blocks; a crafted save must not add a second record table.
+  it("refuses an added block of a built-in type", () => {
+    const record = resolveTemplate("productionRecord", null);
+    const edit = {
+      blocks: {},
+      settings: {
+        added: [
+          { id: "x", type: "recordMaterials", visible: true } as DocumentBlock
+        ]
+      }
+    };
+    expect(
+      validateDocumentEdit("productionRecord", record, edit)
+    ).toMatchObject([{ code: "invalidLayout", blockId: "x", field: "added" }]);
+  });
+
+  it("refuses an added block whose id the document already has", () => {
+    const template = resolveTemplate("purchaseOrder", null);
+    const added = (...blockIds: string[]) => ({
+      blocks: {},
+      settings: { added: blockIds.map((id) => ({ ...addedBlock, id })) }
+    });
+    expect(
+      validateDocumentEdit("purchaseOrder", template, added("notes"))
+    ).toMatchObject([{ code: "invalidLayout", blockId: "notes" }]);
+    expect(
+      validateDocumentEdit("purchaseOrder", template, added("twin", "twin"))
+    ).toMatchObject([{ code: "invalidLayout", blockId: "twin" }]);
+  });
+
+  it("refuses an order with an unknown or repeated id", () => {
+    const template = resolveTemplate("purchaseOrder", null);
+    const edit = {
+      blocks: {},
+      settings: { order: ["header", "header", "nope"] }
+    };
+    const layout = {
+      code: "invalidLayout",
+      blockId: "document",
+      field: "order"
+    };
+    expect(validateDocumentEdit("purchaseOrder", template, edit)).toMatchObject(
+      [layout, layout]
+    );
+  });
+
+  it("refuses an added block a text-only document cannot print", () => {
+    const label = resolveTemplate("trackingLabel", null);
+    const added = (block: DocumentBlock) => ({
+      blocks: {},
+      settings: { added: [block] }
+    });
+    expect(
+      validateDocumentEdit("trackingLabel", label, added(addedBlock))
+    ).toMatchObject([{ code: "invalidLayout" }]);
+    expect(
+      validateDocumentEdit(
+        "trackingLabel",
+        label,
+        added({ id: "f", type: "field", visible: true, value: "Hi" })
+      )
+    ).toEqual([]);
+  });
+
+  it("reports an unknown variable in an added block", () => {
+    const edit = {
+      blocks: {},
+      settings: {
+        added: [
+          { id: "f", type: "field", visible: true, value: "{nope}" } as const
+        ]
+      }
+    };
+    expect(validateDocumentEdit("purchaseOrder", template, edit)).toMatchObject(
+      [{ blockId: "f", code: "unknownVariable" }]
+    );
   });
 });
 
@@ -369,6 +641,18 @@ describe("a stored template", () => {
       "purchaseOrder"
     );
     expect(template?.settings.valueEdits).toBeUndefined();
+  });
+
+  it("never carries header parts", () => {
+    const template = toDocumentTemplate(
+      {
+        blocks: [],
+        theme: {},
+        settings: { headerOptions: { showLogo: false } }
+      },
+      "purchaseOrder"
+    );
+    expect(template?.settings.headerOptions).toBeUndefined();
   });
 });
 

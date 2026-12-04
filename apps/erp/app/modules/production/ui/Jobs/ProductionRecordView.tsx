@@ -43,6 +43,10 @@ import { useLocale } from "@react-aria/i18n";
 import { type ReactNode, useMemo, useState } from "react";
 import { LuChevronDown, LuHistory, LuTriangleAlert } from "react-icons/lu";
 import { Hyperlink, VersionMenu } from "~/components";
+import {
+  EditDocumentMenuItem,
+  useDocumentEditModal
+} from "~/components/DocumentEditModal";
 import { usePermissions } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { useItems } from "~/stores";
@@ -78,6 +82,7 @@ export default function ProductionRecordView({
   const confirmModal = useDisclosure();
 
   const { record: shown, selected, versions, supersededBy } = data;
+  const documentEdit = useDocumentEditModal("productionRecord", jobId);
   const reviewed = versions.find((v) => v.status === "Reviewed") ?? null;
   const confirmed = versions.find((v) => v.status === "Confirmed") ?? null;
   const isReviewable = isProductionRecordReviewable(data.jobStatus);
@@ -220,6 +225,9 @@ export default function ProductionRecordView({
                     <Trans>PDF</Trans>
                   </a>
                 </DropdownMenuItem>
+                {documentEdit.canEdit && (
+                  <EditDocumentMenuItem onSelect={documentEdit.openEditor} />
+                )}
                 <DropdownMenuItem asChild>
                   <a
                     target="_blank"
@@ -398,6 +406,7 @@ export default function ProductionRecordView({
         record={confirming}
         onClose={confirmModal.onClose}
       />
+      {documentEdit.modal}
     </div>
   );
 }

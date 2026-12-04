@@ -38,7 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
-- A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`.
+- A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
 
 ## Domain terms
 

@@ -7851,6 +7851,9 @@ msgstr "Company default ({companyLabel})"
 msgid "Company default updated"
 msgstr "Company default updated"
 
+msgid "Company details"
+msgstr "Company details"
+
 msgid "Company Email"
 msgstr "Company Email"
 
@@ -8216,6 +8219,9 @@ msgstr "Confirm Skip"
 
 msgid "Confirm version {version}"
 msgstr "Confirm version {version}"
+
+msgid "Confirmation Date"
+msgstr "Confirmation Date"
 
 msgid "Confirmed"
 msgstr "Confirmed"
@@ -24426,15 +24432,6 @@ msgstr "Production Quantity"
 msgid "Production Record"
 msgstr "Production Record"
 
-msgid "Production Record heading updated"
-msgstr "Production Record heading updated"
-
-msgid "Production Record subtitle"
-msgstr "Production Record subtitle"
-
-msgid "Production Record title"
-msgstr "Production Record title"
-
 msgid "Production settings updated"
 msgstr "Production settings updated"
 
@@ -25758,6 +25755,9 @@ msgstr "Recorded that the gauge was adjusted during this calibration; affects ho
 
 msgid "Recorded the customer's answer"
 msgstr "Recorded the customer's answer"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "Recorded values print as logged and can't be edited."
 
 msgid "Records"
 msgstr "Records"
@@ -27232,6 +27232,9 @@ msgstr "Review a correction"
 
 msgid "Review again"
 msgstr "Review again"
+
+msgid "Review Date"
+msgstr "Review Date"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Review each item's changes, then confirm — releasing can't be undone."
@@ -29550,6 +29553,9 @@ msgstr "Show monthly revenue"
 msgid "Show more"
 msgstr "Show more"
 
+msgid "Show on this document"
+msgstr "Show on this document"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "Show one inventory number the floor and office both trust"
 
@@ -30719,9 +30725,15 @@ msgstr "Superseded"
 msgid "Superseded By"
 msgstr "Superseded By"
 
+msgid "Superseded By Version"
+msgstr "Superseded By Version"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "Superseded by version {0} on {supersededOn}"
+
+msgid "Superseded Date"
+msgstr "Superseded Date"
 
 msgid "Supersedes"
 msgstr "Supersedes"
@@ -32199,9 +32211,6 @@ msgstr "The grades that classify your materials"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "The group account this account rolls up to; determines its type, class, and statement placement."
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 
@@ -33397,6 +33406,9 @@ msgstr "This department has no work centers at {locationName}. Pick another depa
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "This department has no work centers at this location. Pick another department or location."
+
+msgid "This document cannot print this layout."
+msgstr "This document cannot print this layout."
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "This download link has expired. Ask for a new one."

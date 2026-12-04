@@ -71,7 +71,7 @@ const Header = ({
         {opts.showCompanyDetails ? (
           <View
             style={tw(
-              "flex flex-col grow items-center text-[9px] text-gray-800"
+              "flex flex-col grow items-start text-[9px] text-gray-800"
             )}
           >
             {company.name ? (

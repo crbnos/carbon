@@ -7851,6 +7851,9 @@ msgstr "会社のデフォルト（{companyLabel}）"
 msgid "Company default updated"
 msgstr "会社デフォルトを更新"
 
+msgid "Company details"
+msgstr "会社情報"
+
 msgid "Company Email"
 msgstr "会社メール"
 
@@ -8216,6 +8219,9 @@ msgstr "スキップを確認"
 
 msgid "Confirm version {version}"
 msgstr "バージョン {version} を確定"
+
+msgid "Confirmation Date"
+msgstr "確定日"
 
 msgid "Confirmed"
 msgstr "確定済"
@@ -24426,15 +24432,6 @@ msgstr "生産数量"
 msgid "Production Record"
 msgstr "生産記録"
 
-msgid "Production Record heading updated"
-msgstr "生産記録の見出しを更新しました"
-
-msgid "Production Record subtitle"
-msgstr "生産記録のサブタイトル"
-
-msgid "Production Record title"
-msgstr "生産記録のタイトル"
-
 msgid "Production settings updated"
 msgstr "生産設定が更新されました"
 
@@ -25758,6 +25755,9 @@ msgstr "この校正中に測定器が調整されたことを記録した。校
 
 msgid "Recorded the customer's answer"
 msgstr "得意先の回答を記録しました"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "記録された値は記録どおりに印刷され、編集できません。"
 
 msgid "Records"
 msgstr "記録"
@@ -27232,6 +27232,9 @@ msgstr "修正をレビュー"
 
 msgid "Review again"
 msgstr "再度レビュー"
+
+msgid "Review Date"
+msgstr "レビュー日"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "各アイテムの変更をレビューしてから確認してください。リリースは取り消せません。"
@@ -29550,6 +29553,9 @@ msgstr "月別売上高を表示"
 msgid "Show more"
 msgstr "さらに表示"
 
+msgid "Show on this document"
+msgstr "この文書に表示"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "床と事務所の両方が信頼できる1つの在庫番号を表示する"
 
@@ -30719,9 +30725,15 @@ msgstr "置換済"
 msgid "Superseded By"
 msgstr "置き換えられた"
 
+msgid "Superseded By Version"
+msgstr "置換先バージョン"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn}にバージョン{0}で置換済"
+
+msgid "Superseded Date"
+msgstr "置換日"
 
 msgid "Supersedes"
 msgstr "置き換える"
@@ -32199,9 +32211,6 @@ msgstr "あなたの材料を分類するグレード"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "このアカウントがロールアップされるグループアカウント。種類、クラス、および明細書の配置を決定します。"
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "印刷される生産記録の見出しです。サブタイトルは、入力した行ごとに1行ずつタイトルの下に印刷されます。"
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "この作業区の作業者労務の時間原価。ログ記録された労務時間と組み合わせて、製造指図の仕掛品に労務原価を転記します。"
 
@@ -33397,6 +33406,9 @@ msgstr "この部門は{locationName}に作業区がありません。別の部�
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "この部門はこの拠点に作業区がありません。別の部門または拠点を選択してください。"
+
+msgid "This document cannot print this layout."
+msgstr "この文書ではこのレイアウトを印刷できません。"
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "このダウンロードリンクは期限切れです。新しいリンクを依頼してください。"

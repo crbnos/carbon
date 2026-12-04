@@ -7,7 +7,7 @@ import {
   type ProductionRecordPdfColumn,
   type ProductionRecordPdfTable,
   productionRecordColumnLayout
-} from "./ProductionRecordPDF";
+} from "./layout";
 
 const fit = (label: string, holdsIds = false): ProductionRecordPdfColumn => ({
   label,

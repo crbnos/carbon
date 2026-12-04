@@ -141,6 +141,10 @@ const documentEditReader = or(
   and(
     where<"documentEdit">((eb) => eb("documentType", "=", "issue")),
     inCompany("companyId", anyPageOf("quality"))
+  ),
+  and(
+    where<"documentEdit">((eb) => eb("documentType", "=", "productionRecord")),
+    inCompany("companyId", anyPageOf("production"))
   )
 );
 

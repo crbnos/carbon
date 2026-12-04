@@ -63,11 +63,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS "productionRecord_oneConfirmedPerJob_idx"
 
 ALTER TABLE "public"."productionRecord" ENABLE ROW LEVEL SECURITY;
 
--- Presentation only: read at print time, never in the snapshot.
-ALTER TABLE "companySettings"
-  ADD COLUMN IF NOT EXISTS "productionRecordTitle" TEXT,
-  ADD COLUMN IF NOT EXISTS "productionRecordSubtitle" TEXT;
-
 -- Backfills the "Job Material Scrap" link loadProductionRecordData reads. An older
 -- activity was written in its row's transaction, so createdAt (NOW()), the job
 -- material and the input lot (or its split child) identify the row.

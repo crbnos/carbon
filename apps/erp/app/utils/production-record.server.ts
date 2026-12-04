@@ -19,7 +19,7 @@ export async function getProductionRecordDownload(
   const result = jobId
     ? await auth.api.production.getProductionRecord({ jobId, version })
     : null;
-  if (!result?.data) {
+  if (!jobId || !result?.data) {
     const context = {
       format,
       companyId: auth.companyId,
@@ -37,5 +37,5 @@ export async function getProductionRecordDownload(
       status: 404
     });
   }
-  return { data: result.data, auth };
+  return { data: result.data, auth, jobId };
 }

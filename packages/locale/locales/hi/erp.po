@@ -7851,6 +7851,9 @@ msgstr "कंपनी डिफ़ॉल्ट ({companyLabel})"
 msgid "Company default updated"
 msgstr "कंपनी डिफ़ॉल्ट अपडेट किया गया"
 
+msgid "Company details"
+msgstr "कंपनी विवरण"
+
 msgid "Company Email"
 msgstr "कंपनी का ईमेल"
 
@@ -8216,6 +8219,9 @@ msgstr "छोड़ने की पुष्टि करें"
 
 msgid "Confirm version {version}"
 msgstr "संस्करण {version} की पुष्टि करें"
+
+msgid "Confirmation Date"
+msgstr "पुष्टि तिथि"
 
 msgid "Confirmed"
 msgstr "पुष्टि की गई"
@@ -24426,15 +24432,6 @@ msgstr "उत्पादन मात्रा"
 msgid "Production Record"
 msgstr "उत्पादन रिकॉर्ड"
 
-msgid "Production Record heading updated"
-msgstr "उत्पादन रिकॉर्ड का शीर्षक अपडेट किया गया"
-
-msgid "Production Record subtitle"
-msgstr "उत्पादन रिकॉर्ड का उपशीर्षक"
-
-msgid "Production Record title"
-msgstr "उत्पादन रिकॉर्ड का शीर्षक"
-
 msgid "Production settings updated"
 msgstr "उत्पादन सेटिंग्स अपडेट की गई"
 
@@ -25758,6 +25755,9 @@ msgstr "दर्ज किया गया कि इस अंशांकन 
 
 msgid "Recorded the customer's answer"
 msgstr "ग्राहक के उत्तर को दर्ज किया गया"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "दर्ज किए गए मान वैसे ही प्रिंट होते हैं जैसे लॉग किए गए थे और उन्हें संपादित नहीं किया जा सकता।"
 
 msgid "Records"
 msgstr "रिकॉर्ड"
@@ -27232,6 +27232,9 @@ msgstr "सुधार की समीक्षा करें"
 
 msgid "Review again"
 msgstr "फिर से समीक्षा करें"
+
+msgid "Review Date"
+msgstr "समीक्षा तिथि"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "प्रत्येक आइटम के परिवर्तनों की समीक्षा करें, फिर पुष्टि करें — जारी करना वापस नहीं किया जा सकता।"
@@ -29550,6 +29553,9 @@ msgstr "मासिक राजस्व दिखाएं"
 msgid "Show more"
 msgstr "और दिखाएँ"
 
+msgid "Show on this document"
+msgstr "इस दस्तावेज़ पर दिखाएँ"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "एक इन्वेंटरी नंबर दिखाएं जिस पर फ्लोर और ऑफिस दोनों को विश्वास है"
 
@@ -30719,9 +30725,15 @@ msgstr "प्रतिस्थापित"
 msgid "Superseded By"
 msgstr "द्वारा प्रतिस्थापित"
 
+msgid "Superseded By Version"
+msgstr "प्रतिस्थापक संस्करण"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn} को संस्करण {0} द्वारा प्रतिस्थापित"
+
+msgid "Superseded Date"
+msgstr "प्रतिस्थापन तिथि"
 
 msgid "Supersedes"
 msgstr "अधिक्रमण करता है"
@@ -32199,9 +32211,6 @@ msgstr "वह ग्रेड जो आपकी सामग्री को 
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "वह समूह खाता जिसमें यह खाता जोड़ा जाता है; इसका प्रकार, वर्ग और विवरण प्लेसमेंट निर्धारित करता है।"
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "मुद्रित उत्पादन रिकॉर्ड का शीर्षक। उपशीर्षक शीर्षक के नीचे छपता है, आप जितनी पंक्तियाँ टाइप करते हैं उतनी ही पंक्तियों में।"
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "इस वर्क सेंटर पर ऑपरेटर श्रम की प्रति घंटा लागत; दर्ज श्रम घंटों के साथ संयुक्त होकर श्रम लागत को जॉब के WIP में चार्ज करने के लिए।"
 
@@ -33397,6 +33406,9 @@ msgstr "इस विभाग के पास {locationName} पर कोई 
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "इस विभाग के पास इस स्थान पर कोई वर्क सेंटर नहीं है। किसी अन्य विभाग या स्थान को चुनें।"
+
+msgid "This document cannot print this layout."
+msgstr "यह दस्तावेज़ यह लेआउट प्रिंट नहीं कर सकता।"
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "यह डाउनलोड लिंक समाप्त हो गया है। नया लिंक माँगें।"

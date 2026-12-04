@@ -8742,8 +8742,6 @@ export type Database = {
           postAppliedBurden: boolean;
           preventNegativeBackflush: boolean;
           printing: Json | null;
-          productionRecordSubtitle: string | null;
-          productionRecordTitle: string | null;
           productLabelSize: string | null;
           purchasePriceUpdateTiming: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup: string[] | null;
@@ -8852,8 +8850,6 @@ export type Database = {
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
           printing?: Json | null;
-          productionRecordSubtitle?: string | null;
-          productionRecordTitle?: string | null;
           productLabelSize?: string | null;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup?: string[] | null;
@@ -8961,8 +8957,6 @@ export type Database = {
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
           printing?: Json | null;
-          productionRecordSubtitle?: string | null;
-          productionRecordTitle?: string | null;
           productLabelSize?: string | null;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup?: string[] | null;

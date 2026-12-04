@@ -7851,6 +7851,9 @@ msgstr "Значение по умолчанию организации ({compan
 msgid "Company default updated"
 msgstr "По умолчанию организации обновлено"
 
+msgid "Company details"
+msgstr "Сведения об организации"
+
 msgid "Company Email"
 msgstr "Электронная почта организации"
 
@@ -8216,6 +8219,9 @@ msgstr "Подтвердить пропуск"
 
 msgid "Confirm version {version}"
 msgstr "Подтвердить версию {version}"
+
+msgid "Confirmation Date"
+msgstr "Дата подтверждения"
 
 msgid "Confirmed"
 msgstr "Подтверждено"
@@ -24426,15 +24432,6 @@ msgstr "Производственное количество"
 msgid "Production Record"
 msgstr "Производственная запись"
 
-msgid "Production Record heading updated"
-msgstr "Заголовок записи о производстве обновлён"
-
-msgid "Production Record subtitle"
-msgstr "Подзаголовок записи о производстве"
-
-msgid "Production Record title"
-msgstr "Заголовок записи о производстве"
-
 msgid "Production settings updated"
 msgstr "Параметры производства обновлены"
 
@@ -25758,6 +25755,9 @@ msgstr "Зафиксировано, что средство измерения �
 
 msgid "Recorded the customer's answer"
 msgstr "Ответ покупателя записан"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "Записанные значения печатаются так, как были зарегистрированы, и не могут быть изменены."
 
 msgid "Records"
 msgstr "Записи"
@@ -27232,6 +27232,9 @@ msgstr "Проверить исправление"
 
 msgid "Review again"
 msgstr "Проверить снова"
+
+msgid "Review Date"
+msgstr "Дата проверки"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Рассмотреть изменения каждой номенклатуры, затем подтвердить — выпуск нельзя отменить."
@@ -29550,6 +29553,9 @@ msgstr "Показать месячную выручку"
 msgid "Show more"
 msgstr "Показать ещё"
 
+msgid "Show on this document"
+msgstr "Показывать в этом документе"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "Показать один номер инвентаря, которому доверяют и цех, и офис"
 
@@ -30719,9 +30725,15 @@ msgstr "Заменено"
 msgid "Superseded By"
 msgstr "Заменено на"
 
+msgid "Superseded By Version"
+msgstr "Заменено версией"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "Заменено версией {0} от {supersededOn}"
+
+msgid "Superseded Date"
+msgstr "Дата замены"
 
 msgid "Supersedes"
 msgstr "Заменяет"
@@ -32199,9 +32211,6 @@ msgstr "Сорта, которые классифицируют ваши мат�
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "Групповой счет, на который свертывается этот счет, определяет его тип, класс и расположение в отчете."
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "Заголовок напечатанной записи о производстве. Подзаголовок печатается под заголовком, по одной строке на каждую введённую строку."
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "Почасовая Себестоимость Труда оператора на этом Рабочем центре; в сочетании с зарегистрированными часами Труда начисляется Себестоимость Труда в Незавершенное производство Производственного заказа."
 
@@ -33397,6 +33406,9 @@ msgstr "Этот отдел не имеет рабочих центров на {
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "Этот отдел не имеет рабочих центров на этой площадке. Выберите другой отдел или площадку."
+
+msgid "This document cannot print this layout."
+msgstr "Этот документ не может напечатать этот макет."
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "Истек срок действия ссылки для скачивания. Запросите новую."

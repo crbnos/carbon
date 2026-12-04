@@ -14,6 +14,27 @@ import { blockSchema, documentTemplateSchema } from "./schema";
 const DEFAULT_INVOICE = getDefaultTemplate("salesInvoice");
 
 describe("resolveTemplate", () => {
+  it("prints a block the editor cannot hide, even when a stored template hides or drops it", () => {
+    const record = getDefaultTemplate("productionRecord");
+    const stored = record.blocks
+      .filter((block) => block.type !== "recordSignOff")
+      .map((block) =>
+        block.type === "recordIdentification" || block.type === "recordScrap"
+          ? { ...block, visible: false }
+          : block
+      );
+    const visibility = Object.fromEntries(
+      resolveTemplate("productionRecord", { blocks: stored }).blocks.map(
+        (block) => [block.type, block.visible]
+      )
+    );
+    expect(visibility).toMatchObject({
+      recordIdentification: true,
+      recordSignOff: true,
+      recordScrap: false
+    });
+  });
+
   it("falls back to the default template when nothing is stored", () => {
     expect(resolveTemplate("salesInvoice", undefined)).toEqual(DEFAULT_INVOICE);
     expect(resolveTemplate("salesInvoice", { blocks: [] })).toEqual(

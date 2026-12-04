@@ -7851,6 +7851,9 @@ msgstr "회사 기본값({companyLabel})"
 msgid "Company default updated"
 msgstr "회사 기본값 업데이트"
 
+msgid "Company details"
+msgstr "회사 정보"
+
 msgid "Company Email"
 msgstr "회사 이메일"
 
@@ -8216,6 +8219,9 @@ msgstr "건너뛰기 확인"
 
 msgid "Confirm version {version}"
 msgstr "버전 {version} 확정"
+
+msgid "Confirmation Date"
+msgstr "확정일"
 
 msgid "Confirmed"
 msgstr "확정됨"
@@ -24426,15 +24432,6 @@ msgstr "생산 수량"
 msgid "Production Record"
 msgstr "생산 기록"
 
-msgid "Production Record heading updated"
-msgstr "생산 기록 제목이 업데이트됨"
-
-msgid "Production Record subtitle"
-msgstr "생산 기록 부제목"
-
-msgid "Production Record title"
-msgstr "생산 기록 제목"
-
 msgid "Production settings updated"
 msgstr "생산 설정 업데이트"
 
@@ -25758,6 +25755,9 @@ msgstr "이 교정 중에 계측기가 조정되었다고 기록되었습니다.
 
 msgid "Recorded the customer's answer"
 msgstr "고객의 응답을 기록했습니다"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "기록된 값은 기록된 그대로 인쇄되며 편집할 수 없습니다."
 
 msgid "Records"
 msgstr "레코드"
@@ -27232,6 +27232,9 @@ msgstr "정정 검토"
 
 msgid "Review again"
 msgstr "다시 검토"
+
+msgid "Review Date"
+msgstr "검토일"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "각 항목의 변경 사항을 검토한 후 확인하세요 — 릴리스는 실행 취소할 수 없습니다."
@@ -29550,6 +29553,9 @@ msgstr "월간 매출 표시"
 msgid "Show more"
 msgstr "더보기"
 
+msgid "Show on this document"
+msgstr "이 문서에 표시"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "현장과 사무실이 모두 신뢰할 수 있는 하나의 재고 수치를 보여주세요"
 
@@ -30719,9 +30725,15 @@ msgstr "대체됨"
 msgid "Superseded By"
 msgstr "대체 품목"
 
+msgid "Superseded By Version"
+msgstr "대체 버전"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn}에 버전 {0}(으)로 대체됨"
+
+msgid "Superseded Date"
+msgstr "대체일"
 
 msgid "Supersedes"
 msgstr "대체 대상"
@@ -32199,9 +32211,6 @@ msgstr "자재를 분류하는 등급"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "이 계정이 합산되는 그룹 계정으로, 유형·분류·재무제표 표시 위치를 결정합니다."
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "인쇄되는 생산 기록의 제목입니다. 부제목은 입력한 줄마다 한 줄씩 제목 아래에 인쇄됩니다."
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "이 작업장에서 작업자 노무의 시간당 원가이며, 기록된 노무 시간과 합산하여 작업 지시의 재공품에 노무 원가를 부과합니다."
 
@@ -33397,6 +33406,9 @@ msgstr "이 부서는 {locationName}에 작업장이 없습니다. 다른 부서
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "이 부서는 이 사업장에 작업장이 없습니다. 다른 부서 또는 사업장을 선택하세요."
+
+msgid "This document cannot print this layout."
+msgstr "이 문서는 이 레이아웃을 인쇄할 수 없습니다."
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "이 다운로드 링크는 만료되었습니다. 새 링크를 요청하세요."

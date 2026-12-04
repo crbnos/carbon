@@ -122868,12 +122868,6 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.productionRecordTitle"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.productionRecordSubtitle"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
@@ -123248,12 +123242,6 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.productionRecordTitle"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.productionRecordSubtitle"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
@@ -123580,12 +123568,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.productionRecordTitle"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.productionRecordSubtitle"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
@@ -204223,14 +204205,6 @@ export default {
           format: "boolean",
           type: "boolean"
         },
-        productionRecordTitle: {
-          format: "text",
-          type: "string"
-        },
-        productionRecordSubtitle: {
-          format: "text",
-          type: "string"
-        },
         lastMrpRunStartedAt: {
           description:
             "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
@@ -270675,18 +270649,6 @@ export default {
     },
     "rowFilter.companySettings.holdUnitsWithOpenIssues": {
       name: "holdUnitsWithOpenIssues",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.companySettings.productionRecordTitle": {
-      name: "productionRecordTitle",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.companySettings.productionRecordSubtitle": {
-      name: "productionRecordSubtitle",
       required: false,
       in: "query",
       type: "string"

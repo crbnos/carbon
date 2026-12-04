@@ -27,7 +27,8 @@ export interface TextProblem {
     | "notHideable"
     | "amountRemoved"
     | "amountChanged"
-    | "valueLocked";
+    | "valueLocked"
+    | "invalidLayout";
   /** The variable at fault, for every code but the text ones. */
   token?: string;
   /** The same problem in English, for API and MCP callers. */

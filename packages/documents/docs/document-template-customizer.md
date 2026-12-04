@@ -15,6 +15,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 ```
 
 - Who may read an edit, and that no role can write one or a template: `tests/integration/sql/document-edit-authz.test.sql`.
+- A production record's edit: one per job, saved on any status and after Confirm, printed by every version, deleted with the job: `tests/integration/production/production-record-document-edit.test.ts`.
 - Every word each sample document prints: `packages/documents/src/pdf/preview-documents.test.ts` (snapshots).
 - The tracking label in ZPL: `packages/documents/src/zpl/productLabelZPL.test.ts`.
 
@@ -41,9 +42,9 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Template — one per company and document type (`documentTemplate`): ordered blocks, theme, settings, header and footer section ids (soft references; a deleted section is skipped).
 - Section — a reusable rich-text header, footer or body (`documentSection`). Editing a built-in one forks it into a row.
 - Catalog text — every printed heading, label, column header and fixed sentence. Only changed texts are stored, so a default changed in code reaches every template that never edited it. An empty string prints nothing.
-- Values are variables — a value prints from a text (`Date: {order.date}`), not from code. Images, QR codes, barcodes, signatures, rich text, custom field blocks, the tax label, the footer id and registration line stay code.
+- Values are variables — a value prints from a text (`Date: {order.date}`), not from code. Images, QR codes, barcodes, signatures, rich text, custom field blocks, the tax label, the footer id and registration line stay code. The Production Record prints every value from code, because it is evidence: its texts hold only the words around them.
 - Figure — money or a quantity (`amount: true` in `mergeFields.ts`). A text may not drop one or put a number or sign beside one. Fixed values (numbers, revisions, units, serials) cannot be retyped by one document either.
-- Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template. A locked record prints its saved edit and ignores a posted draft.
+- Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template. A locked record prints its saved edit and ignores a posted draft. An edit cannot hide a block that `BLOCK_META` marks not hideable: the save refuses it (`validateDocumentEdit`). `settings.added` holds the sections only this document has, whole; `settings.order` holds every block id in print order; `settings.headerOptions` holds the header parts. The `documentEdit` columns have no comment: `documentEditSchema` is where these keys are defined. The save refuses an added built-in block and an order with an unknown or repeated id (`validateDocumentEdit`).
 - Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Rich Text, Key Value, Field, Custom Field), numbers included.
 - Label size — not in the template: a print-time choice (`labelSizes`).
 
@@ -53,7 +54,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Read a template's JSON columns without `toDocumentTemplate`.
 - Add a block type without: the key in every document's `registry.tsx` (`() => null` where unused), a `BLOCK_META` entry, and a `DEFAULT_TEMPLATES` entry for a built-in one. This is adding a block type; ask first.
 - Add a merge field name without its entry in `MERGE_FIELD_NAMES`: the package renders outside the apps, where Lingui macros do not run.
-- Add a table to a document without wrapping its rows in `data.values.row(…)`: its values could not be changed per document.
+- Add a table to a document without wrapping its rows in `data.values.row(…)`: its values could not be changed per document. Except the Production Record, whose values no document may change.
 - Add a `{variable}` to an existing catalog key's default while stored `documentTemplate`/`documentEdit` texts may hold that key: migrate them too, or they print no value.
 
 ## How it connects
@@ -62,6 +63,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - file routes — every page document's renderer applies the edit, so the PDF, the PDF saved at send time and the email attachment print the same words (`.claude/rules/pdf-generation-patterns.md`).
 - printing — the queued `trackingLabel` uses the company template (`renderItemBuiltIn`, `packages/printing/docs/printing-system.md`).
 - sales — a quote revision copies the edit in the transaction that makes it (`copyDocumentEdit`) and rewrites its row keys (`rewriteValueEditRowKeys`), as a company restore does.
+- production — a job has one production record edit (`documentId` is the job's id), never locked. The live record and every version print the company template with it (`renderProductionRecordPdf`).
 - MES — reads templates through `apps/mes/app/services/inventory.service.ts`.
 
 ## Typecheck

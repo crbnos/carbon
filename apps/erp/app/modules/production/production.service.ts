@@ -32243,6 +32243,27 @@ export async function getProductionRecordPurchaseLinks(
   };
 }
 
+/** A job's live production record, as its PDF prints it; null when the job is not the company's. */
+export async function getLiveProductionRecordPrintSource(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobId: string
+) {
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  const [job, live] = await Promise.all([
+    getProductionRecordJob(db, companyId, jobId),
+    loadProductionRecord(db, companyId, jobId, { timeZone })
+  ]);
+  if (!job || !live) return null;
+  return {
+    jobId,
+    jobReadableId: job.jobId,
+    record: live.record,
+    selected: null,
+    supersededBy: null
+  };
+}
+
 /** Runs inside the caller's transaction: the Job row lock serialises two Review calls. */
 export async function reviewProductionRecordVersion(
   ctx: ServiceContext,

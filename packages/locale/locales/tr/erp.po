@@ -7851,6 +7851,9 @@ msgstr "Şirket varsayılanı ({companyLabel})"
 msgid "Company default updated"
 msgstr "Şirket varsayılanı güncellendi"
 
+msgid "Company details"
+msgstr "Şirket bilgileri"
+
 msgid "Company Email"
 msgstr "Şirket E-postası"
 
@@ -8216,6 +8219,9 @@ msgstr "Atlamayı Onayla"
 
 msgid "Confirm version {version}"
 msgstr "{version} sürümünü teyit et"
+
+msgid "Confirmation Date"
+msgstr "Teyit Tarihi"
 
 msgid "Confirmed"
 msgstr "Teyit edildi"
@@ -24426,15 +24432,6 @@ msgstr "Üretim Miktarı"
 msgid "Production Record"
 msgstr "Üretim kaydı"
 
-msgid "Production Record heading updated"
-msgstr "Üretim Kaydı başlığı güncellendi"
-
-msgid "Production Record subtitle"
-msgstr "Üretim Kaydı alt başlığı"
-
-msgid "Production Record title"
-msgstr "Üretim Kaydı başlığı"
-
 msgid "Production settings updated"
 msgstr "Üretim ayarları güncellendi"
 
@@ -25758,6 +25755,9 @@ msgstr "Bu kalibrasyon sırasında ölçüm aletinin ayarlandığı kaydedildi; 
 
 msgid "Recorded the customer's answer"
 msgstr "Müşterinin yanıtı kaydedildi"
+
+msgid "Recorded values print as logged and can't be edited."
+msgstr "Kaydedilen değerler kaydedildiği gibi yazdırılır ve düzenlenemez."
 
 msgid "Records"
 msgstr "Kayıtlar"
@@ -27232,6 +27232,9 @@ msgstr "Bir düzeltmeyi incele"
 
 msgid "Review again"
 msgstr "Yeniden incele"
+
+msgid "Review Date"
+msgstr "İnceleme Tarihi"
 
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Her stok kartın değişikliklerini incele, sonra onayla — serbest bırakma geri alınamaz."
@@ -29550,6 +29553,9 @@ msgstr "Aylık Hasılatı Göster"
 msgid "Show more"
 msgstr "Daha fazla göster"
 
+msgid "Show on this document"
+msgstr "Bu belgede göster"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "Tüm tarafların güvendiği tek bir envanter numarası göster"
 
@@ -30719,9 +30725,15 @@ msgstr "Yerine geçildi"
 msgid "Superseded By"
 msgstr "Yerine Geçirildi"
 
+msgid "Superseded By Version"
+msgstr "Yerine Geçen Sürüm"
+
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn} tarihinde {0} sürümü ile yerine geçildi"
+
+msgid "Superseded Date"
+msgstr "Yerine Geçme Tarihi"
 
 msgid "Supersedes"
 msgstr "Yerine Geçer"
@@ -32199,9 +32211,6 @@ msgstr "Malzemelerinizi sınıflandıran dereceler"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "Bu hesabın toplanacağı grup hesabı; türünü, sınıfını ve beyan yerleşimini belirler."
 
-msgid "The heading of the printed Production Record. The subtitle prints under the title, one line per line you type."
-msgstr "Yazdırılan Üretim Kaydının başlığı. Alt başlık, yazdığınız her satır için bir satır olacak şekilde başlığın altına yazdırılır."
-
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "Bu İş merkezi üzerinde operatör İşçiliğinin saatlik Maliyeti; kaydedilen işçilik saatlerine göre bir İş emrinin Yarı mamul Maliyetine yüklenir."
 
@@ -33397,6 +33406,9 @@ msgstr "Bu departmanın {locationName} konumunda iş merkezi yok. Başka bir dep
 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "Bu departmanın bu konumda iş merkezi yok. Başka bir departman veya lokasyon seçin."
+
+msgid "This document cannot print this layout."
+msgstr "Bu belge bu düzeni yazdıramaz."
 
 msgid "This download link has expired. Ask for a new one."
 msgstr "Bu indirme bağlantısının süresi doldu. Yeni bir tane isteyin."

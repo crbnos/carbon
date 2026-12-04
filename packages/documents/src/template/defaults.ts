@@ -204,6 +204,55 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
     hideable: true,
     addable: false
   },
+  recordIdentification: {
+    label: "Identification",
+    isBuiltIn: true,
+    removable: false,
+    hideable: false,
+    addable: false
+  },
+  recordMaterials: {
+    label: "Materials",
+    isBuiltIn: true,
+    removable: false,
+    hideable: true,
+    addable: false
+  },
+  recordSteps: {
+    label: "Steps",
+    isBuiltIn: true,
+    removable: false,
+    hideable: true,
+    addable: false
+  },
+  recordScrap: {
+    label: "Scrap",
+    isBuiltIn: true,
+    removable: false,
+    hideable: true,
+    addable: false
+  },
+  recordOutput: {
+    label: "Output",
+    isBuiltIn: true,
+    removable: false,
+    hideable: true,
+    addable: false
+  },
+  recordPurchases: {
+    label: "Material Purchases",
+    isBuiltIn: true,
+    removable: false,
+    hideable: true,
+    addable: false
+  },
+  recordSignOff: {
+    label: "Sign-off",
+    isBuiltIn: true,
+    removable: false,
+    hideable: false,
+    addable: false
+  },
   approval: {
     label: "Approval",
     isBuiltIn: true,
@@ -443,6 +492,20 @@ function jobTravelerBlocks(): DocumentBlock[] {
   ];
 }
 
+/** Production Record: letterhead, identification, the five tables, sign-off. */
+function productionRecordBlocks(): DocumentBlock[] {
+  return [
+    { id: "header", type: "header", visible: true },
+    { id: "recordIdentification", type: "recordIdentification", visible: true },
+    { id: "recordMaterials", type: "recordMaterials", visible: true },
+    { id: "recordSteps", type: "recordSteps", visible: true },
+    { id: "recordScrap", type: "recordScrap", visible: true },
+    { id: "recordOutput", type: "recordOutput", visible: true },
+    { id: "recordPurchases", type: "recordPurchases", visible: true },
+    { id: "recordSignOff", type: "recordSignOff", visible: true }
+  ];
+}
+
 /**
  * Tracking label: per-field elements stacked vertically inside each label tile.
  * No header/footer chrome belongs to the label body itself.
@@ -591,6 +654,15 @@ export const DEFAULT_TEMPLATES: Record<DocumentTemplateType, DocumentTemplate> =
       headerSectionId: BUILT_IN_SECTION_IDS.header,
       footerSectionId: BUILT_IN_SECTION_IDS.footer
     },
+    productionRecord: {
+      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
+      documentType: "productionRecord",
+      blocks: productionRecordBlocks(),
+      theme: { ...DEFAULT_THEME },
+      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
+      headerSectionId: BUILT_IN_SECTION_IDS.header,
+      footerSectionId: BUILT_IN_SECTION_IDS.footer
+    },
     issue: {
       formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
       documentType: "issue",
@@ -715,11 +787,17 @@ export function resolveTemplate(
       ...b,
       visible: b.visible && !!BLOCK_META[b.type].showWhenAppended
     }));
+  // A block the editor offers no switch for always prints, whatever a crafted save stored.
+  const blocks = [...storedBlocks, ...missingBuiltIns].map((b) =>
+    BLOCK_META[b.type]?.hideable === false && !b.visible
+      ? { ...b, visible: true }
+      : b
+  );
 
   return {
     formatVersion,
     documentType,
-    blocks: keepSummaryWithLineItems([...storedBlocks, ...missingBuiltIns]),
+    blocks: keepSummaryWithLineItems(blocks),
     theme,
     settings,
     headerSectionId,
@@ -786,6 +864,8 @@ export interface DocumentCatalogEntry {
    * only (no accent bar); omitted = none (labels, fixed-palette internal docs).
    */
   themeColors?: "full" | "text";
+  /** The document prints its values from code as recorded, so the editor offers no value to change. */
+  valuesAsRecorded?: true;
 }
 
 export const DOCUMENT_CATALOG: DocumentCatalogEntry[] = [
@@ -859,6 +939,13 @@ export const DOCUMENT_CATALOG: DocumentCatalogEntry[] = [
     supported: true
   },
   {
+    type: "productionRecord",
+    label: "Production Record",
+    group: "Production",
+    supported: true,
+    valuesAsRecorded: true
+  },
+  {
     type: "issue",
     label: "Issue",
     group: "Quality",
@@ -887,6 +974,11 @@ export function extensionSupport(documentType: string): ExtensionSupport {
     DOCUMENT_CATALOG.find((entry) => entry.type === documentType)?.extensions ??
     "all"
   );
+}
+
+export function printsValuesAsRecorded(documentType: string): boolean {
+  return !!DOCUMENT_CATALOG.find((entry) => entry.type === documentType)
+    ?.valuesAsRecorded;
 }
 
 /**
