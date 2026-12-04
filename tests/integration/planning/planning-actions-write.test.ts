@@ -212,6 +212,40 @@ describe("writePlanningActions", () => {
     expect(await actionsOf(other.companyId)).toEqual([]);
   });
 
+  // The natural key includes the type, so an overdue Planned order carries
+  // both the Past Due to chase and the Release of its document.
+  test("writes a Past Due beside the Release of the same order", async () => {
+    const purchaseOrderLineId = await purchaseOrderLine(f, "overdue");
+    await write([
+      candidate({
+        purchaseOrderLineId,
+        type: "Past Due",
+        isASAP: true,
+        requiresManualAction: true
+      }),
+      candidate({ purchaseOrderLineId, type: "Release" })
+    ]);
+
+    const stored = await f.db
+      .selectFrom("planningAction")
+      .select(["type", "isASAP", "requiresManualAction"])
+      .where("companyId", "=", f.companyId)
+      .where("purchaseOrderLineId", "=", purchaseOrderLineId)
+      .execute();
+    // sorted here: Postgres orders an enum column by declaration, not by name
+    stored.sort((a, b) => a.type.localeCompare(b.type));
+    expect(stored).toEqual([
+      { type: "Past Due", isASAP: true, requiresManualAction: true },
+      { type: "Release", isASAP: false, requiresManualAction: false }
+    ]);
+  });
+
+  // A change action names exactly one order (planningAction_change_target_chk).
+  test("refuses a Past Due that names no order", async () => {
+    await expect(write([candidate({ type: "Past Due" })])).rejects.toThrow();
+    expect(await actionsOf(f.companyId)).toEqual([]);
+  });
+
   // Its insert would fail on the foreign key and the whole run with it.
   test("waits for a person deleting the order an action names, then writes the rest without it", async ({
     connect

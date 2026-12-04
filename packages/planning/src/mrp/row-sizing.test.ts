@@ -514,8 +514,9 @@ describe("deriveChangeActions", () => {
   });
 
   // An overdue order arrives today at the earliest. Measured from its old due
-  // date it read as early and was offered a Defer to a date already past.
-  it("raises nothing for an overdue order that is needed now", () => {
+  // date it read as early and was offered a Defer to a date already past. It
+  // is frozen, so no Expedite can pull it in: the planner chases it instead.
+  it("raises Past Due for an overdue order that is needed now", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -528,7 +529,113 @@ describe("deriveChangeActions", () => {
         poLine("pol-1", 10, "2026-09-23")
       ]
     });
+    expect(actions).toEqual([
+      {
+        type: "Past Due",
+        periodId: "p1",
+        purchaseOrderLineId: "pol-1",
+        jobId: null,
+        plannedOrderId: null,
+        suggestedQuantity: 10,
+        suggestedDate: "2026-09-23",
+        horizonDate: "2026-09-23",
+        latestOrderDate: null,
+        isASAP: true,
+        requiresManualAction: true,
+        supplierId: null,
+        policyName: null,
+        triggerValues: null,
+        reason: "Due 14 days ago and still required"
+      }
+    ]);
+  });
+
+  it("raises Past Due for an overdue order needed within the tolerance", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p2", startDate: "2026-10-12", quantity: 10 }
+      ],
+      openOrders: [poLine("pol-1", 10, "2026-09-23")]
+    });
+    expect(actions.map((a) => a.type)).toEqual(["Past Due"]);
+  });
+
+  it("raises Past Due for an overdue job that holds the policy floor", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      policyFloor: 10,
+      onHand: 0,
+      demandPeriods: [],
+      openOrders: [openJob("job-1", 10, "2026-10-01")]
+    });
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toMatchObject({
+      type: "Past Due",
+      jobId: "job-1",
+      reason: "Due 6 days ago and still required"
+    });
+  });
+
+  it("raises nothing for an order due today that is needed now", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
+      ],
+      openOrders: [poLine("pol-1", 10, "2026-10-07")]
+    });
     expect(actions).toEqual([]);
+  });
+
+  // MRP owns a planned order's date, and a planned order is never frozen.
+  it("never raises Past Due on an overdue planned order", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
+      ],
+      openOrders: [
+        {
+          plannedOrderId: "plo-1",
+          orderType: "Buy",
+          quantity: 10,
+          dueDate: "2026-09-23",
+          requiresManualAction: false
+        }
+      ]
+    });
+    expect(actions.map((a) => a.type)).not.toContain("Past Due");
+  });
+
+  it("keeps a Past Due on a committed order as manual action", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
+      ],
+      openOrders: [
+        {
+          purchaseOrderLineId: "pol-sent",
+          quantity: 10,
+          dueDate: "2026-09-30",
+          requiresManualAction: true
+        }
+      ]
+    });
+    expect(actions[0]).toMatchObject({
+      type: "Past Due",
+      requiresManualAction: true
+    });
   });
 
   it("measures an overdue order's Defer from today, never to a past date", () => {
@@ -705,8 +812,10 @@ describe("deriveChangeActions", () => {
         ]
       });
 
-    it("raises nothing for a line already moved to this week's start", () => {
-      expect(expedite("2026-10-04")).toEqual([]);
+    // No Expedite comes back for the moved line; it is 4 days late by now
+    // and still needed, which is a Past Due to chase, not a date to move.
+    it("raises no Expedite for a line already moved to this week's start", () => {
+      expect(expedite("2026-10-04").map((a) => a.type)).toEqual(["Past Due"]);
     });
 
     it("raises nothing for a line already due today", () => {

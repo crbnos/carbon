@@ -171841,7 +171841,8 @@ export default {
             "Decrease",
             "Release",
             "Transfer",
-            "Borrow"
+            "Borrow",
+            "Past Due"
           ],
           format: 'public."planningActionType"',
           type: "string"

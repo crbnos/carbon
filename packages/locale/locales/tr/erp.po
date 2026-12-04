@@ -2594,8 +2594,8 @@ msgstr "Bir operasyon'un yerleştirilmiş zaman aralığı için iş merkezi vey
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Bir AltCLIN: aynı sözleşmede ana CLIN'inin 4 hanesi, artı 0001AA gibi 2 harf veya hane."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Her çalıştırmadan sonra MRP'nin oluşturduğu bir öneri: yeni arz için Sipariş ver veya Üret ya da açık bir satın alma siparişi satırını, iş emrini veya planlanan siparişi Öne al, Ertele, Artır, Azalt veya İptal et. Planlama sayfasından uygula, kapat veya ata."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP her çalıştırmadan sonra bir öneri yazar: yeni arz için Sipariş ver veya Üret; açık satın alma siparişi satırını, iş emrini ya da planlanmış siparişi Öne al, Ertele, Artır, Azalt veya İptal et; hâlâ ihtiyaç duyulan gecikmiş bir sipariş için Gecikmiş; planlanmış bir belgeyi Serbest bırak; sahipler arasında stok Transfer et veya Ödünç al. Öneriyi planlama sayfasından uygula, yoksay veya ata."
 
 msgid "A supplier contact and location are optional"
 msgstr "Bir tedarikçi ilgili kişisi ve lokasyonu isteğe bağlıdır"
@@ -17027,6 +17027,9 @@ msgstr "İş emri · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId} için {0} numaralı iş emri, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "İş emri {target}, {date} tarihinde teslim edilmeliydi ve hâlâ ihtiyaç duyuluyor"
+
 msgid "Job cancelled"
 msgstr "İş emri iptal edildi"
 
@@ -23179,6 +23182,9 @@ msgstr "Geçiş Anahtarları Devre Dışı Bırakılmış"
 msgid "Past due"
 msgstr "Vadesi geçmiş"
 
+msgid "Past Due"
+msgstr "Gecikmiş"
+
 msgid "Past end date"
 msgstr "Bitiş Tarihinden Sonra"
 
@@ -24795,6 +24801,9 @@ msgstr "Satın alma siparişi"
 
 msgid "Purchase Order"
 msgstr "Satın Alma Siparişi"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Satın alma siparişi {target}, {date} tarihinde teslim edilmeliydi ve hâlâ ihtiyaç duyuluyor"
 
 msgid "Purchase Order Amount"
 msgstr "Satın Alma Siparişi Tutarı"

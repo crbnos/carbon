@@ -2594,8 +2594,8 @@ msgstr "作業区または作業者の予約で、1つの工程の配置され�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN：同じ契約上の親CLINの4桁に2文字または数字を加えたもの（例：0001AA）。"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "MRPが実行ごとに作成する提案です。新規の供給（発注または内製）、または未完了の発注書明細、製造指図、計画オーダーに対する前倒し、延期、増加、減少、キャンセルのいずれかです。計画画面から適用するか、却下するか、割り当てます。"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "各実行後にMRPが書き込む提案です: 新しい供給を発注または内製；オープンの発注書明細、製造指図、計画オーダーを前倒し、延期、増量、減量、またはキャンセル；必要なまま期限を過ぎた注文を「期限超過」とする；計画済の文書をリリース；所有者間で在庫を転送または借用。計画ページから適用、却下、または割り当てできます。"
 
 msgid "A supplier contact and location are optional"
 msgstr "仕入先の担当者と拠点は任意です"
@@ -17027,6 +17027,9 @@ msgstr "製造指図 · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId}の製造指図 {0}、{jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "製造指図 {target} は {date} が期限でしたが、まだ必要です"
+
 msgid "Job cancelled"
 msgstr "製造指図がキャンセル済になりました"
 
@@ -23179,6 +23182,9 @@ msgstr "パスキーは無効です"
 msgid "Past due"
 msgstr "期限切れ"
 
+msgid "Past Due"
+msgstr "期限超過"
+
 msgid "Past end date"
 msgstr "終了日を超過"
 
@@ -24795,6 +24801,9 @@ msgstr "発注書"
 
 msgid "Purchase Order"
 msgstr "発注書"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "発注書 {target} は {date} が期限でしたが、まだ必要です"
 
 msgid "Purchase Order Amount"
 msgstr "発注書金額"
