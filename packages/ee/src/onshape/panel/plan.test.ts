@@ -17,6 +17,7 @@ import {
   changeNoticeDescriptionJson,
   currentItemFields,
   defaultUnitOfMeasureCode,
+  duplicateRemovals,
   mergeChangeNoticeEdit,
   mergeEditsForCreates,
   mergeExistingItemEdits,
@@ -796,10 +797,32 @@ describe("buildAssemblyPlan", () => {
       expect(conflicts(plan)).toEqual({
         "LEG-003": undefined,
         "HDW-010": true,
-        // No itemSource, so nothing to link through.
-        "PAD-005": true,
+        // No itemSource: a BOM-only row, which no push can link.
+        "PAD-005": undefined,
         "TOP-001": undefined
       });
+      expect(
+        plan.items.filter((item) => item.bomOnly).map((item) => item.partNumber)
+      ).toEqual(["PAD-005"]);
+    });
+
+    it("reads a row with a partial itemSource as BOM only", () => {
+      const plan = planAssembly({
+        nodes: [
+          node({
+            index: "1",
+            partNumber: "PAD-005",
+            itemSource: { documentId: "d2" }
+          })
+        ],
+        items: otherItems
+      });
+      expect(plan.items[0]).toMatchObject({
+        partNumber: "PAD-005",
+        action: "reuse",
+        bomOnly: true
+      });
+      expect(plan.items[0]?.conflict).toBeUndefined();
     });
 
     it("treats an unlinked reused root as a conflict", () => {
@@ -827,7 +850,7 @@ describe("buildAssemblyPlan", () => {
       expect(conflicts(plan)).toEqual({
         "LEG-003": undefined,
         "HDW-010": true,
-        "PAD-005": true,
+        "PAD-005": undefined,
         "TOP-001": undefined
       });
     });
@@ -1460,7 +1483,7 @@ describe("pairManualLines", () => {
   });
 
   it("takes over a manual line Onshape also lists, after the lines a push owns", () => {
-    const { takesOver, keeps } = pairManualLines(
+    const { takesOver, duplicates, keeps } = pairManualLines(
       [
         { partNumber: "PAD-005", quantity: 1 },
         { partNumber: "HDW-010", quantity: 1 },
@@ -1479,26 +1502,250 @@ describe("pairManualLines", () => {
       { readableId: "PAD-005", quantity: 2, onshapeQuantity: 1 },
       { readableId: "HDW-010", quantity: 1, onshapeQuantity: 1 }
     ]);
-    // STD-006 pairs with the line a push already owns; its manual line stays.
-    expect(keeps).toEqual([
-      { readableId: "GLUE-01", quantity: 1 },
-      { readableId: "STD-006", quantity: 3 }
+    // STD-006 pairs with the line a push already owns, so its manual line
+    // repeats the part on top of Onshape's quantity.
+    expect(duplicates).toEqual([
+      {
+        readableId: "STD-006",
+        quantity: 3,
+        inThisMethod: true,
+        inSubAssemblies: []
+      }
     ]);
+    expect(keeps).toEqual([{ readableId: "GLUE-01", quantity: 1 }]);
   });
 
-  it("takes over one manual line per Onshape row of a part", () => {
-    const { takesOver, keeps } = pairManualLines(
-      [{ partNumber: "BOLT", quantity: 4 }],
+  it("takes over one hand line of a part split over two and calls the other a duplicate", () => {
+    // Hand lines P-1 x4 and P-1 x1, Onshape P-1 x5: keeping both would make 6.
+    const result = pairManualLines(
+      [{ partNumber: "P-1", quantity: 5, itemType: "Part" }],
       [],
       [
-        { readableId: "BOLT", quantity: 2 },
-        { readableId: "BOLT", quantity: 2 }
+        { readableId: "P-1", quantity: 4, itemType: "Part", lineId: "l1" },
+        { readableId: "P-1", quantity: 1, itemType: "Part", lineId: "l2" }
       ]
     );
-    expect(takesOver).toEqual([
-      { readableId: "BOLT", quantity: 2, onshapeQuantity: 4 }
+    expect(result).toEqual({
+      takesOver: [
+        {
+          readableId: "P-1",
+          quantity: 4,
+          itemType: "Part",
+          lineId: "l1",
+          onshapeQuantity: 5
+        }
+      ],
+      duplicates: [
+        {
+          readableId: "P-1",
+          quantity: 1,
+          itemType: "Part",
+          lineId: "l2",
+          inThisMethod: true,
+          inSubAssemblies: []
+        }
+      ],
+      keeps: []
+    });
+  });
+
+  it("calls a hand line for a part a sub-assembly below writes a duplicate, and keeps a true extra", () => {
+    // A flat hand BOM on A-100; Onshape puts P-2 inside sub-assembly S-1.
+    const result = pairManualLines(
+      [
+        { partNumber: "P-1", quantity: 5, itemType: "Part" },
+        { partNumber: "S-1", quantity: 1, itemType: "Part" }
+      ],
+      [],
+      [
+        { readableId: "P-1", quantity: 5, itemType: "Part", lineId: "l1" },
+        { readableId: "P-2", quantity: 1, itemType: "Part", lineId: "l2" },
+        { readableId: "P-3", quantity: 1, itemType: "Part", lineId: "l3" },
+        { readableId: "M-1", quantity: 1, itemType: "Material", lineId: "l4" }
+      ],
+      [
+        { parentPartNumber: "S-1", partNumber: "P-2", itemType: "Part" },
+        { parentPartNumber: "S-1", partNumber: "M-1", itemType: "Part" }
+      ]
+    );
+    expect(result.takesOver.map((line) => line.lineId)).toEqual(["l1"]);
+    expect(result.duplicates).toEqual([
+      {
+        readableId: "P-2",
+        quantity: 1,
+        itemType: "Part",
+        lineId: "l2",
+        inThisMethod: false,
+        inSubAssemblies: ["S-1"]
+      }
     ]);
-    expect(keeps).toEqual([{ readableId: "BOLT", quantity: 2 }]);
+    // P-3 is in no method of the push; M-1 below is a Part, not this Material.
+    expect(result.keeps.map((line) => line.lineId)).toEqual(["l3", "l4"]);
+  });
+});
+
+describe("buildAssemblyPlan repeated hand lines", () => {
+  // A-100's Draft holds a flat hand BOM; Onshape has P-1 x5 at the top and P-2
+  // inside sub-assembly S-1, and leaves P-3 out.
+  const handLines = [
+    { readableId: "P-1", quantity: 4, itemType: "Part", lineId: "l1" },
+    { readableId: "P-1", quantity: 1, itemType: "Part", lineId: "l2" },
+    { readableId: "P-2", quantity: 1, itemType: "Part", lineId: "l3" },
+    { readableId: "P-3", quantity: 1, itemType: "Part", lineId: "l4" }
+  ];
+  const build = (over: Partial<AssemblyInput> = {}) =>
+    planAssembly({
+      root: {
+        partNumber: "A-100",
+        name: "Assembly",
+        description: null,
+        revision: null
+      },
+      nodes: [
+        node({ index: "1", partNumber: "P-1", quantity: 5 }),
+        node({
+          index: "2",
+          partNumber: "S-1",
+          children: [node({ index: "2.1", level: 2, partNumber: "P-2" })]
+        })
+      ],
+      items: [
+        { id: "a", readableId: "A-100", revision: "0", name: "A" },
+        { id: "s", readableId: "S-1", revision: "0", name: "S" }
+      ],
+      methodByItemId: new Map([
+        ["a", { id: "m-a", status: "Draft" }],
+        ["s", { id: "m-s", status: "Draft" }]
+      ]),
+      manualLinesByMethodId: new Map([["m-a", handLines]]),
+      ...over
+    });
+
+  it("lists same-level and cross-level repeats as duplicates and keeps only the extra", () => {
+    const [rootMethod] = build().methods;
+    expect(rootMethod?.takesOver.map((line) => line.lineId)).toEqual(["l1"]);
+    expect(
+      rootMethod?.duplicates?.map((line) => [
+        line.lineId,
+        line.inThisMethod,
+        line.inSubAssemblies
+      ])
+    ).toEqual([
+      ["l2", true, []],
+      ["l3", false, ["S-1"]]
+    ]);
+    expect(rootMethod?.keeps.map((line) => line.lineId)).toEqual(["l4"]);
+  });
+
+  it("finds no cross-level repeat when the push writes only the top level", () => {
+    const [rootMethod] = build({ depth: "top" }).methods;
+    expect(rootMethod?.duplicates?.map((line) => line.lineId)).toEqual(["l2"]);
+    expect(rootMethod?.keeps.map((line) => line.lineId)).toEqual(["l3", "l4"]);
+  });
+
+  it("keeps a line whose only repeat is in a refused method", () => {
+    const plan = withRefusedMethods(
+      build(),
+      new Map([["s", "its make method is a Draft on change notice CN-1."]])
+    );
+    const [rootMethod] = plan.methods;
+    expect(rootMethod?.duplicates?.map((line) => line.lineId)).toEqual(["l2"]);
+    expect(rootMethod?.keeps.map((line) => line.lineId)).toEqual(["l4", "l3"]);
+  });
+
+  it("needs a Draft for a released method whose only change is a repeated hand line", () => {
+    const plan = planAssembly({
+      ...releasedRoot,
+      mappedLinesByMethodId: new Map([
+        ["active", [{ readableId: "TOP-001", quantity: 1 }]]
+      ]),
+      manualLinesByMethodId: new Map([
+        [
+          "active",
+          [
+            {
+              readableId: "TOP-001",
+              quantity: 1,
+              itemType: "Part",
+              lineId: "l9"
+            }
+          ]
+        ]
+      ])
+    });
+    expect(plan.methods[0]?.unchanged).toBeUndefined();
+    expect(plan.methods[0]?.duplicates?.map((line) => line.lineId)).toEqual([
+      "l9"
+    ]);
+  });
+});
+
+describe("duplicateRemovals", () => {
+  const plan = () =>
+    buildAssemblyPlan({
+      documentId: "d",
+      wv: "w",
+      wvId: "w1",
+      elementId: "e",
+      root: {
+        partNumber: "A-100",
+        name: "Assembly",
+        description: null,
+        revision: null
+      },
+      nodes: [
+        node({ index: "1", partNumber: "P-1", quantity: 5 }),
+        node({
+          index: "2",
+          partNumber: "S-1",
+          children: [node({ index: "2.1", level: 2, partNumber: "P-2" })]
+        })
+      ],
+      items: [{ id: "a", readableId: "A-100", revision: "0", name: "A" }],
+      methodByItemId: new Map([["a", { id: "m-a", status: "Draft" }]]),
+      mappedLinesByMethodId: new Map(),
+      manualLinesByMethodId: new Map([
+        [
+          "m-a",
+          [
+            { readableId: "P-1", quantity: 4, itemType: "Part", lineId: "l1" },
+            { readableId: "P-1", quantity: 1, itemType: "Part", lineId: "l2" },
+            { readableId: "P-2", quantity: 1, itemType: "Part", lineId: "l3" },
+            { readableId: "P-3", quantity: 1, itemType: "Part", lineId: "l4" }
+          ]
+        ]
+      ]),
+      options
+    }).methods;
+  const everyLine = new Set(["l1", "l2", "l3", "l4"]);
+  const allWritten = () => true;
+  const removed = (
+    picked: ReadonlySet<string>,
+    excluded: ReadonlySet<string> = new Set(),
+    written: (parent: string, partNumber: string) => boolean = allWritten
+  ) =>
+    [...duplicateRemovals(plan(), picked, excluded, written).entries()].map(
+      ([parent, lines]) => [parent, lines.map((line) => line.lineId)]
+    );
+
+  it("removes ticked duplicates, never the taken-over line or a true extra", () => {
+    expect(removed(everyLine)).toEqual([["A-100", ["l2", "l3"]]]);
+  });
+
+  it("leaves an unticked duplicate", () => {
+    expect(removed(new Set(["l3"]))).toEqual([["A-100", ["l3"]]]);
+  });
+
+  it("leaves a duplicate whose part or method the reviewer excluded", () => {
+    expect(removed(everyLine, new Set(["P-1"]))).toEqual([["A-100", ["l3"]]]);
+    expect(removed(everyLine, new Set(["A-100"]))).toEqual([]);
+  });
+
+  it("leaves a duplicate until Onshape's line for its part is written where it repeats", () => {
+    // S-1's write of P-2 failed; A-100's own P-1 line is in place.
+    expect(
+      removed(everyLine, new Set(), (parent) => parent === "A-100")
+    ).toEqual([["A-100", ["l2"]]]);
   });
 });
 

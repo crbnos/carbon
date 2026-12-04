@@ -87,6 +87,7 @@ import type {
   AssemblyPlan,
   AssemblyPlanDepth,
   AssemblyRowDrawing,
+  DuplicateLine,
   ItemFieldSnapshot,
   MappedRowPlan,
   OwnedFieldChange,
@@ -148,10 +149,13 @@ import {
   mappedValueText,
   methodBomChanges,
   normalizeWarnings,
+  offeredDuplicates,
   patchPartStatuses,
   releaseResultText,
+  removedDuplicates,
   replenishmentMismatches,
-  setAssetRows
+  setAssetRows,
+  setDuplicateKept
 } from "./review";
 import type { ReviewTreeRow } from "./review-tree";
 import {
@@ -202,7 +206,7 @@ export type PanelAssemblyLine = {
   partNumber: string | null;
   name: string | null;
   quantity: number;
-  state: "linked" | "matched" | "missing" | "released";
+  state: "linked" | "matched" | "missing" | "released" | "bomOnly";
   itemId: string | null;
   releasedRevision?: string;
   lastSyncedAt: string | null;
@@ -437,6 +441,8 @@ type AssemblyPushSummary = {
   linesUnchanged?: number;
   /** Lines added by hand that now follow Onshape. */
   linesTakenOver?: number;
+  /** Lines added by hand that repeated a part Onshape lists, now removed. */
+  linesRemoved?: number;
   descriptionsUpdated?: number;
   fieldsUpdated?: number;
   methodsTouched: number;
@@ -567,6 +573,7 @@ function assemblyOutcomeText(s: AssemblyPushSummary): PushOutcome {
     `, ${lines}${methods}`;
   const drafts = s.draftVersionsCreated ?? [];
   const takenOver = s.linesTakenOver ?? 0;
+  const removed = s.linesRemoved ?? 0;
   const described = s.descriptionsUpdated ?? 0;
   const modelsCurrent = s.modelsCurrent ?? 0;
   const drawingsCurrent = s.drawingsCurrent ?? 0;
@@ -623,6 +630,11 @@ function assemblyOutcomeText(s: AssemblyPushSummary): PushOutcome {
       ...(takenOver > 0
         ? [
             `${plural(takenOver, "line")} added by hand in Carbon now ${takenOver === 1 ? "follows" : "follow"} Onshape`
+          ]
+        : []),
+      ...(removed > 0
+        ? [
+            `${plural(removed, "line")} added by hand that repeated ${removed === 1 ? "a part" : "parts"} Onshape lists ${removed === 1 ? "was" : "were"} removed`
           ]
         : [])
     ]
@@ -800,6 +812,86 @@ function CappedWarningList({
               {count > 1 ? ` (×${count})` : null}
             </li>
           ))}
+        </ul>
+        {hidden > 0 || expanded ? (
+          <Button
+            variant="link"
+            size="sm"
+            className="mt-1 h-auto p-0"
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? "Show fewer" : `Show ${hidden} more`}
+          </Button>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Where Onshape lists a repeated hand line's part. */
+function duplicateWhere(line: DuplicateLine): string {
+  const below = listText(line.inSubAssemblies);
+  if (!line.inThisMethod) return `Onshape lists it in ${below}`;
+  return below
+    ? `Onshape lists it here and in ${below}`
+    : "Onshape lists it here";
+}
+
+/** Hand lines that repeat a part Onshape writes, each with a Remove tick. */
+function DuplicateLinesList({
+  rows,
+  kept,
+  disabled,
+  onKeep
+}: {
+  rows: Array<{ parent: string; line: DuplicateLine }>;
+  kept: ReadonlySet<string>;
+  disabled: boolean;
+  onKeep: (lineId: string, kept: boolean) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? rows : rows.slice(0, CAPPED_WARNING_VISIBLE);
+  const hidden = rows.length - visible.length;
+  return (
+    <Alert variant="warning">
+      <LuTriangleAlert />
+      <AlertTitle>
+        {rows.length === 1
+          ? "1 line added by hand repeats a part Onshape already lists"
+          : `${rows.length} lines added by hand repeat parts Onshape already lists`}
+      </AlertTitle>
+      <AlertDescription>
+        <p className="mb-1">
+          Onshape's quantity is already the total, so these add to it. The push
+          removes the ticked ones from the Draft it writes into.
+        </p>
+        <ul className="space-y-1">
+          {visible.map(({ parent, line }) => {
+            const lineId = line.lineId as string;
+            const text = `${parent}: ${line.readableId} ×${line.quantity}`;
+            return (
+              <li
+                key={lineId}
+                className="flex items-center justify-between gap-2"
+              >
+                <span className="min-w-0">
+                  {text}
+                  <span className="text-muted-foreground">
+                    {` · ${duplicateWhere(line)}`}
+                  </span>
+                </span>
+                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs">
+                  <Checkbox
+                    aria-label={`Remove ${text}`}
+                    checked={!kept.has(lineId)}
+                    disabled={disabled}
+                    onCheckedChange={(next) => onKeep(lineId, next !== true)}
+                  />
+                  Remove
+                </label>
+              </li>
+            );
+          })}
         </ul>
         {hidden > 0 || expanded ? (
           <Button
@@ -1609,6 +1701,14 @@ export function OnshapePanel({
     []
   );
 
+  const keepDuplicate = useCallback((lineId: string, kept: boolean) => {
+    setReview((current) =>
+      current?.kind === "assembly"
+        ? setDuplicateKept(current, lineId, kept)
+        : current
+    );
+  }, []);
+
   /** After a 410: the same plan request again, which replaces the review. */
   const replan = (token: string) => {
     if (!review) return;
@@ -2248,6 +2348,7 @@ export function OnshapePanel({
                     onReplan={() => replan(session.token)}
                     onEditItem={editItem}
                     onSetAssets={setAssets}
+                    onKeepDuplicate={keepDuplicate}
                     replanning={!!pushing}
                     pushTarget={pushTarget}
                   />
@@ -5460,10 +5561,12 @@ function AssemblyReviewSection({
   onReplan,
   onEditItem,
   onSetAssets,
+  onKeepDuplicate,
   replanning,
   pushTarget
 }: ReviewSectionProps<AssemblyReview> & {
   onSetAssets: (kind: AssetKind, partNumbers: string[], on: boolean) => void;
+  onKeepDuplicate: (lineId: string, kept: boolean) => void;
 }) {
   const { plan } = review;
   const busy = review.applying || replanning;
@@ -5483,8 +5586,13 @@ function AssemblyReviewSection({
       )
   ];
 
+  const removing = new Set(
+    [...removedDuplicates(review).values()].flatMap((lines) =>
+      lines.map((line) => line.lineId as string)
+    )
+  );
   const described = plan.methods.map((method) =>
-    describeMethod(method, review.excluded)
+    describeMethod(method, review.excluded, removing)
   );
   const wontWrite = [
     ...described.filter((d) => d.tone === "warning").map((d) => d.text),
@@ -5559,10 +5667,20 @@ function AssemblyReviewSection({
     review.edits,
     review.excluded
   );
+  // A repeated line is offered for removal only while the push writes the part.
+  const duplicateRows = [...offeredDuplicates(review).entries()].flatMap(
+    ([parent, lines]) => lines.map((line) => ({ parent, line }))
+  );
+  const offeredIds = new Set(duplicateRows.map(({ line }) => line.lineId));
   const keptManual = writtenMethods.flatMap((method) =>
     [
       ...method.keeps,
-      ...method.takesOver.filter((line) => review.excluded.has(line.readableId))
+      ...method.takesOver.filter((line) =>
+        review.excluded.has(line.readableId)
+      ),
+      ...(method.duplicates ?? []).filter(
+        (line) => !offeredIds.has(line.lineId)
+      )
     ].map(
       (line) =>
         `${method.parentPartNumber}: ${line.readableId} ×${line.quantity}`
@@ -5676,6 +5794,15 @@ function AssemblyReviewSection({
           }
           description="Quantity follows Onshape; operation and scrap stay."
           lines={takenOver}
+        />
+      ) : null}
+
+      {duplicateRows.length > 0 ? (
+        <DuplicateLinesList
+          rows={duplicateRows}
+          kept={review.keptDuplicates}
+          disabled={busy}
+          onKeep={onKeepDuplicate}
         />
       ) : null}
 
@@ -6277,6 +6404,13 @@ function NoFile() {
 
 // disableTooltip: a review can run to hundreds of rows.
 function ReviewItemStatus({ item }: { item: ReviewRowPlan }) {
+  if ("bomOnly" in item && item.bomOnly) {
+    return (
+      <Status color="gray" tooltip={BOM_ONLY_HELP}>
+        BOM only
+      </Status>
+    );
+  }
   if (item.conflict) {
     return (
       <Status
@@ -6902,7 +7036,22 @@ function ReleasedNote({ revision }: { revision: string | null | undefined }) {
   );
 }
 
-function PartStateBadge({ state }: { state: PanelPartStatus["state"] }) {
+// A BOM row with no part in Onshape (a non-geometric BOM item) has no source
+// to link, so it is never a conflict.
+const BOM_ONLY_HELP =
+  "This row has no part in Onshape, so it can't be linked. The push writes its BOM line with the Carbon item that has this part number.";
+
+function PartStateBadge({
+  state
+}: {
+  state: PanelPartStatus["state"] | PanelAssemblyLine["state"];
+}) {
+  if (state === "bomOnly")
+    return (
+      <Status color="gray" tooltip={BOM_ONLY_HELP}>
+        BOM only
+      </Status>
+    );
   if (state === "released")
     return (
       <Status
