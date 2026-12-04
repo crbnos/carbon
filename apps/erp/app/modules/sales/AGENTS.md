@@ -18,6 +18,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 
 ## Rules no test proves yet
 
+- A quote's quantity break is checked on the date and at the location its order line will get (`checkQuoteDeliveryDates`, `convertDocument`).
 - An RMA authorizes no more than was shipped and not yet returned, under a row lock (`confirmSalesReturnOrder`).
 - An RMA with a receipt that is not Voided is not cancelled (`cancelSalesReturnOrder`).
 - Past Draft, an RMA's status is restated from its lines in the transaction that changed them (`refreshSalesReturnOrderStatus`).
@@ -31,6 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 
 - The price of a line: `resolvePrice` (`sales.server.ts`), then `applyPriceRules` (`sales.utils.ts`).
 - Quote to order, RFQ to quote: `convertQuoteToOrder` (`sales.service.ts`).
+- Can a quote's lead time be kept, before it is won: `checkQuoteDeliveryDates` (`sales.service.ts`).
 - May this document or line pass the sales rules: `salesDocumentGate` (`sales.service.ts`).
 - An RMA's status: `refreshSalesReturnOrderStatus` (`sales.service.ts`).
 - Every rental agreement lifecycle change: `postRentalAgreement` (`sales.service.ts`).

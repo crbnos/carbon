@@ -1269,7 +1269,7 @@ msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
 msgid "{names} can approve it."
-msgstr ""
+msgstr "{names} 可以审批。"
 
 msgid "{names} differs"
 msgstr "{names} 存在差异"
@@ -1353,6 +1353,9 @@ msgstr "{previewCount, plural, one {这将为 # 个人设置 +{hoursInput} 小�
 
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {这将在 # 个人天设置 +{hoursInput} 小时加班。} other {这将在 # 个人天设置 +{hoursInput} 小时加班。}}"
+
+msgid "{promised} cannot be met."
+msgstr "无法在 {promised} 交货。"
 
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {永久删除 # 行？} other {永久删除 # 行？}}"
@@ -4410,10 +4413,10 @@ msgid "Any item type"
 msgstr "任何物料类型"
 
 msgid "Any of these Admins"
-msgstr ""
+msgstr "以下任一管理员"
 
 msgid "Any of these Admins can approve it: {names}."
-msgstr ""
+msgstr "以下任一管理员可以审批：{names}。"
 
 msgid "Any promised date saves without a warning."
 msgstr "任何承诺日期都会直接保存，不发出警告。"
@@ -4650,7 +4653,7 @@ msgid "Approved On"
 msgstr "批准日期"
 
 msgid "Approver"
-msgstr ""
+msgstr "审批人"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "审批将立即删除{readableId}。此操作无法撤销。"
@@ -5221,9 +5224,6 @@ msgstr "确定要从价格表中移除此物料吗？此操作无法撤消。"
 
 msgid "Are you sure you want to remove this line?"
 msgstr "您确定要移除此行吗？"
-
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "您确定要冲销此分录吗？这将创建一个具有否定金额的新已过账条目，并将此条目标记为已冲销。"
 
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "您确定要撤销此用户的邀请吗？"
@@ -6638,6 +6638,9 @@ msgstr "在Carbon中称为方法 — 生产一个零件的组成部分和工序�
 
 msgid "Camera"
 msgstr "摄像头"
+
+msgid "Can be delivered by {promised}."
+msgstr "可在 {promised} 前交货。"
 
 msgid "can create"
 msgstr "可创建"
@@ -8637,6 +8640,9 @@ msgstr "复制文件名"
 msgid "Copy document unique identifier"
 msgstr "复制文件唯一标识符"
 
+msgid "Copy Entry"
+msgstr "复制分录"
+
 msgid "Copy from"
 msgstr "复制自"
 
@@ -9090,6 +9096,9 @@ msgstr "无法保存"
 
 msgid "Couldn't calculate the buildable quantity"
 msgstr "无法计算可生产数量"
+
+msgid "Couldn't check the delivery date."
+msgstr "无法检查交货日期。"
 
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "无法检查交货日期。您仍可保存。"
@@ -11016,6 +11025,9 @@ msgstr "交付"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "投递将立即使用新密钥进行签名。请使用此密钥配置您的端点。"
 
+msgid "Delivery"
+msgstr "交货"
+
 msgid "Delivery Address Line 1"
 msgstr "送货地址第1行"
 
@@ -12016,6 +12028,9 @@ msgstr "每个、磅、英尺…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "较早的周次先被消耗。"
+
+msgid "Earliest {earliest}"
+msgstr "最早 {earliest}"
 
 msgid "Earliest operation start"
 msgstr "最早操作开始"
@@ -14530,10 +14545,10 @@ msgid "Force delete {readableId}"
 msgstr "强制删除{readableId}"
 
 msgid "Force delete waiting for an Admin's approval"
-msgstr ""
+msgstr "强制删除等待管理员审批"
 
 msgid "Force delete waiting for the requester's approval"
-msgstr ""
+msgstr "强制删除等待申请人审批"
 
 msgid "Forecast"
 msgstr "预测"
@@ -16819,7 +16834,7 @@ msgid "Issues: Hold Units"
 msgstr "问题：搁置单元"
 
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr ""
+msgstr "它还会冲销其收货 {receipts}：移除这些收货带入的库存，并冲销其过账。如果此后该库存已被使用，则拒绝操作。"
 
 msgid "It could not start. Try again."
 msgstr "无法启动。请重试。"
@@ -16831,7 +16846,7 @@ msgid "It decides what the next step asks for."
 msgstr "它决定下一步骤需要什么。"
 
 msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr ""
+msgstr "它的状态为{status}：删除前会先作废，这会冲销其过账。如果作废被拒绝，则改为通过凭证冲销其过账。"
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "已审批但无法应用。重新打开它，检查这些行，然后再次提交。"
@@ -16843,7 +16858,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "它仍然被「{table}」记录使用；请先删除它。"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
-msgstr ""
+msgstr "它不会影响供应商一方的账目。请先作废该订单的发货和预付款，并从采购发票中移除其行。在完成这些操作之前，系统将拒绝执行。"
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "无论状态如何，都将永久删除{readableId}。此操作无法撤销。"
@@ -21373,10 +21388,10 @@ msgid "No-charge Replacement"
 msgstr "无偿更换"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
-msgstr ""
+msgstr "此账户中没有人可以审批强制删除，因此无法提交申请。Carbon 工作人员不负责审批，必须由公司自己的管理员提出申请。"
 
 msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
-msgstr ""
+msgstr "此账户中目前没有人可以审批。请取消它，或将公司内的某位人员设为管理员。"
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
@@ -21636,7 +21651,7 @@ msgid "Nothing in the archive"
 msgstr "存档中没有任何内容"
 
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
-msgstr ""
+msgstr "尚未删除任何内容。由以下管理员之一审批后才会删除：{names}。"
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "当前没有应付款项。当到期期间来临时，发票会自动生成。"
@@ -24008,6 +24023,9 @@ msgstr "过账日期"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "过账时将退还为此文件保留的预付款。"
+
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "按您选择的日期过账一条新分录，所有金额取反，并将本分录标记为已冲销。日期不能早于本分录的过账日期，也不能落在已关闭的期间内。"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "过账发票并通过您已连接的Stripe账户发送支付链接。没有关联Stripe客户的客户的发票将被过账并标记为未发送。"
@@ -27129,11 +27147,16 @@ msgstr "收入开始"
 msgid "Revenue Type"
 msgstr "收入类型"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "冲销日期"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "冲销{0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "冲销 {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "反转所有库存调整"
@@ -27765,6 +27788,9 @@ msgstr "保存应用"
 
 msgid "Save as Draft"
 msgstr "保存为草稿"
+
+msgid "Save before copying"
+msgstr "复制前请保存"
 
 msgid "Save changes"
 msgstr "保存更改"
@@ -31620,7 +31646,7 @@ msgid "The address must be listed in your GMail account's settings"
 msgstr "该地址必须在您的 GMail 帐户设置中列出"
 
 msgid "The Admin who asked is the only one who can approve it."
-msgstr ""
+msgstr "只有提出申请的管理员可以审批。"
 
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "列表类型属性的允许值；用户从这些值中选择而不是自由输入。"
@@ -33338,6 +33364,9 @@ msgstr "此下载链接已过期。请索取新链接。"
 msgid "This download link is invalid or has been tampered with."
 msgstr "此下载链接无效或已被篡改。"
 
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "此分录有未保存的更改。副本根据已保存的分录创建，因此请先保存草稿，再进行复制。"
+
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "此数字必须保留。请使用“插入值”重新添加。"
 
@@ -34464,7 +34493,7 @@ msgid "Try again"
 msgstr "重试"
 
 msgid "Try this first"
-msgstr ""
+msgstr "请先尝试此操作"
 
 msgid "Tuesday"
 msgstr "星期二"
@@ -35808,7 +35837,7 @@ msgid "Void Charge"
 msgstr "作废卡消费"
 
 msgid "Void Instead"
-msgstr ""
+msgstr "改为作废"
 
 msgid "Void Invoice"
 msgstr "作废发票"
@@ -35838,7 +35867,7 @@ msgid "Voided <0/> by <1/>"
 msgstr "已作废<0/>，由<1/>操作"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
-msgstr ""
+msgstr "作废会冲销其过账并保留记录。通常只需如此即可修正错误，无需审批。"
 
 msgid "Voiding this purchase invoice will:"
 msgstr "作废此采购发票将："
@@ -35891,8 +35920,8 @@ msgstr "警告但允许"
 msgid "Warn this many days before expiry"
 msgstr "在有效期前提醒多少天"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "当销售订单行的承诺日期无法满足时发出警告。要为某个物料使用不同的检查，请在该物料的“计划”选项卡中设置。"
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "当销售订单行的承诺日期或报价的交货期无法满足时发出警告。要为某个物料使用不同的检查，请在该物料的“计划”选项卡中设置。"
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "当检验入库物料的人与收货人相同时发出警告。"
@@ -36888,10 +36917,10 @@ msgid "You are editing draft version {draftVersion}. Its changes reach new jobs 
 msgstr "您正在编辑草稿版本 {draftVersion}。其更改将在它成为启用版本后应用于新工单。"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
-msgstr ""
+msgstr "您是唯一可以审批的管理员，因此无需审批：确认后将立即删除。"
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
-msgstr ""
+msgstr "您是唯一的管理员，因此由您自行审批：请使用下方的“审批并删除”。"
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "您属于多个公司。选择在哪个公司工作。"
