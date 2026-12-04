@@ -124,8 +124,10 @@ jobs:
             pull_request)
               pr="${{ github.event.pull_request.number }}"
               sha="${{ github.event.pull_request.head.sha }}"
+              # This workflow or the suite's settings changed: every test
+              # proves them.
               folders=""
-              since="origin/${{ github.base_ref }}"
+              since=""
               ;;
             *)
               pr="$INPUT_PR"
