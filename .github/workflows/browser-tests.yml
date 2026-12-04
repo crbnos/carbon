@@ -254,7 +254,9 @@ jobs:
     name: Build the apps
     needs: start
     if: ${{ !inputs.images }}
-    runs-on: ubuntu-latest
+    # Blacksmith (blacksmith.sh) bills by the minute; a pull request from a fork
+    # runs only on GitHub's free runners, so no stranger's code is billed.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -317,13 +319,14 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success'
       && needs.build.result != 'failure' }}
-    runs-on: ubuntu-latest
+    # 16 vCPUs on Blacksmith, a fork's on GitHub's free runners (see `build`).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-16vcpu-ubuntu-2404' }}
     timeout-minutes: 60
     permissions:
       contents: read
     # Four machines, each with its own stack and a quarter of the tests
-    # (`playwright test --shard`): the tests take ten minutes on one, the setup under
-    # two.
+    # (`playwright test --shard`), and a worker for every two of its cores: the
+    # apps and the stack take the other half.
     strategy:
       fail-fast: false
       matrix:
@@ -439,6 +442,7 @@ jobs:
           packages/dev/bin/crbn test --e2e
           ${{ inputs.images && '--erp-image "$CARBON_TEST_ERP_IMAGE" --mes-image "$CARBON_TEST_MES_IMAGE"' || '--built' }}
           -- $FOLDERS $CHANGED $ALSO --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
+          --workers $(( $(nproc) / 2 ))
 
       # One shard saves the snapshot it built. Never a run on main: that one
       # can be testing a fork's commit, and main's saved image is every pull
