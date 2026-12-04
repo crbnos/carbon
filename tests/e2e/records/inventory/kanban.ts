@@ -58,7 +58,16 @@ export const kanban = defineRecord({
       /** What scanning its card does: opens the stock transfer it starts. */
       async scan() {
         await app.goto(`/api/kanban/${kanban.id}`);
-        const id = await ui.recordId("stock-transfer");
+        // The scan page sends the browser on with window.location once the
+        // app is idle, so the transfer's page may not have started loading.
+        let id = "";
+        await expect
+          .poll(
+            async () =>
+              (id = await ui.recordId("stock-transfer").catch(() => "")),
+            { message: "the scan opened no stock transfer", timeout: 30_000 }
+          )
+          .not.toBe("");
         return bindRecord(stockTransfer, { id }, context);
       },
       assert: {
