@@ -43,25 +43,14 @@ const reservation = (
 const operation = (
   id: string,
   workCenterId: string | null,
-  priority = 1
+  startDate: string | null = null
 ): CrossJobOperation => ({
   id,
   workCenterId,
-  priority,
-  dueDate: null,
-  startDate: null,
+  startDate,
   deadlineType: null,
   jobPriority: null,
-  createdAt: null,
-  projectedCompletionAt: null,
-  setupTime: null,
-  setupUnit: null,
-  laborTime: null,
-  laborUnit: null,
-  machineTime: null,
-  machineUnit: null,
-  operationQuantity: null,
-  operationLeadTime: null
+  projectedCompletionAt: null
 });
 
 describe("dependencyEdgesEqual", () => {
@@ -131,13 +120,16 @@ describe("visibleReservations", () => {
 describe("mergeCrossJobOperations", () => {
   it("replaces a stored operation with its new placement", () => {
     const merged = mergeCrossJobOperations(
-      [operation("a", "wc1", 1), operation("b", "wc1", 2)],
-      new Map([["a", operation("a", "wc1", 9)]]),
+      [
+        operation("a", "wc1", "2026-10-01"),
+        operation("b", "wc1", "2026-10-02")
+      ],
+      new Map([["a", operation("a", "wc1", "2026-10-09")]]),
       ["wc1"]
     );
-    expect(merged.map((o) => [o.id, o.priority])).toEqual([
-      ["b", 2],
-      ["a", 9]
+    expect(merged.map((o) => [o.id, o.startDate])).toEqual([
+      ["b", "2026-10-02"],
+      ["a", "2026-10-09"]
     ]);
   });
 
