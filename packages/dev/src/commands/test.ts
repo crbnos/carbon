@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync
 } from "node:fs";
@@ -390,6 +391,97 @@ export function runnerArgs(args: readonly string[]): {
   };
 }
 
+/** `--shard <n>/<total>` of Playwright's arguments, taken out. */
+export function takeShard(args: readonly string[]): {
+  args: string[];
+  shard?: { current: number; total: number };
+} {
+  const at = args.indexOf("--shard");
+  const match = at < 0 ? null : /^(\d+)\/(\d+)$/.exec(args[at + 1] ?? "");
+  if (!match) return { args: [...args] };
+  return {
+    args: args.filter((_, index) => index !== at && index !== at + 1),
+    shard: { current: Number(match[1]), total: Number(match[2]) }
+  };
+}
+
+/**
+ * The test files of each of `machines` machines, dealt by the time each took
+ * when it last ran (ms by file): the longest first, each to the machine with
+ * the least time so far, so the machines end about together; `--shard` gives
+ * each the same count of tests, whatever they take. A file with no time yet
+ * counts as the median of the others. A whole file goes to one machine: some
+ * run their tests in order, in one worker.
+ */
+export function dealFiles(
+  files: readonly string[],
+  times: Readonly<Record<string, number>>,
+  machines: number
+): string[][] {
+  const known = files
+    .map((file) => times[file])
+    .filter((time): time is number => time !== undefined)
+    .toSorted((a, b) => a - b);
+  const middle = Math.floor(known.length / 2);
+  const median =
+    known.length === 0
+      ? 1
+      : known.length % 2
+        ? known[middle]!
+        : (known[middle - 1]! + known[middle]!) / 2;
+  const timeOf = (file: string) => times[file] ?? median;
+  const dealt: string[][] = Array.from({ length: machines }, () => []);
+  const load = Array.from({ length: machines }, () => 0);
+  const order = files.toSorted(
+    (a, b) => timeOf(b) - timeOf(a) || a.localeCompare(b)
+  );
+  for (const file of order) {
+    const lightest = load.indexOf(Math.min(...load));
+    dealt[lightest]!.push(file);
+    load[lightest]! += timeOf(file);
+  }
+  return dealt;
+}
+
+/** The test files' times out of a times file (`merge-results.ts --times`),
+ *  which runs of pull request code wrote: only test files and times of zero
+ *  or more; none when nothing is left. */
+export function parseTimes(value: unknown): Record<string, number> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const times = Object.fromEntries(
+    Object.entries(value).filter(
+      ([file, time]) =>
+        /^[a-z0-9][a-z0-9/._-]*\.e2e\.ts$/.test(file) &&
+        !file.includes("..") &&
+        typeof time === "number" &&
+        Number.isFinite(time) &&
+        time >= 0
+    )
+  );
+  return Object.keys(times).length > 0 ? times : undefined;
+}
+
+type ListedSuite = {
+  file?: string;
+  specs?: readonly { file: string }[];
+  suites?: readonly ListedSuite[];
+};
+
+/** The test files of Playwright's JSON report of `--list`. */
+export function listedFiles(report: {
+  suites?: readonly ListedSuite[];
+}): string[] {
+  const files = new Set<string>();
+  const walk = (suite: ListedSuite) => {
+    for (const spec of suite.specs ?? []) files.add(spec.file);
+    for (const child of suite.suites ?? []) walk(child);
+  };
+  for (const suite of report.suites ?? []) walk(suite);
+  return [...files].toSorted();
+}
+
 /** Whether a container on the host network reaches this machine's ports:
  *  Linux always; Docker Desktop with host networking turned on. */
 async function hostNetworking(image: string): Promise<boolean> {
@@ -609,65 +701,111 @@ async function runE2eSuite(
     }
     return { passed, ...e2eDetail(JSON.parse(readFileSync(report, "utf8"))) };
   };
-  if (onHost) {
-    return ended(
-      await runInherit(
-        playwright,
-        ["test", ...(options.headed ? ["--headed"] : []), ...args],
-        e2eDir,
-        runnerEnv
-      )
-    );
-  }
+  const project = stackProject("e2e");
   const { stdout: common } = await execa(
     "git",
     ["rev-parse", "--path-format=absolute", "--git-common-dir"],
     { cwd: root }
   );
-  const project = stackProject("e2e");
-  const name = `${project}-runner`;
-  running.containers.push(name);
   const uid = process.getuid?.() ?? 0;
   const gid = process.getgid?.() ?? 0;
-  const passed = await runInherit(
-    "docker",
-    [
-      "run",
-      "--rm",
-      // With this terminal, when there is one: the runner then colours its
-      // output and shows the tests as they run, as it does outside Docker.
-      ...(process.stdout.isTTY ? ["-t"] : []),
-      "--name",
-      name,
-      // Grouped with the stack it tests (`stackProject`).
-      "--label",
-      `com.docker.compose.project=${project}`,
-      "--label",
-      "com.docker.compose.service=runner",
-      // As Playwright's Docker guide says for Chromium: the host's shared
-      // memory, since a container's 64 MB can crash it, and an init process
-      // to reap the browser's children.
-      "--ipc=host",
-      "--init",
-      "--network",
-      "host",
-      "--user",
-      `${uid}:${gid}`,
-      "-e",
-      "HOME=/tmp",
-      ...Object.keys(runnerEnv).flatMap((key) => ["-e", key]),
-      "-v",
-      `${root}:${root}`,
-      ...(common.startsWith(root) ? [] : ["-v", `${common}:${common}`]),
-      "-w",
-      e2eDir,
-      image,
-      "node_modules/.bin/playwright",
-      "test",
-      ...args
-    ],
-    root,
-    runnerEnv
+  /** Playwright with `argv`, on this machine or in its image as `container`. */
+  const playwrightRun = (
+    argv: string[],
+    container: string,
+    env: Record<string, string>
+  ) => {
+    if (onHost) return runInherit(playwright, argv, e2eDir, env);
+    running.containers.push(container);
+    return runInherit(
+      "docker",
+      [
+        "run",
+        "--rm",
+        // With this terminal, when there is one: the runner then colours its
+        // output and shows the tests as they run, as it does outside Docker.
+        ...(process.stdout.isTTY ? ["-t"] : []),
+        "--name",
+        container,
+        // Grouped with the stack it tests (`stackProject`).
+        "--label",
+        `com.docker.compose.project=${project}`,
+        "--label",
+        "com.docker.compose.service=runner",
+        // As Playwright's Docker guide says for Chromium: the host's shared
+        // memory, since a container's 64 MB can crash it, and an init process
+        // to reap the browser's children.
+        "--ipc=host",
+        "--init",
+        "--network",
+        "host",
+        "--user",
+        `${uid}:${gid}`,
+        "-e",
+        "HOME=/tmp",
+        ...Object.keys(env).flatMap((key) => ["-e", key]),
+        "-v",
+        `${root}:${root}`,
+        ...(common.startsWith(root) ? [] : ["-v", `${common}:${common}`]),
+        "-w",
+        e2eDir,
+        image,
+        "node_modules/.bin/playwright",
+        ...argv
+      ],
+      root,
+      env
+    );
+  };
+
+  // A machine of a run split over several (--shard) runs the test files dealt
+  // to it by their last times (CARBON_TEST_TIMES, `merge-results.ts --times`
+  // in @carbon/testing), so the machines end together; Playwright's --shard
+  // gives each the same count of tests. With no times, --shard.
+  let testArgs = args;
+  const { args: unsharded, shard } = takeShard(args);
+  const times = shard ? readTimes(process.env.CARBON_TEST_TIMES) : undefined;
+  if (shard && times) {
+    const listed = join(e2eDir, ".e2e/listed.json");
+    mkdirSync(join(e2eDir, ".e2e"), { recursive: true });
+    rmSync(listed, { force: true });
+    await playwrightRun(
+      ["test", "--list", "--reporter=json", ...unsharded],
+      `${project}-list`,
+      { ...runnerEnv, PLAYWRIGHT_JSON_OUTPUT_FILE: listed }
+    );
+    if (existsSync(listed)) {
+      const files = listedFiles(JSON.parse(readFileSync(listed, "utf8")));
+      const mine =
+        dealFiles(files, times, shard.total)[shard.current - 1] ?? [];
+      writeFileSync(
+        join(e2eDir, ".e2e/machine.txt"),
+        mine.map((file) => `${file}\n`).join("")
+      );
+      log(
+        `machine ${shard.current} of ${shard.total}: ${mine.length} of ${files.length} test files, dealt by their last times`
+      );
+      testArgs = [...unsharded, "--test-list", ".e2e/machine.txt"];
+    } else {
+      log("the tests could not be listed: the machines split them by count");
+    }
+  }
+
+  return ended(
+    await playwrightRun(
+      ["test", ...(options.headed ? ["--headed"] : []), ...testArgs],
+      `${project}-runner`,
+      runnerEnv
+    )
   );
-  return ended(passed);
+}
+
+/** The test files' times at `path`, if it holds any (`parseTimes`). */
+function readTimes(path: string | undefined) {
+  if (!path || !existsSync(path)) return undefined;
+  try {
+    return parseTimes(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return undefined;
+  }
 }
