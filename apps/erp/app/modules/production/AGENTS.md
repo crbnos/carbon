@@ -38,6 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
 - A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
+- Scrap that a scrap approval rule puts an approver in front of: `approveErpScrap` (`production.service.ts`) on the ERP's job quantities, `postScrapWithApproval` (`apps/mes/app/services/scrap-approval.server.ts`) at the tablet; the rules and the record live in `packages/ee/src/approvals/scrap.server.ts`.
 
 ## Domain terms
 

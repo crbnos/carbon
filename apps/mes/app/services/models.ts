@@ -314,6 +314,18 @@ export const scrapQuantityValidator = baseQuantityValidator.extend({
 });
 
 /**
+ * The approver who signs a scrap at the tablet, sent with the scrap form when
+ * a scrap approval rule applies. Both are absent on the first submit;
+ * `approvedValue` is the estimated value the approver was shown, so they sign
+ * that value.
+ */
+export const scrapApproverValidator = z.object({
+  approverId: zfd.text(z.string().optional()),
+  approverPin: zfd.text(z.string().optional()),
+  approvedValue: zfd.numeric(z.number().optional())
+});
+
+/**
  * Scrapping an already-made/staged BOM entity from the Materials section.
  * makeReplacement (Make-to-Order materials only) reopens the subassembly's
  * routing and spawns a replacement unit.

@@ -58,7 +58,8 @@ const ApprovalRuleCard = memo(
       changeOrder: t`Change Notice`,
       projectChangeRequest: t`Project Change Request`,
       purchaseOrderForceDelete: t`Purchase Order Force Delete`,
-      documentForceDelete: t`Force Delete`
+      documentForceDelete: t`Force Delete`,
+      scrap: t`Scrap`
     };
     const documentTypeLabel = documentTypeLabels[documentType];
 
@@ -116,17 +117,24 @@ const ApprovalRuleCard = memo(
                               compact
                             />
                           </>
-                        ) : (
+                        ) : (rule.lowerBoundAmount ?? 0) > 0 ? (
+                          // A tier's floor is inclusive: the rule applies at
+                          // the floor and above.
                           <>
                             {" "}
                             <Trans>
-                              over{" "}
                               <MoneyText
                                 value={rule.lowerBoundAmount ?? 0}
                                 formatter={currencyFormatter}
                                 compact
-                              />
+                              />{" "}
+                              and above
                             </Trans>
+                          </>
+                        ) : (
+                          <>
+                            {" "}
+                            <Trans>of any value</Trans>
                           </>
                         ))}
                     </Heading>

@@ -1584,6 +1584,8 @@ msgstr "+{more} more"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} on order"
+msgid "<0/> and above"
+msgstr "<0/> and above"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Add a supplier part</0> for this item to set a preferred supplier."
@@ -4737,6 +4739,9 @@ msgstr "Approved"
 
 msgid "Approved <0/> by <1/>"
 msgstr "Approved <0/> by <1/>"
+
+msgid "Approved At"
+msgstr "Approved At"
 
 msgid "Approved By"
 msgstr "Approved By"
@@ -13345,6 +13350,9 @@ msgstr "Estimated scrap quantity applied to every job in the bulk batch."
 msgid "Estimated time"
 msgstr "Estimated time"
 
+msgid "Estimated Value"
+msgstr "Estimated Value"
+
 msgid "Estimated versus actual time by job"
 msgstr "Estimated versus actual time by job"
 
@@ -15009,8 +15017,8 @@ msgstr "General Ledger and month-end close"
 msgid "Generate"
 msgstr "Generate"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
+msgid "Generate a new 4-digit PIN. Their current PIN stops working immediately."
+msgstr "Generate a new 4-digit PIN. Their current PIN stops working immediately."
 
 msgid "Generate and send customer invoices"
 msgstr "Generate and send customer invoices"
@@ -19305,6 +19313,9 @@ msgstr "Minimum Order:"
 msgid "Minimum Reserve Quantity"
 msgstr "Minimum Reserve Quantity"
 
+msgid "Minimum Scrap Value"
+msgstr "Minimum Scrap Value"
+
 msgid "Minute"
 msgstr "Minute"
 
@@ -21734,6 +21745,9 @@ msgstr "Not configured"
 msgid "Not Configured"
 msgstr "Not Configured"
 
+msgid "Not confirmed"
+msgstr "Not confirmed"
+
 msgid "Not delivered"
 msgstr "Not delivered"
 
@@ -22051,6 +22065,9 @@ msgstr "of {0}h"
 
 msgid "of {budgetText}"
 msgstr "of {budgetText}"
+
+msgid "of any value"
+msgstr "of any value"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Of the funded cost, from 75% to 85%"
@@ -23065,9 +23082,6 @@ msgstr "Outside Processing"
 
 msgid "Outstanding"
 msgstr "Outstanding"
-
-msgid "over <0/>"
-msgstr "over <0/>"
 
 msgid "Over estimate first"
 msgstr "Over estimate first"
@@ -26983,6 +26997,9 @@ msgstr "Require a Signature to Approve Purchase Orders"
 msgid "Require a Supplier Contact and Location"
 msgstr "Require a Supplier Contact and Location"
 
+msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
+msgstr "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 
@@ -28439,6 +28456,9 @@ msgstr "Scrap / Cost of Quality"
 msgid "scrap +{scrap}"
 msgstr "scrap +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "Scrap Approvals"
+
 msgid "Scrap Percent"
 msgstr "Scrap Percent"
 
@@ -28474,6 +28494,9 @@ msgstr "Scrap the unit"
 
 msgid "Scrap Unit"
 msgstr "Scrap Unit"
+
+msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
+msgstr "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
 
 msgid "Scrapped"
 msgstr "Scrapped"
@@ -29573,8 +29596,8 @@ msgstr "Share Quote"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "Share this PIN with {name} so they can pin in at MES terminals."
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "Share this PIN with the operator so they can pin in at MES terminals."
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
 
 msgid "Shared"
 msgstr "Shared"

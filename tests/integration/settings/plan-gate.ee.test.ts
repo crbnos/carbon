@@ -7,11 +7,14 @@
 // The plan gate on Carbon
 // Cloud, the one edition where it reads the company's plan.
 
-import { companyHasFeature } from "@carbon/ee/plan.server";
+import {
+  companyHasFeature,
+  companyHasFeatureOrThrow
+} from "@carbon/ee/plan.server";
 import { createCompany } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 
-test("companyHasFeature answers by each company's own plan, or by its Carbon owner, whatever the caller's client may read", async ({
+test("companyHasFeature and companyHasFeatureOrThrow answer by each company's own plan, or by its Carbon owner, whatever the caller's client may read", async ({
   client,
   db
 }) => {
@@ -85,5 +88,13 @@ test("companyHasFeature answers by each company's own plan, or by its Carbon own
     });
   expect(
     await Promise.all([partner, starter, none, carbonOwned].map(hasMcp))
+  ).toEqual([true, false, false, true]);
+  // The fail-closed gate answers alike when its reads succeed.
+  const hasMcpOrThrow = (f: { companyId: string }) =>
+    companyHasFeatureOrThrow(callerThatReadsNothing, f.companyId, {
+      feature: "MCP"
+    });
+  expect(
+    await Promise.all([partner, starter, none, carbonOwned].map(hasMcpOrThrow))
   ).toEqual([true, false, false, true]);
 });
