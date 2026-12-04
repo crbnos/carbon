@@ -27,6 +27,7 @@ import { join } from "pathe";
 import pc from "picocolors";
 import { getWorktreeRoot } from "../git.js";
 import { ensureDockerRunning } from "../services/compose.js";
+import { takeMachineLock } from "../services/machine-lock.js";
 import { withAdmin } from "../services/service-schemas.js";
 import { prepareTestDatabase } from "../services/test-database.js";
 import {
@@ -441,7 +442,29 @@ export function buildsApps(
   return !options.erpImage && !options.built;
 }
 
+/**
+ * The browser tests, one run at a time on this machine: two at once, in two
+ * worktrees, would each size their workers to the machine as if alone and
+ * share it, and time out together. A second run waits for the first.
+ */
 async function e2eSuite(
+  root: string,
+  options: TestOptions,
+  running: Running
+): Promise<Ended> {
+  const lock = await takeMachineLock(
+    "e2e",
+    `the browser tests in ${root} (pid ${process.pid})`,
+    log
+  );
+  try {
+    return await runE2eSuite(root, options, running);
+  } finally {
+    lock.release();
+  }
+}
+
+async function runE2eSuite(
   root: string,
   options: TestOptions,
   running: Running
