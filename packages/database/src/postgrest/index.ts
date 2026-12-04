@@ -310,14 +310,15 @@ class QueryBuilder {
       rows.push(...batch);
       if (batch.length < PAGE_SIZE) return Result.ok(rows);
     }
-    const message = `The read passed ${MAX_PAGES} pages of ${PAGE_SIZE} rows and was stopped.`;
+    // The server ignored the range: a defect, whose detail is for the log.
     return Result.err(
       new DatabaseError({
-        message,
         kind: "defect",
         reason: null,
         code: "CARBON_TOO_MANY_PAGES",
-        cause: { message }
+        cause: {
+          message: `The read passed ${MAX_PAGES} pages of ${PAGE_SIZE} rows and was stopped.`
+        }
       })
     );
   }

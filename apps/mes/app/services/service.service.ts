@@ -278,9 +278,10 @@ export const CLOCK_ALREADY_RUNNING =
 
 /** True when an insert hit the one-running-clock-per-employee index. */
 export function isRunningClockConflict(error: PostgrestError | null) {
+  const failure = classify(error);
   return (
-    classify(error)?.kind === "duplicate" &&
-    (error?.message ?? "").includes("serviceJobTime_open_clock_key")
+    failure?.kind === "duplicate" &&
+    failure.constraint === "serviceJobTime_open_clock_key"
   );
 }
 

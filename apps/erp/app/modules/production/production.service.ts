@@ -4481,9 +4481,10 @@ export const SECOND_OPEN_TIMER_MESSAGE =
 
 /** One open Setup or Labor event per employee per operation (productionEvent_one_open_per_operator_idx). */
 export function isSecondOpenTimer(error: { code?: string; message?: string }) {
+  const failure = classify(error);
   return (
-    classify(error)?.kind === "duplicate" &&
-    (error.message ?? "").includes("productionEvent_one_open_per_operator_idx")
+    failure?.kind === "duplicate" &&
+    failure.constraint === "productionEvent_one_open_per_operator_idx"
   );
 }
 

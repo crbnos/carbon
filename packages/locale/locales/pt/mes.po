@@ -40,9 +40,6 @@ msgstr ", em execução"
 msgid "\"{0}\" calls for a correction on this unit."
 msgstr "“{0}” exige uma correção nesta unidade."
 
-msgid "\"{column}\" is required."
-msgstr "«{column}» é obrigatório."
-
 msgid "(Inactive)"
 msgstr "(Inativo)"
 
@@ -160,12 +157,6 @@ msgstr "{0} Refugado(s)"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, amostra {sample}"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} não corresponde a um \"<target>\" existente."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} não corresponde a um registro existente."
 
 msgid "{companyName} logo"
 msgstr "Logotipo de {companyName}"
@@ -287,21 +278,6 @@ msgstr "Uma cor define o destaque. Os temas em gradiente e sólidos também colo
 
 msgid "A previous completion did not finish. Retrying resumes the remaining steps — quantities are not double-counted."
 msgstr "Uma conclusão anterior não foi concluída. Tentar novamente retoma as etapas restantes — as quantidades não são contadas duas vezes."
-
-msgid "A record with these values already exists."
-msgstr "Um registro com esses valores já existe."
-
-msgid "A record with this {columns} already exists."
-msgstr "Um registro com este {columns} já existe."
-
-msgid "A referenced record does not exist."
-msgstr "Um registro referenciado não existe."
-
-msgid "A required field was missing."
-msgstr "Um campo obrigatório estava faltando."
-
-msgid "A value is not valid."
-msgstr "Um valor não é válido."
 
 msgid "About"
 msgstr "Sobre"
@@ -1572,9 +1548,6 @@ msgstr "Requisitando"
 msgid "Issuing. {waiting} more scanned."
 msgstr "Requisitando. Mais {waiting} escaneadas."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Ainda está sendo usado por um registro «{table}»; remova isso primeiro."
-
 msgid "Italic"
 msgstr "Itálico"
 
@@ -2049,9 +2022,6 @@ msgstr "Nenhuma correspondência"
 
 msgid "No matches. Type to create one."
 msgstr "Nenhuma correspondência. Digite para criar uma."
-
-msgid "No matching record was found."
-msgstr "Nenhum registro correspondente foi encontrado."
 
 msgid "No matching time"
 msgstr "Nenhum horário correspondente"
@@ -3565,12 +3535,6 @@ msgstr "O lote ainda será disposicionado, mas um NCR não pode ser criado até 
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "O temporizador e a conclusão são compartilhados por todas as {0} ordens de produção. Etapas, materiais e arquivos aqui são próprios desta ordem de produção."
 
-msgid "The values break a rule on this record."
-msgstr "Os valores quebram uma regra neste registro."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Os valores quebram a regra «{constraint}»."
-
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "As vistas dessas fotos foram removidas desta etapa. Elas permanecem no registro."
 
@@ -4009,12 +3973,6 @@ msgstr "Você ainda pode iniciar esta operação."
 
 msgid "You can't work on this operation"
 msgstr "Você não pode trabalhar nesta operação"
-
-msgid "You do not have permission to do this"
-msgstr "Você não tem permissão para fazer isso"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "Você não tem permissão para alterar este registro, ou ele não existe mais."
 
 msgid "You don't have the {processName} ability"
 msgstr "Você não tem a habilidade {processName}"

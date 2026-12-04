@@ -8,7 +8,8 @@
 // conformance check keeps SQLSTATE literals in this file.
 //
 // A failure has a `kind` (what it means, for code to branch on) and, when the
-// caller can act on it, a `reason` (why, as data the browser translates).
+// caller can act on it, a `reason` (why, as data), whose words `describeReason`
+// gives and `reasonText` joins when something reads them.
 // Values are never repeated in a reason: only column, table and constraint
 // names, which are the API's own field names.
 
@@ -51,6 +52,8 @@ export type DatabaseErrorKind =
   | "contention"
   /** The database, or the network to it, failed: not the request's fault. */
   | "unavailable"
+  /** PostgREST refused the caller's token: missing, malformed or expired. */
+  | "unauthenticated"
   /**
    * The query names a column, table or function the database does not have:
    * our SQL is wrong, or the code runs ahead of its migration (a preview).
@@ -62,8 +65,15 @@ export type DatabaseErrorKind =
   | "defect";
 
 export type Classification = {
+  /** What it means: branch on this. */
   kind: DatabaseErrorKind;
+  /**
+   * Why, for the person to read. Not for branching: a trigger's own text is a
+   * `raw` reason under any kind (a unit's taken code is `duplicate`, `raw`).
+   */
   reason: FailureReason | null;
+  /** The constraint Postgres named, for a caller that tells two of a table's keys apart. */
+  constraint?: string;
 };
 
 /**
@@ -80,40 +90,106 @@ export const NOT_APPLIED_TEXT =
 // A SQLSTATE (class + subclass) or a PostgREST code. A code a building block
 // wrote by hand is neither, and is not a database failure.
 const DATABASE_CODE =
-  /^(?:(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}|PGRST\d{3})$/;
-// A RAISE in our own SQL: its message was written for the person.
-const RAISE_CODES = new Set(["P0001", "55000"]);
-// Codes a RAISE also uses (ERRCODE = check_violation, …) with its own text.
-const AUTHORABLE_CODES = new Set(["23514", "23503", "42501"]);
-const POSTGRES_WORDING = /violates|permission denied/i;
-// Class 40 is a rolled-back transaction (serialization, deadlock); 55P03 a
-// `NOWAIT` or `lock_timeout` lock that was held.
-const CONTENTION_CLASS = "40";
-const LOCK_NOT_AVAILABLE = "55P03";
-// The server's own failure: connection, insufficient resources, operator
-// intervention (a cancelled or timed-out statement), system, internal.
-const UNAVAILABLE_CLASSES = new Set(["08", "53", "57", "58", "XX"]);
-/** PostgREST's code for a `.single()` that found no row (or several). */
-const NO_ROW = NO_ROW_CODE;
-// PostgREST could not reach the database, or is reloading its schema cache.
-const POSTGREST_UNAVAILABLE = new Set([
-  "PGRST000",
-  "PGRST001",
-  "PGRST002",
-  "PGRST003"
-]);
-// An undefined column, table or function, from Postgres or PostgREST's
-// schema cache (a relationship, function, column or table it does not know).
-const SCHEMA_MISMATCH = new Set([
-  "42703",
-  "42P01",
-  "42883",
-  "PGRST200",
-  "PGRST202",
-  "PGRST204",
-  "PGRST205"
-]);
-const IN_FAILED_TRANSACTION = "25P02";
+  /^(?:(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}|PGRST[0-9X][0-9]{2})$/;
+
+// Every SQLSTATE class Postgres defines (`src/backend/utils/errcodes.txt`)
+// and what a code in it means, unless `CODES` says otherwise. A class that
+// is not here (a later Postgres) is a defect until it is added.
+const CLASSES: Record<string, DatabaseErrorKind> = {
+  "00": "defect", // successful completion: never an error
+  "01": "defect", // warning
+  "02": "defect", // no data
+  "03": "defect", // statement not yet complete
+  "08": "unavailable", // connection exception
+  "09": "defect", // triggered action exception
+  "0A": "defect", // feature not supported
+  "0B": "defect", // invalid transaction initiation
+  "0F": "defect", // locator exception
+  "0L": "defect", // invalid grantor
+  "0P": "defect", // invalid role specification
+  "0Z": "defect", // diagnostics exception
+  "20": "defect", // case not found
+  "21": "defect", // cardinality violation
+  "22": "badValue", // data exception: the caller's value
+  "23": "breaksRule", // integrity constraint violation
+  "24": "defect", // invalid cursor state
+  "25": "defect", // invalid transaction state
+  "26": "defect", // invalid statement name
+  "27": "defect", // triggered data change violation
+  "28": "unavailable", // invalid authorization: the server's own credentials
+  "2B": "defect", // dependent privilege descriptors still exist
+  "2D": "defect", // invalid transaction termination
+  "2F": "defect", // SQL routine exception
+  "34": "defect", // invalid cursor name
+  "38": "defect", // external routine exception
+  "39": "defect", // external routine invocation exception
+  "3B": "defect", // savepoint exception
+  "3D": "unavailable", // invalid catalog name: the database is not there
+  "3F": "schemaMismatch", // invalid schema name
+  "40": "contention", // transaction rollback
+  "42": "defect", // syntax error or access rule violation
+  // WITH CHECK OPTION violation: the schema defines no such view, so one is
+  // ours to fix (the test suite's withRefusedWrites raises it on purpose).
+  "44": "defect",
+  "53": "unavailable", // insufficient resources
+  "54": "defect", // program limit exceeded
+  "55": "defect", // object not in prerequisite state
+  "57": "unavailable", // operator intervention: a cancel, a timeout, a shutdown
+  "58": "unavailable", // system error
+  "72": "contention", // snapshot too old
+  F0: "unavailable", // configuration file error
+  HV: "defect", // foreign data wrapper error
+  P0: "defect", // PL/pgSQL error
+  XX: "unavailable" // internal error
+};
+
+// The codes that mean something other than their class.
+const CODES: Record<string, DatabaseErrorKind> = {
+  "23001": "stillUsed", // restrict_violation: an ON DELETE RESTRICT key
+  "23502": "required",
+  "23505": "duplicate",
+  "23514": "breaksRule",
+  "23P01": "duplicate", // exclusion_violation: overlaps an existing row
+  "25006": "unavailable", // read_only_sql_transaction: a standby, or maintenance
+  "25P02": "aborted", // in_failed_sql_transaction
+  "25P03": "unavailable", // idle_in_transaction_session_timeout
+  "25P04": "unavailable", // transaction_timeout
+  "40002": "breaksRule", // a deferred constraint failed at commit
+  "40003": "unavailable", // statement_completion_unknown
+  "42501": "forbidden", // insufficient_privilege, row-level security
+  "42703": "schemaMismatch", // undefined_column
+  "42704": "schemaMismatch", // undefined_object
+  "42883": "schemaMismatch", // undefined_function
+  "42P01": "schemaMismatch", // undefined_table
+  "55000": "raised", // our guards' RAISE … USING ERRCODE = '55000'
+  "55006": "contention", // object_in_use
+  "55P03": "contention", // lock_not_available: NOWAIT, lock_timeout
+  P0001: "raised", // raise_exception
+  P0002: "notFound", // no_data_found
+  [NOT_APPLIED_CODE]: "notApplied",
+  // PostgREST (docs/references/errors.rst). 1xx is a request we built wrong.
+  PGRST000: "unavailable", // cannot connect
+  PGRST001: "unavailable", // cannot connect, internal
+  PGRST002: "unavailable", // cannot build the schema cache
+  PGRST003: "unavailable", // timed out waiting for a pool connection
+  PGRST103: "badValue", // a range past the rows: the caller's offset
+  PGRST116: "notFound", // .single() found no row, or several
+  PGRST200: "schemaMismatch", // a relationship the schema cache lacks
+  PGRST202: "schemaMismatch", // a function the schema cache lacks
+  PGRST204: "schemaMismatch", // a column the schema cache lacks
+  PGRST205: "schemaMismatch", // a table the schema cache lacks
+  PGRST300: "unavailable", // no JWT secret configured
+  PGRST301: "unauthenticated", // a JWT that cannot be decoded
+  PGRST302: "unauthenticated", // no token, and anonymous access is off
+  PGRST303: "unauthenticated", // a JWT whose claims fail, an expired one
+  PGRSTX00: "unavailable" // the connection library's own failure
+};
+
+// A RAISE in our SQL under one of these codes wrote its text for the person:
+// Postgres' own text for them says "violates", "permission denied", ….
+const AUTHORABLE = /^(?:23|42501$|P0002$)/;
+const POSTGRES_WORDING =
+  /violates|permission denied|conflicting key value|query returned no rows/i;
 
 /** The plain `Error`s `pg` and `pg-pool` throw when the database cannot be
  *  reached or stops answering. */
@@ -230,96 +306,98 @@ export function rawReason(text: string): FailureReason {
   });
 }
 
-function foreignKeyReason(f: Fields): FailureReason {
-  // A caller that kept only the code and message still has the table: a delete
-  // the key refuses names it last.
-  const referencedBy =
-    quoted(/still referenced from table "([^"]+)"/, f.details) ??
-    quoted(/^update or delete on table .* on table "([^"]+)"/, f.message);
-  if (referencedBy) return reason("stillUsed", { table: referencedBy });
+function keyReason(
+  code: "duplicate" | "noMatch",
+  f: Fields,
+  values: Record<string, string | undefined> = {}
+): FailureReason {
   const columns = keyColumns(f.details);
   // Row-level security drops the key from the detail ("Key is not present
   // in table …"); the constraint lets the server look its columns up.
-  return reason("noMatch", {
+  return reason(code, {
     columns: columns.length ? list(columns) : undefined,
-    target: quoted(/not present in table "([^"]+)"/, f.details),
+    ...values,
     ...(columns.length ? {} : { constraint: f.constraint, table: f.table })
   });
 }
 
-function dataReason(f: Fields): FailureReason {
-  return reason("badValue", {
-    text: f.message ? capitalize(f.message) : undefined
-  });
+/** The table that still references a row a delete was refused for, if the error names it. */
+function referencedBy(f: Fields): string | undefined {
+  // A caller that kept only the code and message still has the table: a
+  // delete the key refuses names it last.
+  return (
+    quoted(/referenced from table "([^"]+)"/, f.details) ??
+    quoted(/^update or delete on table .* on table "([^"]+)"/, f.message)
+  );
 }
 
-// SQLSTATE → reason, for the refusals the caller can fix. Class 22 (data
-// exception) is the caller's value: Postgres' own message names the type and
-// is safe to show.
-const REASONS: Record<string, (f: Fields) => FailureReason> = {
-  "23505": (f) => {
-    const columns = keyColumns(f.details);
-    return reason("duplicate", {
-      columns: columns.length ? list(columns) : undefined,
-      ...(columns.length ? {} : { constraint: f.constraint, table: f.table })
-    });
-  },
-  "23503": foreignKeyReason,
-  "23502": (f) =>
-    reason("required", {
-      column: f.column ?? quoted(/column "([^"]+)"/, f.message)
-    }),
-  "23514": (f) =>
-    reason("breaksRule", {
-      constraint:
-        f.constraint ?? quoted(/check constraint "([^"]+)"/, f.message)
-    }),
-  "22P02": dataReason,
-  "22001": dataReason,
-  "22003": dataReason,
-  "22007": dataReason,
-  "22008": dataReason,
-  "42501": () => reason("forbidden"),
-  [NO_ROW]: () => reason("notFound"),
-  // A function's `RAISE … USING ERRCODE = 'no_data_found'`.
-  P0002: () => reason("notFound"),
-  [NOT_APPLIED_CODE]: () => reason("notApplied")
-};
+/** The kind of a code: its own entry, else its class's. */
+function kindOf(f: Fields): DatabaseErrorKind {
+  // A foreign key refuses a delete of a row still in use, or a write that
+  // points at nothing. A trigger that raises it refuses a delete.
+  if (f.code === "23503") {
+    const authored = f.message !== "" && !POSTGRES_WORDING.test(f.message);
+    return referencedBy(f) || authored ? "stillUsed" : "noMatch";
+  }
+  return CODES[f.code] ?? CLASSES[f.code.slice(0, 2)] ?? "defect";
+}
+
+/** Why, for a kind the caller can act on; null for one whose text is for the log. */
+function reasonOf(kind: DatabaseErrorKind, f: Fields): FailureReason | null {
+  switch (kind) {
+    case "duplicate":
+      return keyReason("duplicate", f);
+    case "noMatch":
+      return keyReason("noMatch", f, {
+        target: quoted(/not present in table "([^"]+)"/, f.details)
+      });
+    case "stillUsed":
+      return reason("stillUsed", { table: referencedBy(f) });
+    case "required":
+      return reason("required", {
+        column: f.column ?? quoted(/column "([^"]+)"/, f.message)
+      });
+    case "breaksRule":
+      return reason("breaksRule", { constraint: f.constraint });
+    // Postgres' own message for a data exception names the type and the
+    // caller's value, and is safe to show.
+    case "badValue":
+      return reason("badValue", {
+        text: f.message ? capitalize(f.message) : undefined
+      });
+    case "forbidden":
+    case "notFound":
+    case "notApplied":
+      return reason(kind);
+    case "raised":
+      return f.message ? rawReason(f.message) : null;
+    case "contention":
+    case "unavailable":
+    case "unauthenticated":
+    case "schemaMismatch":
+    case "aborted":
+    case "defect":
+      return null;
+    default: {
+      const unknown: never = kind;
+      return unknown;
+    }
+  }
+}
 
 function classifyFields(f: Fields): Classification {
-  const { code } = f;
-  if (code.startsWith(CONTENTION_CLASS) || code === LOCK_NOT_AVAILABLE) {
-    return { kind: "contention", reason: null };
-  }
-  if (
-    UNAVAILABLE_CLASSES.has(code.slice(0, 2)) ||
-    POSTGREST_UNAVAILABLE.has(code)
-  ) {
-    return { kind: "unavailable", reason: null };
-  }
-  if (SCHEMA_MISMATCH.has(code))
-    return { kind: "schemaMismatch", reason: null };
-  if (code === IN_FAILED_TRANSACTION) return { kind: "aborted", reason: null };
-  if (RAISE_CODES.has(code) && f.message) {
-    return { kind: "raised", reason: rawReason(f.message) };
-  }
-  const mapped = REASONS[code]?.(f);
-  if (!mapped) return { kind: "defect", reason: null };
-  const kind = mapped.code as Exclude<FailureReasonCode, "raw">;
+  const kind = kindOf(f);
   // A trigger that raised a constraint code wrote its text for the person,
-  // and says more than the stock sentence for that code. One that raises
-  // 23503 refuses a delete of a record still in use.
-  if (
-    AUTHORABLE_CODES.has(code) &&
-    f.message &&
-    !POSTGRES_WORDING.test(f.message)
-  ) {
-    return {
-      kind: code === "23503" ? "stillUsed" : kind,
-      reason: rawReason(f.message)
-    };
-  }
-  return { kind, reason: mapped };
+  // and says more than the stock sentence for that code.
+  const authored =
+    AUTHORABLE.test(f.code) &&
+    f.message !== "" &&
+    !POSTGRES_WORDING.test(f.message);
+  return {
+    kind,
+    reason: authored ? rawReason(f.message) : reasonOf(kind, f),
+    ...(f.constraint && { constraint: f.constraint })
+  };
 }
 
 /**
@@ -328,8 +406,14 @@ function classifyFields(f: Fields): Classification {
  * or an error that wraps one of them one `cause` deep.
  */
 export function classify(error: unknown): Classification | null {
-  if (DatabaseError.is(error))
-    return { kind: error.kind, reason: error.reason };
+  if (DatabaseError.is(error)) {
+    const constraint = databaseFields(error.cause)?.constraint;
+    return {
+      kind: error.kind,
+      reason: error.reason,
+      ...(constraint && { constraint })
+    };
+  }
   let found: Classification | null = null;
   for (const candidate of [error, causeOf(error)]) {
     if (isConnectionFailure(candidate)) {
@@ -349,45 +433,74 @@ function causeOf(error: unknown): unknown {
   return (error as { cause?: unknown } | null | undefined)?.cause;
 }
 
-/** The English text of a reason. */
-export function reasonText({ code, values }: FailureReason): string {
-  switch (code) {
-    case "duplicate":
-      return values.columns
-        ? `A record with this ${values.columns} already exists.`
-        : "A record with these values already exists.";
-    case "stillUsed":
-      return `It is still used by a "${values.table}" record; remove that first.`;
-    case "noMatch":
-      if (values.columns && values.target) {
-        return `${values.columns} does not match an existing "${values.target}".`;
-      }
-      return values.columns
-        ? `${values.columns} does not match an existing record.`
-        : "A referenced record does not exist.";
-    case "required":
-      return values.column
-        ? `"${values.column}" is required.`
-        : "A required field was missing.";
-    case "breaksRule":
-      return values.constraint
-        ? `The values break the rule "${values.constraint}".`
-        : "The values break a rule on this record.";
-    case "badValue":
-      return values.text ? `${values.text}.` : "A value is not valid.";
-    case "forbidden":
-      return "You do not have permission to do this";
-    case "notFound":
-      return "No matching record was found.";
-    case "notApplied":
-      return NOT_APPLIED_TEXT;
-    case "raw":
-      return values.text ?? "";
-    default: {
-      const unknown: never = code;
-      return unknown;
-    }
-  }
+/** A piece of a message: its words, or a value the reason carries, by name. */
+export type MessagePart = string | { name: string; value: string };
+
+type Words = (
+  strings: TemplateStringsArray,
+  ...names: string[]
+) => MessagePart[];
+
+// What each reason says. A template names the values it shows, so a caller
+// can render them its own way (`reasonText`'s `formatValue`); nothing is
+// joined until something reads it.
+const MESSAGES: {
+  [C in FailureReasonCode]: (
+    values: Record<string, string>,
+    words: Words
+  ) => MessagePart[];
+} = {
+  duplicate: (v, w) =>
+    v.columns
+      ? w`A record with this ${"columns"} already exists.`
+      : w`A record with these values already exists.`,
+  stillUsed: (v, w) =>
+    v.table
+      ? w`It is still used by a "${"table"}" record; remove that first.`
+      : w`It is still used by another record; remove that first.`,
+  noMatch: (v, w) =>
+    v.columns && v.target
+      ? w`${"columns"} does not match an existing "${"target"}".`
+      : v.columns
+        ? w`${"columns"} does not match an existing record.`
+        : w`A referenced record does not exist.`,
+  required: (v, w) =>
+    v.column ? w`"${"column"}" is required.` : w`A required field was missing.`,
+  breaksRule: (v, w) =>
+    v.constraint
+      ? w`The values break the rule "${"constraint"}".`
+      : w`The values break a rule on this record.`,
+  badValue: (v, w) => (v.text ? w`${"text"}.` : w`A value is not valid.`),
+  forbidden: (_, w) => w`You do not have permission to do this`,
+  notFound: (_, w) => w`No matching record was found.`,
+  notApplied: () => [NOT_APPLIED_TEXT],
+  raw: (_, w) => w`${"text"}`
+};
+
+/** What a reason says, as its words and the values in them: nothing joined yet. */
+export function describeReason({ code, values }: FailureReason): MessagePart[] {
+  const words: Words = (strings, ...names) =>
+    strings.flatMap((text, i) => {
+      const name = names[i];
+      const parts: MessagePart[] = text ? [text] : [];
+      if (name !== undefined) parts.push({ name, value: values[name] ?? "" });
+      return parts;
+    });
+  return MESSAGES[code](values, words);
+}
+
+/**
+ * The text of a reason. `formatValue` renders each value it names (a column,
+ * a table, a constraint); by default, as it is.
+ */
+export function reasonText(
+  reason: FailureReason,
+  formatValue: (part: { name: string; value: string }) => string = (part) =>
+    part.value
+): string {
+  return describeReason(reason)
+    .map((part) => (typeof part === "string" ? part : formatValue(part)))
+    .join("");
 }
 
 /** What PostgREST answers when a query fails, or what it builds for a failed fetch. */
@@ -407,7 +520,6 @@ export type PostgrestFailure = {
  * the schema.
  */
 export class DatabaseError extends TaggedError("DatabaseError")<{
-  message: string;
   kind: DatabaseErrorKind;
   reason: FailureReason | null;
   code: string;
@@ -416,12 +528,23 @@ export class DatabaseError extends TaggedError("DatabaseError")<{
 
 const FAILED = "The database could not complete the request.";
 
+// `message` is read, not stored: the reason's text when there is one, else a
+// placeholder (the cause says what happened, for the log). An accessor on the
+// prototype, because Error declares `message` as a field.
+Object.defineProperty(DatabaseError.prototype, "message", {
+  configurable: true,
+  get(this: DatabaseError) {
+    return this.reason ? reasonText(this.reason) : FAILED;
+  }
+});
+
 /**
  * The `DatabaseError` for what a client raised. A write's `.single()` that
  * found no row changed nothing: row-level security skipped it or the record
  * is gone, so it is `notApplied`, as `requireAffected` reports it. PostgREST
- * gives every error it answers a code: one without is a request that never
- * got an answer (a dropped connection, a gateway's error page).
+ * gives every error it answers a database code: postgrest-js's error without
+ * one is a request that got no answer (a dropped connection, `ECONNREFUSED`,
+ * a gateway's error page).
  */
 export function toDatabaseError(
   error: unknown,
@@ -434,7 +557,7 @@ export function toDatabaseError(
   const raw = (error as { code?: unknown } | null)?.code;
   const code = typeof raw === "string" ? raw : "";
   const cause =
-    write && code === NO_ROW
+    write && code === NO_ROW_CODE
       ? {
           ...(error as PostgrestFailure),
           code: NOT_APPLIED_CODE,
@@ -444,11 +567,10 @@ export function toDatabaseError(
         ? (error as PostgrestFailure | Error)
         : { message: String(error) };
   const { kind, reason } = classify(cause) ?? {
-    kind: postgrest && code === "" ? "unavailable" : "defect",
+    kind: postgrest ? "unavailable" : "defect",
     reason: null
   };
   return new DatabaseError({
-    message: reason ? reasonText(reason) : FAILED,
     kind,
     reason,
     code,

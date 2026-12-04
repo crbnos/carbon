@@ -48,13 +48,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 function friendlyDeleteItemError(err: { code?: string; message?: string }) {
-  if (classify(err)?.kind === "stillUsed") {
-    if (err.message?.includes("trackedEntity_itemId_fkey")) {
+  const failure = classify(err);
+  if (failure?.kind === "stillUsed") {
+    if (failure.constraint === "trackedEntity_itemId_fkey") {
       return "Item has tracked entities linked to it and cannot be deleted. Deactivate the item instead.";
     }
     if (
-      err.message?.includes("itemLedger_itemId_fkey") ||
-      err.message?.includes("costLedger_itemId_fkey")
+      failure.constraint === "itemLedger_itemId_fkey" ||
+      failure.constraint === "costLedger_itemId_fkey"
     ) {
       return "Item has inventory transactions or stock on hand and cannot be deleted. Deactivate the item instead.";
     }

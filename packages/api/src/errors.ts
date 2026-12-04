@@ -67,26 +67,23 @@ export function isServerFailure(error: unknown): boolean {
   return err instanceof Error && err.message === "no result" && "node" in err;
 }
 
-/** Structural (plus `pg`'s fixed connection messages): an authored message
- *  naming a table is still shown. */
+/** Whether a failure's text is the data layer's, not written for the person:
+ *  every database failure but a RAISE in our SQL. */
 export function isDataLayerError(error: unknown): boolean {
-  const kind = classify(error)?.kind;
-  if (kind === "raised") return false;
+  const failure = classify(error);
+  if (failure) return failure.kind !== "raised";
   if (isServerFailure(error)) return true;
+  // supabase-js's error for a request that got no answer has no database
+  // code (`ECONNREFUSED`, or none): its documented keys say whose it is.
   const err = rawDatabaseError(error);
   if (err === null || typeof err !== "object") return false;
   const e = err as Record<string, unknown>;
-  // supabase-js PostgrestError: exactly these documented keys.
-  if (
+  return (
     typeof e.code === "string" &&
     "details" in e &&
     "hint" in e &&
     "message" in e
-  ) {
-    return true;
-  }
-  // node-postgres DatabaseError (SQLSTATE plus protocol fields), thrown by Kysely.
-  return typeof e.code === "string" && typeof e.severity === "string";
+  );
 }
 
 export function toServerFnError(
@@ -95,15 +92,20 @@ export function toServerFnError(
   defaultStatus = 500
 ): ServerFnError {
   const error = toError(err, defaultStatus);
+  // What a database failure means, so the log groups by it.
+  const kind = classify(err)?.kind;
   // A refusal the caller caused (bad input, missing record, no permission) is
   // expected traffic; only a server failure is an error.
-  if (error.status >= 500) logger.error("{name} failed", { name, error: err });
-  else
+  if (error.status >= 500) {
+    logger.error("{name} failed", { name, kind, error: err });
+  } else {
     logger.warning("{name} refused", {
       name,
       status: error.status,
+      kind,
       error: err
     });
+  }
   return error;
 }
 

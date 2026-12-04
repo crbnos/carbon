@@ -38,9 +38,6 @@ msgstr ", rounded. Show the exact amount"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" isn't available on the selected surface(s). Pick another field."
 
-msgid "\"{column}\" is required."
-msgstr "\"{column}\" is required."
-
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 
@@ -947,12 +944,6 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "{columnLabel} sort options"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} does not match an existing \"{target}\"."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} does not match an existing record."
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} of {quantity}"
@@ -2393,17 +2384,8 @@ msgstr "A receipt's status changes"
 msgid "A receipt's supplier changes"
 msgstr "A receipt's supplier changes"
 
-msgid "A record with these values already exists."
-msgstr "A record with these values already exists."
-
-msgid "A record with this {columns} already exists."
-msgstr "A record with this {columns} already exists."
-
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "A recurring line bills every period at its rate; a one-time line bills once."
-
-msgid "A referenced record does not exist."
-msgstr "A referenced record does not exist."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
@@ -2413,9 +2395,6 @@ msgstr "A rental that meets any of the five ASC 842 lease tests, booked as a sal
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
-
-msgid "A required field was missing."
-msgstr "A required field was missing."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
@@ -2671,9 +2650,6 @@ msgstr "A user keeps a sales order date that can't be met"
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
-
-msgid "A value is not valid."
-msgstr "A value is not valid."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
@@ -16864,9 +16840,6 @@ msgstr "It is approved but cannot apply. Reopen it, check these rows, then submi
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "It is coming soon. Contact Carbon to have it set up for your company."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "It is still used by a \"{table}\" record; remove that first."
-
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 
@@ -20822,9 +20795,6 @@ msgstr "No matches. Type to create one."
 
 msgid "No matching operations"
 msgstr "No matching operations"
-
-msgid "No matching record was found."
-msgstr "No matching record was found."
 
 msgid "No matching time"
 msgstr "No matching time"
@@ -33105,12 +33075,6 @@ msgstr "The users in this group; group-scoped permissions and notifications appl
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "The value of the cost layers dated before the cutover: <0/>"
 
-msgid "The values break a rule on this record."
-msgstr "The values break a rule on this record."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "The values break the rule \"{constraint}\"."
-
 msgid "The version of the new document"
 msgstr "The version of the new document"
 
@@ -36954,17 +36918,11 @@ msgstr "You completed {leftoverQuantity} more \n"
 "                        ordered quantity of {jobQuantity}. What would you like\n"
 "                        to do with the extra parts?"
 
-msgid "You do not have permission to do this"
-msgstr "You do not have permission to do this"
-
 msgid "You do not have permission to do this on every matching row."
 msgstr "You do not have permission to do this on every matching row."
 
 msgid "You do not have permission to edit workflows"
 msgstr "You do not have permission to edit workflows"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "You don't have permission to change this record, or it no longer exists."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "You don't have permission to edit this bill of material."

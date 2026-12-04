@@ -7,6 +7,7 @@
 // `{ data, error }` as the result (`unwrap`, `paged`), and turn a posting
 // engine's throw into a refusal (`run`).
 
+import { classify } from "@carbon/database/database-error";
 import { failSpan, withSpan } from "@carbon/logger/span";
 import { ServerFnError, toServerFnError } from "./errors";
 import {
@@ -298,6 +299,8 @@ export function attempt<R>(
       } catch (err) {
         const error = toServerFnError(name, err, defaultStatus);
         span.setAttribute("carbon.function.status", error.status);
+        const kind = classify(err)?.kind;
+        if (kind) span.setAttribute("carbon.db.kind", kind);
         // The span keeps the detail a 5xx withholds from the caller.
         if (error.status >= 500) {
           failSpan(span, err);

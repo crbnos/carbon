@@ -57,7 +57,7 @@ export async function action({ request }: ActionFunctionArgs) {
         request,
         error(
           failure,
-          failure.reason?.code === "duplicate"
+          failure.kind === "duplicate"
             ? UNIT_OF_MEASURE_TAKEN
             : "Failed to insert unit of measure"
         )

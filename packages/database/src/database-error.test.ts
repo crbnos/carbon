@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classify,
+  describeReason,
   type DatabaseErrorKind,
   DatabaseError,
   NOT_APPLIED_CODE,
@@ -137,8 +138,101 @@ describe("classify", () => {
   const pgError = (code: string, message = "") =>
     Object.assign(new Error(message), { code, severity: "ERROR" });
 
+  // One code of every class Postgres 17 defines (errcodes.txt), then every
+  // code that means something other than its class, then PostgREST's.
+  it.each<[string, DatabaseErrorKind]>([
+    ["00000", "defect"],
+    ["01000", "defect"],
+    ["02000", "defect"],
+    ["03000", "defect"],
+    ["08006", "unavailable"],
+    ["09000", "defect"],
+    ["0A000", "defect"],
+    ["0B000", "defect"],
+    ["0F000", "defect"],
+    ["0L000", "defect"],
+    ["0P000", "defect"],
+    ["0Z000", "defect"],
+    ["20000", "defect"],
+    ["21000", "defect"],
+    ["22012", "badValue"],
+    ["23000", "breaksRule"],
+    ["24000", "defect"],
+    ["25000", "defect"],
+    ["26000", "defect"],
+    ["27000", "defect"],
+    ["28P01", "unavailable"],
+    ["2B000", "defect"],
+    ["2D000", "defect"],
+    ["2F000", "defect"],
+    ["34000", "defect"],
+    ["38000", "defect"],
+    ["39000", "defect"],
+    ["3B000", "defect"],
+    ["3D000", "unavailable"],
+    ["3F000", "schemaMismatch"],
+    ["40001", "contention"],
+    ["42601", "defect"],
+    ["44000", "defect"],
+    ["53300", "unavailable"],
+    ["54000", "defect"],
+    ["55P02", "defect"],
+    ["57014", "unavailable"],
+    ["58030", "unavailable"],
+    ["F0000", "unavailable"],
+    ["HV000", "defect"],
+    ["P0000", "defect"],
+    ["XX000", "unavailable"],
+    ["23001", "stillUsed"],
+    ["23502", "required"],
+    ["23505", "duplicate"],
+    ["23514", "breaksRule"],
+    ["23P01", "duplicate"],
+    ["25006", "unavailable"],
+    ["25P02", "aborted"],
+    ["25P03", "unavailable"],
+    ["25P04", "unavailable"],
+    ["40002", "breaksRule"],
+    ["40003", "unavailable"],
+    ["40P01", "contention"],
+    ["42501", "forbidden"],
+    ["42703", "schemaMismatch"],
+    ["42704", "schemaMismatch"],
+    ["42883", "schemaMismatch"],
+    ["42P01", "schemaMismatch"],
+    ["55006", "contention"],
+    ["55P03", "contention"],
+    ["P0002", "notFound"],
+    ["P0003", "defect"],
+    ["P0004", "defect"],
+    ["PGRST000", "unavailable"],
+    ["PGRST001", "unavailable"],
+    ["PGRST002", "unavailable"],
+    ["PGRST003", "unavailable"],
+    ["PGRST100", "defect"],
+    ["PGRST103", "badValue"],
+    ["PGRST116", "notFound"],
+    ["PGRST124", "defect"],
+    ["PGRST200", "schemaMismatch"],
+    ["PGRST201", "defect"],
+    ["PGRST202", "schemaMismatch"],
+    ["PGRST203", "defect"],
+    ["PGRST204", "schemaMismatch"],
+    ["PGRST205", "schemaMismatch"],
+    ["PGRST300", "unavailable"],
+    ["PGRST301", "unauthenticated"],
+    ["PGRST302", "unauthenticated"],
+    ["PGRST303", "unauthenticated"],
+    ["PGRSTX00", "unavailable"],
+    [NOT_APPLIED_CODE, "notApplied"]
+  ])("reads %s as %s", (code, kind) => {
+    expect(classify(pgError(code))?.kind).toBe(kind);
+    expect(classify({ code, message: "", details: "", hint: "" })?.kind).toBe(
+      kind
+    );
+  });
+
   it.each<[string, unknown, DatabaseErrorKind | null]>([
-    ["a duplicate", { code: "23505" }, "duplicate"],
     ["a reference to nothing", missingProcedure, "noMatch"],
     [
       "a row still referenced",
@@ -148,24 +242,8 @@ describe("classify", () => {
       },
       "stillUsed"
     ],
-    ["a missing value", { code: "23502" }, "required"],
-    ["a broken check", { code: "23514" }, "breaksRule"],
-    ["a bad value", { code: "22P02" }, "badValue"],
-    ["row-level security", { code: "42501" }, "forbidden"],
-    ["a .single() with no row", { code: "PGRST116" }, "notFound"],
-    ["a write that changed nothing", { code: NOT_APPLIED_CODE }, "notApplied"],
     ["a RAISE in our SQL", pgError("P0001", "Job is closed"), "raised"],
-    [
-      "a RAISE of a guard trigger",
-      { code: "55000", message: "Locked" },
-      "raised"
-    ],
-    ["a serialization failure", pgError("40001"), "contention"],
-    ["a deadlock", pgError("40P01"), "contention"],
-    ["a held lock", pgError("55P03"), "contention"],
-    ["a lost connection", pgError("08006"), "unavailable"],
-    ["a cancelled statement", pgError("57014"), "unavailable"],
-    ["a full disk", pgError("53100"), "unavailable"],
+    ["a guard's RAISE", { code: "55000", message: "Locked" }, "raised"],
     [
       "a refused connect",
       Object.assign(new Error("connect ECONNREFUSED"), { syscall: "connect" }),
@@ -176,23 +254,8 @@ describe("classify", () => {
       new Error("Connection terminated unexpectedly"),
       "unavailable"
     ],
-    ["PostgREST without a database", { code: "PGRST001" }, "unavailable"],
-    [
-      "a function's no_data_found",
-      { code: "P0002", message: "Gone" },
-      "notFound"
-    ],
-    ["a missing column", pgError("42703"), "schemaMismatch"],
-    [
-      "a column PostgREST does not know",
-      { code: "PGRST204" },
-      "schemaMismatch"
-    ],
-    ["a missing table", pgError("42P01"), "schemaMismatch"],
-    ["a statement in a failed transaction", pgError("25P02"), "aborted"],
-    ["a division by zero", pgError("22012"), "defect"],
-    ["a select PostgREST cannot parse", { code: "PGRST100" }, "defect"],
     ["a code written by hand", { code: "ERROR", message: "x" }, null],
+    ["a fetch failure's code", { code: "ECONNREFUSED", message: "x" }, null],
     ["an exception", new Error("boom"), null],
     ["nothing", null, null]
   ])("reads %s", (_, error, kind) => {
@@ -202,27 +265,52 @@ describe("classify", () => {
   it("reads a driver error one cause deep, past a wrapper's own code", () => {
     const wrapped = Object.assign(
       new Error("wrapped", { cause: pgError("23505") }),
-      {
-        code: "42000"
-      }
+      { code: "42000" }
     );
     expect(classify(wrapped)?.kind).toBe("duplicate");
   });
 
-  it("reads a trigger's own 23503 text as a record still in use", () => {
-    const inUse = {
-      code: "23503",
-      message: 'Unit "KG" is in use: jobMaterial (2)'
-    };
-    expect(classify(inUse)?.kind).toBe("stillUsed");
+  it("names what still uses a row an ON DELETE RESTRICT key protects", () => {
+    expect(
+      classify({
+        code: "23001",
+        message:
+          'update or delete on table "account" violates RESTRICT setting of foreign key constraint "journalLine_accountId_fkey" on table "journalLine"',
+        details: 'Key (id)=(a1) is referenced from table "journalLine".'
+      })
+    ).toEqual({
+      kind: "stillUsed",
+      reason: { code: "stillUsed", values: { table: "journalLine" } },
+      constraint: "journalLine_accountId_fkey"
+    });
   });
 
-  it("keeps a trigger's text under the kind of the code it raised", () => {
-    const authored = { code: "23514", message: "Quantity must be positive" };
-    expect(classify(authored)).toEqual({
-      kind: "breaksRule",
-      reason: { code: "raw", values: { text: authored.message } }
-    });
+  it("keeps a trigger's own text under every code it raises", () => {
+    const text = "The Each (EA) unit of measure cannot be deleted";
+    for (const [code, kind] of [
+      ["23001", "stillUsed"],
+      ["23503", "stillUsed"],
+      ["23505", "duplicate"],
+      ["23514", "breaksRule"],
+      ["42501", "forbidden"],
+      ["P0002", "notFound"]
+    ] as const) {
+      expect(classify({ code, message: text })).toEqual({
+        kind,
+        reason: { code: "raw", values: { text } }
+      });
+    }
+  });
+
+  it("names the constraint, for a caller that tells two keys apart", () => {
+    const taken = pgError(
+      "23505",
+      'duplicate key value violates unique constraint "indirectPool_name_key"'
+    );
+    expect(classify(taken)?.constraint).toBe("indirectPool_name_key");
+    expect(classify(toDatabaseError(taken))?.constraint).toBe(
+      "indirectPool_name_key"
+    );
   });
 });
 
@@ -257,6 +345,9 @@ describe("toDatabaseError", () => {
   });
 
   it("makes a PostgREST answer without a code unavailable, and anything else unknown a defect", () => {
+    expect(
+      toDatabaseError({ message: "<html>502</html>" }, { postgrest: true }).kind
+    ).toBe("unavailable");
     const dropped = {
       message: "TypeError: fetch failed",
       details: "",
@@ -270,6 +361,36 @@ describe("toDatabaseError", () => {
     });
     expect(toDatabaseError(new TypeError("x is undefined")).kind).toBe(
       "defect"
+    );
+  });
+});
+
+describe("a reason's message", () => {
+  const duplicate = classify(duplicateId)!.reason!;
+
+  it("gives its words and the values in them, nothing joined", () => {
+    expect(describeReason(duplicate)).toEqual([
+      "A record with this ",
+      { name: "columns", value: '"id"' },
+      " already exists."
+    ]);
+  });
+
+  it("renders each value the caller's way", () => {
+    expect(
+      reasonText(duplicate, ({ name, value }) => `[${name}: ${value}]`)
+    ).toBe('A record with this [columns: "id"] already exists.');
+  });
+
+  it("is read from the reason, not stored on the error", () => {
+    const error = toDatabaseError({ ...duplicateId, hint: null });
+    expect(Object.hasOwn(error, "message")).toBe(false);
+    expect(error.message).toBe('A record with this "id" already exists.');
+    expect(error.toJSON()).toMatchObject({
+      message: 'A record with this "id" already exists.'
+    });
+    expect(toDatabaseError(new Error("boom")).message).toBe(
+      "The database could not complete the request."
     );
   });
 });

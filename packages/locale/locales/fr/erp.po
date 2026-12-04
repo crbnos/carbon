@@ -38,9 +38,6 @@ msgstr ", arrondi. Afficher le montant exact"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "« {0} » n'est pas disponible sur la ou les surfaces sélectionnées. Choisissez un autre champ."
 
-msgid "\"{column}\" is required."
-msgstr "« {column} » est obligatoire."
-
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "« {storageUnitName} » possède {childCount} unités de stockage imbriquées directes. La supprimer supprimera également ces unités et tout ce qui se trouve en dessous. Cette action ne peut pas être annulée."
 
@@ -947,12 +944,6 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "Options de tri pour {columnLabel}"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} ne correspond pas à un « {target} » existant."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} ne correspond pas à un enregistrement existant."
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} sur {quantity}"
@@ -2393,17 +2384,8 @@ msgstr "Le statut d'un reçu change"
 msgid "A receipt's supplier changes"
 msgstr "Le fournisseur d'un reçu change"
 
-msgid "A record with these values already exists."
-msgstr "Un enregistrement avec ces valeurs existe déjà."
-
-msgid "A record with this {columns} already exists."
-msgstr "Un enregistrement avec cette {columns} existe déjà."
-
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "Une ligne récurrente facture chaque période à son taux; une ligne unique facture une seule fois."
-
-msgid "A referenced record does not exist."
-msgstr "Un enregistrement référencé n'existe pas."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Un accord de location doit être dans la devise de base de la Société pour être activé. Modifiez d'abord la devise de l'accord."
@@ -2413,9 +2395,6 @@ msgstr "Une location qui satisfait l'un des cinq tests de location ASC 842, comp
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "Un remplacement sans frais est ajouté à la commande de remplacement du retour. Son coût est affecté à la charge de garantie lors de son expédition. Rebutez l'ancienne unité après."
-
-msgid "A required field was missing."
-msgstr "Un champ obligatoire était absent."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "Une autorisation de retour de marchandise (RMA) autorise un client à retourner des marchandises pour un crédit, un remplacement ou une réparation."
@@ -2671,9 +2650,6 @@ msgstr "Un utilisateur conserve une date de commande client impossible à tenir"
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "Un Utilisateur enregistre la date de Péremption pour chaque Lot de production ou numéro de série quand les marchandises sont reçues. À utiliser quand les Fournisseurs expédient des Lots avec différentes dates de péremption."
-
-msgid "A value is not valid."
-msgstr "Une valeur n'est pas valide."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "Une charge variable — dépassement de kilométrage, dommages, livraison, nettoyage — est facturée sur la prochaine facture de l'accord."
@@ -16864,9 +16840,6 @@ msgstr "C'est approuvé mais ne peut pas s'appliquer. Rouvrez-le, vérifiez ces 
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "Elle sera bientôt disponible. Contactez Carbon pour la faire configurer pour votre entreprise."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Il est toujours utilisé par un enregistrement « {table} » ; supprimez d'abord celui-ci."
-
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Elle ne modifie jamais la partie fournisseur des comptes. Invalidez d'abord les expéditions et les acomptes de la commande, puis retirez ses lignes des factures d'achat. Elle est refusée tant que vous ne l'avez pas fait."
 
@@ -20822,9 +20795,6 @@ msgstr "Aucune correspondance. Tapez pour en créer une."
 
 msgid "No matching operations"
 msgstr "Aucune opération correspondante"
-
-msgid "No matching record was found."
-msgstr "Aucun enregistrement correspondant n'a été trouvé."
 
 msgid "No matching time"
 msgstr "Aucune heure correspondante"
@@ -33105,12 +33075,6 @@ msgstr "Les utilisateurs de ce groupe ; les autorisations et notifications de po
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "La valeur des couches de coût datées avant la bascule : <0/>"
 
-msgid "The values break a rule on this record."
-msgstr "Les valeurs enfreignent une règle sur cet enregistrement."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Les valeurs enfreignent la règle « {constraint} »."
-
 msgid "The version of the new document"
 msgstr "La version du nouveau document"
 
@@ -36954,17 +36918,11 @@ msgstr "Vous avez terminé {leftoverQuantity} de plus \n"
 "                        quantité commandée de {jobQuantity}. Que souhaitez-vous\n"
 "                        faire des pièces en trop ?"
 
-msgid "You do not have permission to do this"
-msgstr "Vous n'avez pas l'autorisation de faire cela"
-
 msgid "You do not have permission to do this on every matching row."
 msgstr "Vous n'avez pas l'autorisation de faire cela sur chaque ligne correspondante."
 
 msgid "You do not have permission to edit workflows"
 msgstr "Vous n'avez pas l'autorisation de modifier les workflows"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "Vous n'avez pas l'autorisation de modifier cet enregistrement, ou il n'existe plus."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "Vous n'avez pas l'autorisation de modifier cette nomenclature."

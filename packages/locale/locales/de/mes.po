@@ -40,9 +40,6 @@ msgstr ", läuft"
 msgid "\"{0}\" calls for a correction on this unit."
 msgstr "„{0}“ verlangt eine Korrektur für diese Einheit."
 
-msgid "\"{column}\" is required."
-msgstr "\"{column}\" ist erforderlich."
-
 msgid "(Inactive)"
 msgstr "(Inaktiv)"
 
@@ -160,12 +157,6 @@ msgstr "{0} Ausschuss"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, Stichprobe {sample}"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} entspricht keinem vorhandenen \"{target}\"."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} entspricht keinem vorhandenen Datensatz."
 
 msgid "{companyName} logo"
 msgstr "{companyName}-Logo"
@@ -287,21 +278,6 @@ msgstr "Eine Farbe legt die Akzentfarbe fest. Verlaufs- und einfarbige Designs f
 
 msgid "A previous completion did not finish. Retrying resumes the remaining steps — quantities are not double-counted."
 msgstr "Eine vorherige Fertigstellung wurde nicht abgeschlossen. Ein erneuter Versuch setzt die verbleibenden Schritte fort – Mengen werden nicht doppelt gezählt."
-
-msgid "A record with these values already exists."
-msgstr "Ein Datensatz mit diesen Werten existiert bereits."
-
-msgid "A record with this {columns} already exists."
-msgstr "Ein Datensatz mit diesem {columns} existiert bereits."
-
-msgid "A referenced record does not exist."
-msgstr "Ein referenzierter Datensatz existiert nicht."
-
-msgid "A required field was missing."
-msgstr "Ein erforderliches Feld fehlte."
-
-msgid "A value is not valid."
-msgstr "Ein Wert ist nicht gültig."
 
 msgid "About"
 msgstr "Über"
@@ -1572,9 +1548,6 @@ msgstr "Entnahme läuft"
 msgid "Issuing. {waiting} more scanned."
 msgstr "Entnahme läuft. {waiting} weitere gescannt."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Es wird noch von einem „{table}\"-Datensatz verwendet; entfernen Sie ihn zuerst."
-
 msgid "Italic"
 msgstr "Kursiv"
 
@@ -2049,9 +2022,6 @@ msgstr "Keine Übereinstimmung"
 
 msgid "No matches. Type to create one."
 msgstr "Keine Übereinstimmungen. Geben Sie etwas ein, um einen zu erstellen."
-
-msgid "No matching record was found."
-msgstr "Kein entsprechender Datensatz gefunden."
 
 msgid "No matching time"
 msgstr "Keine passende Uhrzeit"
@@ -3565,12 +3535,6 @@ msgstr "Das Los wird weiterhin dispositioniert, aber ein NCR kann nicht erstellt
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Der Timer und die Fertigstellung werden von allen {0} Fertigungsaufträgen geteilt. Die Schritte, Materialien und Dateien hier gehören diesem Fertigungsauftrag."
 
-msgid "The values break a rule on this record."
-msgstr "Die Werte verstoßen gegen eine Regel für diesen Datensatz."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Die Werte verstoßen gegen die Regel \"{constraint}\"."
-
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Ihre Ansichten wurden aus diesem Schritt entfernt. Sie bleiben beim Datensatz."
 
@@ -4009,12 +3973,6 @@ msgstr "Sie können diesen Arbeitsgang noch starten."
 
 msgid "You can't work on this operation"
 msgstr "Sie können nicht an diesem Arbeitsgang arbeiten."
-
-msgid "You do not have permission to do this"
-msgstr "Sie haben keine Berechtigung, das zu tun."
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "Sie haben keine Berechtigung, diesen Datensatz zu ändern, oder er existiert nicht mehr."
 
 msgid "You don't have the {processName} ability"
 msgstr "Sie haben nicht die {processName}-Qualifikation."

@@ -1752,11 +1752,11 @@ export const CHARGE_COST_LINE_TAKEN = "This line already pays another charge";
 export function isChargeCostLinkTaken(
   error: { code?: string; message?: string } | null | undefined
 ): boolean {
+  const failure = classify(error);
   return (
-    classify(error)?.kind === "duplicate" &&
-    /serviceJobItem_(reimbursementLineId|purchaseInvoiceLineId)_key/.test(
-      error?.message ?? ""
-    )
+    failure?.kind === "duplicate" &&
+    (failure.constraint === "serviceJobItem_reimbursementLineId_key" ||
+      failure.constraint === "serviceJobItem_purchaseInvoiceLineId_key")
   );
 }
 

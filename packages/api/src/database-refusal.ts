@@ -42,6 +42,7 @@ const CATEGORIES: Record<DatabaseErrorKind, ErrorCategory | null> = {
   raised: null,
   contention: null,
   unavailable: null,
+  unauthenticated: null,
   schemaMismatch: null,
   aborted: null,
   defect: null

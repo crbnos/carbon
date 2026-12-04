@@ -10,6 +10,7 @@ import {
   type PageGate
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   type DatabaseClient,
   DatabaseError,
@@ -630,6 +631,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
             message: out.message,
             companyId: ctx.company.id,
             inputKeys: keysOf(input),
+            kind: classify(out.cause)?.kind,
             error: out.cause
           }
         );
