@@ -6,9 +6,9 @@ import { execFile } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { glob, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import { parseEnv, promisify } from "node:util";
+import { getWorkerConcurrency } from "@carbon/config/machine";
 import { reachedTests } from "@carbon/testing/areas";
 import { defineConfig } from "@playwright/test";
 
@@ -155,11 +155,18 @@ export default defineConfig({
   ],
   // Every test makes its own records, so those of one file can run together.
   fullyParallel: true,
-  // The machine's cores also serve the ERP, the MES and the database, so the
-  // tests take half of them, and no more than 4. Measured: on CI's 4 cores,
-  // 2 workers took 10m 39s, 3 took 15m 37s and 4 took 12m 46s, with more
-  // tests timing out at each step; on 14 cores, 7 was slower than 4.
-  workers: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
+  // A worker's browser, in Docker, took 2 cores and 1.4 GB (4 workers: 665% CPU
+  // while busy, 5.7 GB at most), and the ERP, the MES and the database share
+  // the rest. Measured: on CI's 4 cores 2 workers beat 3 and 4; on 16, 8 ran
+  // each test as fast as 2 did on 4. More than 8 is not measured yet. A
+  // machine busy with other work gets fewer: a test times out on a machine
+  // too loaded to answer it.
+  workers: getWorkerConcurrency("e2e", {
+    cores: 2,
+    memoryGB: 1.5,
+    max: 8,
+    inDocker: true
+  }),
   // The longest test (a picking list: a supplier, three parts, an invoice, a
   // job and its release) takes 68 s on a laptop and ran out of 120 s on CI's
   // machine, which is about twice as slow, with every step passing.

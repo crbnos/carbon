@@ -328,8 +328,8 @@ jobs:
     permissions:
       contents: read
     # Four machines, each with its own stack and a quarter of the tests
-    # (`playwright test --shard`), and a worker for every two of its cores: the
-    # apps and the stack take the other half.
+    # (`playwright test --shard`), and as many workers as the machine carries
+    # (`getWorkerConcurrency` in @carbon/config/machine).
     strategy:
       fail-fast: false
       matrix:
@@ -445,7 +445,6 @@ jobs:
           packages/dev/bin/crbn test --e2e
           ${{ inputs.images && '--erp-image "$CARBON_TEST_ERP_IMAGE" --mes-image "$CARBON_TEST_MES_IMAGE"' || '--built' }}
           -- $FOLDERS $CHANGED $ALSO --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
-          --workers $(( $(nproc) / 2 ))
 
       # One shard saves the snapshot it built. Never a run on main: that one
       # can be testing a fork's commit, and main's saved image is every pull
