@@ -137,7 +137,7 @@ jobs:
       - run: pnpm run typegen
       # The docs site is the Docs workflow's (docs.yml); the ERP has its own job.
       # On main, everything: the cache it saves is what pull requests restore.
-      - run: pnpm run typecheck --filter='!docs' --filter='!erp' ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+      - run: pnpm run typecheck --filter='!docs' --filter='!erp' --force
 
   # The ERP's typecheck on a runner of its own: beside the tests typecheck it
   # waited on heavy-lock (packages/dev/bin/heavy-lock), the two together
@@ -150,7 +150,18 @@ jobs:
       - *setup
       - *install
       - run: pnpm run typegen
-      - run: pnpm exec turbo run typecheck --filter=erp ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+      - run: pnpm exec turbo run typecheck --filter=erp --force
+
+  # Experiment, reverted before review: the old single job, timed on the same run.
+  typecheck-baseline:
+    name: Typecheck (baseline)
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup
+      - *install
+      - run: pnpm run typegen
+      - run: pnpm run typecheck --filter='!docs' --force
 
   test:
     name: Test
