@@ -33,6 +33,11 @@ import type { loader } from "#/routes/x+/scrap-parts.$operationId";
 import { scrapPartsValidator } from "#/services/models";
 import { path } from "#/utils/path";
 import { QuantityKeypad } from "./QuantityKeypad";
+import {
+  type ScrapApprovalState,
+  ScrapApprovalStep,
+  useScrapApproval
+} from "./ScrapApproval";
 import { useScrapReasons } from "./ScrapReason";
 
 type Reason = { value: string; label: string };
@@ -152,7 +157,8 @@ export function useScrapParts(operationId: string) {
  */
 function useScrapTicket(
   parts: ScrappableGroup[] | undefined,
-  focusMaterialId: string | undefined
+  focusMaterialId: string | undefined,
+  onCountChange: () => void
 ) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const units = useMemo(() => {
@@ -172,7 +178,8 @@ function useScrapTicket(
       ? units[0].key
       : null;
   const countOf = (key: string) => counts[key] ?? (key === startKey ? 1 : 0);
-  const setCount = (unit: Unit, value: number) =>
+  const setCount = (unit: Unit, value: number) => {
+    onCountChange();
     setCounts((prev) => ({
       ...prev,
       [unit.key]: Math.max(
@@ -180,6 +187,7 @@ function useScrapTicket(
         unit.max === undefined ? value : Math.min(value, unit.max)
       )
     }));
+  };
   // A tap adds one; a serial, only ever one, toggles.
   const tap = (unit: Unit) =>
     setCount(
@@ -281,8 +289,12 @@ function ScrapPartsForm({
   // Phones show one pane at a time: the parts, then the ticket.
   const [step, setStep] = useState<"parts" | "review">("parts");
 
+  // A scrap approval rule answers the first submit with the approvers; the
+  // dialog stays open for the approver's PIN and sends the same form again.
+  const approval = useScrapApproval();
+  // The approver signs the value shown: new counts are valued again.
   const { units, countOf, setCount, tap, counted, lines, anyTracked, total } =
-    useScrapTicket(loaded.data?.parts, focusMaterialId);
+    useScrapTicket(loaded.data?.parts, focusMaterialId, approval.reset);
   const {
     reasons,
     reasonId,
@@ -294,7 +306,7 @@ function ScrapPartsForm({
 
   const missing = useMissingStep(total, reasonId);
 
-  const action = useScrapAction({ reasonId, anyTracked, onClose });
+  const action = useScrapAction({ reasonId, anyTracked, approval, onClose });
 
   return (
     <ValidatedForm
@@ -369,6 +381,10 @@ function ScrapPartsForm({
                 onPick={setPickedReasonId}
                 onShowAll={() => setView("reasons")}
               />
+              <ScrapApprovalStep
+                approval={approval}
+                isSubmitting={action.isPending}
+              />
             </div>
 
             <div className="flex flex-col gap-2 border-t bg-card p-4 md:p-5">
@@ -383,9 +399,15 @@ function ScrapPartsForm({
                 size="lg"
                 className="h-16 w-full text-xl"
                 isLoading={action.isPending}
-                isDisabled={action.isPending || missing !== null}
+                isDisabled={
+                  action.isPending || missing !== null || approval.isIncomplete
+                }
               >
-                <ScrapLabel total={total} />
+                {approval.prompt ? (
+                  <Trans>Approve and Scrap</Trans>
+                ) : (
+                  <ScrapLabel total={total} />
+                )}
               </Button>
             </div>
           </aside>
@@ -399,15 +421,18 @@ function ScrapPartsForm({
 function useScrapAction({
   reasonId,
   anyTracked,
+  approval,
   onClose
 }: {
   reasonId: string | null;
   anyTracked: boolean;
+  approval: ScrapApprovalState;
   onClose: () => void;
 }) {
   const { t } = useLingui();
   return useAction<{ success: boolean; message: string }>({
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (approval.settle(data)) return;
       if (reasonId) rememberReason(reasonId);
       toast.success(
         [
@@ -419,7 +444,10 @@ function useScrapAction({
       );
       onClose();
     },
-    onError: (data) => toast.error(data.message)
+    onError: (data) => {
+      approval.settle(data);
+      toast.error(data.message);
+    }
   });
 }
 
