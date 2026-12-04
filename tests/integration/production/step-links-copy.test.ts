@@ -405,12 +405,11 @@ test("a copied quote keeps them on its lines", async () => {
     targetId: "",
     parts: ALL_PARTS
   });
-  const newQuoteId = (result as { newQuoteId?: string }).newQuoteId;
-  expect(newQuoteId).toBeTruthy();
+  const { newQuoteId } = result as { newQuoteId: string };
   const lines = await f.db
     .selectFrom("quoteLine")
     .select("id")
-    .where("quoteId", "=", newQuoteId!)
+    .where("quoteId", "=", newQuoteId)
     .execute();
   expect(lines).toHaveLength(2);
   for (const line of lines) {
