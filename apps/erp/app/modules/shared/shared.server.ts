@@ -9,7 +9,8 @@ import {
   type AnyOfGate,
   anyOf,
   ITEM_PAGES,
-  type PageGate
+  type PageGate,
+  pageById
 } from "@carbon/database/access";
 import { StripeConnect } from "@carbon/ee";
 import {
@@ -225,7 +226,9 @@ const importTables = Object.keys(importPermissions) as [
 ];
 
 // Tables whose page moved: their import also admits the page that keeps
-// writing them (`alsoWrittenBy`), as their screen does. Checked in `run`.
+// writing them (`alsoWrittenBy`), as their screen does. An item's prices and
+// planning admit an editor of any item page; each row then needs Edit on its
+// item's page (`rowsOnEditableItems`). Checked in `run`.
 const importAnyOf: Partial<Record<ImportTable, AnyOfGate>> = {
   storageType: { anyOf: storageTypesGate("Edit") },
   itemPostingGroup: {
@@ -233,6 +236,12 @@ const importAnyOf: Partial<Record<ImportTable, AnyOfGate>> = {
       { "parts.itemGroups": "Edit" },
       { "accounting.defaultAccounts": "Edit" }
     ]
+  },
+  supplierPartPrice: { anyOf: anyOf(ITEM_PAGES, "Edit") },
+  itemUnitSalePrice: { anyOf: anyOf(ITEM_PAGES, "Edit") },
+  itemPlanning: { anyOf: anyOf(ITEM_PAGES, "Edit") },
+  customerPartToItem: {
+    anyOf: [{ "parts.parts": "Edit" }, { "sales.customers": "Edit" }]
   }
 };
 
@@ -385,7 +394,7 @@ export const importCsvText = defineServiceFn({
         "forbidden",
         anyOf
           ? "You do not have permission to do this"
-          : `Importing ${input.table} needs Edit on ${importPermissions[input.table]}`
+          : `Importing ${input.table} needs Edit on ${pageById(importPermissions[input.table])?.label ?? importPermissions[input.table]}`
       );
     }
     return service.importCsvText(ctx, input);

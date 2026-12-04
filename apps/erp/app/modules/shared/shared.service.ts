@@ -6612,6 +6612,35 @@ export function resolveImportItem(
   return { itemId: accepted[0]!.id, readableId, revision };
 }
 
+/**
+ * The rows whose item the caller may edit; each other row becomes a row error.
+ * The import writes as the system, so this is what holds a row to its item's
+ * page (`ITEM_TYPE_PAGES`), as the item's own tab does. A row that resolves to
+ * no item, or to several, is kept for its import to refuse.
+ */
+export function rowsOnEditableItems(
+  index: Map<string, ItemCandidate[]>,
+  rows: Array<[number, ImportRecord]>,
+  acceptedTypes: readonly string[],
+  can: (gate: PageGate) => boolean,
+  errors: ImportSummary["errors"]
+): Array<[number, ImportRecord]> {
+  return rows.filter(([row, record]) => {
+    const resolved = resolveImportItem(index, record, acceptedTypes);
+    if ("error" in resolved) return true;
+    const type = (
+      index.get(itemKey(resolved.readableId, resolved.revision)) ?? []
+    ).find((candidate) => candidate.id === resolved.itemId)?.type;
+    const page = type ? ITEM_TYPE_PAGES[type] : undefined;
+    if (page && can({ [page]: "Edit" })) return true;
+    errors.push({
+      row,
+      reason: `Item ${resolved.readableId} rev ${resolved.revision} is a ${type}; importing it needs Edit on ${(page && pageById(page)?.label) ?? type}`
+    });
+    return false;
+  });
+}
+
 /** Every company item whose Part Number appears in the file. */
 export async function loadItemIndex(
   db: Kysely<KyselyDatabase>,
@@ -9864,6 +9893,19 @@ async function importCsvRows(
     companyId,
     summary.errors
   );
+  // An item's prices and planning: only the rows on items the caller may edit.
+  const editableItemRows = async (acceptedTypes: readonly string[]) =>
+    rowsOnEditableItems(
+      await loadItemIndex(
+        db,
+        companyId,
+        acceptedRows.map(([, record]) => record)
+      ),
+      acceptedRows,
+      acceptedTypes,
+      (gate) => ctx.can(gate),
+      summary.errors
+    );
 
   switch (table) {
     case "customer": {
@@ -12012,7 +12054,7 @@ async function importCsvRows(
     }
     case "supplierPartPrice": {
       await importSupplierPrices(db, {
-        rows: acceptedRows,
+        rows: await editableItemRows(SUPPLIER_PRICE_ITEM_TYPES),
         companyId,
         userId,
         summary,
@@ -12022,7 +12064,7 @@ async function importCsvRows(
     }
     case "itemUnitSalePrice": {
       await importItemSalePrices(db, {
-        rows: acceptedRows,
+        rows: await editableItemRows(SALE_PRICE_ITEM_TYPES),
         companyId,
         userId,
         summary
@@ -12031,7 +12073,7 @@ async function importCsvRows(
     }
     case "itemPlanning": {
       await importItemPlanning(db, {
-        rows: acceptedRows,
+        rows: await editableItemRows(PLANNING_ITEM_TYPES),
         companyId,
         userId,
         summary

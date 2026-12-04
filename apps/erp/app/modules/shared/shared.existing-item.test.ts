@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildItemIndex,
   numberCell,
-  resolveImportItem
+  resolveImportItem,
+  rowsOnEditableItems
 } from "./shared.service";
 
 const index = buildItemIndex([
@@ -72,5 +73,34 @@ describe("numberCell", () => {
     expect(numberCell("0")).toBe(0);
     expect(numberCell("1,000")).toBeNaN();
     expect(numberCell("Infinity")).toBeNaN();
+  });
+});
+
+describe("rowsOnEditableItems", () => {
+  it("keeps the rows on items whose page the caller can edit, and refuses the others", () => {
+    const rows: [number, Record<string, string>][] = [
+      [2, { readableId: "BRK-100" }],
+      [3, { readableId: "SHEET-2" }],
+      // Resolution refuses these later, with its own reason.
+      [4, { readableId: "NOPE-1" }],
+      [5, { readableId: "KIT-7" }]
+    ];
+    const errors: { row: number; reason: string }[] = [];
+    const kept = rowsOnEditableItems(
+      index,
+      rows,
+      ALL,
+      (gate) => Object.keys(gate).every((page) => page === "parts.parts"),
+      errors
+    );
+
+    expect(kept).toEqual([rows[0], rows[2], rows[3]]);
+    expect(errors).toEqual([
+      {
+        row: 3,
+        reason:
+          "Item SHEET-2 rev 0 is a Material; importing it needs Edit on Materials"
+      }
+    ]);
   });
 });

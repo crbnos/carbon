@@ -3362,8 +3362,8 @@ const importTargets: Record<keyof typeof fieldMappings, ImportTarget> = {
   inventoryQuantity: ["itemLedger"],
   batchQuantity: ["itemLedger"],
   serialQuantity: ["itemLedger"],
-  // Prices, planning and customer part numbers hang off an item of any type;
-  // like the method imports, they gate on the Parts page.
+  // Prices, planning and customer part numbers hang off an item: the import
+  // gate and each row's item page decide them (`importAnyOf`, shared.server.ts).
   supplierPartPrice: item("Part"),
   itemUnitSalePrice: item("Part"),
   itemPlanning: item("Part"),
