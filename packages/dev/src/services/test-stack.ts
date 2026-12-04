@@ -144,6 +144,9 @@ export function appEnv(
     // No cookie domain: the session cookie is this host's alone.
     DOMAIN: "",
     BOT_PROTECTION: "none",
+    // Every worker's browser signs in from this machine, one IP: the per-IP
+    // sign-in limit (10 in 5 minutes) would refuse a machine's workers.
+    RATE_LIMIT: "100000",
     // No mail leaves a run: it goes to the run's own mailbox server, where a
     // test reads it as a person reads their inbox.
     RESEND_API_KEY: "",

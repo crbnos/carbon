@@ -171,6 +171,15 @@ describe("appEnv", () => {
       RESEND_API_KEY: ""
     });
   });
+
+  it("lets every worker of a machine sign in, though they share its IP", () => {
+    // At the default of 10 sign-ins per IP in 5 minutes, eight workers signing
+    // up together were refused.
+    const limit = Number(
+      appEnv(stack, jwt, { erp: 6001, mes: 6002 }).RATE_LIMIT
+    );
+    expect(limit).toBeGreaterThanOrEqual(1000);
+  });
 });
 
 describe("snapshotsToRemove", () => {
