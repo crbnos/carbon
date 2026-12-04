@@ -10,12 +10,10 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 
 ## Do
 
-- Use pnpm. The workspaces are listed in `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `ci`, `ci/checks`, `docs`, `docs/content`, `contrib/building/examples/*`, `e2e`).
+- Use pnpm.
 - Treat the apps as React Router v7 apps with `remix-flat-routes`, not Remix.
 - Start every new source file with its SPDX header: `AGPL-3.0-only`, or `LicenseRef-Carbon-Commercial` under `packages/ee/` and in `.ee.` files. Write it with `pnpm --filter @carbon/checks license-headers`. Moving a file across that boundary swaps its header (`commercial-licensing.md`).
 - Read and write with the Supabase client (`SupabaseClient<Database>`); use Kysely for multi-row transactions.
-- Import ERP app code as `~/…` and MES app code as `#/…`. Import workspace packages as `@carbon/*`.
-- Import `redirect` and `redirectExternal` from `@carbon/utils/redirect`. `redirect` stays on this origin, so a destination from a query string needs no check. Leave the origin only with `redirectExternal` and a URL the server built.
 - Authenticate every request with `authorize` (`@carbon/auth/auth.server`). `flash` is in `@carbon/auth/session.server`; `error`, `success` and `assertIsPost` in `@carbon/auth`.
 - Name folders in kebab-case (`packages/ee/src/paperless-parts`). Name `ui/` feature folders and component files in PascalCase (`ui/StorageRules/StorageRuleForm.tsx`).
 - Put a sub-feature inside its domain module as a `ui/{Feature}/` folder plus functions in the module's files. Create a module only for a new business domain.
@@ -52,14 +50,10 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 
 ## Never
 
-- Never use `npm`.
 - Never hand-edit generated DB types.
-- Never import `redirect` from `react-router`.
 - Never seed `useState` from loader or route data, or copy the data in with an effect.
 - Never parse request input with `schema.parse()`.
 - Never copy a component or hook into both ERP and MES. Put it in a package; an app file of that name only re-exports it.
-- Never use nanostores.
-- Never write `console.*`. Use `@carbon/logger`.
 - Never `@ts-expect-error` or `@ts-ignore` a missing property (TS2339) on a `@carbon/database` generated type: find the migration that dropped the column and restore it.
 - Never cast a row to `{ field?: T }` to read a column its query does not return: it is always `undefined`. Widen the select, view or RPC and regenerate types.
 

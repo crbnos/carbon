@@ -364,3 +364,82 @@ function trackedFiles(root: string): string[] {
     .filter((path) => path.length > 0 && existsSync(join(root, path)))
     .sort();
 }
+
+/** A kebab-case id a guide says a check or an oxlint rule enforces. */
+export type EnforcedClaim = { file: string; line: number; id: string };
+
+export type EnforcedClaims = {
+  claims: EnforcedClaim[];
+  /** Every registered check id and every oxlint rule key in the root config. */
+  known: Set<string>;
+};
+
+/**
+ * The ids a guide claims are enforced: each backticked kebab-case name under an
+ * `Enforced by a check` heading, up to the next heading. A name that is no
+ * registered check id and no oxlint rule key is a claim the repo does not keep.
+ */
+export function loadEnforcedClaims(root: string): EnforcedClaims {
+  const tracked = trackedFiles(root);
+  const claims: EnforcedClaim[] = [];
+  for (const file of tracked.filter(
+    (path) =>
+      /(?:^|\/)AGENTS\.md$/.test(path) ||
+      isRule(path) ||
+      isFeatureDoc(path) ||
+      isContractDoc(path) ||
+      isReadme(path)
+  )) {
+    let inSection = false;
+    readFileSync(join(root, file), "utf8")
+      .split("\n")
+      .forEach((text, index) => {
+        if (/^#{1,6}\s/.test(text)) {
+          inSection = /^#{1,6}\s+Enforced by a check\s*$/i.test(text);
+          return;
+        }
+        if (!inSection) return;
+        for (const match of text.matchAll(/`([a-z0-9]+(?:-[a-z0-9]+)+)`/g)) {
+          claims.push({ file, line: index + 1, id: match[1] ?? "" });
+        }
+      });
+  }
+  const known = new Set<string>();
+  for (const file of tracked.filter(
+    (path) =>
+      /^ci\/checks\/src\/conformance\/.+\.ts$/.test(path) &&
+      !/\.test\.ts$/.test(path)
+  )) {
+    for (const match of readFileSync(join(root, file), "utf8").matchAll(
+      /^\s*id: "([a-z0-9-]+)"/gm
+    )) {
+      known.add(match[1] ?? "");
+    }
+  }
+  // Enforcers that are not check ids: an invariant file, a script run by CI,
+  // a workflow job. A guide names any of them the same way.
+  for (const file of tracked) {
+    const invariant =
+      /^ci\/checks\/src\/(?:invariants|scripts)\/([a-z0-9-]+)\.(?:sql|ts)$/.exec(
+        file
+      );
+    if (invariant) known.add(invariant[1] ?? "");
+    const workflow = /^\.github\/workflows\/[^/]+\.ya?ml$/.test(file);
+    if (workflow) {
+      for (const match of readFileSync(join(root, file), "utf8").matchAll(
+        /^ {2}([a-z0-9-]+):\s*$/gm
+      )) {
+        known.add(match[1] ?? "");
+      }
+    }
+  }
+  const oxlintConfig = join(root, "oxlint.config.ts");
+  if (existsSync(oxlintConfig)) {
+    for (const match of readFileSync(oxlintConfig, "utf8").matchAll(
+      /"([a-z][a-z0-9-]*)"\s*:/g
+    )) {
+      known.add(match[1] ?? "");
+    }
+  }
+  return { claims, known };
+}

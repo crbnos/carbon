@@ -38,7 +38,7 @@ Applies when an action, loader or component tells the user that something succee
 
 ## Enforced by a check
 
-- `no-raw-redirect` — `redirect` comes from `@carbon/utils`, not `react-router`.
+- `no-raw-redirect` — `redirect` comes from `@carbon/utils`, not from the React Router package.
 - `route-action-shape` — an ERP route writes only through a service function.
 
 ## Copy from

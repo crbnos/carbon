@@ -32,7 +32,6 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
   - ERP code: the `erp` typecheck.
 - Only the main agent runs the `erp` typecheck, once, after subagents finish: it takes 5 to 6 GB and 1 to 2 minutes. A subagent never runs it, nor raw `tsc` in `apps/erp`.
 - `packages/dev/bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across worktrees; never wrap one in it yourself.
-- Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
 - Before you open a PR that changes app or package code, run the e2e tests: `pnpm --filter @carbon/tests e2e`, which brings its own stack (about 3 minutes), or pass the paths the change reaches (`sales/`). Put the result in the PR's Evidence. CI runs them only when someone comments `/e2e` on the PR.
@@ -97,36 +96,13 @@ Rules, by area:
 - UI: conventions-ui, conventions-routes, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers
 - Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system, sst-deployment-infrastructure
 
-Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.
-
-- `research`: competitor research
-- `spec-writing`: a new spec
-- `grill`: stress-test a design
-- `plan`: a plan from a spec
-- `execute`: run an approved plan
-- `conductor`: feature build loop
-- `root-cause`: bug analysis before any fix
-- `fix`: a bug from diagnosis to commit
-- `test-driven-development`: test-first work
-- `check-and-commit`: pre-commit gate
-- `self-review`: your branch before a PR
+Skills: `.claude/skills/<name>/SKILL.md`; the index is `.claude/skills/README.md`. A skill's description says when to use it.
 
 ## Architecture Quick Reference
 
-- pnpm + Turborepo: 30 packages in `packages/`, `@carbon/checks` in `ci/checks`, `@carbon/content` in `docs/content`.
+- pnpm + Turborepo: `@carbon/checks` in `ci/checks`, `@carbon/content` in `docs/content`.
 - React Router v7 (not Remix), flat routes. Supabase Postgres with RLS, typed via `@carbon/database` + Kysely. Inngest jobs.
 - Every table has `companyId` and a composite PK `("id", "companyId")`. IDs default to `id('prefix')`.
-- Imports: `~/*` is app code; the MES uses `#/*`, and `tests/` imports it as `@mes/*`. `@carbon/*`: packages.
 - `@carbon/utils` has no index: import `@carbon/utils/<module>`. It depends on `@carbon/database`, never the reverse.
 - Licensing: `packages/ee/` and `.ee.` files are commercial (`packages/ee/LICENSE`), the rest AGPL-3.0-only (`spdx-license-header`).
 - Routes call operations through `authorize(request)` (`@carbon/auth/auth.server`). MES services: `apps/mes/app/services/`.
-
-## ERP Module Layout
-
-```
-apps/erp/app/modules/{module}/
-├── {module}.server.ts    # defineServiceFn operations
-├── {module}.service.ts   # building blocks (server-only)
-├── {module}.models.ts    # zod validators
-└── ui/                   # components
-```

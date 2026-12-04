@@ -108,7 +108,7 @@ A popover-based dropdown with a scroll area, used in a drawer or dialog, stops `
 
 - `no-unmounting-dialog`: a dialog stays mounted and closes through its `open` prop.
 - `no-noop-open-change`: a dialog that cannot be dismissed omits `onOpenChange`.
-- `no-literal-test-id`: a `data-testid` comes from `getTestId`.
+- `no-literal-test-id`: a test id comes from `getTestId`.
 - `unused-test-id`: every `TestRegistry` name is on an element and used by a browser test.
 - oxlint: `jsx-a11y/click-events-have-key-events`, `jsx-a11y/no-static-element-interactions`, `react/button-has-type`.
 

@@ -142,9 +142,25 @@ export default defineConfig({
     "react/jsx-no-comment-textnodes": "warn",
     // The aliases for what a package does not export are the ERP tests' own
     // (apps/erp/tsconfig.json). The app imports a package by its exports.
+    // nanostores: state is zustand (apps/erp/app/stores). redirect comes from
+    // @carbon/utils/redirect: react-router's redirect has no origin check.
     "no-restricted-imports": [
       "error",
-      { patterns: ["@packages/**", "@mes/**", "@tests/**"] }
+      {
+        patterns: ["@packages/**", "@mes/**", "@tests/**"],
+        paths: [
+          {
+            name: "nanostores",
+            message: "Use zustand for global UI state (apps/erp/app/stores/ui.ts)."
+          },
+          {
+            name: "react-router",
+            importNames: ["redirect", "redirectExternal"],
+            message:
+              "Import redirect and redirectExternal from @carbon/utils/redirect."
+          }
+        ]
+      }
     ],
     // Use @carbon/logger (getLogger), never console.*: a console.error with an
     // Error prints a multi-line stack, and the log collector stores each line

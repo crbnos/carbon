@@ -33,6 +33,7 @@ import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
 import { offlinePageCacheBumped } from "./conformance/drift/offline-page-cache-bumped";
 import { providerRoleBackfilled } from "./conformance/drift/provider-role-backfilled";
 import { scheduledSqlConstants } from "./conformance/drift/scheduled-sql-constants";
+import { enforcedClaimsResolve } from "./conformance/guides/enforced-claims-resolve";
 import { featureDocLinked } from "./conformance/guides/feature-doc-linked";
 import { fileLoadBudget } from "./conformance/guides/file-load-budget";
 import { guideCommandExists } from "./conformance/guides/guide-command-exists";
@@ -128,6 +129,7 @@ export const CHECKS: Check[] = [
   guideCommandExists,
   guideSizeBudget,
   guideSymbolExists,
+  enforcedClaimsResolve,
   fileLoadBudget,
   featureDocLinked,
   ruleInTaskRouter,

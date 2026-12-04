@@ -67,7 +67,7 @@ Applies when you build a form: a zod validator in `.models.ts`, a `ValidatedForm
 - `route-action-shape`: no client, Kysely or `invokePosting` write in an ERP route.
 - `form-field-budget`: a form with more than 14 fields groups them (`FormGroup`, `FormFold`) or steps them.
 - `no-default-on-effects`: use `.prefault()` when a default must run through a schema with transforms.
-- `no-literal-test-id`: a `data-testid` comes from `@carbon/testing`.
+- `no-literal-test-id`: a test id comes from `@carbon/testing`.
 - `lingui-macro-misuse`: translate with `useLingui().t` or `<Trans>`.
 
 ## Copy from
