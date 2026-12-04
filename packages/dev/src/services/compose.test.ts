@@ -377,6 +377,18 @@ describe("shared edge runtime", () => {
     );
   });
 
+  it("drops a gateway connection before its upstream closes it", () => {
+    // PostgREST closes an idle connection at 60 s and Node at 5 s; one the
+    // gateway reuses as it closes fails "connection termination".
+    const clusters = read("envoy/cds.template.yaml")
+      .split(/\n {2}- '@type'/)
+      .slice(1);
+    expect(clusters).toHaveLength(7);
+    for (const cluster of clusters) {
+      expect(cluster).toMatch(/idle_timeout: [1-4]s\n/);
+    }
+  });
+
   it("names a copy after its content", () => {
     const dir = mkdtempSync(join(tmpdir(), "crbn-digest-"));
     try {

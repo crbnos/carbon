@@ -10,6 +10,15 @@ resources:
       base_interval: 1s
       max_interval: 1s
     lb_policy: ROUND_ROBIN
+    # carbon: drop an idle connection before its upstream does (PostgREST at 60 s,
+    # Node at 5 s), or a request sent as the upstream closes it fails "connection termination".
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        common_http_protocol_options:
+          idle_timeout: 4s
+        explicit_http_config:
+          http_protocol_options: {}
     load_assignment:
       cluster_name: auth
       endpoints:
@@ -43,6 +52,15 @@ resources:
       base_interval: 1s
       max_interval: 1s
     lb_policy: ROUND_ROBIN
+    # carbon: drop an idle connection before its upstream does (PostgREST at 60 s,
+    # Node at 5 s), or a request sent as the upstream closes it fails "connection termination".
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        common_http_protocol_options:
+          idle_timeout: 4s
+        explicit_http_config:
+          http_protocol_options: {}
     load_assignment:
       cluster_name: rest
       endpoints:
@@ -76,6 +94,15 @@ resources:
       base_interval: 1s
       max_interval: 1s
     lb_policy: ROUND_ROBIN
+    # carbon: drop an idle connection before its upstream does (PostgREST at 60 s,
+    # Node at 5 s), or a request sent as the upstream closes it fails "connection termination".
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        common_http_protocol_options:
+          idle_timeout: 4s
+        explicit_http_config:
+          http_protocol_options: {}
     load_assignment:
       cluster_name: realtime
       endpoints:
@@ -109,6 +136,15 @@ resources:
       base_interval: 1s
       max_interval: 1s
     lb_policy: ROUND_ROBIN
+    # carbon: drop an idle connection before its upstream does (PostgREST at 60 s,
+    # Node at 5 s), or a request sent as the upstream closes it fails "connection termination".
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        common_http_protocol_options:
+          idle_timeout: 4s
+        explicit_http_config:
+          http_protocol_options: {}
     load_assignment:
       cluster_name: storage
       endpoints:
@@ -142,6 +178,15 @@ resources:
       base_interval: 1s
       max_interval: 1s
     lb_policy: ROUND_ROBIN
+    # carbon: drop an idle connection before its upstream does (PostgREST at 60 s,
+    # Node at 5 s), or a request sent as the upstream closes it fails "connection termination".
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        common_http_protocol_options:
+          idle_timeout: 4s
+        explicit_http_config:
+          http_protocol_options: {}
     load_assignment:
       cluster_name: functions
       # carbon: this worktree's private runtime (`crbn up --full`) while it is
@@ -187,6 +232,15 @@ resources:
       base_interval: 1s
       max_interval: 1s
     lb_policy: ROUND_ROBIN
+    # carbon: drop an idle connection before its upstream does (PostgREST at 60 s,
+    # Node at 5 s), or a request sent as the upstream closes it fails "connection termination".
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        common_http_protocol_options:
+          idle_timeout: 4s
+        explicit_http_config:
+          http_protocol_options: {}
     load_assignment:
       cluster_name: meta
       endpoints:
@@ -220,6 +274,15 @@ resources:
       base_interval: 1s
       max_interval: 1s
     lb_policy: ROUND_ROBIN
+    # carbon: drop an idle connection before its upstream does (PostgREST at 60 s,
+    # Node at 5 s), or a request sent as the upstream closes it fails "connection termination".
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        common_http_protocol_options:
+          idle_timeout: 4s
+        explicit_http_config:
+          http_protocol_options: {}
     load_assignment:
       cluster_name: studio
       endpoints:
