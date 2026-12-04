@@ -10,17 +10,16 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
+import { stripVTControlCharacters } from "node:util";
 import { join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PortMap } from "../worktree.js";
 import {
   assemblerCargoTargetDir,
-  assemblerMissingPrerequisite,
   cargoBinary,
-  type MachineProbe,
-  missingAssemblerDependencies,
   spawnApps,
+  spawnAssembler,
   spawnEmailPreview,
   stopAuxApps,
   whenAuxAppExits
@@ -232,6 +231,68 @@ describe("aux app lifecycle", () => {
 
     await expect(exited).resolves.toBeUndefined();
   }, 20_000);
+
+  describe("spawnAssembler", () => {
+    let out: string[];
+
+    beforeEach(() => {
+      out = [];
+      vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+        out.push(stripVTControlCharacters(String(chunk)));
+        return true;
+      });
+      vi.stubEnv("CARGO_TARGET_DIR", join(root, "target"));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    });
+
+    const spawnFakeAssembler = (code: string) =>
+      spawnAssembler({
+        root,
+        ports: { PORT_ASSEMBLER: 39004 } as unknown as PortMap,
+        alsoRunning: ["ERP", "MES"],
+        command: () => ({ file: process.execPath, args: ["-e", code] })
+      });
+
+    it("says the assembler stopped when it exits on its own, after its last error", async () => {
+      spawnFakeAssembler(
+        "console.error('lock file version 4 requires'); process.exit(101)"
+      );
+      await waitFor(() => out.join("").includes("assembler stopped"));
+      const text = out.join("");
+      expect(text).toContain(
+        "asm | assembler stopped (exit 101): see the errors above. ERP and MES are still running; fix it and run crbn up again."
+      );
+      expect(text.indexOf("lock file version 4")).toBeLessThan(
+        text.indexOf("assembler stopped")
+      );
+    }, 20_000);
+
+    it("stays quiet when crbn stops it", async () => {
+      const child = spawnFakeAssembler("setInterval(() => {}, 1 << 30)");
+      await waitFor(() => typeof child?.pid === "number");
+      stopAuxApps();
+      const node = child?.nodeChildProcess;
+      await waitFor(() => node?.exitCode !== null || node?.signalCode !== null);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(out.join("")).not.toContain("assembler stopped");
+    }, 20_000);
+
+    it("warns that the first build is slow only while no build exists", () => {
+      spawnFakeAssembler("");
+      expect(out.join("")).toContain(
+        "asm | first build: several minutes; later runs rebuild only what changed"
+      );
+      out.length = 0;
+      mkdirSync(join(root, "target", "release"), { recursive: true });
+      writeFileSync(join(root, "target", "release", "assembler"), "");
+      spawnFakeAssembler("");
+      expect(out.join("")).not.toContain("first build");
+    });
+  });
 });
 
 describe("assemblerCargoTargetDir", () => {
@@ -261,180 +322,5 @@ describe("cargoBinary", () => {
   it("is null when Rust is not installed", () => {
     const home = mkdtempSync(join(tmpdir(), "cargo-home-"));
     expect(cargoBinary({ PATH: "", CARGO_HOME: home })).toBeNull();
-  });
-});
-
-describe("missingAssemblerDependencies", () => {
-  const occtBuild = join(
-    homedir(),
-    ".cache/carbon-occt/8.0.0-p1/lib/libTKernel.a"
-  );
-  // A Debian/Ubuntu machine after the README's Linux steps.
-  const ubuntu = [
-    "/cargo/bin/cargo",
-    "/usr/bin/c++",
-    "/usr/include/fcl",
-    "/usr/include/draco",
-    "/usr/lib/x86_64-linux-gnu/libopenblas.so",
-    "/usr/bin/pkg-config",
-    "/usr/lib/x86_64-linux-gnu/pkgconfig/openssl.pc",
-    occtBuild
-  ];
-  const machine = ({
-    files = ubuntu,
-    ...overrides
-  }: Partial<MachineProbe> & { files?: string[] } = {}): MachineProbe => ({
-    env: { PATH: "/usr/bin", CARGO_HOME: "/cargo" },
-    platform: "linux",
-    arch: "x64",
-    exists: (path) => files.includes(path),
-    ...overrides
-  });
-
-  it("finds a Debian/Ubuntu install in /usr and the multiarch library directory", () => {
-    expect(missingAssemblerDependencies(machine())).toEqual([]);
-  });
-
-  it("lists every missing dependency, not only the first", () => {
-    expect(missingAssemblerDependencies(machine({ files: [] }))).toEqual([
-      "rust",
-      "compiler",
-      "fcl",
-      "draco",
-      "openblas",
-      "openssl",
-      "occt"
-    ]);
-  });
-
-  it("looks for Homebrew kegs on Apple silicon, where the build scripts do", () => {
-    const homebrew = [
-      "/cargo/bin/cargo",
-      "/opt/homebrew/opt/fcl/include/fcl",
-      "/opt/homebrew/opt/draco/include/draco",
-      "/opt/homebrew/opt/openblas/lib/libopenblas.dylib",
-      occtBuild
-    ];
-    const mac = { platform: "darwin" as const, arch: "arm64" };
-    expect(
-      missingAssemblerDependencies(machine({ ...mac, files: homebrew }))
-    ).toEqual([]);
-    // openblas-src searches only the keg on macOS, so a copy elsewhere does not link.
-    expect(
-      missingAssemblerDependencies(
-        machine({
-          ...mac,
-          files: [
-            ...homebrew.filter((file) => !file.includes("openblas")),
-            "/usr/local/lib/libopenblas.dylib"
-          ]
-        })
-      )
-    ).toEqual(["openblas"]);
-  });
-
-  it("does not count an OCCT cache without its static libraries as built", () => {
-    const files = [
-      ...ubuntu.filter((file) => file !== occtBuild),
-      join(homedir(), ".cache/carbon-occt/8.0.0-p1")
-    ];
-    expect(missingAssemblerDependencies(machine({ files }))).toEqual(["occt"]);
-  });
-
-  it.each([
-    {
-      how: "a pkg-config file on PKG_CONFIG_PATH",
-      env: { PKG_CONFIG_PATH: "/opt/ssl/lib/pkgconfig" },
-      file: "/opt/ssl/lib/pkgconfig/openssl.pc"
-    },
-    {
-      how: "OPENSSL_LIB_DIR with OPENSSL_INCLUDE_DIR",
-      env: {
-        OPENSSL_LIB_DIR: "/opt/ssl/lib",
-        OPENSSL_INCLUDE_DIR: "/opt/ssl/include"
-      },
-      file: "/opt/ssl/include"
-    },
-    {
-      how: "OPENSSL_LIB_DIR with OPENSSL_INCLUDE_DIR over a stale OPENSSL_DIR",
-      env: {
-        OPENSSL_DIR: "/opt/removed-ssl",
-        OPENSSL_LIB_DIR: "/opt/ssl/lib",
-        OPENSSL_INCLUDE_DIR: "/opt/ssl/include"
-      },
-      file: "/opt/ssl/include"
-    }
-  ])("finds OpenSSL installed elsewhere through $how", ({ env, file }) => {
-    const files = [
-      ...ubuntu.filter((path) => !path.endsWith("openssl.pc")),
-      file
-    ];
-    expect(
-      missingAssemblerDependencies(
-        machine({
-          env: { PATH: "/usr/bin", CARGO_HOME: "/cargo", ...env },
-          files
-        })
-      )
-    ).toEqual([]);
-  });
-
-  it("uses the *_PREFIX directories the build scripts honour", () => {
-    const files = [
-      "/cargo/bin/cargo",
-      "/usr/bin/c++",
-      "/opt/fcl/include/fcl",
-      "/opt/draco/include/draco",
-      "/usr/lib64/libopenblas.so",
-      "/opt/openssl",
-      "/opt/occt"
-    ];
-    const env = {
-      PATH: "/usr/bin",
-      CARGO_HOME: "/cargo",
-      FCL_PREFIX: "/opt/fcl",
-      DRACO_PREFIX: "/opt/draco",
-      OPENSSL_DIR: "/opt/openssl",
-      OCCT_PREFIX: "/opt/occt"
-    };
-    expect(missingAssemblerDependencies(machine({ env, files }))).toEqual([]);
-  });
-});
-
-describe("assemblerMissingPrerequisite", () => {
-  it("refuses native Windows even with every library present", () => {
-    const windows: MachineProbe = {
-      env: {},
-      platform: "win32",
-      arch: "x64",
-      exists: () => true
-    };
-    expect(assemblerMissingPrerequisite(windows)).not.toBeNull();
-  });
-
-  it("asks for only the OCCT build tools that are not on PATH", () => {
-    // A Mac with every library from Homebrew and no OCCT build yet.
-    const mac = (tools: string[]): MachineProbe => ({
-      env: { PATH: "/opt/homebrew/bin", CARGO_HOME: "/cargo" },
-      platform: "darwin",
-      arch: "arm64",
-      exists: (path) =>
-        [
-          "/cargo/bin/cargo",
-          "/opt/homebrew/opt/fcl/include/fcl",
-          "/opt/homebrew/opt/draco/include/draco",
-          "/opt/homebrew/opt/openblas/lib/libopenblas.dylib",
-          ...tools.map((tool) => `/opt/homebrew/bin/${tool}`)
-        ].includes(path)
-    });
-    expect(assemblerMissingPrerequisite(mac(["cmake", "ninja"]))).not.toContain(
-      "brew install"
-    );
-    expect(assemblerMissingPrerequisite(mac(["cmake"]))).toContain(
-      "brew install ninja\n"
-    );
-    expect(assemblerMissingPrerequisite(mac([]))).toContain(
-      "brew install cmake ninja\n"
-    );
   });
 });
