@@ -42,7 +42,8 @@ cd tests && pnpm exec vitest list integration/integrations/onshape
 - Panel link — an `externalIntegrationMapping` row under the panel namespace means "the panel pushes to this item". A sync connection's item row is BoM Explorer bookkeeping; the panel never reads or deletes it.
 - Panel session — the `carbon` cookie is SameSite=Lax and never reaches an iframe, so a popup mints a `cps_` token held in sessionStorage. It holds identity only, never a Supabase token: each request signs a short-lived user token. It names one company.
 - Plan and apply — PLAN reads Onshape and Carbon and stores the plan; APPLY writes it and makes no Onshape call. A cancelled review has spent its reads; a private app's calls bill the owner's yearly API quota.
-- Owned line — a BOM line a push wrote, known by its mapping row. Pushes diff owned lines and leave other manual lines alone.
+- Owned line — a BOM line a push wrote, known by its mapping row. Pushes diff owned lines. A manual line for a part Onshape writes in the same method, or in a sub-assembly method of the same push, is a duplicate the review offers to remove (`pairManualLines`, `duplicateRemovals`); other manual lines are left alone.
+- BOM only — an assembly BOM row whose `itemSource` names no part (`externalIdForBomLine` null), assumed to be a non-geometric item. No push can link it, so it is never a Conflict.
 - Active methods are never edited. A push writes into a Draft, reused only when the panel made it from the current Active method.
 - Source state — a hash of element microversions per workspace. A document's own microversion changes on any edit, a drawing's included, so it cannot say whether a part changed.
 - Release push — items at the released revision, staged under one Draft change notice. Releasing the notice activates them.

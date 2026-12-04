@@ -97,13 +97,24 @@ export function pairOwnedCopiedLines(
   target: CorrelatableLine[],
   ownedIds: ReadonlySet<string>
 ): Map<string, string> {
-  // Only a real 0: the copy keeps a null quantity (it reads as 1).
-  const paired = correlateCopiedLines(
-    source.filter((line) => line.quantity !== 0),
-    target
-  );
+  const paired = pairCopiedLines(source, target);
   for (const sourceId of paired.keys()) {
     if (!ownedIds.has(sourceId)) paired.delete(sourceId);
   }
   return paired;
+}
+
+/**
+ * Every source line's copy, paired as {@link pairOwnedCopiedLines} pairs them:
+ * a review names the Active method's lines, a push removes their copies.
+ */
+export function pairCopiedLines(
+  source: Array<CorrelatableLine & { quantity: number | null }>,
+  target: CorrelatableLine[]
+): Map<string, string> {
+  // Only a real 0: the copy keeps a null quantity (it reads as 1).
+  return correlateCopiedLines(
+    source.filter((line) => line.quantity !== 0),
+    target
+  );
 }

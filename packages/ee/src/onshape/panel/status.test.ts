@@ -174,15 +174,46 @@ describe("buildAssemblyLineStatuses", () => {
     expect(statuses[0]?.state).toBe("linked");
   });
 
-  it("falls back to the part-number match when the row names no source", () => {
+  it("reads a matched row that names no part in Onshape as BOM only, never a conflict", () => {
+    // Onshape's non-geometric BOM items: what `itemSource` holds is unverified,
+    // so a missing one and one without a document or element read the same.
     const statuses = buildAssemblyLineStatuses({
-      lines: [line("1", "WB-101", null), line("2", "WB-999", null)],
+      lines: [
+        line("1", "HOSE-1", null),
+        line("2", "CLAMP-1", {}),
+        line("3", "TAPE-1", { documentId: "d1" }),
+        line("4", "WB-999", null)
+      ],
+      mappings: [],
+      items: [
+        item("item-1", "HOSE-1"),
+        item("item-2", "CLAMP-1"),
+        item("item-3", "TAPE-1")
+      ]
+    });
+
+    expect(statuses.map((s) => [s.state, s.itemId])).toEqual([
+      ["bomOnly", "item-1"],
+      ["bomOnly", "item-2"],
+      ["bomOnly", "item-3"],
+      ["missing", null]
+    ]);
+  });
+
+  it("keeps a sourced row with an unlinked match as matched", () => {
+    const statuses = buildAssemblyLineStatuses({
+      lines: [
+        line("1", "WB-101", {
+          documentId: "d1",
+          elementId: "ps-el",
+          partId: "p1"
+        })
+      ],
       mappings: [],
       items: [item("item-1", "WB-101")]
     });
 
-    expect(statuses.map((s) => s.state)).toEqual(["matched", "missing"]);
-    expect(statuses[0]?.itemId).toBe("item-1");
+    expect(statuses[0]?.state).toBe("matched");
   });
 
   it("does not link through a mapping whose item is gone", () => {
