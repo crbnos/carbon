@@ -424,6 +424,7 @@ overrides:
 patchedDependencies:
   '@react-router/dev@7.18.5': 26f651e284eca5bd3bc5389f089a09f3ae8d2dbb58b8b3bee0321aebb2960a03
   '@vercel/react-router@1.2.6': fdc988df95f5639f888c552079014d0e615cb4c762f8c25a16d43e4498e21a6a
+  kysely@0.28.17: fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a
   linguito@0.5.2: a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9
   vite@8.3.3: bfbc624a57532fd1559f5580f0327f34a4ae87ee51b66aea3af0cbf740ad3064
   yoga-layout@2.0.1: 47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5
@@ -956,7 +957,7 @@ importers:
         version: 9.3.22
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       localforage:
         specifier: 1.10.0
         version: 1.10.0
@@ -1350,7 +1351,7 @@ importers:
         version: 9.3.22
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       localforage:
         specifier: 1.10.0
         version: 1.10.0
@@ -2199,7 +2200,7 @@ importers:
         version: 16.3.1
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       libpg-query:
         specifier: 18.1.5
         version: 18.1.5
@@ -2496,7 +2497,7 @@ importers:
         version: 6.0.11
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
@@ -2863,7 +2864,7 @@ importers:
         version: 3.54.2(@opentelemetry/core@2.12.0)(encoding@0.1.13)(express@5.2.1)(fastify@5.12.6)(typescript@7.1.0-beta)(zod@4.6.6)
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
@@ -3214,7 +3215,7 @@ importers:
         version: 3.12.0
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -4109,7 +4110,7 @@ importers:
         version: link:../apps/erp
       kysely:
         specifier: 'catalog:'
-        version: 0.28.17
+        version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       mes:
         specifier: workspace:*
         version: link:../apps/mes
@@ -27210,10 +27211,10 @@ snapshots:
 
   kysely-supabase@0.2.1(kysely@0.28.17)(supabase@2.122.1):
     dependencies:
-      kysely: 0.28.17
+      kysely: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
       supabase: 2.122.1
 
-  kysely@0.28.17: {}
+  kysely@0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a): {}
 
   lazystream@1.0.1:
     dependencies:
