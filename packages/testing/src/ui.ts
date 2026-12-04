@@ -228,17 +228,26 @@ function saveEnded(): boolean {
 
 /**
  * Runs in the page. True once the page is hydrated, React Router has no
- * navigation, reload or fetcher in flight, and no part of the page says it is busy. The framework puts its router on
- * `window.__reactRouterDataRouter`. A held revalidation (`useRevalidator` in
- * @carbon/react) starts in a microtask, so this never reads the gap before it.
+ * navigation, reload or fetcher in flight, React has put the router's location
+ * on screen, and no part of the page says it is busy. The framework puts its
+ * router on `window.__reactRouterDataRouter`. A held revalidation
+ * (`useRevalidator` in @carbon/react) starts in a microtask, so this never
+ * reads the gap before it.
+ *
+ * React Router changes the URL and goes idle first, then renders the page in a
+ * transition: until React commits it, the page shows the last location, whose
+ * links still point where they did. `AppState` sets `data-app-location` to the
+ * key of the location it commits.
  */
 function isAppIdle(): boolean {
   // A literal: the function runs in the page, without this module.
-  if (!document.documentElement.hasAttribute("data-app-hydrated")) return false;
+  const html = document.documentElement;
+  if (!html.hasAttribute("data-app-hydrated")) return false;
   const router = Reflect.get(window, "__reactRouterDataRouter");
   if (!router) return false;
-  const { navigation, revalidation, fetchers } = router.state;
+  const { navigation, revalidation, fetchers, location } = router.state;
   if (navigation.state !== "idle" || revalidation !== "idle") return false;
+  if (html.getAttribute("data-app-location") !== location.key) return false;
   for (const fetcher of fetchers.values()) {
     if (fetcher.state !== "idle") return false;
   }
