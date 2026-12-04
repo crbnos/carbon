@@ -6,8 +6,8 @@
 //
 // postgrest-js types the same thing, but it resolves every embed by scanning
 // the foreign keys of the whole schema, about 11,000 type instantiations per
-// query. Here each relation's incoming foreign keys are indexed once per
-// program (`IncomingOf`), and a query costs a few hundred.
+// query. An embed names the relation it reaches, so here only that relation's
+// and T's own foreign keys are read, and a query costs a few hundred.
 //
 // Supported, because the code uses it: `*`, columns, `alias:column`, embeds
 // by table, foreign key name or foreign key column (`rel(…)`, `rel!fk(…)`,
@@ -45,16 +45,6 @@ type OutgoingOf<T> =
   }
     ? Extract<F[number], ForeignKey>
     : never;
-
-// Every foreign key that points at T, with the relation it comes from. The
-// checker caches it per T, so the schema is scanned once per target.
-type IncomingOf<T> = {
-  [S in RelationName]: OutgoingOf<S> extends infer F
-    ? F extends ForeignKey & { referencedRelation: T }
-      ? { from: S; key: F }
-      : never
-    : never;
-}[RelationName];
 
 /** In place of a value the select string cannot produce, with the reason. */
 export type SelectError<Message extends string> = {
@@ -116,7 +106,7 @@ type NotNull<
 type Target = { to: string; many: boolean; nullable: boolean };
 
 // Every way `name!hint` reaches another relation from T: an outgoing key to
-// that relation (or on that column), or an incoming key from it.
+// that relation (or on that column), or a key of relation N that points at T.
 type Targets<T extends string, N extends string, H extends string> =
   | (OutgoingOf<T> extends infer F
       ? F extends ForeignKey
@@ -139,19 +129,14 @@ type Targets<T extends string, N extends string, H extends string> =
           : never
         : never
       : never)
-  | (IncomingOf<T> extends infer I
-      ? I extends {
-          from: infer S extends string;
-          key: infer F extends ForeignKey;
-        }
-        ? S extends N
-          ? H extends "" | F["foreignKeyName"] | F["columns"][0]
-            ? {
-                to: S;
-                many: F["isOneToOne"] extends true ? false : true;
-                nullable: true;
-              }
-            : never
+  | (OutgoingOf<N> extends infer F
+      ? F extends ForeignKey & { referencedRelation: T }
+        ? H extends "" | F["foreignKeyName"] | F["columns"][0]
+          ? {
+              to: N;
+              many: F["isOneToOne"] extends true ? false : true;
+              nullable: true;
+            }
           : never
         : never
       : never);
