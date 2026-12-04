@@ -483,9 +483,12 @@ async function e2eSuite(
     async built() {
       if (!buildsApps(options)) return;
       const start = performance.now();
+      // A test build: no brotli copies and no minifying (packages/dev/vite.js).
       const built = await runInherit(
-        "pnpm",
+        "env",
         [
+          "CARBON_TEST_BUILD=1",
+          "pnpm",
           "exec",
           "turbo",
           "run",

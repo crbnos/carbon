@@ -274,7 +274,7 @@ jobs:
       # (guides, tests). The push trigger's paths are these.
       - name: Key the build by its files
         id: key
-        run: echo "key=e2e-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=e2e-test-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
       - name: Look for the build in the cache
         id: cached
         uses: actions/cache/restore@v6
@@ -296,6 +296,9 @@ jobs:
         env:
           # What the image build gives it (build-images.sh).
           NODE_OPTIONS: --max-old-space-size=4096
+          # No brotli copies and no minifying: the tests serve it on localhost
+          # (packages/dev/vite.js). Its cache key says so.
+          CARBON_TEST_BUILD: "1"
         run: |
           pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
           tar -cf - apps/erp/build apps/mes/build | zstd -T0 -3 -q -o "$RUNNER_TEMP/e2e-apps.tar.zst"

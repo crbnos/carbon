@@ -16,7 +16,8 @@
         "!**/*.test.tsx",
         "!**/__tests__/**"
       ],
-      "env": ["VERCEL"],
+      // A test build (packages/dev/vite.js) is cached apart from production.
+      "env": ["VERCEL", "CARBON_TEST_BUILD"],
       "outputs": [
         "dist/**",
         "build/**",
