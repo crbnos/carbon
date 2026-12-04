@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// A JSON caller has no `undefined`: it leaves a contact field out to keep it
+// and sends null to clear it. The contact and its link to the customer or
+// supplier are written together, or not at all.
+
+import { type Company, seed } from "@tests/helpers/company";
+import { expect, test } from "@tests/helpers/test";
+import { describe } from "vitest";
+import { updateSupplierContact } from "~/modules/purchasing/purchasing.server";
+import { updateCustomerContact } from "~/modules/sales/sales.server";
+
+type Party = "customer" | "supplier";
+
+/** A contact "Ada Lovelace" with a title, linked to the party at its first
+ *  location; a second location to move it to. */
+async function contact(company: Company, party: Party) {
+  const id = (key: string) => `${company.prefix}-${party}-${key}`;
+  const partyId =
+    party === "customer" ? company.customerId : company.supplierId;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("contact")
+      .values({
+        id: id("person"),
+        firstName: "Ada",
+        lastName: "Lovelace",
+        title: "Buyer",
+        companyId: company.companyId
+      })
+      .execute();
+    await trx
+      .insertInto("address")
+      .values([
+        { id: id("address-1"), companyId: company.companyId },
+        { id: id("address-2"), companyId: company.companyId }
+      ])
+      .execute();
+    for (const n of [1, 2]) {
+      const location = {
+        id: id(`location-${n}`),
+        addressId: id(`address-${n}`),
+        name: `Plant ${n}`,
+        companyId: company.companyId
+      };
+      if (party === "customer") {
+        await trx
+          .insertInto("customerLocation")
+          .values({ ...location, customerId: partyId })
+          .execute();
+      } else {
+        await trx
+          .insertInto("supplierLocation")
+          .values({ ...location, supplierId: partyId })
+          .execute();
+      }
+    }
+    if (party === "customer") {
+      await trx
+        .insertInto("customerContact")
+        .values({
+          id: id("link"),
+          customerId: partyId,
+          contactId: id("person"),
+          customerLocationId: id("location-1"),
+          companyId: company.companyId
+        })
+        .execute();
+    } else {
+      await trx
+        .insertInto("supplierContact")
+        .values({
+          id: id("link"),
+          supplierId: partyId,
+          contactId: id("person"),
+          supplierLocationId: id("location-1"),
+          companyId: company.companyId
+        })
+        .execute();
+    }
+  });
+  return {
+    contactId: id("person"),
+    first: id("location-1"),
+    second: id("location-2")
+  };
+}
+
+async function stored(company: Company, party: Party, contactId: string) {
+  const person = await company.db
+    .selectFrom("contact")
+    .select(["firstName", "lastName", "title"])
+    .where("id", "=", contactId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const link =
+    party === "customer"
+      ? await company.db
+          .selectFrom("customerContact")
+          .select("customerLocationId as locationId")
+          .where("contactId", "=", contactId)
+          .executeTakeFirstOrThrow()
+      : await company.db
+          .selectFrom("supplierContact")
+          .select("supplierLocationId as locationId")
+          .where("contactId", "=", contactId)
+          .executeTakeFirstOrThrow();
+  return { ...person, locationId: link.locationId };
+}
+
+/** Each party's update, with its location under the party's own key. */
+const updates = {
+  customer: (
+    ctx: Parameters<typeof updateCustomerContact>[0],
+    contactId: string,
+    fields: Record<string, string | null>,
+    locationId?: string
+  ) =>
+    updateCustomerContact(ctx, {
+      contactId,
+      contact: fields,
+      ...(locationId ? { customerLocationId: locationId } : {})
+    }),
+  supplier: (
+    ctx: Parameters<typeof updateSupplierContact>[0],
+    contactId: string,
+    fields: Record<string, string | null>,
+    locationId?: string
+  ) =>
+    updateSupplierContact(ctx, {
+      contactId,
+      contact: fields,
+      ...(locationId ? { supplierLocationId: locationId } : {})
+    })
+};
+
+describe.each(["customer", "supplier"] as const)(
+  "a %s contact update",
+  (party) => {
+    test("clears a field sent as null and keeps one left out", async ({
+      as,
+      company
+    }) => {
+      const { contactId, first } = await contact(company, party);
+
+      const result = await updates[party](as.system(), contactId, {
+        title: null
+      });
+
+      expect(result.error).toBeNull();
+      expect(await stored(company, party, contactId)).toEqual({
+        firstName: "Ada",
+        lastName: "Lovelace",
+        title: null,
+        locationId: first
+      });
+    });
+
+    test("writes a location sent without custom fields", async ({
+      as,
+      company
+    }) => {
+      const { contactId, second } = await contact(company, party);
+
+      const result = await updates[party](as.system(), contactId, {}, second);
+
+      expect(result.error).toBeNull();
+      expect((await stored(company, party, contactId)).locationId).toBe(second);
+    });
+
+    test("refuses to leave a contact with no name and no email, and moves no location", async ({
+      as,
+      company
+    }) => {
+      const { contactId, first, second } = await contact(company, party);
+
+      const result = await updates[party](
+        as.system(),
+        contactId,
+        { firstName: null, lastName: null, email: null },
+        second
+      );
+
+      expect(result.error).toMatchObject({
+        category: "rule",
+        message: "Enter a name or an email"
+      });
+      expect(await stored(company, party, contactId)).toEqual({
+        firstName: "Ada",
+        lastName: "Lovelace",
+        title: "Buyer",
+        locationId: first
+      });
+    });
+  }
+);
