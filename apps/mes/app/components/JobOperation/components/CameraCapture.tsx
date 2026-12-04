@@ -18,49 +18,13 @@ import type { RefObject } from "react";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { LuCamera, LuImage, LuRefreshCw } from "react-icons/lu";
-
-type CameraStatus =
-  | "starting"
-  | "live"
-  // The operator or the browser said no; they can allow it and try again.
-  | "denied"
-  // Another app holds the camera.
-  | "busy"
-  // No camera, or it went away (unplugged, privacy switch).
-  | "unavailable"
-  // The page may not use a camera at all (not HTTPS, or a permissions policy).
-  | "unsupported";
-
-const CONSTRAINTS: MediaStreamConstraints = {
-  audio: false,
-  // A tablet's rear camera where it has one; the best a webcam offers.
-  video: {
-    facingMode: { ideal: "environment" },
-    width: { ideal: 3840 },
-    height: { ideal: 2160 }
-  }
-};
-
-function statusForError(error: unknown): CameraStatus {
-  if (!(error instanceof DOMException)) return "unavailable";
-  switch (error.name) {
-    case "NotAllowedError":
-      return "denied";
-    case "SecurityError":
-      return "unsupported";
-    case "NotReadableError":
-    case "AbortError":
-      return "busy";
-    default:
-      return "unavailable";
-  }
-}
+import type { CameraStatus } from "#/utils/camera";
+import { captureFrame, startCamera } from "#/utils/camera";
 
 /**
- * The webcam, for as long as the returned ref's video element is mounted.
- * The stream starts when the element mounts and stops when it unmounts, so a
- * window that closes, or a parent that unmounts, never leaves the camera on.
- * Remount the element (a new `key`) to ask again.
+ * The webcam, for as long as the returned ref's video element is mounted:
+ * closing the window, or unmounting its parent, turns the camera off. Remount
+ * the element (a new `key`) to ask again.
  */
 function useCameraStream(shutter: RefObject<HTMLButtonElement>) {
   const [status, setStatus] = useState<CameraStatus>("starting");
@@ -73,89 +37,21 @@ function useCameraStream(shutter: RefObject<HTMLButtonElement>) {
       stopRef.current = null;
       videoElement.current = video;
       if (!video) return;
-
-      if (typeof navigator.mediaDevices?.getUserMedia !== "function") {
-        setStatus("unsupported");
-        return;
-      }
-
-      let stream: MediaStream | null = null;
-      let stopped = false;
-      stopRef.current = () => {
-        stopped = true;
-        for (const track of stream?.getTracks() ?? []) track.stop();
-        video.srcObject = null;
-      };
-
-      setStatus("starting");
-      navigator.mediaDevices
-        .getUserMedia(CONSTRAINTS)
-        .then((s) => {
-          stream = s;
-          // Closed while the browser asked for permission.
-          if (stopped) {
-            for (const track of s.getTracks()) track.stop();
-            return;
-          }
-          for (const track of s.getVideoTracks()) {
-            track.addEventListener("ended", () => {
-              if (!stopped) setStatus("unavailable");
-            });
-          }
-          // Live once there is a frame to take, not when the stream opens.
-          // The shutter was disabled when the window placed focus, so focus
-          // it now: Enter takes the photo.
-          video.addEventListener(
-            "loadeddata",
-            () => {
-              if (stopped) return;
-              flushSync(() => setStatus("live"));
-              shutter.current?.focus();
-            },
-            { once: true }
-          );
-          video.srcObject = s;
-        })
-        .catch((error: unknown) => {
-          if (!stopped) setStatus(statusForError(error));
-        });
+      stopRef.current = startCamera(video, (next) => {
+        if (next !== "live") return setStatus(next);
+        // The shutter was disabled when the window placed focus, so focus it
+        // now: Enter takes the photo.
+        flushSync(() => setStatus("live"));
+        shutter.current?.focus();
+      });
     },
     [shutter]
   );
 
-  const takeFrame = async () => {
-    const video = videoElement.current;
-    const live = (video?.srcObject as MediaStream | null)
-      ?.getVideoTracks()
-      .some((track) => track.readyState === "live");
-    return video && live ? grabFrame(video) : null;
-  };
+  const takeFrame = async () =>
+    videoElement.current ? captureFrame(videoElement.current) : null;
 
   return { videoRef, status, takeFrame };
-}
-
-/** One frame of the video, as a full-size JPEG. */
-function grabFrame(video: HTMLVideoElement): Promise<File | null> {
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const context = canvas.getContext("2d");
-  if (!context || canvas.width === 0) return Promise.resolve(null);
-  context.drawImage(video, 0, 0);
-  return new Promise((resolve) =>
-    canvas.toBlob(
-      (blob) =>
-        resolve(
-          blob
-            ? new File([blob], `photo-${Date.now()}.jpg`, {
-                type: "image/jpeg"
-              })
-            : null
-        ),
-      "image/jpeg",
-      0.92
-    )
-  );
 }
 
 type Props = {
