@@ -30725,15 +30725,9 @@ msgstr "प्रतिस्थापित"
 msgid "Superseded By"
 msgstr "द्वारा प्रतिस्थापित"
 
-msgid "Superseded By Version"
-msgstr "प्रतिस्थापक संस्करण"
-
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn} को संस्करण {0} द्वारा प्रतिस्थापित"
-
-msgid "Superseded Date"
-msgstr "प्रतिस्थापन तिथि"
 
 msgid "Supersedes"
 msgstr "अधिक्रमण करता है"

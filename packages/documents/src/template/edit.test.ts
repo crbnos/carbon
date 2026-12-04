@@ -197,6 +197,50 @@ describe("a document's own layout", () => {
   });
 });
 
+describe("a production record's fixed blocks", () => {
+  const record = resolveTemplate("productionRecord", null);
+
+  it("prints Identification right after the header whatever the order", () => {
+    const order = [
+      "header",
+      "recordSignOff",
+      "recordMaterials",
+      "recordSteps",
+      "recordScrap",
+      "recordOutput",
+      "recordPurchases",
+      "recordIdentification"
+    ];
+    expect(
+      ids(applyDocumentEdit(record, { blocks: {}, settings: { order } }).blocks)
+    ).toEqual([
+      "header",
+      "recordIdentification",
+      "recordSignOff",
+      "recordMaterials",
+      "recordSteps",
+      "recordScrap",
+      "recordOutput",
+      "recordPurchases"
+    ]);
+  });
+
+  // The preview prints a draft no save check has seen.
+  it("prints a block that must print even when the edit hides it", () => {
+    const printed = applyDocumentEdit(record, {
+      blocks: {
+        recordSignOff: { visible: false },
+        recordScrap: { visible: false }
+      },
+      settings: {}
+    });
+    expect([
+      block(printed, "recordSignOff")?.visible,
+      block(printed, "recordScrap")?.visible
+    ]).toEqual([true, false]);
+  });
+});
+
 describe("diffDocumentEdit", () => {
   it("is empty when nothing changed", () => {
     const template = companyTemplate();
@@ -323,6 +367,57 @@ describe("diffDocumentEdit", () => {
       diffDocumentEdit("purchaseOrder", base, { ...base, blocks }).settings
         .order
     ).toEqual(ids(blocks));
+  });
+
+  describe("a template that lists the watermark before the header", () => {
+    const base = resolveTemplate("salesInvoice", null);
+    const move = (blocks: DocumentBlock[], id: string, after: string) => {
+      const moved = blocks.find((b) => b.id === id)!;
+      return blocks
+        .filter((b) => b !== moved)
+        .flatMap((b) => (b.id === after ? [b, moved] : [b]));
+    };
+    // A document reopened after any saved move: its rail starts at the header.
+    const rail = move(base.blocks, "watermark", "header");
+
+    it("starts the template's own list at the watermark", () => {
+      expect(ids(base.blocks).slice(0, 2)).toEqual(["watermark", "header"]);
+    });
+
+    it("keeps no order once a block is moved and moved back", () => {
+      const back = move(move(rail, "notes", "terms"), "notes", "parties");
+      expect(ids(back)).toEqual(ids(rail));
+      expect(
+        diffDocumentEdit("salesInvoice", base, { ...base, blocks: back })
+          .settings.order
+      ).toBeUndefined();
+    });
+
+    it("keeps the order after a real move", () => {
+      const moved = move(rail, "notes", "terms");
+      expect(
+        diffDocumentEdit("salesInvoice", base, { ...base, blocks: moved })
+          .settings.order
+      ).toEqual(ids(moved));
+    });
+
+    // A crafted draft can repeat a block; the save must still see it to refuse it.
+    it("keeps the order when a block is listed twice", () => {
+      const twice = [...rail, rail.find((b) => b.id === "terms")!];
+      expect(
+        diffDocumentEdit("salesInvoice", base, { ...base, blocks: twice })
+          .settings.order
+      ).toEqual(ids(twice));
+    });
+
+    it("keeps no order for an added section that was not moved", () => {
+      expect(
+        diffDocumentEdit("salesInvoice", base, {
+          ...base,
+          blocks: [...rail, addedBlock]
+        }).settings
+      ).toEqual({ added: [addedBlock] });
+    });
   });
 
   it("keeps the header parts the draft sets", () => {

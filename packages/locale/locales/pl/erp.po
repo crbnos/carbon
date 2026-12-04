@@ -30725,15 +30725,9 @@ msgstr "Zastąpiona"
 msgid "Superseded By"
 msgstr "Zastąpione przez"
 
-msgid "Superseded By Version"
-msgstr "Zastąpiona przez wersję"
-
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "Zastąpiona przez wersję {0} dnia {supersededOn}"
-
-msgid "Superseded Date"
-msgstr "Data zastąpienia"
 
 msgid "Supersedes"
 msgstr "Zastępuje"

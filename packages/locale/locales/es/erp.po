@@ -30725,15 +30725,9 @@ msgstr "Reemplazado"
 msgid "Superseded By"
 msgstr "Reemplazado por"
 
-msgid "Superseded By Version"
-msgstr "Reemplazado por la versión"
-
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "Reemplazado por la versión {0} el {supersededOn}"
-
-msgid "Superseded Date"
-msgstr "Fecha de Reemplazo"
 
 msgid "Supersedes"
 msgstr "Reemplaza"

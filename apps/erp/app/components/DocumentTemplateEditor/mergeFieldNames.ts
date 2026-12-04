@@ -216,8 +216,6 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   Status: msg`Status`,
   "Step Name": msg`Step Name`,
   Subtotal: msg`Subtotal`,
-  "Superseded By Version": msg`Superseded By Version`,
-  "Superseded Date": msg`Superseded Date`,
   Supplier: msg`Supplier`,
   "Supplier Address": msg`Supplier Address`,
   "Supplier Address Line 2": msg`Supplier Address Line 2`,

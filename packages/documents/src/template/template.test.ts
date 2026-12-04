@@ -35,6 +35,32 @@ describe("resolveTemplate", () => {
     });
   });
 
+  // The Superseded notice is in Identification: it must sit under the heading.
+  it("keeps Identification right after the header when a stored template moves it", () => {
+    const record = getDefaultTemplate("productionRecord");
+    const identification = record.blocks.filter(
+      (block) => block.type === "recordIdentification"
+    );
+    const stored = [
+      ...record.blocks.filter((block) => block.type !== "recordIdentification"),
+      ...identification
+    ];
+    expect(
+      resolveTemplate("productionRecord", { blocks: stored }).blocks.map(
+        (block) => block.type
+      )
+    ).toEqual([
+      "header",
+      "recordIdentification",
+      "recordMaterials",
+      "recordSteps",
+      "recordScrap",
+      "recordOutput",
+      "recordPurchases",
+      "recordSignOff"
+    ]);
+  });
+
   it("falls back to the default template when nothing is stored", () => {
     expect(resolveTemplate("salesInvoice", undefined)).toEqual(DEFAULT_INVOICE);
     expect(resolveTemplate("salesInvoice", { blocks: [] })).toEqual(

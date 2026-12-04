@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { JSONContent } from "@carbon/react";
-import { BLOCK_META } from "../defaults";
+import { BLOCK_META } from "../blockMeta";
 import { TOKEN_RE } from "../merge";
 import {
   allMergeFields,

@@ -7,20 +7,24 @@
 // with the job.
 
 import type { ServiceContext } from "@carbon/api/service-fn.server";
-import type {
-  DocumentEdit,
-  DocumentTemplate
+import {
+  type DocumentBlock,
+  type DocumentEdit,
+  type DocumentTemplate,
+  resolveTemplate
 } from "@packages/documents/src/template";
 import { getPrintedTemplate } from "@packages/lib/src/document-edit.server";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
+import { describe } from "vitest";
 import {
   confirmProductionRecordVersion,
   getProductionRecordVersions,
   reviewProductionRecordVersion
 } from "~/modules/production/production.service";
+import { saveDocumentEdit } from "~/modules/settings/settings.server";
 import { saveDocumentEditRow } from "~/modules/settings/settings.service";
 
 const NOW = "2026-11-02T08:00:00.000Z";
@@ -205,4 +209,109 @@ test("deleting the job deletes its Production Record edit", async ({
   );
 
   expect(await editOf(f, jobId)).toBeUndefined();
+});
+
+describe("saving a Production Record edit through the operation", () => {
+  const JOBS = { "production.jobs": "all" } as const;
+  const record = resolveTemplate("productionRecord", null);
+  /** What the editor posts: the whole draft, as the route sends it. */
+  const draft = (
+    jobId: string,
+    blocks: DocumentBlock[] = record.blocks,
+    settings: DocumentTemplate["settings"] = record.settings
+  ) => ({
+    documentType: "productionRecord" as const,
+    documentId: jobId,
+    blocks,
+    settings
+  });
+  const withBlock = (id: string, change: Partial<DocumentBlock>) =>
+    record.blocks.map((b) =>
+      b.id === id ? ({ ...b, ...change } as DocumentBlock) : b
+    );
+  const words: DocumentBlock = {
+    id: "words",
+    type: "richText",
+    visible: true,
+    content: { type: "doc", content: [] }
+  };
+
+  // A crafted request skips the editor; the save is the one gate left.
+  test.for([
+    [
+      "an added built-in section",
+      () => [
+        ...record.blocks,
+        { id: "moreMaterials", type: "recordMaterials", visible: true }
+      ]
+    ],
+    [
+      "a section listed twice",
+      () => [
+        ...record.blocks,
+        record.blocks.find((b) => b.id === "recordScrap")!
+      ]
+    ],
+    ["a hidden sign-off", () => withBlock("recordSignOff", { visible: false })]
+  ] as const)(
+    "refuses %s and writes no edit",
+    async ([name, blocks], { as, company: f }) => {
+      const jobId = await jobWithStatus(
+        f,
+        `record-edit-${name.replaceAll(" ", "-")}`
+      );
+      const result = await saveDocumentEdit(
+        as.employee(JOBS),
+        draft(jobId, blocks() as DocumentBlock[])
+      );
+      expect(result.error?.category).toBe("validation");
+      expect(await editOf(f, jobId)).toBeUndefined();
+    }
+  );
+
+  test("refuses a changed record value and writes no edit", async ({
+    as,
+    company: f
+  }) => {
+    const jobId = await jobWithStatus(f, "record-edit-value");
+    const result = await saveDocumentEdit(
+      as.employee(JOBS),
+      draft(jobId, record.blocks, {
+        ...record.settings,
+        valueEdits: { document: { "job.number": "JOB-9" } }
+      })
+    );
+    expect(result.error?.category).toBe("validation");
+    expect(await editOf(f, jobId)).toBeUndefined();
+  });
+
+  test("refuses a caller without Edit on Jobs", async ({ as, company: f }) => {
+    const jobId = await jobWithStatus(f, "record-edit-view-only");
+    const result = await saveDocumentEdit(
+      as.employee({ "production.jobs": ["view"] }),
+      draft(jobId, withBlock("recordScrap", { visible: false }))
+    );
+    expect(result.error?.category).toBe("forbidden");
+    expect(await editOf(f, jobId)).toBeUndefined();
+  });
+
+  test("saves a renamed heading and an added text section", async ({
+    as,
+    company: f
+  }) => {
+    const jobId = await jobWithStatus(f, "record-edit-valid");
+    const blocks = [
+      ...withBlock("recordMaterials", { text: { heading: "Parts used" } }),
+      words
+    ];
+    const result = await saveDocumentEdit(
+      as.employee(JOBS),
+      draft(jobId, blocks)
+    );
+    expect(result.error).toBeNull();
+    expect(await editOf(f, jobId)).toEqual({
+      blocks: { recordMaterials: { text: { heading: "Parts used" } } },
+      settings: { added: [words] }
+    });
+  });
 });

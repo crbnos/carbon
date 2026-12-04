@@ -30725,15 +30725,9 @@ msgstr "대체됨"
 msgid "Superseded By"
 msgstr "대체 품목"
 
-msgid "Superseded By Version"
-msgstr "대체 버전"
-
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn}에 버전 {0}(으)로 대체됨"
-
-msgid "Superseded Date"
-msgstr "대체일"
 
 msgid "Supersedes"
 msgstr "대체 대상"

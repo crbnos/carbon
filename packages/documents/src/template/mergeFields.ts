@@ -272,8 +272,6 @@ const PRODUCTION_RECORD_MERGE_FIELDS = [
   locked("record.reviewedDate", "Review Date", "Production Record"),
   locked("record.confirmedBy", "Confirmed By", "Production Record"),
   locked("record.confirmedDate", "Confirmation Date", "Production Record"),
-  locked("record.supersededBy", "Superseded By Version", "Production Record"),
-  locked("record.supersededDate", "Superseded Date", "Production Record"),
   locked("company.name", "Company Name", "Company")
 ] as const satisfies readonly MergeField[];
 

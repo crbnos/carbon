@@ -15,7 +15,7 @@ import {
   HEADER_TEXT_KEYS,
   type HeaderOptions,
   type HeaderParts,
-  keepSummaryWithLineItems,
+  withFixedPlaces,
   type TextProblem,
   validateDocumentEdit,
   validateTemplateText
@@ -513,7 +513,7 @@ function createEditorStore(props: DocumentTemplateProps) {
         const to = s.blocks.findIndex((b) => b.id === overId);
         if (from === -1 || to === -1) return {};
         return {
-          blocks: keepSummaryWithLineItems(arrayMove(s.blocks, from, to))
+          blocks: withFixedPlaces(arrayMove(s.blocks, from, to))
         };
       }),
     updateBlock: (id, patch) =>

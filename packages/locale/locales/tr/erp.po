@@ -30725,15 +30725,9 @@ msgstr "Yerine geçildi"
 msgid "Superseded By"
 msgstr "Yerine Geçirildi"
 
-msgid "Superseded By Version"
-msgstr "Yerine Geçen Sürüm"
-
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn} tarihinde {0} sürümü ile yerine geçildi"
-
-msgid "Superseded Date"
-msgstr "Yerine Geçme Tarihi"
 
 msgid "Supersedes"
 msgstr "Yerine Geçer"

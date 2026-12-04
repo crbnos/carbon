@@ -26,12 +26,10 @@ export const productionRecordTexts = {
     { key: "day", kind: "text", default: "day" },
     { key: "days", kind: "text", default: "days" },
     { key: "correctionReason", kind: "heading", default: "Correction reason" },
-    {
-      key: "supersededNotice",
-      kind: "text",
-      default:
-        "Superseded by version {record.supersededBy} on {record.supersededDate}"
-    },
+    // The words around the replacing version's number and date, which print
+    // from the record. A blank one prints its default: the notice always shows.
+    { key: "supersededBy", kind: "text", default: "Superseded by version" },
+    { key: "supersededOn", kind: "text", default: "on" },
     // A Superseded version whose replacement is not known.
     { key: "supersededNoticeUndated", kind: "text", default: "Superseded" }
   ],

@@ -172,9 +172,13 @@ export function BodyBlockList() {
   const summaryBlock = hasLineItems
     ? shownBlocks.find((b) => b.type === "summary")
     : undefined;
-  const sortableBlocks = summaryBlock
-    ? shownBlocks.filter((b) => b.id !== summaryBlock.id)
-    : shownBlocks;
+  // A block that stays under the header prints first and is not draggable.
+  const pinnedBlocks = shownBlocks.filter(
+    (b) => BLOCK_META[b.type].staysUnderHeader
+  );
+  const sortableBlocks = shownBlocks.filter(
+    (b) => b.id !== summaryBlock?.id && !pinnedBlocks.includes(b)
+  );
   const sensors = useSensors(
     useSensor(PointerSensor, POINTER_SENSOR_OPTIONS),
     useSensor(KeyboardSensor)
@@ -187,7 +191,7 @@ export function BodyBlockList() {
     }
   };
 
-  if (sortableBlocks.length === 0) {
+  if (sortableBlocks.length === 0 && pinnedBlocks.length === 0) {
     return (
       <p className="px-1.5 py-2 text-sm text-muted-foreground">
         <Trans>No blocks on the page</Trans>
@@ -206,6 +210,9 @@ export function BodyBlockList() {
         strategy={verticalListSortingStrategy}
       >
         <div className="flex flex-col gap-1">
+          {pinnedBlocks.map((block) => (
+            <StaticBlockRow key={block.id} id={block.id} />
+          ))}
           {sortableBlocks.map((block) => (
             <Fragment key={block.id}>
               <BlockRow id={block.id} />

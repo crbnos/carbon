@@ -30725,15 +30725,9 @@ msgstr "置換済"
 msgid "Superseded By"
 msgstr "置き換えられた"
 
-msgid "Superseded By Version"
-msgstr "置換先バージョン"
-
 #. placeholder {0}: supersededBy.version
 msgid "Superseded by version {0} on {supersededOn}"
 msgstr "{supersededOn}にバージョン{0}で置換済"
-
-msgid "Superseded Date"
-msgstr "置換日"
 
 msgid "Supersedes"
 msgstr "置き換える"

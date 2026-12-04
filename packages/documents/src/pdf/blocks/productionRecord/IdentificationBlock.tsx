@@ -36,6 +36,21 @@ export function IdentificationBlock({
     block,
     data.vars
   );
+  // The notice must always print: a blank text prints its default words.
+  const words = (
+    key: "supersededBy" | "supersededOn" | "supersededNoticeUndated"
+  ) =>
+    t(key) ||
+    (productionRecordTexts.recordIdentification.find(
+      (entry) => entry.key === key
+    )?.default ??
+      "");
+  // The version and date print from code, so no wording can drop or change them.
+  const supersededNotice = !data.superseded
+    ? null
+    : data.superseded.version === null
+      ? words("supersededNoticeUndated")
+      : `${words("supersededBy")} ${data.superseded.version} ${words("supersededOn")} ${data.superseded.date}`;
   const id = data.identification;
   const duration =
     id.durationDays === null
@@ -73,11 +88,9 @@ export function IdentificationBlock({
 
   return (
     <View style={tw("flex flex-col text-[9px] text-gray-800")}>
-      {data.superseded ? (
+      {supersededNotice ? (
         <Text style={tw("mb-4 border border-gray-400 p-2 font-bold")}>
-          {data.superseded.version !== null
-            ? t("supersededNotice")
-            : t("supersededNoticeUndated")}
+          {supersededNotice}
         </Text>
       ) : null}
       <View style={tw("flex flex-col gap-[3px]")}>

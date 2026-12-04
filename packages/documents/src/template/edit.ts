@@ -5,11 +5,8 @@
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
 import type { PartNumberDisplay } from "../utils/part-number";
-import {
-  BLOCK_META,
-  extensionSupport,
-  keepSummaryWithLineItems
-} from "./defaults";
+import { BLOCK_META } from "./blockMeta";
+import { extensionSupport, withFixedPlaces } from "./defaults";
 import { lockedTokens } from "./mergeFields";
 import type {
   DocumentBlock,
@@ -200,7 +197,7 @@ function orderedBlocks(
   for (const block of added) if (!placed.has(block.id)) result.push(block);
   const header = result.find((block) => block.type === "header");
   const body = result.filter((block) => block !== header);
-  return keepSummaryWithLineItems(header ? [header, ...body] : body);
+  return withFixedPlaces(header ? [header, ...body] : body);
 }
 
 /** The template as this one document prints it. */
@@ -218,7 +215,10 @@ export function applyDocumentEdit<
         ...block,
         text: { ...block.text, ...change.text },
         hidden: hiddenWith(block.hidden, change),
-        visible: change.visible ?? block.visible
+        // A block the editor offers no switch for prints, whatever the edit says.
+        visible:
+          BLOCK_META[block.type].hideable === false ||
+          (change.visible ?? block.visible)
       };
       for (const field of ownEditFields(block.type)) {
         if (change[field] !== undefined)
@@ -329,8 +329,17 @@ export function diffDocumentEdit(
   const added = edited.blocks.filter((block) => !templateIds.has(block.id));
   if (added.length > 0) settings.added = added;
   const draftIds = edited.blocks.map((block) => block.id);
+  // Compared as printed: the header always prints first, so a template listing
+  // the watermark before it must not read as a move.
+  const printedIds = (order: string[]) =>
+    orderedBlocks(base.blocks, { added, order }).map((block) => block.id);
   const defaultIds = [...base.blocks, ...added].map((block) => block.id);
-  if (JSON.stringify(draftIds) !== JSON.stringify(defaultIds)) {
+  // A repeated id is kept so validateDocumentEdit refuses it.
+  if (
+    new Set(draftIds).size !== draftIds.length ||
+    JSON.stringify(printedIds(draftIds)) !==
+      JSON.stringify(printedIds(defaultIds))
+  ) {
     settings.order = draftIds;
   }
   const headerOptions = Object.fromEntries(

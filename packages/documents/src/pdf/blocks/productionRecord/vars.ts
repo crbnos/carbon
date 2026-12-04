@@ -5,14 +5,11 @@
 import type { MergeToken } from "../../../template";
 import type { ProductionRecordPrint } from "./types";
 
-/** Merge-field variables for the Production Record: the titles and the superseded notice print them. */
+/** Merge-field variables for the Production Record: the titles print them. */
 export function buildProductionRecordVars(
-  data: Pick<
-    ProductionRecordPrint,
-    "version" | "identification" | "signOff" | "superseded"
-  >
+  data: Pick<ProductionRecordPrint, "version" | "identification" | "signOff">
 ): Record<MergeToken<"productionRecord">, string> {
-  const { identification: id, signOff, superseded } = data;
+  const { identification: id, signOff } = data;
   return {
     "job.number": id.job,
     "job.item": id.item,
@@ -24,9 +21,6 @@ export function buildProductionRecordVars(
     "record.reviewedDate": signOff.reviewed.date,
     "record.confirmedBy": signOff.confirmed.name,
     "record.confirmedDate": signOff.confirmed.date,
-    "record.supersededBy":
-      superseded?.version == null ? "" : String(superseded.version),
-    "record.supersededDate": superseded?.date ?? "",
     "company.name": id.company
   };
 }

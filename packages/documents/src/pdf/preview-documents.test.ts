@@ -511,6 +511,52 @@ describe("DOCUMENT_PDFS", () => {
     expect(qa).toBeLessThan(words.indexOf("4. Scrap"));
   }, 30000);
 
+  // One edit prints on every version of a job: no wording may drop the replacing
+  // version or its date, or leave a Superseded version without its notice.
+  it.each([
+    [
+      "reworded",
+      { supersededBy: "Replaced by v.", supersededOn: "dated" },
+      "Replaced by v. 3 dated 2026-12-01"
+    ],
+    [
+      "emptied",
+      { supersededBy: "", supersededOn: " " },
+      "Superseded by version 3 on 2026-12-01"
+    ]
+  ])(
+    "prints a Superseded version's number and date when its notice is %s",
+    async (_, text, notice) => {
+      const template = applyDocumentEdit(
+        resolveTemplate("productionRecord", null),
+        { blocks: { recordIdentification: { text } }, settings: {} }
+      );
+      const words = await printed("productionRecord", {
+        template,
+        superseded: { version: 3, date: "2026-12-01" }
+      });
+      expect(words.replace(/\s+/g, " ")).toContain(notice);
+    },
+    30000
+  );
+
+  it("prints the Superseded notice of an unknown replacement when its text is emptied", async () => {
+    const template = applyDocumentEdit(
+      resolveTemplate("productionRecord", null),
+      {
+        blocks: {
+          recordIdentification: { text: { supersededNoticeUndated: "" } }
+        },
+        settings: {}
+      }
+    );
+    const words = await printed("productionRecord", {
+      template,
+      superseded: { version: null, date: null }
+    });
+    expect(words).toContain("Superseded");
+  }, 30000);
+
   it("prints a contract delivery as a Receiving Report", async () => {
     const words = await printed("packingSlip", {
       documentType: "receivingReport",

@@ -52,7 +52,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 
 - Print a fixed string from a block as a literal: put it in the block's catalog.
 - Read a template's JSON columns without `toDocumentTemplate`.
-- Add a block type without: the key in every document's `registry.tsx` (`() => null` where unused), a `BLOCK_META` entry, and a `DEFAULT_TEMPLATES` entry for a built-in one. This is adding a block type; ask first.
+- Add a block type without: its renderer in the `registry.tsx` of each document that prints it (a page document's registry is `Partial`), the key in the tracking label's registry (a full `Record`: `() => null` where unused), a `BLOCK_META` entry, and a `DEFAULT_TEMPLATES` entry for a built-in one. This is adding a block type; ask first.
 - Add a merge field name without its entry in `MERGE_FIELD_NAMES`: the package renders outside the apps, where Lingui macros do not run.
 - Add a table to a document without wrapping its rows in `data.values.row(…)`: its values could not be changed per document. Except the Production Record, whose values no document may change.
 - Add a `{variable}` to an existing catalog key's default while stored `documentTemplate`/`documentEdit` texts may hold that key: migrate them too, or they print no value.

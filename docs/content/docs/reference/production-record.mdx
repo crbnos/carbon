@@ -5,7 +5,7 @@ description: One page per job that shows what was made, by whom, with which lots
 
 The **production record** of a <Term>job</Term> puts its whole history on one page. It shows the materials and their lots, the steps and the people who worked them, the scrap, the output and the purchase documents behind each lot. Carbon builds it from data the job already holds, so nobody types it in.
 
-Open a job and pick **"Production Record"** in the job's view menu, next to Production Events and Production Quantities. When the job is done, one person reviews the record and a person with Full access confirms it. Confirm freezes a copy as a numbered version that nobody can change.
+Open a job and pick **"Production Record"** in the job's view menu, next to Production Events and Production Quantities. When the job is done, one person reviews the record and a person with Full access confirms it. Confirm freezes the record's values as a numbered version that nobody can change.
 
 ## Status lifecycle
 
@@ -54,7 +54,7 @@ Full includes Edit, so a person with Full on the Jobs page can review and confir
 
 ## Corrections
 
-A Confirmed version never changes. To correct a record, fix the data on the job, then click **"Review"** again. The dialog asks for a correction reason, and Carbon refuses the review without one.
+The values of a Confirmed version never change. How it prints still follows the template and the job's edit (see [Edit document](#edit-document)). To correct a record, fix the data on the job, then click **"Review"** again. The dialog asks for a correction reason, and Carbon refuses the review without one.
 
 The correction becomes the next version, linked to the Confirmed version it corrects. The earlier version stays **"Confirmed"** while the correction waits. When someone confirms the correction, the earlier version becomes **"Superseded"**. The page of a Superseded version shows a banner with the version that replaced it and the day it was confirmed. The reason prints on the page and on the PDF of the new version.
 
@@ -84,7 +84,7 @@ A download of the live record is named with `live` instead of a version number, 
 
 **"Edit document"** in the **"Download"** menu changes how the job's production record prints, without changing the company template. It shows on the live record and on every version for anyone with Edit on the Jobs page. A job has one edit: the live record and every version print with it.
 
-- It changes the words, hides columns and hides the Materials, Steps, Scrap, Output and Material Purchases sections. The identification and the two signature boxes always print. It also adds sections, such as a Rich Text block for notes, changes their order and shows or hides the logo, the company details and the title. The tables renumber by their new order, and an added section has no number.
+- It changes the words, hides columns and hides the Materials, Steps, Scrap, Output and Material Purchases sections. The identification and the two signature boxes always print, and the identification always sits right under the header. It also adds sections, such as a Rich Text block for notes, changes their order and shows or hides the logo, the company details and the title. The tables renumber by their new order, and an added section has no number.
 - Every value prints as recorded. No template and no edit can change a quantity, a lot, a name or a date of the record.
 - The edit can always change, before Review, while a version is **"Reviewed"** and after Confirm. A change reaches the PDF of every version of the job.
 
