@@ -66,6 +66,7 @@ Write a test name as the rule (`a_finish_never_overwrites_a_cancel`), never as t
 - `@carbon/viewer` — renders the GLB, plan and PMI the service writes.
 - Crates — `apps/assembler` → `planner` → `converter` → `occt-bridge`; `planner` → `collision`. The app also uses `optimize` (see `crates/optimize/AGENTS.md`) and `thumbnail`.
 - `@carbon/dev` — `crbn up` runs the service, built in one cargo target dir shared by every worktree (`assemblerCargoTargetDir`).
+- `@carbon/dev` preflight — `crbn up` refuses the assembler until every native dependency is present (`missingAssemblerDependencies`). A new system library (a bridge's `build.rs` link, a `*-system` crate feature) goes there and into the README's assembler steps in the same PR, or a new machine finds it missing minutes into the build.
 - Tracing — reads the same `OTEL_*` variables as `packages/logger` (`src/telemetry.rs`).
 
 ## Typecheck
