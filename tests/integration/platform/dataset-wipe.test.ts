@@ -152,7 +152,9 @@ const count = async (
     | "taxLedger"
     | "paymentRequest"
     | "purchaseInvoice"
-    | "payment",
+    | "payment"
+    | "lease"
+    | "revenueRecognitionSchedule",
   companyId: string
 ) => {
   const row = await db
@@ -354,4 +356,169 @@ test("reverses the documents' posted journals and deletes their tax ledger rows"
   expect(await balances()).toEqual([]);
   expect(await count(db, "taxLedger", company.companyId)).toBe(0);
   expect(await count(db, "taxLedger", other.companyId)).toBe(1);
+});
+
+// A lessee lease's schedule rows name the lease and its schedule line together
+// (revenueRecognitionSchedule_lease_pairing_check), and a posted lease run's
+// lines restrict deleting them. The lease's journals outlive it.
+test("wipes an activated lessee lease with a posted lease run, and voids its journals", async ({
+  demo: { db, company, wipe }
+}) => {
+  const { companyId } = company;
+  const periodEnd = "2026-01-31";
+  const account = await db
+    .selectFrom("account")
+    .select("id")
+    .where("companyGroupId", "=", company.companyGroupId)
+    .where("isGroup", "=", false)
+    .orderBy("number")
+    .executeTakeFirstOrThrow();
+  const supplier = await db
+    .insertInto("supplier")
+    .values({ name: "Lessor", companyId })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const lease = await db
+    .insertInto("lease")
+    .values({
+      leaseId: "LSE-WIPE",
+      status: "Active",
+      supplierId: supplier.id,
+      commencementDate: "2026-01-01",
+      invoiceFromDate: "2026-01-01",
+      discountRate: 6,
+      currencyCode: "USD",
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  // Two legs naming the lease, natural-signed as a commencement posts them.
+  const journal = async (
+    journalEntryId: string,
+    sourceType: "Lease" | "Lease Run",
+    amount: number
+  ) => {
+    const { id } = await db
+      .insertInto("journal")
+      .values({
+        journalEntryId,
+        sourceType,
+        status: "Posted",
+        postingDate: periodEnd,
+        companyId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("journalLine")
+      .values(
+        [1, 2].map((leg) => ({
+          journalId: id,
+          accountId: account.id,
+          amount,
+          documentType: "Lease" as const,
+          documentId: lease.id,
+          journalLineReference: `${journalEntryId}-${leg}`,
+          companyId
+        }))
+      )
+      .execute();
+    return id;
+  };
+  await journal("JE-WIPE-1", "Lease", 1000);
+  const runJournalId = await journal("JE-WIPE-2", "Lease Run", 90);
+  const leaseLine = await db
+    .insertInto("leaseLine")
+    .values({
+      leaseId: lease.id,
+      description: "Office space",
+      paymentAmount: 100,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const scheduleLine = await db
+    .insertInto("leaseScheduleLine")
+    .values({
+      leaseId: lease.id,
+      leaseLineId: leaseLine.id,
+      periodDate: periodEnd,
+      openingLiability: 1000,
+      paymentAmount: 100,
+      interestAmount: 5,
+      principalAmount: 95,
+      closingLiability: 905,
+      leaseCost: 100,
+      rouAmortization: 90,
+      closingRouAsset: 910,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const schedule = await db
+    .insertInto("revenueRecognitionSchedule")
+    .values({
+      type: "Amortization",
+      status: "Posted",
+      leaseId: lease.id,
+      leaseScheduleLineId: scheduleLine.id,
+      periodStart: "2026-01-01",
+      periodEnd,
+      scheduledDate: periodEnd,
+      amount: 90,
+      debitAccountId: account.id,
+      creditAccountId: account.id,
+      journalId: runJournalId,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const run = await db
+    .insertInto("revenueRecognitionRun")
+    .values({
+      runId: "LR-WIPE",
+      type: "Lease",
+      status: "Posted",
+      periodEnd,
+      journalId: runJournalId,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto("revenueRecognitionRunLine")
+    .values({
+      runId: run.id,
+      scheduleId: schedule.id,
+      amount: 90,
+      companyId,
+      createdBy: USER
+    })
+    .execute();
+
+  await wipe();
+
+  // Posted journals survive the wipe; a voided lease's lines net to zero.
+  const { leaseBalance } = await db
+    .selectFrom("journalLine")
+    .innerJoin("journal", "journal.id", "journalLine.journalId")
+    .select((eb) =>
+      eb.fn
+        .coalesce(eb.fn.sum<string>("journalLine.amount"), eb.lit(0))
+        .as("leaseBalance")
+    )
+    .where("journalLine.companyId", "=", companyId)
+    .where("journalLine.documentType", "=", "Lease")
+    .where("journal.status", "=", "Posted")
+    .executeTakeFirstOrThrow();
+  expect({
+    leases: await count(db, "lease", companyId),
+    schedules: await count(db, "revenueRecognitionSchedule", companyId),
+    leaseBalance: Number(leaseBalance)
+  }).toEqual({ leases: 0, schedules: 0, leaseBalance: 0 });
 });
