@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
+import { InvalidInputError } from "@carbon/api/errors";
 import {
   CarbonError,
   defineServiceFn,
@@ -16,7 +16,7 @@ import {
   type Json
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
-import { classify } from "@carbon/database/database-error";
+import { classify, raisedText } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
@@ -2943,7 +2943,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           } catch (error) {
             // A stock rule raised by the database (held stock, a picked Put
             // Away): a refusal in words for the person, as the void gives it.
-            const raised = raisedMessage(error);
+            const raised = raisedText(error);
             if (raised) {
               return ctx.error("rule", `Cannot force delete: ${raised}`);
             }

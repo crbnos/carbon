@@ -190,6 +190,8 @@ type Response = {
   data: unknown;
   error: PostgrestFailure | null;
   count: number | null;
+  /** The HTTP status; 0 when the request got no answer. */
+  status: number;
 };
 
 // A postgrest-js builder, called by method name.
@@ -339,7 +341,8 @@ class QueryBuilder {
       return Result.err(
         toDatabaseError(response.error, {
           write: this.shape.write,
-          postgrest: true
+          from: "postgrest",
+          status: response.status
         })
       );
     }

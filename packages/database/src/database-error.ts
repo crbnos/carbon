@@ -78,6 +78,8 @@ export type Classification = {
   reason: FailureReason | null;
   /** The constraint Postgres named, for a caller that tells two of a table's keys apart. */
   constraint?: string;
+  /** For `schemaMismatch`, the column the database does not have. */
+  column?: string;
 };
 
 /**
@@ -114,7 +116,7 @@ const CLASSES: Record<string, DatabaseErrorKind> = {
   "0Z": "defect", // diagnostics exception
   "20": "defect", // case not found
   "21": "defect", // cardinality violation
-  "22": "badValue", // data exception: the caller's value
+  "22": "defect", // data exception: ours, unless CODES names it the caller's
   "23": "breaksRule", // integrity constraint violation
   "24": "defect", // invalid cursor state
   "25": "defect", // invalid transaction state
@@ -149,6 +151,16 @@ const CLASSES: Record<string, DatabaseErrorKind> = {
 
 // The codes that mean something other than their class.
 const CODES: Record<string, DatabaseErrorKind> = {
+  // A value the caller typed that its column cannot hold: Postgres' own text
+  // names the type and the value, and is safe to show.
+  "22001": "badValue", // string_data_right_truncation
+  "22003": "badValue", // numeric_value_out_of_range
+  "22007": "badValue", // invalid_datetime_format
+  "22008": "badValue", // datetime_field_overflow
+  "22018": "badValue", // invalid_character_value_for_cast
+  "22021": "badValue", // character_not_in_repertoire
+  "22P02": "badValue", // invalid_text_representation
+  "22P05": "badValue", // untranslatable_character
   "23001": "stillUsed", // restrict_violation: an ON DELETE RESTRICT key
   "23502": "required",
   "23505": "duplicate",
@@ -188,6 +200,18 @@ const CODES: Record<string, DatabaseErrorKind> = {
   PGRST303: "unauthenticated", // a JWT whose claims fail, an expired one
   PGRSTX00: "unavailable" // the connection library's own failure
 };
+
+// A failure before the statement reached the database: nothing was written.
+const NEVER_REACHED = new Set([
+  "08001", // sqlclient_unable_to_establish_sqlconnection
+  "08004", // sqlserver_rejected_establishment_of_sqlconnection
+  "53300", // too_many_connections
+  "57P03", // cannot_connect_now
+  "PGRST000",
+  "PGRST001",
+  "PGRST002",
+  "PGRST003"
+]);
 
 // A RAISE in our SQL under one of these codes wrote its text for the person:
 // Postgres' own text for them says "violates", "permission denied", ….
@@ -252,19 +276,20 @@ function databaseFields(error: unknown): Fields | null {
   };
 }
 
-/**
- * A failure to reach the database or of the network under it: a Node system
- * error (`connect ECONNREFUSED 10.0.0.5:5432`), or a `pg` connection failure.
- */
+/** A `pg` or `pg-pool` failure to reach the database or keep its connection. */
 function isConnectionFailure(error: unknown): boolean {
-  if (error === null || typeof error !== "object") return false;
-  // Node's system errors (ECONNREFUSED, ETIMEDOUT, ENOTFOUND, …) name their syscall.
-  if (typeof (error as { syscall?: unknown }).syscall === "string") return true;
-  // A connect to every address of a host failing at once.
-  if (error instanceof AggregateError) {
-    return error.errors.some(isConnectionFailure);
-  }
   return error instanceof Error && CONNECTION_FAILURES.has(error.message);
+}
+
+/**
+ * A Node system error (`connect ECONNREFUSED 10.0.0.5:5432`), or a connect to
+ * every address of a host failing at once. Only the driver's are the
+ * database's: the same error from `fetch` is another service's.
+ */
+export function isNetworkFailure(error: unknown): boolean {
+  if (error === null || typeof error !== "object") return false;
+  if (typeof (error as { syscall?: unknown }).syscall === "string") return true;
+  return error instanceof AggregateError && error.errors.some(isNetworkFailure);
 }
 
 /** The columns of `Key (a, b)=(…)` in a constraint's detail, identity columns left out. */
@@ -337,12 +362,10 @@ function referencedBy(f: Fields): string | undefined {
 
 /** The kind of a code: its own entry, else its class's. */
 function kindOf(f: Fields): DatabaseErrorKind {
-  // A foreign key refuses a delete of a row still in use, or a write that
-  // points at nothing. A trigger that raises it refuses a delete.
-  if (f.code === "23503") {
-    const authored = f.message !== "" && !POSTGRES_WORDING.test(f.message);
-    return referencedBy(f) || authored ? "stillUsed" : "noMatch";
-  }
+  // A foreign key refuses a delete of a row still in use, which names the
+  // table that uses it, or a write that points at nothing. A trigger that
+  // refuses a delete raises restrict_violation (23001) instead.
+  if (f.code === "23503") return referencedBy(f) ? "stillUsed" : "noMatch";
   return CODES[f.code] ?? CLASSES[f.code.slice(0, 2)] ?? "defect";
 }
 
@@ -390,6 +413,16 @@ function reasonOf(kind: DatabaseErrorKind, f: Fields): FailureReason | null {
   }
 }
 
+/** The column an undefined-column error names, from Postgres or PostgREST. */
+function missingColumn(message: string): string | undefined {
+  return (
+    // Postgres: `column "quantity" does not exist`, `column t.quantity does not exist`.
+    quoted(/column (?:[^\s.]+\.)?"?([^\s."]+)"? does not exist/, message) ??
+    // PostgREST: `Could not find the 'quantity' column of 'x' in the schema cache`.
+    quoted(/find the '([^']+)' column/, message)
+  );
+}
+
 function classifyFields(f: Fields): Classification {
   const kind = kindOf(f);
   // A trigger that raised a constraint code wrote its text for the person,
@@ -398,10 +431,13 @@ function classifyFields(f: Fields): Classification {
     AUTHORABLE.test(f.code) &&
     f.message !== "" &&
     !POSTGRES_WORDING.test(f.message);
+  const column =
+    kind === "schemaMismatch" ? missingColumn(f.message) : undefined;
   return {
     kind,
     reason: authored ? rawReason(f.message) : reasonOf(kind, f),
-    ...(f.constraint && { constraint: f.constraint })
+    ...(f.constraint && { constraint: f.constraint }),
+    ...(column && { column })
   };
 }
 
@@ -412,11 +448,16 @@ function classifyFields(f: Fields): Classification {
  */
 export function classify(error: unknown): Classification | null {
   if (DatabaseError.is(error)) {
-    const constraint = databaseFields(error.cause)?.constraint;
+    const fields = databaseFields(error.cause);
+    const column =
+      error.kind === "schemaMismatch" && fields
+        ? missingColumn(fields.message)
+        : undefined;
     return {
       kind: error.kind,
       reason: error.reason,
-      ...(constraint && { constraint })
+      ...(fields?.constraint && { constraint: fields.constraint }),
+      ...(column && { column })
     };
   }
   let found: Classification | null = null;
@@ -521,6 +562,15 @@ export type PostgrestFailure = {
   hint?: string | null;
 };
 
+type DatabaseErrorProps = {
+  kind: DatabaseErrorKind;
+  reason: FailureReason | null;
+  code: string;
+  cause: PostgrestFailure | (Error & { code?: string });
+};
+
+const FAILED = "The database could not complete the request.";
+
 /**
  * A query that failed, from either client: a PostgREST query's `Result`
  * (`./postgrest`), or what a Kysely query throws (`./client`). `kind` says
@@ -529,39 +579,65 @@ export type PostgrestFailure = {
  * `cause` is the client's own error, for the log only: it quotes Postgres and
  * the schema.
  */
-export class DatabaseError extends TaggedError("DatabaseError")<{
-  kind: DatabaseErrorKind;
-  reason: FailureReason | null;
-  code: string;
-  cause: PostgrestFailure | (Error & { code?: string });
-}> {}
-
-const FAILED = "The database could not complete the request.";
-
-// `message` is read, not stored: the reason's text when there is one, else a
-// placeholder (the cause says what happened, for the log). An accessor on the
-// prototype, because Error declares `message` as a field.
-Object.defineProperty(DatabaseError.prototype, "message", {
-  configurable: true,
-  get(this: DatabaseError) {
-    return this.reason ? reasonText(this.reason) : FAILED;
+export class DatabaseError extends TaggedError(
+  "DatabaseError"
+)<DatabaseErrorProps> {
+  constructor(props: DatabaseErrorProps) {
+    super(props);
+    // `message` is read, not stored: the reason's text, else a placeholder
+    // (the cause says what happened, for the log). An own enumerable
+    // accessor, so a spread or a log that copies the error keeps it.
+    const message = () => (this.reason ? reasonText(this.reason) : FAILED);
+    Object.defineProperty(this, "message", {
+      configurable: true,
+      enumerable: true,
+      get: message
+    });
+    // The stack's first line was written before `message` could be read.
+    const stack = this.stack;
+    if (stack?.startsWith(`${this.name}\n`)) {
+      Object.defineProperty(this, "stack", {
+        configurable: true,
+        writable: true,
+        value: `${this.name}: ${message()}${stack.slice(this.name.length)}`
+      });
+    }
   }
-});
+}
+
+/** Where an error came from, when `classify` cannot read it alone. */
+type Source =
+  /** PostgREST, with the HTTP status of its answer (0: no answer). */
+  | { from: "postgrest"; status: number }
+  /** The `pg` driver under Kysely. */
+  | { from: "pg" }
+  | { from?: undefined };
+
+// PostgREST's answer without a database code: the request got none (0), or a
+// gateway in front of it could not reach it.
+const NO_ANSWER = new Set([0, 502, 503, 504]);
+
+/** The kind of an error `classify` cannot read, from where it came from. */
+function unclassified(cause: unknown, source: Source): Classification {
+  const unavailable =
+    source.from === "postgrest"
+      ? NO_ANSWER.has(source.status)
+      : source.from === "pg" && isNetworkFailure(cause);
+  return unavailable
+    ? { kind: "unavailable", reason: reason("unavailable") }
+    : { kind: "defect", reason: null };
+}
 
 /**
  * The `DatabaseError` for what a client raised. A write's `.single()` that
  * found no row changed nothing: row-level security skipped it or the record
- * is gone, so it is `notApplied`, as `requireAffected` reports it. PostgREST
- * gives every error it answers a database code: postgrest-js's error without
- * one is a request that got no answer (a dropped connection, `ECONNREFUSED`,
- * a gateway's error page).
+ * is gone, so it is `notApplied`, as `requireAffected` reports it. Without a
+ * database code, `source` decides: a PostgREST request that got no answer,
+ * or a network failure under the driver, is `unavailable`.
  */
 export function toDatabaseError(
   error: unknown,
-  {
-    write = false,
-    postgrest = false
-  }: { write?: boolean; postgrest?: boolean } = {}
+  { write = false, ...source }: { write?: boolean } & Source = {}
 ): DatabaseError {
   if (DatabaseError.is(error)) return error;
   const raw = (error as { code?: unknown } | null)?.code;
@@ -577,16 +653,34 @@ export function toDatabaseError(
         ? (error as PostgrestFailure | Error)
         : { message: String(error) };
   const { kind, reason: why } =
-    classify(cause) ??
-    (postgrest
-      ? { kind: "unavailable", reason: reason("unavailable") }
-      : { kind: "defect", reason: null });
-  return new DatabaseError({
-    kind,
-    reason: why,
-    code,
-    cause
-  });
+    classify(cause) ?? unclassified(cause, source as Source);
+  return new DatabaseError({ kind, reason: why, code, cause });
+}
+
+/**
+ * The full text of a RAISE in our SQL, else null. A reason's text is cut to
+ * 300 characters; a caller that shows the RAISE as its own message wants all
+ * of it.
+ */
+export function raisedText(error: unknown): string | null {
+  for (const candidate of [rawDatabaseError(error), causeOf(error)]) {
+    const fields = databaseFields(candidate);
+    if (fields?.message && CODES[fields.code] === "raised") {
+      return fields.message;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether a failure means nothing was written, so the same write can run
+ * again: a rolled-back transaction, or a request that never reached the
+ * database. A connection lost mid-request is not: it may have committed.
+ */
+export function nothingWritten(error: unknown): boolean {
+  if (classify(error)?.kind === "contention") return true;
+  const code = databaseFields(rawDatabaseError(error))?.code;
+  return code !== undefined && NEVER_REACHED.has(code);
 }
 
 /**

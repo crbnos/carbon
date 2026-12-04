@@ -14,7 +14,7 @@ import type {
   AuditLogResponse,
   CreateAuditLogEntry
 } from "@carbon/database/audit.types";
-import { classify } from "@carbon/database/database-error";
+import { nothingWritten } from "@carbon/database/database-error";
 import {
   createEventSystemSubscription,
   deleteEventSystemSubscriptionsByName
@@ -210,13 +210,6 @@ export async function getGlobalAuditLog(
   };
 }
 
-// A failure that says nothing was committed: a serialization failure, a
-// deadlock, a lock timeout, no connection, a schema cache reloading.
-function notWritten(error: unknown): boolean {
-  const kind = classify(error)?.kind;
-  return kind === "contention" || kind === "unavailable";
-}
-
 /**
  * Inserts audit log entries a service function writes itself. Tried three
  * times while the error says nothing was written, then throws.
@@ -237,7 +230,7 @@ export async function insertAuditLogEntries(
       }
     );
     if (!error) return data ?? 0;
-    if (attempt === 3 || !notWritten(error)) {
+    if (attempt === 3 || !nothingWritten(error)) {
       throw new Error(`Failed to insert audit log entries: ${error.message}`);
     }
     await new Promise((resolve) => setTimeout(resolve, attempt * 200));

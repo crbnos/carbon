@@ -10,10 +10,13 @@ import {
   type PageGate
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { classify } from "@carbon/database/database-error";
+import {
+  classify,
+  raisedText,
+  rawDatabaseError
+} from "@carbon/database/database-error";
 import {
   type DatabaseClient,
-  DatabaseError,
   database,
   Err,
   Ok
@@ -31,7 +34,7 @@ import {
   withConstraintColumns
 } from "./database-refusal";
 import { ERROR_STATUS, type ErrorCategory } from "./error-status";
-import { ForbiddenError, NotFoundError, raisedMessage } from "./errors";
+import { ForbiddenError, NotFoundError } from "./errors";
 import {
   type PermissionRule,
   type Requirement,
@@ -505,30 +508,30 @@ export function serviceRefusal(
   ) {
     return ctx.error("rule", String((error as { message?: unknown }).message));
   }
+  // The driver's own error is the cause the log keeps, as `unwrap`'s is; a
+  // DatabaseError's kind and reason decide the refusal.
+  const cause = rawDatabaseError(error);
   // A RAISE in our own SQL: its message was written for the person.
-  const raised = raisedMessage(error);
-  if (raised) return ctx.error("rule", raised, error);
+  const raised = raisedText(error);
+  if (raised) return ctx.error("rule", raised, cause);
   const known = databaseRefusal(error);
   return known
-    ? ctx.error(known.category, known.message, error)
-    : ctx.error("internal", "The operation could not be completed.", error);
+    ? ctx.error(known.category, known.message, cause)
+    : ctx.error("internal", "The operation could not be completed.", cause);
 }
 
 /**
  * A body that returns a query's `Result` returns its value, or the refusal
- * its error stands for: for a `DatabaseError`, the one `unwrap` gave for the
- * `{ data, error }` the query returned before.
+ * its error stands for, read from the `DatabaseError`'s kind: what `unwrap`
+ * gave for the `{ data, error }` the query returned before, and `unavailable`
+ * for a request that got no answer, which `unwrap` cannot tell apart.
  */
 function settleQuery(ctx: ServiceContext, out: unknown): unknown {
   if (out instanceof Ok) return out.value;
   if (!(out instanceof Err)) return out;
   const { error } = out;
   if (error instanceof CarbonError) return error;
-  // The refusal keeps the driver's error as its cause, as `unwrap`'s does.
-  return serviceRefusal(
-    ctx,
-    error instanceof DatabaseError ? error.cause : error
-  );
+  return serviceRefusal(ctx, error);
 }
 
 /** What `run` returned, with a query's `Ok` read as its value. */

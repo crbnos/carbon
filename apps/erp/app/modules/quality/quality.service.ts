@@ -33,7 +33,7 @@ import {
 const logger = getLogger("erp", "quality");
 
 import { openai } from "@ai-sdk/openai";
-import { NotFoundError, raisedMessage } from "@carbon/api/errors";
+import { NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   CarbonError,
@@ -46,7 +46,7 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
-import { classify } from "@carbon/database/database-error";
+import { classify, raisedText } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
@@ -7373,7 +7373,7 @@ export async function linkInspectionToIssue(
       }
     });
   } catch (err) {
-    const refusal = raisedMessage(err);
+    const refusal = raisedText(err);
     if (refusal) return { ok: false, refusal };
     logger.error("Failed to create association", { error: err });
     return { ok: false };

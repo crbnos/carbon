@@ -2030,7 +2030,8 @@ export async function getMethodMaterials(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return classify(error)?.kind === "schemaMismatch";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getMethodMaterialsByMakeMethod(

@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   classify,
   describeReason,
+  nothingWritten,
+  raisedText,
   type DatabaseErrorKind,
   DatabaseError,
   NOT_APPLIED_CODE,
@@ -159,7 +161,8 @@ describe("classify", () => {
     ["0Z000", "defect"],
     ["20000", "defect"],
     ["21000", "defect"],
-    ["22012", "badValue"],
+    ["22012", "defect"],
+    ["22023", "defect"],
     ["23000", "breaksRule"],
     ["24000", "defect"],
     ["25000", "defect"],
@@ -187,6 +190,14 @@ describe("classify", () => {
     ["HV000", "defect"],
     ["P0000", "defect"],
     ["XX000", "unavailable"],
+    ["22001", "badValue"],
+    ["22003", "badValue"],
+    ["22007", "badValue"],
+    ["22008", "badValue"],
+    ["22018", "badValue"],
+    ["22021", "badValue"],
+    ["22P02", "badValue"],
+    ["22P05", "badValue"],
     ["23001", "stillUsed"],
     ["23502", "required"],
     ["23505", "duplicate"],
@@ -248,10 +259,16 @@ describe("classify", () => {
     ],
     ["a RAISE in our SQL", pgError("P0001", "Job is closed"), "raised"],
     ["a guard's RAISE", { code: "55000", message: "Locked" }, "raised"],
+    // Another service's network failure is not the database's: only the
+    // driver's path reads one (toDatabaseError with from: "pg").
     [
-      "a refused connect",
-      Object.assign(new Error("connect ECONNREFUSED"), { syscall: "connect" }),
-      "unavailable"
+      "a refused connect, from fetch",
+      new TypeError("fetch failed", {
+        cause: Object.assign(new Error("connect ECONNREFUSED"), {
+          syscall: "connect"
+        })
+      }),
+      null
     ],
     [
       "pg's own connection error",
@@ -293,7 +310,7 @@ describe("classify", () => {
     const text = "The Each (EA) unit of measure cannot be deleted";
     for (const [code, kind] of [
       ["23001", "stillUsed"],
-      ["23503", "stillUsed"],
+      ["23503", "noMatch"],
       ["23505", "duplicate"],
       ["23514", "breaksRule"],
       ["42501", "forbidden"],
@@ -322,7 +339,7 @@ describe("toDatabaseError", () => {
   it("is the same DatabaseError for a PostgREST and a node-postgres duplicate", () => {
     const fromPostgrest = toDatabaseError(
       { ...duplicateId, hint: null },
-      { postgrest: true }
+      { from: "postgrest", status: 409 }
     );
     const fromPg = toDatabaseError(
       Object.assign(new Error(duplicateId.message), {
@@ -348,24 +365,113 @@ describe("toDatabaseError", () => {
     expect(toDatabaseError({ code: "PGRST116" }).kind).toBe("notFound");
   });
 
-  it("makes a PostgREST answer without a code unavailable, and anything else unknown a defect", () => {
-    expect(
-      toDatabaseError({ message: "<html>502</html>" }, { postgrest: true }).kind
-    ).toBe("unavailable");
+  it("reads a PostgREST answer without a database code by its HTTP status", () => {
     const dropped = {
       message: "TypeError: fetch failed",
       details: "",
       hint: "",
-      code: ""
+      code: "ECONNREFUSED"
     };
-    expect(toDatabaseError(dropped, { postgrest: true })).toMatchObject({
+    expect(
+      toDatabaseError(dropped, { from: "postgrest", status: 0 })
+    ).toMatchObject({
       kind: "unavailable",
       reason: { code: "unavailable", values: {} },
       message: "The database is not available right now. Try again in a moment."
     });
+    for (const status of [502, 503, 504]) {
+      expect(
+        toDatabaseError({ message: "<html>" }, { from: "postgrest", status })
+          .kind
+      ).toBe("unavailable");
+    }
+    // A request a gateway refused for its size will not succeed on a retry.
+    expect(
+      toDatabaseError(
+        { message: "<html>414 Request-URI Too Large</html>" },
+        { from: "postgrest", status: 414 }
+      ).kind
+    ).toBe("defect");
+  });
+
+  it("reads a network failure under the driver as unavailable, and any other unknown error as a defect", () => {
+    const refused = Object.assign(new Error("connect ECONNREFUSED"), {
+      syscall: "connect"
+    });
+    expect(toDatabaseError(refused, { from: "pg" }).kind).toBe("unavailable");
+    expect(
+      toDatabaseError(new AggregateError([refused]), { from: "pg" }).kind
+    ).toBe("unavailable");
+    expect(toDatabaseError(refused).kind).toBe("defect");
     expect(toDatabaseError(new TypeError("x is undefined")).kind).toBe(
       "defect"
     );
+  });
+
+  it("keeps its message in a copy and in its stack", () => {
+    const error = toDatabaseError({ ...duplicateId, hint: null });
+    expect({ ...error }.message).toBe(
+      'A record with this "id" already exists.'
+    );
+    expect(error.stack?.split("\n")[0]).toBe(
+      'DatabaseError: A record with this "id" already exists.'
+    );
+  });
+});
+
+describe("raisedText", () => {
+  it("gives a RAISE's whole text, past the reason's 300 characters", () => {
+    const long = `Units left to receive: ${"SN-0001, ".repeat(60)}`;
+    const raise = Object.assign(new Error(long), { code: "P0001" });
+    expect(raisedText(raise)).toBe(long);
+    expect(raisedText(toDatabaseError(raise, { from: "pg" }))).toBe(long);
+    expect(classify(raise)?.reason?.values.text).toHaveLength(300);
+  });
+
+  it("is null for anything but a RAISE", () => {
+    expect(raisedText({ code: "23505", message: "duplicate key" })).toBe(null);
+    expect(raisedText(new Error("boom"))).toBe(null);
+  });
+});
+
+describe("nothingWritten", () => {
+  it("is true for a rolled-back transaction or a request that never reached the database", () => {
+    expect(nothingWritten({ code: "40001" })).toBe(true);
+    expect(nothingWritten({ code: "55P03" })).toBe(true);
+    expect(nothingWritten({ code: "PGRST001" })).toBe(true);
+    expect(nothingWritten({ code: "53300" })).toBe(true);
+  });
+
+  it("is false for a connection lost mid-request, which may have committed", () => {
+    expect(nothingWritten({ code: "08006" })).toBe(false);
+    expect(nothingWritten({ code: "57014" })).toBe(false);
+    expect(nothingWritten({ code: "23505" })).toBe(false);
+  });
+});
+
+describe("a missing column", () => {
+  it("is named, from Postgres or PostgREST", () => {
+    expect(
+      classify({ code: "42703", message: 'column "quantity" does not exist' })
+        ?.column
+    ).toBe("quantity");
+    expect(
+      classify({
+        code: "42703",
+        message: "column jobMaterialStep.quantity does not exist"
+      })?.column
+    ).toBe("quantity");
+    expect(
+      classify({
+        code: "PGRST204",
+        message:
+          "Could not find the 'quantity' column of 'jobMaterialStep' in the schema cache"
+      })?.column
+    ).toBe("quantity");
+    expect(
+      classify({ code: "42P01", message: 'relation "x" does not exist' })
+        ?.column
+    ).toBe(undefined);
   });
 });
 
@@ -388,7 +494,9 @@ describe("a reason's message", () => {
 
   it("is read from the reason, not stored on the error", () => {
     const error = toDatabaseError({ ...duplicateId, hint: null });
-    expect(Object.hasOwn(error, "message")).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(error, "message")?.get).toBeTypeOf(
+      "function"
+    );
     expect(error.message).toBe('A record with this "id" already exists.');
     expect(error.toJSON()).toMatchObject({
       message: 'A record with this "id" already exists.'

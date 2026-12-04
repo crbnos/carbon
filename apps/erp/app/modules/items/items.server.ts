@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { raisedMessage, ServerFnError } from "@carbon/api/errors";
+import { ServerFnError } from "@carbon/api/errors";
 import { anyOfRule } from "@carbon/api/permissions";
 import {
   CarbonError,
@@ -10,7 +10,7 @@ import {
   refusalOf
 } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import { classify } from "@carbon/database/database-error";
+import { classify, raisedText } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
 import {
   activationRefusalMessage,
@@ -129,7 +129,7 @@ export const setItemTrackingType = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      const refusal = raisedMessage(update.error);
+      const refusal = raisedText(update.error);
       if (refusal) return ctx.error("rule", refusal, update.error);
       return ctx.error(
         "internal",

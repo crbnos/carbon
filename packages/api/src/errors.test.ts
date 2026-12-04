@@ -78,15 +78,15 @@ describe("toServerFnError", () => {
     }
   });
 
-  it("says a database or network failure is temporary, as a 503 whatever the default", () => {
+  it("says the database is unavailable, as a 503 whatever the default", () => {
     const connectionRefused = Object.assign(
       new Error("connect ECONNREFUSED 10.0.0.5:5432"),
       { code: "ECONNREFUSED", errno: -111, syscall: "connect" }
     );
     const noResult = Object.assign(new Error("no result"), { node: {} });
     for (const thrown of [
-      connectionRefused,
-      new AggregateError([connectionRefused], ""),
+      // The driver's network failure is the database's.
+      toDatabaseError(connectionRefused, { from: "pg" }),
       new Error("timeout exceeded when trying to connect"),
       new Error("Connection terminated unexpectedly"),
       Object.assign(new Error("sorry, too many clients already"), {
@@ -101,11 +101,19 @@ describe("toServerFnError", () => {
         status: 503
       });
     }
-    // A `…OrThrow` read our code expected to find a row: ours, a bare 500.
-    expect(toServerFnError("test", noResult, 400)).toMatchObject({
-      message: "",
-      status: 500
-    });
+    // Another service's network failure, or a `…OrThrow` read our code
+    // expected to find a row: a bare 500, its text for the log.
+    for (const thrown of [
+      connectionRefused,
+      new AggregateError([connectionRefused], ""),
+      new TypeError("fetch failed", { cause: connectionRefused }),
+      noResult
+    ]) {
+      expect(toServerFnError("test", thrown, 400)).toMatchObject({
+        message: "",
+        status: 500
+      });
+    }
     expect(
       toServerFnError("test", new Error("Not enough stock"), 400)
     ).toMatchObject({

@@ -6,7 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
-import { classify } from "@carbon/database/database-error";
+import { classify, reasonText } from "@carbon/database/database-error";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteItem } from "~/modules/items/items.service";
@@ -33,7 +33,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     // Postgres FK violations leak schema names ("violates foreign key
     // constraint trackedEntity_itemId_fkey on table trackedEntity").
     // Map the known item FKs (tracked entities, and inventory/cost ledger
-    // history) to clear, actionable messages and pass the rest through.
+    // history) to clear, actionable messages; any other failure shows a
+    // trigger's own text or a generic one, never Postgres' own.
     const message = friendlyDeleteItemError(deletion.error);
     throw redirect(
       requestReferrer(request) ?? path.to.items,
@@ -61,5 +62,6 @@ function friendlyDeleteItemError(err: { code?: string; message?: string }) {
     }
     return "Item is still referenced by other records and cannot be deleted. Remove those references or deactivate the item instead.";
   }
-  return err.message ?? "Failed to delete item";
+  // A trigger's own refusal says why; Postgres' own text is for the log.
+  return failure?.reason ? reasonText(failure.reason) : "Failed to delete item";
 }

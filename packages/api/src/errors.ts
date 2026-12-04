@@ -2,7 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { classify, rawDatabaseError } from "@carbon/database/database-error";
+import {
+  classify,
+  isNetworkFailure,
+  rawDatabaseError
+} from "@carbon/database/database-error";
 import { getLogger } from "@carbon/logger";
 import { isZodError, summarizeZodIssues } from "@carbon/utils/error-reason";
 import { databaseRefusal } from "./database-refusal";
@@ -47,25 +51,18 @@ export class NotFoundError extends ServerFnError {
   }
 }
 
-/** The text of a RAISE in our own SQL, written for the person; else null. */
-export function raisedMessage(error: unknown): string | null {
-  const failure = classify(error);
-  return failure?.kind === "raised"
-    ? (failure.reason?.values.text ?? null)
-    : null;
-}
-
 /**
- * A failure of the database or the network under it, not of the request
- * (`unavailable`, or `contention` a retry can get past), or Kysely's
- * `NoResultError` (a `…OrThrow` read our code expected to find a row). Its
- * text is for the log.
+ * A failure of the database or a network, not of the request (the database
+ * `unavailable`, or `contention` a retry can get past; a Node network error
+ * from any service), or Kysely's `NoResultError` (a `…OrThrow` read our code
+ * expected to find a row). Its text is for the log.
  */
 export function isServerFailure(error: unknown): boolean {
   const kind = classify(error)?.kind;
   if (kind === "unavailable" || kind === "contention") return true;
-  // Kysely's NoResultError keeps the default name; its query node marks it.
   const err = rawDatabaseError(error);
+  if (isNetworkFailure(err)) return true;
+  // Kysely's NoResultError keeps the default name; its query node marks it.
   return err instanceof Error && err.message === "no result" && "node" in err;
 }
 

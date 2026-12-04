@@ -187,14 +187,14 @@ function mapErrors(connection: DatabaseConnection): DatabaseConnection {
     try {
       return await execute(query);
     } catch (error) {
-      throw toDatabaseError(error);
+      throw toDatabaseError(error, { from: "pg" });
     }
   };
   marked.streamQuery = async function* (query, chunkSize) {
     try {
       yield* stream(query, chunkSize);
     } catch (error) {
-      throw toDatabaseError(error);
+      throw toDatabaseError(error, { from: "pg" });
     }
   };
   marked[MAPPED] = true;
@@ -213,7 +213,14 @@ export function getPostgresClient<D = KyselyDatabase>(
       createDriver: () => {
         const instance = new driver({ pool });
         const acquire = instance.acquireConnection.bind(instance);
-        instance.acquireConnection = async () => mapErrors(await acquire());
+        // A failure to connect at all is the database's too.
+        instance.acquireConnection = async () => {
+          try {
+            return mapErrors(await acquire());
+          } catch (error) {
+            throw toDatabaseError(error, { from: "pg" });
+          }
+        };
         return instance;
       },
       createIntrospector: (db: Kysely<unknown>) => new PostgresIntrospector(db),

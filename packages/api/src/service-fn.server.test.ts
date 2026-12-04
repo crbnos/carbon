@@ -580,22 +580,36 @@ describe("a body that returns a query's Result", () => {
       "a RAISE in our SQL",
       { code: "P0001", message: "Accounting period is closed" },
       true
-    ],
-    [
-      "a failed request",
-      { code: "", message: "TypeError: fetch failed" },
-      false
     ]
   ])(
     "refuses %s as unwrap does for the same response",
     async (_, failure, write) => {
-      const error = toDatabaseError(failure, { write, postgrest: true });
+      const error = toDatabaseError(failure, {
+        write,
+        from: "postgrest",
+        status: 400
+      });
       const before = await unwrapping(error.cause)(ctx, {});
       const after = await returning(QueryResult.err(error))(ctx, {});
       expect(after).toEqual(before);
       expect(after.error).toBeInstanceOf(CarbonError);
     }
   );
+
+  // unwrap cannot tell a request that got no answer from an error a building
+  // block wrote by hand; the query's DatabaseError can.
+  it("refuses a request that got no answer as unavailable", async () => {
+    const failure = { code: "", message: "TypeError: fetch failed" };
+    const error = toDatabaseError(failure, { from: "postgrest", status: 0 });
+    const { error: refusal } = await returning(QueryResult.err(error))(ctx, {});
+    expect(refusal).toMatchObject({
+      category: "unavailable",
+      status: 503,
+      message:
+        "The database is not available right now. Try again in a moment.",
+      cause: failure
+    });
+  });
 });
 
 // Kysely's queries now throw a DatabaseError around node-postgres's error;
