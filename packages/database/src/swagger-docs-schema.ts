@@ -140381,6 +140381,63 @@ export default {
         tags: ["(rpc) get_job_method"]
       }
     },
+    "/rpc/onshape_panel_connection_exists": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "onshape_company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) onshape_panel_connection_exists"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                onshape_company_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["onshape_company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) onshape_panel_connection_exists"]
+      }
+    },
     "/rpc/get_service_details": {
       post: {
         parameters: [

@@ -114471,6 +114471,10 @@ export type Database = {
         };
         Returns: number;
       };
+      onshape_panel_connection_exists: {
+        Args: { onshape_company_id: string };
+        Returns: boolean;
+      };
       populate_company_search_index: {
         Args: { p_company_id: string };
         Returns: undefined;

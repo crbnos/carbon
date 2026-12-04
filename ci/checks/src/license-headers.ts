@@ -57,7 +57,8 @@ export const LICENSE_EXTENSIONS = [
   ".jsx",
   ".mjs",
   ".cjs",
-  ".rs"
+  ".rs",
+  ".go"
 ] as const;
 
 type PathExclusion = {

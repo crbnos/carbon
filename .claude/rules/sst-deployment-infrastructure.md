@@ -24,6 +24,7 @@ Applies when you change how the managed deployment builds images, deploys the ap
 - Pin the SST that deploys in `ci/src/deploy.ts` (`npx --yes sst@<version> deploy --stage prod`). The `sst` in the `pnpm-workspace.yaml` catalog is a different version, used only for type generation.
 - Build images in `.github/workflows/build-images.yml`. Each image is tagged `carbon/<image>:<sha>` in `vars.IMAGE_REGISTRY`, and `:src-<hash>` of its inputs (`.github/scripts/build-images.sh`). An image whose inputs did not change is re-tagged, not rebuilt.
 - Keep image builds split by what deploys them (`apps`, `services`, `assembler`), so a failed assembler build does not hold back an app release.
+- Keep the `integrations-gateway` image out of `carbon-images` and `deploy.yml`: it is not a workspace image, and it deploys by hand (`apps/integrations-gateway/docs/deploy.md`).
 - Chain a deploy to its images with `needs:` in the same run; there is no polling. Only the default branch deploys; other release branches (`vars.RELEASE_BRANCHES`) only build.
 - Deploy the exact commit: `deploy.yml` sets `IMAGE_TAG` to `github.sha`, and `sst.config.ts` builds the image ref from it. With `IMAGE_REGISTRY` unset, the workspace account's private ECR is used.
 - Keep one apps deploy at a time (`concurrency: deploy-apps`, no cancel).

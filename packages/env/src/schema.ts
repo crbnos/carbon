@@ -510,6 +510,19 @@ export const schema = define({
     description: "Onshape panel app OAuth callback URL",
     type: url
   },
+  // The integrations gateway serves one Onshape App Store listing for several
+  // instances; both are unset on an instance that is not behind one.
+  INTEGRATIONS_GATEWAY_SECRET: {
+    group: "onshapeV2",
+    description:
+      "Shared secret the integrations gateway signs its lookup requests with",
+    secret: true
+  },
+  INTEGRATIONS_GATEWAY_ORIGINS: {
+    group: "onshapeV2",
+    description:
+      "Space-separated origins of the integrations gateways that frame the Onshape panel (scheme and host only each)"
+  },
 
   // ── ramp ──────────────────────────────────────────────────────────────────
   RAMP_CLIENT_ID: {

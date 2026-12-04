@@ -21,7 +21,7 @@ cd tests && pnpm exec vitest list integration/integrations/onshape
 - A failed read of the release's open change notice refuses the plan or the push; it never opens a second notice (`findOpenReleaseNotice`).
 - A release item the notice cannot take is deleted again and reported (`stageChangeNoticeItem`).
 - A manual BOM line is taken over only when its item type matches (`claimManualMethodLine`).
-- The panel is framed only by onshape.com, or by exactly the `baseUrl` of an active Government connection on this instance (`getConfiguredOnshapePanelOrigin`).
+- The panel is framed only by onshape.com, by exactly the `baseUrl` of an active Government connection on this instance (`getConfiguredOnshapePanelOrigin`), or by an origin in `INTEGRATIONS_GATEWAY_ORIGINS` (`getIntegrationsGatewayOrigins`).
 - A panel session never changes company in place: a switch mints a new token and deletes the old one (`switchPanelSessionCompany`).
 - Panel routes refuse a non-employee with 401 or 403, never a redirect (`authorizePanel`).
 - An existing item takes "everyPush" values in the item page's order: replenishment, method, sourcing, tracking, unit, MPN (`interlockItemFields`).
@@ -52,8 +52,17 @@ cd tests && pnpm exec vitest list integration/integrations/onshape
 - `/parts` gives every part the document's microversion, which any edit moves, a drawing edit included. An element's own microversion moves only with that element, and an assembly's also with its parts (`packages/ee/src/onshape/lib/source-state.ts`).
 - A BOM template or a language can relabel a column but never change its `propertyName` or id, and Onshape's own properties have the same id in every company. Match columns by id or `propertyName`, the label last (`ONSHAPE_PROPERTIES`, `packages/ee/src/onshape/panel/standard-sources.ts`).
 
+## Integrations gateway
+
+`apps/integrations-gateway` (Go) serves one Onshape listing for several instances: it asks each instance whether an Onshape company is connected there, then frames that instance's `/onshape/panel`.
+
+- Connect saves the admin's Onshape company ids as `metadata.onshapeCompanyIds` (`storeOnshapePanelCompanyIds`, best effort); a new grant drops them (`onshapeGrantPatch`).
+- `apps/erp/app/routes/api+/integrations.onshape-v2.lookup.ts` answers `{ connected }` only, to the gateway's HMAC (`verifyGatewaySignature`); 404 without `INTEGRATIONS_GATEWAY_SECRET`.
+- `packages/ee/src/onshape/lib/gateway-signature.test.ts` and `apps/integrations-gateway/internal/lookup/lookup_test.go` share one test vector: change both sides in one PR.
+
 ## Never
 
+- Search `companyIntegration.metadata` with a PostgREST containment or path filter. The column is `json`, which has no `@>` operator; read it in a SQL function called over RPC (`onshape_panel_connection_exists`).
 - Write the whole `companyIntegration.metadata` from an earlier read. Several writers share it; use `patchIntegrationState` or a key-scoped update.
 - Send a PostgREST `.in()` list sized by CAD data without `selectInBatches`. The gateway refuses a request line over about 4 KB. Never build an `.or()` string from CAD values.
 - Refresh a `modelUpload` row in place. Changed bytes get a new row; the preview, the compacted file and the assembly graph are keyed by its id.
@@ -78,6 +87,7 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - `.ai/specs/2026-08-28-onshape-app.md`
+- `.ai/specs/2026-11-22-integrations-gateway.md`
 - User docs: `docs/content/docs/integrations/cad.mdx`
 
 ## Code outside this folder

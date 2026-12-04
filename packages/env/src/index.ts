@@ -190,6 +190,21 @@ export const ONSHAPE_V2_OAUTH_REDIRECT_URL = getEnv(
   "ONSHAPE_V2_OAUTH_REDIRECT_URL"
 );
 /**
+ * Lookup secret for the integrations gateway, which serves one Onshape App
+ * Store listing for several instances. It signs its requests to
+ * `api+/integrations.onshape-v2.lookup.ts`; unset, that route answers 404.
+ */
+export const INTEGRATIONS_GATEWAY_SECRET = getEnv(
+  "INTEGRATIONS_GATEWAY_SECRET"
+);
+/**
+ * Space-separated gateway origins that may frame the Onshape panel. Several
+ * while a staging and a production gateway coexist.
+ */
+export const INTEGRATIONS_GATEWAY_ORIGINS = getEnv(
+  "INTEGRATIONS_GATEWAY_ORIGINS"
+);
+/**
  * Path to the native gltfpack binary (github.com/zeux/meshoptimizer), used to
  * compress oversized Onshape GLTF exports into viewer-ready GLBs. Optional:
  * when unset (and gltfpack isn't on PATH), oversized models are skipped

@@ -1,0 +1,10 @@
+/bin/
+/.sst/
+/node_modules/
+/web/node_modules/
+/.env
+/.env.*
+!/.env.example
+*.log
+.DS_Store
+/.sim/

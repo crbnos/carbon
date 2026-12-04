@@ -71,6 +71,11 @@ case "$name" in
     occt="$REGISTRY/carbon/occt:${occt_src:0:12}"
     paths=(.dockerignore apps/assembler crates Cargo.toml Cargo.lock)
     ;;
+  integrations-gateway)
+    # Self-contained Go app; its Dockerfile.dockerignore keeps the context to it.
+    file=apps/integrations-gateway/Dockerfile
+    paths=(apps/integrations-gateway)
+    ;;
   *)
     echo "unknown image: $name" >&2
     exit 1

@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  onshapeCompanyIdsPatch,
   onshapeGrantPatch,
   onshapeSettingsPatch,
   onshapeTokenPatch
@@ -105,7 +106,14 @@ describe("onshapeGrantPatch", () => {
     const patch = onshapeGrantPatch({ ...grant, canWrite: false });
     expect(patch.metadata.assetSyncEnabled).toBe(false);
     expect(patch.removeSecrets).toEqual(["credentials.refreshToken"]);
-    expect(patch.removeMetadata).toEqual(["onshapeCompanyId"]);
+  });
+
+  it("drops the previous account's Onshape companies, single and list", () => {
+    const patch = onshapeGrantPatch({ ...grant, canWrite: true });
+    expect(patch.removeMetadata).toEqual([
+      "onshapeCompanyId",
+      "onshapeCompanyIds"
+    ]);
   });
 
   it("leaves asset sync and the property map untouched for a write grant", () => {
@@ -117,5 +125,24 @@ describe("onshapeGrantPatch", () => {
     expect(touchedPaths(patch)).not.toContain("assetSyncEnabled");
     expect(touchedPaths(patch)).not.toContain("propertyMap");
     expect(patch.removeSecrets).toEqual([]);
+  });
+});
+
+describe("onshapeCompanyIdsPatch", () => {
+  it("writes only the company ids, each once and sorted", () => {
+    expect(onshapeCompanyIdsPatch(["c2", "c1", "c2"])).toEqual({
+      metadata: { onshapeCompanyIds: ["c1", "c2"] }
+    });
+  });
+
+  it("drops blanks and values that are not strings", () => {
+    expect(
+      onshapeCompanyIdsPatch(["c1", "", null, 7, undefined]).metadata
+        .onshapeCompanyIds
+    ).toEqual(["c1"]);
+  });
+
+  it("stores an empty list for an account with no company", () => {
+    expect(onshapeCompanyIdsPatch([]).metadata.onshapeCompanyIds).toEqual([]);
   });
 });

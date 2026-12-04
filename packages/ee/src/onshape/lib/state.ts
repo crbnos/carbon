@@ -12,7 +12,8 @@ import {
 import {
   ONSHAPE_V2_GOVERNMENT_INTEGRATION_ID,
   ONSHAPE_V2_INTEGRATION_ID,
-  type OnshapeOAuthIntegrationId
+  type OnshapeOAuthIntegrationId,
+  type OnshapePanelIntegrationId
 } from "./integration-id";
 
 // Token refresh, OAuth callback, settings save, the webhook's company id and
@@ -134,8 +135,10 @@ export type OnshapeGrant = OnshapeTokenSet & {
 };
 
 /**
- * Drops the cached Onshape company so it is re-resolved from the new token. A
- * grant without write scope turns asset sync off: a refresh cannot widen it.
+ * Drops the cached Onshape companies so they are re-resolved from the new
+ * token: a reconnect under another Onshape account must keep none of the old
+ * account's ids. A grant without write scope turns asset sync off: a refresh
+ * cannot widen it.
  */
 export function onshapeGrantPatch(grant: OnshapeGrant) {
   const tokens = onshapeTokenPatch(grant);
@@ -147,7 +150,7 @@ export function onshapeGrantPatch(grant: OnshapeGrant) {
       ...(grant.canWrite ? {} : { assetSyncEnabled: false })
     } as Record<string, Json>,
     secrets: tokens.secrets,
-    removeMetadata: ["onshapeCompanyId"],
+    removeMetadata: ["onshapeCompanyId", "onshapeCompanyIds"],
     // A new grant never inherits the previous grant's refresh token.
     removeSecrets: grant.refreshToken ? [] : ["credentials.refreshToken"],
     active: true,
@@ -179,4 +182,31 @@ export async function patchOnshapeCompanyId(
   return patchIntegrationState(serviceRole, companyId, integrationId, {
     metadata: { onshapeCompanyId }
   });
+}
+
+/** The ids as stored: strings only, each once, sorted. */
+export function onshapeCompanyIdsPatch(onshapeCompanyIds: readonly unknown[]) {
+  const ids = [
+    ...new Set(
+      onshapeCompanyIds.filter(
+        (id): id is string => typeof id === "string" && id.length > 0
+      )
+    )
+  ].sort();
+  return { metadata: { onshapeCompanyIds: ids } as Record<string, Json> };
+}
+
+/**
+ * The Onshape companies a panel connection's admin belongs to, which the
+ * integrations gateway asks about. Returns the ids as stored.
+ */
+export async function patchOnshapeCompanyIds(
+  serviceRole: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: OnshapePanelIntegrationId,
+  onshapeCompanyIds: readonly string[]
+): Promise<string[]> {
+  const patch = onshapeCompanyIdsPatch(onshapeCompanyIds);
+  await patchIntegrationState(serviceRole, companyId, integrationId, patch);
+  return patch.metadata.onshapeCompanyIds as string[];
 }

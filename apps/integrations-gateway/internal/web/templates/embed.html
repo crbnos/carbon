@@ -1,0 +1,6 @@
+{{template "head" .}}
+<div id="gateway" class="embed" data-config="{{.Config}}">
+  <iframe id="panel" class="panel" src="{{.PanelURL}}" title="Carbon panel" allow="clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+{{if .Options}}  <nav class="switch">Showing {{.Instance.Label}}.{{range .Options}} <a href="{{.URL}}" data-instance="{{.ID}}">Switch to {{.Label}}</a>{{end}}</nav>
+{{end}}</div>
+{{template "foot" .}}

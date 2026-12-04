@@ -164,6 +164,11 @@ jobs:
       # reads that list from the run instead of reading the registry, so a
       # fork's registry needs no login of Carbon's.
       - id: digest
+        # The integrations gateway is built and pushed but is not a workspace
+        # image, so it records no digest and stays out of carbon-images. (A
+        # matrix flag would not do: an unset value and `false` both compare
+        # as 0 in a workflow expression.)
+        if: matrix.image != 'integrations-gateway'
         run: |
           # A build says what it pushed. A re-tag is read back, and a public
           # ECR registry can take a while to serve a tag it just took.
@@ -186,7 +191,8 @@ jobs:
           SHA: ${{ github.sha }}
           BUILT: ${{ steps.build.outputs.digest }}
 
-      - uses: actions/upload-artifact@v7
+      - if: matrix.image != 'integrations-gateway'
+        uses: actions/upload-artifact@v7
         with:
           name: digest-${{ steps.digest.outputs.key }}
           path: digest/image.json
@@ -217,6 +223,22 @@ jobs:
     strategy:
       matrix:
         image: [assembler]
+    steps: *image-steps
+
+  # The integrations gateway (apps/integrations-gateway, Go): its own job, so
+  # its image never holds back an app release. It is deployed by hand from its
+  # sst.config.ts (docs/deploy.md there) and is not a workspace image, so the
+  # digest steps above skip it and it stays out of carbon-images below.
+  integrations-gateway:
+    name: carbon/integrations-gateway
+    if: *release-branch
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: build-images-${{ matrix.image }}-${{ github.ref_name }}
+      cancel-in-progress: false
+    strategy:
+      matrix:
+        image: [integrations-gateway]
     steps: *image-steps
 
   # Every image this commit has, by digest, as one artifact named

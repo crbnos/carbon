@@ -187,7 +187,8 @@ import {
   isOnshapeOAuthIntegrationId,
   loadOnshapeOAuthConfig,
   patchOnshapeOAuthGrant,
-  patchOnshapeSettings
+  patchOnshapeSettings,
+  storeOnshapePanelCompanyIds
 } from "@carbon/ee/onshape.server";
 import {
   BOM_LINE_FIELDS,
@@ -229,6 +230,7 @@ import {
   translationErrors
 } from "@carbon/ee/onshape/fields";
 import {
+  isOnshapePanelIntegrationId,
   ONSHAPE_PANEL_INTEGRATION_IDS,
   ONSHAPE_V2_INTEGRATION_ID
 } from "@carbon/ee/onshape/integration-id";
@@ -6322,6 +6324,12 @@ export async function completeOnshapeAuthorization({
         error
       });
       return connectionFailed("save-failed");
+    }
+    // The integrations gateway asks each instance whether an Onshape company
+    // is connected there, so the panel grant records the admin's companies.
+    // Best-effort: the connection stands when this does not land.
+    if (isOnshapePanelIntegrationId(integrationId)) {
+      await storeOnshapePanelCompanyIds({ companyId, integrationId, userId });
     }
     await clearCompanyIntegrationCache(companyId);
     const metadata = (saved.metadata ?? {}) as Record<string, unknown>;

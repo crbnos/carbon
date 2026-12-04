@@ -1,0 +1,12 @@
+# Build context is the repo root (docker build -f apps/integrations-gateway/Dockerfile .).
+# The Dockerfile only COPYs apps/integrations-gateway/, so everything else stays out.
+*
+!apps/integrations-gateway
+apps/integrations-gateway/docs
+apps/integrations-gateway/web/node_modules
+apps/integrations-gateway/node_modules
+apps/integrations-gateway/bin
+apps/integrations-gateway/.sst
+apps/integrations-gateway/.sim
+apps/integrations-gateway/.env*
+**/*.md

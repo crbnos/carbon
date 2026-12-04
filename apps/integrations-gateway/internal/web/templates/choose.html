@@ -1,0 +1,21 @@
+{{template "head" .}}
+<main id="gateway" class="page" data-config="{{.Config}}">
+{{if eq .Reason "both"}}
+  <h1>Which Carbon?</h1>
+  <p>This Onshape company is connected to Carbon US and Carbon EU. Choose the one to open; you can switch later.</p>
+  {{template "options" .Options}}
+{{else if eq .Reason "not-connected"}}
+  <h1>Carbon isn't connected to this Onshape company yet</h1>
+  <p>A Carbon admin connects it once: open Settings → Integrations → Onshape V2 on your Carbon and install the Onshape integration.</p>
+  {{template "options" .Options}}
+{{else if eq .Reason "unknown-instance"}}
+  <h1>Unknown Carbon</h1>
+  <p>That Carbon doesn't exist. Choose one of these.</p>
+  {{template "options" .Options}}
+{{else}}
+  <h1>Choose your Carbon</h1>
+  <p>{{if eq .Reason "lookup-failed"}}Carbon couldn't work out which Carbon this Onshape company uses. Choose it here; the choice is remembered on this browser.{{else}}Onshape didn't say which company this document belongs to. Choose your Carbon; the choice is remembered on this browser.{{end}}</p>
+  {{template "options" .Options}}
+{{end}}
+</main>
+{{template "foot" .}}
