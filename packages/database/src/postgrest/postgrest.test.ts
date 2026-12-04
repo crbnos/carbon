@@ -352,14 +352,14 @@ describe("failures", () => {
     expect(result.isErr() && result.error.message).toBe(text);
   });
 
-  it("gives no reason, and withholds the cause, when the request fails", async () => {
+  it("says the database is unavailable, and withholds the cause, when the request fails", async () => {
     const result = await postgrest("network failure")
       .db.from("unitOfMeasure")
       .select("id");
     if (result.isOk()) throw new Error("expected a failure");
-    expect(result.error.reason).toBeNull();
+    expect(result.error.kind).toBe("unavailable");
     expect(result.error.message).toBe(
-      "The database could not complete the request."
+      "The database is not available right now. Try again in a moment."
     );
     expect(result.error.cause.message).toContain("fetch failed");
   });

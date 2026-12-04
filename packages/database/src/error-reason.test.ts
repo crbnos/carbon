@@ -109,14 +109,14 @@ describe("describeCause", () => {
     });
   });
 
-  it("shows an exception's or an unknown database error's message", () => {
+  it("shows an exception's message, and says a lost connection is temporary", () => {
     expect(describeCause(new Error("boom"))).toEqual({
       code: "raw",
       values: { text: "boom" }
     });
     expect(
       describeCause({ code: "08006", message: "connection refused" })
-    ).toEqual({ code: "raw", values: { text: "connection refused" } });
+    ).toEqual({ code: "unavailable", values: {} });
     expect(describeCause(new Error(""))).toBe(null);
   });
 

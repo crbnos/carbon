@@ -16,7 +16,7 @@ import {
   type FailureReason,
   reasonText
 } from "@carbon/database/database-error";
-import type { ErrorCategory } from "./service-fn.server";
+import type { ErrorCategory } from "./error-status";
 
 export type DatabaseRefusal = {
   category: ErrorCategory;
@@ -40,9 +40,10 @@ const CATEGORIES: Record<DatabaseErrorKind, ErrorCategory | null> = {
   // A `rule` where a building block's error is read (`serviceRefusal`); an
   // operation that called the failure internal keeps it, the text its reason.
   raised: null,
-  contention: null,
-  unavailable: null,
-  unauthenticated: null,
+  // A retry, a wait or a sign-in gets past these.
+  contention: "conflict",
+  unavailable: "unavailable",
+  unauthenticated: "unauthenticated",
   schemaMismatch: null,
   aborted: null,
   defect: null

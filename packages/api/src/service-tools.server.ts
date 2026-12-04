@@ -168,7 +168,8 @@ const STATUS_CATEGORIES: Record<number, ErrorCategory> = {
   404: "notFound",
   409: "conflict",
   422: "rule",
-  429: "rateLimited"
+  429: "rateLimited",
+  503: "unavailable"
 };
 
 /**

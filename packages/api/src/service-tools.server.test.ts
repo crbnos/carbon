@@ -127,6 +127,9 @@ describe("unwrap and paged", () => {
       "notFound"
     );
     expect(category(unwrap(ctx, { error: { code: "XX000" } }))).toBe(
+      "unavailable"
+    );
+    expect(category(unwrap(ctx, { error: { code: "42601" } }))).toBe(
       "internal"
     );
   });
@@ -226,7 +229,7 @@ describe("run", () => {
     ).toEqual(internal);
   });
 
-  it("withholds a database or network failure's text", async () => {
+  it("says a database or network failure is temporary", async () => {
     expect(
       await refusal(
         Object.assign(new Error("connect ECONNREFUSED 10.0.0.5:5432"), {
@@ -235,8 +238,8 @@ describe("run", () => {
         })
       )
     ).toEqual({
-      category: "internal",
-      message: "The operation could not be completed."
+      category: "unavailable",
+      message: "The database is not available right now. Try again in a moment."
     });
   });
 

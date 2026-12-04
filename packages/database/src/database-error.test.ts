@@ -127,8 +127,12 @@ describe("reasonText of a database refusal", () => {
     );
   });
 
-  it("leaves failures the caller cannot fix alone", () => {
-    expect(reasonOf({ code: "08006", message: "connection" })).toBe(null);
+  it("says a lost connection is temporary, and leaves a defect alone", () => {
+    expect(reasonOf({ code: "08006", message: "connection" })).toEqual({
+      code: "unavailable",
+      values: {}
+    });
+    expect(reasonOf({ code: "42601", message: "syntax error" })).toBe(null);
     expect(reasonOf(new Error("boom"))).toBe(null);
     expect(reasonOf(null)).toBe(null);
   });
@@ -356,8 +360,8 @@ describe("toDatabaseError", () => {
     };
     expect(toDatabaseError(dropped, { postgrest: true })).toMatchObject({
       kind: "unavailable",
-      reason: null,
-      message: "The database could not complete the request."
+      reason: { code: "unavailable", values: {} },
+      message: "The database is not available right now. Try again in a moment."
     });
     expect(toDatabaseError(new TypeError("x is undefined")).kind).toBe(
       "defect"

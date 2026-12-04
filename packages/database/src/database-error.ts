@@ -25,6 +25,9 @@ export type FailureReasonCode =
   | "forbidden"
   | "notFound"
   | "notApplied"
+  | "contention"
+  | "unavailable"
+  | "unauthenticated"
   | "raw";
 
 export type FailureReason = {
@@ -34,7 +37,8 @@ export type FailureReason = {
 
 /**
  * What a database failure means. The first nine are refusals the caller can
- * fix, and carry a `reason` of the same code.
+ * fix, and `contention`, `unavailable` and `unauthenticated` ones a retry, a
+ * wait or a sign-in gets past: each carries a `reason` of the same code.
  */
 export type DatabaseErrorKind =
   | "duplicate"
@@ -365,15 +369,16 @@ function reasonOf(kind: DatabaseErrorKind, f: Fields): FailureReason | null {
       return reason("badValue", {
         text: f.message ? capitalize(f.message) : undefined
       });
+    // A retry, a wait or a sign-in gets past these: the reason says which.
     case "forbidden":
     case "notFound":
     case "notApplied":
-      return reason(kind);
-    case "raised":
-      return f.message ? rawReason(f.message) : null;
     case "contention":
     case "unavailable":
     case "unauthenticated":
+      return reason(kind);
+    case "raised":
+      return f.message ? rawReason(f.message) : null;
     case "schemaMismatch":
     case "aborted":
     case "defect":
@@ -417,7 +422,7 @@ export function classify(error: unknown): Classification | null {
   let found: Classification | null = null;
   for (const candidate of [error, causeOf(error)]) {
     if (isConnectionFailure(candidate)) {
-      return { kind: "unavailable", reason: null };
+      return { kind: "unavailable", reason: reason("unavailable") };
     }
     const fields = databaseFields(candidate);
     if (!fields) continue;
@@ -474,6 +479,11 @@ const MESSAGES: {
   forbidden: (_, w) => w`You do not have permission to do this`,
   notFound: (_, w) => w`No matching record was found.`,
   notApplied: () => [NOT_APPLIED_TEXT],
+  contention: (_, w) =>
+    w`Another change was saved at the same time. Try again.`,
+  unavailable: (_, w) =>
+    w`The database is not available right now. Try again in a moment.`,
+  unauthenticated: (_, w) => w`Your session has ended. Sign in again.`,
   raw: (_, w) => w`${"text"}`
 };
 
@@ -566,13 +576,14 @@ export function toDatabaseError(
       : error !== null && typeof error === "object"
         ? (error as PostgrestFailure | Error)
         : { message: String(error) };
-  const { kind, reason } = classify(cause) ?? {
-    kind: postgrest ? "unavailable" : "defect",
-    reason: null
-  };
+  const { kind, reason: why } =
+    classify(cause) ??
+    (postgrest
+      ? { kind: "unavailable", reason: reason("unavailable") }
+      : { kind: "defect", reason: null });
   return new DatabaseError({
     kind,
-    reason,
+    reason: why,
     code,
     cause
   });

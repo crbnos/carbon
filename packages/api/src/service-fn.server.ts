@@ -30,6 +30,7 @@ import {
   withCallerValues,
   withConstraintColumns
 } from "./database-refusal";
+import { ERROR_STATUS, type ErrorCategory } from "./error-status";
 import { ForbiddenError, NotFoundError, raisedMessage } from "./errors";
 import {
   type PermissionRule,
@@ -43,21 +44,7 @@ import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
 const logger = getLogger("api", "service-fn");
 
-/** Every way a service function refuses, and the HTTP status it maps to. */
-export const ERROR_STATUS = {
-  validation: 400,
-  unauthenticated: 401,
-  entitlement: 402,
-  forbidden: 403,
-  notFound: 404,
-  conflict: 409,
-  rule: 422,
-  rateLimited: 429,
-  internal: 500,
-  unavailable: 503
-} as const;
-
-export type ErrorCategory = keyof typeof ERROR_STATUS;
+export { ERROR_STATUS, type ErrorCategory } from "./error-status";
 
 /**
  * The one error a service function returns. `message` is written for the
@@ -625,7 +612,9 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
           out.cause,
           parsed.data
         );
-        logger[refused ? "warning" : "error"](
+        // A refusal the caller caused is expected traffic; a 5xx (the
+        // database unavailable) is still an error.
+        logger[refused && refused.status < 500 ? "warning" : "error"](
           "Service function failed: {message}: {error}",
           {
             message: out.message,

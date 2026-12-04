@@ -127,14 +127,16 @@ describe("a Kysely query that fails", () => {
     });
   });
 
-  it("has no reason when the connection failed", async () => {
+  it("says the database is unavailable when the connection failed", async () => {
     const lost = new Error("Connection terminated unexpectedly");
     const { db } = failingClient(lost);
     const error = await thrown(db.selectFrom("item").selectAll().execute());
     expect(error).toMatchObject({
       code: "",
-      message: "The database could not complete the request.",
-      reason: null,
+      kind: "unavailable",
+      message:
+        "The database is not available right now. Try again in a moment.",
+      reason: { code: "unavailable", values: {} },
       cause: lost
     });
   });

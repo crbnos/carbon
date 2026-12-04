@@ -78,7 +78,7 @@ describe("toServerFnError", () => {
     }
   });
 
-  it("withholds a database or network failure's text, as a 500 whatever the default", () => {
+  it("says a database or network failure is temporary, as a 503 whatever the default", () => {
     const connectionRefused = Object.assign(
       new Error("connect ECONNREFUSED 10.0.0.5:5432"),
       { code: "ECONNREFUSED", errno: -111, syscall: "connect" }
@@ -92,12 +92,20 @@ describe("toServerFnError", () => {
       Object.assign(new Error("sorry, too many clients already"), {
         code: "53300",
         severity: "FATAL"
-      }),
-      noResult
+      })
     ]) {
       const error = toServerFnError("test", thrown, 400);
-      expect(error).toMatchObject({ message: "", status: 500 });
+      expect(error).toMatchObject({
+        message:
+          "The database is not available right now. Try again in a moment.",
+        status: 503
+      });
     }
+    // A `…OrThrow` read our code expected to find a row: ours, a bare 500.
+    expect(toServerFnError("test", noResult, 400)).toMatchObject({
+      message: "",
+      status: 500
+    });
     expect(
       toServerFnError("test", new Error("Not enough stock"), 400)
     ).toMatchObject({

@@ -5,6 +5,8 @@
 import { classify, rawDatabaseError } from "@carbon/database/database-error";
 import { getLogger } from "@carbon/logger";
 import { isZodError, summarizeZodIssues } from "@carbon/utils/error-reason";
+import { databaseRefusal } from "./database-refusal";
+import { ERROR_STATUS } from "./error-status";
 
 const logger = getLogger("api");
 
@@ -129,6 +131,24 @@ function toError(err: unknown, defaultStatus: number): ServerFnError {
       : err;
   }
   if (isZodError(err)) return new InvalidInputError(summarizeZodIssues(err));
+  // A database failure a retry, a wait or a sign-in gets past answers with
+  // its own status and says which: 409, 503 or 401.
+  const kind = classify(err)?.kind;
+  if (
+    kind === "contention" ||
+    kind === "unavailable" ||
+    kind === "unauthenticated"
+  ) {
+    const refusal = databaseRefusal(err);
+    if (refusal) {
+      return new ServerFnError(
+        refusal.message,
+        ERROR_STATUS[refusal.category],
+        {},
+        { cause: err }
+      );
+    }
+  }
   if (
     PROGRAMMING_ERRORS.some((type) => err instanceof type) ||
     isServerFailure(err)
