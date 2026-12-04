@@ -21,12 +21,14 @@ import { reviewProductionRecordVersion } from "~/modules/production/production.s
 
 describe("production record row-level security", () => {
   let f: Company;
+  let other: Company;
   let jobId: string;
   let recordId: string;
   let snapshotHash: string;
 
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
+    other = await createCompany(db);
     ({ jobId } = await createJob(f, "rls"));
     await seed(f, (trx) =>
       trx
@@ -88,6 +90,18 @@ describe("production record row-level security", () => {
       .eq("jobId", jobId);
     expect(error).toBeNull();
     expect(data).toEqual([{ id: recordId, version: 1, status: "Reviewed" }]);
+  });
+
+  test("an employee of another company with Full on Jobs reads no record of this one", async () => {
+    const { client } = await employeeSession(other, [
+      { module: "Production", page: "production.jobs", level: "Full" }
+    ]);
+    const { data, error } = await client
+      .from("productionRecord")
+      .select("id")
+      .eq("jobId", jobId);
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
   });
 
   test("an employee with no production page reads no record", async () => {

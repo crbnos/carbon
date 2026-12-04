@@ -3,9 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { BLOCK_META } from "./blockMeta";
 import { resolveTemplate } from "./defaults";
 import {
   applyDocumentEdit,
+  DOCUMENT_EDIT_TYPES,
   type DocumentEdit,
   diffDocumentEdit,
   editToPrint,
@@ -101,6 +103,32 @@ describe("applyDocumentEdit", () => {
     const template = companyTemplate();
     expect(applyDocumentEdit(template, null)).toBe(template);
   });
+
+  // Edits saved before sections could be added or moved carry no order, no
+  // added blocks and no header parts: they must print as they always did.
+  it.each(DOCUMENT_EDIT_TYPES.filter((type) => type !== "productionRecord"))(
+    "prints a %s edit saved without a layout in the template's order, changing only what it hid",
+    (type) => {
+      const template = resolveTemplate(type, null);
+      const hidden = template.blocks.find(
+        (b) => b.type !== "header" && BLOCK_META[b.type].hideable && b.visible
+      )!;
+      const printed = applyDocumentEdit(template, {
+        blocks: { [hidden.id]: { visible: false } },
+        settings: { text: { title: "Copy" } }
+      });
+
+      expect(ids(printed.blocks)).toEqual(ids(template.blocks));
+      expect(printed.blocks.filter((b) => b.id !== hidden.id)).toEqual(
+        template.blocks.filter((b) => b.id !== hidden.id)
+      );
+      expect(block(printed, hidden.id)).toMatchObject({
+        ...hidden,
+        visible: false
+      });
+      expect(printed.settings.headerOptions).toBeUndefined();
+    }
+  );
 });
 
 const addedBlock: DocumentBlock = {

@@ -60,7 +60,7 @@ The record PDF is hand-built (`packages/documents/src/pdf/ProductionRecordPDF.ts
 | Editing values (a quantity, a lot, a person) | The record is evidence. The PDF must match the record. Every record value is a locked merge field. |
 | "Preview with a real record" in the template editor | The template editor shows the sample. The record page already previews real data. |
 | Changing the page, the CSV or the JSON | Only the PDF prints from the template. |
-| Reordering or adding blocks per version | The engine does not allow it for any document. |
+| Reordering or adding blocks per version | A job has one edit, which can add and reorder sections (`2026-12-04-edit-document-add-reorder.md`); a version has none of its own. |
 
 ## Design
 

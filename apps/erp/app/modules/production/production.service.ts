@@ -32379,8 +32379,7 @@ export async function reviewProductionRecordVersion(
     correctionReason: string | null;
     timeZone: string;
     now: string;
-  },
-  load: typeof loadProductionRecord = loadProductionRecord
+  }
 ): Promise<{ recordId: string; version: number } | CarbonError> {
   const { jobId, timeZone, now } = args;
   const db = ctx.asSystem.pg;
@@ -32416,7 +32415,7 @@ export async function reviewProductionRecordVersion(
     return ctx.error("validation", "A correction needs a reason.");
   }
 
-  const live = await load(db, companyId, jobId, { timeZone });
+  const live = await loadProductionRecord(db, companyId, jobId, { timeZone });
   if (!live) {
     return ctx.error("notFound", "The job could not be found.");
   }
@@ -32476,8 +32475,7 @@ export async function confirmProductionRecordVersion(
     expectedHash: string;
     timeZone: string;
     now: string;
-  },
-  load: typeof loadProductionRecord = loadProductionRecord
+  }
 ): Promise<{ recordId: string; version: number } | CarbonError> {
   const { jobId, recordId, expectedHash, timeZone, now } = args;
   const db = ctx.asSystem.pg;
@@ -32523,7 +32521,7 @@ export async function confirmProductionRecordVersion(
     );
   }
 
-  const live = await load(db, companyId, jobId, { timeZone });
+  const live = await loadProductionRecord(db, companyId, jobId, { timeZone });
   if (!live || productionRecordChanged(record, live)) {
     return ctx.error(
       "conflict",
