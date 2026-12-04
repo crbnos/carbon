@@ -46,6 +46,7 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
@@ -6285,7 +6286,7 @@ export async function closeIssue(
         );
         if (post.error) {
           const cause = (post.error as { cause?: unknown }).cause;
-          if (post.error.status >= 500 && engine.isDatabaseError(cause)) {
+          if (post.error.status >= 500 && classify(cause)) {
             throw cause;
           }
           throw new Error(

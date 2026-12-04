@@ -40,6 +40,7 @@ import {
   runConfigurationRule,
   transpileRule
 } from "@carbon/database/configuration-rule";
+import { classify } from "@carbon/database/database-error";
 import {
   type ComputedJobQuantityNode,
   computeJobQuantities,
@@ -167,7 +168,7 @@ import {
 } from "@carbon/utils/batch-time-split";
 import { HOUR_MS } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
-import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import {
   type PhotoCaptures,
@@ -2341,7 +2342,7 @@ export async function getJobMaterial(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  return classify(error)?.kind === "schemaMismatch";
 }
 
 export async function getJobMaterialsByMethodId(
@@ -4481,7 +4482,7 @@ export const SECOND_OPEN_TIMER_MESSAGE =
 /** One open Setup or Labor event per employee per operation (productionEvent_one_open_per_operator_idx). */
 export function isSecondOpenTimer(error: { code?: string; message?: string }) {
   return (
-    error.code === "23505" &&
+    classify(error)?.kind === "duplicate" &&
     (error.message ?? "").includes("productionEvent_one_open_per_operator_idx")
   );
 }
@@ -14062,7 +14063,7 @@ export async function releasePlanningActionClaim(
     userId: args.userId
   });
   if (!reopened.error) return { error: null };
-  if (!isUniqueViolation(reopened.error)) {
+  if (classify(reopened.error)?.kind !== "duplicate") {
     return { error: reopened.error.message };
   }
 

@@ -13,26 +13,30 @@
 //
 // A write's `.select("id").single()` that changed no row is an `Err` with
 // reason `notApplied`. `select(columns, { count })` gives `{ rows, count }`,
-// and with `head: true` the count alone.
+// and with `head: true` the count alone. `.all()` reads every row of a list,
+// past PostgREST's 1000-row cap.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type InferOk, Result } from "better-result";
-import type { Database } from "../types.ts";
 import {
-  type DatabaseError,
+  DatabaseError,
   type PostgrestFailure,
   toDatabaseError
-} from "./error.ts";
+} from "../database-error.ts";
+import type { Database } from "../types.ts";
 import type { Fields, RelationName, RowOf } from "./select.ts";
 
 // The Result a query gives, from the one copy of better-result the app has:
 // `instanceof Ok` and `instanceof Err` hold across packages.
 export { Err, Ok, Result } from "better-result";
 export {
+  type Classification,
+  classify,
   DatabaseError,
+  type DatabaseErrorKind,
   type PostgrestFailure,
   toDatabaseError
-} from "./error.ts";
+} from "../database-error.ts";
 export type { Fields, RelationName, RowOf, SelectError } from "./select.ts";
 
 type Public = Database["public"];
@@ -115,6 +119,15 @@ export interface Query<T extends string, Row, Out> extends PromiseLike<
   single(): Query<T, Row, Element<Out>>;
   /** One row or null: several is an `Err`. */
   maybeSingle(): Query<T, Row, Element<Out> | null>;
+  /**
+   * Every row, in pages of 1000: PostgREST stops a single read at 1000 rows
+   * in production, and the local stack does not, so a short read ships
+   * unnoticed. Give the query an `.order()` on a unique column, or rows can
+   * move between pages.
+   */
+  all(): Out extends readonly unknown[]
+    ? PromiseLike<Result<Out, DatabaseError>>
+    : never;
   /** After a write, the rows it changed, read back. */
   select<S extends string = "*">(
     columns?: S
@@ -183,6 +196,10 @@ type Response = {
 type Builder = PromiseLike<Response> & Record<string, unknown>;
 
 type Shape = { write: boolean; counted: boolean; head: boolean };
+
+const PAGE_SIZE = 1000;
+// Backstop only: a server that ignored the range would page forever.
+const MAX_PAGES = 1000;
 
 const WRITE: Shape = { write: true, counted: false, head: false };
 
@@ -281,6 +298,30 @@ class QueryBuilder {
     return this.chain("select", args);
   }
 
+  async all(): Promise<Result<unknown, DatabaseError>> {
+    const rows: unknown[] = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const from = page * PAGE_SIZE;
+      // `range` replaces the offset, and each await sends the query again.
+      this.chain("range", [from, from + PAGE_SIZE - 1]);
+      const result = this.settle(await this.builder);
+      if (result.isErr()) return result;
+      const batch = result.value as unknown[];
+      rows.push(...batch);
+      if (batch.length < PAGE_SIZE) return Result.ok(rows);
+    }
+    const message = `The read passed ${MAX_PAGES} pages of ${PAGE_SIZE} rows and was stopped.`;
+    return Result.err(
+      new DatabaseError({
+        message,
+        kind: "defect",
+        reason: null,
+        code: "CARBON_TOO_MANY_PAGES",
+        cause: { message }
+      })
+    );
+  }
+
   then<A, B>(
     onfulfilled?:
       | ((value: Result<unknown, DatabaseError>) => A | PromiseLike<A>)
@@ -294,7 +335,12 @@ class QueryBuilder {
 
   private settle(response: Response): Result<unknown, DatabaseError> {
     if (response.error) {
-      return Result.err(toDatabaseError(response.error, this.shape.write));
+      return Result.err(
+        toDatabaseError(response.error, {
+          write: this.shape.write,
+          postgrest: true
+        })
+      );
     }
     if (this.shape.head) return Result.ok(response.count);
     if (this.shape.counted) {

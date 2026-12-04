@@ -16,6 +16,7 @@ import {
   type Json
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
@@ -56,7 +57,6 @@ import type { JSONContent } from "@carbon/react";
 import { colorNames } from "@carbon/utils/color";
 import { PO_EMAIL_ATTACHMENT_LIMIT_MB } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sanitize } from "@carbon/utils/supabase";
@@ -2623,7 +2623,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       }
       requestId = opened.data.id;
     } catch (err) {
-      return isUniqueViolation(err)
+      return classify(err)?.kind === "duplicate"
         ? ctx.error(
             "conflict",
             "A force delete of this purchase order is already waiting for approval"

@@ -8,6 +8,7 @@ import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
+import { classify } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
@@ -38,7 +39,6 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { taxableBase } from "@carbon/utils/tax";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -4185,7 +4185,7 @@ export const requestDocumentForceDelete = defineServiceFn({
       }
       requestId = opened.data.id;
     } catch (err) {
-      return isUniqueViolation(err)
+      return classify(err)?.kind === "duplicate"
         ? ctx.error(
             "conflict",
             `A force delete of ${document.readableId} is already waiting for approval`

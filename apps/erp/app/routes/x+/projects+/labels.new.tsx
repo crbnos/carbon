@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { classify } from "@carbon/database/database-error";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -50,7 +51,7 @@ export async function action({ request }: ActionFunctionArgs) {
     createdBy: userId
   });
   if (created.error || !created.data) {
-    if (created.error?.code !== "23505") {
+    if (classify(created.error)?.kind !== "duplicate") {
       logger.error("Failed to create a project label", {
         companyId,
         error: created.error
@@ -60,7 +61,7 @@ export async function action({ request }: ActionFunctionArgs) {
       {
         error: {
           message:
-            created.error?.code === "23505"
+            classify(created.error)?.kind === "duplicate"
               ? "A label with this name already exists"
               : "Failed to create the label"
         }

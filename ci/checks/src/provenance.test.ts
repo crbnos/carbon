@@ -48,7 +48,7 @@ const UNPROVEN_CHECKS = new Set([
   "no-foreign-key-without-on-delete",
   "no-inline-fraction-digits",
   "no-inline-sensor-options",
-  "no-inline-unique-violation",
+  "no-inline-sqlstate",
   "no-integration-id-branching",
   "no-interpolated-error-log",
   "no-legacy-rls",

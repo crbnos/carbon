@@ -31,6 +31,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { toJson } from "@carbon/database/json";
 import {
@@ -58,7 +59,6 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import {
   getReadableIdWithRevision,
   getMaterialId,
@@ -2030,7 +2030,7 @@ export async function getMethodMaterials(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  return classify(error)?.kind === "schemaMismatch";
 }
 
 export async function getMethodMaterialsByMakeMethod(
@@ -5049,7 +5049,7 @@ export async function createMakeMethodVersion(
     // The copy's refusal, with the status its category is read from.
     if (error instanceof ServerFnError) return { data: null, error };
     // A taken version number is the caller's to retry.
-    if (!isUniqueViolation(error)) {
+    if (classify(error)?.kind !== "duplicate") {
       logger.error("Failed to create make method version", {
         companyId,
         copyFromId,
@@ -7879,9 +7879,9 @@ export async function createChangeNoticeDraftMethod(
         draftId = res.data.id;
         break;
       }
-      // 23505 = unique_violation (makeMethod_unique_itemId_version); a parallel
-      // CO grabbed this number first — recompute the next free version + retry.
-      if (isUniqueViolation(res.error)) {
+      // A duplicate on makeMethod_unique_itemId_version: a parallel CO grabbed
+      // this number first — recompute the next free version + retry.
+      if (classify(res.error)?.kind === "duplicate") {
         const latest = await getActiveMakeMethodId(client, itemId, companyId);
         nextVersion = (latest?.maxVersion ?? nextVersion) + 1;
         continue;

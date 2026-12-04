@@ -10,6 +10,7 @@ import {
   refusalOf
 } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { classify } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
 import {
   activationRefusalMessage,
@@ -29,7 +30,6 @@ import { NotificationEvent } from "@carbon/notifications";
 import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
@@ -510,7 +510,7 @@ export const setItemReadableId = defineServiceFn({
           .execute();
       });
     } catch (err) {
-      if (isUniqueViolation(err)) {
+      if (classify(err)?.kind === "duplicate") {
         return ctx.error(
           "conflict",
           `A ${type.toLowerCase()} with this number already exists`
@@ -948,7 +948,7 @@ export const createSupplierPart = defineServiceFn({
       companyId: ctx.company.id,
       createdBy: ctx.auditUserId
     });
-    if (isUniqueViolation(created.error)) {
+    if (classify(created.error)?.kind === "duplicate") {
       return ctx.error("conflict", supplierPartTaken);
     }
     if (created.error) {
@@ -1004,7 +1004,7 @@ export const updateSupplierPart = defineServiceFn({
       companyId,
       updatedBy: ctx.auditUserId
     });
-    if (isUniqueViolation(updated.error)) {
+    if (classify(updated.error)?.kind === "duplicate") {
       return ctx.error("conflict", supplierPartTaken);
     }
     if (updated.error) {

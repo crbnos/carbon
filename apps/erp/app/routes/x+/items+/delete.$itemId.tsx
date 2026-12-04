@@ -6,7 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
-import { isForeignKeyViolation } from "@carbon/utils/errors";
+import { classify } from "@carbon/database/database-error";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteItem } from "~/modules/items/items.service";
@@ -48,7 +48,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 function friendlyDeleteItemError(err: { code?: string; message?: string }) {
-  if (isForeignKeyViolation(err)) {
+  if (classify(err)?.kind === "stillUsed") {
     if (err.message?.includes("trackedEntity_itemId_fkey")) {
       return "Item has tracked entities linked to it and cannot be deleted. Deactivate the item instead.";
     }

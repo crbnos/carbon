@@ -87,6 +87,7 @@ import {
   type ReliefEvent,
   replayReliefs
 } from "@carbon/database/cost-relief";
+import { classify } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import {
   type AutomaticJournalStatus,
@@ -207,7 +208,6 @@ import {
 import { chunkArray } from "@carbon/utils/arrays";
 import { formatDate, getDateNYearsAgo } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { earnsInterest } from "@carbon/utils/lessor-lease";
 import { unchecked } from "@carbon/utils/object";
 import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
@@ -540,7 +540,7 @@ export async function getTrialBalance(
 
   // A company with no defaults row has no Retained Earnings to close into, so
   // the report still shows its balances. Any other failed read refuses.
-  const missingDefaults = defaults.error?.code === "PGRST116";
+  const missingDefaults = classify(defaults.error)?.kind === "notFound";
   const error =
     balances.error ??
     activity.error ??
@@ -3158,7 +3158,7 @@ export async function upsertExchangeRateOverride(
   // Two concurrent first-time pins can both miss the update and race the
   // insert; the loser hits the (companyId, currencyCode) unique constraint.
   // Retry as an update so the second write wins instead of erroring.
-  if (isUniqueViolation(insert.error)) {
+  if (classify(insert.error)?.kind === "duplicate") {
     const retry = await client
       .from("exchangeRateOverride")
       .update({

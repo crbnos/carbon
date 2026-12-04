@@ -64,6 +64,7 @@ import {
   suggestContractType
 } from "@carbon/database/contract-schedule";
 import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
+import { classify } from "@carbon/database/database-error";
 import type { OptionalDefaultRole } from "@carbon/database/journal-posting-status";
 import {
   type AutomaticJournalStatus,
@@ -150,7 +151,6 @@ import { contractInvoiceHold } from "@carbon/utils/contract-invoice-plan";
 import { lineRevenueDates } from "@carbon/utils/contract-revenue";
 import { formatDate } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
-import { isForeignKeyViolation } from "@carbon/utils/errors";
 import {
   DEFAULT_CURRENCY_DECIMALS,
   formatPercent,
@@ -1482,8 +1482,8 @@ export async function getActiveCustomerPortal(
   id: string
 ): Promise<ActiveCustomerPortal> {
   const portal = await getCustomerPortal(client, id);
-  // PGRST116: no row, an unknown or deleted link.
-  if (portal.error && portal.error.code !== "PGRST116") {
+  // No row: an unknown or deleted link.
+  if (portal.error && classify(portal.error)?.kind !== "notFound") {
     logger.error("Failed to read customer portal", { id, error: portal.error });
     return { refusal: "error" };
   }
@@ -15219,7 +15219,7 @@ export function updatedDocuments(
   update: { data: { id: string }[] | null; error: PostgrestError | null },
   { field, documents }: { field: string; documents: string }
 ) {
-  if (field === "customerId" && isForeignKeyViolation(update.error)) {
+  if (field === "customerId" && classify(update.error)?.kind === "noMatch") {
     return ctx.error(
       "notFound",
       "The customer could not be found. It may have been deleted, or it belongs to another company.",

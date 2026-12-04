@@ -16,8 +16,7 @@ import {
 } from "kysely";
 import type { KyselifyDatabase } from "kysely-supabase";
 import * as pg from "pg";
-import { DatabaseError } from "./database-error";
-import { authoredReason, databaseReason, reasonText } from "./error-reason";
+import { toDatabaseError } from "./database-error";
 import type { Database as SupabaseDatabase } from "./types";
 
 const logger = getLogger("database");
@@ -174,24 +173,6 @@ interface PgDriverConstructor {
   new (config: PostgresDialectConfig): Driver;
 }
 
-const FAILED = "The database could not complete the request.";
-
-/**
- * A Kysely query's failure as the `DatabaseError` a PostgREST query gives,
- * with the same `reason`. node-postgres's own error is its `cause`.
- */
-export function toKyselyDatabaseError(error: unknown): DatabaseError {
-  if (DatabaseError.is(error)) return error;
-  const code = (error as { code?: unknown } | null)?.code;
-  const reason = authoredReason(error) ?? databaseReason(error);
-  return new DatabaseError({
-    message: reason ? reasonText(reason) : FAILED,
-    reason,
-    code: typeof code === "string" ? code : "",
-    cause: error instanceof Error ? error : { message: String(error) }
-  });
-}
-
 const MAPPED = Symbol("errors mapped");
 
 // A query's error leaves the connection as a DatabaseError. Kysely gives
@@ -206,14 +187,14 @@ function mapErrors(connection: DatabaseConnection): DatabaseConnection {
     try {
       return await execute(query);
     } catch (error) {
-      throw toKyselyDatabaseError(error);
+      throw toDatabaseError(error);
     }
   };
   marked.streamQuery = async function* (query, chunkSize) {
     try {
       yield* stream(query, chunkSize);
     } catch (error) {
-      throw toKyselyDatabaseError(error);
+      throw toDatabaseError(error);
     }
   };
   marked[MAPPED] = true;

@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { Constants, type Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
@@ -185,7 +186,7 @@ export function indirectRatesFieldErrors(error: {
   code?: string;
   message?: string;
 }): Record<string, string> | null {
-  if (error.code !== "23505") return null;
+  if (classify(error)?.kind !== "duplicate") return null;
   const message = error.message ?? "";
   if (message.includes("indirectPool_sequence_key")) {
     return { sequence: "Another pool already has this sequence" };

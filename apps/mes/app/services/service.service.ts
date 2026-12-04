@@ -7,6 +7,7 @@
 
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import { serviceJobStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
@@ -278,8 +279,8 @@ export const CLOCK_ALREADY_RUNNING =
 /** True when an insert hit the one-running-clock-per-employee index. */
 export function isRunningClockConflict(error: PostgrestError | null) {
   return (
-    error?.code === "23505" &&
-    (error.message ?? "").includes("serviceJobTime_open_clock_key")
+    classify(error)?.kind === "duplicate" &&
+    (error?.message ?? "").includes("serviceJobTime_open_clock_key")
   );
 }
 

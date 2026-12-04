@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { toKyselyDatabaseError } from "@carbon/database/client";
+import { toDatabaseError } from "@carbon/database/database-error";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { InvalidInputError, ServerFnError, toServerFnError } from "./errors";
@@ -152,11 +152,7 @@ describe("toServerFnError, for the DatabaseError a Kysely query throws", () => {
     ],
     ["a lost connection", new Error("Connection terminated unexpectedly")]
   ])("answers %s as for the driver's own error", (_, driverError) => {
-    const wrapped = toServerFnError(
-      "test",
-      toKyselyDatabaseError(driverError),
-      400
-    );
+    const wrapped = toServerFnError("test", toDatabaseError(driverError), 400);
     const raw = toServerFnError("test", driverError, 400);
     expect({ message: wrapped.message, status: wrapped.status }).toEqual({
       message: raw.message,

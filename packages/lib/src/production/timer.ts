@@ -12,9 +12,11 @@
 // import their types), and a `.server` specifier fails the React Router build.
 
 import type { PageGate } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
 import { datetime } from "@carbon/utils/datetime";
 import { abilityBlockRefusal } from "./ability";
 import {
+  CONFLICT_CODE,
   endMachineProductionEvent,
   endProductionEvent,
   type EventWriteDeps,
@@ -51,9 +53,9 @@ const refuse = (
 function writeRefusal(message: string, error: unknown): TimerRefusal {
   const code = (error as { code?: string } | null)?.code;
   const reason = (error as { message?: string } | null)?.message;
-  if (code === "PGRST116")
+  if (classify(error)?.kind === "notFound")
     return refuse("notFound", message, { reason, cause: error });
-  if (code === "PGRST409")
+  if (code === CONFLICT_CODE)
     return refuse("conflict", message, { reason, cause: error });
   return refuse("internal", message, { cause: error });
 }

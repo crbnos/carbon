@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { toKyselyDatabaseError } from "@carbon/database/client";
 import {
   Result as QueryResult,
   toDatabaseError
 } from "@carbon/database/postgrest";
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { anyOfRule, rowRule } from "./permissions";
@@ -481,6 +481,40 @@ describe("an internal failure's reason", () => {
   });
 });
 
+describe("ctx.db and ctx.asSystem.db", () => {
+  // A Supabase client whose requests carry `key`, so a test can tell them apart.
+  const clientWith = (key: string, sent: string[]) =>
+    createClient("http://postgrest.test", key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: async (_input, init) => {
+          sent.push(new Headers(init?.headers).get("apikey") ?? "");
+          return new Response("[]", {
+            headers: { "content-type": "application/json" }
+          });
+        }
+      }
+    });
+
+  it("query as the caller and as the system, each through its own client", async () => {
+    const sent: string[] = [];
+    const ctx = createServiceContext({
+      actor: { type: "apiKey", createdBy: "user-1", permissions: {} },
+      company: { id: "company-1", groupId: "group-1" },
+      caller: clientWith("caller", sent) as never,
+      system: () => clientWith("system", sent) as never,
+      pg: () => ({}) as never,
+      kv: () => ({}) as never
+    });
+
+    await ctx.db.from("unitOfMeasure").select("id");
+    await ctx.asSystem.db.from("unitOfMeasure").select("id");
+
+    expect(sent).toEqual(["caller", "system"]);
+    expect(ctx.asSystem.db).toBe(ctx.asSystem.db);
+  });
+});
+
 describe("a body that returns a query's Result", () => {
   const returning = <R>(result: R) =>
     defineServiceFn({
@@ -555,7 +589,7 @@ describe("a body that returns a query's Result", () => {
   ])(
     "refuses %s as unwrap does for the same response",
     async (_, failure, write) => {
-      const error = toDatabaseError(failure, write);
+      const error = toDatabaseError(failure, { write, postgrest: true });
       const before = await unwrapping(error.cause)(ctx, {});
       const after = await returning(QueryResult.err(error))(ctx, {});
       expect(after).toEqual(before);
@@ -590,7 +624,7 @@ describe("a body whose Kysely query throws", () => {
     ["a lost connection", new Error("Connection terminated unexpectedly")]
   ])("refuses %s as the driver's error did", async (_, driverError) => {
     const before = await throwing(driverError)(ctx, {});
-    const after = await throwing(toKyselyDatabaseError(driverError))(ctx, {});
+    const after = await throwing(toDatabaseError(driverError))(ctx, {});
     expect(toResult(after)).toEqual(toResult(before));
     expect(after.error).toBeInstanceOf(CarbonError);
   });

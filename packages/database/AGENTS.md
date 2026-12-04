@@ -32,7 +32,7 @@ cd packages/database && pnpm exec vitest list src/access
 - Which subpaths exist: `exports` in `package.json`. Each maps to one file.
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
-- Why a database call failed, as data: `databaseReason`, `describeCause` (`src/error-reason.ts`).
+- What a database failure means: `classify`, its `kind` and `reason` (`src/database-error.ts`), the one place that reads a SQLSTATE. From anything a caller holds: `describeCause` (`src/error-reason.ts`).
 - A PostgREST query whose `await` gives a `Result`: `database(client)` (`src/postgrest/index.ts`). The row a select string returns: `Fields` (`src/postgrest/select.ts`). A failed query, from either client: `DatabaseError` (`src/database-error.ts`); a Kysely query throws it (`getPostgresClient`, `src/client.ts`).
 - May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.

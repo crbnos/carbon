@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -46,7 +47,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         error(
           insert.error,
           // The unique index: one row per customer (or type), item and currency.
-          insert.error.code === "23505"
+          classify(insert.error)?.kind === "duplicate"
             ? "This customer already has rental rates for this item"
             : "Failed to create customer rental rates"
         )

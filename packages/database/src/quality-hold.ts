@@ -9,6 +9,7 @@ import { getLogger } from "@carbon/logger";
 import type { Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
+import { classify } from "./database-error.ts";
 import { EPSILON, round } from "./precision.ts";
 
 const logger = getLogger("database");
@@ -44,7 +45,7 @@ export async function withInspectionRelease<T>(
     result = await fn();
   } catch (error) {
     await restore().catch((restoreError: unknown) => {
-      if ((restoreError as { code?: unknown } | null)?.code !== "25P02") {
+      if (classify(restoreError)?.kind !== "aborted") {
         logger.error("Inspection release restore failed", {
           error: restoreError
         });

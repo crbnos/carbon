@@ -28,7 +28,9 @@ type Sent = { method: string; url: URL; headers: Headers; body: unknown };
  * A `DatabaseClient` over a fake PostgREST that answers `reply` (or fails the
  * request, like a dropped connection) and records what it was sent.
  */
-function postgrest(reply: Reply | "network failure" = { body: [] }) {
+function postgrest(
+  answer: Reply | "network failure" | ((url: URL) => Reply) = { body: [] }
+) {
   const sent: Sent[] = [];
   const client = createClient<Database>("http://postgrest.test", "key", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -36,13 +38,15 @@ function postgrest(reply: Reply | "network failure" = { body: [] }) {
     db: { retry: false },
     global: {
       fetch: async (input, init) => {
+        const url = new URL(String(input));
         sent.push({
           method: init?.method ?? "GET",
-          url: new URL(String(input)),
+          url,
           headers: new Headers(init?.headers),
           body: init?.body ? JSON.parse(String(init.body)) : undefined
         });
-        if (reply === "network failure") throw new TypeError("fetch failed");
+        if (answer === "network failure") throw new TypeError("fetch failed");
+        const reply = typeof answer === "function" ? answer(url) : answer;
         return new Response(
           reply.body === undefined ? null : JSON.stringify(reply.body),
           {
@@ -174,6 +178,76 @@ describe("reads", () => {
     expect(sent[0]!.url.pathname).toBe(
       "/rest/v1/rpc/get_unit_of_measure_usage"
     );
+  });
+});
+
+describe(".all()", () => {
+  // A PostgREST that holds `total` rows and answers the range it is asked for.
+  const table = (total: number, failOnPage?: number) => (url: URL) => {
+    const offset = Number(url.searchParams.get("offset"));
+    const limit = Number(url.searchParams.get("limit"));
+    if (failOnPage !== undefined && offset / 1000 === failOnPage) {
+      return {
+        status: 500,
+        body: {
+          code: "57014",
+          message: "canceling statement due to statement timeout"
+        }
+      };
+    }
+    const count = Math.max(0, Math.min(limit, total - offset));
+    return {
+      body: Array.from({ length: count }, (_, i) => ({ id: `u${offset + i}` }))
+    };
+  };
+
+  it("reads every row, a page of 1000 at a time, until a short page", async () => {
+    const { db, sent } = postgrest(table(2500));
+
+    const result = await db
+      .from("unitOfMeasure")
+      .select("id")
+      .eq("companyId", "c1")
+      .order("id")
+      .all();
+
+    expectTypeOf(result).toEqualTypeOf<
+      Result<{ id: string }[], DatabaseError>
+    >();
+    expect(result.isOk() && result.value.length).toBe(2500);
+    expect(result.isOk() && result.value[2499]).toEqual({ id: "u2499" });
+    expect(sent.map((s) => s.url.searchParams.get("offset"))).toEqual([
+      "0",
+      "1000",
+      "2000"
+    ]);
+    expect(params(sent[2]!)).toContain("companyId=eq.c1");
+  });
+
+  it("gives the error of the page that failed, and none of the rows", async () => {
+    const { db, sent } = postgrest(table(2500, 1));
+
+    const result = await db.from("unitOfMeasure").select("id").all();
+
+    expect(result.isErr() && result.error.code).toBe("57014");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("stops at 1000 pages when the server ignores the range", async () => {
+    const page = Array.from({ length: 1000 }, (_, i) => ({ id: `u${i}` }));
+    const { db, sent } = postgrest({ body: page });
+
+    const result = await db.from("unitOfMeasure").select("id").all();
+
+    expect(result.isErr() && result.error.code).toBe("CARBON_TOO_MANY_PAGES");
+    expect(sent).toHaveLength(1000);
+  });
+
+  it("is only offered on a list", () => {
+    const { db } = postgrest();
+    expectTypeOf(
+      db.from("unitOfMeasure").select("id").single().all
+    ).returns.toBeNever();
   });
 });
 
