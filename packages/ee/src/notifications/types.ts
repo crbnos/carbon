@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { IssueTaskType } from "../slack/lib/service";
 
 export interface CompanyIntegration {
   id: string;
@@ -46,7 +47,7 @@ export interface TaskStatusChangedEvent extends BaseNotificationEvent {
     status: string;
     issueId: string;
     title: string;
-    type?: string;
+    type: IssueTaskType;
   };
 }
 
