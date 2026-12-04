@@ -8,7 +8,7 @@
     "integration": "crbn test --integration --",
     "e2e": "crbn test --e2e --",
     "e2e:watch": "crbn test --e2e --headed -- --workers 1",
-    "typecheck": "if [ -n \"$CI\" ]; then ../packages/dev/bin/heavy-lock tsc --noEmit --checkers 2; else ../packages/dev/bin/heavy-lock tsrs --noEmit --checkers ${CARBON_TSC_CHECKERS:-1}; fi"
+    "typecheck": "../packages/dev/bin/heavy-lock ../packages/dev/bin/typecheck --noEmit"
   },
   "devDependencies": {
     "@carbon/api": "workspace:*",
@@ -32,7 +32,6 @@
     "mes": "workspace:*",
     "nanoid": "catalog:",
     "pg": "8.20.0",
-    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",

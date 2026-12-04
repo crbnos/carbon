@@ -116,7 +116,7 @@
     "dev:app": "react-router dev",
     "start": "NODE_ENV=production node ./server/node.ts",
     "test": "vitest run",
-    "typecheck": "react-router typegen && tsc --noEmit",
+    "typecheck": "react-router typegen && ../../packages/dev/bin/typecheck --noEmit",
     "typegen": "react-router typegen"
   },
   "sideEffects": [

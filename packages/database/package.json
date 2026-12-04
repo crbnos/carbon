@@ -111,7 +111,7 @@
     "deploy": "supabase link --project-ref $SUPABASE_PROJECT_ID && supabase db push",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "../dev/bin/typecheck --noEmit"
   },
   "sideEffects": false,
   "version": "0.0.0",

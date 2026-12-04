@@ -15,7 +15,7 @@
   "sideEffects": false,
   "scripts": {
     "clean": "rimraf .turbo node_modules",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "../dev/bin/typecheck --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

@@ -14,7 +14,7 @@
     "clean": "rimraf .turbo node_modules",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "../../packages/dev/bin/typecheck --noEmit"
   },
   "dependencies": {
     "@lingui/core": "catalog:",

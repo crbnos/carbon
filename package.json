@@ -25,6 +25,7 @@
     "tinyglobby": "catalog:",
     "@oxc-node/cli": "catalog:",
     "turbo": "2.11.13",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"

@@ -36,6 +36,6 @@
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "../dev/bin/typecheck --noEmit"
   }
 }

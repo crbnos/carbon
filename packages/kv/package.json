@@ -24,7 +24,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "../dev/bin/typecheck --noEmit"
   },
   "sideEffects": false,
   "version": "0.0.0"

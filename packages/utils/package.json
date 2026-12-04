@@ -30,7 +30,7 @@
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "../dev/bin/typecheck --noEmit"
   },
   "sideEffects": false,
   "version": "0.0.0"

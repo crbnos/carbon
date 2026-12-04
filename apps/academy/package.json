@@ -54,7 +54,7 @@
     "clean": "rimraf .cache .turbo node_modules dist build",
     "dev": "NODE_EXTRA_CA_CERTS=$HOME/.portless/ca.pem react-router dev",
     "start": "react-router-serve ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc --noEmit",
+    "typecheck": "react-router typegen && ../../packages/dev/bin/typecheck --noEmit",
     "typegen": "react-router typegen"
   },
   "sideEffects": [

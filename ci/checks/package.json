@@ -17,7 +17,7 @@
     "license-headers": "oxnode src/scripts/license-headers.ts",
     "migration-order": "oxnode src/scripts/migration-order.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "../../packages/dev/bin/typecheck --noEmit",
     "workflow-events": "oxnode src/scripts/check-workflow-events.ts"
   },
   "devDependencies": {

@@ -19,7 +19,7 @@
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
     "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "../dev/bin/typecheck --noEmit"
   },
   "dependencies": {
     "@carbon/auth": "workspace:*",

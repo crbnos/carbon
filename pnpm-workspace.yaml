@@ -302,7 +302,7 @@ catalog:
   tailwindcss: 4.3.0
   tailwindcss-animate: 1.0.7
   tinyglobby: 0.2.17
-  # A port of the TypeScript below: the local erp typecheck runs it. Bump both together.
+  # A port of the TypeScript below: the local typecheck runs it (packages/dev/bin/typecheck). Bump both together.
   tsrs: 7.1.0-beta.tsrs9
   typescript: 7.1.0-beta
   vite: 8.3.3

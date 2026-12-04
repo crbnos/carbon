@@ -44,7 +44,7 @@
     "clean": "rimraf .turbo node_modules dist",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "../dev/bin/typecheck --noEmit"
   },
   "sideEffects": [
     "./src/configure.server.ts"

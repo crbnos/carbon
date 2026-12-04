@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+# including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+# Every package's typecheck runs through here, so the compiler is chosen in
+# one place. CI runs tsc, the source of truth. Locally it runs tsrs, a Rust
+# port of the same TypeScript (both pinned in pnpm-workspace.yaml's catalog):
+# the same diagnostics at under half the memory. CARBON_TSC_CHECKERS sets the
+# local checkers; each adds about 0.6 GB on the ERP.
+# Usage: typecheck [compiler options...]
+
+bin="$(cd "$(dirname "$0")/../../.." && pwd)/node_modules/.bin"
+if [ -n "$CI" ]; then
+  exec "$bin/tsc" --checkers 2 "$@"
+fi
+exec "$bin/tsrs" --checkers "${CARBON_TSC_CHECKERS:-1}" "$@"

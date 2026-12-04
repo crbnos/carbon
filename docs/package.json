@@ -11,7 +11,7 @@
     "clean": "rimraf .cache .turbo .next .source node_modules",
     "format": "oxfmt .",
     "check": "oxlint --fix --no-error-on-unmatched-pattern && oxfmt .",
-    "typecheck": "node scripts/generate-api-docs.mjs && fumadocs-mdx && tsc --noEmit",
+    "typecheck": "node scripts/generate-api-docs.mjs && fumadocs-mdx && ../packages/dev/bin/typecheck --noEmit",
     "generate:changelog-thumbnails": "node scripts/generate-changelog-thumbnail.mjs"
   },
   "dependencies": {

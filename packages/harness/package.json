@@ -9,7 +9,7 @@
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "../dev/bin/typecheck --noEmit",
     "gates": "oxnode src/scripts/run-gates.ts",
     "loop": "oxnode src/scripts/run-loop.ts",
     "gc": "oxnode src/scripts/prune-runs.ts"
