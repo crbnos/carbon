@@ -748,7 +748,7 @@
     {"name":"production_deleteJobOperationStep","classification":"DESTRUCTIVE","schema":"7f8214d1083f","response":"8394fbabd845","permission":"production.jobs:create+delete+update+view","paginates":false},
     {"name":"production_deleteJobOperationStepSlide","classification":"DESTRUCTIVE","schema":"7f8214d1083f","response":"8394fbabd845","permission":"production.jobs:create+delete+update+view","paginates":false},
     {"name":"production_deleteJobOperationTool","classification":"DESTRUCTIVE","schema":"7f8214d1083f","response":"8394fbabd845","permission":"production.jobs:create+delete+update+view","paginates":false},
-    {"name":"production_deleteJobs","classification":"DESTRUCTIVE","schema":"2f2707d6c8e9","response":"7d63a61ad961","permission":"production.jobs:create+delete+update+view","paginates":false},
+    {"name":"production_deleteJobs","classification":"DESTRUCTIVE","schema":"0eb0c2be01ed","response":"7d63a61ad961","permission":"production.jobs:create+delete+update+view","paginates":false},
     {"name":"production_deleteProcedure","classification":"DESTRUCTIVE","schema":"9baae6789d1e","response":"8394fbabd845","permission":"production.procedures:create+delete+update+view","paginates":false},
     {"name":"production_deleteProcedureParameter","classification":"DESTRUCTIVE","schema":"c91ee8fbe23a","response":"8394fbabd845","permission":"production.procedures:create+delete+update+view","paginates":false},
     {"name":"production_deleteProcedureStep","classification":"DESTRUCTIVE","schema":"58f4f51fca4d","response":"8394fbabd845","permission":"production.procedures:create+delete+update+view","paginates":false},

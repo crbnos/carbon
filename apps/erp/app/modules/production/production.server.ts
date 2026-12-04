@@ -1741,8 +1741,9 @@ const jobIdsInput = z.array(z.string()).min(1);
  * @remarks
  * Deletes the Draft and Planned jobs (and old Due Today and Overdue ones) and
  * skips the rest. The status is part of the DELETE, so a job released since
- * it was selected stays. Refused when none of the jobs could be deleted. The
- * jobs' methods, materials and operations go with them.
+ * it was selected stays. A job with a production record is skipped too: the
+ * record keeps it. Refused when none of the jobs could be deleted. The jobs'
+ * methods, materials and operations go with them.
  *
  * @returns `ids`, the jobs deleted, and `skipped`, how many were not.
  *
@@ -1755,12 +1756,22 @@ export const deleteJobs = defineServiceFn({
   async run(ctx, { ids }) {
     const unique = [...new Set(ids)];
     const deleted: string[] = [];
+    let recorded = 0;
     // An `in` filter rides in the request URL, so ids go in groups.
     for (const chunk of chunkArray(unique, 100)) {
+      // Left in, one such job's foreign key would fail the whole DELETE.
+      const withRecord = await service.getJobIdsWithProductionRecord(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        chunk
+      );
+      recorded += withRecord.size;
+      const deletable = chunk.filter((id) => !withRecord.has(id));
+      if (deletable.length === 0) continue;
       const result = await ctx.asCaller.supabase
         .from("job")
         .delete()
-        .in("id", chunk)
+        .in("id", deletable)
         .eq("companyId", ctx.company.id)
         .in("status", [...JOB_DELETABLE_STATUSES])
         .select("id");
@@ -1770,7 +1781,12 @@ export const deleteJobs = defineServiceFn({
       deleted.push(...result.data.map((job) => job.id));
     }
     if (deleted.length === 0) {
-      return ctx.error("rule", "Only Draft and Planned jobs can be deleted");
+      return ctx.error(
+        "rule",
+        recorded === unique.length
+          ? "A job with a production record cannot be deleted"
+          : "Only Draft and Planned jobs can be deleted"
+      );
     }
     return { ids: deleted, skipped: unique.length - deleted.length };
   }

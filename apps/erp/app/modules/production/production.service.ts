@@ -32222,6 +32222,23 @@ export async function getProductionRecordJob(
     .executeTakeFirst();
 }
 
+/** The jobs among `jobIds` with a production record, which keeps its job from being deleted. */
+export async function getJobIdsWithProductionRecord(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobIds: string[]
+): Promise<Set<string>> {
+  if (jobIds.length === 0) return new Set();
+  const rows = await db
+    .selectFrom("productionRecord")
+    .select("jobId")
+    .distinct()
+    .where("companyId", "=", companyId)
+    .where("jobId", "in", jobIds)
+    .execute();
+  return new Set(rows.map((row) => row.jobId));
+}
+
 export async function getProductionRecordVersions(
   db: Kysely<KyselyDatabase>,
   companyId: string,
