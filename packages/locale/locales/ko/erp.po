@@ -904,7 +904,7 @@ msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for #
 msgstr "{assigned, plural, one {# 업무일에 할당됨} other {# 업무일에 할당됨}}; {skipped, plural, one {예약되었거나 쉬는 # 일은 유지됨} other {예약되었거나 쉬는 # 일은 유지됨}}"
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
-msgstr ""
+msgstr "{behindDays, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
 
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
@@ -3147,7 +3147,7 @@ msgstr "추가"
 
 #. placeholder {0}: node.pluralName
 msgid "Add {0}"
-msgstr ""
+msgstr "{0} 추가"
 
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
@@ -7357,7 +7357,7 @@ msgid "Choose a batchable process to see the operations that can run together."
 msgstr "함께 실행할 수 있는 작업을 보려면 배치 가능한 공정을 선택하세요."
 
 msgid "Choose a CSV file"
-msgstr ""
+msgstr "CSV 파일 선택"
 
 msgid "Choose a customer"
 msgstr "고객 선택"

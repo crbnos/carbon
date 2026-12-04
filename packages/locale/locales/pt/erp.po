@@ -904,7 +904,7 @@ msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for #
 msgstr "{assigned, plural, one {Atribuído para # dia útil} other {Atribuído para # dias úteis}}; {skipped, plural, one {# dia já reservado ou livre foi mantido} other {# dias já reservados ou livres foram mantidos}}"
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
-msgstr ""
+msgstr "{behindDays, plural, one {atraso no alvo de # dia} other {atraso no alvo de # dias}}"
 
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {Atraso no alvo de # dia} other {Atraso no alvo de # dias}}"
@@ -3147,7 +3147,7 @@ msgstr "Adicionar"
 
 #. placeholder {0}: node.pluralName
 msgid "Add {0}"
-msgstr ""
+msgstr "Adicionar {0}"
 
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
@@ -7357,7 +7357,7 @@ msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Escolha um processo em lote para ver as operações que podem ser executadas juntas."
 
 msgid "Choose a CSV file"
-msgstr ""
+msgstr "Escolher um arquivo CSV"
 
 msgid "Choose a customer"
 msgstr "Escolha um cliente"

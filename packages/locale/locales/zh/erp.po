@@ -904,7 +904,7 @@ msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for #
 msgstr "{assigned, plural, one {已分配 # 个工作日} other {已分配 # 个工作日}}；{skipped, plural, one {# 个已预订或休息日被保留} other {# 个已预订或休息日被保留}}"
 
 msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
-msgstr ""
+msgstr "{behindDays, plural, one {目标延后 # 天} other {目标延后 # 天}}"
 
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {目标延后 # 天} other {目标延后 # 天}}"
@@ -3147,7 +3147,7 @@ msgstr "添加"
 
 #. placeholder {0}: node.pluralName
 msgid "Add {0}"
-msgstr ""
+msgstr "添加{0}"
 
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
@@ -7357,7 +7357,7 @@ msgid "Choose a batchable process to see the operations that can run together."
 msgstr "选择可批处理的工序以查看可以一起运行的操作。"
 
 msgid "Choose a CSV file"
-msgstr ""
+msgstr "选择 CSV 文件"
 
 msgid "Choose a customer"
 msgstr "选择客户"
