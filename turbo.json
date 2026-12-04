@@ -61,6 +61,8 @@
         "!**/README.md",
         "!**/docs/*.md"
       ],
+      "env": ["CI"],
+      "passThroughEnv": ["CARBON_TSC_CHECKERS"],
       "outputs": []
     },
     "dev": {
