@@ -12,6 +12,9 @@
 # Usage: heavy-lock <command> [args...]
 
 [ $# -gt 0 ] || { echo "Usage: heavy-lock <command> [args...]" >&2; exit 2; }
+# A CI runner holds one checkout, and the ERP typecheck has a job of its own
+# (.github/workflows/check.yml): there is nothing to take turns with.
+[ -n "$CI" ] && exec "$@"
 command -v perl >/dev/null 2>&1 || exec "$@"
 
 exec perl -MFcntl=:flock -e '
