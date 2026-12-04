@@ -51,6 +51,16 @@ export default function ApiAuthenticationPage() {
         scopes. stdio-only clients bridge through <Code>mcp-remote</Code>.
       </P>
 
+      <H2 id="operator">Operator sign-in</H2>
+      <P>
+        A key acts as the person who created it. Shop-floor work is recorded
+        against the operator who did it, so operations such as timers, material
+        issues, tracked completions and step records refuse a key with code{" "}
+        <Code>operatorSignInRequired</Code>. A shop-floor app signs each
+        operator in over the same OAuth flow a connector uses, and sends that
+        operator's access token as the bearer token on the HTTP API.
+      </P>
+
       <H2 id="permissions">Permissions</H2>
       <P>
         Either way, the client can only do what that identity can — a connector

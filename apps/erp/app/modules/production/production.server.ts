@@ -24,6 +24,7 @@ import {
   loadProductionRecord,
   productionRecordChanged
 } from "@carbon/database/production-record-reads";
+import { workCenterMaterialBlock } from "@carbon/ee/rules.server";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { batchTrigger, trigger } from "@carbon/jobs";
@@ -34,14 +35,23 @@ import {
   recordInspectionResult as recordResult,
   resolveInspectionTarget
 } from "@carbon/lib/production/inspection-results";
+import * as materialIssue from "@carbon/lib/production/material-issue";
 import {
   getJobCompletionScanShortfall,
   getRequiredScanShortfall
 } from "@carbon/lib/production/required-scans-read";
-import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
+import {
+  isSerialEntityIncompleteForOperation,
+  JOB_PAUSED_REFUSAL
+} from "@carbon/lib/production/shop-floor";
+import * as stepRecord from "@carbon/lib/production/step-record";
 import * as timer from "@carbon/lib/production/timer";
+import { readUnitHolds } from "@carbon/lib/production/unit-hold-read";
+import {
+  getTrackedEntitiesForOperation,
+  readOperationUnitFacts
+} from "@carbon/lib/production/work-unit-resolve";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
-import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { runLocationSchedule } from "@carbon/planning";
 import { chunkArray } from "@carbon/utils/arrays";
@@ -49,6 +59,7 @@ import { async } from "@carbon/utils/async";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { groupBy } from "@carbon/utils/object";
+import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";
@@ -1984,7 +1995,7 @@ export const startOperationTimer = defineServiceFn({
 
   async run(ctx, input) {
     if (ctx.actor.type !== "user") {
-      return new ForbiddenRefusal({ message: TIMER_NEEDS_SIGN_IN });
+      return service.operatorSignInRequired(TIMER_NEEDS_SIGN_IN);
     }
     const { deps, postingErrors } = service.operationTimerDeps(ctx);
     const started = await timer.startOperationTimer(deps, {
@@ -2043,7 +2054,7 @@ export const endOperationTimer = defineServiceFn({
 
   async run(ctx, { productionEventId, pauseReasonId, notes }) {
     if (ctx.actor.type !== "user") {
-      return new ForbiddenRefusal({ message: TIMER_NEEDS_SIGN_IN });
+      return service.operatorSignInRequired(TIMER_NEEDS_SIGN_IN);
     }
     const { deps, postingErrors } = service.operationTimerDeps(ctx);
     const ended = await timer.endOperationTimer(deps, {
@@ -3769,29 +3780,39 @@ export const setJobOperationStatus = defineServiceFn({
  * Report a produced quantity on a job operation and finish it when it reaches its target.
  *
  * @remarks
- * For an operation whose item is not serial or batch tracked; a tracked one is
- * completed per tracked entity at the MES station. In order: the good
- * quantity is recorded (refused on a locked job), the operation's materials
- * are backflushed (`issue`), and when good plus reworked quantity reaches the
- * operation's target it is set Done, which completes the job when it was the
- * last operation. Then its ended production events are posted to the GL and
- * the picked material it did not consume is returned; a failure there is
- * returned as `warning`. A failed backflush leaves the quantity recorded.
- * Refused, before anything is recorded, when the company requires tracked
- * materials issued and the operation's serial or batch materials are short.
+ * In order: the good quantity is recorded (refused on a locked job), the
+ * operation's materials are backflushed (`issue`), and when good plus
+ * reworked quantity reaches the operation's target it is set Done, which
+ * completes the job when it was the last operation. Then its ended production
+ * events are posted to the GL and the picked material it did not consume is
+ * returned; a failure there is returned as `warning`. A failed backflush
+ * leaves the quantity recorded. Refused, before anything is recorded, when
+ * the company requires tracked materials issued and the operation's serial or
+ * batch materials are short (code `ScansRequired` for a tracked item).
+ *
+ * A serial or batch tracked item is completed as the MES station completes
+ * it, and needs the operator's own sign-in (an API key is refused with code
+ * `OperatorSignInRequired`): a batch records `quantity` on the operation's
+ * lot, a serial item one unit at a time (`quantity` 1). First it checks the
+ * unit (code `UnitRequired` when none is named, `UnitNotOpen` when the unit
+ * is not open here; list them with `production_getOperationOpenUnits`) and
+ * the operator's ability (`AbilityRequired`). No label is printed.
+ *
+ * @param trackedEntityId - The serial unit, or the batch (lot), being completed. Required for a tracked item.
+ * @returns `done`, whether the operation is finished, and `trackedEntityId`, the unit or lot completed.
  *
  * @mcp
  */
 export const completeOperation = defineServiceFn({
   input: z.object({
     operationId: z.string(),
-    quantity: z.number().positive()
+    quantity: z.number().positive(),
+    trackedEntityId: z.string().min(1).optional()
   }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { operationId, quantity }) {
+  async run(ctx, { operationId, quantity, trackedEntityId }) {
     const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
       .select(
@@ -3810,9 +3831,15 @@ export const completeOperation = defineServiceFn({
       return new NotFoundRefusal({ message: "Operation not found" });
     const method = operation.data.jobMakeMethod;
     if (method?.requiresSerialTracking || method?.requiresBatchTracking) {
-      return new RuleRefusal({
-        message:
-          "This operation's item is serial or batch tracked: complete it per tracked entity at the MES station"
+      return service.completeTrackedOperation(ctx, {
+        operation: {
+          id: operationId,
+          jobId: operation.data.jobId,
+          status: operation.data.status
+        },
+        trackingType: method.requiresSerialTracking ? "Serial" : "Batch",
+        trackedEntityId,
+        quantity
       });
     }
 
@@ -3867,94 +3894,271 @@ export const completeOperation = defineServiceFn({
     const target = Number(
       operation.data.targetQuantity ?? operation.data.operationQuantity ?? 0
     );
-    if (accounted < target) return { operationId, done: false, warning: null };
+    if (accounted < target) {
+      return { operationId, done: false, warning: null, trackedEntityId: null };
+    }
 
-    const finishedResult = await Result.tryPromise({
-      try: () =>
-        service.setJobOperationStatusLocked(ctx.asSystem.pg, {
-          companyId,
-          userId,
-          id: operationId,
-          status: "Done"
-        }),
-      catch: (error) => error
+    const finished = await service.finishCompletedOperation(ctx, {
+      id: operationId,
+      jobId: operation.data.jobId,
+      status: operation.data.status
     });
-    if (finishedResult.isErr()) {
-      return new InternalFailure({
-        message:
-          "The quantity is recorded, but the operation could not be finished",
-        cause: finishedResult.error
-      });
-    }
-    const finished = finishedResult.value;
-    if (!finished) {
-      return new RuleRefusal({
-        message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.data.status, "Done")}`
-      });
-    }
-
-    const warnings: string[] = [];
-    const unposted = await ctx.asSystem.supabase
-      .from("productionEvent")
-      .select("id")
-      .eq("jobOperationId", operationId)
-      .eq("companyId", companyId)
-      .not("endTime", "is", null)
-      .eq("postedToGL", false);
-    const postingFailures = unposted.error
-      ? [unposted.error.message]
-      : (
-          await async.map(unposted.data, (event) =>
-            service.postEndedEvent(ctx, event.id)
-          )
-        ).filter((reason) => reason !== null);
-    if (postingFailures.length > 0) {
-      logger.error("Posting an operation's production events failed", {
-        companyId,
-        operationId,
-        failures: postingFailures
-      });
-      warnings.push("its time was not posted to the GL");
-    }
-
-    const sweep = await service.returnPickedRemaindersForOperation(
-      ctx.asSystem.supabase,
-      ctx.asSystem.pg,
-      { jobOperationId: operationId, userId, companyId }
-    );
-    if (sweep.error) {
-      logger.error("Returning picked material failed after an operation", {
-        companyId,
-        operationId,
-        error: sweep.error
-      });
-      warnings.push("its picked material was not returned");
-    }
-
-    await raiseMoment("production.jobOperationCompleted", {
-      outputs: {
-        job: { id: operation.data.jobId },
-        jobOperation: { id: operationId },
-        completedBy: { id: userId }
-      },
-      companyId,
-      actorId: userId
-    });
-    trackWorkEvent("job_operation_finished", {
-      companyId,
-      userId,
-      jobOperationId: operationId,
-      jobId: operation.data.jobId
-    });
-
+    if (finished.error) return finished.error;
     return {
       operationId,
       done: true,
-      warning:
-        warnings.length > 0
-          ? `The operation is done, but ${warnings.join(" and ")}.`
-          : null
+      warning: finished.warning,
+      trackedEntityId: null
     };
+  }
+});
+
+/**
+ * List the units of a tracked job operation that can still be completed.
+ *
+ * @remarks
+ * A serial item lists its units not yet complete at this operation, in the
+ * order they are made; `onHold` marks a unit an open quality issue holds,
+ * which can't be worked until the issue is closed. A batch item lists the
+ * job's open lot. An untracked item lists none. Pass a unit's `id` as
+ * `trackedEntityId` to `production_completeOperation`.
+ *
+ * @returns `trackingType` (`Serial`, `Batch` or null) and `units`, each with `id`, `readableId`, `status` and `onHold`.
+ *
+ * @mcp
+ */
+export const getOperationOpenUnits = defineServiceFn({
+  input: z.object({ operationId: z.string().min(1) }),
+  permission: { "production.jobs": "View" },
+
+  async run(ctx, { operationId }) {
+    const companyId = ctx.company.id;
+    // As the MES reads them: units are inventory rows a production user may
+    // not view. Every read is scoped to the caller's company.
+    const client = ctx.asSystem.supabase;
+    const facts = await readOperationUnitFacts(client, {
+      companyId,
+      operationIds: [operationId]
+    });
+    if (!facts) {
+      return new InternalFailure({ message: "Failed to read the operation" });
+    }
+    const fact = facts.get(operationId);
+    if (!fact) return new NotFoundRefusal({ message: "Operation not found" });
+
+    const trackingType = fact.serial
+      ? ("Serial" as const)
+      : fact.batch
+        ? ("Batch" as const)
+        : null;
+    if (!trackingType || !fact.jobMakeMethodId) {
+      return { trackingType, units: [] };
+    }
+
+    const units = await getTrackedEntitiesForOperation(client, {
+      jobId: fact.jobId,
+      operationId,
+      jobMakeMethodId: fact.jobMakeMethodId,
+      includeSerialOutputs: fact.serial,
+      companyId
+    });
+    if (units.error) {
+      return new InternalFailure({
+        message: "Failed to read the operation's units",
+        cause: units.error
+      });
+    }
+    const open = units.data.filter((unit) =>
+      fact.serial
+        ? isSerialEntityIncompleteForOperation(unit, operationId)
+        : unit.status !== "Consumed" && unit.status !== "Scrapped"
+    );
+    const holds = fact.serial
+      ? await readUnitHolds(client, {
+          companyId,
+          unitIds: open.map((unit) => unit.id)
+        })
+      : { data: {}, error: null };
+    if (holds.error) {
+      return new InternalFailure({
+        message: "Failed to read the units on hold",
+        cause: holds.error
+      });
+    }
+
+    return {
+      trackingType,
+      units: open.map((unit) => ({
+        id: unit.id,
+        readableId: unit.readableId,
+        status: unit.status,
+        onHold: (holds.data[unit.id]?.length ?? 0) > 0
+      }))
+    };
+  }
+});
+
+/**
+ * Issue an untracked material to a job operation, as the MES station does.
+ *
+ * @remarks
+ * Needs the operator's own sign-in (an API key is refused with code
+ * `OperatorSignInRequired`): the issue is recorded against them. Runs the
+ * station's checks: the operator's ability (code `AbilityRequired`) and the
+ * work center's rules (code `RuleBlocked`: the message says which; a warning
+ * passes when sent again with `acknowledged`, a block never does). The
+ * posting then moves the stock, and refuses with its own reason (not enough
+ * stock, a locked job). For a serial or batch material, use
+ * `production_issueTrackedJobMaterial`.
+ *
+ * @param materialId - The job material the issue fills. Without it, an unplanned material is added to the operation.
+ * @param adjustmentType - `Negative Adjmt.` issues to the job, `Positive Adjmt.` returns to stock, `Set Quantity` sets the issued quantity.
+ * @param acknowledged - Send true after showing the operator a work center rule's warning.
+ * @returns `jobOperationId`.
+ *
+ * @mcp
+ */
+export const issueJobMaterial = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    itemId: z.string().min(1),
+    materialId: z.string().min(1).optional(),
+    quantity: z.number().positive(),
+    adjustmentType: z.enum([
+      "Negative Adjmt.",
+      "Positive Adjmt.",
+      "Set Quantity"
+    ]),
+    acknowledged: z.boolean().optional()
+  }),
+  permission: { "production.jobs": "Edit" },
+
+  async run(ctx, input) {
+    const signIn = service.operatorSignInRefusal(ctx);
+    if (signIn) return signIn;
+    const caller = { companyId: ctx.company.id, userId: ctx.auditUserId };
+    const deps = service.floorWriteDeps(ctx);
+    const issued = await materialIssue.issueUntrackedMaterial(
+      {
+        serviceRole: deps.serviceRole,
+        post: deps.post,
+        ruleBlock: (args) =>
+          workCenterMaterialBlock({
+            client: deps.serviceRole,
+            ...caller,
+            ...args
+          })
+      },
+      caller,
+      input
+    );
+    if (!issued.ok) return service.floorError(issued);
+    return { jobOperationId: input.jobOperationId };
+  }
+});
+
+/**
+ * Issue serial or batch tracked material into a unit at a job operation, as
+ * the MES station does.
+ *
+ * @remarks
+ * Needs the operator's own sign-in (an API key is refused with code
+ * `OperatorSignInRequired`). The material goes into `parentTrackedEntityId`:
+ * the serial unit being built (code `UnitRequired` when none is named,
+ * `UnitNotOpen` when it is not open here; list them with
+ * `production_getOperationOpenUnits`), or the batch's lot. Refused for the
+ * operator's ability (code `AbilityRequired`), and with code `OverIssue` when
+ * the material's requirement is already issued: show the operator, then send
+ * again with `allowOverIssue`. `production_getSuggestedIssueLots` names the
+ * lots to send as `children`.
+ *
+ * @param children - The lots or serials taken, each with the quantity taken from it.
+ * @param overrideExpired - Issue an expired lot where the company's policy allows it with a reason (`overrideReason`).
+ * @returns `jobOperationId`, `splitEntities` (the lots split by a part issue) and `warning`.
+ *
+ * @mcp
+ */
+export const issueTrackedJobMaterial = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    materialId: z.string().min(1),
+    itemId: z.string().min(1).optional(),
+    parentTrackedEntityId: z.string().min(1).optional(),
+    children: z
+      .array(
+        z.object({
+          trackedEntityId: z.string().min(1),
+          quantity: z.number().positive()
+        })
+      )
+      .min(1),
+    allowOverIssue: z.boolean().optional(),
+    overrideExpired: z.boolean().optional(),
+    overrideReason: z.string().optional()
+  }),
+  permission: { "production.jobs": "Edit" },
+
+  async run(ctx, input) {
+    const signIn = service.operatorSignInRefusal(ctx);
+    if (signIn) return signIn;
+    const issued = await materialIssue.issueTrackedMaterial(
+      service.floorWriteDeps(ctx),
+      { companyId: ctx.company.id, userId: ctx.auditUserId },
+      input
+    );
+    if (!issued.ok) return service.floorError(issued);
+    return {
+      jobOperationId: input.jobOperationId,
+      splitEntities: issued.splitEntities,
+      warning: issued.warning ?? null
+    };
+  }
+});
+
+/**
+ * Suggest the lots to issue a serial or batch tracked material from.
+ *
+ * @remarks
+ * The lots the MES Issue dialog suggests: Available stock at the job's own
+ * location and in its stock stripes (its project's stock first), in the
+ * item's pick order (FEFO or FIFO), never an expired or already allocated
+ * lot, filled up to `quantity`. Send them as `children` to
+ * `production_issueTrackedJobMaterial`. Empty when nothing is in stock there.
+ *
+ * @returns Each lot's `trackedEntityId`, `readableId`, `quantity` to take and where it is.
+ *
+ * @mcp
+ */
+export const getSuggestedIssueLots = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    itemId: z.string().min(1),
+    quantity: z.number().positive()
+  }),
+  permission: { "production.jobs": "View" },
+
+  async run(ctx, input) {
+    const companyId = ctx.company.id;
+    // The operation must be the company's before its job's stock is read.
+    const operation = await ctx.asSystem.supabase
+      .from("jobOperation")
+      .select("id")
+      .eq("id", input.jobOperationId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (operation.error) {
+      return new InternalFailure({
+        message: "Failed to read the operation",
+        cause: operation.error
+      });
+    }
+    if (!operation.data) {
+      return new NotFoundRefusal({ message: "Operation not found" });
+    }
+    return materialIssue.suggestIssueLots(ctx.asSystem.supabase, {
+      companyId,
+      ...input
+    });
   }
 });
 
@@ -8459,6 +8663,107 @@ export const getInspectionResults = defineServiceFn({
       return refusal(page.error.category, { message: page.error.message });
     }
     return page.data;
+  }
+});
+
+/**
+ * Record a work-instruction step's result for one unit.
+ *
+ * @remarks
+ * Runs what the MES record window runs, with the same checks, and records the
+ * result against the signed-in caller. Needs the operator's own sign-in (the
+ * MCP connector or an OAuth access token); an API key is refused. Recording a
+ * step the unit already has rewrites its result. Refused for a serial part
+ * when no open unit is named (code `UnitRequired`), a unit not open at the
+ * operation (`UnitNotOpen`), a missing required ability (`AbilityRequired`),
+ * a Measurement with no `numericValue`, an Inspection with no result or
+ * without its required photos, and a step that records a result per position
+ * (send those with `production_recordInspectionResult`). Recording a step
+ * queues the issue of one unit's worth of the untracked parts the step owns;
+ * an issue that fails (e.g. not enough stock) never undoes the record, and
+ * the part stays to be issued by hand.
+ *
+ * @param jobOperationStepId - The step, as `production_getJobOperationsByMethodId` lists an operation's steps.
+ * @param trackedEntityId - The serial unit the step is recorded for. Required for a serial part when more than one unit is open.
+ * @param index - The unit (0-based) of a part that is not serial-tracked. Defaults to 0.
+ * @param value - The result of a Value or List step, or a File step's uploaded file.
+ * @param numericValue - The result of a Measurement step.
+ * @param booleanValue - The result of a Checkbox step, or an Inspection's pass (true) or fail (false).
+ * @param userValue - A Person step's person, by user id.
+ * @param files - An Inspection step's photos, already uploaded to the company's private bucket under `{companyId}/job/{operationId}/{stepId}/`, each with the `photoCaptureId` it answers. Left out on a re-record, the record keeps its photos.
+ * @returns `id`, the record; `index`, the unit it is keyed by; and `correction`, the correction the result maps to (with the unit's earlier uses of it), or null.
+ *
+ * @mcp
+ */
+export const recordJobOperationStep = defineServiceFn({
+  input: z.object({
+    jobOperationStepId: z.string().min(1),
+    trackedEntityId: z.string().optional(),
+    index: z.number().int().min(0).default(0),
+    value: z.string().optional(),
+    numericValue: z.number().optional(),
+    booleanValue: z.boolean().optional(),
+    userValue: z.string().optional(),
+    files: z
+      .array(
+        z.object({
+          path: z.string().min(1),
+          photoCaptureId: z.string().optional()
+        })
+      )
+      .max(MAX_PHOTO_CAPTURES)
+      .default([])
+  }),
+  permission: { "production.jobs": "Edit" },
+
+  async run(ctx, input) {
+    const signIn = service.operatorSignInRefusal(ctx);
+    if (signIn) return signIn;
+    const recorded = await stepRecord.recordStep(service.floorWriteDeps(ctx), {
+      ...input,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+    if (!recorded.ok) return service.floorError(recorded);
+    await service.queueStepRecordBackflush(ctx, input.jobOperationStepId);
+    return {
+      id: recorded.id,
+      index: recorded.index,
+      correction: recorded.correction
+    };
+  }
+});
+
+/**
+ * Delete a step record.
+ *
+ * @remarks
+ * Runs what the MES record window's delete runs. Deletes only a record the
+ * signed-in caller made, except a step that records results per position,
+ * whose record any operator may clear with the unit's results; another
+ * person's record, or one that is gone, is not found. Needs the operator's
+ * own sign-in; an API key is refused. Refused when the operator lacks the
+ * operation's required ability (code `AbilityRequired`). The record's photos
+ * go with it. Parts the step's record issued stay issued.
+ *
+ * @param id - The step record, as `production_recordJobOperationStep` or `production_getJobOperationStepRecords` returned it.
+ * @returns `id`, the deleted record.
+ *
+ * @mcp destructive
+ */
+export const deleteJobOperationStepRecord = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "production.jobs": "Edit" },
+
+  async run(ctx, input) {
+    const signIn = service.operatorSignInRefusal(ctx);
+    if (signIn) return signIn;
+    const deleted = await stepRecord.deleteOperatorStepRecord(
+      service.floorWriteDeps(ctx),
+      { id: input.id, companyId: ctx.company.id, userId: ctx.auditUserId }
+    );
+    if (!deleted.ok) return service.floorError(deleted);
+    return { id: deleted.id };
   }
 });
 

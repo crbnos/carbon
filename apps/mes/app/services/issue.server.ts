@@ -4,11 +4,16 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { EPSILON, round } from "@carbon/database/precision";
-import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
+import {
+  evaluateLinesForSurface,
+  isBlocked,
+  workCenterMaterialBlock
+} from "@carbon/ee/rules.server";
+import { issueUntrackedMaterial } from "@carbon/lib/production/material-issue";
 import { getLogger } from "@carbon/logger";
 import { data } from "react-router";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
-import { erpPosting } from "./erp";
+import { erpPosting, issuePosting } from "./erp";
 import {
   getJobOperationIssueScope,
   getSuggestedAllocationForMaterial
@@ -27,148 +32,36 @@ type Refusal = { success: false; message: string };
 const refuse = (message: string): Refusal => ({ success: false, message });
 
 /**
- * The work center's rules that block a material movement at an operation, or
- * null when none does (or the operation has no work center).
- */
-async function workCenterRuleBlock(
-  { companyId, userId }: Caller,
-  input: {
-    jobOperationId: string;
-    itemId: string;
-    quantity: number;
-    workCenterId: string | null;
-    surface: "materialIssue" | "materialReceive";
-    acknowledged: boolean;
-  }
-) {
-  if (!input.workCenterId) return null;
-  const { jobOperationId, itemId, quantity } = input;
-  const ruleEval = await evaluateLinesForSurface({
-    client: await getCarbonServiceRole(),
-    companyId,
-    userId,
-    targetType: "workCenter",
-    surface: input.surface,
-    lines: [
-      {
-        lineId: jobOperationId,
-        itemId,
-        workCenterId: input.workCenterId,
-        operation: {
-          id: jobOperationId,
-          itemId,
-          quantity,
-          workInstructionId: null
-        },
-        quantity
-      }
-    ]
-  });
-  if (
-    ruleEval.violations.length === 0 ||
-    !isBlocked(ruleEval.violations, input.acknowledged)
-  ) {
-    return null;
-  }
-  return {
-    error: null,
-    data: null,
-    violations: ruleEval.violations,
-    ruleNames: ruleEval.ruleNames
-  };
-}
-
-/**
  * Issues an untracked material to a job operation, behind the gates every
  * caller shares: the operation is the company's, the operator's ability, and
  * the work center's rules (returned as violations until acknowledged).
  */
 export async function issueMaterialToOperation(
-  { companyId, userId }: Caller,
-  input: {
-    jobOperationId: string;
-    itemId: string;
-    materialId?: string;
-    jobOperationStepId?: string;
-    quantity: number;
-    adjustmentType: "Set Quantity" | "Positive Adjmt." | "Negative Adjmt.";
-    acknowledged?: boolean;
-    /** Refuse an issue above what the job requires (an item scan). */
-    refuseOverIssue?: boolean;
-  }
+  caller: Caller,
+  input: Parameters<typeof issueUntrackedMaterial>[2]
 ) {
-  const { jobOperationId, itemId, quantity, adjustmentType } = input;
-  const serviceRole = await getCarbonServiceRole();
-
-  const { data: jobOperation } = await serviceRole
-    .from("jobOperation")
-    .select("workCenterId")
-    .eq("id", jobOperationId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (!jobOperation) {
-    logger.warning("Job operation not found for company", {
-      companyId,
-      jobOperationId
-    });
-    return refuse("Job operation not found");
-  }
-
-  const refusal = await abilityBlockRefusal(serviceRole, {
-    operationId: jobOperationId,
-    employeeId: userId,
-    companyId
-  });
-  if (refusal) {
-    logger.info("Material issue refused by operation ability", {
-      companyId,
-      jobOperationId,
-      userId
-    });
-    return refuse(refusal);
-  }
-
-  const blocked = await workCenterRuleBlock(
-    { companyId, userId },
+  const serviceRole = getCarbonServiceRole();
+  const issued = await issueUntrackedMaterial(
     {
-      jobOperationId,
-      itemId,
-      quantity,
-      workCenterId: jobOperation.workCenterId,
-      surface:
-        adjustmentType === "Positive Adjmt."
-          ? "materialReceive"
-          : "materialIssue",
-      acknowledged: input.acknowledged ?? false
-    }
+      serviceRole,
+      post: issuePosting(caller),
+      ruleBlock: (args) =>
+        workCenterMaterialBlock({ client: serviceRole, ...caller, ...args })
+    },
+    caller,
+    input
   );
-  if (blocked) return blocked;
-
-  const issued = await erpPosting(
-    "issue",
-    { companyId, userId },
-    {
-      id: jobOperationId,
-      type: "partToOperation",
-      itemId,
-      materialId: input.materialId,
-      jobOperationStepId: input.jobOperationStepId,
-      quantity,
-      adjustmentType,
-      refuseOverIssue: input.refuseOverIssue
-    }
-  );
-  if (issued.error) {
-    const context = { companyId, jobOperationId, itemId, error: issued.error };
-    if (issued.error.status < 500) {
-      logger.warning("Material issue refused", context);
-      return refuse(issued.error.message);
-    }
-    logger.error("Failed to issue material", context);
-    return refuse("Failed to issue material");
+  if (issued.ok) return { success: true as const };
+  // The Issue dialog shows the rules and asks to acknowledge them.
+  if (issued.ruleBlock) {
+    return {
+      error: null,
+      data: null,
+      violations: issued.ruleBlock.violations,
+      ruleNames: issued.ruleBlock.ruleNames
+    };
   }
-
-  return { success: true as const };
+  return refuse(issued.message);
 }
 
 /**
@@ -308,7 +201,9 @@ export async function issueScannedItem(
   if (refusal) return refuse(refusal);
 
   // The same work-center rules the untracked issue runs.
-  const blocked = await workCenterRuleBlock(caller, {
+  const blocked = await workCenterMaterialBlock({
+    client: serviceRole,
+    ...caller,
     jobOperationId,
     itemId,
     quantity: plan.quantity,

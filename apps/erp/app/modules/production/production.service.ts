@@ -92,6 +92,7 @@ import {
 } from "@carbon/database/methods";
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
+import { Result } from "@carbon/database/postgrest";
 import { equals, round, scrapAllowance } from "@carbon/database/precision";
 import {
   PRODUCTION_RECORD_FORMAT_VERSION,
@@ -154,6 +155,7 @@ import { storage } from "@carbon/files";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { inngest } from "@carbon/lib/inngest";
+import * as completion from "@carbon/lib/production/completion";
 import {
   lockOperationJobs,
   readMachineOccupancy
@@ -162,6 +164,12 @@ import {
   blockingOccupant,
   machineBusyMessage
 } from "@carbon/lib/production/occupancy";
+import {
+  type FloorRefusal,
+  type FloorRefusalCode,
+  floorRefusal,
+  type PostIssue
+} from "@carbon/lib/production/refusal";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
@@ -16748,6 +16756,252 @@ export function operationTimerDeps(ctx: ServiceContext) {
     }
   };
   return { deps, postingErrors };
+}
+
+/**
+ * What the shared shop-floor writes (`@carbon/lib/production/completion`,
+ * `material-issue`, `step-record`) run with in the ERP: the `issue` posting
+ * in process, where the MES posts it over HTTP.
+ */
+export function floorWriteDeps(ctx: ServiceContext) {
+  const post: PostIssue = (input) =>
+    invokePosting(ctx, "issue", input, inventoryPostings.issueMaterial);
+  return {
+    client: ctx.asCaller.supabase,
+    serviceRole: ctx.asSystem.supabase,
+    db: () => ctx.asSystem.pg,
+    post
+  };
+}
+
+// The shop-floor refusals an API caller branches on; each `_tag` goes out as
+// the error's `code`.
+class UnitRequired extends Refusal("UnitRequired", "rule") {}
+class UnitNotOpen extends Refusal("UnitNotOpen", "rule") {}
+class AbilityRequired extends Refusal("AbilityRequired", "forbidden") {}
+class RuleBlocked extends Refusal("RuleBlocked", "rule") {}
+class OverIssueRefused extends Refusal("OverIssue", "conflict") {}
+class ScansRequired extends Refusal("ScansRequired", "rule") {}
+class OperatorSignInRequired extends Refusal(
+  "OperatorSignInRequired",
+  "forbidden"
+) {}
+
+const FLOOR_REFUSALS = {
+  unitRequired: UnitRequired,
+  unitNotOpen: UnitNotOpen,
+  abilityRequired: AbilityRequired,
+  ruleBlocked: RuleBlocked,
+  overIssue: OverIssueRefused,
+  scansRequired: ScansRequired
+} as const satisfies Record<FloorRefusalCode, unknown>;
+
+/** A shared shop-floor refusal as the operation's error, named by its code. */
+export function floorError(floor: FloorRefusal): ServiceError {
+  // A caller has no dialog to list blocking rules in: the message names each.
+  const ruleMessages = floor.ruleBlock?.violations
+    .map((violation) => violation.message)
+    .filter(Boolean)
+    .join(" ");
+  const props = {
+    message: ruleMessages || floor.message,
+    cause: floor.cause
+  };
+  return floor.code
+    ? new FLOOR_REFUSALS[floor.code](props)
+    : refusal(floor.category, props);
+}
+
+/**
+ * The refusal for an API key on a write recorded against its operator (a
+ * material issue, a tracked completion, a step record): a key acts as its
+ * creator, who did not do the work. Null for a signed-in user.
+ */
+export function operatorSignInRefusal(ctx: ServiceContext) {
+  if (ctx.actor.type === "user") return null;
+  return operatorSignInRequired(
+    "This is recorded against the operator who did it: call with the operator's own sign-in (an OAuth access token); API keys can't record it"
+  );
+}
+
+/** The refusal of a shop-floor write that needs the operator's own sign-in. */
+export function operatorSignInRequired(message: string) {
+  return new OperatorSignInRequired({ message });
+}
+
+type OperationStatus = Parameters<typeof jobOperationStatus.refusal>[0];
+
+/**
+ * `completeOperation` for a serial or batch tracked item: the MES station's
+ * checks and posting (`@carbon/lib/production/completion`), then this app's
+ * finish.
+ */
+export async function completeTrackedOperation(
+  ctx: ServiceContext,
+  args: {
+    operation: { id: string; jobId: string; status: OperationStatus };
+    trackingType: "Serial" | "Batch";
+    trackedEntityId: string | undefined;
+    quantity: number;
+  }
+) {
+  const signIn = operatorSignInRefusal(ctx);
+  if (signIn) return signIn;
+  if (args.trackingType === "Serial" && args.quantity !== 1) {
+    return new ValidationRefusal({
+      message:
+        "A serial item is completed one unit at a time: send quantity 1 with the unit's trackedEntityId"
+    });
+  }
+
+  const companyId = ctx.company.id;
+  const deps = floorWriteDeps(ctx);
+  const checked = await completion.checkCompletion(deps.serviceRole, {
+    companyId,
+    userId: ctx.auditUserId,
+    jobOperationId: args.operation.id,
+    quantity: args.quantity,
+    trackingType: args.trackingType,
+    trackedEntityId: args.trackedEntityId
+  });
+  if (!checked.ok) return floorError(checked);
+  if (!checked.trackingType || !checked.trackedEntityId) {
+    return new UnitRequired({ message: "Name the unit or batch to complete" });
+  }
+
+  let warning: string | null = null;
+  let finishError: ServiceError | null = null;
+  const posted = await completion.postTrackedCompletion(
+    {
+      post: deps.post,
+      finish: async () => {
+        const finished = await finishCompletedOperation(ctx, args.operation);
+        warning = finished.warning;
+        finishError = finished.error;
+        return finished.error
+          ? floorRefusal("internal", finished.error.message)
+          : null;
+      }
+    },
+    {
+      ...checked,
+      trackingType: checked.trackingType,
+      trackedEntityId: checked.trackedEntityId
+    },
+    { quantity: args.quantity }
+  );
+  if (finishError) return finishError;
+  if (!posted.ok) return floorError(posted);
+  return {
+    operationId: args.operation.id,
+    done: posted.done,
+    warning,
+    trackedEntityId: checked.trackedEntityId
+  };
+}
+
+/**
+ * Sets a job operation Done once its quantity is recorded, which completes
+ * the job when it was the last operation. Then posts its ended production
+ * events to the GL and returns the picked material it did not consume; a
+ * failure there is the `warning`.
+ */
+export async function finishCompletedOperation(
+  ctx: ServiceContext,
+  operation: { id: string; jobId: string; status: OperationStatus }
+): Promise<{ error: ServiceError | null; warning: string | null }> {
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const operationId = operation.id;
+
+  const finished = await Result.tryPromise({
+    try: () =>
+      setJobOperationStatusLocked(ctx.asSystem.pg, {
+        companyId,
+        userId,
+        id: operationId,
+        status: "Done"
+      }),
+    catch: (error) => error
+  });
+  if (finished.isErr()) {
+    return {
+      error: new InternalFailure({
+        message:
+          "The quantity is recorded, but the operation could not be finished",
+        cause: finished.error
+      }),
+      warning: null
+    };
+  }
+  if (!finished.value) {
+    return {
+      error: new RuleRefusal({
+        message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.status, "Done")}`
+      }),
+      warning: null
+    };
+  }
+
+  const warnings: string[] = [];
+  const unposted = await ctx.asSystem.supabase
+    .from("productionEvent")
+    .select("id")
+    .eq("jobOperationId", operationId)
+    .eq("companyId", companyId)
+    .not("endTime", "is", null)
+    .eq("postedToGL", false);
+  const postingFailures = unposted.error
+    ? [unposted.error.message]
+    : (
+        await async.map(unposted.data, (event) => postEndedEvent(ctx, event.id))
+      ).filter((reason) => reason !== null);
+  if (postingFailures.length > 0) {
+    logger.error("Posting an operation's production events failed", {
+      companyId,
+      operationId,
+      failures: postingFailures
+    });
+    warnings.push("its time was not posted to the GL");
+  }
+
+  const sweep = await returnPickedRemaindersForOperation(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    { jobOperationId: operationId, userId, companyId }
+  );
+  if (sweep.error) {
+    logger.error("Returning picked material failed after an operation", {
+      companyId,
+      operationId,
+      error: sweep.error
+    });
+    warnings.push("its picked material was not returned");
+  }
+
+  await raiseMoment("production.jobOperationCompleted", {
+    outputs: {
+      job: { id: operation.jobId },
+      jobOperation: { id: operationId },
+      completedBy: { id: userId }
+    },
+    companyId,
+    actorId: userId
+  });
+  trackWorkEvent("job_operation_finished", {
+    companyId,
+    userId,
+    jobOperationId: operationId,
+    jobId: operation.jobId
+  });
+
+  return {
+    error: null,
+    warning:
+      warnings.length > 0
+        ? `The operation is done, but ${warnings.join(" and ")}.`
+        : null
+  };
 }
 
 type OwnedTable =

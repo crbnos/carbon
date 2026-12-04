@@ -105,7 +105,8 @@ describe("completeOperation", () => {
     expect(first).toBeOk({
       operationId: job.operationId,
       done: false,
-      warning: null
+      warning: null,
+      trackedEntityId: null
     });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
@@ -126,7 +127,7 @@ describe("completeOperation", () => {
     expect(await partOnHand(f)).toBe(6);
   });
 
-  test("refuses a serial-tracked operation before recording anything", async ({
+  test("refuses a serial-tracked operation without the operator's own sign-in, before recording anything", async ({
     db
   }) => {
     const f = await createCompany(db);
@@ -144,7 +145,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result).toBeRefused({ category: "rule" });
+    expect(result).toBeRefused("OperatorSignInRequired");
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
       produced: 0
