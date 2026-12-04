@@ -31,6 +31,7 @@ import { withAdmin } from "../services/service-schemas.js";
 import { prepareTestDatabase } from "../services/test-database.js";
 import {
   appEnv,
+  stackProject,
   startTestStack,
   suiteEnv,
   TEST_USER_EMAIL,
@@ -576,7 +577,8 @@ async function e2eSuite(
     ["rev-parse", "--path-format=absolute", "--git-common-dir"],
     { cwd: root }
   );
-  const name = `crbn-test-runner-${process.pid}`;
+  const project = stackProject("e2e");
+  const name = `${project}-runner`;
   running.containers.push(name);
   const uid = process.getuid?.() ?? 0;
   const gid = process.getgid?.() ?? 0;
@@ -590,6 +592,11 @@ async function e2eSuite(
       ...(process.stdout.isTTY ? ["-t"] : []),
       "--name",
       name,
+      // Grouped with the stack it tests (`stackProject`).
+      "--label",
+      `com.docker.compose.project=${project}`,
+      "--label",
+      "com.docker.compose.service=runner",
       // As Playwright's Docker guide says for Chromium: the host's shared
       // memory, since a container's 64 MB can crash it, and an init process
       // to reap the browser's children.
