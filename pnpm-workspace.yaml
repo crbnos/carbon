@@ -89,6 +89,16 @@ minimumReleaseAgeExclude:
   - '@carbon/*'
   # GHSA-ghv9-86vm-4v8m. Exact versions only; drop from 2026-12-02, when they are 3 days old.
   - cross-spawn@6.0.7 || 7.1.0
+  # tsrs 7.1.0-beta.tsrs9 and its binaries, published 2026-12-03. Exact versions only; drop from 2026-12-06.
+  - tsrs@7.1.0-beta.tsrs9
+  - '@tsrs/darwin-arm64@7.1.0-beta.tsrs9'
+  - '@tsrs/darwin-x64@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-arm64-gnu@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-arm64-musl@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-x64-gnu@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-x64-musl@7.1.0-beta.tsrs9'
+  - '@tsrs/win32-arm64@7.1.0-beta.tsrs9'
+  - '@tsrs/win32-x64@7.1.0-beta.tsrs9'
 
 overrides:
   # Optional peers nothing here uses, or that importers have at another major:
@@ -293,7 +303,7 @@ catalog:
   tailwindcss-animate: 1.0.7
   tinyglobby: 0.2.17
   # A port of the TypeScript below: the local erp typecheck runs it. Bump both together.
-  tsrs: 7.1.0-beta.tsrs6
+  tsrs: 7.1.0-beta.tsrs9
   typescript: 7.1.0-beta
   vite: 8.3.3
   vitest: 5.1.1
