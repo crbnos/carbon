@@ -22,6 +22,7 @@ Applies when you add or change a table, column, view or trigger. The steps are i
 - Gate writes on the write permission, not on visibility.
 - Add a trigger only for real derived state (a status recomputation, a search index, the event dispatch), in its own migration. Use the event system for async side effects (`event-system.md`).
 - When a CHECK needs one of several nullable foreign keys set (`a IS NOT NULL OR b IS NOT NULL`, a discriminator) and the demo datasets seed the table, add the table to `PARENT_CHECK_TABLES` in `packages/database/src/datasets/wipe.ts`. Re-applying demo data nulls those keys and trips the CHECK.
+- When a unique index counts a NULL foreign key as a value (a partial index on `fk IS NULL`, `COALESCE(fk, '')`, `NULLS NOT DISTINCT`), add the table to `UNIQUE_INDEX_TABLES` in the same file, seeded or not. Nulling the key makes distinct rows collide.
 - After the migration, update the module's `{module}.models.ts` validators (`conventions-forms.md`).
 
 ## Never
