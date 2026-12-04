@@ -85,6 +85,8 @@ export type ProductionRecordData = {
     jobOperationId: string | null;
     itemId: string | null;
     description: string | null;
+    /** The line's own unit; null when it takes the item's. */
+    unitOfMeasureCode: string | null;
   }[];
   /** The job's Consume activities: each lot or serial used, with its receipt. */
   consumed: {

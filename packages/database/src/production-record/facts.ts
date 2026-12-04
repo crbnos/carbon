@@ -111,7 +111,8 @@ export function productionRecordFacts(data: ProductionRecordData) {
         id: m.id,
         jobOperationId: m.jobOperationId,
         itemId: m.itemId,
-        description: m.description
+        description: m.description,
+        unitOfMeasureCode: m.unitOfMeasureCode
       }))
     ),
     consumed: sortedFacts(

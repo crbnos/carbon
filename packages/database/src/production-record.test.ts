@@ -171,25 +171,29 @@ function fixture(): ProductionRecordData {
         id: "mat_a",
         jobOperationId: "op_cut",
         itemId: "item_a",
-        description: "Steel bar"
+        description: "Steel bar",
+        unitOfMeasureCode: null
       },
       {
         id: "mat_b",
         jobOperationId: "op_assemble",
         itemId: "item_b",
-        description: null
+        description: null,
+        unitOfMeasureCode: null
       },
       {
         id: "mat_c",
         jobOperationId: "op_sub",
         itemId: "item_c",
-        description: "Grease"
+        description: "Grease",
+        unitOfMeasureCode: null
       },
       {
         id: "mat_sub",
         jobOperationId: "op_assemble",
         itemId: "item_sub",
-        description: "Sub"
+        description: "Sub",
+        unitOfMeasureCode: null
       }
     ],
     consumed: [
@@ -837,6 +841,12 @@ describe("hashProductionRecordFacts", () => {
       "the lot consumed",
       (d) => {
         d.consumed[0]!.trackedEntityId = "te_a2";
+      }
+    ],
+    [
+      "a material line's unit",
+      (d) => {
+        d.materials[0]!.unitOfMeasureCode = "KG";
       }
     ],
     [

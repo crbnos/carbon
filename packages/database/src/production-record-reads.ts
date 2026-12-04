@@ -769,7 +769,8 @@ export async function loadProductionRecordData(
     id: m.id,
     jobOperationId: m.jobOperationId,
     itemId: m.itemId,
-    description: m.description
+    description: m.description,
+    unitOfMeasureCode: m.unitOfMeasureCode
   }));
 
   const netByItem = new Map<
