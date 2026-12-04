@@ -37,6 +37,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
+- The MRP run log: `getPlanningRuns` and `PLANNING_RUNS_PAGING` (`production.service.ts`), the `planning-runs` list entry, `PlanningRunsTable`.
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
 
 ## Domain terms

@@ -183,7 +183,8 @@ export const mrpFunction = inngest.createFunction(
               type: "company",
               id: company.id,
               companyId: company.id,
-              userId: "system"
+              userId: "system",
+              trigger: "Cron"
             },
             planningGroupMrpDeps
           );

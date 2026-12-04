@@ -10,10 +10,12 @@ import {
   getJobOperationBatchMemberStats,
   getJobOperationBatchMembers,
   getJobs,
+  getPlanningRuns,
   getProcedures,
   getScrapReasons,
   JOB_OPERATION_BATCHES_PAGING,
   JOBS_PAGING,
+  PLANNING_RUNS_PAGING,
   PROCEDURES_PAGING,
   SCRAP_REASONS_PAGING
 } from "~/modules/production/production.service";
@@ -167,6 +169,13 @@ export const proceduresList = searchList({
   service: getProcedures
 });
 
+export const planningRunsList = searchList({
+  key: "planning-runs",
+  gate: { "production.materialPlanning": "View" },
+  paging: PLANNING_RUNS_PAGING,
+  service: getPlanningRuns
+});
+
 export const scrapReasonsList = searchList({
   key: "scrap-reasons",
   gate: { "production.scrapReasons": "View" },
@@ -178,6 +187,7 @@ export const productionLists: Record<string, ListDefinition> = {
   [jobsList.key]: jobsList,
   [assemblyInstructionsList.key]: assemblyInstructionsList,
   [operationBatchesList.key]: operationBatchesList,
+  [planningRunsList.key]: planningRunsList,
   [proceduresList.key]: proceduresList,
   [scrapReasonsList.key]: scrapReasonsList
 };

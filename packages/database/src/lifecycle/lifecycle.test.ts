@@ -35,7 +35,9 @@ type NotLifecycleEnum =
   | "inspectionStatus"
   | "gaugeCalibrationStatus"
   | "modelProcessingStatus"
-  | "documentExtractionStatus";
+  | "documentExtractionStatus"
+  // a run's outcome, written once when the run ends; it never moves
+  | "planningRunStatus";
 
 type ColumnEnum<
   T extends keyof Tables,

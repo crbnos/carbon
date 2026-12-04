@@ -3017,6 +3017,12 @@ msgstr "조치 유형"
 msgid "Actions"
 msgstr "작업"
 
+msgid "Actions created"
+msgstr "생성된 조치"
+
+msgid "Actions deleted"
+msgstr "삭제된 조치"
+
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
 msgstr "{0} 작업"
@@ -3041,6 +3047,9 @@ msgstr "{recordName}의 작업"
 
 msgid "Actions for {rowLabel}"
 msgstr "{name} 메뉴"
+
+msgid "Actions updated"
+msgstr "수정된 조치"
 
 msgid "Activate"
 msgstr "활성화"
@@ -19481,6 +19490,9 @@ msgstr "MRP와 피킹은 이 단위와 그 안의 단위에 있는 재고를 무
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP는 다음 실행에서 계획 그룹의 주문을 해당 구성원에게 연결합니다."
 
+msgid "MRP Runs"
+msgstr "MRP 실행"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP는 3시간마다 자동으로 실행되지만, 여기서 수동으로 실행할 수도 있습니다."
 
@@ -22230,6 +22242,9 @@ msgstr "변경 통지 열기"
 msgid "Open Account Mapping"
 msgstr "계정 매핑 열기"
 
+msgid "Open actions"
+msgstr "미결 조치"
+
 msgid "Open Actions"
 msgstr "미결 조치"
 
@@ -22701,8 +22716,17 @@ msgstr "주문 중"
 msgid "Orders"
 msgstr "주문"
 
+msgid "Orders created"
+msgstr "생성된 오더"
+
+msgid "Orders deleted"
+msgstr "삭제된 오더"
+
 msgid "Orders submitted"
 msgstr "제출된 주문"
+
+msgid "Orders updated"
+msgstr "수정된 오더"
 
 msgid "Orientation"
 msgstr "방향"
@@ -30114,6 +30138,9 @@ msgstr "…부터 시작"
 
 msgid "Started"
 msgstr "시작됨"
+
+msgid "Started by"
+msgstr "시작자"
 
 msgid "Starting"
 msgstr "시작 중"

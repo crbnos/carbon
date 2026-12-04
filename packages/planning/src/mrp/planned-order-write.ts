@@ -378,6 +378,13 @@ export function diffPlannedOrders(args: {
  * Set-based: one DELETE, one `UPDATE … FROM (VALUES …)` and one INSERT per
  * 500 rows, each scoped by `companyId`.
  */
+/** How many Planned rows one run's write inserted, updated and deleted. */
+export type PlannedOrderWriteCounts = {
+  created: number;
+  updated: number;
+  deleted: number;
+};
+
 export async function writePlannedOrderDiff(
   trx: Kysely<DB>,
   args: {
@@ -389,14 +396,19 @@ export async function writePlannedOrderDiff(
     updatedAt: string;
     snapshot?: PlannedOrderSnapshot;
   }
-): Promise<Map<string, string>> {
+): Promise<{ idByKey: Map<string, string>; counts: PlannedOrderWriteCounts }> {
   const { companyId, userId, updatedAt } = args;
   await lockCompanyPlanning(trx, companyId);
 
   if (args.snapshot) {
     await assertPlannedOrdersUnchanged(trx, companyId, args.snapshot);
   }
-  if (args.locationIds.length === 0) return new Map();
+  if (args.locationIds.length === 0) {
+    return {
+      idByKey: new Map(),
+      counts: { created: 0, updated: 0, deleted: 0 }
+    };
+  }
 
   const locationIds = new Set(args.locationIds);
   const rows = await trx
@@ -513,5 +525,12 @@ export async function writePlannedOrderDiff(
     }
   }
 
-  return idByKey;
+  return {
+    idByKey,
+    counts: {
+      created: diff.inserts.length,
+      updated: diff.updates.length,
+      deleted: diff.deleteIds.length
+    }
+  };
 }

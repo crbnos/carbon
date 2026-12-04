@@ -37,6 +37,7 @@ import type {
   getProcedure,
   getProcedureParameters,
   getProcedureSteps,
+  getPlanningRuns,
   getProcedures,
   getProductionEvents,
   getProductionPlanning,
@@ -387,3 +388,8 @@ export type JobReceiptTracking = {
     fixedAsset: boolean;
   })[];
 };
+
+/** One row of the MRP run log, as the MRP Runs list reads it. */
+export type PlanningRunListItem = NonNullable<
+  Awaited<ReturnType<typeof getPlanningRuns>>["data"]
+>[number];
