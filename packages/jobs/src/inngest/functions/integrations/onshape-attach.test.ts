@@ -353,7 +353,7 @@ describe("immutable released-part attachments", () => {
     const moved = db.objects.get(
       "temp-staging/company/models/onshape-part-v2.step"
     );
-    expect(moved).toBeDefined();
+    expect(await moved?.text()).toBe("selected part geometry");
     // The step's retry: the staged object is already gone, the final one stays.
     await attachOnshapeAssetsToItem(db.client, input);
     expect(

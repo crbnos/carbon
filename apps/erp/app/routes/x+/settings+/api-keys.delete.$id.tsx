@@ -16,7 +16,9 @@ import { ConfirmDelete } from "~/components/Modals";
 import { getApiKey } from "~/modules/settings/settings.service";
 import { getParams, path } from "~/utils/path";
 
-// The list holds only the rows scrolled so far, so the modal reads its own key.
+/**
+ * The list holds only the rows scrolled so far, so the modal reads its own key.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "settings.apiKeys": "Edit"

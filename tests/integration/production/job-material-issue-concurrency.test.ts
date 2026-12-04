@@ -12,6 +12,13 @@ import {
 } from "@tests/helpers/company";
 import { type Db, type Connect } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
+import {
+  deadlocked,
+  outcomeOf,
+  race,
+  raceRounds,
+  raceTimeout
+} from "@tests/helpers/race";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -43,16 +50,16 @@ async function setBackflushSettings(company: Company, settings: Settings) {
 }
 
 // One unit of a job whose material takes 2 per unit (2 estimated) from a bin
-// holding 10.
-async function materialJob(company: Company) {
-  const item = `${company.prefix}-material`;
-  const bin = `${company.prefix}-bin`;
+// holding 10. `key` tells apart the jobs of one company.
+async function materialJob(company: Company, key = "") {
+  const item = `${company.prefix}-material${key}`;
+  const bin = `${company.prefix}-bin${key}`;
   await seed(company, async (trx) => {
     await trx
       .insertInto("item")
       .values({
         id: item,
-        readableId: `${company.prefix}-MATERIAL`,
+        readableId: `${company.prefix}-MATERIAL${key}`,
         name: "material",
         type: "Part",
         itemTrackingType: "Inventory",
@@ -65,7 +72,7 @@ async function materialJob(company: Company) {
       .insertInto("storageUnit")
       .values({
         id: bin,
-        name: "Bin",
+        name: `Bin${key}`,
         locationId: company.locationId,
         companyId: company.companyId,
         createdBy: USER
@@ -85,7 +92,7 @@ async function materialJob(company: Company) {
       })
       .execute();
   });
-  const job = await createJob(company, "issue-race");
+  const job = await createJob(company, `issue-race${key}`);
   await company.db
     .updateTable("jobMaterial")
     .set({ itemId: item, storageUnitId: bin })
@@ -249,3 +256,166 @@ test("a step issue planned before an operation completion committed issues nothi
     quantityIssued: 2
   });
 });
+
+// A step issue locks the job material, then its strict bin; the job's
+// backflush draws under the strict bin lock, then writes the material. A
+// third connection holds the material's item row, so the backflush stops on
+// its ledger row's foreign key check, holding what it has locked, until the
+// step issue waits on it.
+test("under strict backflush, a step issue and the job's backflush at once both complete", async ({
+  company,
+  connect
+}) => {
+  const backflusher = await connect();
+  const stepper = await connect();
+  const holder = await connect();
+  const monitor = await connect();
+  const held = signal();
+  const release = signal();
+  let holding: Promise<void> | undefined;
+  const running: Promise<unknown>[] = [];
+  try {
+    await setBackflushSettings(company, {
+      strict: true,
+      preventNegative: true
+    });
+    const { item, job } = await materialJob(company);
+    const [holderPid, backflushPid, stepPid] = await Promise.all(
+      [holder, backflusher, stepper].map(backendPid)
+    );
+
+    holding = holder.transaction().execute(async (trx) => {
+      await sql`SELECT 1 FROM "item" WHERE id = ${item} FOR UPDATE`.execute(
+        trx
+      );
+      held.resolve();
+      await release.promise;
+    });
+    void holding.catch(() => {});
+    await Promise.race([held.promise, holding]);
+
+    const backflush = outcomeOf(() =>
+      sql`SELECT backflush_job_materials(${job.jobId}, 1, ${company.companyId}, ${USER})`.execute(
+        backflusher
+      )
+    );
+    running.push(backflush);
+    await waitUntilBlocked(monitor, holderPid, backflushPid);
+
+    const step = outcomeOf(() =>
+      invokePosting(
+        handlesOf({ ...company.ctx, db: stepper }),
+        "issue",
+        {
+          type: "partToOperation",
+          id: job.operationId,
+          itemId: item,
+          materialId: job.materialId,
+          quantity: 1,
+          adjustmentType: "Negative Adjmt."
+        },
+        issueMaterial
+      )
+    );
+    running.push(step);
+    await waitUntilBlocked(monitor, backflushPid, stepPid);
+
+    release.resolve();
+    await holding;
+    const outcomes = { backflush: await backflush, step: await step };
+    expect({
+      deadlocked: deadlocked(outcomes),
+      backflush: outcomes.backflush.ok,
+      step: outcomes.step.ok
+    }).toEqual({ deadlocked: [], backflush: true, step: true });
+    // The backflush issued the unit's 2, the step issue its 1 more.
+    expect(await consumedAndIssued(company, item, job.materialId)).toEqual({
+      consumed: -3,
+      quantityIssued: 3
+    });
+  } finally {
+    release.resolve();
+    await holding?.catch(() => {});
+    await Promise.allSettled(running);
+  }
+});
+
+const ISSUE_ROUNDS = raceRounds(6);
+
+// The completion's issue, the job's backflush and the MES step backflush of
+// one unit at once, under each backflush setting in turn: the unit needs 2,
+// and the step backflush planned its 2 from a read before any of them.
+test(
+  "an operation completion, the job's backflush and a step backflush of one unit at once issue exactly the unit's need",
+  { timeout: raceTimeout(ISSUE_ROUNDS, 1_000) },
+  async ({ company }) => {
+    await createWorkCenter(company);
+    const settings: Settings[] = [
+      { strict: false, preventNegative: true },
+      { strict: true, preventNegative: true },
+      { strict: true, preventNegative: false }
+    ];
+    await race({
+      rounds: ISSUE_ROUNDS,
+      setup: async (round) => {
+        const { strict, preventNegative } =
+          settings[(round - 1) % settings.length]!;
+        await company.db
+          .updateTable("companySettings")
+          .set({
+            requireBackflushStorageUnit: strict,
+            preventNegativeBackflush: preventNegative
+          })
+          .where("id", "=", company.companyId)
+          .execute();
+        return materialJob(company, `-${round}`);
+      },
+      operations: {
+        completion: (db, { job }) =>
+          invokePosting(
+            handlesOf({ ...company.ctx, db }),
+            "issue",
+            { type: "jobOperation", id: job.operationId, quantity: 1 },
+            issueMaterial
+          ),
+        backflush: (db, { job }) =>
+          sql`SELECT backflush_job_materials(${job.jobId}, 1, ${company.companyId}, ${USER})`.execute(
+            db
+          ),
+        stepBackflush: (db, { item, job }) =>
+          invokePosting(
+            handlesOf({ ...company.ctx, db }),
+            "issue",
+            {
+              type: "partToOperation",
+              id: job.operationId,
+              itemId: item,
+              materialId: job.materialId,
+              quantity: 2,
+              adjustmentType: "Negative Adjmt.",
+              maxQuantityIssued: 2
+            },
+            issueMaterial
+          )
+      },
+      invariant: async ({ item, job }, outcomes) => {
+        const { consumed, quantityIssued } = await consumedAndIssued(
+          company,
+          item,
+          job.materialId
+        );
+        // The material needs 2 and the bin holds 10: whatever the order,
+        // exactly the need leaves the bin and is recorded as issued.
+        expect({
+          deadlocked: deadlocked(outcomes),
+          consumed,
+          quantityIssued
+        }).toEqual({
+          deadlocked: [],
+          consumed: -2,
+          quantityIssued: 2
+        });
+      }
+    });
+  }
+);

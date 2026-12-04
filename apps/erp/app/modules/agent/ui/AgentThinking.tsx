@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// "Thinking" bubble shown while the agent is processing before visible text arrives.
+/**
+ * "Thinking" bubble shown while the agent is processing before visible text arrives.
+ */
 export function AgentThinking() {
   return (
     <div

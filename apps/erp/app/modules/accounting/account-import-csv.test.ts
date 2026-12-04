@@ -17,7 +17,7 @@ import {
   normalizeAccountType,
   parseChartCsv,
   parseDefaultsCsv
-} from "./account-import-csv";
+} from "./accounting.utils";
 
 describe("parseChartCsv", () => {
   it("reads Carbon's own columns", () => {

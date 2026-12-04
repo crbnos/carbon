@@ -62,9 +62,11 @@ import {
   type CreatableLookup,
   creatableLookups,
   importPermissions,
-  importSchemas
-} from "./imports.models";
-import { assignableTables, noteFields, noteTables } from "./shared.models";
+  importSchemas,
+  assignableTables,
+  noteFields,
+  noteTables
+} from "./shared.models";
 import * as service from "./shared.service";
 import { invokeCreate } from "./shared.service";
 import type { MethodRowsAdded } from "./types";

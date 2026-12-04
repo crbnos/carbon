@@ -167,7 +167,9 @@ describe("weekOfYear", () => {
       date = date.add({ days: 1 });
     }
     expect(mismatches).toEqual([]);
-  });
+    // Every day of a century, on purpose: under a second alone, and over the
+    // default 5 s on a CI runner that runs the other packages' tests beside it.
+  }, 60_000);
 
   // Independent reference: 1 January is week 1, and each Sunday after it
   // starts the next week.

@@ -30,8 +30,10 @@ export const handle: Handle = {
   sidebar: ProjectsSidebar
 };
 
-// Each page checks its own permission; the layout only signs the user in and
-// reads the Approvals counts for the sidebar.
+/**
+ * Each page checks its own permission; the layout only signs the user in and
+ * reads the Approvals counts for the sidebar.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, permissions } = await authorize(request);
   return projectsSidebarCounts(client, { companyId, permissions });

@@ -17,8 +17,10 @@ const planningOpenJobsQueryValidator = z.object({
   locationId: z.string().min(1)
 });
 
-// The production planning drawer's Open Jobs (`getPlanningOpenJobs`): read as
-// the caller, so RLS applies. The drawer maps the rows to its weeks.
+/**
+ * The production planning drawer's Open Jobs (`getPlanningOpenJobs`): read as
+ * the caller, so RLS applies. The drawer maps the rows to its weeks.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const search = new URL(request.url).searchParams;
   const parsed = planningOpenJobsQueryValidator.safeParse({

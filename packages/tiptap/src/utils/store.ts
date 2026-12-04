@@ -5,8 +5,10 @@
 import type { Range } from "@tiptap/core";
 import { create } from "zustand";
 
-// The slash-command query and the range it replaces. One store for the page:
-// the command list renders through a tunnel, outside the editor's subtree.
+/**
+ * The slash-command query and the range it replaces. One store for the page:
+ * the command list renders through a tunnel, outside the editor's subtree.
+ */
 export const useCommandStore = create<{ query: string; range: Range | null }>()(
   () => ({ query: "", range: null })
 );

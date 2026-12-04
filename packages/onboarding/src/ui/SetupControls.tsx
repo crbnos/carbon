@@ -57,8 +57,10 @@ const TIERS: {
   }
 ];
 
-// Carbon-only: tailor a customer's hub. Module/page/section toggles drive the
-// server-side visibility filter; tier relabels the hub; contacts fill across it.
+/**
+ * Carbon-only: tailor a customer's hub. Module/page/section toggles drive the
+ * server-side visibility filter; tier relabels the hub; contacts fill across it.
+ */
 export function SetupControls() {
   const { t, i18n } = useLingui();
   const tier = useTier();

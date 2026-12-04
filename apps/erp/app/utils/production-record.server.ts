@@ -8,7 +8,7 @@ import type { LoaderFunctionArgs } from "react-router";
 
 const logger = getLogger("erp", "production", "record-download");
 
-// No `?version=` serves the live record; any refusal is a 404.
+/** No `?version=` serves the live record; any refusal is a 404. */
 export async function getProductionRecordDownload(
   { request, params }: LoaderFunctionArgs,
   format: "PDF" | "CSV" | "JSON"

@@ -6,7 +6,8 @@ import {
   ForbiddenError,
   InvalidInputError,
   NotFoundError,
-  ServerFnError
+  ServerFnError,
+  isDataLayerError
 } from "@carbon/api/errors";
 import {
   type PermissionRule,
@@ -91,6 +92,13 @@ import { toJson } from "@carbon/database/json";
 import type { AccountType } from "@carbon/database/ledger";
 import { accountTypeFromClass, isAccountClass } from "@carbon/database/ledger";
 import {
+  makeMethodStatus,
+  quoteStatus,
+  salesRfqStatus,
+  supplierSupplierStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import {
   type BinStock,
   chooseHeldStockBin,
   chooseSourceBin,
@@ -106,7 +114,8 @@ import {
   assertBalanced,
   deriveRate,
   EPSILON,
-  round
+  round,
+  isBalanced
 } from "@carbon/database/precision";
 import { quoteToOrderPriceTrace } from "@carbon/database/price-trace";
 import {
@@ -136,6 +145,15 @@ import {
 } from "@carbon/database/sales-posting-amounts";
 import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
 import { getNextSequence } from "@carbon/database/sequence";
+import {
+  activationRefusalMessage,
+  binShortfall,
+  getMethodPartsMissingPullFrom,
+  getStrictBackflushSettings,
+  pullFromStorageUnit,
+  strictBackflushLockKey,
+  summarizeList
+} from "@carbon/database/strict-backflush";
 import {
   type CurrencyRate,
   convertUnitPrice,
@@ -177,6 +195,7 @@ import { parseCsv } from "@carbon/files/csv";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { redis } from "@carbon/kv";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
@@ -220,9 +239,12 @@ import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { createCookieSessionStorage, data } from "react-router";
 import { z } from "zod";
+import { JOURNAL_BALANCE_TOLERANCE } from "~/modules/accounting/accounting.models";
 import {
   getCurrencyByCode,
-  getPaymentTermsList
+  getPaymentTermsList,
+  postJournalEntry,
+  saveJournalEntryWithLines
 } from "~/modules/accounting/accounting.service";
 import {
   decideLineTax,
@@ -230,13 +252,16 @@ import {
   itemTaxDecision,
   type LineTax,
   newPurchaseLineTax,
-  noRateInForceMessage
+  noRateInForceMessage,
+  hasAccountingCutover,
+  periodPostingRefusal,
+  parseTrialBalanceAmount
 } from "~/modules/accounting/accounting.utils";
-import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
 import {
   loadReturnLineJobs,
   SHIP_BACK_JOB_STATUSES
-} from "~/modules/inventory/shipment-service-return";
+} from "~/modules/inventory/inventory.service";
+import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
 import type {
   PurchasePostingAmounts,
   PurchasePostingLine
@@ -265,7 +290,6 @@ import {
   getSalesOrderCustomerDetails,
   getSalesOrderLines
 } from "~/modules/sales/sales.service";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
@@ -277,8 +301,6 @@ import {
   setGenericQueryFilters
 } from "~/utils/query";
 import type { CustomFieldsTableType } from "../settings/types";
-import { importJournalEntries } from "./journal-entry-import";
-import { importPayrollTotals } from "./payroll-total-import";
 import {
   type assignableTables,
   methodItemType,
@@ -286,7 +308,8 @@ import {
   type NoteTable,
   operationTypes,
   type standardFactorType,
-  toTiptapDoc
+  toTiptapDoc,
+  journalEntryImportStatuses
 } from "./shared.models";
 import {
   flatChargeShare,
@@ -294,7 +317,6 @@ import {
   salesRfqToQuotePermission,
   supplierQuoteToPurchaseOrderPermission
 } from "./shared.utils";
-import { assertMethodHasPullFrom, isStrictBackflush } from "./strict-backflush";
 import type { ItemModelUpload, MethodRowsAdded } from "./types";
 
 const logger = getLogger("erp", "shared");
@@ -1591,6 +1613,28 @@ export async function requireCompanyRecord(
 }
 
 /**
+ * The location of a sales order made from a quote. An order always has one; a
+ * quote can lack one (Paperless Parts imports never set it), so it falls back
+ * to the quote's shipment location, then the company's first location.
+ */
+export async function quoteOrderLocationId(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  quote: { locationId: string | null; shipmentLocationId: string | null }
+): Promise<string | null> {
+  if (quote.locationId) return quote.locationId;
+  if (quote.shipmentLocationId) return quote.shipmentLocationId;
+  const first = await db
+    .selectFrom("location")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .executeTakeFirst();
+  return first?.id ?? null;
+}
+
+/**
  * `requireCompanyRecord` for a service function: a refusal instead of a thrown
  * `Response`. Checked with the service role, so it holds for an RLS-bypassing
  * write that follows.
@@ -1872,8 +1916,10 @@ export type ActionTaskWithParent = {
   parentReadableId: string | null;
 };
 
-// Entity-aware action-task read: resolves the task plus its parent (NCR or change notice) — reads an action
-// task and its parent's readable id from whichever table the entity type names.
+/**
+ * Entity-aware action-task read: resolves the task plus its parent (NCR or change notice) — reads an action
+ * task and its parent's readable id from whichever table the entity type names.
+ */
 export async function getActionTaskWithParent(
   client: SupabaseClient<Database>,
   entityType: SyncedEntityType,
@@ -1976,9 +2022,11 @@ export async function clearOnboardingDraft(request: Request): Promise<string> {
   return onboardingDraftStorage.commitSession(session);
 }
 
-// For a list that is the same for every company and changes only with a deploy
-// or the database's own reference data. `private`: the route still needs a
-// session, so no shared cache may hold it.
+/**
+ * For a list that is the same for every company and changes only with a deploy
+ * or the database's own reference data. `private`: the route still needs a
+ * session, so no shared cache may hold it.
+ */
 export const DAY_CACHE_HEADERS = { "Cache-Control": "private, max-age=86400" };
 
 /**
@@ -2011,7 +2059,6 @@ export function assignmentEvent(table: string): NotificationEvent | null {
       return NotificationEvent.JobOperationAssignment;
     case "maintenanceDispatch":
       return NotificationEvent.MaintenanceDispatchAssignment;
-    case "nonConformanceInvestigationTask":
     case "nonConformanceActionTask":
     case "nonConformanceApprovalTask":
     case "nonConformance":
@@ -2521,7 +2568,7 @@ export type StockImportTable =
   | "batchQuantity"
   | "serialQuantity";
 
-// The item tracking type each import accepts.
+/** The item tracking type each import accepts. */
 export const STOCK_IMPORT_TRACKING_TYPE: Record<StockImportTable, string> = {
   inventoryQuantity: "Inventory",
   batchQuantity: "Batch",
@@ -2566,15 +2613,19 @@ export type StockRowDecision =
 
 const text = (s: string | undefined): string => (s ?? "").trim();
 
-// Same shape as method-import.ts: readableId + revision, blank revision → "0".
+/**
+ * Same shape as method-import.ts: readableId + revision, blank revision → "0".
+ */
 export const itemKey = (readableId: string, revision: string) =>
   `${readableId} ${revision || "0"}`;
 
-// readableId + revision → item (method-import key). item_unique also includes
-// `type`, so two items (e.g. a Part and a Tool) can share the key. Ties break
-// deterministically: the candidate whose tracking type matches this import
-// wins; otherwise the first candidate in input order (the driver orders the
-// query by type, id).
+/**
+ * readableId + revision → item (method-import key). item_unique also includes
+ * `type`, so two items (e.g. a Part and a Tool) can share the key. Ties break
+ * deterministically: the candidate whose tracking type matches this import
+ * wins; otherwise the first candidate in input order (the driver orders the
+ * query by type, id).
+ */
 export function buildStockItemMap(
   table: StockImportTable,
   candidates: Array<{
@@ -2617,18 +2668,24 @@ export function buildStockItemMap(
   return map;
 }
 
-// Storage unit names are unique per location (storageUnit_name_locationId_key)
-// and resolved case-insensitively — the storageUnit import's natural key.
+/**
+ * Storage unit names are unique per location (storageUnit_name_locationId_key)
+ * and resolved case-insensitively — the storageUnit import's natural key.
+ */
 export const storageUnitKey = (locationId: string, name: string) =>
   `${locationId}::${name.trim().toLowerCase()}`;
 
-// A batch / serial number is unique per item, not per company: the same serial
-// on two different items is allowed.
+/**
+ * A batch / serial number is unique per item, not per company: the same serial
+ * on two different items is allowed.
+ */
 export const trackedKey = (itemId: string, readableId: string) =>
   `${itemId}::${readableId}`;
 
-// ISO calendar date (YYYY-MM-DD) that actually exists. Hand-rolled rather than
-// JS Date, which silently rolls 2026-02-30 over to March.
+/**
+ * ISO calendar date (YYYY-MM-DD) that actually exists. Hand-rolled rather than
+ * JS Date, which silently rolls 2026-02-30 over to March.
+ */
 export function isIsoDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
@@ -2810,15 +2867,17 @@ type Summary = {
   warnings?: string[];
 };
 
-// Company-scoped configuration lookups: small, flat, name-keyed tables a
-// customer fills in once during onboarding. They share create-only,
-// skip-duplicate semantics with the material-taxonomy imports
-// (`material-property-import.ts`) rather than the id-mapped upsert the
-// workCenter/process/item paths use, because none of them carries a natural
-// external id — a customer's UoM list is a column of codes, not a keyed
-// export. Every one of these tables has a UNIQUE (name, companyId) constraint,
-// so a duplicate row would otherwise abort the whole transaction instead of
-// reporting one skipped row.
+/**
+ * Company-scoped configuration lookups: small, flat, name-keyed tables a
+ * customer fills in once during onboarding. They share create-only,
+ * skip-duplicate semantics with the material-taxonomy imports
+ * (`material-property-import.ts`) rather than the id-mapped upsert the
+ * workCenter/process/item paths use, because none of them carries a natural
+ * external id — a customer's UoM list is a column of codes, not a keyed
+ * export. Every one of these tables has a UNIQUE (name, companyId) constraint,
+ * so a duplicate row would otherwise abort the whole transaction instead of
+ * reporting one skipped row.
+ */
 export type ConfigLookupTable =
   | "unitOfMeasure"
   | "itemPostingGroup"
@@ -2865,8 +2924,10 @@ type TableConfig = {
   parentField?: "parentDepartmentId";
 };
 
-// Exported for `config-lookup-import.test.ts` — the validation rules and
-// dedup keys are the parts that fail silently.
+/**
+ * Exported for `config-lookup-import.test.ts` — the validation rules and
+ * dedup keys are the parts that fail silently.
+ */
 export const CONFIGS: Record<ConfigLookupTable, TableConfig> = {
   unitOfMeasure: {
     validate: (r) => {
@@ -5899,7 +5960,7 @@ type ImportTable = z.infer<typeof importCsvInput>["table"];
 // service role, so spreading a row into an INSERT/UPDATE would let a crafted
 // mapping write `id`, `createdBy`, `intercompanyCompanyId`, or any other
 // column. These mirror `fieldMappings` / `importSchemas` in the ERP's
-// `imports.models.ts`; columns the importer derives itself (rates, flags,
+// `shared.models.ts`; columns the importer derives itself (rates, flags,
 // side-table fields) are handled explicitly at the call site.
 type CsvTables = Database["public"]["Tables"];
 
@@ -7048,7 +7109,7 @@ async function upsertTaxIdentifiers(
 /**
  * Imports an uploaded CSV into `table`, per the caller's column and enum
  * mappings. Run under `importCsvFile`, whose gate holds the table's
- * permission (`importPermissions` in `imports.models.ts`).
+ * permission (`importPermissions` in `shared.models.ts`).
  */
 export async function importCsvTable(
   ctx: ServiceContext,
@@ -7542,7 +7603,13 @@ export async function importCsvTable(
           );
         }
         if (supplierUpdates.length > 0) {
-          await updateRowsById(trx, table, companyId, supplierUpdates);
+          await updateRowsById(
+            trx,
+            table,
+            companyId,
+            supplierUpdates,
+            supplierSupplierStatus
+          );
           await upsertTaxIdentifiers(
             trx,
             "supplierTax",
@@ -9682,8 +9749,12 @@ export async function convertDocument(
           itemIds: [itemId],
           companyId
         });
-        if (!versions.some((version) => version.id === makeMethodId)) {
-          throw new NotFoundError("Make method not found");
+        const current = versions.find((version) => version.id === makeMethodId);
+        if (!current) throw new NotFoundError("Make method not found");
+        if (!makeMethodStatus.can(current.status, "Active")) {
+          throw new InvalidInputError(
+            makeMethodStatus.refusal(current.status, "Active")
+          );
         }
         const others = versions.filter(
           (version) => version.id !== makeMethodId
@@ -9704,7 +9775,11 @@ export async function convertDocument(
             .set({ status: "Archived" })
             .where("id", "in", activeMakeMethodIds)
             .where("companyId", "=", companyId)
-            .where("status", "=", "Active")
+            .where(
+              "status",
+              "in",
+              makeMethodStatus.from("Archived", ["Active"])
+            )
             .execute();
         }
 
@@ -10066,21 +10141,10 @@ export async function convertDocument(
           ? "To Ship and Invoice"
           : "To Invoice";
 
-        // An order always has a location. A quote can reach here without
-        // one (Paperless Parts imports never set it), so fall back to the
-        // quote's shipment location, then the company's first location.
-        const locationId =
-          quote.data.locationId ??
-          quoteShipping.data.locationId ??
-          (
-            await trx
-              .selectFrom("location")
-              .select("id")
-              .where("companyId", "=", companyId)
-              .orderBy("createdAt")
-              .orderBy("id")
-              .executeTakeFirst()
-          )?.id;
+        const locationId = await quoteOrderLocationId(trx, companyId, {
+          locationId: quote.data.locationId,
+          shipmentLocationId: quoteShipping.data.locationId
+        });
         if (!locationId) {
           throw new Error("The company has no location for the sales order");
         }
@@ -10323,7 +10387,7 @@ export async function convertDocument(
             digitalQuoteAcceptedByEmail: digitalQuoteAcceptedByEmail ?? null
           })
           .where("id", "=", quote.data.id)
-          .where("status", "=", "Sent")
+          .where("status", "in", quoteStatus.from(newQuoteStatus, ["Sent"]))
           .where("companyId", "=", companyId)
           .executeTakeFirst();
 
@@ -10905,13 +10969,22 @@ export async function convertDocument(
             .execute();
         }
 
-        // update salesRfq status
-        await trx
+        const claimed = await trx
           .updateTable("salesRfq")
           .set({ status: "Ready for Quote" })
           .where("id", "=", id)
           .where("companyId", "=", companyId)
-          .execute();
+          .where(
+            "status",
+            "in",
+            salesRfqStatus.from("Ready for Quote", ["Ready for Quote"])
+          )
+          .executeTakeFirst();
+        if (Number(claimed.numUpdatedRows ?? 0) === 0) {
+          throw new InvalidInputError(
+            salesRfqStatus.refusal(null, "Ready for Quote")
+          );
+        }
 
         const rfqCustomerPartSeen = new Set<string>();
         const customerPartToItemInserts = salesRfqLinesWithItemIds
@@ -10949,6 +11022,11 @@ export async function convertDocument(
           })
           .where("id", "=", id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            salesRfqStatus.from("Quoted", ["Ready for Quote"])
+          )
           .execute();
 
         const updatedItemModels = salesRfqLinesWithItemIds
@@ -14064,23 +14142,32 @@ export async function createDocument(
               expirationDate: entity.expirationDate
             });
 
-            shrunkEntities.push({
-              id: entity.id,
-              // A parent drained to zero by the split is Consumed, not a
-              // zero-quantity Available husk; a Scrapped parent stays so.
-              // The Math.max clamp is kept deliberately: a receipt-line
-              // split over the parent's quantity has always clamped here
-              // rather than refused, and that is not this change to make.
-              data: settleQuantity({
-                quantity: Math.max(0, (entity.quantity ?? 0) - quantity),
-                status: entity.status
-              })
+            // A parent drained to zero by the split is Consumed, not a
+            // zero-quantity Available husk; a Scrapped parent stays so.
+            // The Math.max clamp is kept deliberately: a receipt-line
+            // split over the parent's quantity has always clamped here
+            // rather than refused, and that is not this change to make.
+            const settled = settleQuantity({
+              quantity: Math.max(0, (entity.quantity ?? 0) - quantity),
+              status: entity.status
             });
+            if (!trackedEntityStatus.can(entity.status, settled.status)) {
+              throw new InvalidInputError(
+                trackedEntityStatus.refusal(entity.status, settled.status)
+              );
+            }
+            shrunkEntities.push({ id: entity.id, data: settled });
           }
           for (const rows of chunked(splitEntities)) {
             await trx.insertInto("trackedEntity").values(rows).execute();
           }
-          await updateRowsById(trx, "trackedEntity", companyId, shrunkEntities);
+          await updateRowsById(
+            trx,
+            "trackedEntity",
+            companyId,
+            shrunkEntities,
+            trackedEntityStatus
+          );
         }
       });
 
@@ -16724,9 +16811,11 @@ export async function costCenterAndProjectDimensions(
       null
   };
 }
-// The tracked entities an item's outgoing ledger rows name — the ids to pass
-// calculateCOGS as `trackedEntityIds`. Batch ids come along harmlessly: only
-// serial layers are ever stamped, so a batch id matches no layer.
+/**
+ * The tracked entities an item's outgoing ledger rows name — the ids to pass
+ * calculateCOGS as `trackedEntityIds`. Batch ids come along harmlessly: only
+ * serial layers are ever stamped, so a batch id matches no layer.
+ */
 export function leavingTrackedEntityIds(
   ledgerRows: readonly {
     itemId?: string | null;
@@ -17278,9 +17367,11 @@ export async function getDefaultPostingGroup(
     .single();
 }
 
-// Buy → Raw Materials; Make / Buy and Make → Finished Goods. The rule is a
-// stable property of the item so the debit side (receipt/job completion) and
-// the credit side (shipment/issue/invoice) always hit the same account.
+/**
+ * Buy → Raw Materials; Make / Buy and Make → Finished Goods. The rule is a
+ * stable property of the item so the debit side (receipt/job completion) and
+ * the credit side (shipment/issue/invoice) always hit the same account.
+ */
 export function resolveInventoryAccount(
   replenishmentSystem:
     | Database["public"]["Enums"]["itemReplenishmentSystem"]
@@ -17500,9 +17591,11 @@ export function cutLeasePaymentRows(args: {
 
   return { commencementPayment: round(cut.commencementPayment), rows };
 }
-// The account an entered cost is credited to: where that value was booked
-// when it was spent (an expense this year, Retained Earnings for an earlier
-// one). Any active posting account of the company group.
+/**
+ * The account an entered cost is credited to: where that value was booked
+ * when it was spent (an expense this year, Retained Earnings for an earlier
+ * one). Any active posting account of the company group.
+ */
 export async function getOffsetAccount(
   db: Kysely<DB>,
   companyId: string,
@@ -17611,10 +17704,12 @@ type ItemLedgerDocumentType =
 type JournalLineDocumentType =
   Database["public"]["Enums"]["journalLineDocumentType"];
 
-// itemLedgerDocumentType values that also exist on journalLineDocumentType.
-// The journal line falls back to 'Inventory Adjustment' for ledger documentType
-// values the journal enum doesn't carry (e.g. 'Sales Invoice', 'Direct
-// Transfer', 'Posted Assembly') — inserting those would fail the enum cast.
+/**
+ * itemLedgerDocumentType values that also exist on journalLineDocumentType.
+ * The journal line falls back to 'Inventory Adjustment' for ledger documentType
+ * values the journal enum doesn't carry (e.g. 'Sales Invoice', 'Direct
+ * Transfer', 'Posted Assembly') — inserting those would fail the enum cast.
+ */
 export const JOURNAL_LINE_SAFE_DOCUMENT_TYPES: ReadonlySet<string> = new Set([
   "Sales Shipment",
   "Purchase Receipt",
@@ -17644,11 +17739,13 @@ export function toJournalLineDocumentType(
   ) as JournalLineDocumentType;
 }
 
-// The item ledger row for a movement — the stock movement itself, written
-// before anything that references it. `quantity` is SIGNED (positive for an
-// increase, negative for a decrease) and is the only field with arithmetic on
-// it. Every caller goes through here so a column added to the movement lands
-// on the single-record path and the bulk importer at once.
+/**
+ * The item ledger row for a movement — the stock movement itself, written
+ * before anything that references it. `quantity` is SIGNED (positive for an
+ * increase, negative for a decrease) and is the only field with arithmetic on
+ * it. Every caller goes through here so a column added to the movement lands
+ * on the single-record path and the bulk importer at once.
+ */
 export function buildItemLedgerRow(args: {
   postingDate: string;
   entryType: Database["public"]["Enums"]["itemLedgerType"];
@@ -17689,10 +17786,12 @@ export function buildItemLedgerRow(args: {
   };
 }
 
-// One cost-ledger row for a movement. `quantity` and `cost` are SIGNED —
-// negative for a decrease (the relief of carrying value), positive for an
-// increase. A decrease leaves nothing to consume later, so its layer opens
-// with remainingQuantity 0; an increase opens a layer for its full quantity.
+/**
+ * One cost-ledger row for a movement. `quantity` and `cost` are SIGNED —
+ * negative for a decrease (the relief of carrying value), positive for an
+ * increase. A decrease leaves nothing to consume later, so its layer opens
+ * with remainingQuantity 0; an increase opens a layer for its full quantity.
+ */
 export function buildCostLedgerRow(args: {
   entryType: Database["public"]["Enums"]["itemLedgerType"];
   documentType?: ItemLedgerDocumentType | null;
@@ -17725,9 +17824,11 @@ export function buildCostLedgerRow(args: {
   };
 }
 
-// The balanced pair for a movement that carries value: the inventory account
-// against the offset (variance / scrap) account. `cost` and `quantity` are
-// ABSOLUTE; `isGain` picks which side each account takes.
+/**
+ * The balanced pair for a movement that carries value: the inventory account
+ * against the offset (variance / scrap) account. `cost` and `quantity` are
+ * ABSOLUTE; `isGain` picks which side each account takes.
+ */
 export function buildAdjustmentJournalLines(args: {
   journalId: string;
   documentId: string;
@@ -17790,9 +17891,11 @@ export function buildAdjustmentJournalLines(args: {
   ];
 }
 
-// Dimension tags (post-shipment precedent): every line of the entry gets the
-// movement's Item / ItemPostingGroup / Location, for whichever dimensions are
-// active on the company group, plus any caller-supplied extras.
+/**
+ * Dimension tags (post-shipment precedent): every line of the entry gets the
+ * movement's Item / ItemPostingGroup / Location, for whichever dimensions are
+ * active on the company group, plus any caller-supplied extras.
+ */
 export function buildJournalLineDimensions(args: {
   journalLineIds: string[];
   dimensions: Record<string, string>;
@@ -17829,36 +17932,38 @@ export interface PlannedIncrease {
   cost: number;
 }
 
-// Successive increases for ONE item, in the order they will be written.
-//
-// Booking them one at a time re-reads the item's open cost layers before every
-// row, so row n+1 sees the layer row n just wrote. This replays that read in
-// memory from a SINGLE starting snapshot, which is what lets the caller write
-// the whole file in a few statements instead of a query per row.
-//
-// Why the replay and not one hoisted unit cost per item:
-//
-// - Standard and Average ignore the layers entirely (`computeCurrentUnitCost`
-//   returns standardCost / itemCost.unitCost), so every row of an item gets
-//   the same unit cost. The replay reproduces that for free.
-// - FIFO and LIFO take the remaining-quantity-weighted average of the open
-//   layers. Adding a layer of quantity q at exactly that average u contributes
-//   value q·u against quantity q, so the average is unchanged: (V + q·u) /
-//   (R + q) = (u·R + q·u) / (R + q) = u. In EXACT arithmetic the cost is
-//   therefore hoistable. It is not hoistable as written, because the layer is
-//   stored as round(q·u, 5) (`buildCostLedgerRow`): row n+1 reads the rounded
-//   cost back and divides by q, so the average drifts by up to half a unit of
-//   the 5th decimal per row — and the drift is scaled up by the next row's
-//   quantity. A 1-unit row at 1/3 stores 0.33333; a following 1000-unit row
-//   then books 333.33, not 333.33333. Replaying the rounded layer keeps the
-//   batch path byte-identical to the per-row path instead of "close".
-// - The fallback branch (no open layers → itemCost.unitCost) is covered by the
-//   same replay: the first row opens a layer at that fallback cost, and every
-//   later row averages over it.
-//
-// Rows whose quantity rounds to 0 open no layer the next row can see (the
-// open-layer query filters remainingQuantity > 0), so they are skipped here
-// exactly as the query would skip them.
+/**
+ * Successive increases for ONE item, in the order they will be written.
+ *
+ * Booking them one at a time re-reads the item's open cost layers before every
+ * row, so row n+1 sees the layer row n just wrote. This replays that read in
+ * memory from a SINGLE starting snapshot, which is what lets the caller write
+ * the whole file in a few statements instead of a query per row.
+ *
+ * Why the replay and not one hoisted unit cost per item:
+ *
+ * - Standard and Average ignore the layers entirely (`computeCurrentUnitCost`
+ *   returns standardCost / itemCost.unitCost), so every row of an item gets
+ *   the same unit cost. The replay reproduces that for free.
+ * - FIFO and LIFO take the remaining-quantity-weighted average of the open
+ *   layers. Adding a layer of quantity q at exactly that average u contributes
+ *   value q·u against quantity q, so the average is unchanged: (V + q·u) /
+ *   (R + q) = (u·R + q·u) / (R + q) = u. In EXACT arithmetic the cost is
+ *   therefore hoistable. It is not hoistable as written, because the layer is
+ *   stored as round(q·u, 5) (`buildCostLedgerRow`): row n+1 reads the rounded
+ *   cost back and divides by q, so the average drifts by up to half a unit of
+ *   the 5th decimal per row — and the drift is scaled up by the next row's
+ *   quantity. A 1-unit row at 1/3 stores 0.33333; a following 1000-unit row
+ *   then books 333.33, not 333.33333. Replaying the rounded layer keeps the
+ *   batch path byte-identical to the per-row path instead of "close".
+ * - The fallback branch (no open layers → itemCost.unitCost) is covered by the
+ *   same replay: the first row opens a layer at that fallback cost, and every
+ *   later row averages over it.
+ *
+ * Rows whose quantity rounds to 0 open no layer the next row can see (the
+ * open-layer query filters remainingQuantity > 0), so they are skipped here
+ * exactly as the query would skip them.
+ */
 export function planIncreaseUnitCosts(
   itemCost: AdjustmentItemCost,
   openLayers: OpenCostLayer[],
@@ -17895,9 +18000,11 @@ export function planIncreaseUnitCosts(
   });
 }
 
-// Whether a movement carries value at all — `bookAdjustment`'s early return:
-// a Non-Inventory item or a zero-quantity movement books the ledger row alone,
-// with no cost layer and no journal.
+/**
+ * Whether a movement carries value at all — `bookAdjustment`'s early return:
+ * a Non-Inventory item or a zero-quantity movement books the ledger row alone,
+ * with no cost layer and no journal.
+ */
 export function carriesAdjustmentValue(
   quantity: number,
   itemTrackingType: string | null
@@ -17920,16 +18027,18 @@ export interface StockRowPlan {
   postsJournal: boolean;
 }
 
-// The whole-file plan the bulk opening-stock importer writes from, one entry
-// per source row in source order.
-//
-// This is the batching itself, kept pure and away from the transaction: group
-// the valued rows by item, replay each item's cost layers once
-// (`planIncreaseUnitCosts`), scatter the per-item costs back onto the rows
-// they came from, and decide which rows post to the GL. `bookAdjustment` makes
-// the same three decisions one movement at a time; getting the scatter or the
-// journal filter wrong here is what would put a wrong cost on every row, so it
-// is a function with a test rather than a loop inside a transaction.
+/**
+ * The whole-file plan the bulk opening-stock importer writes from, one entry
+ * per source row in source order.
+ *
+ * This is the batching itself, kept pure and away from the transaction: group
+ * the valued rows by item, replay each item's cost layers once
+ * (`planIncreaseUnitCosts`), scatter the per-item costs back onto the rows
+ * they came from, and decide which rows post to the GL. `bookAdjustment` makes
+ * the same three decisions one movement at a time; getting the scatter or the
+ * journal filter wrong here is what would put a wrong cost on every row, so it
+ * is a function with a test rather than a loop inside a transaction.
+ */
 export function planStockRows(args: {
   rows: StockRowPlanInput[];
   itemCosts: ReadonlyMap<string, AdjustmentItemCost>;
@@ -17983,10 +18092,12 @@ export interface OpenCostLayer {
   appliedChildCost: number;
 }
 
-// Current carrying unit cost for a POSITIVE adjustment's new layer / journal
-// value. Mirrors the valuation RPC's carrying CTE: FIFO/LIFO use the
-// weighted-average effective cost of open layers (including applied
-// invoice-vs-receipt children); Average/Standard come straight from itemCost.
+/**
+ * Current carrying unit cost for a POSITIVE adjustment's new layer / journal
+ * value. Mirrors the valuation RPC's carrying CTE: FIFO/LIFO use the
+ * weighted-average effective cost of open layers (including applied
+ * invoice-vs-receipt children); Average/Standard come straight from itemCost.
+ */
 export function computeCurrentUnitCost(
   itemCost: AdjustmentItemCost,
   openLayers: OpenCostLayer[]
@@ -18247,9 +18358,11 @@ export interface CreateAdjustmentJournalArgs {
   sourceType?: Database["public"]["Enums"]["journalEntrySourceType"];
 }
 
-// One journal header for adjustment postings ('Inventory Adjustment' source,
-// Provisional before the accounting cutover, Posted after it). Manual adjustments create one per movement; inventory
-// counts share ONE journal per count post via accounting.getJournalId.
+/**
+ * One journal header for adjustment postings ('Inventory Adjustment' source,
+ * Provisional before the accounting cutover, Posted after it). Manual adjustments create one per movement; inventory
+ * counts share ONE journal per count post via accounting.getJournalId.
+ */
 export async function createAdjustmentJournal(
   trx: Transaction<DB>,
   args: CreateAdjustmentJournalArgs
@@ -18354,9 +18467,11 @@ export async function loadOpenCostLayers(
   return byItem;
 }
 
-// Book one adjustment movement inside the caller's transaction: the item
-// ledger row, then its valuation (`valueMovement`). Tracked-entity mutations
-// are the caller's responsibility.
+/**
+ * Book one adjustment movement inside the caller's transaction: the item
+ * ledger row, then its valuation (`valueMovement`). Tracked-entity mutations
+ * are the caller's responsibility.
+ */
 export async function bookAdjustment(
   trx: Transaction<DB>,
   args: BookAdjustmentArgs
@@ -18450,13 +18565,15 @@ export interface ValueMovementArgs {
   fixedUnitCost?: number;
 }
 
-// Value a stock movement whose item ledger row the caller has already written:
-// cost-layer maintenance (consume via calculateCOGS on decreases, open a layer
-// at current cost — or `fixedUnitCost` — on increases) and, when the caller
-// passes `accounting`, a balanced journal of the inventory account against
-// the offset account: for every decrease, and for an increase with value. `bookAdjustment` is this plus the ledger
-// row; maintenance consumption calls it directly because its ledger rows are
-// written alongside tracked-entity splits.
+/**
+ * Value a stock movement whose item ledger row the caller has already written:
+ * cost-layer maintenance (consume via calculateCOGS on decreases, open a layer
+ * at current cost — or `fixedUnitCost` — on increases) and, when the caller
+ * passes `accounting`, a balanced journal of the inventory account against
+ * the offset account: for every decrease, and for an increase with value. `bookAdjustment` is this plus the ledger
+ * row; maintenance consumption calls it directly because its ledger rows are
+ * written alongside tracked-entity splits.
+ */
 export async function valueMovement(
   trx: Transaction<DB>,
   args: ValueMovementArgs
@@ -18696,10 +18813,12 @@ export async function lockPostable(
     );
   }
 }
-// Manual accounting work (recognition runs here) runs only after the
-// company's accounting cutover: before it, journals are Provisional and count
-// nowhere (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1). The ERP
-// service functions refuse the same work with the same message.
+/**
+ * Manual accounting work (recognition runs here) runs only after the
+ * company's accounting cutover: before it, journals are Provisional and count
+ * nowhere (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1). The ERP
+ * service functions refuse the same work with the same message.
+ */
 export const ACCOUNTING_NOT_STARTED =
   "Set up accounting before you post journals, runs or period closes.";
 
@@ -19173,17 +19292,19 @@ export async function lockOrderLinesAsRead(
   if (moved) throw new InvalidInputError(refusal);
 }
 
-// Each item's untracked on-hand per bin and stripe at a location. `nettable`:
-// a guess may take from it (active, nettable, not lineside; no storage unit
-// always is).
-//
-// `inspectionHolds`: a unit's stock is net of what open inspection lots hold
-// there (`inspection_held_quantity`; "openLots" leaves out a Partial lot's
-// remainder, as a supplier return does), taken off the common stripe first,
-// and the unit is marked `inspectionHeld`. The hold guard refuses any draw
-// that takes a unit below what its lots hold, so a guess must not count that
-// stock. Every path that guesses a bin passes it; the job backflush, which
-// the SQL backflush mirrors, does not yet.
+/**
+ * Each item's untracked on-hand per bin and stripe at a location. `nettable`:
+ * a guess may take from it (active, nettable, not lineside; no storage unit
+ * always is).
+ *
+ * `inspectionHolds`: a unit's stock is net of what open inspection lots hold
+ * there (`inspection_held_quantity`; "openLots" leaves out a Partial lot's
+ * remainder, as a supplier return does), taken off the common stripe first,
+ * and the unit is marked `inspectionHeld`. The hold guard refuses any draw
+ * that takes a unit below what its lots hold, so a guess must not count that
+ * stock. Every path that guesses a bin passes it; the job backflush, which
+ * the SQL backflush mirrors, does not yet.
+ */
 export async function getUntrackedBinStock(
   trx: Kysely<DB>,
   args: {
@@ -19584,7 +19705,9 @@ async function lineBinChooser(
   };
 }
 
-// Utility function to update pickMethod defaultStorageUnitId if this is the only non-null storage unit
+/**
+ * Updates pickMethod.defaultStorageUnitId if this is the only non-null storage unit.
+ */
 export async function updatePickMethodDefaultStorageUnitIfNeeded(
   trx: Transaction<DB>,
   itemId: string,
@@ -20594,4 +20717,1297 @@ export async function negateDocumentTaxLedger(
       })
     )
     .execute();
+}
+
+export function designatedApproverId(
+  documentType: "documentForceDelete" | "purchaseOrderForceDelete",
+  requestIdRef: "forceDeleteRequest.id" | "purchaseOrderForceDeleteRequest.id"
+) {
+  return sql<
+    string | null
+  >`(select "approverId" from "approvalRequest" where "documentType" = ${documentType} and "documentId" = ${sql.ref(requestIdRef)} limit 1)`.as(
+    "approverId"
+  );
+}
+
+// Payroll total import
+
+// Payroll totals (Government Contracting 5a): one row per employee and pay
+// period, the gross wages and the hours paid, from the payroll system's
+// export. The labor distribution report compares them with the timesheets.
+// A re-import of the same period updates its row, never adds a second.
+// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 28, P8).
+
+type PayrollTotalSummary = {
+  inserted: number;
+  updated: number;
+  errors: Array<{ row: number; reason: string }>;
+  skipped: Array<{ row: number; reason: string }>;
+};
+
+export type PayrollTotalRow = {
+  employeeId: string;
+  periodStart: string;
+  periodEnd: string;
+  grossWages: number;
+  hoursPaid: number;
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A `YYYY-MM-DD` that is a real calendar date. */
+function isCalendarDate(value: string): boolean {
+  if (!DATE.test(value)) return false;
+  try {
+    return parseDate(value).toString() === value;
+  } catch {
+    return false;
+  }
+}
+
+/** A money or hours cell: "1,234.50" and "$1,234.50" read as 1234.5. */
+function readAmount(value: string | undefined): number | null {
+  const text = (value ?? "").trim().replace(/[$,]/g, "");
+  if (text === "") return null;
+  const amount = Number(text);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+/**
+ * Reads one mapped CSV row. Returns the row, or the reason it is refused.
+ * Whether the employee belongs to the company is checked by the caller.
+ */
+export function readPayrollTotalRow(
+  record: Rec
+): { row: PayrollTotalRow } | { error: string } {
+  const employeeId = (record.employeeId ?? "").trim();
+  if (!employeeId) return { error: "Employee is required" };
+
+  const periodStart = (record.periodStart ?? "").trim();
+  const periodEnd = (record.periodEnd ?? "").trim();
+  if (!isCalendarDate(periodStart)) {
+    return { error: "Period Start must be a date as YYYY-MM-DD" };
+  }
+  if (!isCalendarDate(periodEnd)) {
+    return { error: "Period End must be a date as YYYY-MM-DD" };
+  }
+  if (periodEnd < periodStart) {
+    return { error: "Period End is before Period Start" };
+  }
+
+  const grossWages = readAmount(record.grossWages);
+  if (grossWages === null || grossWages < 0) {
+    return { error: "Gross Wages must be a number of 0 or more" };
+  }
+  const hoursPaid = readAmount(record.hoursPaid);
+  if (hoursPaid === null || hoursPaid < 0) {
+    return { error: "Hours Paid must be a number of 0 or more" };
+  }
+
+  return { row: { employeeId, periodStart, periodEnd, grossWages, hoursPaid } };
+}
+
+/**
+ * Writes the payroll totals of a file: one `INSERT … ON CONFLICT DO UPDATE`
+ * per 500 rows, in one transaction. A row with an unknown employee or bad
+ * dates or amounts is a row error and does not stop the file. A second row
+ * for the same employee and period is skipped.
+ */
+export async function importPayrollTotals(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    mappedRecords: Rec[];
+    companyId: string;
+    userId: string;
+    summary: PayrollTotalSummary;
+  }
+) {
+  const { mappedRecords, companyId, userId, summary } = args;
+
+  const read = mappedRecords.map((record) => readPayrollTotalRow(record));
+  const employeeIds = [
+    ...new Set(
+      read.flatMap((result) => ("row" in result ? [result.row.employeeId] : []))
+    )
+  ];
+  const employees =
+    employeeIds.length === 0
+      ? []
+      : await db
+          .selectFrom("employee")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("id", "in", employeeIds)
+          .execute();
+  const knownEmployees = new Set(employees.map((employee) => employee.id));
+
+  const accepted: PayrollTotalRow[] = [];
+  const firstRowByKey = new Map<string, number>();
+  read.forEach((result, index) => {
+    if ("error" in result) {
+      summary.errors.push({ row: index, reason: result.error });
+      return;
+    }
+    const { row } = result;
+    if (!knownEmployees.has(row.employeeId)) {
+      summary.errors.push({
+        row: index,
+        reason: "The employee was not found in this company"
+      });
+      return;
+    }
+    const key = `${row.employeeId}|${row.periodStart}|${row.periodEnd}`;
+    const first = firstRowByKey.get(key);
+    if (first !== undefined) {
+      summary.skipped.push({
+        row: index,
+        reason: `Repeats the employee and period of row ${first + 1}`
+      });
+      return;
+    }
+    firstRowByKey.set(key, index);
+    accepted.push(row);
+  });
+  if (accepted.length === 0) return;
+
+  const written = await db.transaction().execute((trx) =>
+    inChunks(accepted, (chunk) =>
+      trx
+        .insertInto("payrollPeriodTotal")
+        .values(
+          chunk.map((row) => ({
+            ...row,
+            companyId,
+            importedBy: userId
+          }))
+        )
+        .onConflict((oc) =>
+          oc
+            .columns(["employeeId", "periodStart", "periodEnd", "companyId"])
+            .doUpdateSet((eb) => ({
+              grossWages: eb.ref("excluded.grossWages"),
+              hoursPaid: eb.ref("excluded.hoursPaid"),
+              updatedBy: userId,
+              updatedAt: sql<string>`now()`
+            }))
+        )
+        // `xmax = 0` on a row the statement inserted, not on one it updated.
+        .returning(sql<boolean>`(xmax = 0)`.as("inserted"))
+        .execute()
+    )
+  );
+  for (const row of written) {
+    if (row.inserted) summary.inserted += 1;
+    else summary.updated += 1;
+  }
+}
+
+// Sort order
+
+// Drag-sort persistence for every child list (document lines, assembly steps,
+// change-notice actions). Not a `*.service.ts` on purpose: a generic
+// "reorder any table" function must never be scanned into the API/MCP
+// manifest — the per-table wrappers in each module's service are the contract.
+//
+// Kysely bypasses RLS, and the ids come from the request body, so the
+// companyId AND parent-document predicates are the only thing stopping a
+// request made through one document's route from reordering another
+// document's rows. Both are mandatory arguments, not options.
+
+type Row<T extends keyof PublicTables> = PublicTables[T]["Row"];
+
+type SortColumnName = "sortOrder" | "order";
+type RequiredColumns = "id" | "companyId" | "updatedBy" | "updatedAt";
+
+/** Columns of `T` holding a text value (ids, foreign keys). */
+type TextColumn<T extends keyof PublicTables> = {
+  [K in keyof Row<T>]: Row<T>[K] extends string | null ? K : never;
+}[keyof Row<T>] &
+  string;
+
+/** Tables with an `id` and a `companyId` — anything a parent can be. */
+export type TenantTable = {
+  [T in keyof PublicTables]: "id" | "companyId" extends keyof Row<T>
+    ? T
+    : never;
+}[keyof PublicTables];
+
+/** Tables a drag-sort can reorder: tenant key, audit columns and a sort column. */
+export type SortableTable = {
+  [T in keyof PublicTables]: RequiredColumns extends keyof Row<T>
+    ? [Extract<keyof Row<T>, SortColumnName>] extends [never]
+      ? never
+      : T
+    : never;
+}[keyof PublicTables];
+
+export type SortColumn<T extends SortableTable> = Extract<
+  keyof Row<T>,
+  SortColumnName
+>;
+
+export type ParentColumn<T extends keyof PublicTables> = Exclude<
+  TextColumn<T>,
+  RequiredColumns | "createdBy"
+>;
+
+/**
+ * How the rows are tied to the document whose route is reordering them.
+ * `id` when the row carries the parent's id itself (`quoteLine.quoteId`);
+ * `via` when it is one hop away (`assemblyInstructionStepMaterial.stepId` →
+ * `assemblyInstructionStep.assemblyInstructionId`).
+ */
+export type SortParent<T extends SortableTable, P extends TenantTable> =
+  | { column: ParentColumn<T>; id: string }
+  | {
+      column: ParentColumn<T>;
+      via: { table: P; column: ParentColumn<P>; id: string };
+    };
+
+export type UpdateSortOrderArgs<
+  T extends SortableTable,
+  P extends TenantTable = TenantTable
+> = {
+  table: T;
+  column: SortColumn<T>;
+  companyId: string;
+  userId: string;
+  parent: SortParent<T, P>;
+  updates: { id: string; sortOrder: number }[];
+  /** Runs in the same transaction after the reorder, for rules the new order can break. */
+  afterUpdate?: (trx: Transaction<KyselyDatabase>) => Promise<void>;
+};
+
+/** The single statement behind `updateSortOrder`. */
+function buildSortOrderUpdate<
+  T extends SortableTable,
+  P extends TenantTable = TenantTable
+>(args: UpdateSortOrderArgs<T, P> & { updatedAt: string }) {
+  const { table, column, companyId, userId, parent, updates, updatedAt } = args;
+
+  const values = sql.join(
+    updates.map(
+      ({ id, sortOrder }) => sql`(${id}::text, ${sortOrder}::numeric)`
+    )
+  );
+
+  const parentPredicate =
+    "via" in parent
+      ? sql`${sql.ref(`t.${parent.column}`)} IN (SELECT p."id" FROM ${sql.table(parent.via.table)} AS p WHERE ${sql.ref(`p.${parent.via.column}`)} = ${parent.via.id} AND p."companyId" = ${companyId})`
+      : sql`${sql.ref(`t.${parent.column}`)} = ${parent.id}`;
+
+  return sql<{
+    id: string;
+  }>`UPDATE ${sql.table(table)} AS t SET ${sql.ref(column)} = v."sortOrder", "updatedBy" = ${userId}, "updatedAt" = ${updatedAt} FROM (VALUES ${values}) AS v("id", "sortOrder") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND ${parentPredicate} RETURNING t."id"`;
+}
+
+/**
+ * Persist a drag-sort in ONE `UPDATE … FROM (VALUES …)`, scoped to the company
+ * and the parent document. All-or-nothing: if any id is outside that scope (or
+ * missing, or repeated) fewer rows come back than were sent, and the
+ * transaction rolls the whole reorder back.
+ *
+ * Takes the Kysely handle as an argument — never builds one (see AGENTS.md:
+ * service files are browser-bundled). Throws; the route try/catches it.
+ */
+export async function updateSortOrder<
+  T extends SortableTable,
+  P extends TenantTable = TenantTable
+>(db: Kysely<KyselyDatabase>, args: UpdateSortOrderArgs<T, P>) {
+  if (args.updates.length === 0) return;
+
+  const parentId = "via" in args.parent ? args.parent.via.id : args.parent.id;
+  if (!parentId) throw new Error(`${args.table}: missing parent id`);
+
+  const query = buildSortOrderUpdate({
+    ...args,
+    updatedAt: datetime.timestamp()
+  });
+
+  await db.transaction().execute(async (trx) => {
+    const { rows } = await query.execute(trx);
+    if (rows.length !== args.updates.length) {
+      throw new Error(
+        `${args.table}: ${args.updates.length - rows.length} of ${args.updates.length} rows are not on this document`
+      );
+    }
+    await args.afterUpdate?.(trx);
+  });
+}
+
+// The drag-sort UI posts `updates` as a JSON map of row id → new sort order.
+// A value must be a real finite number (or a numeric string): `Number()` turns
+// garbage into NaN and "" into 0, and either would be written as a sort order.
+const sortOrderValue = z.union([
+  z.number(),
+  z.string().trim().min(1).pipe(z.coerce.number())
+]);
+const sortOrderUpdatesValidator = z
+  .record(z.string().min(1), sortOrderValue)
+  .refine((map) => Object.keys(map).length > 0);
+
+/**
+ * Parse a reorder route's `updates` form field. Returns null when it is
+ * missing, not JSON, empty, or carries a non-numeric sort order — the route
+ * flashes an error instead of writing anything.
+ */
+export function parseSortOrderUpdates(
+  formData: FormData
+): { id: string; sortOrder: number }[] | null {
+  const raw = formData.get("updates");
+  if (typeof raw !== "string" || !raw) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = sortOrderUpdatesValidator.safeParse(json);
+  if (!parsed.success) return null;
+  return Object.entries(parsed.data).map(([id, sortOrder]) => ({
+    id,
+    sortOrder
+  }));
+}
+
+// The assembly step list also moves steps in and out of sub-assemblies: each
+// id maps to a sort order, or to `{ sortOrder, parentStepId }` when its
+// sub-assembly changed (`parentStepId: null` = back to the top level).
+const stepOrderUpdatesValidator = z
+  .record(
+    z.string().min(1),
+    z.union([
+      sortOrderValue,
+      z.object({
+        sortOrder: sortOrderValue,
+        parentStepId: z.string().min(1).nullable()
+      })
+    ])
+  )
+  .refine((map) => Object.keys(map).length > 0);
+
+/** `parseSortOrderUpdates` for the assembly step list (see above). */
+export function parseStepOrderUpdates(
+  formData: FormData
+): { id: string; sortOrder: number; parentStepId?: string | null }[] | null {
+  const raw = formData.get("updates");
+  if (typeof raw !== "string" || !raw) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = stepOrderUpdatesValidator.safeParse(json);
+  if (!parsed.success) return null;
+  return Object.entries(parsed.data).map(([id, value]) =>
+    typeof value === "number" ? { id, sortOrder: value } : { id, ...value }
+  );
+}
+
+// Strict backflush
+
+// SQL `backflush_job_materials` mirrors these rules.
+
+const strictBackflushLogger = getLogger("erp", "strict-backflush");
+
+type LedgerInsert = Database["public"]["Tables"]["itemLedger"]["Insert"];
+
+export async function isStrictBackflush(
+  db: Kysely<DB>,
+  companyId: string
+): Promise<boolean> {
+  return (await getStrictBackflushSettings(db, companyId)).strict;
+}
+
+type BinCoverArgs = {
+  companyId: string;
+  itemId: string;
+  locationId: string;
+  storageUnitId: string | null | undefined;
+  quantity: number;
+  plannedRows: LedgerInsert[];
+  preventNegative: boolean;
+  jobReadableId: string;
+  /** False in a dry run: its lock would end with its rollback. */
+  lock?: boolean;
+};
+
+export async function resolvePullFromStorageUnits(
+  db: Kysely<DB>,
+  companyId: string,
+  materials: { id: string; storageUnitId: string | null }[]
+): Promise<Map<string, string | null>> {
+  const ids = materials.map((material) => material.id);
+  const pickLines =
+    ids.length === 0
+      ? []
+      : await db
+          .selectFrom("pickingListLine")
+          .where("companyId", "=", companyId)
+          .where("jobMaterialId", "in", ids)
+          .where("storageUnitId", "is not", null)
+          .select(["jobMaterialId", "storageUnitId", "toStorageUnitId"])
+          .orderBy("createdAt")
+          .orderBy("id")
+          .execute();
+  return new Map(
+    materials.map((material) => [
+      material.id,
+      pullFromStorageUnit(
+        material.storageUnitId,
+        pickLines.filter((line) => line.jobMaterialId === material.id)
+      )
+    ])
+  );
+}
+
+/** Locks every (bin, item) pair in key-hash order, as the SQL does, so two
+ *  completions cannot deadlock. */
+export async function lockStrictBins(
+  db: Kysely<DB>,
+  companyId: string,
+  pairs: { storageUnitId: string | null | undefined; itemId: string }[]
+): Promise<void> {
+  const keys = [
+    ...new Set(
+      pairs.flatMap((pair) =>
+        pair.storageUnitId
+          ? [strictBackflushLockKey(companyId, pair.storageUnitId, pair.itemId)]
+          : []
+      )
+    )
+  ];
+  if (keys.length === 0) return;
+  await sql`SELECT pg_advisory_xact_lock(k) FROM (SELECT DISTINCT hashtextextended(key, 0) AS k FROM unnest(${keys}::text[]) AS key ORDER BY k) AS locks`.execute(
+    db
+  );
+}
+
+/** `plannedRows`: ledger rows built but not yet written. */
+export async function assertBinCovers(
+  db: Kysely<DB>,
+  args: BinCoverArgs
+): Promise<void> {
+  const problem = await binCoverProblem(db, args);
+  if (problem) throw strictBackflushRefusal([problem]);
+}
+
+const SHORTFALLS_SHOWN = 3;
+
+export function strictBackflushRefusal(problems: string[]): ServerFnError {
+  if (problems.length > SHORTFALLS_SHOWN) {
+    strictBackflushLogger.warning("Strict backflush refused", { problems });
+  }
+  return new ServerFnError(summarizeList(problems, SHORTFALLS_SHOWN), 409);
+}
+
+export async function binCoverProblem(
+  db: Kysely<DB>,
+  args: BinCoverArgs
+): Promise<string | null> {
+  const { companyId, itemId, locationId, storageUnitId, quantity } = args;
+
+  if (!storageUnitId) {
+    const item = await readItemName(db, itemId, companyId);
+    return `${item} has no Pull From storage unit on job ${args.jobReadableId}`;
+  }
+
+  if (!args.preventNegative) return null;
+
+  // Held until the caller's transaction ends, so two completions cannot both
+  // pass the check and overdraw the bin.
+  if (args.lock !== false) {
+    await lockStrictBins(db, companyId, [{ storageUnitId, itemId }]);
+  }
+
+  const row = await db
+    .selectFrom("itemLedger")
+    .where("itemId", "=", itemId)
+    .where("storageUnitId", "=", storageUnitId)
+    .where("locationId", "=", locationId)
+    .where("companyId", "=", companyId)
+    .where("trackedEntityId", "is", null)
+    .select((eb) => eb.fn.sum<number>("quantity").as("onHand"))
+    .executeTakeFirst();
+  const onHand = Number(row?.onHand ?? 0);
+
+  const alreadyDrawn = args.plannedRows
+    .filter(
+      (planned) =>
+        planned.itemId === itemId && planned.storageUnitId === storageUnitId
+    )
+    .reduce((sum, planned) => sum - Number(planned.quantity), 0);
+
+  if (binShortfall({ onHand, alreadyDrawn, quantity }) === 0) return null;
+
+  const [item, storageUnit] = await inOrder([
+    () => readItemName(db, itemId, companyId),
+    () =>
+      db
+        .selectFrom("storageUnit")
+        .where("id", "=", storageUnitId)
+        .where("companyId", "=", companyId)
+        .select("name")
+        .executeTakeFirst()
+  ]);
+  const have = round(Math.max(onHand - alreadyDrawn, 0));
+  return `Not enough ${item} in ${storageUnit?.name ?? storageUnitId}: need ${round(quantity)}, have ${have}`;
+}
+
+export async function assertMethodHasPullFrom(
+  db: Kysely<DB>,
+  args: { makeMethodId: string; companyId: string }
+): Promise<void> {
+  const parts = await getMethodPartsMissingPullFrom(db, args);
+  if (parts.length > 0) {
+    throw new InvalidInputError(activationRefusalMessage(parts));
+  }
+}
+
+async function readItemName(
+  db: Kysely<DB>,
+  itemId: string,
+  companyId: string
+): Promise<string> {
+  const item = await db
+    .selectFrom("item")
+    .where("id", "=", itemId)
+    .where("companyId", "=", companyId)
+    .select("readableIdWithRevision")
+    .executeTakeFirst();
+  return item?.readableIdWithRevision ?? itemId;
+}
+
+// Journal entry import
+
+// Journal entries from another accounting system, one row per journal line.
+// Spec: .ai/specs/2026-11-14-journal-entry-import.md
+
+const journalImportLogger = getLogger("erp", "shared", "journal-entry-import");
+
+type Issue = { row: number; reason: string };
+
+type JournalImportSummary = {
+  inserted: number;
+  updated: number;
+  errors: Issue[];
+  skipped: Issue[];
+};
+
+type DimensionEntityType = Database["public"]["Enums"]["dimensionEntityType"];
+
+export type JournalEntryImportStatus =
+  (typeof journalEntryImportStatuses)[number];
+
+export const JOURNAL_ENTRY_DIMENSION_SLOTS = [1, 2, 3] as const;
+
+const JOURNAL_MAPPING_ENTITY = "journal";
+const CSV_INTEGRATION = "csv";
+
+export type JournalEntryImportRow = {
+  reference: string;
+  postingDate: string;
+  accountNumber: string;
+  debit: number;
+  credit: number;
+  description: string;
+  journalDescription: string;
+  status: JournalEntryImportStatus;
+  dimensions: Array<{ slot: number; dimensionId: string; value: string }>;
+};
+
+export type JournalEntryImportLookups = {
+  accountIdByNumber: ReadonlyMap<string, string>;
+  dimensions: ReadonlyMap<string, { name: string }>;
+  /** Per dimension id: the value ids under each normalized value name. */
+  dimensionValueIds: ReadonlyMap<string, ReadonlyMap<string, string[]>>;
+  periods: ReadonlyArray<{
+    startDate: string;
+    endDate: string;
+    closeStatus: string;
+  }>;
+  hasCutover: boolean;
+  /**
+   * The newest closing snapshot's date. Balances start from it and add only
+   * journals dated after it, so a journal on or before it would be in the
+   * ledger but in no balance.
+   */
+  latestSnapshotDate: string | null;
+  /** References a previous import wrote, with their journal entry number. */
+  importedReferences: ReadonlyMap<string, string>;
+};
+
+export type PlannedJournalLine = {
+  accountId: string;
+  description?: string;
+  debit: number;
+  credit: number;
+  dimensions: Array<{ dimensionId: string; valueId: string }>;
+};
+
+export type PlannedJournalEntry = {
+  reference: string;
+  rows: number[];
+  postingDate: string;
+  description: string;
+  status: JournalEntryImportStatus;
+  lines: PlannedJournalLine[];
+};
+
+function readJournalAmount(
+  value: string | undefined,
+  label: "Debit" | "Credit"
+): { amount: number } | { error: string } {
+  const result = parseTrialBalanceAmount(value);
+  if (!("error" in result)) return result;
+  return result.error === "ambiguous-amount"
+    ? {
+        error: `${label} "${(value ?? "").trim()}" has a comma. Write amounts with a point for decimals and no thousands separator, such as 1234.56`
+      }
+    : { error: `${label} must be a number of 0 or more` };
+}
+
+/** A row's own checks; the plan checks its account and dimension values. */
+export function readJournalEntryRow(
+  record: Rec
+): { row: JournalEntryImportRow } | { error: string } {
+  const reference = (record.journalReference ?? "").trim();
+  if (!reference) return { error: "Journal Reference is required" };
+
+  const postingDate = (record.postingDate ?? "").trim();
+  if (!isCalendarDate(postingDate)) {
+    return { error: "Posting Date must be a date as YYYY-MM-DD" };
+  }
+
+  const accountNumber = (record.accountNumber ?? "").trim();
+  if (!accountNumber) return { error: "Account Number is required" };
+
+  const debit = readJournalAmount(record.debit, "Debit");
+  if ("error" in debit) return debit;
+  const credit = readJournalAmount(record.credit, "Credit");
+  if ("error" in credit) return credit;
+  // The manual journal entry's rule (`saveJournalEntry`).
+  if (
+    (debit.amount <= 0 && credit.amount <= 0) ||
+    (debit.amount > 0 && credit.amount > 0)
+  ) {
+    return { error: "Each line must have either a debit or credit amount" };
+  }
+
+  // Blank (no column, Default cleared) is a Draft, as a new manual entry is.
+  const statusText = (record.status ?? "").trim() || "Draft";
+  const status = journalEntryImportStatuses.find(
+    (option) => option === statusText
+  );
+  if (!status) return { error: "Status must be Draft or Posted" };
+
+  const dimensions: JournalEntryImportRow["dimensions"] = [];
+  for (const slot of JOURNAL_ENTRY_DIMENSION_SLOTS) {
+    const dimensionId = (record[`dimension${slot}`] ?? "").trim();
+    const value = (record[`dimension${slot}Value`] ?? "").trim();
+    if (!value) continue;
+    if (!dimensionId) {
+      return {
+        error: `Dimension ${slot} Value has no dimension. Choose the dimension for Dimension ${slot}`
+      };
+    }
+    // journalLineDimension is unique on (line, dimension): one value each.
+    if (dimensions.some((d) => d.dimensionId === dimensionId)) {
+      return {
+        error: `Dimension ${slot} names a dimension another Dimension column already names`
+      };
+    }
+    dimensions.push({ slot, dimensionId, value });
+  }
+
+  return {
+    row: {
+      reference,
+      postingDate,
+      accountNumber,
+      debit: debit.amount,
+      credit: credit.amount,
+      description: (record.description ?? "").trim(),
+      journalDescription: (record.journalDescription ?? "").trim(),
+      status,
+      dimensions
+    }
+  };
+}
+
+function resolveLine(
+  row: JournalEntryImportRow,
+  lookups: JournalEntryImportLookups
+): { line: PlannedJournalLine } | { error: string } {
+  const accountId = lookups.accountIdByNumber.get(row.accountNumber);
+  if (!accountId) {
+    return {
+      error: `Account "${row.accountNumber}" was not found in the chart of accounts`
+    };
+  }
+  const dimensions: PlannedJournalLine["dimensions"] = [];
+  for (const { slot, dimensionId, value } of row.dimensions) {
+    const dimension = lookups.dimensions.get(dimensionId);
+    if (!dimension) {
+      return { error: `Dimension ${slot} is not an active dimension` };
+    }
+    const valueIds =
+      lookups.dimensionValueIds
+        .get(dimensionId)
+        ?.get(normalizeLookupName(value)) ?? [];
+    if (valueIds.length === 0) {
+      return { error: `${dimension.name} "${value}" was not found` };
+    }
+    if (valueIds.length > 1) {
+      return {
+        error: `${dimension.name} "${value}" matches more than one value`
+      };
+    }
+    dimensions.push({ dimensionId, valueId: valueIds[0]! });
+  }
+  return {
+    line: {
+      accountId,
+      description: row.description || undefined,
+      debit: row.debit,
+      credit: row.credit,
+      dimensions
+    }
+  };
+}
+
+/**
+ * Rows group by Journal Reference, in first-appearance order. A journal is
+ * whole or nothing: any refusal puts every row of it in `errors`, so the rows
+ * to fix and import again are the whole journal. A reference a previous
+ * import wrote is skipped.
+ */
+export function planJournalEntryImport(
+  records: Rec[],
+  lookups: JournalEntryImportLookups
+): { journals: PlannedJournalEntry[]; errors: Issue[]; skipped: Issue[] } {
+  const errors: Issue[] = [];
+  const skipped: Issue[] = [];
+  const journals: PlannedJournalEntry[] = [];
+
+  const rowsByReference = new Map<string, number[]>();
+  records.forEach((record, index) => {
+    const reference = (record.journalReference ?? "").trim();
+    if (!reference) {
+      errors.push({ row: index, reason: "Journal Reference is required" });
+      return;
+    }
+    const rows = rowsByReference.get(reference) ?? [];
+    rows.push(index);
+    rowsByReference.set(reference, rows);
+  });
+
+  for (const [reference, rows] of rowsByReference) {
+    const refuse = (reason: string) => {
+      for (const row of rows) errors.push({ row, reason });
+    };
+
+    const imported = lookups.importedReferences.get(reference);
+    if (imported !== undefined) {
+      for (const row of rows) {
+        skipped.push({
+          row,
+          reason: `Journal ${reference} was imported before as ${imported}`
+        });
+      }
+      continue;
+    }
+
+    const read: JournalEntryImportRow[] = [];
+    const lines: PlannedJournalLine[] = [];
+    const rowErrors = new Map<number, string>();
+    for (const row of rows) {
+      const result = readJournalEntryRow(records[row]!);
+      const resolved =
+        "error" in result ? result : resolveLine(result.row, lookups);
+      if ("error" in resolved) {
+        rowErrors.set(row, resolved.error);
+        continue;
+      }
+      if ("row" in result) read.push(result.row);
+      lines.push(resolved.line);
+    }
+    if (rowErrors.size > 0) {
+      for (const row of rows) {
+        errors.push({
+          row,
+          reason:
+            rowErrors.get(row) ??
+            `Not imported: another row of journal ${reference} needs fixing`
+        });
+      }
+      continue;
+    }
+
+    const first = read[0]!;
+    if (read.some((row) => row.postingDate !== first.postingDate)) {
+      refuse(`Journal ${reference} has rows with different posting dates`);
+      continue;
+    }
+    if (read.some((row) => row.status !== first.status)) {
+      refuse(`Journal ${reference} has rows with different statuses`);
+      continue;
+    }
+
+    const debits = read.reduce((sum, row) => sum + row.debit, 0);
+    const credits = read.reduce((sum, row) => sum + row.credit, 0);
+    // The manual journal entry's test (`postJournalEntry`), for a Draft too:
+    // the file is the legacy books, and an unbalanced journal is a broken one.
+    if (!isBalanced(debits, credits, JOURNAL_BALANCE_TOLERANCE)) {
+      refuse(
+        `Journal ${reference} does not balance: debits ${round(debits)}, credits ${round(credits)}`
+      );
+      continue;
+    }
+
+    if (first.status === "Posted" && !lookups.hasCutover) {
+      refuse(`Journal ${reference}: ${ACCOUNTING_NOT_STARTED}`);
+      continue;
+    }
+
+    // A manual journal posts as an "accounting" source: a Closed period
+    // refuses it, a Locked one accepts it. A Draft is held to the same rule,
+    // so the import never leaves a Draft that cannot post.
+    const period = lookups.periods.find(
+      (p) => p.startDate <= first.postingDate && first.postingDate <= p.endDate
+    );
+    const refusal = period
+      ? periodPostingRefusal(period.closeStatus, "accounting")
+      : null;
+    if (refusal) {
+      refuse(`Journal ${reference}: ${refusal}`);
+      continue;
+    }
+
+    if (
+      lookups.latestSnapshotDate &&
+      first.postingDate <= lookups.latestSnapshotDate
+    ) {
+      refuse(
+        `Journal ${reference}: dated on or before ${lookups.latestSnapshotDate}, the end of the latest closed period. Reopen the periods back to this date first.`
+      );
+      continue;
+    }
+
+    journals.push({
+      reference,
+      rows,
+      postingDate: first.postingDate,
+      description:
+        read.find((row) => row.journalDescription)?.journalDescription ??
+        reference,
+      status: first.status,
+      lines
+    });
+  }
+
+  return { journals, errors, skipped };
+}
+
+// Values match the label the journal form's DimensionSelector shows.
+const ENTITY_DIMENSION_SOURCES: Record<
+  Exclude<DimensionEntityType, "Custom">,
+  { table: string; label: string; only?: "active" | "isChargeable" }
+> = {
+  Location: { table: "location", label: "name" },
+  ItemPostingGroup: { table: "itemPostingGroup", label: "name" },
+  SupplierType: { table: "supplierType", label: "name" },
+  CustomerType: { table: "customerType", label: "name" },
+  Department: { table: "department", label: "name" },
+  Employee: { table: "employeeSummary", label: "name" },
+  CostCenter: { table: "costCenter", label: "name" },
+  WorkCenter: { table: "workCenter", label: "name" },
+  Process: { table: "process", label: "name" },
+  FixedAssetClass: { table: "fixedAssetClass", label: "name" },
+  Customer: { table: "customer", label: "name" },
+  Supplier: { table: "supplier", label: "name" },
+  Item: { table: "item", label: "readableIdWithRevision" },
+  ScrapReason: { table: "scrapReason", label: "name" },
+  // Only what the form offers: active projects, chargeable elements by number.
+  Project: { table: "project", label: "name", only: "active" },
+  ProjectElement: {
+    table: "projectElement",
+    label: "readableId",
+    only: "isChargeable"
+  }
+};
+
+function groupIdsByName(rows: Array<{ id: string; label: string | null }>) {
+  const idsByName = new Map<string, string[]>();
+  for (const { id, label } of rows) {
+    if (!label) continue;
+    const key = normalizeLookupName(label);
+    const ids = idsByName.get(key) ?? [];
+    if (!ids.includes(id)) ids.push(id);
+    idsByName.set(key, ids);
+  }
+  return idsByName;
+}
+
+function distinct<T extends string>(values: Iterable<T>): T[] {
+  return [...new Set([...values].filter((value) => value !== ""))];
+}
+
+async function loadJournalEntryImportLookups(
+  db: Kysely<KyselyDatabase>,
+  {
+    records,
+    companyId,
+    companyGroupId
+  }: { records: Rec[]; companyId: string; companyGroupId: string }
+): Promise<JournalEntryImportLookups> {
+  const text = (value: string | undefined) => (value ?? "").trim();
+  const accountNumbers = distinct(records.map((r) => text(r.accountNumber)));
+  const references = distinct(records.map((r) => text(r.journalReference)));
+  const dates = distinct(
+    records.map((r) => text(r.postingDate)).filter(isCalendarDate)
+  ).sort();
+  const valueNamesByDimension = new Map<string, Set<string>>();
+  for (const record of records) {
+    for (const slot of JOURNAL_ENTRY_DIMENSION_SLOTS) {
+      const dimensionId = text(record[`dimension${slot}`]);
+      const value = text(record[`dimension${slot}Value`]);
+      if (!dimensionId || !value) continue;
+      const names = valueNamesByDimension.get(dimensionId) ?? new Set();
+      names.add(normalizeLookupName(value));
+      valueNamesByDimension.set(dimensionId, names);
+    }
+  }
+
+  const [accounts, dimensionRows, periods, settings, snapshot, imported] =
+    await Promise.all([
+      inChunks(accountNumbers, (chunk) =>
+        db
+          .selectFrom("account")
+          .select(["id", "number"])
+          .where("companyGroupId", "=", companyGroupId)
+          .where("isGroup", "=", false)
+          .where("active", "=", true)
+          .where("number", "in", chunk)
+          .execute()
+      ),
+      valueNamesByDimension.size === 0
+        ? []
+        : db
+            .selectFrom("dimension")
+            .select(["id", "name", "entityType"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("active", "=", true)
+            .where("id", "in", [...valueNamesByDimension.keys()])
+            .execute(),
+      dates.length === 0
+        ? []
+        : db
+            .selectFrom("accountingPeriod")
+            .select([
+              sql<string>`"startDate"::text`.as("startDate"),
+              sql<string>`"endDate"::text`.as("endDate"),
+              "closeStatus"
+            ])
+            .where("companyId", "=", companyId)
+            .where("endDate", ">=", dates[0]!)
+            .where("startDate", "<=", dates[dates.length - 1]!)
+            .execute(),
+      db
+        .selectFrom("companySettings")
+        .select("accountingCutoverDate")
+        .where("id", "=", companyId)
+        .executeTakeFirst(),
+      db
+        .selectFrom("accountingPeriodBalance")
+        .select(sql<string | null>`MAX("endingBalanceDate")::text`.as("date"))
+        .where("companyId", "=", companyId)
+        .executeTakeFirst(),
+      // A mapping counts only while its journal exists: a deleted Draft can
+      // be imported again.
+      inChunks(references, (chunk) =>
+        db
+          .selectFrom("externalIntegrationMapping as mapping")
+          .innerJoin("journal", (join) =>
+            join
+              .onRef("journal.id", "=", "mapping.entityId")
+              .onRef("journal.companyId", "=", "mapping.companyId")
+          )
+          .select(["mapping.externalId", "journal.journalEntryId"])
+          .where("mapping.integration", "=", CSV_INTEGRATION)
+          .where("mapping.entityType", "=", JOURNAL_MAPPING_ENTITY)
+          .where("mapping.companyId", "=", companyId)
+          .where("mapping.externalId", "in", chunk)
+          .execute()
+      )
+    ]);
+
+  const customIds = dimensionRows
+    .filter((d) => d.entityType === "Custom")
+    .map((d) => d.id);
+  const entityTypes = distinct(dimensionRows.map((d) => d.entityType)).filter(
+    (type): type is Exclude<DimensionEntityType, "Custom"> => type !== "Custom"
+  );
+  const namesOf = (types: DimensionEntityType[]) =>
+    distinct(
+      dimensionRows
+        .filter((d) => types.includes(d.entityType))
+        .flatMap((d) => [...(valueNamesByDimension.get(d.id) ?? [])])
+    );
+
+  const [customValues, ...entityValues] = await Promise.all([
+    customIds.length === 0
+      ? []
+      : inChunks(namesOf(["Custom"]), (chunk) =>
+          db
+            .selectFrom("dimensionValue")
+            .select(["id", "name as label", "dimensionId"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("dimensionId", "in", customIds)
+            .where(sql<string>`lower(trim("name"))`, "in", chunk)
+            .execute()
+        ),
+    ...entityTypes.map((type) => {
+      const source = ENTITY_DIMENSION_SOURCES[type];
+      return inChunks(namesOf([type]), (chunk) => {
+        let query = db
+          // The table varies by type; each has an id and a companyId.
+          .selectFrom(source.table as "location")
+          .select([
+            sql<string>`${sql.ref("id")}`.as("id"),
+            sql<string | null>`${sql.ref(source.label)}`.as("label")
+          ])
+          .where(sql.ref("companyId"), "=", companyId)
+          .where(sql`lower(trim(${sql.ref(source.label)}))`, "in", chunk);
+        if (source.only) query = query.where(sql.ref(source.only), "=", true);
+        return query.execute();
+      });
+    })
+  ]);
+
+  const valuesByType = new Map(
+    entityTypes.map((type, index) => [
+      type,
+      groupIdsByName(entityValues[index] ?? [])
+    ])
+  );
+  const dimensionValueIds = new Map<string, Map<string, string[]>>();
+  for (const dimension of dimensionRows) {
+    dimensionValueIds.set(
+      dimension.id,
+      dimension.entityType === "Custom"
+        ? groupIdsByName(
+            customValues.filter((v) => v.dimensionId === dimension.id)
+          )
+        : (valuesByType.get(dimension.entityType) ?? new Map())
+    );
+  }
+
+  return {
+    accountIdByNumber: new Map(
+      accounts.flatMap((account) =>
+        account.number ? [[account.number, account.id] as const] : []
+      )
+    ),
+    dimensions: new Map(dimensionRows.map((d) => [d.id, { name: d.name }])),
+    dimensionValueIds,
+    periods,
+    hasCutover: hasAccountingCutover(settings),
+    latestSnapshotDate: snapshot?.date ?? null,
+    importedReferences: new Map(
+      imported.flatMap((row) =>
+        row.externalId ? [[row.externalId, row.journalEntryId] as const] : []
+      )
+    )
+  };
+}
+
+/** A failure's own message, unless it is a database error, which is logged. */
+function reasonOf(err: unknown, fallback: string, context: object) {
+  const message = (err as { message?: unknown } | null)?.message;
+  if (typeof message === "string" && message !== "" && !isDataLayerError(err)) {
+    return message;
+  }
+  journalImportLogger.error(fallback, { ...context, error: err });
+  return fallback;
+}
+
+/**
+ * Writes each journal in file order through the manual journal entry's
+ * building blocks, as the caller, so its number, Manual source, period rules
+ * and audit trail are a manual entry's. A journal that fails part-way is
+ * deleted while still a Draft.
+ *
+ * Each journal claims its reference in `externalIntegrationMapping` right
+ * after it is created, before its lines are saved or it is posted, so a
+ * retried or overlapping import of the same file never writes a reference
+ * twice: the claim succeeds only when no existing journal holds the
+ * reference, and the import that loses it deletes its empty Draft.
+ */
+export async function importJournalEntries(
+  ctx: ServiceContext,
+  {
+    mappedRecords,
+    summary
+  }: { mappedRecords: Rec[]; summary: JournalImportSummary }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const companyGroupId = ctx.company.groupId;
+  const userId = ctx.auditUserId;
+
+  const lookups = await loadJournalEntryImportLookups(db, {
+    records: mappedRecords,
+    companyId,
+    companyGroupId
+  });
+  const plan = planJournalEntryImport(mappedRecords, lookups);
+  summary.errors.push(...plan.errors);
+  summary.skipped.push(...plan.skipped);
+
+  const discardDraft = (journalId: string) =>
+    db
+      .deleteFrom("journal")
+      .where("id", "=", journalId)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .execute();
+
+  for (const journal of plan.journals) {
+    const refuse = (reason: string) => {
+      for (const row of journal.rows) {
+        summary.errors.push({
+          row,
+          reason: `Journal ${journal.reference} was not imported: ${reason}`
+        });
+      }
+    };
+    const context = { companyId, reference: journal.reference };
+
+    const created = await invokeCreate(ctx, { type: "journalEntry" });
+    if (created.error || !created.data) {
+      refuse(
+        reasonOf(created.error, "Failed to create journal entry", context)
+      );
+      continue;
+    }
+    const journalId = String(created.data.id);
+
+    let claimed: string | undefined;
+    try {
+      claimed = await claimJournalReference(db, {
+        journalId,
+        reference: journal.reference,
+        companyId,
+        userId
+      });
+    } catch (err) {
+      await discardDraft(journalId);
+      refuse(reasonOf(err, "Failed to record the journal reference", context));
+      continue;
+    }
+    if (claimed !== journalId) {
+      await discardDraft(journalId);
+      for (const row of journal.rows) {
+        summary.skipped.push({
+          row,
+          reason: `Journal ${journal.reference} was imported by another import at the same time`
+        });
+      }
+      continue;
+    }
+
+    const saved = await saveJournalEntryWithLines(ctx.asCaller.supabase, {
+      journalEntryId: journalId,
+      postingDate: journal.postingDate,
+      description: journal.description,
+      updatedBy: userId,
+      lines: journal.lines,
+      companyId,
+      companyGroupId
+    });
+    if (saved.error) {
+      await discardDraft(journalId);
+      refuse(reasonOf(saved.error, "Failed to save journal entry", context));
+      continue;
+    }
+
+    if (journal.status === "Posted") {
+      const posted = await postJournalEntry(
+        ctx.asCaller.supabase,
+        journalId,
+        userId
+      );
+      if (posted.error) {
+        await discardDraft(journalId);
+        refuse(reasonOf(posted.error, "Failed to post journal entry", context));
+        continue;
+      }
+    }
+
+    summary.inserted += 1;
+  }
+}
+
+/**
+ * Points the reference's mapping at the journal and returns the journal the
+ * mapping names afterwards. A mapping whose journal still exists is kept, so
+ * the returned id differs from `journalId` when another import holds the
+ * reference; a mapping left by a deleted journal is taken over.
+ */
+async function claimJournalReference(
+  db: Kysely<KyselyDatabase>,
+  {
+    journalId,
+    reference,
+    companyId,
+    userId
+  }: { journalId: string; reference: string; companyId: string; userId: string }
+) {
+  const now = datetime.timestamp();
+  const row = await db
+    .insertInto("externalIntegrationMapping")
+    .values({
+      entityType: JOURNAL_MAPPING_ENTITY,
+      entityId: journalId,
+      integration: CSV_INTEGRATION,
+      externalId: reference,
+      companyId,
+      allowDuplicateExternalId: false,
+      createdBy: userId,
+      createdAt: now,
+      updatedAt: now
+    })
+    .onConflict((oc) =>
+      oc
+        .columns(["integration", "externalId", "entityType", "companyId"])
+        .where("allowDuplicateExternalId", "=", false)
+        .doUpdateSet((eb) => ({
+          entityId: eb.ref("excluded.entityId"),
+          updatedAt: eb.ref("excluded.updatedAt")
+        }))
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("journal")
+                .select("journal.id")
+                .whereRef(
+                  "journal.id",
+                  "=",
+                  "externalIntegrationMapping.entityId"
+                )
+                .whereRef(
+                  "journal.companyId",
+                  "=",
+                  "externalIntegrationMapping.companyId"
+                )
+            )
+          )
+        )
+    )
+    .returning("entityId")
+    .executeTakeFirst();
+  return row?.entityId;
 }

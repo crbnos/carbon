@@ -72,9 +72,11 @@ import { FAIL_TONE, PASS_TONE } from "./PassFail";
 
 const logger = getLogger("mes", "inspection");
 
-// A cell save's response payload (the measurement action returns it so the
-// matrix can update without a revalidation roundtrip). Same contract as the
-// ERP quality module's InspectionMeasurementGrid.
+/**
+ * A cell save's response payload (the measurement action returns it so the
+ * matrix can update without a revalidation roundtrip). Same contract as the
+ * ERP quality module's InspectionMeasurementGrid.
+ */
 export type MeasurementSaveResult = {
   sampleId: string;
   measurementId: string;
@@ -88,9 +90,11 @@ export type MeasurementSaveResult = {
 
 type Verdict = "Pending" | "Passed" | "Failed";
 
-// Synthetic feature id for the single pass/fail row shown when the lot has no
-// inspection document. Its cells write the sample's status directly (via the
-// sample route) rather than a per-feature measurement.
+/**
+ * Synthetic feature id for the single pass/fail row shown when the lot has no
+ * inspection document. Its cells write the sample's status directly (via the
+ * sample route) rather than a per-feature measurement.
+ */
 export const OVERALL_ROW_ID = "__overall__";
 
 // Mirrors RECENT_INSPECTION_GAUGE_LIMIT in packages/database/src/quality.ts

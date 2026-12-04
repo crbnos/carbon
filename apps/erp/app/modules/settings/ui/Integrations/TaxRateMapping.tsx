@@ -97,6 +97,9 @@ type TaxRateMappingProps = {
    *  offers. */
   staleMappingKeys: string[];
   unmapped: UnmappedTaxCodeRow[];
+  /** The directions the provider maps codes in: a US QuickBooks company has
+   *  no purchase tax, so it maps sales only. */
+  directions: readonly TaxDirection[];
   /** Directions that use codes but whose fallback row is unmapped: their
    *  exempt and zero-rated lines go out with no tax. */
   unmappedFallbackDirections: TaxDirection[];
@@ -115,6 +118,7 @@ export function TaxRateMapping({
   mappings,
   staleMappingKeys,
   unmapped,
+  directions,
   unmappedFallbackDirections,
   proposals
 }: TaxRateMappingProps) {
@@ -203,6 +207,7 @@ export function TaxRateMapping({
       salesOptions={salesOptions}
       purchaseOptions={purchaseOptions}
       required={requiredByCode.get(code.id) ?? null}
+      mapsPurchases={directions.includes("purchase")}
       canUpdate={canUpdate}
     />
   );
@@ -413,6 +418,7 @@ function TaxCodeMappingRowForm({
   salesOptions,
   purchaseOptions,
   required,
+  mapsPurchases,
   canUpdate
 }: {
   code: CarbonTaxCodeOption;
@@ -424,6 +430,7 @@ function TaxCodeMappingRowForm({
   salesOptions: ProviderTaxRateOption[];
   purchaseOptions: ProviderTaxRateOption[];
   required: Set<TaxDirection> | null;
+  mapsPurchases: boolean;
   canUpdate: boolean;
 }) {
   const { t } = useLingui();
@@ -440,7 +447,7 @@ function TaxCodeMappingRowForm({
   const placeholder = (direction: TaxDirection) =>
     required?.has(direction)
       ? t`Required`
-      : direction === "purchase" && code.reverseCharge
+      : direction === "purchase" && (code.reverseCharge || !mapsPurchases)
         ? t`Not needed`
         : t`Select provider rate`;
 
@@ -491,6 +498,7 @@ function TaxCodeMappingRowForm({
           name="purchaseExternalId"
           options={purchaseChoices}
           placeholder={placeholder("purchase")}
+          isReadOnly={!mapsPurchases}
         />
         {staleNote("purchase")}
       </div>

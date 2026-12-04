@@ -18,7 +18,9 @@ export interface Layout {
   routes: string;
 }
 
-/** Changed files that reach no browser test: notes, docs, other suites. */
+/** Changed files that reach no browser test: notes, docs, other suites, CI.
+ *  A change to the browser tests' own workflow runs every test through its
+ *  `pull_request` trigger (browser-tests.yml), not through this filter. */
 const isUnreachable = picomatch(
   [
     ".ai/**",
@@ -29,7 +31,7 @@ const isUnreachable = picomatch(
     "**/*.test.{ts,tsx}",
     ".github/**"
   ],
-  { dot: true, ignore: ".github/workflows/browser-tests.yml" }
+  { dot: true }
 );
 
 /** The folder after `prefix`: `sales` of `<prefix>/sales/…`. */
@@ -70,8 +72,18 @@ export function testAreas(
       if (module) areas.add(module);
     for (const [, path] of source.matchAll(/from\s*"(\.\.?\/[^"]+\.ts)"/g))
       if (path) visit(normalize(join(dirname(file), path)));
+    visitSetup(source);
+  };
+  // `setup.workCenter()`, in a test (`carbon.setup.…`) or a record's create:
+  // the record of that name, which the first test of a worker makes.
+  const visitSetup = (source: string) => {
+    for (const [, name] of source.matchAll(/\bsetup\.(\w+)\(/g)) {
+      const file = recordFiles.get(name ?? "");
+      if (file) visit(file);
+    }
   };
   const test = read(testFile);
+  visitSetup(test);
   for (const [, record] of test.matchAll(/\bcarbon\.(\w+)/g)) {
     // `carbon.approvedSupplier()` is a supplier, made once per worker.
     const name = record === "approvedSupplier" ? "supplier" : record;

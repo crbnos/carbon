@@ -118,6 +118,35 @@ const OPAQUE_CALLS = new Set(["rpc", "rpcRows", "rpcValue"]);
 /** How many calls deep the walk follows building blocks. */
 const MAX_CALL_DEPTH = 6;
 
+const LIFECYCLE_MODULE = "@carbon/database/lifecycle";
+
+/**
+ * Whether `receiver` is a lifecycle machine: a name imported from
+ * `@carbon/database/lifecycle` (`salesOrderStatus.from(to)`), or a member of
+ * that module imported whole (`lifecycle.jobStatus.from(to)`). Its `from`
+ * lists states; it reads no relation.
+ */
+function isMachine(receiver: Node): boolean {
+  const root = isPropertyAccessExpression(receiver)
+    ? unwrap(receiver.expression)
+    : receiver;
+  if (!root || !isIdentifier(root)) return false;
+  return root.getSourceFile().statements.some((statement) => {
+    if (!isImportDeclaration(statement)) return false;
+    const from = statement.moduleSpecifier;
+    if (!isStringLiteral(from) || from.text !== LIFECYCLE_MODULE) return false;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings) return false;
+    if (isNamespaceImport(bindings)) {
+      return isPropertyAccessExpression(receiver) && bindings.name.text === root.text;
+    }
+    return (
+      isNamedImports(bindings) &&
+      bindings.elements.some((element) => element.name.text === root.text)
+    );
+  });
+}
+
 /**
  * A supabase `.from(…)`: not a storage bucket, and not a global's `from`
  * (`Array.from`, `Buffer.from`, `Observable.from`) — a query client is never
@@ -128,6 +157,7 @@ function isQueryFrom(call: CallExpression, name: string): boolean {
   const callee = unwrap(call.expression);
   const receiver =
     callee && isPropertyAccessExpression(callee) ? unwrap(callee.expression) : undefined;
+  if (receiver && isMachine(receiver)) return false;
   return !(receiver && isIdentifier(receiver) && /^[A-Z]/.test(receiver.text));
 }
 

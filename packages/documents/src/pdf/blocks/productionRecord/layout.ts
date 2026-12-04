@@ -25,8 +25,10 @@ export interface ProductionRecordPdfTable {
 // A4 (595pt) less the page's 16pt side padding and the rows' 4pt side padding.
 const TABLE_WIDTH = 595 - 2 * 16 - 2 * 4;
 export const CELL_GAP = 8;
-// A row taller than a page cannot stay whole (react-pdf clips it), so a row
-// with a cell this long may split across pages; shorter rows never do.
+/**
+ * A row taller than a page cannot stay whole (react-pdf clips it), so a row
+ * with a cell this long may split across pages; shorter rows never do.
+ */
 export const UNBREAKABLE_CELL_CHARS = 400;
 const BODY_SIZE = 9;
 const HEADER_SIZE = 8;

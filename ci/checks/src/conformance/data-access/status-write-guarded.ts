@@ -5,6 +5,7 @@
 import { defineCheck, eachFile, type Violation } from "../../check";
 import { loadDbTableColumnTypes } from "../../sources/db-columns";
 import { typescript } from "../../sources/inputs";
+import { lifecycleColumns, machineName } from "../../sources/lifecycle-columns";
 import {
   lockedRead,
   namesColumn,
@@ -50,7 +51,8 @@ import { lineOf } from "../../sources/text";
 //    locked, nor that the code compares the status it read.
 //
 // `updateRowsById` has no predicate of its own, so a status it writes passes
-// only under a lock.
+// only under a lock, or when it is handed the column's machine, which guards
+// each row with `machine.from(to)`.
 //
 // The snippet is `<function>: <table>.<column>`, with no line. So a new
 // unguarded write in a function and table that are already baselined is
@@ -98,53 +100,6 @@ export const statusWriteGuarded = defineCheck({
     const statusMessage = (table: string, column: string) =>
       `This UPDATE sets ${table}.${column} with no predicate on ${column}, so a request that moved the row after you read it is overwritten. Check the status in the UPDATE (\`.eq("${column}", <expected>)\` / \`.where("${column}", "=", <expected>)\`) and refuse when no row changed, or lock the row FOR UPDATE and re-check it before the UPDATE.`;
 
-    /**
-     * Enums named like a status that are not a lifecycle: a classification or
-     * a measured result that is set to whatever is true now, never moved from
-     * one expected state to the next, and the progress of a single background
-     * job.
-     */
-    const NOT_LIFECYCLE_ENUMS = new Set([
-      // Classification, edited freely.
-      "flsaStatus",
-      "itemRevisionStatus",
-      // An on/off switch.
-      "accountingPeriodStatus",
-      "gaugeStatus",
-      // A measured result.
-      "inspectionStatus",
-      "gaugeCalibrationStatus",
-      // One job's own progress, written only by that job.
-      "modelProcessingStatus",
-      "documentExtractionStatus"
-    ]);
-
-    /**
-     * The enum-typed lifecycle columns per table: `status` and `…Status`, less
-     * `NOT_LIFECYCLE_ENUMS`. A `…History` table is an append-only log, so it
-     * is left out.
-     */
-    const statusColumns = (
-      columnTypes: Map<string, Map<string, string>>
-    ): Map<string, Set<string>> => {
-      const out = new Map<string, Set<string>>();
-      for (const [table, columns] of columnTypes) {
-        if (/History$/.test(table)) continue;
-        const status = [...columns]
-          .filter(([name, type]) => {
-            if (!/^(?:status|\w+Status)$/.test(name)) return false;
-            const enumName =
-              /^Database\["public"\]\["Enums"\]\["(\w+)"\](?: \| null)?$/.exec(
-                type
-              )?.[1];
-            return enumName !== undefined && !NOT_LIFECYCLE_ENUMS.has(enumName);
-          })
-          .map(([name]) => name);
-        if (status.length > 0) out.set(table, new Set(status));
-      }
-      return out;
-    };
-
     const auditColumns = new Set([
       "id",
       "companyId",
@@ -155,7 +110,7 @@ export const statusWriteGuarded = defineCheck({
     ]);
 
     return ({ files, columnTypes }) => {
-      const columns = statusColumns(columnTypes);
+      const columns = lifecycleColumns(columnTypes);
       return eachFile(files, (file, contents) => {
         const { text, regions, locks, writes } = readRowWrites(contents);
         const violations: Violation[] = [];
@@ -170,6 +125,10 @@ export const statusWriteGuarded = defineCheck({
             if (
               namesColumn(write.guards, field.name, write.alias, write.table)
             ) {
+              continue;
+            }
+            // `updateRowsById(…, machine)` guards each row with `machine.from(to)`.
+            if (write.guards.trim() === machineName(write.table, field.name)) {
               continue;
             }
             // A predicate on another column the same UPDATE changes is a claim

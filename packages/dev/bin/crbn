@@ -30,7 +30,7 @@ fi
 if command -v node >/dev/null 2>&1; then
   node_ver="$(node -v)"
   node_num="${node_ver#v}"
-  # A prerelease of the minimum itself (24.22.1-rc.1) predates it, though sort
+  # A prerelease of the minimum itself (26.14.0-rc.1) predates it, though sort
   # -V orders it after.
   if ! printf '%s\n' "$NODE_MIN" "$node_num" | sort -V -C ||
      [[ "${node_num%%-*}" == "$NODE_MIN" && "$node_num" == *-* ]]; then

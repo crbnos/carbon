@@ -45,10 +45,12 @@ export type OpenPaymentRow = {
   supplierId?: string;
 };
 
-// A counterparty (root) row carries the aging buckets; an invoice (child) row
-// carries the open amount. One union type so a single ColumnDef set can render
-// both, branching on `kind` — the heterogeneous-tree analogue of the
-// StorageUnit tree-table.
+/**
+ * A counterparty (root) row carries the aging buckets; an invoice (child) row
+ * carries the open amount. One union type so a single ColumnDef set can render
+ * both, branching on `kind` — the heterogeneous-tree analogue of the
+ * StorageUnit tree-table.
+ */
 export type WorkbenchRow =
   | ({ kind: "counterparty"; id: string; partyId: string } & AgingRow)
   | ({ kind: "invoice"; id: string; partyId: string } & OpenInvoiceRow);

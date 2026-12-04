@@ -30,7 +30,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
   - A new or changed operation: `pnpm run generate:mcp` (about 12 seconds, any agent). It fails when a tool's contract is wrong.
   - A schema or migration change: `pnpm run generate:types`, then the `@carbon/database` typecheck.
   - ERP code: the `erp` typecheck.
-- Only the main agent runs the `erp` typecheck, once, after subagents finish: it takes 5 to 6 GB and 1 to 2 minutes. A subagent never runs it, nor raw `tsc` in `apps/erp`.
+- Only the main agent runs the `erp` typecheck, once, after subagents finish: locally tsrs, 3 GB and 15 s; CI runs `tsc`. A subagent never runs it, nor raw `tsc` or `tsrs`.
 - `packages/dev/bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across worktrees; never wrap one in it yourself.
 - Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
@@ -93,7 +93,7 @@ Rules, by area:
 
 - Code and docs: coding-conventions, write-time-checklist, write-time-checklist-server, write-time-checklist-ui, testing, keep-sources-in-sync, writing-ste, commercial-licensing
 - Database: conventions-database, database-patterns, database-migration-patterns, workflow-database-migration, authz-manifest, user-employee-job-relationships
-- Server: conventions-services, module-files, concurrency, authentication-system, environment-configuration, audit-log-system, event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
+- Server: conventions-services, module-files, concurrency, lifecycle, authentication-system, environment-configuration, audit-log-system, event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
 - UI: conventions-ui, conventions-routes, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers
 - Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system, sst-deployment-infrastructure
 

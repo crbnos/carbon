@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 
-// Re-sends a posted invoice whose send failed.
+/** Re-sends a posted invoice whose send failed. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["invoiceId"] });
   if ("invalid" in input) return input.invalid;

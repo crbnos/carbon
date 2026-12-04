@@ -907,6 +907,9 @@ msgstr "{assigned, plural, one {Assigned for # working day} other {Assigned for 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 
@@ -1272,6 +1275,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr "{names} can approve it."
+
 msgid "{names} differs"
 msgstr "{names} differs"
 
@@ -1354,6 +1360,9 @@ msgstr "{previewCount, plural, one {This will set +{hoursInput}h of overtime for
 
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
+
+msgid "{promised} cannot be met."
+msgstr "{promised} cannot be met."
 
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
@@ -3140,6 +3149,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "Add"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "Add {0}"
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "Add {0} operations"
@@ -4410,6 +4423,12 @@ msgstr "Any item group"
 msgid "Any item type"
 msgstr "Any item type"
 
+msgid "Any of these Admins"
+msgstr "Any of these Admins"
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr "Any of these Admins can approve it: {names}."
+
 msgid "Any promised date saves without a warning."
 msgstr "Any promised date saves without a warning."
 
@@ -4644,8 +4663,8 @@ msgstr "Approved By"
 msgid "Approved On"
 msgstr "Approved On"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgid "Approver"
+msgstr "Approver"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Approving deletes {readableId} now. This cannot be undone."
@@ -5216,9 +5235,6 @@ msgstr "Are you sure you want to remove this item from the price list? This cann
 
 msgid "Are you sure you want to remove this line?"
 msgstr "Are you sure you want to remove this line?"
-
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
 
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Are you sure you want to revoke the invitation for this user?"
@@ -6637,6 +6653,9 @@ msgstr "Called a method in Carbon — the components plus operations that produc
 msgid "Camera"
 msgstr "Camera"
 
+msgid "Can be delivered by {promised}."
+msgstr "Can be delivered by {promised}."
+
 msgid "can create"
 msgstr "can create"
 
@@ -7344,6 +7363,9 @@ msgstr "Choose a batch number"
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Choose a batchable process to see the operations that can run together."
 
+msgid "Choose a CSV file"
+msgstr "Choose a CSV file"
+
 msgid "Choose a customer"
 msgstr "Choose a customer"
 
@@ -7416,6 +7438,9 @@ msgstr "Choose supplier"
 
 msgid "Choose suppliers"
 msgstr "Choose suppliers"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Choose the account to offset the opening balance against to see the journal."
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Choose the first day of the current period or of one of the 3 periods before it."
@@ -8650,6 +8675,9 @@ msgstr "Copy document name"
 msgid "Copy document unique identifier"
 msgstr "Copy document unique identifier"
 
+msgid "Copy Entry"
+msgstr "Copy Entry"
+
 msgid "Copy from"
 msgstr "Copy from"
 
@@ -9106,6 +9134,9 @@ msgstr "Could not save"
 
 msgid "Couldn't calculate the buildable quantity"
 msgstr "Couldn't calculate the buildable quantity"
+
+msgid "Couldn't check the delivery date."
+msgstr "Couldn't check the delivery date."
 
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "Couldn't check the delivery date. You can still save."
@@ -11035,6 +11066,9 @@ msgstr "Deliveries"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Deliveries are signed with the new secret at once. Update your endpoint with it."
 
+msgid "Delivery"
+msgstr "Delivery"
+
 msgid "Delivery Address Line 1"
 msgstr "Delivery Address Line 1"
 
@@ -12035,6 +12069,9 @@ msgstr "Each, lb, ft…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "Earlier weeks are consumed first."
+
+msgid "Earliest {earliest}"
+msgstr "Earliest {earliest}"
 
 msgid "Earliest operation start"
 msgstr "Earliest operation start"
@@ -14554,8 +14591,11 @@ msgstr "Force delete {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Force delete {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Force delete waiting for another Admin's approval"
+msgid "Force delete waiting for an Admin's approval"
+msgstr "Force delete waiting for an Admin's approval"
+
+msgid "Force delete waiting for the requester's approval"
+msgstr "Force delete waiting for the requester's approval"
 
 msgid "Forecast"
 msgstr "Forecast"
@@ -16573,6 +16613,9 @@ msgstr "Invoice Number"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Invoice posted and sent via Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Invoice posted to the GL"
+
 msgid "Invoice Rate"
 msgstr "Invoice Rate"
 
@@ -16837,6 +16880,9 @@ msgstr "Issues opened and closed by week"
 msgid "Issues: Hold Units"
 msgstr "Issues: Hold Units"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+
 msgid "It could not start. Try again."
 msgstr "It could not start. Try again."
 
@@ -16846,8 +16892,8 @@ msgstr "It decides how the line is priced."
 msgid "It decides what the next step asks for."
 msgstr "It decides what the next step asks for."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
@@ -16858,8 +16904,8 @@ msgstr "It is coming soon. Contact Carbon to have it set up for your company."
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "It is still used by a \"{table}\" record; remove that first."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "It permanently deletes {readableId}, whatever its status. It cannot be undone."
@@ -21400,6 +21446,12 @@ msgstr "No-charge replacement"
 msgid "No-charge Replacement"
 msgstr "No-charge Replacement"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Nobody is qualified for {0}"
@@ -21657,11 +21709,8 @@ msgstr "Nothing here yet"
 msgid "Nothing in the archive"
 msgstr "Nothing in the archive"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nothing is due. Invoices are created automatically when a period comes due."
@@ -21849,6 +21898,9 @@ msgstr "Offset Absorbed Overhead"
 
 msgid "Offset Account"
 msgstr "Offset Account"
+
+msgid "Offset for value in the opening balance"
+msgstr "Offset for value in the opening balance"
 
 msgid "ok"
 msgstr "ok"
@@ -23088,6 +23140,9 @@ msgstr "Part Numbers on Documents"
 msgid "Part numbers on documents updated"
 msgstr "Part numbers on documents updated"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+
 msgid "Part Supersession"
 msgstr "Part Supersession"
 
@@ -23977,6 +24032,9 @@ msgstr "Post Receipt"
 msgid "Post Shipment"
 msgstr "Post Shipment"
 
+msgid "Post to GL"
+msgstr "Post to GL"
+
 msgid "Postal code"
 msgstr "Postal code"
 
@@ -24027,6 +24085,9 @@ msgstr "Posting Date"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "Posting refunds the advances held for this document."
+
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
@@ -27157,11 +27218,16 @@ msgstr "Revenue Start"
 msgid "Revenue Type"
 msgstr "Revenue Type"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Reversal Date"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Reverse {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Reverse {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Reverse all inventory adjustments"
@@ -27817,6 +27883,9 @@ msgstr "Save applications"
 
 msgid "Save as Draft"
 msgstr "Save as Draft"
+
+msgid "Save before copying"
+msgstr "Save before copying"
 
 msgid "Save changes"
 msgstr "Save changes"
@@ -31687,6 +31756,9 @@ msgstr "The action that copies a saved method (its materials, operations, and wo
 msgid "The address must be listed in your GMail account's settings"
 msgstr "The address must be listed in your GMail account's settings"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr "The Admin who asked is the only one who can approve it."
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 
@@ -32683,6 +32755,9 @@ msgstr "The preset bundle of tasks and approval requirements applied to this iss
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "The preview could not be drawn. It shows the last one that was."
 
+msgid "The preview could not be loaded."
+msgstr "The preview could not be loaded."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 
@@ -33410,6 +33485,9 @@ msgstr "This download link has expired. Ask for a new one."
 msgid "This download link is invalid or has been tampered with."
 msgstr "This download link is invalid or has been tampered with."
 
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "This figure must stay. Add it back with Insert value."
 
@@ -33465,6 +33543,9 @@ msgstr "This invoice has no usable due date — choose one for Stripe."
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
@@ -34534,6 +34615,9 @@ msgstr "Try a different name."
 
 msgid "Try again"
 msgstr "Try again"
+
+msgid "Try this first"
+msgstr "Try this first"
 
 msgid "Tuesday"
 msgstr "Tuesday"
@@ -35879,6 +35963,9 @@ msgstr "Void {0}"
 msgid "Void Charge"
 msgstr "Void Charge"
 
+msgid "Void Instead"
+msgstr "Void Instead"
+
 msgid "Void Invoice"
 msgstr "Void Invoice"
 
@@ -35905,6 +35992,9 @@ msgstr "Voided <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Voided <0/> by <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Voiding this purchase invoice will:"
@@ -35957,8 +36047,8 @@ msgstr "Warn but allow"
 msgid "Warn this many days before expiry"
 msgstr "Warn this many days before expiry"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "Warn when the person inspecting an inbound item is the same person who received it."
@@ -36952,6 +37042,12 @@ msgstr "You"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr "You are the only Admin, so you approve it yourself: Approve and Delete below."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "You belong to more than one company. Pick where to work."

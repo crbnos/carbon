@@ -13,9 +13,11 @@ import type {
   WarehouseTransferSpec
 } from "../../types.ts";
 
-// Opening inventory — realistic quantities for a robot-arm OEM.
-// Parts that are bought (Buy replenishment) get stock; Make parts do not.
-// Every `shelf` must match a ShelfSpec name in foundation.ts or the row is lost.
+/**
+ * Opening inventory — realistic quantities for a robot-arm OEM.
+ * Parts that are bought (Buy replenishment) get stock; Make parts do not.
+ * Every `shelf` must match a ShelfSpec name in foundation.ts or the row is lost.
+ */
 export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "MOT-AC-750W", qty: 4, shelf: "ESD-Cage" },
   { item: "MOT-AC-200W", qty: 9, shelf: "A2-L2" },
@@ -38,7 +40,7 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "CN-GREASE-EP", qty: 6, shelf: "A1-L2" }
 ];
 
-// Backs the tracked slice of the opening stock above.
+/** Backs the tracked slice of the opening stock above. */
 export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   {
     item: "MAT-SOLDER-PST",
@@ -90,7 +92,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   }
 ];
 
-// LOT-ENC-2608 above expires in 30 days so the expiry chips show amber.
+/** LOT-ENC-2608 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [{ item: "ENC-ABS-19", days: 365 }];
 
 export const KANBAN_ITEMS: KanbanItemSpec[] = [
@@ -192,7 +194,9 @@ export const INVENTORY_COUNTS: InventoryCountSpec[] = [
   }
 ];
 
-// Only the Completed move changes stock, so it's dated after the posted count above.
+/**
+ * Only the Completed move changes stock, so it's dated after the posted count above.
+ */
 export const STOCK_TRANSFERS: StockTransferSpec[] = [
   {
     key: "st-completed",
@@ -220,7 +224,7 @@ export const STOCK_TRANSFERS: StockTransferSpec[] = [
   }
 ];
 
-// HQ has no bins, so completed receipts land shelfless.
+/** HQ has no bins, so completed receipts land shelfless. */
 export const WAREHOUSE_TRANSFERS: WarehouseTransferSpec[] = [
   {
     key: "wt-completed",

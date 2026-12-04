@@ -10,6 +10,7 @@ import {
   refusalOf
 } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { changeOrderStatus } from "@carbon/database/lifecycle";
 import {
   activationRefusalMessage,
   getMethodPartsMissingPullFrom,
@@ -64,7 +65,6 @@ import {
 import {
   applyStorageAndShelfLifeRefines,
   changeNoticeChangeTypes,
-  changeNoticeNotifyStages,
   changeNoticeStatusValidator,
   changeNoticeValidator,
   configurationParameterGroupValidator,
@@ -85,8 +85,8 @@ import {
   toolFields
 } from "./items.models";
 import * as service from "./items.service";
+import { newMaterialIdentity } from "./items.service";
 import * as utils from "./items.utils";
-import { newMaterialIdentity } from "./material-properties";
 
 const logger = getLogger("erp", "change-orders");
 
@@ -1787,7 +1787,7 @@ export const setChangeNoticeStatus = defineServiceFn({
       }
     }
 
-    if (changeNoticeNotifyStages.includes(status)) {
+    if (changeOrderStatus.is("notifyOnEntry", status)) {
       await service.notifyChangeNoticeTransition({
         client,
         event: service.changeNoticeStageEvent[status],

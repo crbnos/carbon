@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+// A namespace: this module exports its own `jobStatus` (the enum list).
+import * as lifecycle from "@carbon/database/lifecycle";
 import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
@@ -30,7 +32,9 @@ import type {
   PurchaseOrderStatus
 } from "./types";
 
-// Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const KPIs = [
   {
     key: "utilization",
@@ -63,8 +67,10 @@ export const deadlineTypes = [
   "No Deadline"
 ] as const;
 
-// A due date only applies to the two dated deadline types; ASAP / No Deadline
-// ignore it. Single source for both the validators below and the job form UI.
+/**
+ * A due date only applies to the two dated deadline types; ASAP / No Deadline
+ * ignore it. Single source for both the validators below and the job form UI.
+ */
 export function deadlineRequiresDueDate(
   deadlineType: string | null | undefined
 ): boolean {
@@ -105,7 +111,10 @@ export const planningActionStatus = ["Open", "Dismissed", "Actioned"] as const;
  * and the ones a person holds (Firm). A Converted row is the history of its
  * job or PO line, which is where a change goes.
  */
-export const PLANNED_ORDER_EDITABLE_STATUSES = ["Planned", "Firm"] as const;
+export const PLANNED_ORDER_EDITABLE_STATUSES =
+  lifecycle.plannedOrderStatus.states.filter((status) =>
+    lifecycle.plannedOrderStatus.is("editable", status)
+  );
 
 export function isPlannedOrderEditable(status: string | null | undefined) {
   return (PLANNED_ORDER_EDITABLE_STATUSES as readonly string[]).includes(
@@ -158,7 +167,9 @@ export {
  * order drawer's inline edits. An allowlist on purpose — a job past Planned is
  * on the floor, finished, closed or cancelled, and is reviewed on the job.
  */
-export const PLANNING_EDITABLE_JOB_STATUSES = ["Draft", "Planned"] as const;
+export const PLANNING_EDITABLE_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("planningEditable", status)
+);
 
 export function isJobEditableFromPlanning(
   status: Database["public"]["Enums"]["jobStatus"] | null | undefined
@@ -297,12 +308,9 @@ export { isJobLocked, JOB_LOCKED_STATUSES } from "@carbon/utils/job-status";
 /** The statuses a job can be deleted in (`deleteJobs`, and every Delete
  *  menu). "Due Today" and "Overdue" are deprecated statuses that old jobs
  *  can still hold. */
-export const JOB_DELETABLE_STATUSES = [
-  "Draft",
-  "Planned",
-  "Due Today",
-  "Overdue"
-] as const;
+export const JOB_DELETABLE_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("deletable", status)
+);
 
 export function isJobDeletable(status: string | null | undefined): boolean {
   return JOB_DELETABLE_STATUSES.some((allowed) => allowed === status);
@@ -330,13 +338,9 @@ export const JOB_LOCKED_MESSAGE =
   "Cannot modify a locked job. Reopen it first.";
 
 /** The statuses a job can be cancelled from. */
-export const CANCELLABLE_JOB_STATUSES = [
-  "Draft",
-  "Planned",
-  "Ready",
-  "In Progress",
-  "Paused"
-] as const;
+export const CANCELLABLE_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("cancellable", status)
+);
 
 export const DATE_COLUMN_SENTINELS = [
   "unscheduled",
@@ -383,8 +387,10 @@ export function getDueDateForColumn(
   return undefined;
 }
 
-// A number from the API, or the board's text. Blank text is refused rather
-// than read as 0.
+/**
+ * A number from the API, or the board's text. Blank text is refused rather
+ * than read as 0.
+ */
 export const schedulePriorityValidator = z
   .union([z.number(), z.string().trim().min(1).transform(Number)])
   .pipe(z.number().refine(Number.isFinite, "Priority must be finite"));
@@ -1380,7 +1386,7 @@ export const scheduleOperationUpdateValidator = z.object({
   priority: schedulePriorityValidator
 });
 
-// A drop that renumbers several cards of one column, sent as one request.
+/** A drop that renumbers several cards of one column, sent as one request. */
 export const scheduleOperationReorderValidator = z.object({
   columnId: z.string().min(1, { message: "Column is required" }),
   updates: z
@@ -1407,9 +1413,11 @@ export const scheduleJobUpdateValidator = z.object({
   priority: schedulePriorityValidator
 });
 
-// Job operation batching — group N job operations on one batchable process into
-// one run. No maximum batch size (product decision). See
-// .ai/specs/2026-08-21-job-operation-batching.md.
+/**
+ * Job operation batching — group N job operations on one batchable process into
+ * one run. No maximum batch size (product decision). See
+ * .ai/specs/2026-08-21-job-operation-batching.md.
+ */
 export const jobOperationBatchStatus = [
   "Planned",
   "Active",
@@ -1655,9 +1663,11 @@ export const motionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") })
 ]);
 
-// A step camera is either a manual "Set view" pose (applied verbatim) or a
-// planner-baked view-direction hint (mesh-precise sight lines; the viewer
-// derives target/distance/frustum fit live at the real viewport aspect).
+/**
+ * A step camera is either a manual "Set view" pose (applied verbatim) or a
+ * planner-baked view-direction hint (mesh-precise sight lines; the viewer
+ * derives target/distance/frustum fit live at the real viewport aspect).
+ */
 export const cameraSchema = z.union([
   z.object({
     position: vector3,
@@ -1716,9 +1726,11 @@ export const assemblyInstructionValidator = z.object({
   itemId: zfd.text(z.string().optional())
 });
 
-// Assembly → BOP sync: which operation receives the instruction's steps. "method"
-// targets the item's (Draft) make-method operation; "job" targets a live job's
-// operation directly.
+/**
+ * Assembly → BOP sync: which operation receives the instruction's steps. "method"
+ * targets the item's (Draft) make-method operation; "job" targets a live job's
+ * operation directly.
+ */
 export const syncAssemblyToBopValidator = z.object({
   operationId: z.string().min(1, { message: "Operation is required" })
 });
@@ -1780,7 +1792,9 @@ export const assemblyInstructionStatusValidator = z.object({
   status: z.enum(assemblyInstructionStatuses)
 });
 
-// Spin a new editable Draft version as a perfect copy of an existing instruction.
+/**
+ * Spin a new editable Draft version as a perfect copy of an existing instruction.
+ */
 export const assemblyInstructionVersionValidator = z.object({
   copyFromId: z.string().min(1, { message: "Source instruction is required" })
 });
@@ -1949,9 +1963,11 @@ export const assemblyStepToolValidator = z.object({
   sortOrder: zfd.numeric(z.number().min(0).optional())
 });
 
-// An assembly unit: model leaf nodes the planner treats as one rigid body — a
-// user override on the automatic BOM-driven derivation. Scoped to the model
-// upload so it survives instruction delete/recreate (like component mappings).
+/**
+ * An assembly unit: model leaf nodes the planner treats as one rigid body — a
+ * user override on the automatic BOM-driven derivation. Scoped to the model
+ * upload so it survives instruction delete/recreate (like component mappings).
+ */
 export const assemblyUnitValidator = z.object({
   id: zfd.text(z.string().optional()),
   modelUploadId: z.string().min(1),
@@ -2042,15 +2058,19 @@ export const peopleMoveValidator = z.object({
   workCenterId: z.string().min(1, { message: "Work center is required" })
 });
 
-// The matrix's drag: one assignment to another person and/or day, same station
+/**
+ * The matrix's drag: one assignment to another person and/or day, same station
+ */
 export const peopleMoveCellValidator = z.object({
   id: z.string().min(1, { message: "Assignment is required" }),
   employeeId: z.string().min(1, { message: "Employee is required" }),
   date: z.string().min(1, { message: "Date is required" })
 });
 
-// One atomic edit of a person's whole day: the given rows become the day's
-// assignments (update/insert/delete reconciliation in one transaction)
+/**
+ * One atomic edit of a person's whole day: the given rows become the day's
+ * assignments (update/insert/delete reconciliation in one transaction)
+ */
 export const peopleDayValidator = z.object({
   employeeId: z.string().min(1, { message: "Employee is required" }),
   locationId: z.string().min(1),
@@ -2072,7 +2092,7 @@ export const peopleDayValidator = z.object({
   )
 });
 
-// Absent hours = back to the whole shift (stored as null)
+/** Absent hours = back to the whole shift (stored as null) */
 export const peopleHoursValidator = z.object({
   id: z.string().min(1, { message: "Assignment is required" }),
   hours: zfd.numeric(z.number().gt(0).max(24).optional())
@@ -2097,8 +2117,10 @@ export type Motion = z.infer<typeof motionSchema>;
 export type CameraPose = z.infer<typeof cameraSchema>;
 export type Fastener = z.infer<typeof fastenerSchema>;
 
-// Must match the demand window in get_job_quantity_on_hand and the scheduling
-// sequence.
+/**
+ * Must match the demand window in get_job_quantity_on_hand and the scheduling
+ * sequence.
+ */
 export const ACTIVE_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] = [
   "Planned",
   "Ready",
@@ -2106,10 +2128,13 @@ export const ACTIVE_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] = [
   "Paused"
 ];
 
-// The jobs the scheduler places (`runLocationSchedule`): a change to any other
-// job moves nothing on the schedule.
-export const SCHEDULED_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] =
-  ["Ready", "In Progress", "Paused"];
+/**
+ * The jobs the scheduler places (`runLocationSchedule`): a change to any other
+ * job moves nothing on the schedule.
+ */
+export const SCHEDULED_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("active", status)
+);
 
 // Explicit list, not the complement of ACTIVE_JOB_STATUSES — active-but-late
 // states like Overdue still surface indicators.
@@ -2126,8 +2151,10 @@ export function isJobOrderStatusHidden(
   return !!jobStatus && JOB_STATUSES_WITHOUT_ORDER_STATUS.includes(jobStatus);
 }
 
-// Highest priority first. Draft, cancelled, closed and rejected are
-// intentionally excluded — a dead PO isn't a real order.
+/**
+ * Highest priority first. Draft, cancelled, closed and rejected are
+ * intentionally excluded — a dead PO isn't a real order.
+ */
 export const PO_STATUS_PRIORITY: PurchaseOrderStatus[] = [
   "To Receive",
   "To Receive and Invoice",
@@ -2138,9 +2165,11 @@ export const PO_STATUS_PRIORITY: PurchaseOrderStatus[] = [
   "Completed"
 ];
 
-// Highest priority first — picks the representative supply-job status when an
-// item is produced by more than one active job. In-flight states outrank merely
-// planned ones, mirroring PO_STATUS_PRIORITY.
+/**
+ * Highest priority first — picks the representative supply-job status when an
+ * item is produced by more than one active job. In-flight states outrank merely
+ * planned ones, mirroring PO_STATUS_PRIORITY.
+ */
 export const JOB_SUPPLY_STATUS_PRIORITY: JobStatus[] = [
   "In Progress",
   "Paused",
@@ -2148,9 +2177,11 @@ export const JOB_SUPPLY_STATUS_PRIORITY: JobStatus[] = [
   "Planned"
 ];
 
-// What a short line asks for: a part we make and pull from stock is made;
-// anything the line buys, or a Buy and Make part, is ordered (MRP plans
-// Buy and Make as Buy).
+/**
+ * What a short line asks for: a part we make and pull from stock is made;
+ * anything the line buys, or a Buy and Make part, is ordered (MRP plans
+ * Buy and Make as Buy).
+ */
 export function shortfallAction(
   methodType: string | null | undefined,
   replenishmentSystem: string | null | undefined
@@ -2160,10 +2191,12 @@ export function shortfallAction(
     : "order";
 }
 
-// The single source of truth for order-status precedence. Both the status filter
-// and JobOrderStatusBadge derive from this (the badge maps each category to its
-// icon/label), so they can never disagree. Order of the checks below IS the
-// precedence — keep the highest-priority indicator first.
+/**
+ * The single source of truth for order-status precedence. Both the status filter
+ * and JobOrderStatusBadge derive from this (the badge maps each category to its
+ * icon/label), so they can never disagree. Order of the checks below IS the
+ * precedence — keep the highest-priority indicator first.
+ */
 export function getJobOrderStatusCategory(
   status: ItemOrderStatus | undefined
 ): JobOrderStatusCategory | null {

@@ -342,7 +342,9 @@ export function documentTypeForFile(
   return "Other";
 }
 
-// Mirror of ~/utils/string stripSpecialCharacters (app-only, not importable).
+/**
+ * Mirror of ~/utils/string stripSpecialCharacters (app-only, not importable).
+ */
 export function stripSpecialCharacters(input: string): string {
   return input.replace(/[^a-zA-Z0-9/!_\-.*'() &$@=;:+,?]/g, "");
 }

@@ -151,7 +151,7 @@ import {
   workflowSchedulerFunction
 } from "./functions/workflows";
 
-// Export all functions for serving via serve() or connect()
+/** Export all functions for serving via serve() or connect() */
 export const functions = [
   // Notifications
   notifyFunction,

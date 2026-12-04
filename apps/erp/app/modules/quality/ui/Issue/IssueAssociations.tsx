@@ -35,6 +35,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -223,7 +224,7 @@ export function IssueAssociationItem({
         </button>
         {!node.readOnly && permissions.has(anyOf(node.pages, "Create")) && (
           <IconButton
-            aria-label={t`Add`}
+            aria-label={t`Add ${node.pluralName}`}
             size="sm"
             variant="ghost"
             icon={<LuCirclePlus />}
@@ -1264,6 +1265,7 @@ function NewAssociationBody({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "issue.association")}
       method="post"
       action={path.to.newIssueAssociation(id)}
       validator={issueAssociationValidator}

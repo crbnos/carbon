@@ -16,9 +16,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useFetcher, useLoaderData } from "react-router";
 import { SettingsPageHeading } from "~/components/SettingsPage";
-import type { CompanyTemplateRun } from "~/modules/settings/backups.service";
-import { getCompanyTemplateRun } from "~/modules/settings/backups.service";
+import type { CompanyTemplateRun } from "~/modules/settings/settings.service";
 import {
+  getCompanyTemplateRun,
   finalizeCompanyTemplate,
   purgeCorruptedRows,
   revertCompanyTemplate,

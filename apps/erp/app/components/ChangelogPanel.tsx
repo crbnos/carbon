@@ -15,8 +15,10 @@ type ChangelogPanelProps = {
   onDismiss: () => void;
 };
 
-// The link opens the entry's own page. path.to.changelogEntry carries the instance
-// hint the docs Subscribe popover reads, which now sits on every changelog page.
+/**
+ * The link opens the entry's own page. path.to.changelogEntry carries the instance
+ * hint the docs Subscribe popover reads, which now sits on every changelog page.
+ */
 export default function ChangelogPanel({
   entry,
   isOpen,

@@ -29,7 +29,7 @@ A cancelled job's picks: `tests/integration/production/cancel-job.test.ts`. Writ
 
 - The rules, pure: `buildSupersessionRedirectMap`, `buildConsumeFirstHops`, `settleConsumeFirstLine`, `resolveMadeLinePull`, `consumableInWholeAssemblies` (`packages/database/src/supersession-pick.ts`).
 - Job creation: `loadSupersessionRedirect`, then `settleConsumeFirstLines` (`production.service.ts`).
-- Picking: `resolvePickRule`, `splitConsumeFirstPick` (`apps/erp/app/modules/inventory/supersession-pick.ts`), then `generatePickingList`.
+- Picking: `resolvePickRule`, `splitConsumeFirstPick` (`apps/erp/app/modules/inventory/inventory.service.ts`), then `generatePickingList`.
 - Consumption: `getPickedBudgets`, `allocateAcrossBudgets` (`packages/database/src/picked-consumption.ts`).
 - MRP: `netConsumeFirstContributors` (`packages/database/src/mrp-engine.ts`).
 

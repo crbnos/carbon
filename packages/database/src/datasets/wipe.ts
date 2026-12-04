@@ -556,8 +556,10 @@ export async function wipeCompanyBusinessData(ctx: Ctx): Promise<void> {
   await assertWipeClean(ctx, deleteSet);
 }
 
-// Fails loudly if anything survived, so a table the wipe can't reach shows up
-// as a seed error rather than as data quietly accumulating across re-runs.
+/**
+ * Fails loudly if anything survived, so a table the wipe can't reach shows up
+ * as a seed error rather than as data quietly accumulating across re-runs.
+ */
 export async function assertWipeClean(
   ctx: Ctx,
   deleteSet: Set<string>

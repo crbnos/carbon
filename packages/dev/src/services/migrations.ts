@@ -15,9 +15,11 @@ import type { StackHosts, StackMode } from "../topology.js";
 import { readDevJwt } from "../worktree.js";
 import { syncWorktreeCron } from "./shared-db.js";
 
-// Block until each port accepts on 127.0.0.1. `onProgress` fires as each
-// opens, so a stuck service (Inngest pulling its image) shows instead of a
-// silent minute.
+/**
+ * Block until each port accepts on 127.0.0.1. `onProgress` fires as each
+ * opens, so a stuck service (Inngest pulling its image) shows instead of a
+ * silent minute.
+ */
 export async function waitForTcp(
   ports: number[],
   opts: { onProgress?: (line: string) => void } = {}
@@ -33,8 +35,10 @@ export async function waitForTcp(
   );
 }
 
-// Block until postgres accepts queries (TCP-open ≠ ready — init scripts run
-// after the port opens).
+/**
+ * Block until postgres accepts queries (TCP-open ≠ ready — init scripts run
+ * after the port opens).
+ */
 export async function waitForPostgres(db: DbTarget, timeoutMs = 60_000) {
   const ready = () =>
     withClient(db, (c) => c.query("SELECT 1")).then(
@@ -45,10 +49,12 @@ export async function waitForPostgres(db: DbTarget, timeoutMs = 60_000) {
   throw new Error(`postgres did not accept queries within ${timeoutMs}ms`);
 }
 
-// Block until Kong answers for both PostgREST and GoTrue (or PostgREST alone,
-// in a stack with no GoTrue). After a hibernated
-// stack is started again the ports open well before these two can serve, and
-// the request that woke the stack is waiting on exactly them.
+/**
+ * Block until Kong answers for both PostgREST and GoTrue (or PostgREST alone,
+ * in a stack with no GoTrue). After a hibernated
+ * stack is started again the ports open well before these two can serve, and
+ * the request that woke the stack is waiting on exactly them.
+ */
 export async function waitForApi(
   port: number,
   // The service key: the gateway serves bare /rest/v1/ (the OpenAPI document)
@@ -122,16 +128,18 @@ export async function waitForStorageReady(
   throw new Error("storage.buckets did not appear within 180s");
 }
 
-// Re-apply `packages/dev/docker/init.sql` as the cluster superuser role.
-// Docker's `docker-entrypoint-initdb.d` only runs on a fresh pgdata volume —
-// a worktree with a pre-existing volume from before init.sql evolved keeps the
-// old role passwords forever, so storage-api / gotrue / postgrest auth-fail on
-// every boot. Re-applying is idempotent (`ALTER USER ... PASSWORD`, `CREATE
-// SCHEMA IF NOT EXISTS`).
-//
-// Connect as `supabase_admin` (not `postgres`): current supabase/postgres
-// images treat `supabase_admin` as a reserved role; only a superuser may
-// `ALTER` it, and the host TCP `postgres` role is no longer sufficient.
+/**
+ * Re-apply `packages/dev/docker/init.sql` as the cluster superuser role.
+ * Docker's `docker-entrypoint-initdb.d` only runs on a fresh pgdata volume —
+ * a worktree with a pre-existing volume from before init.sql evolved keeps the
+ * old role passwords forever, so storage-api / gotrue / postgrest auth-fail on
+ * every boot. Re-applying is idempotent (`ALTER USER ... PASSWORD`, `CREATE
+ * SCHEMA IF NOT EXISTS`).
+ *
+ * Connect as `supabase_admin` (not `postgres`): current supabase/postgres
+ * images treat `supabase_admin` as a reserved role; only a superuser may
+ * `ALTER` it, and the host TCP `postgres` role is no longer sufficient.
+ */
 export async function applyBootstrapSql(root: string, db: DbTarget) {
   const sql = readFileSync(join(root, "packages/dev/docker/init.sql"), "utf8");
   await withClient(db, (c) => c.query(sql), {
@@ -140,15 +148,17 @@ export async function applyBootstrapSql(root: string, db: DbTarget) {
   });
 }
 
-// --include-all: supabase bootstrap inserts a sentinel into schema_migrations
-// that makes earlier-timestamp migrations look "out of order" without it.
-// Returns `applied: true` when at least one migration ran — callers gate
-// type/swagger regen on this so a re-run against an up-to-date DB stays cheap.
-//
-// Use `supabase_admin`, not `postgres`: current supabase/postgres images mark
-// `session_authorization=postgres` as non-superuser (`is_superuser=off`), so
-// the CLI cannot INSERT migration bookkeeping rows into
-// `supabase_migrations.schema_migrations` as `postgres`.
+/**
+ * --include-all: supabase bootstrap inserts a sentinel into schema_migrations
+ * that makes earlier-timestamp migrations look "out of order" without it.
+ * Returns `applied: true` when at least one migration ran — callers gate
+ * type/swagger regen on this so a re-run against an up-to-date DB stays cheap.
+ *
+ * Use `supabase_admin`, not `postgres`: current supabase/postgres images mark
+ * `session_authorization=postgres` as non-superuser (`is_superuser=off`), so
+ * the CLI cannot INSERT migration bookkeeping rows into
+ * `supabase_migrations.schema_migrations` as `postgres`.
+ */
 export async function applyMigrations(
   root: string,
   db: DbTarget
@@ -287,10 +297,12 @@ export function databaseTasks(
   ];
 }
 
-// Make every table's RLS policies match packages/database/src/authz/manifest.ts — the
-// one place policies are authored; migrations only create tables. Callers run it after
-// migrations (which create the tables) and after type regen, so a manifest problem
-// fails loudly without leaving the generated types stale.
+/**
+ * Make every table's RLS policies match packages/database/src/authz/manifest.ts — the
+ * one place policies are authored; migrations only create tables. Callers run it after
+ * migrations (which create the tables) and after type regen, so a manifest problem
+ * fails loudly without leaving the generated types stale.
+ */
 export async function syncAuthz(root: string, db: DbTarget): Promise<string> {
   const r = await execa(
     "pnpm",
@@ -403,8 +415,10 @@ export async function serviceSchemasReady(db: DbTarget): Promise<boolean> {
   });
 }
 
-// Carbon's migrations write into schemas GoTrue, Storage and Realtime build on
-// their first boot, so a fresh volume can't be migrated until all three have.
+/**
+ * Carbon's migrations write into schemas GoTrue, Storage and Realtime build on
+ * their first boot, so a fresh volume can't be migrated until all three have.
+ */
 export async function waitForServiceSchemas(db: DbTarget, timeoutMs = 90_000) {
   const ready = () => serviceSchemasReady(db).catch(() => false);
   if (await waitUntil(ready, { timeoutMs, intervalMs: 1000 })) return;
@@ -413,14 +427,16 @@ export async function waitForServiceSchemas(db: DbTarget, timeoutMs = 90_000) {
   );
 }
 
-// The singleton "config" row (the API URL and anon key some database
-// functions read), and the Vault `inngest_event_url` that
-// util.send_inngest_event posts database events to. Without the URL the
-// event-queue wake never fires in dev — and since webhooks ride the event
-// system, they don't either. Both URLs are in-network (the API gateway,
-// Inngest): pg_net requests leave from inside Docker, which can't reach host
-// ports. `hosts` names the gateway and Inngest on that network: `kong` and
-// `inngest` on a private stack, the worktree's aliases on the carbon-shared network.
+/**
+ * The singleton "config" row (the API URL and anon key some database
+ * functions read), and the Vault `inngest_event_url` that
+ * util.send_inngest_event posts database events to. Without the URL the
+ * event-queue wake never fires in dev — and since webhooks ride the event
+ * system, they don't either. Both URLs are in-network (the API gateway,
+ * Inngest): pg_net requests leave from inside Docker, which can't reach host
+ * ports. `hosts` names the gateway and Inngest on that network: `kong` and
+ * `inngest` on a private stack, the worktree's aliases on the carbon-shared network.
+ */
 export async function ensureConfigRow(
   db: DbTarget,
   anonKey: string,

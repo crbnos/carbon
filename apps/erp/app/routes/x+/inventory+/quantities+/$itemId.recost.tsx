@@ -7,8 +7,10 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { serialUnitRecostValidator } from "~/modules/inventory/inventory.models";
 
-// Recosting puts a number of the user's own on the books: the operation
-// takes accounting update.
+/**
+ * Recosting puts a number of the user's own on the books: the operation
+ * takes accounting update.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(serialUnitRecostValidator).request(args, {
     params: ["itemId"]

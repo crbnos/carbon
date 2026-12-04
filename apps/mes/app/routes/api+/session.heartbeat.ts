@@ -12,8 +12,10 @@ import { touchAuthSession } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 
-// Genuine user activity extends the session idle clock, or the operator's
-// console pin-in. A pin-in that has already expired cannot be revived here.
+/**
+ * Genuine user activity extends the session idle clock, or the operator's
+ * console pin-in. A pin-in that has already expired cannot be revived here.
+ */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   const { companyId, sessionUserId, consoleMode } = await authorize(request);

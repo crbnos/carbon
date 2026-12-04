@@ -330,7 +330,7 @@ export type InventoryCountLineState =
   | "Missing"
   | "Unexpected";
 
-// A count line's state comes from its quantities; no column stores it.
+/** A count line's state comes from its quantities; no column stores it. */
 export function inventoryCountLineState(line: {
   countedQuantity: number | null;
   foundDuringCount: boolean;
@@ -341,7 +341,7 @@ export function inventoryCountLineState(line: {
   return "Found";
 }
 
-// The id of a count group, as the `inventoryCountGroups` view builds it.
+/** The id of a count group, as the `inventoryCountGroups` view builds it. */
 export function inventoryCountGroupId(line: {
   inventoryCountId: string;
   itemId: string;
@@ -350,7 +350,7 @@ export function inventoryCountGroupId(line: {
   return `${line.inventoryCountId}:${line.itemId}:${line.storageUnitId ?? ""}`;
 }
 
-// The count group columns a blind count withholds until it is posted.
+/** The count group columns a blind count withholds until it is posted. */
 export const BLIND_COUNT_GROUP_COLUMNS: string[] = [
   "expectedQuantity",
   "variance",
@@ -358,7 +358,7 @@ export const BLIND_COUNT_GROUP_COLUMNS: string[] = [
   "notCountedCount"
 ];
 
-// A blind count withholds what the system expects until it is posted.
+/** A blind count withholds what the system expects until it is posted. */
 export function isBlindCountEntry(count: {
   isBlind: boolean | null;
   status: string | null;
@@ -366,8 +366,10 @@ export function isBlindCountEntry(count: {
   return Boolean(count.isBlind) && count.status !== "Posted";
 }
 
-// The columns of a count results file. The per-unit export writes them, so a
-// counter can export, fill in Counted Quantity and import the same file.
+/**
+ * The columns of a count results file. The per-unit export writes them, so a
+ * counter can export, fill in Counted Quantity and import the same file.
+ */
 export const INVENTORY_COUNT_CSV_COLUMNS = [
   "Item",
   "Storage Unit",
@@ -386,9 +388,11 @@ export type InventoryCountCsvRow = {
 
 export type InventoryCountCsvError = { line: number; message: string };
 
-// Reads a count results file. Columns are found by name, in any order; other
-// columns (State, Item Name) are ignored. A row with no Counted Quantity is
-// not counted yet: its quantity is null.
+/**
+ * Reads a count results file. Columns are found by name, in any order; other
+ * columns (State, Item Name) are ignored. A row with no Counted Quantity is
+ * not counted yet: its quantity is null.
+ */
 export function parseInventoryCountCsv(text: string): {
   rows: InventoryCountCsvRow[];
   errors: InventoryCountCsvError[];
@@ -462,10 +466,12 @@ export function parseInventoryCountCsv(text: string): {
   return { rows, errors };
 }
 
-// A batch split keeps its number on every part, so one bin can hold 2 or more
-// parts of one batch. A count of that number covers all of them: fill each
-// part up to its expected quantity in the given order, put any surplus on the
-// last part, and count the parts left over as 0.
+/**
+ * A batch split keeps its number on every part, so one bin can hold 2 or more
+ * parts of one batch. A count of that number covers all of them: fill each
+ * part up to its expected quantity in the given order, put any surplus on the
+ * last part, and count the parts left over as 0.
+ */
 export function spreadBatchCount(
   parts: { id: string; systemQuantity: number }[],
   counted: number

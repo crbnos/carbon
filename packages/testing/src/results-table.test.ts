@@ -179,3 +179,45 @@ describe("a report for a comment", () => {
     expect(summary).toContain("…and 3 more that did not pass.");
   });
 });
+
+describe("a run that did not finish", () => {
+  it("is red when it timed out, whatever its tests did", () => {
+    const table = renderResultsTable({
+      run: { ...report([passed]).run, status: "timedout" }
+    });
+    expect(table).toContain("### 🔴 Browser tests did not finish");
+    expect(table).toContain("> The run timed out.");
+  });
+
+  it("is red when it failed with no test failing, as when the apps did not start", () => {
+    const table = renderResultsTable({
+      run: { ...report([]).run, status: "failed" }
+    });
+    expect(table).toContain("### 🔴 Browser tests did not finish");
+    expect(table).toContain("> The run failed outside its tests.");
+  });
+
+  it("keeps the count of failed tests when failed tests failed it", () => {
+    const table = renderResultsTable({
+      run: { ...report([failed]).run, status: "failed" }
+    });
+    expect(table).toContain("### 🔴 Browser tests: 1 failed");
+    expect(table).not.toContain("did not finish");
+  });
+
+  it("says how many of its machines sent no report", () => {
+    const merged = mergeReports(
+      [
+        { run: { ...report([passed]).run, status: "passed" } },
+        { run: { ...report([passed]).run, status: "passed" } }
+      ],
+      4
+    );
+    expect(merged.run.missing).toBe(2);
+    const table = renderResultsTable(merged);
+    expect(table).toContain("### 🔴 Browser tests did not finish");
+    expect(table).toContain(
+      "> 2 of its machines sent no report: their tests are not counted."
+    );
+  });
+});

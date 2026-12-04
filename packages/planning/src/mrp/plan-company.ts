@@ -55,8 +55,10 @@ import {
 type Views = Database["public"]["Views"];
 type Tables = Database["public"]["Tables"];
 
-// The period objects this module builds carry CalendarDate start/end (via
-// parseDate) and are compared with CalendarDate.compare.
+/**
+ * The period objects this module builds carry CalendarDate start/end (via
+ * parseDate) and are compared with CalendarDate.compare.
+ */
 export type DemandPeriod = {
   id: string;
   startDate: CalendarDate;

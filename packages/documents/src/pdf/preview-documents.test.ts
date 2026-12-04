@@ -277,7 +277,10 @@ describe("DOCUMENT_PDFS", () => {
         const documentToken = Object.keys(collected.document).find(
           (token) => editable.has(token) && prints(collected.document[token])
         );
-        expect(documentToken).toBeDefined();
+        expect(
+          editable.has(documentToken ?? ""),
+          `no editable ${documentType} value prints`
+        ).toBe(true);
         for (const row of collected.rows) printedRows.add(row.prefix);
 
         // Every row: one table can print from two places (an issue's associations).

@@ -907,6 +907,9 @@ msgstr "{assigned, plural, one {Assigné pour # jour ouvrable} other {Assigné p
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {Assigné pour # jour ouvrable} other {Assigné pour # jours ouvrables}} ; {skipped, plural, one {# jour déjà réservé ou congé a été conservé} other {# jours déjà réservés ou congés ont été conservés}}"
 
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {en retard sur cible de # jour} other {en retard sur cible de # jours}}"
+
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {En retard sur cible de # jour} other {En retard sur cible de # jours}}"
 
@@ -1272,6 +1275,9 @@ msgstr "{name} : {changed}"
 msgid "{name}: {value}"
 msgstr "{name} : {value}"
 
+msgid "{names} can approve it."
+msgstr "{names} peut l'approuver."
+
 msgid "{names} differs"
 msgstr "{names} diffère"
 
@@ -1354,6 +1360,9 @@ msgstr "{previewCount, plural, one {Ceci définira +{hoursInput}h de heures supp
 
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {Ceci définira +{hoursInput}h de heures supplémentaires sur # jour-personne.} other {Ceci définira +{hoursInput}h de heures supplémentaires sur # jours-personnes.}}"
+
+msgid "{promised} cannot be met."
+msgstr "{promised} ne peut pas être respecté."
 
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {Supprimer définitivement # ligne ?} other {Supprimer définitivement # lignes ?}}"
@@ -3140,6 +3149,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "Ajouter"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "Ajouter {0}"
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "Ajouter {0} opérations"
@@ -4410,6 +4423,12 @@ msgstr "Tout groupe d'articles"
 msgid "Any item type"
 msgstr "Tout type d'article"
 
+msgid "Any of these Admins"
+msgstr "N'importe lequel de ces administrateurs"
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr "N'importe lequel de ces administrateurs peut l'approuver : {names}."
+
 msgid "Any promised date saves without a warning."
 msgstr "Toute date promise est enregistrée sans avertissement."
 
@@ -4644,8 +4663,8 @@ msgstr "Approuvé par"
 msgid "Approved On"
 msgstr "Approuvé le"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Approuver extourne aussi ses réceptions {receipts} : le stock qu'elles ont apporté est retiré et leurs comptabilisations sont extournées. L'opération est refusée si ce stock a été utilisé depuis."
+msgid "Approver"
+msgstr "Approbateur"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Approuver supprime {readableId} dès maintenant. Cette action est irréversible."
@@ -5216,9 +5235,6 @@ msgstr "Êtes-vous sûr de vouloir retirer cet article de la liste de prix ? Cet
 
 msgid "Are you sure you want to remove this line?"
 msgstr "Êtes-vous sûr de vouloir retirer cette ligne ?"
-
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Êtes-vous sûr de vouloir inverser cette ligne d'écriture ? Cela créera une nouvelle ligne comptabilisée avec des montants inversés et marquera cette ligne comme Extournée."
 
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Êtes-vous sûr de vouloir révoquer l'invitation pour cet utilisateur ?"
@@ -6637,6 +6653,9 @@ msgstr "Appelée une méthode en Carbon — les composants plus les opérations 
 msgid "Camera"
 msgstr "Caméra"
 
+msgid "Can be delivered by {promised}."
+msgstr "Livrable d'ici le {promised}."
+
 msgid "can create"
 msgstr "peut créer"
 
@@ -7344,6 +7363,9 @@ msgstr "Choisir un numéro de lot"
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Choisissez un processus regroupable pour voir les opérations qui peuvent s'exécuter ensemble."
 
+msgid "Choose a CSV file"
+msgstr "Choisir un fichier CSV"
+
 msgid "Choose a customer"
 msgstr "Choisir un client"
 
@@ -7416,6 +7438,9 @@ msgstr "Choisir un fournisseur"
 
 msgid "Choose suppliers"
 msgstr "Choisir des fournisseurs"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Choisissez le compte de contrepartie du solde d'ouverture pour voir l'écriture."
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Choisissez le premier jour de la période actuelle ou de l'une des 3 périodes précédentes."
@@ -8650,6 +8675,9 @@ msgstr "Copier le nom du document"
 msgid "Copy document unique identifier"
 msgstr "Copier l'identifiant unique du document"
 
+msgid "Copy Entry"
+msgstr "Copier l'écriture"
+
 msgid "Copy from"
 msgstr "Copier à partir de"
 
@@ -9106,6 +9134,9 @@ msgstr "N'a pas pu enregistrer"
 
 msgid "Couldn't calculate the buildable quantity"
 msgstr "Impossible de calculer la quantité réalisable"
+
+msgid "Couldn't check the delivery date."
+msgstr "Impossible de vérifier la date de livraison."
 
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "Impossible de vérifier la date de livraison. Vous pouvez tout de même enregistrer."
@@ -11035,6 +11066,9 @@ msgstr "Livraisons"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Les livraisons sont signées avec la nouvelle clé immédiatement. Mettez à jour votre endpoint avec cette clé."
 
+msgid "Delivery"
+msgstr "Livraison"
+
 msgid "Delivery Address Line 1"
 msgstr "Ligne d'adresse 1 de livraison"
 
@@ -12035,6 +12069,9 @@ msgstr "Chacun, lb, ft…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "Les semaines antérieures sont consommées en premier."
+
+msgid "Earliest {earliest}"
+msgstr "Au plus tôt {earliest}"
 
 msgid "Earliest operation start"
 msgstr "Début d'opération le plus tôt"
@@ -14554,8 +14591,11 @@ msgstr "Forcer la suppression de {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Forcer la suppression de {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Suppression forcée en attente de l'approbation d'un autre administrateur"
+msgid "Force delete waiting for an Admin's approval"
+msgstr "Suppression forcée en attente de l'approbation d'un administrateur"
+
+msgid "Force delete waiting for the requester's approval"
+msgstr "Suppression forcée en attente de l'approbation du demandeur"
 
 msgid "Forecast"
 msgstr "Prévision"
@@ -16573,6 +16613,9 @@ msgstr "Numéro de facture"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Facture comptabilisée et envoyée via Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Facture comptabilisée au grand livre"
+
 msgid "Invoice Rate"
 msgstr "Taux de change de la facture"
 
@@ -16837,6 +16880,9 @@ msgstr "Anomalies ouvertes et clôturées par semaine"
 msgid "Issues: Hold Units"
 msgstr "Problèmes : suspendre les unités"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr "Elle extourne aussi ses réceptions {receipts} : le stock qu'elles ont fait entrer est retiré et leurs comptabilisations sont extournées. Elle est refusée si ce stock a été utilisé depuis."
+
 msgid "It could not start. Try again."
 msgstr "Impossible de démarrer. Réessayez."
 
@@ -16846,8 +16892,8 @@ msgstr "Cela détermine comment la ligne est tarifée."
 msgid "It decides what the next step asks for."
 msgstr "Cela décide ce que l'étape suivante demande."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Il est {status} : approuver commence par l'invalider, ce qui extourne ses comptabilisations. Si l'invalidation est refusée, ses comptabilisations sont extournées par écriture à la place."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr "Elle est {status} : elle est invalidée avant d'être supprimée, ce qui extourne ses comptabilisations. Si l'invalidation est refusée, ses comptabilisations sont extournées par écriture à la place."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "C'est approuvé mais ne peut pas s'appliquer. Rouvrez-le, vérifiez ces lignes, puis soumettez-le à nouveau."
@@ -16858,8 +16904,8 @@ msgstr "Elle sera bientôt disponible. Contactez Carbon pour la faire configurer
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Il est toujours utilisé par un enregistrement « {table} » ; supprimez d'abord celui-ci."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Elle ne modifie jamais la comptabilité fournisseur. Invalidez d'abord les expéditions et les acomptes de la commande, puis retirez-en les lignes des factures d'achat. Tant que ce n'est pas fait, la demande est refusée."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr "Elle ne modifie jamais la partie fournisseur des comptes. Invalidez d'abord les expéditions et les acomptes de la commande, puis retirez ses lignes des factures d'achat. Elle est refusée tant que vous ne l'avez pas fait."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Supprime définitivement {readableId}, quel que soit son statut. Cette action est irréversible."
@@ -21400,6 +21446,12 @@ msgstr "remplacement gratuit"
 msgid "No-charge Replacement"
 msgstr "Remplacement gratuit"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr "Personne dans ce compte ne peut approuver une suppression forcée, elle ne peut donc pas être demandée. L'équipe Carbon ne les approuve pas : un administrateur propre à la société doit en faire la demande."
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr "Personne dans ce compte ne peut l'approuver pour l'instant. Annulez-le, ou désignez comme administrateur une personne de la société."
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Personne n'est qualifié pour {0}"
@@ -21657,11 +21709,8 @@ msgstr "Rien ici pour le moment"
 msgid "Nothing in the archive"
 msgstr "Rien dans l'archive"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Rien n'est encore supprimé. La demande est soumise à l'approbation des autres admins et sera supprimée lorsque l'un d'eux l'approuvera."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Rien n’est encore supprimé. La demande est soumise à l’approbation des autres administrateurs, et la commande sera supprimée lorsque l’un d’eux l’approuvera."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr "Rien n'est encore supprimé. La suppression aura lieu lorsque l'un de ces administrateurs l'approuvera : {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Rien n'est dû. Les factures sont créées automatiquement lorsqu'une période arrive à échéance."
@@ -21849,6 +21898,9 @@ msgstr "Décalage de frais généraux absorbés"
 
 msgid "Offset Account"
 msgstr "Compte de contrepartie"
+
+msgid "Offset for value in the opening balance"
+msgstr "Contrepartie de la valeur du solde d'ouverture"
 
 msgid "ok"
 msgstr "ok"
@@ -23088,6 +23140,9 @@ msgstr "Numéros de pièce sur les documents"
 msgid "Part numbers on documents updated"
 msgstr "Numéros de pièce sur les documents mis à jour"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Une partie de cette facture figure déjà dans le stock d'ouverture. Cette partie est comptabilisée sur ce compte au lieu du stock."
+
 msgid "Part Supersession"
 msgstr "Remplacement de pièce"
 
@@ -23977,6 +24032,9 @@ msgstr "Valider le reçu"
 msgid "Post Shipment"
 msgstr "Valider l'expédition"
 
+msgid "Post to GL"
+msgstr "Comptabiliser au grand livre"
+
 msgid "Postal code"
 msgstr "Code postal"
 
@@ -24027,6 +24085,9 @@ msgstr "Date de comptabilisation"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "La comptabilisation rembourse les avances détenues pour ce document."
+
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Comptabilise une nouvelle écriture avec tous les montants inversés, à la date de votre choix, et marque cette écriture comme Extournée. La date ne peut pas être antérieure à la date de comptabilisation de cette écriture ni se situer dans une période clôturée."
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Comptabilise la facture et l'envoie via votre compte Stripe connecté avec un lien de paiement. Une facture pour un client sans client Stripe lié est comptabilisée et marquée comme non envoyée."
@@ -27157,11 +27218,16 @@ msgstr "Début des revenus"
 msgid "Revenue Type"
 msgstr "Type de Revenus"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Date d'extourne"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Extourner {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Extourner {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Extourner tous les ajustements de stock"
@@ -27817,6 +27883,9 @@ msgstr "Enregistrer les applications"
 
 msgid "Save as Draft"
 msgstr "Enregistrer comme brouillon"
+
+msgid "Save before copying"
+msgstr "Enregistrer avant de copier"
 
 msgid "Save changes"
 msgstr "Enregistrer les modifications"
@@ -31687,6 +31756,9 @@ msgstr "L'action qui copie une méthode enregistrée (ses matières, opérations
 msgid "The address must be listed in your GMail account's settings"
 msgstr "L'adresse doit être listée dans les paramètres de votre compte GMail"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr "Seul l'administrateur qui a fait la demande peut l'approuver."
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Les valeurs autorisées pour un attribut de type liste; les utilisateurs choisissent parmi ceux-ci plutôt que de taper librement."
 
@@ -32683,6 +32755,9 @@ msgstr "Le paquet prédéfini de tâches et d'exigences d'approbation appliqué 
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "L'aperçu n'a pas pu être généré. Il affiche le dernier aperçu valide."
 
+msgid "The preview could not be loaded."
+msgstr "L'aperçu n'a pas pu être chargé."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Le prix d'une heure sur une ligne Temps et Matériel : le taux de la ligne pour l'employé, sinon pour la catégorie de main-d'œuvre, sinon le taux de facturation par défaut de la catégorie de main-d'œuvre, en vigueur le jour."
 
@@ -33410,6 +33485,9 @@ msgstr "Ce lien de téléchargement a expiré. Demandez-en un nouveau."
 msgid "This download link is invalid or has been tampered with."
 msgstr "Ce lien de téléchargement est invalide ou a été modifié."
 
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "Cette écriture contient des modifications non enregistrées. La copie est faite à partir de l'écriture enregistrée : enregistrez d'abord le brouillon, puis copiez-le."
+
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Ce chiffre doit rester. Rajoutez-le avec Insérer une valeur."
 
@@ -33465,6 +33543,9 @@ msgstr "Cette facture n'a pas de date d'échéance utilisable — choisissez-en 
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Cette facture utilise un taux de change de 1 pour {currencyCode}, mais le taux du jour est {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Cette facture a été comptabilisée avant la bascule comptable : son montant n'a jamais atteint le grand livre, si bien que des paiements ne peuvent pas lui être imputés. La comptabilisation enregistre ce que chaque ligne comptabiliserait aujourd'hui : les marchandises reçues soldent le compte GR/IR, les marchandises encore en stock augmentent leur coût de stock, les marchandises consommées vont à l'écart de prix d'achat, et les comptes fournisseurs sont crédités du montant de la facture. La facture elle-même ne change pas."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Cette facture sera facturée au client Stripe déjà lié à ce client Carbon. Pour modifier ses détails, modifiez-le dans le tableau de bord Stripe."
@@ -34534,6 +34615,9 @@ msgstr "Essayez un nom différent."
 
 msgid "Try again"
 msgstr "Réessayer"
+
+msgid "Try this first"
+msgstr "Essayer d'abord cette option"
 
 msgid "Tuesday"
 msgstr "Mardi"
@@ -35879,6 +35963,9 @@ msgstr "Invalider {0}"
 msgid "Void Charge"
 msgstr "Invalider le débit"
 
+msgid "Void Instead"
+msgstr "Invalider à la place"
+
 msgid "Void Invoice"
 msgstr "Invalider la facture"
 
@@ -35905,6 +35992,9 @@ msgstr "Invalidé <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Invalidé <0/> par <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr "L'invalidation extourne ses comptabilisations et la conserve dans l'historique. C'est généralement tout ce qu'une erreur demande, et aucune approbation n'est nécessaire."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "L'annulation de cette facture d'achat aura pour effet :"
@@ -35957,8 +36047,8 @@ msgstr "Avertir mais autoriser"
 msgid "Warn this many days before expiry"
 msgstr "Avertir ce nombre de jours avant péremption"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "Avertit lorsque la date promise d'une ligne de commande client ne peut pas être tenue. Pour utiliser une autre vérification pour un article, définissez-la dans l'onglet Planification de l'article."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "Avertit lorsque la date promise d'une ligne de commande client, ou le délai d'un devis, ne peut pas être tenu. Pour utiliser une autre vérification pour un article, définissez-la dans l'onglet Planification de l'article."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "Avertir lorsque la personne inspectant un article entrant est la même personne qui l'a reçu."
@@ -36952,6 +37042,12 @@ msgstr "Vous"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Vous modifiez la version brouillon {draftVersion}. Ses modifications s'appliquent aux nouveaux ordres de fabrication une fois qu'elle est la version active."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr "Vous êtes le seul administrateur pouvant l'approuver, aucune approbation n'est donc nécessaire : la suppression a lieu dès que vous confirmez."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr "Vous êtes le seul administrateur, vous l'approuvez donc vous-même : utilisez Approuver et Supprimer ci-dessous."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Vous appartenez à plus d'une société. Choisissez où travailler."

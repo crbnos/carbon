@@ -5,7 +5,7 @@
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-04T09:58:14.513Z",
+  "exportedAt": "2026-12-04T12:02:40.410Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -317,7 +317,8 @@
         "updatedBy",
         "updatedAt",
         "decisionSignaturePath",
-        "hasPriorVersion"
+        "hasPriorVersion",
+        "approverId"
       ]
     },
     {

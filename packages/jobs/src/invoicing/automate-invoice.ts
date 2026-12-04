@@ -12,6 +12,7 @@
 import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { salesInvoiceStatus } from "@carbon/database/lifecycle";
 import { waitForSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
 import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
@@ -345,7 +346,7 @@ export async function postSalesInvoiceUnattended(args: {
     .update({ status: "Pending" })
     .eq("id", invoiceId)
     .eq("companyId", companyId)
-    .eq("status", "Draft")
+    .in("status", salesInvoiceStatus.from("Pending", ["Draft"]))
     .select("id")
     .maybeSingle();
   if (claimed.error) throw new Error(claimed.error.message);
@@ -391,7 +392,7 @@ export async function postSalesInvoiceUnattended(args: {
     .update({ status: "Draft", automationHoldReason: reason })
     .eq("id", invoiceId)
     .eq("companyId", companyId)
-    .in("status", ["Pending", "Draft"]);
+    .in("status", salesInvoiceStatus.from("Draft", ["Pending", "Draft"]));
   if (released.error) {
     logger.error("Failed to release a failed post", {
       companyId,

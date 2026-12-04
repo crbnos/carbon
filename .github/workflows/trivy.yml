@@ -82,7 +82,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           rm -f trivy.yaml trivy.yml .trivyignore .trivyignore.yaml
-          for file in trivy.yaml .trivyignore; do
+          for file in trivy.yaml .trivyignore .trivyignore.yaml; do
             if git cat-file -e "HEAD^1:$file" 2>/dev/null; then
               git show "HEAD^1:$file" > "$file"
             fi
@@ -249,7 +249,7 @@ jobs:
             echo "The build published no carbon-images artifact: no image to scan."
           fi
       - if: steps.find.outputs.present == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: carbon-images
           run-id: ${{ github.event.workflow_run.id }}

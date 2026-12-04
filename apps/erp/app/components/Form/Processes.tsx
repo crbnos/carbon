@@ -16,7 +16,7 @@ import { useEmptyState } from "./emptyStates";
 type ProcessSelectProps = Omit<CreatableMultiSelectProps, "options"> & {
   /** Leave out Outside Processing — work a station or person never runs. */
   inHouseOnly?: boolean;
-  /** Processes already saved: shown whatever their type, so they can be removed. */
+  /** Processes already saved: shown whatever their type or status, so they can be removed. */
   saved?: string[];
 };
 
@@ -81,7 +81,7 @@ export const useProcesses = ({
   keep
 }: {
   inHouseOnly?: boolean;
-  /** Ids shown whatever their type. */
+  /** Ids shown whatever their type or status. */
   keep?: string[];
 } = {}) => {
   const fetcher = useLoaderQuery<Awaited<ReturnType<typeof getProcessesList>>>(
@@ -93,9 +93,9 @@ export const useProcesses = ({
       (fetcher.data?.data ?? [])
         .filter(
           (process) =>
-            !inHouseOnly ||
-            process.processType !== "Outside Processing" ||
-            keep?.includes(process.id)
+            keep?.includes(process.id) ||
+            (process.active &&
+              (!inHouseOnly || process.processType !== "Outside Processing"))
         )
         .map((process) => ({
           value: process.id,

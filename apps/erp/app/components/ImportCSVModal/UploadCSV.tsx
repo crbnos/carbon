@@ -29,7 +29,7 @@ import { useUser } from "~/hooks/useUser";
 import {
   fieldMappings,
   type importSchemas
-} from "~/modules/shared/imports.models";
+} from "~/modules/shared/shared.models";
 import { useCsvContext } from "./useCsvContext";
 
 export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {
@@ -221,7 +221,10 @@ export const UploadCSV = ({ table }: { table: keyof typeof importSchemas }) => {
           </Button>
         </div>
         <div
-          {...getRootProps()}
+          {...getRootProps({
+            role: "button",
+            "aria-label": t`Choose a CSV file`
+          })}
           className={cn(
             "w-full border-2 border-dashed h-[200px] rounded-md mb-8 flex items-center justify-center text-muted-foreground hover:border-primary hover:text-foreground cursor-pointer focus-visible:border-primary focus-visible:text-foreground hover:bg-primary/5 focus-visible:outline-none",
             isDragActive

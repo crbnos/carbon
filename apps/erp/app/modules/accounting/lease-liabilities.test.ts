@@ -17,7 +17,7 @@ import {
   leaseLiabilityAssets,
   summarizeLeaseCosts,
   summarizeLeaseLiabilities
-} from "./lease-liabilities";
+} from "./accounting.utils";
 
 // Two real leases, built by the same lease math activation uses.
 function buildLease(args: {

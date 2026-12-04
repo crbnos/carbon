@@ -104,10 +104,12 @@ test("a submitted entry on an Expense project posts a journal, a ledger row and 
     .where("id", "=", entry.id)
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  expect(posted.status).toEqual("Posted");
-  expect(Number(posted.costRate)).toEqual(85);
-  expect(posted.journalId).toEqual(result.data?.journalIds[0]);
-  expect(posted.postedAt).not.toBeNull();
+  expect(posted).toEqual({
+    status: "Posted",
+    costRate: 85,
+    journalId: result.data?.journalIds[0],
+    postedAt: expect.any(Date)
+  });
 
   const element = await f.db
     .selectFrom("projectElement")
@@ -591,7 +593,13 @@ test("a reversal credits the account its original debited and keeps its unallowa
     .executeTakeFirstOrThrow();
   expect(Number(reversalRow.amount)).toEqual(-680);
   expect(reversalRow.unallowable).toBe(false);
-  expect(reversalRow.reversalOfId).not.toBeNull();
+  const original = await f.db
+    .selectFrom("projectLedger")
+    .select("id")
+    .where("documentId", "=", entryId)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(reversalRow.reversalOfId).toBe(original.id);
 });
 
 test("a labor transfer rebooks at the rate the original booked, not the rate edited since", async ({

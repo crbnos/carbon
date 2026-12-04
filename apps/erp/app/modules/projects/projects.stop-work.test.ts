@@ -7,11 +7,15 @@ import { stopWorkStatusRefusal } from "~/modules/projects/projects.models";
 
 describe("stopWorkStatusRefusal", () => {
   it("refuses Released while a stop-work order is open", () => {
-    expect(stopWorkStatusRefusal("2026-10-01", "Released")).not.toBeNull();
+    expect(stopWorkStatusRefusal("2026-10-01", "Released")).toBe(
+      "This project has a stop-work order. Use Resume."
+    );
   });
 
   it("refuses Closed while a stop-work order is open", () => {
-    expect(stopWorkStatusRefusal("2026-10-01", "Closed")).not.toBeNull();
+    expect(stopWorkStatusRefusal("2026-10-01", "Closed")).toBe(
+      "This project has a stop-work order. Use Resume."
+    );
   });
 
   it("allows On Hold while a stop-work order is open", () => {

@@ -30,7 +30,7 @@ import {
   useReleaseDialogOpen
 } from "./releaseDialog.store";
 
-// One affected item's read-only changes, shown in the release confirmation.
+/** One affected item's read-only changes, shown in the release confirmation. */
 export type ReleaseChange = {
   id: string;
   label: string;
@@ -44,12 +44,14 @@ export type ReleaseChange = {
   diff?: ChangeNoticeItemDiff;
 };
 
-// The Implementation → Done release control, rendered as a confirmation dialog
-// (opened from the header button or the rail's Release section via
-// the release dialog store). Releasing just activates each affected item's edited
-// Draft make method as a new Active version and archives the prior one — the
-// prior version is kept as history, so there is no merge/conflict step. The user
-// reviews each item's changes, then confirms. Release is never a one-click action.
+/**
+ * The Implementation → Done release control, rendered as a confirmation dialog
+ * (opened from the header button or the rail's Release section via
+ * the release dialog store). Releasing just activates each affected item's edited
+ * Draft make method as a new Active version and archives the prior one — the
+ * prior version is kept as history, so there is no merge/conflict step. The user
+ * reviews each item's changes, then confirms. Release is never a one-click action.
+ */
 export default function ChangeNoticeReleaseMerge({
   changeOrderId,
   status,

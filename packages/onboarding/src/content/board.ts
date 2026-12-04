@@ -25,8 +25,10 @@ const CONFIGURE_GROUP_KEYS: Record<number, string> = {
   9: "setup-production"
 };
 
-// Stable key for a Setup Map group, shared by the Configure task (its `key`) and
-// the Setup Map section's DOM anchor so the Plan → Setup Map deep link lines up.
+/**
+ * Stable key for a Setup Map group, shared by the Configure task (its `key`) and
+ * the Setup Map section's DOM anchor so the Plan → Setup Map deep link lines up.
+ */
 export const setupGroupKey = (n: number): string =>
   CONFIGURE_GROUP_KEYS[n] ?? `setup-group-${n}`;
 
@@ -49,10 +51,12 @@ const SETUP_ROW_TAGS = new Map<string, Mod[] | undefined>(
   )
 );
 
-// Drop excluded-module rows from setup-derived tasks — and the whole task when
-// nothing remains — mirroring the Setup Map, where an excluded module's group
-// disappears. Without this the Plan would show an unfinishable task whose rows
-// the customer can never see or configure.
+/**
+ * Drop excluded-module rows from setup-derived tasks — and the whole task when
+ * nothing remains — mirroring the Setup Map, where an excluded module's group
+ * disappears. Without this the Plan would show an unfinishable task whose rows
+ * the customer can never see or configure.
+ */
 export function boardTasksForScope(
   tasks: BoardTask[],
   excludedModules: Mod[]
@@ -66,12 +70,14 @@ export function boardTasksForScope(
   });
 }
 
-// Starter Project Board tasks, grouped under the six spine steps. Keys match the
-// prototype's boardKeys. Each task's status lives in implementationCheckState
-// (kind "task", itemKey = taskKey(key)); the Plan page derives its checklist
-// from the same rows. A task with `setupKeys` instead derives its status from
-// those Setup Map rows' "configured" flags (see logic/board.ts taskStatus) —
-// it has no manual tick of its own.
+/**
+ * Starter Project Board tasks, grouped under the six spine steps. Keys match the
+ * prototype's boardKeys. Each task's status lives in implementationCheckState
+ * (kind "task", itemKey = taskKey(key)); the Plan page derives its checklist
+ * from the same rows. A task with `setupKeys` instead derives its status from
+ * those Setup Map rows' "configured" flags (see logic/board.ts taskStatus) —
+ * it has no manual tick of its own.
+ */
 export const BOARD_TASKS: BoardTask[] = [
   {
     key: "kickoff",

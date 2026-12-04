@@ -750,8 +750,10 @@ export async function getUpstreamOperations(
     .order("order", { ascending: true });
 }
 
-// The record's step files go with it (the foreign key cascades). Their
-// storage objects are then unreferenced, and the nightly cleanup removes them.
+/**
+ * The record's step files go with it (the foreign key cascades). Their
+ * storage objects are then unreferenced, and the nightly cleanup removes them.
+ */
 export async function deleteAttributeRecord(
   client: SupabaseClient<Database>,
   args: { id: string; companyId: string; userId: string }
@@ -1215,9 +1217,11 @@ export async function getJobOperationProcedure(
   };
 }
 
-// Render/display metadata for 3D model slides: glbPath when the assembler service
-// has converted a STEP source (fast to load), modelPath as the raw fallback the
-// viewer parses client-side, thumbnailPath for the carousel.
+/**
+ * Render/display metadata for 3D model slides: glbPath when the assembler service
+ * has converted a STEP source (fast to load), modelPath as the raw fallback the
+ * viewer parses client-side, thumbnailPath for the carousel.
+ */
 export async function getModelUploadsByIds(
   client: SupabaseClient<Database>,
   ids: string[]
@@ -1230,12 +1234,14 @@ export async function getModelUploadsByIds(
     .in("id", ids);
 }
 
-// Step-aware 3D playback for the assembly view: when the operation is linked to a
-// (synced) assembly instruction whose model has converted artifacts, return the
-// GLB + graph paths and the instruction's animated steps. The view maps the
-// operator's current BOP step to its instruction step via the
-// assemblyInstructionStepId provenance marker and drives the AssemblyPlayer to it.
-// Null when there's no link or no converted artifacts (the static slides remain).
+/**
+ * Step-aware 3D playback for the assembly view: when the operation is linked to a
+ * (synced) assembly instruction whose model has converted artifacts, return the
+ * GLB + graph paths and the instruction's animated steps. The view maps the
+ * operator's current BOP step to its instruction step via the
+ * assemblyInstructionStepId provenance marker and drives the AssemblyPlayer to it.
+ * Null when there's no link or no converted artifacts (the static slides remain).
+ */
 export async function getAssemblyPlaybackByOperationId(
   client: SupabaseClient<Database>,
   operationId: string
@@ -1387,10 +1393,12 @@ export async function getJobMakeMethod(
   return client.from("jobMakeMethod").select("*").eq("id", id).single();
 }
 
-// Batch-wide material requirement per item: summed estimated vs issued across
-// every member operation's BOM lines. Feeds the batch-mode materials panel so
-// the operator sees the combined pick (e.g. 6,500 seeds); recording still
-// happens per member via the issue fn's trackedEntitiesToBatch case.
+/**
+ * Batch-wide material requirement per item: summed estimated vs issued across
+ * every member operation's BOM lines. Feeds the batch-mode materials panel so
+ * the operator sees the combined pick (e.g. 6,500 seeds); recording still
+ * happens per member via the issue fn's trackedEntitiesToBatch case.
+ */
 export type BatchMaterialTotal = {
   required: number;
   issued: number;
@@ -1408,9 +1416,11 @@ export type BatchMaterialTotal = {
   perMember: { jobOperationId: string; required: number }[];
 };
 
-// The batch's materials, summed per item across every member. Reads the same
-// op-linked rows the shared pick (issue `trackedEntitiesToBatch`) issues
-// against, so what the batch view shows is exactly what one pick can cover.
+/**
+ * The batch's materials, summed per item across every member. Reads the same
+ * op-linked rows the shared pick (issue `trackedEntitiesToBatch`) issues
+ * against, so what the batch view shows is exactly what one pick can cover.
+ */
 export async function getBatchMaterialTotals(
   client: SupabaseClient<Database>,
   args: { batchId: string; companyId: string }
@@ -1543,10 +1553,12 @@ export type BatchFile = StorageItem & {
   jobReadableId: string | null;
 };
 
-// The batch view's work instructions, aggregated across members: each step
-// once (members share the routing) with who has recorded it, each parameter
-// once with any per-job differences, and every file — the item's shared
-// drawings once, plus each job's own attachments labelled by job.
+/**
+ * The batch view's work instructions, aggregated across members: each step
+ * once (members share the routing) with who has recorded it, each parameter
+ * once with any per-job differences, and every file — the item's shared
+ * drawings once, plus each job's own attachments labelled by job.
+ */
 export async function getBatchWorkInstructions(
   client: SupabaseClient<Database>,
   args: { batchId: string; companyId: string }
@@ -2278,10 +2290,12 @@ export async function getProductionQuantitiesForJobOperation(
     .eq("jobOperationId", operationId);
 }
 
-// Every productionEvent tagged with the batch — a batch timer started from any
-// member's operation page is tagged with the batch id, not one member's
-// operationId, so a batched operation view reads the batch's events rather than
-// its own to show the shared running timer and progress.
+/**
+ * Every productionEvent tagged with the batch — a batch timer started from any
+ * member's operation page is tagged with the batch id, not one member's
+ * operationId, so a batched operation view reads the batch's events rather than
+ * its own to show the shared running timer and progress.
+ */
 export async function getProductionEventsForBatch(
   client: SupabaseClient<Database>,
   batchId: string
@@ -3136,8 +3150,10 @@ async function writeStepRecords(
   }
 }
 
-// `refusal` is a message for the operator: a Measurement step was sent with no
-// value, or an Inspection step without its required photos.
+/**
+ * `refusal` is a message for the operator: a Measurement step was sent with no
+ * value, or an Inspection step without its required photos.
+ */
 export async function insertAttributeRecord(
   db: Kysely<KyselyDatabase>,
   data: Omit<z.infer<typeof stepRecordValidator>, "trackedEntityId"> & {
@@ -3154,9 +3170,11 @@ export async function insertAttributeRecord(
   });
 }
 
-// The batch view's Record: one step written for several members in one upsert,
-// at record set 0 (batch members are never serial-tracked, so each job has one
-// set). A step outside the batch's member operations is refused.
+/**
+ * The batch view's Record: one step written for several members in one upsert,
+ * at record set 0 (batch members are never serial-tracked, so each job has one
+ * set). A step outside the batch's member operations is refused.
+ */
 export async function insertBatchStepRecords(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -3183,11 +3201,13 @@ export async function insertBatchStepRecords(
   });
 }
 
-// Manager override: record every step of an operation that has no record yet for this unit
-// index, in one write. Records carry no captured value (booleanValue/numericValue/etc. left
-// null) — the override marks steps done without their data capture, which is the point of an
-// override. Already-recorded steps are skipped (ignoreDuplicates) so it never overwrites real
-// operator data. Gated at the route on the Production DELETE permission.
+/**
+ * Manager override: record every step of an operation that has no record yet for this unit
+ * index, in one write. Records carry no captured value (booleanValue/numericValue/etc. left
+ * null) — the override marks steps done without their data capture, which is the point of an
+ * override. Already-recorded steps are skipped (ignoreDuplicates) so it never overwrites real
+ * operator data. Gated at the route on the Production DELETE permission.
+ */
 export async function completeAllStepsForUnit(
   client: SupabaseClient<Database>,
   args: {

@@ -21,9 +21,9 @@ import { data } from "react-router";
 import {
   pickXeroConnection,
   type XeroConnection,
-  xeroAuthEventId
-} from "~/modules/settings/integration-oauth";
-import { upsertCompanyIntegration } from "~/modules/settings/settings.service";
+  xeroAuthEventId,
+  upsertCompanyIntegration
+} from "~/modules/settings/settings.service";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 

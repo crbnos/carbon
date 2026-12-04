@@ -51,7 +51,7 @@ import type {
   maintenanceDispatchCommentValidator,
   maintenanceDispatchEventValidator,
   maintenanceDispatchPriority,
-  maintenanceDispatchStatus,
+  maintenanceDispatchStatuses,
   maintenanceScheduleValidator,
   partnerValidator,
   processValidator,
@@ -774,7 +774,7 @@ export async function getContractor(
     .single();
 }
 
-// The `contractors` view has no `id`; a contractor is one supplier contact.
+/** The `contractors` view has no `id`; a contractor is one supplier contact. */
 export const CONTRACTORS_PAGING: Paging = {
   defaultSorts: [{ column: "lastName", ascending: true }],
   idColumn: "supplierContactId"
@@ -1336,14 +1336,15 @@ export async function getProcesses(
 
 export async function getProcessesList(
   client: SupabaseClient<Database>,
-  companyId: string
+  companyId: string,
+  options: { includeInactive?: boolean } = {}
 ) {
-  return client
+  let query = client
     .from("process")
-    .select(`id, name, processType`)
-    .eq("companyId", companyId)
-    .eq("active", true)
-    .order("name");
+    .select(`id, name, processType, active`)
+    .eq("companyId", companyId);
+  if (!options.includeInactive) query = query.eq("active", true);
+  return query.order("name");
 }
 
 export async function getSuggestion(
@@ -2111,7 +2112,7 @@ export async function insertMaintenanceDispatch(
     companyId: string;
     createdBy: string;
     maintenanceDispatchId?: string;
-    status?: (typeof maintenanceDispatchStatus)[number];
+    status?: (typeof maintenanceDispatchStatuses)[number];
     priority?: (typeof maintenanceDispatchPriority)[number];
     severity?:
       | "Preventive"
@@ -2707,11 +2708,13 @@ export async function upsertWorkCenter(
 }
 export const logger = getLogger("erp", "resources");
 
-// Reconcile the dispatches' labor postings with their time entries (the
-// post-maintenance-event server function — idempotent, so call it after ANY
-// change to a dispatch's entries or its completion). Returns the failure's
-// message, or null. System: the operation has already authorized the change,
-// and a delete-only user must still reverse its cost.
+/**
+ * Reconcile the dispatches' labor postings with their time entries (the
+ * post-maintenance-event server function — idempotent, so call it after ANY
+ * change to a dispatch's entries or its completion). Returns the failure's
+ * message, or null. System: the operation has already authorized the change,
+ * and a delete-only user must still reverse its cost.
+ */
 export async function postMaintenanceLabor(
   ctx: ServiceContext,
   maintenanceDispatchIds: string[]
@@ -2751,9 +2754,11 @@ type AssignmentForCompletion = {
   } | null;
 };
 
-// The only completion path (quiz, manager Mark Complete). An external
-// assignment may carry a certificate; the server builds its key, so a caller
-// cannot point a completion at another person's file.
+/**
+ * The only completion path (quiz, manager Mark Complete). An external
+ * assignment may carry a certificate; the server builds its key, so a caller
+ * cannot point a completion at another person's file.
+ */
 export async function recordTrainingCompletion(
   client: SupabaseClient<Database>,
   args: {
@@ -2981,8 +2986,10 @@ export function laborGroupKey(
   return `${group.reference}|${group.accountId}|${dims}`;
 }
 
-// Sum signed amounts per group key (several postings of one entry collapse to
-// their net).
+/**
+ * Sum signed amounts per group key (several postings of one entry collapse to
+ * their net).
+ */
 export function netLaborGroups(groups: LaborGroup[]): Map<string, LaborGroup> {
   const net = new Map<string, LaborGroup>();
   for (const group of groups) {
@@ -2997,7 +3004,7 @@ export function netLaborGroups(groups: LaborGroup[]): Map<string, LaborGroup> {
   return net;
 }
 
-// desired − prior, per group. Both sides balance, so the result does too.
+/** desired − prior, per group. Both sides balance, so the result does too. */
 export function diffLaborGroups(
   desired: LaborGroup[],
   prior: LaborGroup[]

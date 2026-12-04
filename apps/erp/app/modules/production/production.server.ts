@@ -5,6 +5,7 @@
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
+import { jobOperationStatus } from "@carbon/database/lifecycle";
 import { scrapAllowance } from "@carbon/database/precision";
 import {
   loadProductionRecord,
@@ -44,8 +45,8 @@ import {
   unreleasedChangeOrderItemsMessage,
   withLockNotice
 } from "~/modules/items/items.service";
-import { pegMovesForSettledActions } from "~/modules/projects/peg-transfer-plan";
 import {
+  pegMovesForSettledActions,
   applyTransferPlanningActions,
   getPlanningSegmentOwners,
   moveActionPegsToSupply
@@ -63,16 +64,14 @@ import {
 import {
   getCompanyTimeZone,
   getLocationTimeZone,
-  isActiveCompanyEmployee
-} from "~/modules/shared/shared.service";
-import { decodeCursor } from "~/utils/cursor";
-import {
+  isActiveCompanyEmployee,
   invokeCreate,
   invokePosting,
   setOperationWorkInstruction,
-  withOperationStandards
-} from "../shared/shared.service";
-import { updateSortOrder } from "../shared/sort-order";
+  withOperationStandards,
+  updateSortOrder
+} from "~/modules/shared/shared.service";
+import { decodeCursor } from "~/utils/cursor";
 import {
   type AssemblyModelState,
   assemblyStepComponentsReassignValidator,
@@ -94,7 +93,7 @@ import {
   JOB_DELETABLE_STATUSES,
   JOB_LOCKED_MESSAGE,
   JOB_LOCKED_STATUSES,
-  jobOperationStatus,
+  jobOperationStatus as jobOperationStatuses,
   jobStatus,
   jobValidator,
   makeToAssetItemError,
@@ -3299,7 +3298,7 @@ export const reorderJobOperations = defineServiceFn({
  * @mcp
  */
 export const setJobOperationStatus = defineServiceFn({
-  input: z.object({ id: z.string(), status: z.enum(jobOperationStatus) }),
+  input: z.object({ id: z.string(), status: z.enum(jobOperationStatuses) }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, status }) {
@@ -3312,12 +3311,28 @@ export const setJobOperationStatus = defineServiceFn({
       })
       .eq("id", id)
       .eq("companyId", ctx.company.id)
+      .in("status", jobOperationStatus.from(status))
       .select("id")
       .maybeSingle();
     if (update.error) {
       return ctx.error("internal", "Failed to update status", update.error);
     }
-    if (!update.data) return ctx.error("notFound", "Operation not found");
+    if (!update.data) {
+      const current = await ctx.asCaller.supabase
+        .from("jobOperation")
+        .select("status")
+        .eq("id", id)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return ctx.error("internal", "Failed to update status", current.error);
+      }
+      if (!current.data) return ctx.error("notFound", "Operation not found");
+      return ctx.error(
+        "rule",
+        jobOperationStatus.refusal(current.data.status, status)
+      );
+    }
 
     if (status === "Done") {
       const sweep = await service.returnPickedRemaindersForOperation(
@@ -3374,7 +3389,7 @@ export const completeOperation = defineServiceFn({
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
       .select(
-        "jobId, quantityComplete, quantityReworked, targetQuantity, operationQuantity, jobMakeMethod(requiresSerialTracking, requiresBatchTracking)"
+        "jobId, status, quantityComplete, quantityReworked, targetQuantity, operationQuantity, jobMakeMethod(requiresSerialTracking, requiresBatchTracking)"
       )
       .eq("id", operationId)
       .eq("companyId", companyId)
@@ -3437,23 +3452,28 @@ export const completeOperation = defineServiceFn({
     );
     if (accounted < target) return { operationId, done: false, warning: null };
 
-    const finished = await requireAffected(
-      ctx.asCaller.supabase
-        .from("jobOperation")
-        .update({
-          status: "Done",
-          updatedBy: userId,
-          updatedAt: datetime.timestamp()
-        })
-        .eq("id", operationId)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const finished = await ctx.asCaller.supabase
+      .from("jobOperation")
+      .update({
+        status: "Done",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .eq("id", operationId)
+      .eq("companyId", companyId)
+      .in("status", jobOperationStatus.from("Done"))
+      .select("id");
     if (finished.error) {
       return ctx.error(
         "internal",
         "The quantity is recorded, but the operation could not be finished",
         finished.error
+      );
+    }
+    if (finished.data.length === 0) {
+      return ctx.error(
+        "rule",
+        `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.data.status, "Done")}`
       );
     }
 

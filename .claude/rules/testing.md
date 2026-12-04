@@ -91,7 +91,6 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Never paste the same long literal into several tests.
 - Never name a test "works", "handles X correctly" or "regression for #1234".
 - Never replace `React.useState`, mock the form kit, or grep rendered HTML for a library's markup.
-- `.ai/playbooks/` holds one note for each flow no test covers whole yet. Add none, never count one as proof, and delete one with the test that replaces it.
 - Never edit a test that broke on a refactor until it passes again.
 - Never export another `test` from a fixture file, or `test.extend` for what a call can do.
 - Never write an `afterAll` that deletes rows.
@@ -109,6 +108,8 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `test-mocks-own-module`: no `vi.mock` of a relative or `~/` path, a `@carbon/*` package, or an unresolved package.
 - `database-tests-home`: a test that needs a database lives in `tests/integration`.
 - `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
+- `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
+- `unit-test-no-database`: a test beside the code opens no database or Supabase client, and reads no `DATABASE_URL` or `SUPABASE_DB_URL`.
 - `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
 ## Copy from

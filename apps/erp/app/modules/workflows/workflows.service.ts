@@ -127,8 +127,10 @@ export async function getWorkflowVersions(
     .order("versionNumber", { ascending: false });
 }
 
-// Flat lookup instead of a nested embed on `getWorkflows` — joined selects across
-// workflow + workflowVersion are the shape that trips TS2589 in this app.
+/**
+ * Flat lookup instead of a nested embed on `getWorkflows` — joined selects across
+ * workflow + workflowVersion are the shape that trips TS2589 in this app.
+ */
 export async function getWorkflowVersionNumbers(
   client: SupabaseClient<Database>,
   versionIds: string[],
@@ -312,8 +314,10 @@ export async function updateWorkflowNodePositions(
   );
 }
 
-// No audit bump: panning the canvas is not an edit to the workflow, and stamping
-// `updatedAt` here would reorder the list on every scroll.
+/**
+ * No audit bump: panning the canvas is not an edit to the workflow, and stamping
+ * `updatedAt` here would reorder the list on every scroll.
+ */
 export async function updateWorkflowCanvasState(
   client: SupabaseClient<Database>,
   {

@@ -39,11 +39,13 @@ function breakAfterSeparators(
   ]);
 }
 
-// A line title breaks between words, so "SW-1045 (P000123.B)" wraps at the
-// space before the bracket. A word longer than ITEM_WORD_CHUNK (which fits the
-// narrowest title column, the purchase order's, about 112pt at 9pt) breaks
-// after its own separators. Only a run of more than ITEM_WORD_CHUNK characters
-// with no separator breaks inside itself, with a hyphen.
+/**
+ * A line title breaks between words, so "SW-1045 (P000123.B)" wraps at the
+ * space before the bracket. A word longer than ITEM_WORD_CHUNK (which fits the
+ * narrowest title column, the purchase order's, about 112pt at 9pt) breaks
+ * after its own separators. Only a run of more than ITEM_WORD_CHUNK characters
+ * with no separator breaks inside itself, with a hyphen.
+ */
 export const ITEM_WORD_CHUNK = 16;
 
 /** The `hyphenationCallback` for a line-item title. */
@@ -54,9 +56,11 @@ export function breakLongItemWord(word: string): string[] {
   );
 }
 
-// An id in a narrow table column ("LOT-AL7075-2607" in a batch column) may be
-// wider than the cell even when short, so it breaks after any separator, and
-// a run of more than 8 characters between any two characters, with no hyphen.
+/**
+ * An id in a narrow table column ("LOT-AL7075-2607" in a batch column) may be
+ * wider than the cell even when short, so it breaks after any separator, and
+ * a run of more than 8 characters between any two characters, with no hyphen.
+ */
 export const ID_RUN = 8;
 
 /** The `hyphenationCallback` for a table column that holds ids. */

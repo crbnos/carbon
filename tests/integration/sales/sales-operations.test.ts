@@ -299,6 +299,21 @@ describe("a document's status", () => {
     expect(await quotesOf(company)).toEqual([{ id, status: "Sent" }]);
   });
 
+  test("a move the machine refuses names the state the document is in", async ({
+    as,
+    company
+  }) => {
+    const { id } = await quote(company, "Ordered");
+
+    const lost = await setQuote(as.employee(SALES), id, "Lost");
+
+    expect(lost.error).toMatchObject({
+      category: "rule",
+      message: "An Ordered quote cannot move to Lost. It can move to Draft."
+    });
+    expect(await quotesOf(company)).toEqual([{ id, status: "Ordered" }]);
+  });
+
   test("is not set on another company's document", async ({
     as,
     otherCompany

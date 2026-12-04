@@ -274,7 +274,7 @@ describe("confirmProductionRecordVersion", () => {
     // The hash the confirmer saw is in the write itself, so a Review that
     // commits after the check makes the write match no row.
     const confirm = driver.sent.at(-1)!;
-    expect(confirm.sql).toContain('"status" = $8');
+    expect(confirm.sql).toContain('"status" in ($8)');
     expect(confirm.sql).toContain('"snapshotHash" = $9');
     expect(confirm.parameters).toEqual([
       "Confirmed",
@@ -292,7 +292,7 @@ describe("confirmProductionRecordVersion", () => {
     const supersede = driver.sent.at(-2)!;
     expect(supersede.sql).toContain('"companyId" = $4');
     expect(supersede.sql).toContain('"jobId" = $5');
-    expect(supersede.sql).toContain('"status" = $6');
+    expect(supersede.sql).toContain('"status" in ($6)');
     expect(supersede.parameters).toEqual([
       "Superseded",
       "u1",

@@ -6,7 +6,7 @@
 // image of the migrated database, on ports of its own. Nothing here reads a
 // checkout's env files or a dev stack.
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { execa } from "execa";
@@ -33,8 +33,8 @@ import { waitForServiceMigrations, withAdmin } from "./service-schemas.js";
 /** The repository of the snapshot images on this machine. */
 export const SNAPSHOT_REPO = "crbn-test-db";
 
-/** The user the browser tests sign in as. It has no company until the
- *  onboarding setup test makes one. */
+/** The browser tests' user. Each worker signs up a plus alias of it, and
+ *  another instance's run signs in as it. */
 export const TEST_USER_EMAIL = "test@carbon.ms";
 
 /** What the snapshot image is made from, from the repository root. A change to
@@ -89,6 +89,10 @@ export type StackAddresses = {
   redisPort: number;
   /** The run's Inngest; absent when the run started none. */
   inngestPort?: number;
+  /** The run's mailbox server (Inbucket): its SMTP port and its web API's.
+   *  Absent when the run started none. */
+  smtpPort?: number;
+  mailPort?: number;
 };
 
 const localhost = (port: number) => `http://127.0.0.1:${port}`;
@@ -140,20 +144,28 @@ export function appEnv(
     // No cookie domain: the session cookie is this host's alone.
     DOMAIN: "",
     BOT_PROTECTION: "none",
-    // No mail leaves a run.
+    // No mail leaves a run: it goes to the run's own mailbox server, where a
+    // test reads it as a person reads their inbox.
     RESEND_API_KEY: "",
-    SMTP_HOST: "",
+    ...(stack.smtpPort
+      ? { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(stack.smtpPort) }
+      : { SMTP_HOST: "" }),
     ASSEMBLER_SERVICE_URL: "",
     DEV_BYPASS_EMAIL: TEST_USER_EMAIL,
     CARBON_TEST_SIGN_IN: "1",
     SESSION_SECRET: randomBytes(32).toString("hex"),
     CARBON_EDITION: "enterprise",
+    // SAML single sign-on, as an Enterprise deployment offers it: the auth
+    // service of a browser stack runs SAML (`startTestStack`).
+    AUTH_PROVIDERS: "email,sso",
     // The dev server needs no keys.
     INNGEST_DEV: "1",
     ...(stack.inngestPort
       ? { INNGEST_BASE_URL: localhost(stack.inngestPort) }
       : {}),
-    INNGEST_SERVE_HOST: erpUrl
+    // Where Inngest calls the ERP's functions, as its container reaches the
+    // host: the ERP registers this address, and 127.0.0.1 there is Inngest's own.
+    INNGEST_SERVE_HOST: `http://host.docker.internal:${ports.erp}`
   };
 }
 
@@ -346,9 +358,26 @@ async function startOn(
 ): Promise<TestStack> {
   const browser = services === "e2e";
   const jwt = generateJwtCreds();
-  const [dbPort, apiPort, redisPort, inngestPort, erp, mes] =
-    await freePorts(6);
-  if (!dbPort || !apiPort || !redisPort || !inngestPort || !erp || !mes) {
+  const [
+    dbPort,
+    apiPort,
+    redisPort,
+    inngestPort,
+    erp,
+    mes,
+    smtpPort,
+    mailPort
+  ] = await freePorts(8);
+  if (
+    !dbPort ||
+    !apiPort ||
+    !redisPort ||
+    !inngestPort ||
+    !erp ||
+    !mes ||
+    !smtpPort ||
+    !mailPort
+  ) {
     throw new Error("no free ports");
   }
   const env = {
@@ -366,12 +395,18 @@ async function startOn(
     SUPABASE_SERVICE_ROLE_KEY: jwt.serviceKey,
     PORT_API: String(apiPort),
     PORT_INNGEST: String(inngestPort),
+    PORT_INBUCKET: String(mailPort),
+    // The mailbox server is in the compose files' "mail" profile.
+    COMPOSE_PROFILES: "mail",
     STORAGE_HOST: "local-storage",
     STORAGE_TENANT: "stub",
     STORAGE_PUBLIC_HOST: "127.0.0.1",
     STORAGE_PUBLIC_PROTO: "http",
     STORAGE_PUBLIC_PORT: String(apiPort),
-    SMTP_HOST: ""
+    SMTP_HOST: "",
+    // The browser tests set up SAML connections; the auth service signs its
+    // requests to an identity provider with a key of the run's own.
+    ...(browser ? { SAML_ENABLED: "true", SAML_PRIVATE_KEY: samlKey() } : {})
   };
   const docker = join(root, "packages/dev/docker");
   const [shared, dev] = await Promise.all([
@@ -533,7 +568,11 @@ async function startOn(
           run("realtime", dev),
           run("imgproxy", shared),
           run("storage", dev),
-          run("inngest", dev, [{ container: 8288, host: inngestPort }])
+          run("inngest", dev, [{ container: 8288, host: inngestPort }]),
+          run("inbucket", dev, [
+            { container: 2500, host: smtpPort },
+            { container: 9000, host: mailPort }
+          ])
         ]
       : [])
   ]);
@@ -552,7 +591,7 @@ async function startOn(
       dbPort,
       apiPort,
       redisPort,
-      ...(browser ? { inngestPort } : {})
+      ...(browser ? { inngestPort, smtpPort, mailPort } : {})
     },
     jwt,
     postgresContainer,
@@ -571,4 +610,10 @@ async function waitUntilOk(url: string, timeoutMs = 60_000) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`${url} did not answer within ${timeoutMs} ms`);
+}
+
+/** An RSA key as GoTrue reads `GOTRUE_SAML_PRIVATE_KEY`: PKCS#1 DER, base64. */
+function samlKey(): string {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return privateKey.export({ type: "pkcs1", format: "der" }).toString("base64");
 }

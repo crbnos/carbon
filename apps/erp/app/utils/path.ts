@@ -368,6 +368,8 @@ export const path = {
       pullFromLocations: `${api}/items/pull-from-locations`,
       purchaseInvoice: (id: string) =>
         generatePath(`${api}/purchase-invoice/${id}`),
+      purchaseInvoiceLedgerPreview: (invoiceId: string) =>
+        generatePath(`${api}/purchase-invoice/${invoiceId}/ledger-preview`),
       purchaseInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/purchase-invoice/${invoiceId}/${lineId}/account`),
       purchaseOrderFinalize: (id: string) =>
@@ -391,6 +393,10 @@ export const path = {
         generatePath(
           `${api}/sales/quote/line/${methodId}/bom.csv?withOperations=${withOperations}`
         ),
+      quoteDeliveryDate: (quoteId: string, entries: string[]) =>
+        `${generatePath(`${api}/quote/${quoteId}/delivery-date`)}?${new URLSearchParams(
+          entries.map((entry) => ["entry", entry])
+        )}`,
       quoteLines: (quoteId: string) =>
         generatePath(`${api}/sales/quotes/${quoteId}/lines`),
       quotes: `${api}/sales/quotes`,
@@ -1013,6 +1019,8 @@ export const path = {
       generatePath(`${x}/job/methods/operation/step/slide/delete/${id}`),
     deleteJobOperationTool: (id: string) =>
       generatePath(`${x}/job/methods/operation/tool/delete/${id}`),
+    copyJournalEntry: (id: string) =>
+      generatePath(`${x}/journal-entry/${id}/copy`),
     deleteJournalEntry: (id: string) =>
       generatePath(`${x}/journal-entry/${id}/delete`),
     deleteKanban: (id: string) =>
@@ -2396,6 +2404,8 @@ export const path = {
       generatePath(`${x}/purchase-invoice/${invoiceId}/line-order`),
     purchaseInvoicePost: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/post`),
+    purchaseInvoicePostToLedger: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/post-to-ledger`),
     purchaseInvoiceRoot: `${x}/purchase-invoice`,
     purchaseInvoiceRounding: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/rounding`),
@@ -3087,9 +3097,11 @@ export const getParams = (request: Request) => {
 
 export { getPrivateUrl, getRawModelUrl } from "@carbon/files/media";
 
-// Map an item to its type-specific detail route. Used where a CO references an
-// item by name and we want a link to the item page. Assemblies and unknown/blank
-// types default to the Part route (assemblies are Parts in practice).
+/**
+ * Map an item to its type-specific detail route. Used where a CO references an
+ * item by name and we want a link to the item page. Assemblies and unknown/blank
+ * types default to the Part route (assemblies are Parts in practice).
+ */
 export const getItemDetailPath = (
   type: string | null | undefined,
   id: string

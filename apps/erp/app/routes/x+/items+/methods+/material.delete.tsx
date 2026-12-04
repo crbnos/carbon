@@ -11,8 +11,10 @@ import { data } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
-// One `id` per material, so the bill of material's Delete Selected is one
-// request.
+/**
+ * One `id` per material, so the bill of material's Delete Selected is one
+ * request.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(
     z.object({ id: zfd.repeatable(z.array(z.string().min(1)).min(1)) })

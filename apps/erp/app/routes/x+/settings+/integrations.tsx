@@ -17,9 +17,11 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData, useSearchParams } from "react-router";
-import { getIntegrationError } from "~/modules/settings/integration-errors";
-import { isOAuthPopupResult } from "~/modules/settings/oauth-popup";
 import { getIntegrationsWithHealth } from "~/modules/settings/settings.service";
+import {
+  getIntegrationError,
+  isOAuthPopupResult
+} from "~/modules/settings/settings.utils";
 import { IntegrationsList } from "~/modules/settings/ui";
 import { path } from "~/utils/path";
 
@@ -101,7 +103,7 @@ export default function IntegrationsRoute() {
 
   // An integration's OAuth callback can only redirect the browser, so it reports a
   // failed connect as `?integration=<id>&error=<code>` and the copy is resolved
-  // here (see ~/modules/settings/integration-errors).
+  // here (see ~/modules/settings/settings.utils).
   useEffect(() => {
     if (!integration) return;
 

@@ -7,7 +7,7 @@ import {
   mapTrialBalanceAccounts,
   parseTrialBalanceAmount,
   parseTrialBalanceCsv
-} from "./trial-balance-csv";
+} from "./accounting.utils";
 
 const csv = (...lines: string[]) =>
   ["accountNumber,debit,credit", ...lines].join("\n");

@@ -32,8 +32,10 @@ const PRODUCT_PATH: Record<string, string> = {
   "prod:serialize-sell": path.to.salesOrders
 };
 
-// Hub state comes from <HubProvider> in the layout. This route only injects the
-// Carbon-app routing + video resolution the package can't reach.
+/**
+ * Hub state comes from <HubProvider> in the layout. This route only injects the
+ * Carbon-app routing + video resolution the package can't reach.
+ */
 export default function GetStartedStartRoute() {
   const { company } = useUser();
   const navigate = useNavigate();

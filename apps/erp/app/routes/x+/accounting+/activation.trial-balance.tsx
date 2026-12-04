@@ -47,7 +47,7 @@ import { getActivationCutover } from "~/modules/accounting/accounting.service";
 import {
   mapTrialBalanceAccounts,
   parseTrialBalanceCsv
-} from "~/modules/accounting/trial-balance-csv";
+} from "~/modules/accounting/accounting.utils";
 import {
   ActivationFooter,
   ApplyCarbonButton,

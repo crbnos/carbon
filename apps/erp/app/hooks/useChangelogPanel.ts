@@ -10,8 +10,10 @@ import { path } from "~/utils/path";
 import { useResolved } from "./useResolved";
 import { useUser } from "./useUser";
 
-// Dismissing sets the user flag `changelog:<slug>`, so it holds on every device;
-// a newer entry has a new slug and shows again.
+/**
+ * Dismissing sets the user flag `changelog:<slug>`, so it holds on every device;
+ * a newer entry has a new slug and shows again.
+ */
 export function useChangelogPanel(): {
   entry: ChangelogPanelEntry | null;
   isOpen: boolean;

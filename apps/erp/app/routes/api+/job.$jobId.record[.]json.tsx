@@ -5,7 +5,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { getProductionRecordDownload } from "~/utils/production-record.server";
 
-// The production record as JSON; the record carries its own formatVersion.
+/** The production record as JSON; the record carries its own formatVersion. */
 export async function loader(args: LoaderFunctionArgs) {
   const {
     data: { jobReadableId, record, selected }

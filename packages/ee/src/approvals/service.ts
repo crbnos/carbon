@@ -9,8 +9,18 @@ import {
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
+import {
+  approvalRequestStatus,
+  changeOrderStatus,
+  MoveRefusedError,
+  projectChangeRequestStatus,
+  purchaseOrderStatus,
+  qualityDocumentStatus,
+  supplierSupplierStatus
+} from "@carbon/database/lifecycle";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
+import { isInternalEmail } from "@carbon/utils/const";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { getPurchaseOrderStatus } from "@carbon/utils/status";
 import { sanitize } from "@carbon/utils/supabase";
@@ -18,6 +28,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "../entitlements.server";
 import { companyHasFeature } from "../plan.server";
 import {
+  adminApprovalApproverIds,
   adminApprovedDocumentTypes,
   type approvalDocumentType
 } from "./models";
@@ -84,13 +95,49 @@ export async function isCompanyAdmin(
 }
 
 /** Every approver of `adminApprovedDocumentTypes` in the company (`readCompanyAdminIds`). */
-export async function getCompanyAdminIds(
+export async function getAdminApprovers(
   client: SupabaseClient<Database>,
-  companyId: string
-): Promise<string[]> {
-  const { ids, error } = await readCompanyAdminIds(client, companyId);
-  if (error) throw error;
-  return ids;
+  companyId: string,
+  userId?: string
+): Promise<{
+  approverIds: string[];
+  names: Map<string, string>;
+  isAdmin: boolean;
+}> {
+  const admins = await readCompanyAdminIds(client, companyId);
+  if (admins.error) throw admins.error;
+  const isAdmin = !!userId && admins.ids.includes(userId);
+  const names = new Map<string, string>();
+  if (admins.ids.length === 0) return { approverIds: [], names, isAdmin };
+  const users = await client
+    .from("user")
+    .select("id, email, fullName")
+    .in("id", admins.ids);
+  if (users.error) throw users.error;
+  for (const u of users.data) {
+    if (!isInternalEmail(u.email)) names.set(u.id, u.fullName ?? u.email);
+  }
+  return { approverIds: [...names.keys()], names, isAdmin };
+}
+
+async function canApproveAdminRequest(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  requestedBy: string | undefined,
+  approverId: string | null | undefined,
+  userId: string
+): Promise<boolean> {
+  if (!requestedBy) return false;
+  try {
+    const { approverIds } = await getAdminApprovers(client, companyId);
+    return adminApprovalApproverIds(
+      approverIds,
+      requestedBy,
+      approverId
+    ).includes(userId);
+  } catch {
+    return false;
+  }
 }
 
 export async function approveRequest(
@@ -169,8 +216,19 @@ export async function approveRequest(
           updatedAt: now
         })
         .where("id", "=", id)
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Approved", ["Pending"])
+        )
         .returning(["id", "documentType", "documentId"])
-        .executeTakeFirstOrThrow();
+        .executeTakeFirst();
+
+      if (!updatedApproval) {
+        throw new MoveRefusedError(
+          approvalRequestStatus.refusal(null, "Approved")
+        );
+      }
 
       // 2. Update document status based on type
       if (documentType === "purchaseOrder") {
@@ -188,7 +246,6 @@ export async function approveRequest(
 
         const { status: calculatedStatus } = getPurchaseOrderStatus(lines);
 
-        // Update PO status (only if currently "Needs Approval")
         const poUpdate = await trx
           .updateTable("purchaseOrder")
           .set({
@@ -198,13 +255,17 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Needs Approval")
+          .where(
+            "status",
+            "in",
+            purchaseOrderStatus.from(calculatedStatus, ["Needs Approval"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!poUpdate) {
-          throw new Error(
-            "Failed to update purchase order status - it may no longer be in 'Needs Approval' state"
+          throw new MoveRefusedError(
+            purchaseOrderStatus.refusal(null, calculatedStatus)
           );
         }
       } else if (documentType === "qualityDocument") {
@@ -217,11 +278,14 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
+          .where("status", "in", qualityDocumentStatus.from("Active"))
           .returning(["id"])
           .executeTakeFirst();
 
         if (!qdUpdate) {
-          throw new Error("Failed to update quality document status");
+          throw new MoveRefusedError(
+            qualityDocumentStatus.refusal(null, "Active")
+          );
         }
       } else if (documentType === "supplier") {
         const supplierUpdate = await trx
@@ -233,11 +297,14 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
+          .where("supplierStatus", "in", supplierSupplierStatus.from("Active"))
           .returning(["id"])
           .executeTakeFirst();
 
         if (!supplierUpdate) {
-          throw new Error("Failed to update supplier status");
+          throw new MoveRefusedError(
+            supplierSupplierStatus.refusal(null, "Active")
+          );
         }
       } else if (documentType === "projectChangeRequest") {
         // Only the status moves here. The ERP route applies the change
@@ -254,13 +321,17 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "In Review")
+          .where(
+            "status",
+            "in",
+            projectChangeRequestStatus.from("Approved", ["In Review"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!changeRequestUpdate) {
-          throw new Error(
-            "Failed to update change request status - it may no longer be 'In Review'"
+          throw new MoveRefusedError(
+            projectChangeRequestStatus.refusal(null, "Approved")
           );
         }
       } else if (documentType === "changeOrder") {
@@ -275,13 +346,17 @@ export async function approveRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Engineering Complete")
+          .where(
+            "status",
+            "in",
+            changeOrderStatus.from("Implementation", ["Engineering Complete"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!changeOrderUpdate) {
-          throw new Error(
-            "Failed to update change notice status - it may no longer be in 'Engineering Complete' state"
+          throw new MoveRefusedError(
+            changeOrderStatus.refusal(null, "Implementation")
           );
         }
       }
@@ -326,7 +401,13 @@ export async function canApproveRequest(
   userId: string
 ): Promise<boolean> {
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
-    return isCompanyAdmin(client, approvalRequest.companyId, userId);
+    return canApproveAdminRequest(
+      client,
+      approvalRequest.companyId,
+      approvalRequest.requestedBy,
+      approvalRequest.approverId,
+      userId
+    );
   }
   const rules = await getApprovalRulesForApprover(
     client,
@@ -387,7 +468,13 @@ export async function canApproveRequestInWindow(
   userId: string
 ): Promise<boolean> {
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
-    return isCompanyAdmin(client, approvalRequest.companyId, userId);
+    return canApproveAdminRequest(
+      client,
+      approvalRequest.companyId,
+      approvalRequest.requestedBy,
+      approvalRequest.approverId,
+      userId
+    );
   }
   const rule = await getApprovalRuleByAmount(
     client,
@@ -459,7 +546,7 @@ export async function cancelApprovalRequest(
     };
   }
 
-  return client
+  const cancelled = await client
     .from("approvalRequest")
     .update({
       status: "Cancelled",
@@ -467,8 +554,17 @@ export async function cancelApprovalRequest(
       updatedAt: new Date().toISOString()
     })
     .eq("id", id)
+    .in("status", approvalRequestStatus.from("Cancelled", ["Pending"]))
     .select("id")
-    .single();
+    .maybeSingle();
+
+  if (!cancelled.error && !cancelled.data) {
+    return {
+      error: { message: approvalRequestStatus.refusal(null, "Cancelled") },
+      data: null
+    };
+  }
+  return cancelled;
 }
 
 export async function canViewApprovalRequest(
@@ -485,7 +581,9 @@ export async function canViewApprovalRequest(
     {
       amount: approvalRequest.amount,
       documentType: approvalRequest.documentType,
-      companyId: approvalRequest.companyId
+      companyId: approvalRequest.companyId,
+      requestedBy: approvalRequest.requestedBy,
+      approverId: approvalRequest.approverId
     },
     userId
   );
@@ -789,7 +887,9 @@ export async function getApprovalsForUser(
       {
         amount: approval.amount,
         documentType: approval.documentType,
-        companyId: approval.companyId
+        companyId: approval.companyId,
+        requestedBy: approval.requestedBy,
+        approverId: approval.approverId
       },
       userId
     );
@@ -964,17 +1064,12 @@ export async function getPendingApprovalsForApprover(
     feature: "APPROVAL_RULES"
   });
   const canApprovePromises = pendingWithReadableFields.map(async (approval) => {
-    // An Admin-approved request needs an Admin other than the one who asked.
-    if (
-      adminApprovedDocumentTypes.includes(approval.documentType) &&
-      approval.requestedBy === userId
-    ) {
-      return null;
-    }
     const approvalCheck = {
       amount: approval.amount,
       documentType: approval.documentType,
-      companyId: approval.companyId
+      companyId: approval.companyId,
+      requestedBy: approval.requestedBy,
+      approverId: approval.approverId
     };
     const canApprove = approvalRulesEnabled
       ? await canApproveRequestInWindow(client, approvalCheck, userId)
@@ -1119,8 +1214,19 @@ export async function rejectRequest(
           updatedAt: now
         })
         .where("id", "=", id)
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Rejected", ["Pending"])
+        )
         .returning(["id", "documentType", "documentId"])
-        .executeTakeFirstOrThrow();
+        .executeTakeFirst();
+
+      if (!updatedApproval) {
+        throw new MoveRefusedError(
+          approvalRequestStatus.refusal(null, "Rejected")
+        );
+      }
 
       // 2. Update document status based on type
       if (documentType === "purchaseOrder") {
@@ -1133,13 +1239,17 @@ export async function rejectRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Needs Approval")
+          .where(
+            "status",
+            "in",
+            purchaseOrderStatus.from("Rejected", ["Needs Approval"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!poUpdate) {
-          throw new Error(
-            "Failed to update purchase order status - it may no longer be in 'Needs Approval' state"
+          throw new MoveRefusedError(
+            purchaseOrderStatus.refusal(null, "Rejected")
           );
         }
       }
@@ -1156,11 +1266,18 @@ export async function rejectRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
+          .where(
+            "supplierStatus",
+            "in",
+            supplierSupplierStatus.from("Rejected")
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!supplierUpdate) {
-          throw new Error("Failed to update supplier status");
+          throw new MoveRefusedError(
+            supplierSupplierStatus.refusal(null, "Rejected")
+          );
         }
       }
 
@@ -1177,13 +1294,17 @@ export async function rejectRequest(
           })
           .where("id", "=", documentId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "In Review")
+          .where(
+            "status",
+            "in",
+            projectChangeRequestStatus.from("Rejected", ["In Review"])
+          )
           .returning(["id"])
           .executeTakeFirst();
 
         if (!changeRequestUpdate) {
-          throw new Error(
-            "Failed to update change request status - it may no longer be 'In Review'"
+          throw new MoveRefusedError(
+            projectChangeRequestStatus.refusal(null, "Rejected")
           );
         }
       }

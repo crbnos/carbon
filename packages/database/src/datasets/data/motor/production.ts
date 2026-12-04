@@ -344,8 +344,10 @@ export const JOBS: JobSpec[] = [
   }
 ];
 
-// Two recent shifts, nine and eight days before the anchor. One group per
-// operation, in operation order.
+/**
+ * Two recent shifts, nine and eight days before the anchor. One group per
+ * operation, in operation order.
+ */
 export const SHIFTS: ShiftEventSpec[][] = [
   [
     {
@@ -395,8 +397,10 @@ export const SHIFTS: ShiftEventSpec[][] = [
   ]
 ];
 
-// Tracked components consumed into the first motor. Item, lot/serial id, and how
-// many of that lot went in — one lamination lot rarely covers a whole stack.
+/**
+ * Tracked components consumed into the first motor. Item, lot/serial id, and how
+ * many of that lot went in — one lamination lot rarely covers a whole stack.
+ */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
   {
     item: "MAT-LAM-M19",
@@ -430,7 +434,7 @@ export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
   }
 ];
 
-// Purchased lots the production record job consumed. Four coils at 6.5 lb of wire each, drawn from a 30 lb spool lot.
+/** Purchased lots the production record job consumed. Four coils at 6.5 lb of wire each, drawn from a 30 lb spool lot. */
 export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
   {
     item: "MAT-CU-18AWG",
@@ -512,8 +516,10 @@ export const PICKING_LISTS: PickingListSpec[] = [
   }
 ];
 
-// Calls from the floor on the in-progress job: one still waiting at the
-// running operation, one answered yesterday.
+/**
+ * Calls from the floor on the in-progress job: one still waiting at the
+ * running operation, one answered yesterday.
+ */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
     job: "in-progress",

@@ -322,8 +322,10 @@ export async function getEmployee(
     .single();
 }
 
-// Pending only (mirrors the 'Invited' condition in the `employees` view): counting
-// accepted invites would leave a deactivated employee with no way to be re-invited.
+/**
+ * Pending only (mirrors the 'Invited' condition in the `employees` view): counting
+ * accepted invites would leave a deactivated employee with no way to be re-invited.
+ */
 export async function getUnrevokedInviteEmails(
   client: SupabaseClient<Database>,
   companyId: string
@@ -3524,8 +3526,10 @@ export type ChangelogPanelEntry = {
   description: string | null;
 };
 
-// The newest entry in the dispatch ledger (service-role only). `slug` is the
-// last segment of the guid permalink and keys the dismissal flag.
+/**
+ * The newest entry in the dispatch ledger (service-role only). `slug` is the
+ * last segment of the guid permalink and keys the dismissal flag.
+ */
 export async function getChangelogPanelEntry(
   serviceRole: SupabaseClient<Database>
 ): Promise<ChangelogPanelEntry | null> {

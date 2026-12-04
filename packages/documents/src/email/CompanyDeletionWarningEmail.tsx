@@ -28,9 +28,11 @@ interface Props {
   billingUrl: string;
 }
 
-// Sent once to a company group's owner when the weekly cleanup finds the company
-// has no active subscription. The company is deleted no sooner than a week later,
-// and only if it is still without one.
+/**
+ * Sent once to a company group's owner when the weekly cleanup finds the company
+ * has no active subscription. The company is deleted no sooner than a week later,
+ * and only if it is still without one.
+ */
 export const CompanyDeletionWarningEmail = ({
   recipientName = "there",
   companyName,

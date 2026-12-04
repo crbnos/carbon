@@ -55,7 +55,7 @@ cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 - Pass `requireOpen` from an ERP receipt route. The engine decides a receipt lot once by itself, and a repeated Reject must stay allowed.
 - Map a grid position to `samples[index]`. Each save reloads the page and the index moves; use `placeSamples`.
 - Add a pass/fail control to a sample of a lot with characteristics. Its status is derived from readings.
-- Change one sampling resolver alone. `resolveSamplingPlan` is in `packages/database/src/sampling.ts` and in `apps/erp/app/modules/quality/samplingStandards.ts` for previews; keep them equal.
+- Change one sampling resolver alone. `resolveSamplingPlan` is in `packages/database/src/sampling.ts` and in `apps/erp/app/modules/quality/quality.utils.ts` for previews; keep them equal.
 
 ## How it connects
 

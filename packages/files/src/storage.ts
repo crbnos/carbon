@@ -30,9 +30,11 @@ import {
  * longer exists.
  */
 export const PRIVATE_PREVIEW_ALIAS = "private";
-// Ephemeral staging for uploads too big for a company bucket's per-object cap
-// (raw CAD, backup archives). 2.5 GB cap; stale objects are pruned by the
-// scheduled cleanup job. Object keys start with the companyId segment.
+/**
+ * Ephemeral staging for uploads too big for a company bucket's per-object cap
+ * (raw CAD, backup archives). 2.5 GB cap; stale objects are pruned by the
+ * scheduled cleanup job. Object keys start with the companyId segment.
+ */
 export const TEMP_STAGING_BUCKET = "temp-staging";
 export const COMPANY_BUCKET_FILE_SIZE_LIMIT = 52428800; // 50 MB
 

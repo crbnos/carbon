@@ -9,13 +9,15 @@ import { getCompanyPrivateBucket, TEMP_STAGING_BUCKET } from "@carbon/files";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
 
-// Resolves a model's optimised / preview artifact storage paths for the
-// progressive ModelPreview (parity with the ERP api+/model.artifacts route).
-// The MES model tab fetches this by modelUploadId (derived from modelPath —
-// modelUpload.id is the model filename) so the viewer only requests artifacts
-// that actually exist, and falls back to the raw upload (WASM tier) otherwise.
-// Returns only paths; the bytes are still served through the auth-checked
-// /file/preview proxy, scoped to the company.
+/**
+ * Resolves a model's optimised / preview artifact storage paths for the
+ * progressive ModelPreview (parity with the ERP api+/model.artifacts route).
+ * The MES model tab fetches this by modelUploadId (derived from modelPath —
+ * modelUpload.id is the model filename) so the viewer only requests artifacts
+ * that actually exist, and falls back to the raw upload (WASM tier) otherwise.
+ * Returns only paths; the bytes are still served through the auth-checked
+ * /file/preview proxy, scoped to the company.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {});
   const { modelUploadId } = params;

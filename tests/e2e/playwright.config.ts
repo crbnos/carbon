@@ -11,7 +11,6 @@ import { join, resolve } from "node:path";
 import { parseEnv, promisify } from "node:util";
 import { reachedTests } from "@carbon/testing/areas";
 import { defineConfig } from "@playwright/test";
-import { sessionFile } from "./context.ts";
 
 // The suite tests the built ERP and the built MES together, in production
 // mode, as they are deployed: the run starts both (`serve.ts`) on free ports,
@@ -33,7 +32,8 @@ const local = parseEnv(
 const localApi = local.PORT_API
   ? `http://localhost:${local.PORT_API}`
   : local.SUPABASE_URL;
-process.env.CARBON_TEST_EMAIL ??= local.DEV_BYPASS_EMAIL;
+if (local.DEV_BYPASS_EMAIL)
+  process.env.CARBON_TEST_EMAIL ??= local.DEV_BYPASS_EMAIL;
 
 const elsewhere = process.env.CARBON_TEST_ERP_URL;
 if (!elsewhere && !localApi) {
@@ -63,29 +63,28 @@ if (since && process.env.CARBON_TEST_REACHED === undefined) {
     (await changedTests(since)) ?? null
   );
 }
-const reached: string[] | null = JSON.parse(
+const changeReached: string[] | null = JSON.parse(
   process.env.CARBON_TEST_REACHED ?? "null"
 );
-
-const isSetup = /\.setup\.e2e\.ts$/;
+// With CARBON_TEST_ALSO (`--also <files>`), these test files run beside the
+// change's: the ones that failed in the run before.
+const also = (process.env.CARBON_TEST_ALSO ?? "")
+  .split(",")
+  .filter(Boolean)
+  .map((file) => `tests/e2e/${file}`);
+const reached = changeReached && [...new Set([...changeReached, ...also])];
 
 export default defineConfig({
   testDir: import.meta.dirname,
   outputDir: resolve(import.meta.dirname, ".e2e/results"),
-  projects: [
-    // Signs in once and onboards a new company: every other test starts from
-    // the session it saves.
-    { name: "setup", testMatch: isSetup },
-    {
-      name: "carbon",
-      testMatch: reached ?? "**/*.e2e.ts",
-      testIgnore: isSetup,
-      dependencies: ["setup"],
-      use: { storageState: sessionFile }
-    }
-  ],
+  // Each worker signs a new person up and sets up a company of its own
+  // (`workerSession` in `test.ts`), so the tests of two workers never meet.
+  testMatch: reached ?? "**/*.e2e.ts",
   use: {
     baseURL: erpUrl,
+    // The browser's language and region, as the tests read dates ("Dec 15,
+    // 2026") and money ("$1,500.00"); else the machine's own decides.
+    locale: "en-US",
     // Asks the apps for less motion: an animation a test does not look at
     // only slows a machine with no GPU (onboarding's background, on CI).
     reducedMotion: "reduce",
@@ -122,6 +121,9 @@ export default defineConfig({
         url: `${erpUrl}/login`,
         reuseExistingServer: false,
         timeout: 120_000,
+        // serve.ts stops the apps it started, a container included; Playwright
+        // otherwise kills it at once and a container keeps running.
+        gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
         env: {
           NODE_ENV: "production",
           ERP_URL: erpUrl,

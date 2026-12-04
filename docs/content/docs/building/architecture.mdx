@@ -418,7 +418,7 @@ returned refusal rolls it back. This is the answer to the "three inserts aren't
 atomic" problem from [Part 2](#part-2-follow-one-click-all-the-way-down):
 
 ```ts
-// updateSortOrder (apps/erp/app/modules/shared/sort-order.ts), which every
+// updateSortOrder (apps/erp/app/modules/shared/shared.service.ts), which every
 // drag-to-reorder route uses: one UPDATE for all the rows, inside a transaction.
 await db.transaction().execute(async (trx) => {
   const { rows } = await sql<{ id: string }>`

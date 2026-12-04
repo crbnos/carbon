@@ -774,8 +774,10 @@ export type InventoryData = {
   warehouseTransfers: WarehouseTransferSpec[];
 };
 
-// The stored columns on quoteLinePrice — every net* and converted* column is
-// GENERATED ALWAYS from these.
+/**
+ * The stored columns on quoteLinePrice — every net* and converted* column is
+ * GENERATED ALWAYS from these.
+ */
 export type PriceBreak = {
   quantity: number;
   unitPrice: number;
@@ -1336,8 +1338,10 @@ export type PurchaseInvoiceSpec = {
   }[];
 };
 
-// `direct` orders are written before the RFQ; `winningQuote` orders are written
-// after it, from the quote that won — the array order is the insertion order.
+/**
+ * `direct` orders are written before the RFQ; `winningQuote` orders are written
+ * after it, from the quote that won — the array order is the insertion order.
+ */
 export type PurchaseOrderSpec =
   | {
       source: "direct";
@@ -1427,10 +1431,12 @@ export type PurchasingData = {
   supplierBankAccounts: (BankAccountSpec & { supplier: string })[];
 };
 
-// Every non-deprecated jobStatus, each one hanging off a real salesOrderLine, so
-// the sales order → job link is exercised at every stage of the lifecycle.
-// "Overdue" / "Due Today" are deliberately absent: they are deprecated stored
-// statuses that the UI derives from dueDate instead.
+/**
+ * Every non-deprecated jobStatus, each one hanging off a real salesOrderLine, so
+ * the sales order → job link is exercised at every stage of the lifecycle.
+ * "Overdue" / "Due Today" are deliberately absent: they are deprecated stored
+ * statuses that the UI derives from dueDate instead.
+ */
 export type JobDeadlineType =
   | "No Deadline"
   | "ASAP"
@@ -1994,11 +2000,13 @@ export type QualityData = {
   risks: RiskSpec[];
 };
 
-// The change type drives what the tier does to the item's methods, so it is a
-// closed union, not a free string.
+/**
+ * The change type drives what the tier does to the item's methods, so it is a
+ * closed union, not a free string.
+ */
 export type ChangeType = "Version" | "Revision" | "New Part";
 
-// The engineering edits a Revision applies to its draft method, in order.
+/** The engineering edits a Revision applies to its draft method, in order. */
 export type BomLineEditSpec =
   | { op: "delete"; component: string }
   | { op: "setQuantity"; component: string; quantity: number }
@@ -2068,10 +2076,12 @@ export type ChangeOrderData = {
   changeOrders: ChangeOrderSpec[];
 };
 
-// Every fixed asset status the UI branches on, so the docs screenshots aren't
-// dead ends: Draft is the ONLY status /x/fixed-asset/:id/register accepts
-// (the loader redirects away otherwise), and the Sell modal requires Active or
-// Fully Depreciated.
+/**
+ * Every fixed asset status the UI branches on, so the docs screenshots aren't
+ * dead ends: Draft is the ONLY status /x/fixed-asset/:id/register accepts
+ * (the loader redirects away otherwise), and the Sell modal requires Active or
+ * Fully Depreciated.
+ */
 export type FixedAssetSpec = {
   key: string;
   className: string;
@@ -2130,9 +2140,11 @@ export type JournalLineDimensionSpec = {
   value: string;
 };
 
-// amount is the class-signed natural balance the journalEntries view decodes:
-// positive on a debit-normal class (Asset/Expense) is a debit, positive on a
-// credit-normal class (Liability/Equity/Revenue) is a credit.
+/**
+ * amount is the class-signed natural balance the journalEntries view decodes:
+ * positive on a debit-normal class (Asset/Expense) is a debit, positive on a
+ * credit-normal class (Liability/Equity/Revenue) is a credit.
+ */
 export type JournalLineSpec = JournalLineAccount & {
   description: string;
   amount: number;
@@ -2800,7 +2812,9 @@ export type WorkflowRunSpec = {
   }[];
 };
 
-// A factory, not a constant: the definitions name ids that only exist once the seed has run.
+/**
+ * A factory, not a constant: the definitions name ids that only exist once the seed has run.
+ */
 export type WorkflowData = {
   build: (refs: { ownerId: string; issueTypeId: string }) => SeedWorkflow[];
   runs: WorkflowRunSpec[];
@@ -2852,7 +2866,9 @@ export type PlanningData = {
   hq: HqPlanningSpec;
 };
 
-// Must stay in step with DATASETS in index.ts — a key with no dataset is unusable.
+/**
+ * Must stay in step with DATASETS in index.ts — a key with no dataset is unusable.
+ */
 export type DatasetKey =
   | "satellite"
   | "robotics"
@@ -2861,8 +2877,10 @@ export type DatasetKey =
   | "motor-line"
   | "defense";
 
-// One industry story's worth of data. The tiers hold the insertion logic; a
-// Dataset holds everything that differs between stories.
+/**
+ * One industry story's worth of data. The tiers hold the insertion logic; a
+ * Dataset holds everything that differs between stories.
+ */
 export type Dataset = {
   key: DatasetKey;
   label: string;
@@ -2892,8 +2910,10 @@ export type Dataset = {
   planning: PlanningData;
 };
 
-// Ids collected as tiers run, so a later tier can reference an earlier one's
-// rows by a stable human key instead of re-querying.
+/**
+ * Ids collected as tiers run, so a later tier can reference an earlier one's
+ * rows by a stable human key instead of re-querying.
+ */
 export type SeedRefs = {
   locations: Record<string, string>;
   shelves: Record<string, string>;
@@ -2970,7 +2990,9 @@ export function emptyRefs(): SeedRefs {
 
 export type Resolved = { companyId: string; userId: string };
 
-// Returns null when the email is unknown — the caller bootstraps in that case.
+/**
+ * Returns null when the email is unknown — the caller bootstraps in that case.
+ */
 export async function resolveCompany(
   client: PoolClient,
   email: string
@@ -2988,7 +3010,7 @@ export async function resolveCompany(
   return row ? { companyId: row.companyId, userId: row.userId } : null;
 }
 
-// Falls back to UTC when the company has no timezone set.
+/** Falls back to UTC when the company has no timezone set. */
 export async function resolveCompanyTimeZone(
   client: PoolClient,
   companyId: string
@@ -3001,7 +3023,9 @@ export async function resolveCompanyTimeZone(
   return row?.timezone ?? "UTC";
 }
 
-// Everything the tiers assume about the company is validated here, before BEGIN.
+/**
+ * Everything the tiers assume about the company is validated here, before BEGIN.
+ */
 export async function buildCtx(
   client: PoolClient,
   companyId: string,

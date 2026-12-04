@@ -23,7 +23,9 @@ import type { JobMethod } from "../../production.utils";
 import type { ItemOrderStatus } from "../../types";
 import { JobOrderStatusBadge } from "./JobOrderStatus";
 
-// Keyed by material id (= the tree node's methodMaterialId); built by the loader.
+/**
+ * Keyed by material id (= the tree node's methodMaterialId); built by the loader.
+ */
 export type JobOrderStatusData = Record<string, ItemOrderStatus>;
 
 const OrderStatusContext = createContext<JobOrderStatusData>({});

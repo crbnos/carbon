@@ -6,7 +6,7 @@ import { parseAbsolute } from "@internationalized/date";
 import { round } from "../precision";
 import type { RecordInstant, RecordQuantity } from "./types";
 
-// Code-unit order, never localeCompare: that depends on the ICU build, so the hash would too.
+/** Code-unit order, never localeCompare: that depends on the ICU build, so the hash would too. */
 export function compareText(a: string | null, b: string | null): number {
   if (a === b) return 0;
   if (a === null) return 1;

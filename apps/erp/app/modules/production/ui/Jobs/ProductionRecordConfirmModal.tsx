@@ -22,7 +22,7 @@ import { path } from "~/utils/path";
 import { productionRecordActionValidator } from "../../production.models";
 import type { ProductionRecordVersion } from "../../types";
 
-// Sends the version's id and hash so the server refuses a stale confirm.
+/** Sends the version's id and hash so the server refuses a stale confirm. */
 export default function ProductionRecordConfirmModal({
   open,
   jobId,

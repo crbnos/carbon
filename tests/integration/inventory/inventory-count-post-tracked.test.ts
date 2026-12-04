@@ -281,8 +281,7 @@ test("an unknown serial is created with its number", async ({ db }) => {
     .select("trackedEntityId")
     .where("id", "=", added.lineId)
     .executeTakeFirstOrThrow();
-  expect(line.trackedEntityId).not.toBeNull();
-  expect(await entity(f, line.trackedEntityId as string)).toEqual({
+  expect(await entity(f, line.trackedEntityId!)).toEqual({
     status: "Available",
     quantity: 1,
     readableId: code

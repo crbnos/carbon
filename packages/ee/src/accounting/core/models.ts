@@ -1366,7 +1366,6 @@ export const SalesOrderSchema = z.object({
   raw: z.record(z.string(), z.any()).optional()
 });
 
-// Sales Invoice schemas
 export const SalesInvoiceLineSchema = z.object({
   id: z.string(),
   invoiceLineType: z.string(),
@@ -1458,7 +1457,6 @@ export const SalesInvoiceSchema = z.object({
   raw: z.record(z.string(), z.any()).optional()
 });
 
-// Bill (Purchase Invoice) schemas
 export const BillLineSchema = z.object({
   id: z.string(),
   description: withNullable(z.string()),
@@ -1508,7 +1506,6 @@ export const BillSchema = z.object({
   raw: z.record(z.string(), z.any()).optional()
 });
 
-// Purchase Order schemas
 export const PurchaseOrderLineSchema = z.object({
   id: z.string(),
   description: withNullable(z.string()),

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { seed } from "@tests/helpers/company";
+import { journalHeader } from "@tests/helpers/database";
 import { createProjectCompany } from "@tests/helpers/project";
 import {
   createReimbursement,
@@ -65,7 +66,9 @@ test("posting debits each coding line and credits the employee payable", async (
 }) => {
   const reimbursement = await createReimbursement(db);
   const result = await postReimbursementTransaction(db, reimbursement.args);
-  expect(result.journalId).toBeDefined();
+  expect(
+    await journalHeader(db, reimbursement.companyId, result.journalId)
+  ).toEqual({ sourceType: "Reimbursement", status: "Posted" });
 
   const journals = await db
     .selectFrom("journal")
@@ -134,7 +137,9 @@ test("an unset employee payable default falls back to the AP trade account", asy
     .execute();
 
   const result = await postReimbursementTransaction(db, reimbursement.args);
-  expect(result.journalId).toBeDefined();
+  expect(
+    await journalHeader(db, reimbursement.companyId, result.journalId)
+  ).toEqual({ sourceType: "Reimbursement", status: "Posted" });
   const lines = await journalLines(reimbursement, result.journalId);
   expect(lines.length).toEqual(3);
   expect(lineByAccount(lines, reimbursement.account("ap"))).toEqual(620);
@@ -205,12 +210,17 @@ test("a legacy costCenterId writes one dimension row on its own line", async ({
 }) => {
   const reimbursement = await createReimbursement(db);
   const result = await postReimbursementTransaction(db, reimbursement.args);
-  expect(result.journalId).toBeDefined();
+  expect(
+    await journalHeader(db, reimbursement.companyId, result.journalId)
+  ).toEqual({ sourceType: "Reimbursement", status: "Posted" });
   const lines = await journalLines(reimbursement, result.journalId);
   const expenseLine = lines.find(
     (line) => line.accountId === reimbursement.account("expense")
   );
-  expect(expenseLine).toBeDefined();
+  expect(expenseLine).toMatchObject({
+    documentType: "Reimbursement",
+    documentId: reimbursement.reimbursementId
+  });
 
   const dimensions = await db
     .selectFrom("journalLineDimension")
@@ -282,7 +292,9 @@ test("generic line dimensions win over the legacy columns and union with them", 
     .execute();
 
   const result = await postReimbursementTransaction(db, reimbursement.args);
-  expect(result.journalId).toBeDefined();
+  expect(
+    await journalHeader(db, reimbursement.companyId, result.journalId)
+  ).toEqual({ sourceType: "Reimbursement", status: "Posted" });
   const lines = await journalLines(reimbursement, result.journalId);
   const expenseLine = lines.find(
     (line) => line.accountId === reimbursement.account("expense")
@@ -290,7 +302,10 @@ test("generic line dimensions win over the legacy columns and union with them", 
   const meals = lines.find(
     (line) => line.accountId === reimbursement.account("expense2")
   );
-  expect(expenseLine).toBeDefined();
+  expect(expenseLine).toMatchObject({
+    documentType: "Reimbursement",
+    documentId: reimbursement.reimbursementId
+  });
   expect(meals).toBeDefined();
 
   const dimensions = await db
@@ -373,7 +388,9 @@ test("void reverses the journal exactly once and copies its dimensions", async (
 }) => {
   const reimbursement = await createReimbursement(db);
   const posted = await postReimbursementTransaction(db, reimbursement.args);
-  expect(posted.journalId).toBeDefined();
+  expect(
+    await journalHeader(db, reimbursement.companyId, posted.journalId)
+  ).toEqual({ sourceType: "Reimbursement", status: "Posted" });
   const originalLines = await journalLines(reimbursement, posted.journalId);
 
   const voidArgs = { ...reimbursement.args, type: "void" as const };
@@ -535,7 +552,9 @@ test("void refuses a reimbursement that a posted payment has already settled", a
 }) => {
   const reimbursement = await createReimbursement(db);
   const posted = await postReimbursementTransaction(db, reimbursement.args);
-  expect(posted.journalId).toBeDefined();
+  expect(
+    await journalHeader(db, reimbursement.companyId, posted.journalId)
+  ).toEqual({ sourceType: "Reimbursement", status: "Posted" });
 
   // The payout: a Posted payment plus the settlement that consumes the
   // reimbursement. `post-memo` refuses the same shape ("Cannot void a

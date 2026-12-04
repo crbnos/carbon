@@ -8,7 +8,9 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
-// The seven functional areas == Carbon's real modules (see RESTRUCTURE_SPEC).
+/**
+ * The seven functional areas == Carbon's real modules (see RESTRUCTURE_SPEC).
+ */
 export type Mod = "sal" | "pur" | "inv" | "itm" | "prd" | "qms" | "acc";
 
 export const MODULES: readonly Mod[] = [
@@ -39,8 +41,10 @@ export type HubStatus =
   | "active"
   | "complete"
   | "archived";
-// Sidebar groups, ordered to mirror the customer's journey: orient → agree on
-// the work → plan it → configure Carbon → train + launch → (internal tools).
+/**
+ * Sidebar groups, ordered to mirror the customer's journey: orient → agree on
+ * the work → plan it → configure Carbon → train + launch → (internal tools).
+ */
 export type PageGroup =
   | "get-started"
   | "align"
@@ -49,7 +53,7 @@ export type PageGroup =
   | "launch"
   | "carbon-only";
 
-// Kinds persisted in implementationCheckState.kind.
+/** Kinds persisted in implementationCheckState.kind. */
 export type StateKind =
   | "gate"
   | "task"
@@ -61,8 +65,10 @@ export type StateKind =
 export type GateValue = "todo" | "prog" | "done";
 export type TaskValue = "todo" | "prog" | "blocked" | "done";
 
-// The signal a nested product step auto-detects against. `null` => manual only
-// (e.g. "run MRP" has no cheap persisted signal).
+/**
+ * The signal a nested product step auto-detects against. `null` => manual only
+ * (e.g. "run MRP" has no cheap persisted signal).
+ */
 export type DetectSignal =
   | "hasItems"
   | "hasMakeMethod"
@@ -71,7 +77,7 @@ export type DetectSignal =
   | "hasTrackedEntity";
 export type Detect = DetectSignal | null;
 
-// A product "do-this-in-Carbon" action nested inside a services step.
+/** A product "do-this-in-Carbon" action nested inside a services step. */
 export interface NestedProductStep {
   key: string; // stable, e.g. "prod:import-bom"
   label: MessageDescriptor;
@@ -88,8 +94,10 @@ export interface NestedProductStep {
   tiers?: Tier[];
 }
 
-// Geometry for a step's bar on the "Timeline at a glance" Gantt. The gate marker
-// sits at the bar's right edge; `color` is the gate's swatch.
+/**
+ * Geometry for a step's bar on the "Timeline at a glance" Gantt. The gate marker
+ * sits at the bar's right edge; `color` is the gate's swatch.
+ */
 export interface GanttBar {
   color: string;
   // Template geometry in WEEKS from project start. The default dates derive from
@@ -115,7 +123,7 @@ export interface StepDef {
   tiers?: Tier[];
 }
 
-// A hub page (sidebar entry + content surface).
+/** A hub page (sidebar entry + content surface). */
 export interface PageDef {
   slug: string; // matches the route filename, e.g. "how-we-work"
   navLabel: MessageDescriptor;
@@ -133,7 +141,9 @@ export interface PageDef {
   docsUrl?: string;
 }
 
-// A fill-in field; ownership drives who may write it (enforced server-side).
+/**
+ * A fill-in field; ownership drives who may write it (enforced server-side).
+ */
 export interface FieldDef {
   key: string; // stable, e.g. "scope.goal"
   label: MessageDescriptor;
@@ -145,7 +155,7 @@ export interface FieldDef {
   defaultValue: string;
 }
 
-// Per-company hub config (implementationHub.exclusions + contacts JSONB).
+/** Per-company hub config (implementationHub.exclusions + contacts JSONB). */
 export interface HubExclusions {
   modules: Mod[];
   pages: string[];
@@ -158,21 +168,25 @@ export interface HubContacts {
   champion?: string;
 }
 
-// Minimal shape of a persisted toggle row — kept here so the pure logic does
-// not depend on the generated Supabase types.
+/**
+ * Minimal shape of a persisted toggle row — kept here so the pure logic does
+ * not depend on the generated Supabase types.
+ */
 export interface CheckStateRow {
   itemKey: string;
   kind: StateKind;
   value: string;
 }
 
-// A per-company fill-in override (implementationFieldValue).
+/** A per-company fill-in override (implementationFieldValue). */
 export interface FieldValueRow {
   fieldKey: string;
   value: string;
 }
 
-// A per-company custom row (implementationRow) — staff-added tasks/risks/etc.
+/**
+ * A per-company custom row (implementationRow) — staff-added tasks/risks/etc.
+ */
 export interface ImplementationRowData {
   id: string;
   collection: string;
@@ -185,38 +199,46 @@ export interface ImplementationRowData {
 // and round-tripped via updateRow — so they stay `string` and are never
 // translated (same rule as collections.ts `newPayload()` seeds).
 
-// Payload shape for a custom Board task.
+/** Payload shape for a custom Board task. */
 export interface CustomTaskPayload {
   label: string;
   owner: Owner;
   status: TaskValue;
 }
 
-// Payload shape for a custom Data Migration / Setup row. "validated" /
-// "configured" is tracked separately as a scopeFlag keyed by the row id (like the
-// template rows). `url` is an optional deep link — Setup rows can point at a
-// screen the way template rows do.
+/**
+ * Payload shape for a custom Data Migration / Setup row. "validated" /
+ * "configured" is tracked separately as a scopeFlag keyed by the row id (like the
+ * template rows). `url` is an optional deep link — Setup rows can point at a
+ * screen the way template rows do.
+ */
 export interface CustomDataPayload {
   object: string;
   today: string;
   url?: string;
 }
 
-// Payload shape for a custom Requirements row. "in scope" is tracked separately
-// as a scopeFlag keyed by the row id (like the template requirements).
+/**
+ * Payload shape for a custom Requirements row. "in scope" is tracked separately
+ * as a scopeFlag keyed by the row id (like the template requirements).
+ */
 export interface CustomRequirementPayload {
   requirement: string;
 }
 
-// Payload shape for a custom Go-Live cutover step. "done" is tracked separately
-// as a check keyed by the row id (like the template cutover steps).
+/**
+ * Payload shape for a custom Go-Live cutover step. "done" is tracked separately
+ * as a check keyed by the row id (like the template cutover steps).
+ */
 export interface CustomGoLivePayload {
   label: string;
 }
 
-// A Project Board task. Grouped under a spine step; its completion is the
-// shared source of truth that the Plan page's checklist derives from (toggling
-// in either place updates the same `task` check state — no drift).
+/**
+ * A Project Board task. Grouped under a spine step; its completion is the
+ * shared source of truth that the Plan page's checklist derives from (toggling
+ * in either place updates the same `task` check state — no drift).
+ */
 export interface BoardTask {
   key: string; // stable board key (taskKey(key) => itemKey)
   label: MessageDescriptor;

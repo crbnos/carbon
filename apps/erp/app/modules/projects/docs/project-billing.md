@@ -33,11 +33,11 @@ cd packages/ee && pnpm exec vitest list src/project-revenue
 ## Where to start reading
 
 - Bill rates, funding, invoice lines, holds: `packages/utils/src/project-billing.ts`.
-- T&M items: `buildContractBillableItem`, `generateTimeAndMaterialsItems` (`apps/erp/app/modules/projects/project-posting.ts`).
+- T&M items: `buildContractBillableItem`, `generateTimeAndMaterialsItems` (`apps/erp/app/modules/projects/projects.service.ts`).
 - Cost Plus items and Percent Complete: `packages/ee/src/project-revenue/`.
-- The run's community side: `apps/erp/app/modules/accounting/project-revenue.ts` (`progressLedgerRows`, `selectUnrelievedCost`, `writeCostRelief`).
+- The run's community side: `progressLedgerRows`, `selectUnrelievedCost`, `writeCostRelief` (`apps/erp/app/modules/accounting/accounting.service.ts`).
 - Confirm and amend checks: `checkBillingLines`, `billingBasisMismatch`.
-- Delivery of a Fixed Price part: `apps/erp/app/modules/sales/contract-delivery-billing.ts`.
+- Delivery of a Fixed Price part: `splitBillingRowForDelivery` in `apps/erp/app/modules/sales/sales.service.ts`.
 
 ## Domain terms
 

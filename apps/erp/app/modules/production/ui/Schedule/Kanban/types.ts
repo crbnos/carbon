@@ -117,10 +117,12 @@ const jobItemValidator = baseItemValidator.extend({
 export type OperationItem = z.infer<typeof operationItemValidator>;
 export type JobItem = z.infer<typeof jobItemValidator>;
 
-// An operation batch collapsed to one card on the schedule board. Explicit
-// variant (not an ItemCard boolean): rendered by BatchItemCard, dragged across
-// columns to reassign the batch's work center. `id` is the synthetic sortable
-// id (`batch:<batchId>`); members keep their real ids.
+/**
+ * An operation batch collapsed to one card on the schedule board. Explicit
+ * variant (not an ItemCard boolean): rendered by BatchItemCard, dragged across
+ * columns to reassign the batch's work center. `id` is the synthetic sortable
+ * id (`batch:<batchId>`); members keep their real ids.
+ */
 export type BatchItem = Pick<
   z.infer<typeof baseItemValidator>,
   "id" | "columnId" | "columnType" | "priority" | "title"

@@ -14,8 +14,10 @@ export interface ScopeItem {
   tiers?: Tier[];
 }
 
-// In-scope capabilities. Module-tagged rows drop out (and surface under
-// "out of scope") when their modules are excluded in Setup & Controls.
+/**
+ * In-scope capabilities. Module-tagged rows drop out (and surface under
+ * "out of scope") when their modules are excluded in Setup & Controls.
+ */
 export const SCOPE_IN: ScopeItem[] = [
   {
     label: msg`Accounting: GL, AR, AP, and month-end close`,
@@ -92,7 +94,9 @@ export function scopeAssumptionsForTier(tier: Tier): MessageDescriptor[] {
     : SCOPE_ASSUMPTIONS;
 }
 
-// "How we know we're done" copy, by tier. Self-serve has no acceptance/sign-off.
+/**
+ * "How we know we're done" copy, by tier. Self-serve has no acceptance/sign-off.
+ */
 export function scopeDoneForTier(tier: Tier): MessageDescriptor {
   return tier === "self_serve"
     ? msg`Carbon is configured the way your company runs, your data is loaded, and your team is confident using it. When that's true, you're ready to go live.`
@@ -101,6 +105,8 @@ export function scopeDoneForTier(tier: Tier): MessageDescriptor {
 
 export const SCOPE_GOAL_DEFAULT: MessageDescriptor = msg`Get live on Carbon: one system running quoting, purchasing, the shop floor, inventory, and finance, replacing the current tools.`;
 
-// Self-serve page intro — no commercial agreement / legal sign-off, unlike the
-// paid lead in PAGE_COPY.scope.
+/**
+ * Self-serve page intro — no commercial agreement / legal sign-off, unlike the
+ * paid lead in PAGE_COPY.scope.
+ */
 export const SCOPE_LEAD_SELF_SERVE: MessageDescriptor = msg`Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below.`;

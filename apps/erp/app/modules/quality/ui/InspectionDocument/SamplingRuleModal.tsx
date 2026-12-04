@@ -28,14 +28,16 @@ import type {
   InspectionSeverity,
   SamplingPlanType,
   SamplingStandard
-} from "~/modules/quality/samplingStandards";
+} from "~/modules/quality/quality.utils";
 import {
   resolveSamplingPlan,
   standardAqlValues
-} from "~/modules/quality/samplingStandards";
+} from "~/modules/quality/quality.utils";
 
-// One sampling rule, as stored on inspectionDocument (the default) and on
-// inspectionFeature (the per-feature override). All-null = no rule.
+/**
+ * One sampling rule, as stored on inspectionDocument (the default) and on
+ * inspectionFeature (the per-feature override). All-null = no rule.
+ */
 export type SamplingRule = {
   samplingPlanType: SamplingPlanType | null;
   samplingSampleSize: number | null;

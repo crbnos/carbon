@@ -407,9 +407,11 @@ test("Standard mode, add: each call adds a new entry with the requested status",
   expect(logged.data?.status).toEqual("Submitted");
   expect(logged.data?.entryId).not.toEqual(draft.data?.entryId);
   const loggedRow = await f.entry(logged.data!.entryId!);
-  expect(loggedRow.status).toEqual("Submitted");
-  expect(loggedRow.submittedAt).not.toBeNull();
-  expect(loggedRow.note).toEqual("Fixture rework");
+  expect(loggedRow).toMatchObject({
+    status: "Submitted",
+    submittedAt: expect.any(Date),
+    note: "Fixture rework"
+  });
   expect(Number((await f.entry(draft.data!.entryId!)).hours)).toEqual(6);
 
   // A Posted entry in the cell does not stop a second log.

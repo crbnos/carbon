@@ -608,13 +608,15 @@ function ChangeLine({
   );
 }
 
-// Renders one row of the diff. Branches on snapshot key count:
-//   • no snapshot       → raw column name + mono pill (numbers, booleans, ids)
-//   • single-key snap   → humanized FK label + Linear pill (name primary,
-//                         id on hover)
-//   • multi-key snap    → humanized FK header + indented sub-rows per
-//                         snapshot column, with the raw id shown last as a
-//                         muted forensic anchor
+/**
+ * Renders one row of the diff. Branches on snapshot key count:
+ *   • no snapshot       → raw column name + mono pill (numbers, booleans, ids)
+ *   • single-key snap   → humanized FK label + Linear pill (name primary,
+ *                         id on hover)
+ *   • multi-key snap    → humanized FK header + indented sub-rows per
+ *                         snapshot column, with the raw id shown last as a
+ *                         muted forensic anchor
+ */
 export function ChangeRow({
   columnKey,
   change

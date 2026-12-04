@@ -56,17 +56,31 @@ const warns = (code: string) => ({ kind: "warn", code });
 
 describe("POSTING_POLICY", () => {
   it("gives every document-represented type a family and a backing entity, and no journal type a family", () => {
+    const documents: Record<string, unknown> = {};
     for (const sourceType of JOURNAL_ENTRY_SOURCE_TYPES) {
       const entry = POSTING_POLICY[sourceType];
       if (entry.representation === "document") {
-        expect(entry.family, sourceType).toBeDefined();
-        expect(entry.backingEntityType, sourceType).not.toBeUndefined();
+        documents[sourceType] = {
+          family: entry.family,
+          backingEntityType: entry.backingEntityType
+        };
       } else {
         expect(entry.representation, sourceType).toBe("journal");
         expect(entry.family, sourceType).toBeUndefined();
       }
       if (entry.family === "per-line") expect(sourceType).toBe("Payment");
     }
+    // A null backing entity has no document representation yet: it parks.
+    expect(documents).toEqual({
+      "Sales Invoice": { family: "ar", backingEntityType: "invoice" },
+      "Credit Memo": { family: "per-party", backingEntityType: "per-party" },
+      "Sales Return": { family: "ar", backingEntityType: null },
+      "Purchase Invoice": { family: "ap", backingEntityType: "bill" },
+      "Debit Memo": { family: "per-party", backingEntityType: "per-party" },
+      Reimbursement: { family: "ap", backingEntityType: "reimbursement" },
+      "Purchase Return": { family: "ap", backingEntityType: null },
+      Payment: { family: "per-line", backingEntityType: "payment" }
+    });
   });
 
   // Flipping a type's representation changes what reaches the provider.

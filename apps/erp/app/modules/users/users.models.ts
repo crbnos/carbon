@@ -130,9 +130,11 @@ export const createEmployeeValidator = z.object({
 export const US_PERSON_ATTESTATION_REQUIRED =
   "You must confirm a reasonable basis that this individual is a U.S. person";
 
-// ITAR certification — Screen 1 (entity Rider acceptance). The two checkboxes
-// must be checked; z.literal(true) rejects an unchecked/absent box server-side
-// even though the browser also enforces `required`.
+/**
+ * ITAR certification — Screen 1 (entity Rider acceptance). The two checkboxes
+ * must be checked; z.literal(true) rejects an unchecked/absent box server-side
+ * even though the browser also enforces `required`.
+ */
 export const itarEntityCertificationValidator = z.object({
   authorityToBind: z.literal(true, {
     error: "You must confirm your authority to bind"
@@ -151,7 +153,7 @@ export const itarEntityCertificationValidator = z.object({
     .min(1, { message: "Export compliance contact is required" })
 });
 
-// ITAR certification — Screen 2 (user U.S.-Person attestation).
+/** ITAR certification — Screen 2 (user U.S.-Person attestation). */
 export const itarUserCertificationValidator = z.object({
   certifyUsPerson: z.literal(true, {
     error: "You must certify that you are a U.S. Person"
@@ -338,8 +340,10 @@ export const notificationPreferenceValidator = z.object({
   enabled: z.enum(["true", "false"])
 });
 
-// The browser's PushSubscription.toJSON(), plus the endpoint it replaces when
-// the service worker re-subscribes after a pushsubscriptionchange.
+/**
+ * The browser's PushSubscription.toJSON(), plus the endpoint it replaces when
+ * the service worker re-subscribes after a pushsubscriptionchange.
+ */
 export const pushSubscriptionValidator = z.object({
   endpoint: z.string().url(),
   keys: z.object({

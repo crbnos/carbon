@@ -423,7 +423,9 @@ export const TIMECARDS: TimecardSpec[] = [
   { workdaysBack: 1, clockIn: "11:02:00", clockOut: "14:33:00" }
 ];
 
-// None on today itself, so the MES schedule opens on every work center instead of one station.
+/**
+ * None on today itself, so the MES schedule opens on every work center instead of one station.
+ */
 export const PEOPLE_ASSIGNMENTS: PeopleAssignmentSpec[] = [
   { dayOffset: -2, workCenter: "VMC Cell 1", shift: "First Shift" },
   { dayOffset: -1, workCenter: "Turning Cell", shift: "First Shift" },

@@ -72,10 +72,12 @@ export function SectionList({
   return <ul className={cn("divide-y", className)}>{children}</ul>;
 }
 
-// The other card idiom: a padded card for prose/summary blocks (Scope sections,
-// support, etc.). Same design-system composition as `Section` — a titled `Panel`
-// puts its heading in a `CardHeader` over the `CardContent` body; an untitled one
-// is just the `CardContent` surface.
+/**
+ * The other card idiom: a padded card for prose/summary blocks (Scope sections,
+ * support, etc.). Same design-system composition as `Section` — a titled `Panel`
+ * puts its heading in a `CardHeader` over the `CardContent` body; an untitled one
+ * is just the `CardContent` surface.
+ */
 export function Panel({
   title,
   aside,

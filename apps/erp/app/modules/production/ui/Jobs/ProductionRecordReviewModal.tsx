@@ -21,7 +21,7 @@ import { Hidden, Submit, TextArea } from "~/components/Form";
 import { path } from "~/utils/path";
 import { productionRecordActionValidator } from "../../production.models";
 
-// A correction of a Confirmed version needs a reason; the server checks it too.
+/** A correction of a Confirmed version needs a reason; the server checks it too. */
 export default function ProductionRecordReviewModal({
   open,
   jobId,

@@ -22,6 +22,7 @@ import {
   loadSalesInvoiceDocumentIds
 } from "@carbon/database/deposit-scope";
 import { toJson } from "@carbon/database/json";
+import { contractFinancingRequestStatus } from "@carbon/database/lifecycle";
 import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -990,6 +991,11 @@ export async function submitFinancingRequest(
       })
       .where("id", "=", request.id)
       .where("companyId", "=", input.companyId)
+      .where(
+        "status",
+        "in",
+        contractFinancingRequestStatus.from("Submitted", ["Draft"])
+      )
       .execute();
     return Number(series.number);
   });
@@ -1017,6 +1023,11 @@ export async function approveFinancingRequest(
       })
       .where("id", "=", request.id)
       .where("companyId", "=", input.companyId)
+      .where(
+        "status",
+        "in",
+        contractFinancingRequestStatus.from("Approved", ["Submitted"])
+      )
       .execute();
   });
 }
@@ -1055,6 +1066,11 @@ export async function withdrawFinancingRequest(
       })
       .where("id", "=", request.id)
       .where("companyId", "=", input.companyId)
+      .where(
+        "status",
+        "in",
+        contractFinancingRequestStatus.from("Withdrawn", ["Submitted"])
+      )
       .execute();
   });
 }
@@ -1101,7 +1117,11 @@ export async function markFinancingRequestsPaid(
     })
     .where("paymentId", "=", input.paymentId)
     .where("companyId", "=", input.companyId)
-    .where("status", "=", "Approved")
+    .where(
+      "status",
+      "in",
+      contractFinancingRequestStatus.from("Paid", ["Approved"])
+    )
     .execute();
 }
 
@@ -1119,7 +1139,11 @@ export async function reopenFinancingRequests(
     })
     .where("paymentId", "=", input.paymentId)
     .where("companyId", "=", input.companyId)
-    .where("status", "=", "Paid")
+    .where(
+      "status",
+      "in",
+      contractFinancingRequestStatus.from("Approved", ["Paid"])
+    )
     .execute();
 }
 

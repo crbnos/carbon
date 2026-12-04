@@ -133,8 +133,11 @@ describe("planned order firm, edit and apply", () => {
     });
     expect(firmed.error).toBeNull();
     const afterFirm = await read(id);
-    expect(afterFirm).toMatchObject({ status: "Firm", firmedBy: USER });
-    expect(afterFirm?.firmedAt).not.toBeNull();
+    expect(afterFirm).toMatchObject({
+      status: "Firm",
+      firmedBy: USER,
+      firmedAt: expect.any(Date)
+    });
 
     const unfirmed = await unfirmPlannedOrder(service, {
       id,
@@ -312,7 +315,11 @@ describe("planned order firm, edit and apply", () => {
     const fromPurchasing = await dismissPurchasingPlanningActions(f.service, {
       planningActionIds: [actionId]
     });
-    expect(fromPurchasing.error).not.toBeNull();
+    expect(fromPurchasing.error).toMatchObject({
+      category: "conflict",
+      message:
+        "Nothing to dismiss — these actions changed since the page loaded"
+    });
     expect(await actionStatus(actionId)).toBe("Open");
 
     const dismissed = await dismissProductionPlanningActions(f.service, {

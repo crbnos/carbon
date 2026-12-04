@@ -130,8 +130,10 @@ export type JobMaterialPurchaseOrderLine = {
   status: Database["public"]["Enums"]["purchaseOrderStatus"] | null;
 };
 
-// An active job that produces a (manufactured) material item — the supply-side
-// counterpart to JobMaterialPurchaseOrderLine.
+/**
+ * An active job that produces a (manufactured) material item — the supply-side
+ * counterpart to JobMaterialPurchaseOrderLine.
+ */
 export type JobMaterialSupplyJobLine = {
   itemId: string | null;
   status: Database["public"]["Enums"]["jobStatus"] | null;
@@ -256,7 +258,9 @@ export type JobOperationBatchEvent = NonNullable<
   Awaited<ReturnType<typeof getJobOperationBatchEvents>>["data"]
 >[number];
 
-// Material properties of one BOM line, as returned by get_batchable_operations.
+/**
+ * Material properties of one BOM line, as returned by get_batchable_operations.
+ */
 export type BatchMaterial = {
   itemReadableId: string | null;
   description: string | null;
@@ -273,10 +277,12 @@ export type BatchMaterial = {
   finishName: string | null;
 };
 
-// A candidate operation for the batch builder. The base shape is the
-// get_batchable_operations RPC row; the batchable-operations API route enriches
-// each with the op's setupTime/setupUnit/dueDate (for the setup-saving and
-// due-spread chips), which the RPC does not return.
+/**
+ * A candidate operation for the batch builder. The base shape is the
+ * get_batchable_operations RPC row; the batchable-operations API route enriches
+ * each with the op's setupTime/setupUnit/dueDate (for the setup-saving and
+ * due-spread chips), which the RPC does not return.
+ */
 export type BatchCandidate = {
   id: string;
   jobId: string;

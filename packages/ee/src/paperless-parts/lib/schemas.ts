@@ -4,7 +4,6 @@
 
 import { z } from "zod";
 
-// Address schema
 export const AddressSchema = z.object({
   id: z.number().optional().nullable(),
   erp_code: z.string().optional().nullable(),
@@ -21,7 +20,6 @@ export const AddressSchema = z.object({
   state: z.string().optional().nullable()
 });
 
-// Account metrics schema
 export const AccountMetricsSchema = z.object({
   order_revenue_all_time: z.number().optional().nullable(),
   order_revenue_last_thirty_days: z.number().optional().nullable(),
@@ -29,7 +27,6 @@ export const AccountMetricsSchema = z.object({
   quotes_sent_last_thirty_days: z.number().optional().nullable()
 });
 
-// Account schema
 export const AccountSchema = z.object({
   erp_code: z.string().optional().nullable(),
   id: z.number().optional().nullable(),
@@ -40,7 +37,6 @@ export const AccountSchema = z.object({
   payment_terms_period: z.number().optional().nullable()
 });
 
-// Contact schema
 export const ContactSchema = z.object({
   account: AccountSchema.optional().nullable(),
   email: z.string().email().optional().nullable(),
@@ -52,7 +48,6 @@ export const ContactSchema = z.object({
   phone_ext: z.string().optional().nullable()
 });
 
-// Company schema for customer
 export const CompanySchema = z.object({
   business_name: z.string().optional().nullable(),
   erp_code: z.string().optional().nullable(),
@@ -63,7 +58,6 @@ export const CompanySchema = z.object({
   phone_ext: z.string().optional().nullable()
 });
 
-// Customer schema
 export const CustomerSchema = z.object({
   id: z.number().optional().nullable(),
   company: CompanySchema.optional().nullable(),
@@ -75,7 +69,6 @@ export const CustomerSchema = z.object({
   phone_ext: z.string().optional().nullable()
 });
 
-// Sales person schema
 export const SalesPersonSchema = z.object({
   first_name: z.string().optional().nullable(),
   last_name: z.string().optional().nullable(),
@@ -84,7 +77,6 @@ export const SalesPersonSchema = z.object({
   erp_code: z.string().optional().nullable()
 });
 
-// Facility schema
 export const FacilitySchema = z.object({
   name: z.string().optional().nullable(),
   address: AddressSchema.optional().nullable(),
@@ -94,7 +86,6 @@ export const FacilitySchema = z.object({
   url: z.string().optional().nullable()
 });
 
-// Costing variable schema
 export const CostingVariableSchema = z.object({
   label: z.string().optional().nullable(),
   variable_class: z.string().optional().nullable(),
@@ -113,7 +104,6 @@ export const CostingVariableSchema = z.object({
     .nullable()
 });
 
-// Shop operation quantity schema
 export const ShopOperationQuantitySchema = z.object({
   price: z.string().optional().nullable(), // API returns as string
   manual_price: z.string().optional().nullable(),
@@ -122,7 +112,6 @@ export const ShopOperationQuantitySchema = z.object({
   quantity: z.number().optional().nullable()
 });
 
-// Shop operation schema
 export const ShopOperationSchema = z.object({
   id: z.number().optional().nullable(),
   category: z.string().optional().nullable(),
@@ -140,7 +129,6 @@ export const ShopOperationSchema = z.object({
   setup_time: z.number().optional().nullable()
 });
 
-// Component schema
 export const ComponentSchema = z.object({
   id: z.number().optional().nullable(),
   child_ids: z.array(z.number()).optional().nullable(),
@@ -171,7 +159,6 @@ export const ComponentSchema = z.object({
   make_quantity: z.number().optional().nullable()
 });
 
-// Order item schema
 export const OrderItemSchema = z.object({
   id: z.number().optional().nullable(),
   components: z.array(ComponentSchema).optional().nullable(),
@@ -201,7 +188,6 @@ export const OrderItemSchema = z.object({
   pricing_items: z.array(z.unknown()).optional().nullable()
 });
 
-// Payment details schema
 export const PaymentDetailsSchema = z.object({
   card_brand: z.string().optional().nullable(),
   card_last4: z.string().optional().nullable(),
@@ -218,7 +204,6 @@ export const PaymentDetailsSchema = z.object({
   total_price: z.string().optional().nullable() // API returns as string
 });
 
-// Shipping option schema
 export const ShippingOptionSchema = z.object({
   customers_account_number: z.string().optional().nullable(),
   customers_carrier: z.string().optional().nullable(),
@@ -226,10 +211,8 @@ export const ShippingOptionSchema = z.object({
   type: z.string().optional().nullable()
 });
 
-// Shipment schema
 export const ShipmentSchema = z.array(z.unknown()); // Empty array in the example
 
-// Main Order schema
 export const OrderSchema = z.object({
   uuid: z.string().uuid().optional().nullable(),
   billing_info: AddressSchema.optional().nullable(),
@@ -268,5 +251,4 @@ export const OrderSchema = z.object({
   quote_rfq_number: z.string().optional().nullable()
 });
 
-// Export the inferred type
 export type Order = z.infer<typeof OrderSchema>;

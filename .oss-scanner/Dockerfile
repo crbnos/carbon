@@ -12,7 +12,7 @@
 # The Node image already has git, g++, make and perl. Every native build and the
 # final image start here, so the package mirror is hit once, not once per stage:
 # four parallel toolchain installs from a slow mirror took 25 minutes on their own.
-FROM node:24.22.1-bookworm AS toolchain
+FROM node:26.14.0-bookworm AS toolchain
 RUN apt-get update && apt-get install -y --no-install-recommends \
       cmake ninja-build libeigen3-dev libopenblas-dev gfortran \
     && rm -rf /var/lib/apt/lists/*
@@ -66,20 +66,26 @@ ENV CI=1 \
     FCL_PREFIX=/opt/fcl LIBCCD_PREFIX=/opt/fcl EIGEN_PREFIX=/usr OCTOMAP_PREFIX=/usr \
     DRACO_PREFIX=/opt/draco
 
-COPY . /src
+# corepack links pnpm into /usr/local/bin, so it is enabled as root. Everything
+# after runs as the node image's node user (uid 1000), which owns what it
+# writes: /src and the Rust toolchain's home.
+# Node 25 and later no longer bundle corepack: 0.36.0 is the one Node 24 shipped.
+RUN npm install --global corepack@0.36.0 && corepack enable
+COPY --chown=node:node . /src
 WORKDIR /src
+USER node
 
 # TypeScript: the same install the production image runs (see /Dockerfile), then
 # both server apps (the ERP build also generates the MCP tool manifest), then the
 # unit tests. All of it, and the Rust dependency download, runs while the native
 # stages compile: OpenCASCADE is the longest step on a small machine.
-RUN corepack enable && pnpm --version
+RUN pnpm --version
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build:erp && pnpm run build:mes
 # Tests run offline. A failure is reported, never fatal.
 RUN timeout 1200 pnpm run test || echo "WARNING: unit tests reported failures"
-COPY --from=rust /usr/local/rustup /usr/local/rustup
-COPY --from=rust /usr/local/cargo /usr/local/cargo
+COPY --chown=node:node --from=rust /usr/local/rustup /usr/local/rustup
+COPY --chown=node:node --from=rust /usr/local/cargo /usr/local/cargo
 RUN cargo fetch --locked
 
 # Rust: the native libraries arrive here. A dev build keeps debug info for the auditor.

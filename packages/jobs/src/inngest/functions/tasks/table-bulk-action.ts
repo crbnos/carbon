@@ -62,9 +62,11 @@ async function removeIdFiles(companyId: string, bulkActionId: string) {
   }
 }
 
-// TODO(scale): this job runs inside the ERP containers (api+/inngest.ts) and shares
-// CPU with web requests. Move table export/bulk jobs to a dedicated worker service
-// before large tenants run many 100k-row bulk actions at the same time.
+/**
+ * TODO(scale): this job runs inside the ERP containers (api+/inngest.ts) and shares
+ * CPU with web requests. Move table export/bulk jobs to a dedicated worker service
+ * before large tenants run many 100k-row bulk actions at the same time.
+ */
 export const tableBulkActionFunction = inngest.createFunction(
   {
     id: "table-bulk-action",

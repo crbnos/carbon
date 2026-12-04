@@ -12,10 +12,12 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { companyValidator } from "~/modules/settings/settings.models";
 import { path, requestReferrer } from "~/utils/path";
 
-// The form lives in the topbar and only posts here. A tab left open across a
-// deployment cannot submit it: React Router reloads the document at this URL
-// instead, which without a loader is a 400. Send that reload back to the page
-// it came from.
+/**
+ * The form lives in the topbar and only posts here. A tab left open across a
+ * deployment cannot submit it: React Router reloads the document at this URL
+ * instead, which without a loader is a 400. Send that reload back to the page
+ * it came from.
+ */
 export function loader({ request }: LoaderFunctionArgs) {
   const referrer = requestReferrer(request);
   throw redirect(

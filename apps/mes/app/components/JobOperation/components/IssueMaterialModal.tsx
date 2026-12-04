@@ -43,6 +43,7 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
 import { getItemReadableId } from "@carbon/utils/items";
@@ -1487,6 +1488,7 @@ function IssueMaterialBody({
         // services) - use ValidatedForm; the issue posting skips the
         // itemLedger for Non-Inventory items but still posts the WIP cost
         <ValidatedForm
+          data-testid={getTestId("form", "operation.issue")}
           key={inventoryMode}
           method="post"
           action={path.to.issue}
@@ -1655,6 +1657,7 @@ function IssueMaterialBody({
               Cancel
             </Button>
             <Button
+              data-testid={getTestId("action", "submit")}
               type="submit"
               variant="primary"
               size="lg"
