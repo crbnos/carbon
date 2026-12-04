@@ -85,6 +85,9 @@ export default defineConfig({
     // The browser's language and region, as the tests read dates ("Dec 15,
     // 2026") and money ("$1,500.00"); else the machine's own decides.
     locale: "en-US",
+    // The browser's clock in UTC, as in CI's container: a date the tests read
+    // is the same day on every machine.
+    timezoneId: "UTC",
     // Asks the apps for less motion: an animation a test does not look at
     // only slows a machine with no GPU (onboarding's background, on CI).
     reducedMotion: "reduce",
@@ -99,9 +102,12 @@ export default defineConfig({
     trace: { mode: "retain-on-failure", snapshots: false },
     launchOptions: {
       args: [
-        // No GPU to use (the runner's container, CI): drawing in Chromium's
-        // own process skips its software GPU process, a fifth of the run.
-        "--disable-gpu",
+        // No GPU to use in the runner's container (Linux: CI, and `crbn test`
+        // off macOS): drawing in Chromium's own process skips its software
+        // GPU process, a fifth of the run. On a Mac the browser runs outside
+        // Docker and draws with the GPU; turned off there, 25 tests took
+        // 443-519 s summed against 381-396 s, and one timed out.
+        ...(process.platform === "linux" ? ["--disable-gpu"] : []),
         // Apps on this machine reach nothing else: a page's calls out (Loom's
         // video in each introduction, which page loads waited for; Sentry;
         // favicons) fail at once. The stack and the apps are on 127.0.0.1,
@@ -169,8 +175,7 @@ export default defineConfig({
   workers: getWorkerConcurrency("e2e", {
     cores: 2,
     memoryGB: 1.5,
-    max: 8,
-    inDocker: true
+    max: 8
   }),
   // The longest test (a picking list: a supplier, three parts, an invoice, a
   // job and its release) takes 68 s on a laptop and ran out of 120 s on CI's

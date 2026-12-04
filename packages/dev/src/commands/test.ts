@@ -464,11 +464,23 @@ async function e2eSuite(
   }
 }
 
+/**
+ * Whether the browsers run on this machine instead of in Playwright's image:
+ * on a Mac, whose Docker VM gives them no GPU (25 tests summed 381-396 s on
+ * the Mac against 607-622 s in Docker), and when a person watches them.
+ */
+function browsersOnHost(options: Pick<TestOptions, "headed">): boolean {
+  return Boolean(options.headed) || process.platform === "darwin";
+}
+
 async function runE2eSuite(
   root: string,
   options: TestOptions,
   running: Running
 ): Promise<Ended> {
+  const e2eDir = join(root, "tests/e2e");
+  const playwright = join(e2eDir, "node_modules/.bin/playwright");
+  const onHost = browsersOnHost(options);
   // The runner image, the stack and the build need nothing of each other, so
   // they start together; the probe waits for the image, and the apps below for
   // the stack and the build. Every one ends before a failure is thrown: one
@@ -478,7 +490,7 @@ async function runE2eSuite(
       const image = await runnerImage(root);
       // Pulled with no time limit: the probe runs the image and has one, and
       // a first pull can take longer than the probe may.
-      if (options.headed) return image;
+      if (onHost) return image;
       const inspected = await execa("docker", ["image", "inspect", image], {
         reject: false
       });
@@ -489,8 +501,18 @@ async function runE2eSuite(
       }
       return image;
     },
+    async browser() {
+      if (!onHost) return;
+      // Playwright's browser of its version, on this machine: downloaded once
+      // into Playwright's cache, then found there in 0.3 s.
+      await execa(
+        playwright,
+        ["install", options.headed ? "chromium" : "chromium-headless-shell"],
+        { cwd: e2eDir, stdout: "inherit", stderr: "inherit" }
+      );
+    },
     async networking() {
-      if (options.headed) return;
+      if (onHost) return;
       if (!(await hostNetworking(await this.$.image))) {
         throw new Error(
           "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."
@@ -578,7 +600,6 @@ async function runE2eSuite(
       : {}),
     ...(process.env.CI ? { CI: process.env.CI } : {})
   };
-  const e2eDir = join(root, "tests/e2e");
   const started = Date.now();
   // What the runner's report says of the run, when this run wrote it.
   const ended = (passed: boolean): Ended => {
@@ -588,11 +609,11 @@ async function runE2eSuite(
     }
     return { passed, ...e2eDetail(JSON.parse(readFileSync(report, "utf8"))) };
   };
-  if (options.headed) {
+  if (onHost) {
     return ended(
       await runInherit(
-        join(e2eDir, "node_modules/.bin/playwright"),
-        ["test", "--headed", ...args],
+        playwright,
+        ["test", ...(options.headed ? ["--headed"] : []), ...args],
         e2eDir,
         runnerEnv
       )

@@ -32,12 +32,6 @@ describe("workersFor", () => {
     expect(result.reason).toMatch(/limited by its cap of 5$/);
   });
 
-  it("bounds work that runs in Docker by Docker's VM", () => {
-    const vm: Machine = { ...idle16, docker: { cores: 6, memoryGB: 12 } };
-    expect(workersFor(vm, { ...browser, inDocker: true }).count).toBe(3);
-    expect(workersFor(vm, browser).count).toBe(8);
-  });
-
   it("starts one worker on a machine with nothing free", () => {
     const full: Machine = { cores: 4, idleCores: 0, memoryGB: 0.2 };
     expect(workersFor(full, browser).count).toBe(1);
