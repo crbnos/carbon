@@ -370,7 +370,7 @@ It builds on macOS and Linux. On Windows, run the stack inside WSL2 and follow t
    sudo apt install build-essential pkg-config libssl-dev curl git cmake ninja-build libfcl-dev libdraco-dev libopenblas-dev
    ```
 
-2. **Rust**, through rustup. Not the distribution's `cargo`: the locked dependencies need Rust 1.88 or later, and Ubuntu's is 1.75. `crbn` checks only that Cargo is installed, not its version: `cargo --version` shows it.
+2. **Rust**, through rustup. Not the distribution's `cargo`: the locked dependencies need Rust 1.88 or later, and Ubuntu's is 1.75. `crbn` refuses an older `cargo` that comes first on PATH and says where it found it.
 
    ```bash
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
@@ -383,9 +383,9 @@ It builds on macOS and Linux. On Windows, run the stack inside WSL2 and follow t
    ./apps/assembler/scripts/build-occt.sh
    ```
 
-4. **Run it**: pick Assembler in `crbn up`. `crbn` first checks steps 1–3 and lists everything still missing, with the commands that install it. It then runs `cargo run --release -p assembler`, building into `~/.cache/carbon-cargo-target`, which every worktree shares: the first build takes several minutes, later ones rebuild only what changed. The `asm |` lines show the build, then `assembler (rust) listening on …` once the service is up; from the worktree root, `curl -sf "$(sed -n 's/^ASSEMBLER_SERVICE_URL=//p' .env.local)/health"` checks it. `crbn up --all` leaves the assembler out while anything is missing.
+4. **Run it**: pick Assembler in `crbn up`. `crbn` first checks steps 1–3 and lists everything still missing, with the commands that install it. It then runs `cargo run --release -p assembler`, building into `~/.cache/carbon-cargo-target`, which every worktree shares: the first build takes several minutes, later ones rebuild only what changed. The `asm |` lines show the build, then `assembler (rust) listening on …` once the service is up; from the worktree root, `curl -sf "$(sed -n 's/^ASSEMBLER_SERVICE_URL=//p' .env.local)/health"` checks it. `crbn up --all` leaves the assembler out while anything is missing, and names what.
 
-A library installed somewhere else: point the build at it with `FCL_PREFIX`, `DRACO_PREFIX` or `OCCT_PREFIX`.
+A library installed somewhere else: point the build at it with `FCL_PREFIX`, `DRACO_PREFIX` or `OCCT_PREFIX`. `crbn` checks those paths, and `build-occt.sh <prefix>` builds OCCT into `OCCT_PREFIX`.
 
 </details>
 

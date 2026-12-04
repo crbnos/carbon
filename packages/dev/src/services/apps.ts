@@ -251,13 +251,6 @@ export function spawnApps(opts: {
 
 const ASSEMBLER_PREFIX = pc.yellow(pc.bold("asm | "));
 
-/** Where the one-time OCCT build lives: per machine, shared by every worktree. */
-function occtPrefix(env: NodeJS.ProcessEnv = process.env): string {
-  return (
-    env.OCCT_PREFIX || join(homedir(), ".cache", "carbon-occt", "8.0.0-p1")
-  );
-}
-
 /**
  * The cargo the assembler runs with: the first on PATH, else rustup's default
  * home — a shell started before Rust was installed has not sourced
@@ -278,234 +271,6 @@ export function cargoBinary(
   return exists(fallback) ? fallback : null;
 }
 
-export type AssemblerDependency =
-  | "rust"
-  | "compiler"
-  | "fcl"
-  | "draco"
-  | "openblas"
-  | "openssl"
-  | "occt";
-
-export type MachineProbe = {
-  env: NodeJS.ProcessEnv;
-  platform: NodeJS.Platform;
-  arch: string;
-  exists: (path: string) => boolean;
-};
-
-const thisMachine = (): MachineProbe => ({
-  env: process.env,
-  platform: process.platform,
-  arch: process.arch,
-  exists: existsSync
-});
-
-function homebrewOpt(machine: MachineProbe, formula: string): string {
-  return machine.arch === "arm64"
-    ? `/opt/homebrew/opt/${formula}`
-    : `/usr/local/opt/${formula}`;
-}
-
-/**
- * The prefix a bridge crate's build.rs compiles against: `<KEY>_PREFIX`, else
- * Homebrew's `opt` layout on macOS, else `/usr`.
- */
-function bridgePrefix(
-  machine: MachineProbe,
-  formula: string,
-  envKey: string
-): string {
-  return (
-    machine.env[`${envKey}_PREFIX`] ||
-    (machine.platform === "darwin" ? homebrewOpt(machine, formula) : "/usr")
-  );
-}
-
-// The linker's and pkg-config's default library directories, multiarch included.
-const LINUX_LIB_DIRS = [
-  "/usr/lib",
-  "/usr/lib64",
-  "/usr/local/lib",
-  "/usr/lib/x86_64-linux-gnu",
-  "/usr/lib/aarch64-linux-gnu"
-];
-
-/**
- * The planner links `-lopenblas` (`ndarray-linalg`'s `openblas-system`). On
- * macOS openblas-src adds only Homebrew's keg to the search path; elsewhere the
- * linker searches its default directories.
- */
-function openblasInstalled(machine: MachineProbe): boolean {
-  const dirs =
-    machine.platform === "darwin"
-      ? [join(homebrewOpt(machine, "openblas"), "lib")]
-      : LINUX_LIB_DIRS;
-  return dirs.some((dir) =>
-    ["libopenblas.dylib", "libopenblas.so", "libopenblas.a"].some((file) =>
-      machine.exists(join(dir, file))
-    )
-  );
-}
-
-function onPath(machine: MachineProbe, command: string): boolean {
-  return (machine.env.PATH ?? "")
-    .split(delimiter)
-    .some((dir) => dir && machine.exists(join(dir, command)));
-}
-
-/**
- * openblas-src's build-dependency openblas-build fetches over native-tls, which
- * is `openssl-sys` everywhere but macOS. Off macOS that crate finds OpenSSL
- * through `OPENSSL_LIB_DIR` with `OPENSSL_INCLUDE_DIR`, else `OPENSSL_DIR`,
- * else pkg-config, in that order (its `build/find_normal.rs`).
- */
-function opensslInstalled(machine: MachineProbe): boolean {
-  const { env, exists } = machine;
-  if (machine.platform === "darwin") return true;
-  if (env.OPENSSL_LIB_DIR && env.OPENSSL_INCLUDE_DIR) {
-    return exists(env.OPENSSL_INCLUDE_DIR);
-  }
-  if (env.OPENSSL_DIR) return exists(env.OPENSSL_DIR);
-  const pkgConfigDirs = [
-    ...(env.PKG_CONFIG_PATH ?? "").split(delimiter).filter(Boolean),
-    ...LINUX_LIB_DIRS.map((dir) => join(dir, "pkgconfig"))
-  ];
-  return (
-    onPath(machine, "pkg-config") &&
-    pkgConfigDirs.some((dir) => exists(join(dir, "openssl.pc")))
-  );
-}
-
-/**
- * Every native dependency the assembler's build still lacks on this machine,
- * all at once, so one install round covers them. OCCT counts as built where
- * occt-bridge's build.rs would use it: `OCCT_PREFIX`, else the cache holding
- * `lib/libTKernel.a`. On macOS the C++ compiler comes with Homebrew's
- * Command Line Tools, so only other platforms check for it.
- */
-export function missingAssemblerDependencies(
-  machine: MachineProbe = thisMachine()
-): AssemblerDependency[] {
-  const { env, exists } = machine;
-  const found: Record<AssemblerDependency, boolean> = {
-    rust: cargoBinary(env, exists) !== null,
-    compiler:
-      machine.platform === "darwin" ||
-      Boolean(env.CXX) ||
-      onPath(machine, "c++"),
-    fcl: exists(join(bridgePrefix(machine, "fcl", "FCL"), "include", "fcl")),
-    draco: exists(
-      join(bridgePrefix(machine, "draco", "DRACO"), "include", "draco")
-    ),
-    openblas: openblasInstalled(machine),
-    openssl: opensslInstalled(machine),
-    occt: env.OCCT_PREFIX
-      ? exists(env.OCCT_PREFIX)
-      : exists(join(occtPrefix(env), "lib", "libTKernel.a"))
-  };
-  return (Object.keys(found) as AssemblerDependency[]).filter(
-    (dependency) => !found[dependency]
-  );
-}
-
-const DEPENDENCY_LABELS: Record<AssemblerDependency, string> = {
-  rust: "Rust (cargo)",
-  compiler: "a C++ compiler",
-  fcl: "FCL, the collision library",
-  draco: "Draco, the mesh compression library",
-  openblas: "OpenBLAS, the planner's linear algebra",
-  openssl: "OpenSSL headers and pkg-config, for openblas-src's build",
-  occt: "the OCCT build"
-};
-
-const HOMEBREW_PACKAGES: Partial<Record<AssemblerDependency, string>> = {
-  fcl: "fcl",
-  draco: "draco",
-  openblas: "openblas"
-};
-
-const APT_PACKAGES: Partial<Record<AssemblerDependency, string>> = {
-  compiler: "build-essential",
-  fcl: "libfcl-dev",
-  draco: "libdraco-dev",
-  openblas: "libopenblas-dev",
-  openssl: "pkg-config libssl-dev"
-};
-
-function missingOcctBuildTools(machine: MachineProbe): string[] {
-  const macOS = machine.platform === "darwin";
-  return [
-    ...(onPath(machine, "cmake") ? [] : ["cmake"]),
-    ...(onPath(machine, "ninja") ? [] : [macOS ? "ninja" : "ninja-build"])
-  ];
-}
-
-/**
- * What the assembler still needs on this machine, as one message that lists
- * every missing dependency and the commands that install them, or null when
- * nothing is missing. `crbn up` checks it before booting anything, because
- * `cargo run --release` would otherwise fail minutes in on a missing tool,
- * header or library. It never installs or builds them itself.
- */
-export function assemblerMissingPrerequisite(
-  machine: MachineProbe = thisMachine()
-): string | null {
-  const instead = "  then re-run, or run without the assembler app.";
-  if (machine.platform === "win32") {
-    return [
-      "Assembler selected, but it builds on macOS and Linux only.",
-      "  On Windows, run crbn inside WSL2 and follow the Linux steps in the",
-      "  README (Optional: the assembler geometry service),",
-      instead
-    ].join("\n");
-  }
-  const missing = missingAssemblerDependencies(machine);
-  if (missing.length === 0) return null;
-
-  const macOS = machine.platform === "darwin";
-  const packages = [
-    ...missing.map((dependency) =>
-      macOS ? HOMEBREW_PACKAGES[dependency] : APT_PACKAGES[dependency]
-    ),
-    ...(missing.includes("occt") ? missingOcctBuildTools(machine) : [])
-  ]
-    .filter(Boolean)
-    .join(" ");
-  // OCCT comes last: build-occt.sh needs the compiler, cmake and ninja.
-  const steps = [
-    ...(packages
-      ? [
-          macOS
-            ? `brew install ${packages}`
-            : `sudo apt install ${packages}   # Debian/Ubuntu; elsewhere the same libraries from your package manager`
-        ]
-      : []),
-    ...(missing.includes("rust")
-      ? [
-          `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh${macOS ? "" : "   # not apt's cargo: too old"}`
-        ]
-      : []),
-    ...(missing.includes("occt")
-      ? [
-          "apps/assembler/scripts/build-occt.sh   # ~15-30 min, every worktree shares it"
-        ]
-      : []),
-    "crbn up   # pick Assembler again"
-  ];
-  return [
-    "Assembler selected, but this machine is missing:",
-    ...missing.map((dependency) =>
-      dependency === "occt"
-        ? `  - ${DEPENDENCY_LABELS.occt} (${occtPrefix(machine.env)})`
-        : `  - ${DEPENDENCY_LABELS[dependency]}`
-    ),
-    "Run every step, in order, from the repo root (once per machine):",
-    ...steps.map((step, index) => `  ${index + 1}. ${step}`),
-    "Or run crbn up without the assembler app."
-  ].join("\n");
-}
-
 /**
  * Cargo's build directory for the assembler. Every worktree builds the same
  * crates, so one shared directory turns each new worktree's first
@@ -523,6 +288,8 @@ export function assemblerCargoTargetDir(env: NodeJS.ProcessEnv): string {
 const auxChildren = new Set<ResultPromise>();
 // The ones whose exit ends a run with no dev servers: not the stripe listener.
 const watchedChildren = new Set<ResultPromise>();
+// The ones crbn itself stopped: their exit is not a failure to report.
+const stoppedChildren = new WeakSet<ResultPromise>();
 
 let auxShutdownHooked = false;
 
@@ -543,8 +310,10 @@ function trackAuxChild(child: ResultPromise, watched = true): ResultPromise {
 
 export function stopAuxApps(): void {
   for (const child of auxChildren) {
-    if (child.nodeChildProcess.exitCode === null)
+    if (child.nodeChildProcess.exitCode === null) {
+      stoppedChildren.add(child);
       killGroup(child.nodeChildProcess);
+    }
   }
 }
 
@@ -558,8 +327,11 @@ export function whenAuxAppExits(): Promise<void> {
 export function spawnAssembler(opts: {
   root: string;
   ports: PortMap;
+  /** The other apps' labels, named when the assembler stops on its own. */
+  alsoRunning?: string[];
+  command?: () => { file: string; args: string[] };
 }): ResultPromise | null {
-  const { root, ports } = opts;
+  const { root, ports, alsoRunning = [] } = opts;
   const port = ports.PORT_ASSEMBLER;
   const prefix = ASSEMBLER_PREFIX;
 
@@ -569,8 +341,10 @@ export function spawnAssembler(opts: {
   // directory is shared across worktrees (`assemblerCargoTargetDir`). Run from
   // the workspace root so cargo resolves the `assembler` package.
   const cargo = cargoBinary();
-  const file = cargo ?? "cargo";
-  const args = ["run", "--release", "-p", "assembler"];
+  const { file, args } = opts.command?.() ?? {
+    file: cargo ?? "cargo",
+    args: ["run", "--release", "-p", "assembler"]
+  };
   const cwd = root;
   // Merge the worktree .env* stack so the assembler shares the same REDIS_URL as
   // the apps (keys are asm:-prefixed, so sharing the logical DB is safe).
@@ -581,9 +355,10 @@ export function spawnAssembler(opts: {
   // Put cargo's own directory first on PATH, so rustc and the rustup proxies
   // resolve even when cargo was found only in ~/.cargo/bin.
   const pathEnv = appEnv.PATH ?? process.env.PATH ?? "";
+  const targetDir = assemblerCargoTargetDir({ ...process.env, ...appEnv });
   const extraEnv: NodeJS.ProcessEnv = {
     ...(cargo ? { PATH: `${dirname(cargo)}${delimiter}${pathEnv}` } : {}),
-    CARGO_TARGET_DIR: assemblerCargoTargetDir({ ...process.env, ...appEnv }),
+    CARGO_TARGET_DIR: targetDir,
     PORT: String(port),
     ASSEMBLER_SERVICE_API_KEY: "dev-local-key",
     ASSEMBLER_DEV_MODE: "true",
@@ -596,6 +371,11 @@ export function spawnAssembler(opts: {
         : "cargo run --release"
     )}\n`
   );
+  if (!existsSync(join(targetDir, "release", "assembler"))) {
+    process.stderr.write(
+      `${prefix}${pc.dim("first build: several minutes; later runs rebuild only what changed")}\n`
+    );
+  }
 
   const child = execa(file, args, {
     cwd,
@@ -609,6 +389,21 @@ export function spawnAssembler(opts: {
   });
 
   prefixOutput(child, prefix, isNoiseLine);
+  // Without this line a failed build or a refused start ends in cargo's last
+  // error while the other apps keep running, and nothing says it stopped.
+  // "close" fires after the output above it is flushed.
+  child.nodeChildProcess.once("close", (code, signal) => {
+    if (code === 0 || stoppedChildren.has(child)) return;
+    const others =
+      alsoRunning.length > 1
+        ? `${alsoRunning.slice(0, -1).join(", ")} and ${alsoRunning.at(-1)} are still running; `
+        : alsoRunning.length === 1
+          ? `${alsoRunning[0]} is still running; `
+          : "";
+    process.stderr.write(
+      `${prefix}${pc.red(`assembler stopped (${code === null ? signal : `exit ${code}`}): see the errors above.`)} ${others}fix it and run crbn up again.\n`
+    );
+  });
 
   return trackAuxChild(child);
 }
