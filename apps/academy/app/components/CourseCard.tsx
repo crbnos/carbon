@@ -48,7 +48,7 @@ export function CourseCard({
         <div className="mt-auto flex flex-col gap-1.5 pt-1">
           <div className="h-[3px] w-full overflow-hidden rounded-full bg-ed-hairline">
             <div
-              className="h-full rounded-full bg-ed-brand transition-[width] duration-500"
+              className="h-full rounded-full bg-ed-brand transition-[width] duration-300 ease-out"
               style={{ width: `${progress.percent}%` }}
             />
           </div>

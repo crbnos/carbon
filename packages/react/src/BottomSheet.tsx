@@ -27,8 +27,11 @@ import {
 import {
   addDragSample,
   type DragSample,
+  isSheetDragPointer,
+  mayStartSheetDrag,
   releaseVelocity,
   rubberBand,
+  type SheetDragPointer,
   shouldDismissSheet
 } from "./utils/drag";
 import { mergeRefs } from "./utils/react";
@@ -100,22 +103,26 @@ const BottomSheetContent = forwardRef<
     const sheetRef = useRef<HTMLDivElement | null>(null);
     const backdropRef = useRef<HTMLDivElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
-    const drag = useRef<{
-      startY: number;
-      height: number;
-      samples: DragSample[];
-      moved: boolean;
-    } | null>(null);
+    const drag = useRef<
+      | (SheetDragPointer & {
+          startY: number;
+          height: number;
+          samples: DragSample[];
+        })
+      | null
+    >(null);
     const canDrag = isPhone && dismissable;
 
     // Phones: drag the grabber down to dismiss, past a third of the sheet or
     // with a flick; a shorter drag springs back.
     const onDragStart = (event: PointerEvent<HTMLDivElement>) => {
       const sheet = sheetRef.current;
+      if (!mayStartSheetDrag(drag.current)) return;
       drag.current = null;
       if (!canDrag || !sheet || event.button !== 0) return;
       if (!startsSheetDrag(event.target, sheet)) return;
       drag.current = {
+        pointerId: event.pointerId,
         startY: event.clientY,
         height: sheet.offsetHeight,
         samples: [{ y: event.clientY, t: event.timeStamp }],
@@ -126,6 +133,7 @@ const BottomSheetContent = forwardRef<
       const state = drag.current;
       const sheet = sheetRef.current;
       if (!state || !sheet) return;
+      if (!isSheetDragPointer(state, event.pointerId)) return;
       const delta = event.clientY - state.startY;
       // Take the pointer only once it moves: captured on the press, the click
       // of a tap would go to the panel, not to what is under it in the header.
@@ -157,6 +165,7 @@ const BottomSheetContent = forwardRef<
       const state = drag.current;
       const sheet = sheetRef.current;
       const backdrop = backdropRef.current;
+      if (!isSheetDragPointer(state, event.pointerId)) return;
       drag.current = null;
       if (!state?.moved || !sheet) return;
       const offset = Math.max(0, event.clientY - state.startY);
