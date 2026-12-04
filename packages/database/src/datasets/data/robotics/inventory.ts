@@ -41,6 +41,14 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
 // Backs the tracked slice of the opening stock above.
 export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   {
+    item: "MAT-SOLDER-PST",
+    shelf: "ESD-Cage",
+    entities: [
+      { readableId: "LOT-SAC305-2607", quantity: 3 },
+      { readableId: "LOT-SAC305-2608", quantity: 1 }
+    ]
+  },
+  {
     item: "ENC-ABS-19",
     shelf: "ESD-Cage",
     entities: [

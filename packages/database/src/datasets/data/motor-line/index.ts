@@ -190,6 +190,7 @@ export const motorLine: Dataset = {
     jobs: [],
     shifts: [],
     genealogyInputs: [],
+    productionRecordInputs: [],
     genealogyAssembly: null,
     eventsJobKey: null,
     productionRecordJobKey: null,

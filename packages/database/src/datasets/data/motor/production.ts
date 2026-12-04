@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -429,6 +430,16 @@ export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
   }
 ];
 
+// Purchased lots the production record job consumed. Four coils at 6.5 lb of wire each, drawn from a 30 lb spool lot.
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-CU-18AWG",
+    readableId: "LOT-CU18-2607",
+    quantity: 26,
+    receipt: "receipt:genealogy"
+  }
+];
+
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
   item: "MTR-9000",
   ref: "trackedEntity:mtr-0001",
@@ -524,6 +535,7 @@ export const motorProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
   productionRecordJobKey: "done-coil",

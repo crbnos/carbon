@@ -345,10 +345,11 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
     lines: [
       { item: "MAT-AL6061-BIL", purchaseQuantity: 39, supplierUnitPrice: 4.2 },
       { item: "ENC-ABS-19", purchaseQuantity: 5, supplierUnitPrice: 240 },
-      { item: "MOT-AC-750W", purchaseQuantity: 3, supplierUnitPrice: 640 }
+      { item: "MOT-AC-750W", purchaseQuantity: 3, supplierUnitPrice: 640 },
+      { item: "MAT-SOLDER-PST", purchaseQuantity: 2, supplierUnitPrice: 78 }
     ],
-    // Mints every lot and serial production.genealogyInputs consumes, so the
-    // Production Record's material purchases trace each one to this receipt.
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
     receipt: {
       ref: "receipt:genealogy",
       status: "Posted",
@@ -391,6 +392,16 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
             { readableId: "MOT750-SN-0042", quantity: 1 },
             { readableId: "MOT750-SN-0043", quantity: 1 }
           ]
+        },
+        {
+          item: "MAT-SOLDER-PST",
+          orderQuantity: 2,
+          outstandingQuantity: 0,
+          receivedQuantity: 2,
+          unitPrice: 78,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-SAC305-2606"
         }
       ]
     }

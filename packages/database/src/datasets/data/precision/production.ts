@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -426,6 +427,16 @@ export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
   }
 ];
 
+// Purchased lots the production record job consumed. Eight flanges at 4 lb of bar each: the whole lot.
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-SS304-BAR",
+    readableId: "LOT-SS304-2609",
+    quantity: 32,
+    receipt: "receipt:genealogy"
+  }
+];
+
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
   item: "HMA-4000",
   ref: "trackedEntity:hma-0001",
@@ -521,6 +532,7 @@ export const precisionProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
   productionRecordJobKey: "done-flange",

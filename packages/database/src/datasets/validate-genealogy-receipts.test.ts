@@ -7,6 +7,7 @@ import { motor } from "./data/motor/index.ts";
 import type {
   Dataset,
   GenealogyInputSpec,
+  ProductionRecordInputSpec,
   PurchaseOrderSpec,
   ReceiptSpec
 } from "./types.ts";
@@ -138,6 +139,69 @@ describe("genealogy inputs bought on a receipt", () => {
     );
     expect(violations).toContainEqual(
       expect.stringContaining("collides with another tracked entity readableId")
+    );
+  });
+});
+
+describe("production record inputs bought on a receipt", () => {
+  const withRecordInputs = (
+    edit: (input: ProductionRecordInputSpec) => ProductionRecordInputSpec
+  ): Dataset => ({
+    ...motor,
+    production: {
+      ...motor.production,
+      productionRecordInputs: motor.production.productionRecordInputs.map(edit)
+    }
+  });
+  const recordViolations = (dataset: Dataset) =>
+    validateDataset(dataset).filter(
+      (v) => v.includes("receipt") || v.includes("productionRecordInputs")
+    );
+
+  it("accepts a partial draw from a lot a Posted receipt minted", () => {
+    expect(recordViolations(withRecordInputs((i) => i))).toEqual([]);
+  });
+
+  it("rejects an input no receipt line mints", () => {
+    expect(
+      recordViolations(
+        withRecordInputs((input) => ({ ...input, readableId: "LOT-CU18-9999" }))
+      )
+    ).toEqual([expect.stringContaining('line that mints "LOT-CU18-9999"')]);
+  });
+
+  it("rejects drawing more than the receipt minted", () => {
+    expect(
+      recordViolations(
+        withRecordInputs((input) => ({ ...input, quantity: 31 }))
+      )
+    ).toContainEqual(expect.stringContaining("draw 31, more than the 30"));
+  });
+
+  it("rejects a lot the genealogy already drew whole", () => {
+    expect(
+      recordViolations(
+        withRecordInputs((input) => ({
+          ...input,
+          readableId: "LOT-CU18-2606",
+          quantity: 1
+        }))
+      )
+    ).toEqual([expect.stringContaining("draw 8, more than the 7")]);
+  });
+
+  it("rejects an item off the record job item's BOM", () => {
+    expect(
+      recordViolations(
+        withRecordInputs((input) => ({
+          ...input,
+          item: "MAT-LAM-M19",
+          readableId: "LOT-M19-2605",
+          quantity: 1
+        }))
+      )
+    ).toContainEqual(
+      expect.stringContaining('"MAT-LAM-M19" is not on the BOM')
     );
   });
 });

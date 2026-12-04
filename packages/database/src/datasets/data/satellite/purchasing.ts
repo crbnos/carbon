@@ -342,10 +342,11 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
     lines: [
       { item: "MAT-AL7075-PLT", purchaseQuantity: 4.5, supplierUnitPrice: 12 },
       { item: "BAT-LIION-48V", purchaseQuantity: 1, supplierUnitPrice: 2400 },
-      { item: "RW-010", purchaseQuantity: 4, supplierUnitPrice: 14500 }
+      { item: "RW-010", purchaseQuantity: 4, supplierUnitPrice: 14500 },
+      { item: "MAT-CONFCOAT", purchaseQuantity: 2, supplierUnitPrice: 62 }
     ],
-    // Mints every lot and serial production.genealogyInputs consumes, so the
-    // Production Record's material purchases trace each one to this receipt.
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
     receipt: {
       ref: "receipt:genealogy",
       status: "Posted",
@@ -386,6 +387,16 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
             { readableId: "RW010-SN-0043", quantity: 1 },
             { readableId: "RW010-SN-0044", quantity: 1 }
           ]
+        },
+        {
+          item: "MAT-CONFCOAT",
+          orderQuantity: 2,
+          outstandingQuantity: 0,
+          receivedQuantity: 2,
+          unitPrice: 62,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-CONFCOAT-2606"
         }
       ]
     }

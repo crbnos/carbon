@@ -347,12 +347,12 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
     orderDateOffset: -240,
     lines: [
       { item: "MAT-LAM-M19", purchaseQuantity: 29, supplierUnitPrice: 1.85 },
-      { item: "MAT-CU-18AWG", purchaseQuantity: 7, supplierUnitPrice: 6.4 },
+      { item: "MAT-CU-18AWG", purchaseQuantity: 37, supplierUnitPrice: 6.4 },
       { item: "MAG-NDFB-45", purchaseQuantity: 24, supplierUnitPrice: 18.5 },
       { item: "ENC-INC-2048", purchaseQuantity: 1, supplierUnitPrice: 96 }
     ],
-    // Mints every lot and serial production.genealogyInputs consumes, so the
-    // Production Record's material purchases trace each one to this receipt.
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
     receipt: {
       ref: "receipt:genealogy",
       status: "Posted",
@@ -373,13 +373,16 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
         },
         {
           item: "MAT-CU-18AWG",
-          orderQuantity: 7,
+          orderQuantity: 37,
           outstandingQuantity: 0,
-          receivedQuantity: 7,
+          receivedQuantity: 37,
           unitPrice: 6.4,
           requiresBatchTracking: true,
           toShelf: "A1-L3",
-          lotNumber: "LOT-CU18-2606",
+          units: [
+            { readableId: "LOT-CU18-2606", quantity: 7 },
+            { readableId: "LOT-CU18-2607", quantity: 30 }
+          ],
           lotExpiresOffset: 40
         },
         {

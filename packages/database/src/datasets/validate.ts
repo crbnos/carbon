@@ -1038,8 +1038,11 @@ export function onHandLedger(
       }
     }
   }
-  // A genealogy input bought on a receipt is consumed off its receipt shelf.
-  for (const input of dataset.production.genealogyInputs) {
+  // A lot bought on a receipt is consumed off its receipt shelf.
+  for (const input of [
+    ...dataset.production.genealogyInputs,
+    ...dataset.production.productionRecordInputs
+  ]) {
     if (input.receipt === undefined) continue;
     const found = receiptLineMinting(dataset, input);
     if (typeof found === "string") continue;
@@ -1119,8 +1122,8 @@ function mintedIds(
 }
 
 /**
- * The Posted receipt line that mints a genealogy input and the quantity it
- * mints for it, or why there is none.
+ * The Posted receipt line that mints a consumed lot or serial and the quantity
+ * it mints for it, or why there is none.
  */
 function receiptLineMinting(
   dataset: Dataset,
@@ -1447,6 +1450,10 @@ export function foundation(ctx: ValidationCtx): void {
     ["purchasing.purchaseOrders", dataset.purchasing.purchaseOrders],
     ["production.jobs", dataset.production.jobs],
     ["production.genealogyInputs", dataset.production.genealogyInputs],
+    [
+      "production.productionRecordInputs",
+      dataset.production.productionRecordInputs
+    ],
     ["production.pickingLists", dataset.production.pickingLists],
     ["production.materialRequests", dataset.production.materialRequests],
     ["quality.workflows", dataset.quality.workflows],
@@ -4812,10 +4819,42 @@ export function eventsJobAndPicking(ctx: ValidationCtx): void {
 export function genealogy(ctx: ValidationCtx): void {
   const { dataset, ix, fail, need } = ctx;
   const { lots } = ix;
+  // What each receipt lot mints and what the genealogy and the production
+  // record job draw from it: together they cannot take more than it holds.
+  const draws = new Map<string, { minted: number; drawn: number }>();
+  const drawFromReceipt = (
+    where: string,
+    input: {
+      item: string;
+      readableId: string;
+      quantity: number;
+      receipt: string;
+    }
+  ): number | undefined => {
+    const found = receiptLineMinting(dataset, input);
+    if (typeof found === "string") {
+      fail(`${where}: ${found}`);
+      return undefined;
+    }
+    if (!lots.receiptLotIds.has(input.readableId)) {
+      fail(
+        `${where}: receipt "${input.receipt}" does not mint "${input.readableId}" (its line is rejected)`
+      );
+      return undefined;
+    }
+    const lot = draws.get(input.readableId) ?? {
+      minted: found.quantity,
+      drawn: 0
+    };
+    lot.drawn += input.quantity;
+    draws.set(input.readableId, lot);
+    return found.quantity;
+  };
+
   // A genealogy input without a receipt is a historical lot/serial that tier
   // 06 CREATES as a consumed entity — it must not collide with an on-hand or
   // received entity's readableId, or the UI shows two entities under one id.
-  // One with a receipt consumes the entity that receipt's line minted.
+  // One with a receipt consumes the whole entity that receipt's line minted.
   const genealogyIds = new Set<string>();
   for (const input of dataset.production.genealogyInputs) {
     const where = `production.genealogyInputs "${input.readableId}"`;
@@ -4826,16 +4865,13 @@ export function genealogy(ctx: ValidationCtx): void {
       );
     }
     if (input.receipt !== undefined) {
-      const found = receiptLineMinting(dataset, input);
-      if (typeof found === "string") {
-        fail(`${where}: ${found}`);
-      } else if (!lots.receiptLotIds.has(input.readableId)) {
+      const minted = drawFromReceipt(where, {
+        ...input,
+        receipt: input.receipt
+      });
+      if (minted !== undefined && round(minted) !== round(input.quantity)) {
         fail(
-          `${where}: receipt "${input.receipt}" does not mint "${input.readableId}" (its line is rejected)`
-        );
-      } else if (round(found.quantity) !== round(input.quantity)) {
-        fail(
-          `${where}: quantity ${input.quantity} is not the ${found.quantity} receipt "${input.receipt}" minted`
+          `${where}: quantity ${input.quantity} is not the ${minted} receipt "${input.receipt}" minted`
         );
       }
     } else if (lots.receiptLotIds.has(input.readableId)) {
@@ -4846,6 +4882,36 @@ export function genealogy(ctx: ValidationCtx): void {
     }
     genealogyIds.add(input.readableId);
   }
+
+  // Tier 06 issues each against the record job's jobMaterial of its item.
+  const recordKey = dataset.production.productionRecordJobKey;
+  const recordJob = ix.jobByKey.get(recordKey ?? "");
+  const recordComponents = recordJob
+    ? ix.bom.componentsOf(recordJob.item)
+    : new Set<string>();
+  for (const input of dataset.production.productionRecordInputs) {
+    const where = `production.productionRecordInputs "${input.readableId}"`;
+    need("item", where, input.item);
+    if (!recordJob) {
+      fail(`${where}: no production.productionRecordJobKey job consumes it`);
+    } else if (!recordComponents.has(input.item)) {
+      fail(
+        `${where}: "${input.item}" is not on the BOM of "${recordJob.item}", the record job's item`
+      );
+    }
+    if (!(input.quantity > 0)) {
+      fail(`${where}: quantity ${input.quantity} must be above 0`);
+    }
+    drawFromReceipt(where, input);
+  }
+  for (const [readableId, lot] of draws) {
+    if (round(lot.drawn) > round(lot.minted)) {
+      fail(
+        `receipt lot "${readableId}": genealogy and production record inputs draw ${round(lot.drawn)}, more than the ${lot.minted} its receipt minted`
+      );
+    }
+  }
+
   const genealogyAssembly = dataset.production.genealogyAssembly;
   if (!genealogyAssembly) return;
   need("item", "production.genealogyAssembly", genealogyAssembly.item);
@@ -8491,6 +8557,7 @@ export function datasetScope(ctx: ValidationCtx): void {
     ["production.jobs", production.jobs],
     ["production.shifts", production.shifts],
     ["production.genealogyInputs", production.genealogyInputs],
+    ["production.productionRecordInputs", production.productionRecordInputs],
     ["production.pickingLists", production.pickingLists],
     ["production.materialRequests", production.materialRequests],
     ["quality.workflows", quality.workflows],

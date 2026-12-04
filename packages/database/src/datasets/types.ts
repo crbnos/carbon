@@ -1526,6 +1526,15 @@ export type GenealogyInputSpec = {
   receipt?: string;
 };
 
+export type ProductionRecordInputSpec = {
+  /** ctx.refs.items key; a component on the record job item's BOM. */
+  item: string;
+  readableId: string;
+  quantity: number;
+  /** Ref of the Posted receipt whose line minted this lot. */
+  receipt: string;
+};
+
 export type GenealogyAssemblySpec = {
   /** ctx.refs.items key for the unit the job builds. */
   item: string;
@@ -1674,6 +1683,12 @@ export type ProductionData = {
   /** Production-event blocks, indexed by operation position — not shift rows. */
   shifts: ShiftEventSpec[][];
   genealogyInputs: GenealogyInputSpec[];
+  /**
+   * Lots the productionRecordJobKey job consumed, each minted by a Posted
+   * receipt line, so its Production Record lists their purchases. A lot drawn
+   * whole is Consumed; a partial draw leaves the rest Available.
+   */
+  productionRecordInputs: ProductionRecordInputSpec[];
   /** Null only on a walkthrough dataset, as are the other job stories below. */
   genealogyAssembly: GenealogyAssemblySpec | null;
   /** JobSpec.key whose operations get production events. */

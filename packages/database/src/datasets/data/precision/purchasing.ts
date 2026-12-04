@@ -353,10 +353,11 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
       { item: "MAT-AL6061-BAR", purchaseQuantity: 44, supplierUnitPrice: 3.85 },
       { item: "MAT-4140-BAR", purchaseQuantity: 14, supplierUnitPrice: 2.75 },
       { item: "BRG-DBL-6205", purchaseQuantity: 4, supplierUnitPrice: 12.4 },
-      { item: "CYL-HYD-40", purchaseQuantity: 2, supplierUnitPrice: 285 }
+      { item: "CYL-HYD-40", purchaseQuantity: 2, supplierUnitPrice: 285 },
+      { item: "MAT-SS304-BAR", purchaseQuantity: 32, supplierUnitPrice: 4.6 }
     ],
-    // Mints every lot and serial production.genealogyInputs consumes, so the
-    // Production Record's material purchases trace each one to this receipt.
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
     receipt: {
       ref: "receipt:genealogy",
       status: "Posted",
@@ -408,6 +409,16 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
             { readableId: "CYL40-SN-0091", quantity: 1 },
             { readableId: "CYL40-SN-0092", quantity: 1 }
           ]
+        },
+        {
+          item: "MAT-SS304-BAR",
+          orderQuantity: 32,
+          outstandingQuantity: 0,
+          receivedQuantity: 32,
+          unitPrice: 4.6,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          lotNumber: "LOT-SS304-2609"
         }
       ]
     }

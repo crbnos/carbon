@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -424,6 +425,16 @@ export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
   }
 ];
 
+// Purchased lots the production record job consumed. Four boards at an eighth of a jar each.
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-SOLDER-PST",
+    readableId: "LOT-SAC305-2606",
+    quantity: 0.5,
+    receipt: "receipt:genealogy"
+  }
+];
+
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
   item: "ROB-2000",
   ref: "trackedEntity:rob-0001",
@@ -519,6 +530,7 @@ export const roboticsProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
   productionRecordJobKey: "done-io-pcb",

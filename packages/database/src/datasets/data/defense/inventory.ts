@@ -40,6 +40,14 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
 // Backs the tracked slice of the opening stock above.
 export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   {
+    item: "MAT-CONFCOAT",
+    shelf: "A2-L1",
+    entities: [
+      { readableId: "LOT-CONFCOAT-2607", quantity: 8 },
+      { readableId: "LOT-CONFCOAT-2608", quantity: 4 }
+    ]
+  },
+  {
     item: "BAT-SMART-11AH",
     shelf: "A1-L2",
     entities: [
