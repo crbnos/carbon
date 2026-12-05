@@ -24,7 +24,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Scope every `ctx.asSystem.supabase` or `ctx.asSystem.pg` query by `ctx.company.id`. Neither applies RLS.
 - Write `ctx.auditUserId` to `createdBy` and `updatedBy`. Pass `ctx.company.id` and `ctx.auditUserId` to building blocks, never values from the input.
 - Read where a request came from with `ctx.origin`, never from an input field. A job, a workflow or a posting passes `NO_ORIGIN`.
-- Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)`. Return a `ServiceError` to roll back.
+- Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)` and read its `Result`.
 - In a route that needs the context itself (a stream, a building block that takes `ctx`), build it with `serviceContext(auth)`. A caller with no session (a public share link) uses `systemContext(...)`.
 - Publish an operation with `@mcp` only when it is safe with nothing but its input. The API runs the gate and `run`, nothing the route does around the call.
 - Use `@mcp read` only on a read gated on `"employee"`. Use `@mcp destructive` to force DESTRUCTIVE.
