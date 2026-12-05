@@ -4,9 +4,12 @@
 
 // A JSON caller has no `undefined`: it leaves a contact field out to keep it
 // and sends null to clear it. The contact and its link to the customer or
-// supplier are written together, or not at all.
+// supplier are written together, or not at all. The write bypasses RLS, so the
+// update itself keeps a customer contact and a supplier contact apart, as the
+// contact's RLS rule does by isCustomer.
 
 import { type Company, seed } from "@tests/helpers/company";
+import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { updateSupplierContact } from "~/modules/purchasing/purchasing.server";
@@ -14,9 +17,16 @@ import { updateCustomerContact } from "~/modules/sales/sales.server";
 
 type Party = "customer" | "supplier";
 
-/** A contact "Ada Lovelace" with a title, linked to the party at its first
- *  location; a second location to move it to. */
-async function contact(company: Company, party: Party) {
+const other = (party: Party): Party =>
+  party === "customer" ? "supplier" : "customer";
+
+/** A contact "Ada Lovelace" with a title and no email, linked to the party
+ *  at its first location; a second location to move it to. */
+async function contact(
+  company: Company,
+  party: Party,
+  person: { lastName?: string | null; email?: string | null } = {}
+) {
   const id = (key: string) => `${company.prefix}-${party}-${key}`;
   const partyId =
     party === "customer" ? company.customerId : company.supplierId;
@@ -28,6 +38,8 @@ async function contact(company: Company, party: Party) {
         firstName: "Ada",
         lastName: "Lovelace",
         title: "Buyer",
+        ...person,
+        isCustomer: party === "customer",
         companyId: company.companyId
       })
       .execute();
@@ -57,26 +69,27 @@ async function contact(company: Company, party: Party) {
           .execute();
       }
     }
+    const link = {
+      id: id("link"),
+      contactId: id("person"),
+      companyId: company.companyId
+    };
     if (party === "customer") {
       await trx
         .insertInto("customerContact")
         .values({
-          id: id("link"),
+          ...link,
           customerId: partyId,
-          contactId: id("person"),
-          customerLocationId: id("location-1"),
-          companyId: company.companyId
+          customerLocationId: id("location-1")
         })
         .execute();
     } else {
       await trx
         .insertInto("supplierContact")
         .values({
-          id: id("link"),
+          ...link,
           supplierId: partyId,
-          contactId: id("person"),
-          supplierLocationId: id("location-1"),
-          companyId: company.companyId
+          supplierLocationId: id("location-1")
         })
         .execute();
     }
@@ -91,7 +104,7 @@ async function contact(company: Company, party: Party) {
 async function stored(company: Company, party: Party, contactId: string) {
   const person = await company.db
     .selectFrom("contact")
-    .select(["firstName", "lastName", "title"])
+    .select(["firstName", "lastName", "title", "email"])
     .where("id", "=", contactId)
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
@@ -101,19 +114,23 @@ async function stored(company: Company, party: Party, contactId: string) {
           .selectFrom("customerContact")
           .select("customerLocationId as locationId")
           .where("contactId", "=", contactId)
+          .where("companyId", "=", company.companyId)
           .executeTakeFirstOrThrow()
       : await company.db
           .selectFrom("supplierContact")
           .select("supplierLocationId as locationId")
           .where("contactId", "=", contactId)
+          .where("companyId", "=", company.companyId)
           .executeTakeFirstOrThrow();
   return { ...person, locationId: link.locationId };
 }
 
+type Ctx = Parameters<typeof updateCustomerContact>[0];
+
 /** Each party's update, with its location under the party's own key. */
 const updates = {
   customer: (
-    ctx: Parameters<typeof updateCustomerContact>[0],
+    ctx: Ctx,
     contactId: string,
     fields: Record<string, string | null>,
     locationId?: string
@@ -124,7 +141,7 @@ const updates = {
       ...(locationId ? { customerLocationId: locationId } : {})
     }),
   supplier: (
-    ctx: Parameters<typeof updateSupplierContact>[0],
+    ctx: Ctx,
     contactId: string,
     fields: Record<string, string | null>,
     locationId?: string
@@ -134,6 +151,13 @@ const updates = {
       contact: fields,
       ...(locationId ? { supplierLocationId: locationId } : {})
     })
+};
+
+const ADA = {
+  firstName: "Ada",
+  lastName: "Lovelace",
+  title: "Buyer",
+  email: null
 };
 
 describe.each(["customer", "supplier"] as const)(
@@ -151,8 +175,7 @@ describe.each(["customer", "supplier"] as const)(
 
       expect(result.error).toBeNull();
       expect(await stored(company, party, contactId)).toEqual({
-        firstName: "Ada",
-        lastName: "Lovelace",
+        ...ADA,
         title: null,
         locationId: first
       });
@@ -188,11 +211,80 @@ describe.each(["customer", "supplier"] as const)(
         message: "Enter a name or an email"
       });
       expect(await stored(company, party, contactId)).toEqual({
-        firstName: "Ada",
-        lastName: "Lovelace",
-        title: "Buyer",
+        ...ADA,
         locationId: first
       });
+    });
+
+    test(`refuses a contact of a ${other(party)}`, async ({ as, company }) => {
+      const { contactId } = await contact(company, other(party));
+
+      const result = await updates[party](as.system(), contactId, {
+        title: null
+      });
+
+      expect(result.error).toMatchObject({
+        category: "rule",
+        message: "Contact not found"
+      });
+      expect((await stored(company, other(party), contactId)).title).toBe(
+        "Buyer"
+      );
+    });
+
+    test("refuses a location of another company", async ({
+      as,
+      company,
+      otherCompany
+    }) => {
+      const { contactId, first } = await contact(company, party);
+      const foreign = await contact(otherCompany, party);
+
+      const result = await updates[party](
+        as.system(),
+        contactId,
+        { title: null },
+        foreign.second
+      );
+
+      expect(result.error).toMatchObject({
+        category: "rule",
+        message: "Location not found"
+      });
+      expect(await stored(company, party, contactId)).toEqual({
+        ...ADA,
+        locationId: first
+      });
+    });
+
+    // Each clear alone leaves a name or an email; both together leave neither.
+    test("refuses the second of two updates that together clear the name and the email", async ({
+      as,
+      company,
+      connect
+    }) => {
+      const { contactId } = await contact(company, party, {
+        lastName: null,
+        email: "ada@example.com"
+      });
+
+      const results = await raceBehindRowLock(
+        connect,
+        { table: "contact", id: contactId },
+        ([{ firstName: null }, { email: null }] as const).map(
+          (fields) => (db: Company["db"]) =>
+            updates[party](as.system({ pg: db }), contactId, fields)
+        )
+      );
+
+      expect(
+        results.map((result) => result.error?.message ?? null).sort()
+      ).toEqual(["Enter a name or an email", null].sort());
+      const after = await stored(company, party, contactId);
+      expect([
+        ["Ada", null],
+        [null, "ada@example.com"]
+      ]).toContainEqual([after.firstName, after.email]);
     });
   }
 );
