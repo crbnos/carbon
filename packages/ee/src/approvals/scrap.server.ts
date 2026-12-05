@@ -524,7 +524,11 @@ export async function getScrapApprovalRequirement(
   }
 
   const expanded = await Promise.all(
-    rules.data.map((rule) => getApproverUserIdsForRule(serviceRole, rule))
+    rules.data.map((rule) =>
+      // An approver list missing a group's members would be read as "no
+      // approver": the scrap is refused with a retry instead.
+      getApproverUserIdsForRule(serviceRole, rule, { failClosed: true })
+    )
   );
   // `approverGroupIds` mixes group ids and user ids; the employee read below
   // keeps only this company's people.

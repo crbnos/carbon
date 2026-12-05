@@ -62,7 +62,11 @@ export function useScrapApproval() {
     settle: (data: unknown) => {
       const next = scrapApprovalPrompt(data);
       if (!next) {
-        // A refused or finished submission: the PIN is never sent twice.
+        // A refused or finished submission: the PIN is never sent twice, and
+        // a retry is sent unsigned. The route asks again when it needs a
+        // sign-off; a resumed batch completion whose approval is recorded
+        // needs none.
+        setPrompt(null);
         setPin("");
         return false;
       }

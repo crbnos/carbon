@@ -28,10 +28,11 @@ export type ScrapApproval = Database["public"]["Views"]["scrapRequests"]["Row"];
 type ScrapApprovalsTableProps = {
   data: ScrapApproval[];
   count: number;
+  isTruncated: boolean;
 };
 
 const ScrapApprovalsTable = memo(
-  ({ data, count }: ScrapApprovalsTableProps) => {
+  ({ data, count, isTruncated }: ScrapApprovalsTableProps) => {
     const { t } = useLingui();
     const currencyFormatter = useCurrencyFormatter();
 
@@ -168,6 +169,7 @@ const ScrapApprovalsTable = memo(
         data={data}
         columns={columns}
         count={count}
+        isTruncated={isTruncated}
         // Newest first; the list is an audit trail, not a worklist.
         sort={null}
         title={t`Scrap Approvals`}

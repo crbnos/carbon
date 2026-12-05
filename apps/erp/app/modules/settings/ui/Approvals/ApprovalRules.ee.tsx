@@ -289,7 +289,7 @@ const ApprovalRules = memo(
                     <CardDescription className="text-sm">
                       <Trans>
                         Require an approver's PIN on the shop floor before scrap
-                        above an estimated material value is recorded
+                        at or above an estimated material value is recorded
                       </Trans>
                     </CardDescription>
                   </div>

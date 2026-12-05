@@ -4685,8 +4685,8 @@ msgstr "Avvicinandosi al limite di {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB."
 msgid "Approval Date"
 msgstr "Data di approvazione"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "L'approvazione è richiesta a questo importo o superiore, fino al minimo della regola successiva"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "L'approvazione è richiesta da questo importo in su e al di sotto del minimo della regola attiva successiva"
 
 msgid "Approval Rejected"
 msgstr "Approvazione rifiutata"
@@ -26997,8 +26997,8 @@ msgstr "Richiedi una firma per approvare gli ordini di acquisto"
 msgid "Require a Supplier Contact and Location"
 msgstr "Richiedi un contatto fornitore e un'ubicazione"
 
-msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
-msgstr "Richiedi il PIN di un approvatore in officina prima di registrare uno scarto con valore stimato del materiale superiore a una soglia"
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Richiedere il PIN di un approvatore in reparto prima di registrare uno scarto pari o superiore a un valore stimato del materiale"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Richiedi un operatore assegnato prima che lo scheduler assegni il lavoro a un'ubicazione. Quando attivato, i centri di lavoro non staffati non ricevono lavoro e un'operazione senza copertura di manodopera appare come non programmabile. I centri di lavoro lights-out (24×7) sono esentati."
@@ -28495,8 +28495,8 @@ msgstr "Scartare l'unità"
 msgid "Scrap Unit"
 msgstr "Unità da scartare"
 
-msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
-msgstr "Lo scarto il cui valore stimato di materiale è pari o superiore a questo valore, fino al minimo della regola successiva, richiede il PIN di un approvatore sul tablet. 0 indica tutti gli scarti."
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Lo scarto il cui valore stimato del materiale è pari o superiore a questo, e inferiore al minimo della regola attiva successiva, richiede il PIN di un approvatore sul tablet. 0 indica ogni scarto; non consente agli approvatori di questa regola di approvare i livelli superiori."
 
 msgid "Scrapped"
 msgstr "Scartato"

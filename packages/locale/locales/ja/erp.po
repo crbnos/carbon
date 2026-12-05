@@ -4685,8 +4685,8 @@ msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MBの上限に近づいています。"
 msgid "Approval Date"
 msgstr "承認日"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "この金額以上で次のルールの最小値までの承認が必要です"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "この金額以上、かつ次の有効なルールの最小値未満の場合に承認が必要です"
 
 msgid "Approval Rejected"
 msgstr "承認却下"
@@ -26997,8 +26997,8 @@ msgstr "発注書を承認するには署名が必要です"
 msgid "Require a Supplier Contact and Location"
 msgstr "仕入先の担当者と拠点が必須"
 
-msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
-msgstr "見積材料費を超えるスクラップを記録する前に、製造現場で承認者のPINを必須にする"
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "推定材料価値以上のスクラップを記録する前に、現場で承認者の PIN を要求する"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "スケジューラがある拠点に作業を配置する前に、割当済の作業者を必要とします。オンの場合、スタッフなしの作業区は作業を取得せず、配置された人員がいない工程はスケジュール不可として表示されます。ライトアウト（24×7）作業区は除外されます。"
@@ -28495,8 +28495,8 @@ msgstr "ユニットをスクラップにする"
 msgid "Scrap Unit"
 msgstr "スクラップユニット"
 
-msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
-msgstr "見積材料費がこの金額以上で、次のルールの最小金額未満のスクラップには、タブレットで承認者のPINが必要です。0の場合はすべてのスクラップが対象です。"
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "推定材料価値がこの値以上で、次の有効なルールの最小値未満のスクラップには、タブレットでの承認者の PIN が必要です。0 はすべてのスクラップを意味します。このルールの承認者が上位の階層を承認できるようにはなりません。"
 
 msgid "Scrapped"
 msgstr "スクラップ済み"

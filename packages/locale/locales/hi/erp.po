@@ -4685,8 +4685,8 @@ msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MB सीमा के करीब प�
 msgid "Approval Date"
 msgstr "अनुमोदन तारीख"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "इस राशि पर या इससे अधिक पर अनुमोदन आवश्यक है, अगले नियम की न्यूनतम राशि तक"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "इस राशि या उससे अधिक, और अगले सक्रिय नियम की न्यूनतम राशि से कम पर अनुमोदन आवश्यक है"
 
 msgid "Approval Rejected"
 msgstr "अनुमोदन अस्वीकृत"
@@ -26997,8 +26997,8 @@ msgstr "क्रय आदेशों को अनुमोदित कर�
 msgid "Require a Supplier Contact and Location"
 msgstr "आपूर्तिकर्ता संपर्क और स्थान की आवश्यकता है"
 
-msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
-msgstr "अनुमानित सामग्री मूल्य से अधिक का स्क्रैप दर्ज करने से पहले शॉप फ्लोर पर अनुमोदक का PIN अनिवार्य करें"
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "अनुमानित सामग्री मूल्य के बराबर या उससे अधिक का स्क्रैप दर्ज करने से पहले शॉप फ़्लोर पर अनुमोदक का PIN आवश्यक करें"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "शेड्यूलर किसी स्थान पर काम रखने से पहले एक असाइन किया गया ऑपरेटर आवश्यक करें। जब सक्षम हो, तो अनस्टाफ्ड वर्क सेंटर को कोई काम नहीं मिलते और कोई मानव कवरेज के बिना एक ऑपरेशन गैर-शेड्यूल करने योग्य दिखाई देता है। लाइट-आउट (24×7) वर्क सेंटर छूट प्राप्त हैं।"
@@ -28495,8 +28495,8 @@ msgstr "इकाई को स्क्रैप करें"
 msgid "Scrap Unit"
 msgstr "स्क्रैप इकाई"
 
-msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
-msgstr "जिस स्क्रैप का अनुमानित सामग्री मूल्य इससे अधिक या इसके बराबर हो, और अगले नियम की न्यूनतम सीमा से पहले तक हो, उसके लिए टैबलेट पर अनुमोदक का PIN चाहिए। 0 का अर्थ है हर स्क्रैप।"
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "जिस स्क्रैप का अनुमानित सामग्री मूल्य इसके बराबर या उससे अधिक है, और अगले सक्रिय नियम की न्यूनतम राशि से कम है, उसके लिए टैबलेट पर अनुमोदक का PIN आवश्यक है। 0 का अर्थ है हर स्क्रैप; इससे इस नियम के अनुमोदक उच्च स्तरों को अनुमोदित नहीं कर सकते।"
 
 msgid "Scrapped"
 msgstr "स्क्रैप किया गया"
