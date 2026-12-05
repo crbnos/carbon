@@ -13,7 +13,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 ## Do
 
 - Put MES services flat in `apps/mes/app/services/{name}.service.ts`, and MES server-only helpers in `{name}.server.ts` beside them. MES has no `modules/` tree.
-- In `run`, return the value or `ctx.error(category, message, cause)`. Callers get `{ data, error }`, never a throw.
+- In `run`, return the value or a refusal from `@carbon/api/refusal`. Callers get a `Result`, never a throw.
 - Give `permission` each page the function needs and the lowest level there: `{ "inventory.receipts": "Edit" }`. The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
@@ -24,7 +24,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Scope every `ctx.asSystem.supabase` or `ctx.asSystem.pg` query by `ctx.company.id`. Neither applies RLS.
 - Write `ctx.auditUserId` to `createdBy` and `updatedBy`. Pass `ctx.company.id` and `ctx.auditUserId` to building blocks, never values from the input.
 - Read where a request came from with `ctx.origin`, never from an input field. A job, a workflow or a posting passes `NO_ORIGIN`.
-- Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)`. Return a `CarbonError` to roll back.
+- Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)`. Return a `ServiceError` to roll back.
 - In a route that needs the context itself (a stream, a building block that takes `ctx`), build it with `serviceContext(auth)`. A caller with no session (a public share link) uses `systemContext(...)`.
 - Publish an operation with `@mcp` only when it is safe with nothing but its input. The API runs the gate and `run`, nothing the route does around the call.
 - Use `@mcp read` only on a read gated on `"employee"`. Use `@mcp destructive` to force DESTRUCTIVE.
