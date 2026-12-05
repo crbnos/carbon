@@ -25,8 +25,9 @@
 import {
   addWorkingTime,
   type CalendarWindow,
-  coversInstant,
-  findSlot
+  findSlot,
+  nextWorkingInstant,
+  unionWindows
 } from "./calendar-utils.ts";
 import type { WaitAttribution } from "./conflict-messages.ts";
 import { businessDayFromMs, HOUR_MS } from "./date-utils.ts";
@@ -142,90 +143,118 @@ export function formatBlockingJobs(
 }
 
 /**
- * Machine freeness of [start, end): capacity is 1, so any overlapping
- * reservation makes the interval busy. Returns the earliest overlapping
- * reservation end as the retry hint.
+ * Machine freeness over one work center's reservations: capacity is 1, so any
+ * overlapping reservation makes [start, end) busy. The retry hint is the
+ * earliest overlapping reservation end.
  */
-function machineIsFree(
-  capacity: ResourceCapacityData,
-  start: number,
-  end: number
-): { free: boolean; nextTryAfter?: number } {
-  let earliestEnd: number | null = null;
-  for (const r of capacity.reservations) {
-    if (r.startAt < end && r.endAt > start) {
-      const re = r.endAt;
-      if (earliestEnd === null || re < earliestEnd) {
-        earliestEnd = re;
-      }
+function machineCalendar(reservations: ReservationInterval[]) {
+  const byEnd = [...reservations].sort((a, b) => a.endAt - b.endAt);
+  return (
+    start: number,
+    end: number
+  ): { free: boolean; nextTryAfter?: number } => {
+    for (
+      let i = firstAfter(byEnd, start, (r) => r.endAt);
+      i < byEnd.length;
+      i++
+    ) {
+      const r = byEnd[i]!;
+      if (r.startAt < end) return { free: false, nextTryAfter: r.endAt };
     }
-  }
-  if (earliestEnd !== null) {
-    return { free: false, nextTryAfter: earliestEnd };
-  }
-  return { free: true };
+    return { free: true };
+  };
 }
 
-/** A member is available at instant t when on shift and not already booked. */
-function memberAvailableAt(
-  member: EligibleMember,
-  busy: ReservationInterval[],
+/** The index of the first item whose key is past `at`; `items` ascend by key. */
+function firstAfter<T>(items: T[], at: number, keyOf: (item: T) => number) {
+  let lo = 0;
+  let hi = items.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (keyOf(items[mid]!) > at) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/** A member with their bookings merged, so a moment is one lookup. */
+type RosterMember = EligibleMember & {
+  bookings: CalendarWindow[];
+  bookedMs: number;
+};
+
+function rosterOf(
+  members: EligibleMember[],
+  busyByEmployee: Map<string, ReservationInterval[]>
+): RosterMember[] {
+  return members.map((member) => {
+    const busy = busyByEmployee.get(member.employeeId) ?? [];
+    return {
+      ...member,
+      bookings: unionWindows([
+        busy.map((r) => ({ start: r.startAt, end: r.endAt }))
+      ]),
+      bookedMs: busy.reduce((sum, r) => sum + (r.endAt - r.startAt), 0)
+    };
+  });
+}
+
+/** Whether a member is on shift and not booked at `t`, and until when that holds. */
+function availabilityAt(
+  member: RosterMember,
   t: number
-): boolean {
-  if (!coversInstant(member.windows, t)) return false;
-  return !busy.some((r) => r.startAt <= t && r.endAt > t);
+): { free: boolean; until: number } {
+  const endOf = (w: CalendarWindow) => w.end;
+  const shift = member.windows[firstAfter(member.windows, t, endOf)];
+  if (!shift) return { free: false, until: Number.POSITIVE_INFINITY };
+  if (shift.start > t) return { free: false, until: shift.start };
+  const booking = member.bookings[firstAfter(member.bookings, t, endOf)];
+  if (!booking) return { free: true, until: shift.end };
+  return booking.start > t
+    ? { free: true, until: Math.min(shift.end, booking.start) }
+    : { free: false, until: booking.end };
+}
+
+/**
+ * The stretches of [from, horizonEnd) in which the same members are free, in
+ * order. A stretch with nobody free is left out: the work pauses there.
+ */
+function* staffedStretches(
+  roster: RosterMember[],
+  from: number,
+  horizonEnd: number
+): Generator<{ start: number; end: number; available: RosterMember[] }> {
+  let start = from;
+  while (start < horizonEnd) {
+    let end = horizonEnd;
+    const available: RosterMember[] = [];
+    for (const member of roster) {
+      const { free, until } = availabilityAt(member, start);
+      if (free) available.push(member);
+      if (until < end) end = until;
+    }
+    if (available.length > 0) yield { start, end, available };
+    start = end;
+  }
 }
 
 /**
  * Accumulate `attendedHours` of hands-on work starting no earlier than
- * `from`, booking whoever is available per stretch (relay). Availability can
- * only change at member window or busy-interval boundaries, so the walk is
- * event-driven over those points. Continuity: the incumbent keeps the work
- * while available; otherwise the least-loaded available member takes over
- * (tie → employeeId, for determinism). Returns null when the horizon
- * exhausts before the attended work completes.
+ * `from`, booking whoever is available per stretch (relay). Continuity: the
+ * incumbent keeps the work while available; otherwise the least-loaded
+ * available member takes over (tie → employeeId, for determinism). Returns
+ * null when the horizon exhausts before the attended work completes.
  */
 function simulateAttended(args: {
   from: number;
   attendedHours: number;
-  members: EligibleMember[];
-  busyByEmployee: Map<string, ReservationInterval[]>;
+  roster: RosterMember[];
   horizonEnd: number;
 }): { segments: AttendedSegment[]; start: number; attendedEnd: number } | null {
-  const { from, attendedHours, members, busyByEmployee, horizonEnd } = args;
+  const { from, attendedHours, roster, horizonEnd } = args;
   if (attendedHours <= 0) {
     return { segments: [], start: from, attendedEnd: from };
   }
-
-  const fromMs = from;
-  const horizonMs = horizonEnd;
-  const busyOf = (id: string) => busyByEmployee.get(id) ?? [];
-  const busyLoadMs = new Map<string, number>();
-  for (const m of members) {
-    busyLoadMs.set(
-      m.employeeId,
-      busyOf(m.employeeId).reduce((sum, r) => sum + (r.endAt - r.startAt), 0)
-    );
-  }
-
-  // Availability change points: window and busy boundaries in (from, horizon)
-  const boundaries = new Set<number>([fromMs]);
-  for (const m of members) {
-    for (const w of m.windows) {
-      const ws = w.start;
-      const we = w.end;
-      if (ws > fromMs && ws < horizonMs) boundaries.add(ws);
-      if (we > fromMs && we < horizonMs) boundaries.add(we);
-    }
-    for (const r of busyOf(m.employeeId)) {
-      const rs = r.startAt;
-      const re = r.endAt;
-      if (rs > fromMs && rs < horizonMs) boundaries.add(rs);
-      if (re > fromMs && re < horizonMs) boundaries.add(re);
-    }
-  }
-  const points = Array.from(boundaries).sort((a, b) => a - b);
-  points.push(horizonMs);
 
   // Round to whole ms so fractional hours (5 min = 1/12 h) don't drift a
   // millisecond under floating point
@@ -234,42 +263,32 @@ function simulateAttended(args: {
   const segments: AttendedSegment[] = [];
   let incumbent: string | null = null;
 
-  for (let i = 0; i < points.length - 1; i++) {
-    const stretchStart = points[i]!;
-    const stretchEnd = points[i + 1]!;
-    if (stretchStart >= horizonMs) break;
-
-    const available = members.filter((m) =>
-      memberAvailableAt(m, busyOf(m.employeeId), stretchStart)
-    );
-    if (available.length === 0) continue; // pause — nobody free here
-
-    const person: EligibleMember =
-      (incumbent && available.find((m) => m.employeeId === incumbent)) ||
-      available.reduce((best, m) => {
-        const load = busyLoadMs.get(m.employeeId) ?? 0;
-        const bestLoad = busyLoadMs.get(best.employeeId) ?? 0;
-        if (load < bestLoad) return m;
-        if (load === bestLoad && m.employeeId < best.employeeId) return m;
-        return best;
-      });
+  for (const stretch of staffedStretches(roster, from, horizonEnd)) {
+    const person: RosterMember =
+      stretch.available.find((m) => m.employeeId === incumbent) ??
+      stretch.available.reduce((best, m) =>
+        m.bookedMs < best.bookedMs ||
+        (m.bookedMs === best.bookedMs && m.employeeId < best.employeeId)
+          ? m
+          : best
+      );
 
     const takeMs = Math.min(
-      stretchEnd - stretchStart,
+      stretch.end - stretch.start,
       attendedMs - accumulatedMs
     );
-    const segEnd = stretchStart + takeMs;
+    const segEnd = stretch.start + takeMs;
     const last = segments[segments.length - 1];
     if (
       last &&
       last.employeeId === person.employeeId &&
-      last.endAt === stretchStart
+      last.endAt === stretch.start
     ) {
       last.endAt = segEnd;
     } else {
       segments.push({
         employeeId: person.employeeId,
-        startAt: stretchStart,
+        startAt: stretch.start,
         endAt: segEnd
       });
     }
@@ -277,11 +296,7 @@ function simulateAttended(args: {
     incumbent = person.employeeId;
 
     if (accumulatedMs >= attendedMs) {
-      return {
-        segments,
-        start: segments[0]!.startAt,
-        attendedEnd: segEnd
-      };
+      return { segments, start: segments[0]!.startAt, attendedEnd: segEnd };
     }
   }
   return null; // horizon exhausted before attended work completed
@@ -302,8 +317,7 @@ function simulateAttendedTeam(args: {
   from: number;
   setupHours: number;
   laborHours: number;
-  members: EligibleMember[];
-  busyByEmployee: Map<string, ReservationInterval[]>;
+  roster: RosterMember[];
   horizonEnd: number;
 }): {
   segments: AttendedSegment[];
@@ -311,8 +325,7 @@ function simulateAttendedTeam(args: {
   attendedEnd: number;
   laborActiveWallMs: number;
 } | null {
-  const { from, setupHours, laborHours, members, busyByEmployee, horizonEnd } =
-    args;
+  const { from, setupHours, laborHours, roster, horizonEnd } = args;
   const setupMs = Math.round(setupHours * HOUR_MS);
   const laborMs = Math.round(laborHours * HOUR_MS);
   if (setupMs + laborMs <= 0) {
@@ -324,36 +337,13 @@ function simulateAttendedTeam(args: {
     };
   }
 
-  const fromMs = from;
-  const horizonMs = horizonEnd;
-  const busyOf = (id: string) => busyByEmployee.get(id) ?? [];
-
-  // Availability change points: window and busy boundaries in (from, horizon)
-  const boundaries = new Set<number>([fromMs]);
-  for (const m of members) {
-    for (const w of m.windows) {
-      const ws = w.start;
-      const we = w.end;
-      if (ws > fromMs && ws < horizonMs) boundaries.add(ws);
-      if (we > fromMs && we < horizonMs) boundaries.add(we);
-    }
-    for (const r of busyOf(m.employeeId)) {
-      const rs = r.startAt;
-      const re = r.endAt;
-      if (rs > fromMs && rs < horizonMs) boundaries.add(rs);
-      if (re > fromMs && re < horizonMs) boundaries.add(re);
-    }
-  }
-  const points = Array.from(boundaries).sort((a, b) => a - b);
-  points.push(horizonMs);
-
   let setupDoneMs = 0;
   let laborDoneMs = 0;
   let laborActiveWallMs = 0;
   const segments: AttendedSegment[] = [];
   const lastSegmentByEmployee = new Map<string, AttendedSegment>();
   const bookAll = (
-    available: EligibleMember[],
+    available: RosterMember[],
     startMs: number,
     endMs: number
   ) => {
@@ -373,30 +363,24 @@ function simulateAttendedTeam(args: {
     }
   };
 
-  for (let i = 0; i < points.length - 1; i++) {
-    let cursor = points[i]!;
-    const stretchEnd = points[i + 1]!;
-    if (cursor >= horizonMs) break;
-
-    // Availability is constant within a stretch (all window/busy edges are
-    // boundary points)
-    const available = members.filter((m) =>
-      memberAvailableAt(m, busyOf(m.employeeId), cursor)
-    );
-    if (available.length === 0) continue; // pause — nobody free here
-
-    while (cursor < stretchEnd) {
+  for (const { start, end, available } of staffedStretches(
+    roster,
+    from,
+    horizonEnd
+  )) {
+    let cursor = start;
+    while (cursor < end) {
       if (setupDoneMs < setupMs) {
         // Setup: one pair of hands' worth of progress; the whole present
         // people is at the station with the op regardless
-        const take = Math.min(stretchEnd - cursor, setupMs - setupDoneMs);
+        const take = Math.min(end - cursor, setupMs - setupDoneMs);
         bookAll(available, cursor, cursor + take);
         setupDoneMs += take;
         cursor += take;
       } else if (laborDoneMs < laborMs) {
         const n = available.length;
         const wallNeeded = Math.ceil((laborMs - laborDoneMs) / n);
-        const take = Math.min(stretchEnd - cursor, wallNeeded);
+        const take = Math.min(end - cursor, wallNeeded);
         bookAll(available, cursor, cursor + take);
         laborDoneMs = Math.min(laborMs, laborDoneMs + take * n);
         laborActiveWallMs += take;
@@ -456,6 +440,17 @@ export function allocateAttendedOperation(args: {
 
   const handsOnHours = team ? team.setupHours + team.laborHours : attendedHours;
 
+  // Nothing left to run: it holds nothing, so it waits for nothing.
+  if (handsOnHours <= 0 && totalHours <= 0) {
+    return {
+      start: earliestStart,
+      attendedEnd: earliestStart,
+      end: earliestStart,
+      segments: [],
+      wait: null
+    };
+  }
+
   // No eligible people can never free up — immediate skill conflict (the
   // selector normally pre-empts this with a message naming the ability)
   if (handsOnHours > 0 && members.length === 0) {
@@ -478,10 +473,16 @@ export function allocateAttendedOperation(args: {
           )}`
   };
 
+  const roster = rosterOf(members, busyByEmployee);
+  const machineFree = machineCalendar(capacity.reservations);
+  const isMachineOnly = handsOnHours <= 0;
   let cursor = earliestStart;
   let machineHopped = false;
 
   for (let guard = 0; guard < 100_000; guard++) {
+    // People are only free while the machine is open; with nobody to wait
+    // for, the machine's own hours set the start.
+    if (isMachineOnly) cursor = nextWorkingInstant(capacity.windows, cursor);
     if (cursor >= horizonEnd) {
       return exhausted; // machine hops walked past the horizon
     }
@@ -496,8 +497,7 @@ export function allocateAttendedOperation(args: {
         from: cursor,
         setupHours: team.setupHours,
         laborHours: team.laborHours,
-        members,
-        busyByEmployee,
+        roster,
         horizonEnd
       });
       sim = teamSim;
@@ -506,8 +506,7 @@ export function allocateAttendedOperation(args: {
       sim = simulateAttended({
         from: cursor,
         attendedHours,
-        members,
-        busyByEmployee,
+        roster,
         horizonEnd
       });
     }
@@ -534,7 +533,7 @@ export function allocateAttendedOperation(args: {
       return exhausted; // machine windows run out (or finish past the horizon)
     }
 
-    const machine = machineIsFree(capacity, sim.start, end);
+    const machine = machineFree(sim.start, end);
     if (!machine.free) {
       machineHopped = true;
       const next = machine.nextTryAfter;
@@ -549,7 +548,9 @@ export function allocateAttendedOperation(args: {
       // hop (sim.start > cursor), the operator side was binding; otherwise
       // the machine queue was.
       const resource: "machine" | "operator" =
-        sim.start > cursor || !machineHopped ? "operator" : "machine";
+        !isMachineOnly && (sim.start > cursor || !machineHopped)
+          ? "operator"
+          : "machine";
       const source =
         resource === "machine"
           ? capacity.reservations
@@ -591,6 +592,11 @@ export function allocateOperation(args: {
   const { durationHours, earliestStart, horizonEnd, capacity } = args;
   const timeZone = args.timeZone ?? "UTC";
 
+  // Nothing left to run: it holds nothing, so it waits for nothing.
+  if (durationHours <= 0) {
+    return { start: earliestStart, end: earliestStart, wait: null };
+  }
+
   const windows = capacity.windows.filter((w) => w.start < horizonEnd);
   if (windows.length === 0) {
     return {
@@ -601,6 +607,7 @@ export function allocateOperation(args: {
     };
   }
 
+  const machineFree = machineCalendar(capacity.reservations);
   const slot = findSlot({
     windows,
     durationHours,
@@ -609,7 +616,7 @@ export function allocateOperation(args: {
       if (end > horizonEnd) {
         return { free: false }; // past the horizon; findSlot will exhaust
       }
-      return machineIsFree(capacity, start, end);
+      return machineFree(start, end);
     }
   });
 

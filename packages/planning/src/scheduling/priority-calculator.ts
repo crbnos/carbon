@@ -118,20 +118,6 @@ export function assignSequentialPriorities<T extends { id: string }>(
 }
 
 /**
- * Calculate fractional priority for inserting between two existing priorities
- * Used when inserting a new operation between existing ones
- */
-export function calculateFractionalPriority(
-  priorityBefore: number | null,
-  priorityAfter: number | null
-): number {
-  const before = priorityBefore ?? 0;
-  const after = priorityAfter ?? before + 2;
-
-  return (before + after) / 2;
-}
-
-/**
  * Group operations by work center
  */
 export function groupOperationsByWorkCenter<
@@ -226,4 +212,4 @@ export function applyPriorities(
   return result;
 }
 
-export { DEADLINE_PRIORITY, getDeadlinePriority };
+export { DEADLINE_PRIORITY };

@@ -75,19 +75,6 @@ export type BaseOperation = {
   createdAt?: string | Date | null;
 };
 
-export type Operation = Omit<
-  BaseOperation,
-  "setupTime" | "laborTime" | "machineTime"
-> & {
-  duration: number;
-  laborDuration: number;
-  laborTime: number;
-  machineDuration: number;
-  machineTime: number;
-  setupDuration: number;
-  setupTime: number;
-};
-
 export type Job = {
   id?: string;
   /**
@@ -167,13 +154,8 @@ export type JobOperationDependency = {
 // ============================================================================
 
 export type AssemblyNode = {
-  id: string;
   jobMakeMethodId: string;
-  parentMaterialId: string | null;
-  itemId: string | null;
-  operations: BaseOperation[];
   children: AssemblyNode[];
-  completionDate?: string | null;
 };
 
 // ============================================================================

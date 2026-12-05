@@ -228,6 +228,16 @@ export type PlanCompanyInputs = {
   plannedOrderInputs?: PlannedOrderInputs;
 };
 
+function addTo<K>(totals: Map<K, number>, key: K, quantity: number): void {
+  totals.set(key, (totals.get(key) ?? 0) + quantity);
+}
+
+function pushTo<K, T>(lists: Map<K, T[]>, key: K, value: T): void {
+  const list = lists.get(key);
+  if (list) list.push(value);
+  else lists.set(key, [value]);
+}
+
 /** The netting segment of a demand or supply row; absent is common (''). */
 type Segmented = { planningSegmentId?: string | null };
 
@@ -458,11 +468,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       line.itemId,
       segmentOf(line.planningSegmentId, line.ownerProjectId)
     );
-    jobSupplyByLocationPeriodItem.set(
-      periodKey,
-      (jobSupplyByLocationPeriodItem.get(periodKey) ?? 0) +
-        line.quantityToReceive
-    );
+    addTo(jobSupplyByLocationPeriodItem, periodKey, line.quantityToReceive);
   }
 
   const poSupplyByLocationPeriodItem = new Map<string, number>();
@@ -487,11 +493,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       line.itemId,
       segmentOf(line.planningSegmentId, line.ownerProjectId)
     );
-    poSupplyByLocationPeriodItem.set(
-      periodKey,
-      (poSupplyByLocationPeriodItem.get(periodKey) ?? 0) +
-        line.quantityToReceive
-    );
+    addTo(poSupplyByLocationPeriodItem, periodKey, line.quantityToReceive);
   }
 
   // An open borrow is firm supply to the lender: the borrower pays it back
@@ -508,10 +510,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       borrow.itemId,
       segmentOf(borrow.lenderSegmentId, borrow.lenderProjectId)
     );
-    borrowSupplyByLocationPeriodItem.set(
-      periodKey,
-      (borrowSupplyByLocationPeriodItem.get(periodKey) ?? 0) + borrow.quantity
-    );
+    addTo(borrowSupplyByLocationPeriodItem, periodKey, borrow.quantity);
   }
 
   // ──────────────────────────────────────────────────────────────
@@ -554,7 +553,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     if (periodIndex === undefined || quantity <= 0) return;
     const key = makeLocationItemKey(locationId, itemId);
     const byPeriod = consumptionActuals.get(key) ?? new Map<number, number>();
-    byPeriod.set(periodIndex, (byPeriod.get(periodIndex) ?? 0) + quantity);
+    addTo(byPeriod, periodIndex, quantity);
     consumptionActuals.set(key, byPeriod);
   };
   // Persisted in Phase 7 for EVERY loaded projection row (0 included, so a
@@ -596,7 +595,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     if (quantityToSend <= 0) continue;
 
     const key = makeKey(line.locationId ?? "", period.id ?? "", line.itemId);
-    grossDemand.set(key, (grossDemand.get(key) ?? 0) + quantityToSend);
+    addTo(grossDemand, key, quantityToSend);
 
     const actualKey = makeActualKey(
       line.itemId,
@@ -604,20 +603,15 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       period.id ?? "",
       "Sales Order"
     );
-    salesDemandByKey.set(
-      actualKey,
-      (salesDemandByKey.get(actualKey) ?? 0) + quantityToSend
-    );
+    addTo(salesDemandByKey, actualKey, quantityToSend);
 
     if (line.id && line.itemId) {
-      const contributors = topLevelContributors.get(key) ?? [];
-      contributors.push({
+      pushTo(topLevelContributors, key, {
         sourceType: "Sales Order",
         salesOrderLineId: line.id,
         parentItemId: line.itemId,
         quantity: quantityToSend
       });
-      topLevelContributors.set(key, contributors);
     }
   }
 
@@ -656,7 +650,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       line.itemId,
       segmentId
     );
-    grossDemand.set(key, (grossDemand.get(key) ?? 0) + line.quantityToIssue);
+    addTo(grossDemand, key, line.quantityToIssue);
 
     const actualKey = makeActualKey(
       line.itemId,
@@ -665,14 +659,10 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       "Job Material",
       segmentId
     );
-    jobMaterialDemandByKey.set(
-      actualKey,
-      (jobMaterialDemandByKey.get(actualKey) ?? 0) + line.quantityToIssue
-    );
+    addTo(jobMaterialDemandByKey, actualKey, line.quantityToIssue);
 
     if (line.jobId && line.itemId) {
-      const contributors = topLevelContributors.get(key) ?? [];
-      contributors.push({
+      pushTo(topLevelContributors, key, {
         sourceType: "Job Material",
         jobId: line.jobId,
         parentItemId: line.itemId,
@@ -687,7 +677,6 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
           requiredDate.toString()
         )
       });
-      topLevelContributors.set(key, contributors);
     }
   }
 
@@ -705,7 +694,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     if (!period) continue;
 
     const key = makeKey(line.locationId, period.id, line.itemId, segmentId);
-    grossDemand.set(key, (grossDemand.get(key) ?? 0) + line.quantity);
+    addTo(grossDemand, key, line.quantity);
 
     const actualKey = makeActualKey(
       line.itemId,
@@ -714,13 +703,9 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       "Project Material",
       segmentId
     );
-    projectMaterialDemandByKey.set(
-      actualKey,
-      (projectMaterialDemandByKey.get(actualKey) ?? 0) + line.quantity
-    );
+    addTo(projectMaterialDemandByKey, actualKey, line.quantity);
 
-    const contributors = topLevelContributors.get(key) ?? [];
-    contributors.push({
+    pushTo(topLevelContributors, key, {
       sourceType: "Project Material",
       projectElementMaterialId: line.id,
       parentItemId: line.itemId,
@@ -733,7 +718,6 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
         requiredDate.toString()
       )
     });
-    topLevelContributors.set(key, contributors);
   }
 
   // An open borrow is firm demand on the borrower: it pays the lender back
@@ -749,10 +733,9 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       borrow.borrowerProjectId
     );
     const key = makeKey(borrow.locationId, period.id, borrow.itemId, segmentId);
-    grossDemand.set(key, (grossDemand.get(key) ?? 0) + borrow.quantity);
+    addTo(grossDemand, key, borrow.quantity);
     if (groupSegments.has(segmentId) && borrow.id) {
-      const contributors = topLevelContributors.get(key) ?? [];
-      contributors.push({
+      pushTo(topLevelContributors, key, {
         sourceType: "Project Borrow",
         projectBorrowId: borrow.id,
         parentItemId: borrow.itemId,
@@ -765,7 +748,6 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
           borrow.paybackDueDate ?? today.toString()
         )
       });
-      topLevelContributors.set(key, contributors);
     }
     const actualKey = makeActualKey(
       borrow.itemId,
@@ -774,10 +756,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       "Project Borrow",
       segmentId
     );
-    borrowDemandByKey.set(
-      actualKey,
-      (borrowDemandByKey.get(actualKey) ?? 0) + borrow.quantity
-    );
+    addTo(borrowDemandByKey, actualKey, borrow.quantity);
   }
 
   // Demand projections, net of forecast consumption. Do NOT net firm job/PO
@@ -814,10 +793,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     for (const projection of rows) {
       const periodIndex = periodIndexById.get(projection.periodId);
       if (periodIndex === undefined) continue;
-      forecast.set(
-        periodIndex,
-        (forecast.get(periodIndex) ?? 0) + (projection.forecastQuantity ?? 0)
-      );
+      addTo(forecast, periodIndex, projection.forecastQuantity ?? 0);
     }
 
     const { consumedByPeriod, remainderByPeriod } = consumeForecast({
@@ -845,20 +821,18 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       if (remainder <= 0) continue;
 
       const key = makeKey(locationId, periodId, itemId);
-      grossDemand.set(key, (grossDemand.get(key) ?? 0) + remainder);
+      addTo(grossDemand, key, remainder);
 
       // Seed top-level contributor for this projection. Use the projection's
       // surrogate id (added in 20260527110002_demand-forecast-source.sql).
       const projectionId = projection.id;
       if (projectionId) {
-        const contributors = topLevelContributors.get(key) ?? [];
-        contributors.push({
+        pushTo(topLevelContributors, key, {
           sourceType: "Demand Projection",
           demandProjectionId: projectionId,
           parentItemId: itemId,
           quantity: remainder
         });
-        topLevelContributors.set(key, contributors);
       }
     }
   }
@@ -958,13 +932,13 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
               period.id ?? "",
               sourceType
             );
-            actuals.set(newActualKey, (actuals.get(newActualKey) ?? 0) + moved);
+            addTo(actuals, newActualKey, moved);
           }
         }
 
         if (redirect > 0) {
           const newKey = makeKey(location.id, period.id ?? "", successorId);
-          grossDemand.set(newKey, (grossDemand.get(newKey) ?? 0) + redirect);
+          addTo(grossDemand, newKey, redirect);
           if (movedContributors.length > 0) {
             topLevelContributors.set(
               newKey,
@@ -995,10 +969,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     borrowSupplyByLocationPeriodItem
   ]) {
     for (const [key, qty] of supply) {
-      jobAndPoSupplyByLocationPeriodItem.set(
-        key,
-        (jobAndPoSupplyByLocationPeriodItem.get(key) ?? 0) + qty
-      );
+      addTo(jobAndPoSupplyByLocationPeriodItem, key, qty);
     }
   }
 
@@ -1165,54 +1136,31 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     const contributors = demandContributors.get(key) ?? [];
     for (const c of contributors) {
       if (c.quantity <= 0) continue;
-      if (c.sourceType === "Job Material") {
-        demandForecastSourceInserts.push({
-          itemId,
-          locationId,
-          periodId,
-          ...segment,
-          sourceType: "Job Material",
-          jobId: c.jobId,
-          salesOrderLineId: null,
-          demandProjectionId: null,
-          parentItemId: c.parentItemId,
-          quantity: c.quantity,
-          redirectedFromItemId: c.redirectedFromItemId ?? null,
-          companyId
-        });
-      } else if (c.sourceType === "Sales Order") {
-        demandForecastSourceInserts.push({
-          itemId,
-          locationId,
-          periodId,
-          ...segment,
-          sourceType: "Sales Order",
-          jobId: null,
-          salesOrderLineId: c.salesOrderLineId,
-          demandProjectionId: null,
-          parentItemId: c.parentItemId,
-          quantity: c.quantity,
-          redirectedFromItemId: c.redirectedFromItemId ?? null,
-          companyId
-        });
-      } else if (c.sourceType === "Demand Projection") {
-        demandForecastSourceInserts.push({
-          itemId,
-          locationId,
-          periodId,
-          ...segment,
-          sourceType: "Demand Projection",
-          jobId: null,
-          salesOrderLineId: null,
-          demandProjectionId: c.demandProjectionId,
-          parentItemId: c.parentItemId,
-          quantity: c.quantity,
-          redirectedFromItemId: c.redirectedFromItemId ?? null,
-          companyId
-        });
+      // Project Materials and Borrows write no lineage row:
+      // demandForecastSource has no column for them.
+      if (
+        c.sourceType !== "Job Material" &&
+        c.sourceType !== "Sales Order" &&
+        c.sourceType !== "Demand Projection"
+      ) {
+        continue;
       }
-      // A Project Material contributor writes no lineage row:
-      // demandForecastSource has no column for a plan-line material.
+      demandForecastSourceInserts.push({
+        itemId,
+        locationId,
+        periodId,
+        ...segment,
+        sourceType: c.sourceType,
+        jobId: c.sourceType === "Job Material" ? c.jobId : null,
+        salesOrderLineId:
+          c.sourceType === "Sales Order" ? c.salesOrderLineId : null,
+        demandProjectionId:
+          c.sourceType === "Demand Projection" ? c.demandProjectionId : null,
+        parentItemId: c.parentItemId,
+        quantity: c.quantity,
+        redirectedFromItemId: c.redirectedFromItemId ?? null,
+        companyId
+      });
     }
   }
 
