@@ -15,6 +15,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Hidden, Select, Submit } from "~/components/Form";
+import { usePermissions } from "~/hooks";
 import {
   planningWeekStartDayValidator,
   weekStartDays
@@ -31,8 +32,12 @@ export function WeekStartDayCard({
   planningWeekStartDay: WeekStartDay;
 }) {
   const { t } = useLingui();
+  const permissions = usePermissions();
   const fetcher = useAction({
-    onSuccess: () => toast.success(t`Planning week start updated`)
+    onSuccess: ({ data }) => {
+      if (data?.warning) toast.warning(data.warning);
+      else toast.success(t`Planning week start updated`);
+    }
   });
 
   const dayLabels: Record<WeekStartDay, string> = {
@@ -75,7 +80,12 @@ export function WeekStartDayCard({
           </div>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={fetcher.state !== "idle"}>
+          <Submit
+            isDisabled={
+              fetcher.state !== "idle" ||
+              !permissions.has({ "settings.planning": "Edit" })
+            }
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

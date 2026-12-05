@@ -22,6 +22,15 @@ export type WeekStartDay = Database["public"]["Enums"]["weekStartDay"];
  * grids, demand forecasts, planning purchase orders and available-to-promise
  * all group dates by this week. Sunday when the company has no settings row.
  */
+/**
+ * The ISO day of the week (Monday 1 … Sunday 7) a planning week starts on.
+ * `period` is shared by every company, so it holds Sunday and Monday weeks
+ * side by side: a read of the weeks that hold a date keeps the company's own.
+ */
+export function planningWeekIsoDay(startDay: WeekStartDay): 1 | 7 {
+  return startDay === "Monday" ? 1 : 7;
+}
+
 export async function getPlanningWeekStartDay(
   db: Kysely<KyselyDatabase>,
   companyId: string

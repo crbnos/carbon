@@ -1819,7 +1819,7 @@
     {"name":"settings_updateInvoicingSettings","classification":"WRITE","schema":"48fd9aba9ea8","response":"93c3528ef81d","permission":"settings.invoicing:create+update+view","paginates":false},
     {"name":"settings_updateItemSerialSequence","classification":"WRITE","schema":"4f26112aa28d","response":"3797626bd17e","permission":"settings.serialNumbers:create+update+view","paginates":false},
     {"name":"settings_updateItemsSettings","classification":"WRITE","schema":"b4f7e7addad9","response":"5da6f21b2745","permission":"settings.items:create+update+view","paginates":false},
-    {"name":"settings_updatePlanningSettings","classification":"WRITE","schema":"45c3ebf1fe8a","response":"39c5b1d075a6","permission":"settings.planning:create+update+view","paginates":false},
+    {"name":"settings_updatePlanningSettings","classification":"WRITE","schema":"45c3ebf1fe8a","response":"3140a0eebf17","permission":"settings.planning:create+update+view","paginates":false},
     {"name":"settings_updatePostingSync","classification":"WRITE","schema":"a545e3ef8da3","response":"f95fa90d0071","permission":"settings.integrations:create+update+view","paginates":false},
     {"name":"settings_updateProductionSettings","classification":"WRITE","schema":"d99b084e0ecf","response":"412265ac5276","permission":"settings.production:create+update+view","paginates":false},
     {"name":"settings_updateProjectSettings","classification":"WRITE","schema":"f114ae03b45f","response":"6272fb40a5ae","permission":"settings.projects:create+update+view","paginates":false},

@@ -49,6 +49,7 @@ import {
   isKysely,
   type Json,
   PERIOD_LOCK_KEY,
+  type WeekStartDay,
   getCompanyTimeZone as resolveCompanyTimeZone
 } from "@carbon/database";
 import {
@@ -1464,17 +1465,19 @@ export async function getPlanningWeeks(
 /**
  * `weeksToProject` weekly periods from the planning week of `today`, created
  * when missing, oldest first. A week starts on the company's planning week
- * start day (`getPlanningWeekStartDay`).
+ * start day (`getPlanningWeekStartDay`); pass `weekStartDay` when the caller
+ * read it already, so both steps use one reading.
  */
 export async function getOrCreatePeriods(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   today: CalendarDate,
-  weeksToProject: number
+  weeksToProject: number,
+  weekStartDay?: WeekStartDay
 ) {
   const start = startOfPlanningWeek(
     today,
-    await getPlanningWeekStartDay(db, companyId)
+    weekStartDay ?? (await getPlanningWeekStartDay(db, companyId))
   );
 
   // Generate weekly date ranges

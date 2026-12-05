@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { PERIOD_LOCK_KEY } from "../../period.ts";
+import { PERIOD_LOCK_KEY, type WeekStartDay } from "../../period.ts";
 import { resolveDate, resolveTimestamp, weekRangesFrom } from "../dates.ts";
 import {
   insertId,
@@ -146,11 +146,20 @@ export async function runTier12(ctx: Ctx): Promise<void> {
 
   // ── 4. demandProjection → /x/production/projections ─────────────────────────
   // getOrCreatePeriods keys periods on startDate + periodType = 'Week' with the
-  // company's planning week start, Sunday by default, so the ranges are derived
-  // the same way here. `period` has no companyId, so the wipe
+  // company's planning week start, so the ranges are derived the same way
+  // here. `period` has no companyId, so the wipe
   // leaves it alone — look up first, insert only what is missing, chronologically.
   ctx.log("period — weekly planning horizon");
-  const weekRanges = weekRangesFrom(ctx.anchor, WEEKS_TO_PROJECT);
+  const [settings] = await rows<{ planningWeekStartDay: WeekStartDay }>(
+    client,
+    `SELECT "planningWeekStartDay" FROM "companySettings" WHERE id = $1`,
+    [companyId]
+  );
+  const weekRanges = weekRangesFrom(
+    ctx.anchor,
+    WEEKS_TO_PROJECT,
+    settings?.planningWeekStartDay ?? "Sunday"
+  );
 
   // `period` is global — no companyId, and no unique key on
   // ("periodType","startDate") to conflict against. Two companies onboarding at

@@ -4,8 +4,9 @@
 
 import { parseDate } from "@internationalized/date";
 import { type Company, seed, USER } from "@tests/helpers/company";
-import { seedPlanningWeeks } from "@tests/helpers/planning";
+import { seedPlannedOrder, seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
+import { updatePlannedOrders } from "~/modules/production/production.service";
 import { setPlanningWeekStartDay } from "~/modules/settings/settings.service";
 import { getOrCreatePeriods } from "~/modules/shared/shared.service";
 
@@ -123,4 +124,46 @@ test("the planning weeks of a company on Monday weeks start on Monday", async ({
     ["2298-05-08", "2298-05-14"],
     ["2298-05-15", "2298-05-21"]
   ]);
+});
+
+test("a planned order moved to a date both week grids hold takes its company's week", async ({
+  company,
+  otherCompany
+}) => {
+  // 2299-03-05 is a Sunday; 2299-03-15, a Wednesday, is in the second week of
+  // either grid.
+  const sundays = await seedPlanningWeeks(company, 2, "2299-03-05");
+  const mondays = await seedPlanningWeeks(company, 2, "2299-03-06");
+  await setStartDay(otherCompany, "Monday");
+  const sundayOrder = await seedPlannedOrder(company, {
+    key: "grid",
+    week: sundays[0]!
+  });
+  const mondayOrder = await seedPlannedOrder(otherCompany, {
+    key: "grid",
+    week: mondays[0]!
+  });
+
+  for (const [f, id] of [
+    [company, sundayOrder],
+    [otherCompany, mondayOrder]
+  ] as const) {
+    await updatePlannedOrders(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      edits: [{ id, dueDate: "2299-03-15" }]
+    });
+  }
+
+  const periodOf = async (f: Company, id: string) =>
+    (
+      await f.db
+        .selectFrom("plannedOrder")
+        .select("periodId")
+        .where("id", "=", id)
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow()
+    ).periodId;
+  expect(await periodOf(company, sundayOrder)).toBe(sundays[1]!.id);
+  expect(await periodOf(otherCompany, mondayOrder)).toBe(mondays[1]!.id);
 });

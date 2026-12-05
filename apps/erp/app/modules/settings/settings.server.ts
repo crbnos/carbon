@@ -1101,7 +1101,8 @@ const employeeOrNone = z.string().min(1).nullable();
  * ISO 8601 weeks). MRP's weekly periods, the planning grids, demand forecasts,
  * planning purchase orders and the delivery date check group dates by that
  * week. A change moves each demand projection to the new week that shares six
- * of its seven days, and runs MRP.
+ * of its seven days, and runs MRP; `warning` says when that run failed (the
+ * change stays).
  *
  * @mcp
  */
@@ -1239,6 +1240,7 @@ export const updatePlanningSettings = defineServiceFn({
       }
     }
 
+    let warning: string | null = null;
     if (planningWeekStartDay) {
       const changed = await ctx.transaction((tx) =>
         service.setPlanningWeekStartDay(tx.asSystem.pg, {
@@ -1248,11 +1250,15 @@ export const updatePlanningSettings = defineServiceFn({
         })
       );
       // The planning screens read MRP's rows on the new weeks.
-      if (changed.data) {
-        await replanAfterChange(ctx, "planning week start day changed");
+      if (
+        changed.data &&
+        !(await replanAfterChange(ctx, "planning week start day changed"))
+      ) {
+        warning =
+          "Planning week start updated, but MRP did not run. Recalculate on a planning page.";
       }
     }
-    return input;
+    return { ...input, warning };
   }
 });
 /**

@@ -195,7 +195,7 @@ const DemandProjectionsForm = ({
       )
     );
     // oxlint-disable-next-line react/exhaustive-deps -- the new form builds initialValues every render, so depending on it resets the chart on any parent render
-  }, [initialValues.itemId, initialValues.locationId]);
+  }, [initialValues.itemId, initialValues.locationId, weekStarts[0]]);
 
   const handleWeekChange = (index: number, value: number) => {
     setWeekValues((prev) => {
@@ -248,6 +248,9 @@ const DemandProjectionsForm = ({
     >
       <DrawerContent>
         <ValidatedForm
+          // A new week grid (the planning week start changed) remounts the
+          // form, so typed values never post under other weeks' dates.
+          key={weekStarts[0]}
           validator={demandProjectionValidator}
           method="post"
           action={
