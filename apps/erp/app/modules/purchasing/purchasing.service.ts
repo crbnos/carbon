@@ -3345,21 +3345,36 @@ export async function updateSupplierContact(
     // One transaction: a failed contact write must not leave a new location
     // saved on the link.
     const result = await withTransaction(db, async (trx) => {
+      // A supplier contact only: this write bypasses RLS, whose rule gives a
+      // contact to the Suppliers page by isCustomer. Locked, so an update
+      // that clears another field at the same time is seen by the check below.
+      const stored = await trx
+        .selectFrom("contact")
+        .select(["firstName", "lastName", "email"])
+        .where("id", "=", contactId)
+        .where("companyId", "=", companyId)
+        .where("isCustomer", "=", false)
+        .where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom("supplierContact")
+              .select("supplierContact.id")
+              .where("supplierContact.contactId", "=", contactId)
+              .where("supplierContact.companyId", "=", companyId)
+          )
+        )
+        .forUpdate()
+        .executeTakeFirst();
+      if (!stored) return "Contact not found";
+
       if (!contact.email?.trim()) {
-        const stored = await trx
-          .selectFrom("supplierContact")
-          .innerJoin("contact", "contact.id", "supplierContact.contactId")
-          .select(["contact.firstName", "contact.lastName", "contact.email"])
-          .where("supplierContact.contactId", "=", contactId)
-          .where("supplierContact.companyId", "=", companyId)
-          .executeTakeFirst();
         // A field left out of the update keeps the stored value; a blank one
         // clears it.
         const merged = {
           firstName:
-            "firstName" in contact ? contact.firstName : stored?.firstName,
-          lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
-          email: "email" in contact ? contact.email : stored?.email
+            "firstName" in contact ? contact.firstName : stored.firstName,
+          lastName: "lastName" in contact ? contact.lastName : stored.lastName,
+          email: "email" in contact ? contact.email : stored.email
         };
         if (
           !hasContactNameOrEmail({
@@ -3378,22 +3393,33 @@ export async function updateSupplierContact(
         }
       }
 
-      const updated =
-        Object.keys(contact).length > 0
-          ? await trx
-              .updateTable("contact")
-              .set(sanitize(contact))
-              .where("id", "=", contactId)
-              .where("companyId", "=", companyId)
-              .returning("id")
-              .executeTakeFirst()
-          : await trx
-              .selectFrom("contact")
-              .select("id")
-              .where("id", "=", contactId)
-              .where("companyId", "=", companyId)
-              .executeTakeFirst();
-      if (!updated) return "Contact not found";
+      const locationId = supplierContact.supplierLocationId;
+      if (locationId !== undefined) {
+        // One of the contact's supplier's locations, as on insert.
+        const location = await trx
+          .selectFrom("supplierLocation")
+          .innerJoin(
+            "supplierContact",
+            "supplierContact.supplierId",
+            "supplierLocation.supplierId"
+          )
+          .select("supplierLocation.id")
+          .where("supplierLocation.id", "=", locationId)
+          .where("supplierLocation.companyId", "=", companyId)
+          .where("supplierContact.contactId", "=", contactId)
+          .where("supplierContact.companyId", "=", companyId)
+          .executeTakeFirst();
+        if (!location) return "Location not found";
+      }
+
+      if (Object.keys(contact).length > 0) {
+        await trx
+          .updateTable("contact")
+          .set(sanitize(contact))
+          .where("id", "=", contactId)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
 
       if (Object.keys(linkRow).length > 0) {
         await trx
@@ -3403,7 +3429,7 @@ export async function updateSupplierContact(
           .where("companyId", "=", companyId)
           .execute();
       }
-      return { id: updated.id };
+      return { id: contactId };
     });
     return typeof result === "string"
       ? { data: null, error: ruleError(result) }
