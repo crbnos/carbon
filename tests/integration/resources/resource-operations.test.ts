@@ -5,7 +5,6 @@
 // What
 // the published resources operations write, and refuse, read back from the rows.
 
-import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { clientRefusingWritesTo, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
@@ -128,7 +127,7 @@ describe("a maintenance timecard", () => {
       timecard(company, id, await createWorkCenter(company))
     );
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await rowsOf(company, "maintenanceDispatchEvent")).toEqual([]);
   });
 
@@ -146,11 +145,11 @@ describe("a maintenance timecard", () => {
         timecard(company, id, workCenterId)
       );
 
-    expect(expectRefusal(await add(ourCenter)).category).toBe("rule");
+    expect(await add(ourCenter)).toBeRefused({ category: "rule" });
     await employ(company);
-    expect(
-      errorIn(await add(await createWorkCenter(otherCompany)))?.category
-    ).toBe("notFound");
+    expect(await add(await createWorkCenter(otherCompany))).toBeRefused({
+      category: "notFound"
+    });
     expect(await rowsOf(company, "maintenanceDispatchEvent")).toEqual([]);
   });
 
@@ -169,7 +168,7 @@ describe("a maintenance timecard", () => {
       () => resources.createMaintenanceEvent(as.employee(DISPATCHES), input)
     );
 
-    expect(expectOk(result)).toEqual({
+    expect(result).toBeOk({
       id: expect.any(String),
       warning: expect.any(String)
     });
@@ -203,7 +202,7 @@ describe("a spare part for a dispatch", () => {
       part(company, id)
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(
       await company.db
         .selectFrom("maintenanceDispatchItem")
@@ -230,8 +229,8 @@ describe("a spare part for a dispatch", () => {
       part(company, await dispatch(otherCompany))
     );
 
-    expect(expectRefusal(foreignItem).category).toBe("notFound");
-    expect(expectRefusal(foreignDispatch).category).toBe("notFound");
+    expect(foreignItem).toBeRefused({ category: "notFound" });
+    expect(foreignDispatch).toBeRefused({ category: "notFound" });
     expect(await rowsOf(company, "maintenanceDispatchItem")).toEqual([]);
     expect(await rowsOf(otherCompany, "maintenanceDispatchItem")).toEqual([]);
   });
@@ -257,10 +256,10 @@ describe("deleting a maintenance dispatch", () => {
     });
     const foreign = await dispatch(otherCompany);
 
-    expect(expectOk(await remove(open))).toEqual([{ id: open }]);
-    expect(expectRefusal(await remove(completed)).category).toBe("rule");
-    expect(expectRefusal(await remove(cancelled)).category).toBe("rule");
-    expect(expectRefusal(await remove(foreign)).category).toBe("notFound");
+    expect(await remove(open)).toBeOk([{ id: open }]);
+    expect(await remove(completed)).toBeRefused({ category: "rule" });
+    expect(await remove(cancelled)).toBeRefused({ category: "rule" });
+    expect(await remove(foreign)).toBeRefused({ category: "notFound" });
 
     expect(await dispatchOf(company, open)).toBeUndefined();
     expect(await dispatchOf(company, completed)).toMatchObject({
@@ -298,11 +297,11 @@ describe("commenting on a maintenance dispatch", () => {
       status: "Cancelled"
     });
 
-    expect(expectRefusal(await add(completed)).category).toBe("rule");
-    expect(expectRefusal(await add(cancelled)).category).toBe("rule");
-    expect(expectRefusal(await add(open, ["view", "create"])).category).toBe(
-      "forbidden"
-    );
+    expect(await add(completed)).toBeRefused({ category: "rule" });
+    expect(await add(cancelled)).toBeRefused({ category: "rule" });
+    expect(await add(open, ["view", "create"])).toBeRefused({
+      category: "forbidden"
+    });
     expect(await rowsOf(company, "maintenanceDispatchComment")).toEqual([]);
 
     const added = await add(open);
@@ -339,7 +338,7 @@ describe("setting a field on maintenance dispatches", () => {
       { ids: [open, cancelled], field: "priority", value: "High" }
     );
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await dispatchOf(company, open)).toMatchObject({
       priority: "Medium"
     });
@@ -486,7 +485,7 @@ describe("a process and its ability", () => {
       { processId }
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(await abilitiesOf(company)).toEqual([
       { id: result.unwrap()!.id, processId }
     ]);
@@ -510,7 +509,7 @@ describe("a process and its ability", () => {
       { processId }
     );
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await processesOf(otherCompany)).toMatchObject([
       { requiresAbility: false }
     ]);
@@ -531,7 +530,7 @@ describe("a process and its ability", () => {
       { ...welding, requiresAbility: true, workCenters: [workCenterId] }
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     const processId = result.unwrap()!.id;
     expect(await processesOf(company)).toEqual([
       { id: processId, name: "Welding", requiresAbility: true }
@@ -559,7 +558,7 @@ describe("a process and its ability", () => {
       workCenters: [workCenterId]
     });
 
-    expect(expectRefusal(result).category).toBe("internal");
+    expect(result).toBeRefused({ category: "internal" });
     expect(
       await otherCompany.db
         .selectFrom("workCenterProcess")
@@ -581,7 +580,7 @@ describe("a process and its ability", () => {
       { ...welding, processType: "Outside Processing", requiresAbility: true }
     );
 
-    expect(expectRefusal(result).category).toBe("internal");
+    expect(result).toBeRefused({ category: "internal" });
     expect(await processesOf(company)).toMatchObject([
       { name: "Welding", requiresAbility: false }
     ]);
@@ -601,8 +600,8 @@ describe("a process and its ability", () => {
 
     const first = await create();
     const second = await create();
-    expectOk(first);
-    expect(expectRefusal(second).category).toBe("conflict");
+    expect(first).toBeOk();
+    expect(second).toBeRefused({ category: "conflict" });
     expect(await processesOf(company)).toHaveLength(1);
   });
 
@@ -690,7 +689,7 @@ describe("a training", () => {
       field: "videoUrl",
       value: "https://youtu.be/dQw4w9WgXcQ?si=share"
     });
-    expectOk(video);
+    expect(video).toBeOk();
     expect(await contentOf(company)).toEqual({
       guidePath: null,
       videoUrl: VIDEO
@@ -701,7 +700,7 @@ describe("a training", () => {
       field: "guidePath",
       value: guide
     });
-    expectOk(pdf);
+    expect(pdf).toBeOk();
     expect(await contentOf(company)).toEqual({
       guidePath: guide,
       videoUrl: null
@@ -729,8 +728,8 @@ describe("a training", () => {
         field: "videoUrl",
         value: VIDEO
       });
-      expect(expectRefusal(guide).category).toBe("rule");
-      expect(expectRefusal(video).category).toBe("rule");
+      expect(guide).toBeRefused({ category: "rule" });
+      expect(video).toBeRefused({ category: "rule" });
     }
     expect([await contentOf(company), await contentOf(otherCompany)]).toEqual(
       before
@@ -752,11 +751,11 @@ describe("a training", () => {
     const trainingId = await seedTraining(company);
 
     const first = await assign(trainingId);
-    expectOk(first);
-    expect(expectRefusal(await assign(trainingId)).category).toBe("rule");
-    expect(
-      errorIn(await assign(await seedTraining(otherCompany)))?.category
-    ).toBe("notFound");
+    expect(first).toBeOk();
+    expect(await assign(trainingId)).toBeRefused({ category: "rule" });
+    expect(await assign(await seedTraining(otherCompany))).toBeRefused({
+      category: "notFound"
+    });
     expect(
       await company.db
         .selectFrom("trainingAssignment")
@@ -786,7 +785,7 @@ describe("a training", () => {
       employeeId: `${company.prefix}-someone-else`
     });
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(
       await company.db
         .selectFrom("trainingCompletion")
@@ -800,7 +799,7 @@ describe("a training", () => {
       trainingAssignmentId: assignment.unwrap()!.id,
       employeeId: USER
     });
-    expectOk(done);
+    expect(done).toBeOk();
   });
 });
 
@@ -836,7 +835,7 @@ describe("a location", () => {
       ctx,
       details(company.locationId, "America/Chicago")
     );
-    expect(expectOk(moved)).toEqual({ id: company.locationId });
+    expect(moved).toBeOk({ id: company.locationId });
     expect(await locationOf(company)).toEqual({
       name: "Plant",
       timezone: "America/Chicago"
@@ -861,7 +860,7 @@ describe("a location", () => {
         ...details(company.locationId),
         ...sent
       });
-      expectOk(result);
+      expect(result).toBeOk();
       return company.db
         .selectFrom("location")
         .select("planningTimeFenceDays")
@@ -887,7 +886,7 @@ describe("a location", () => {
       details(otherCompany.locationId, "America/Chicago")
     );
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await locationOf(otherCompany)).toEqual(before);
     expect(await scheduleNotices(company)).toEqual([]);
   });

@@ -5,7 +5,6 @@
 // A price break belongs to its supplier part, and goes with it.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk } from "@carbon/testing/result";
 import { insertCompany, seed, USER } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -124,7 +123,7 @@ test("deleting a supplier part deletes its price breaks and no other's", async (
 
   const result = await items.deleteSupplierPart(ctx, { id: deleted });
 
-  expectOk(result);
+  expect(result).toBeOk();
   expect(await left()).toEqual({ supplierParts: [kept], pricesOf: [kept] });
 });
 
@@ -138,6 +137,6 @@ test("deleting a supplier deletes its supplier parts and their price breaks", as
     supplierId: suppliers[0]
   });
 
-  expectOk(result);
+  expect(result).toBeOk();
   expect(await left()).toEqual({ supplierParts: [kept], pricesOf: [kept] });
 });

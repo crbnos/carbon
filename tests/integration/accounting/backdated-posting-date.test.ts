@@ -9,7 +9,6 @@ import {
   getCutoverOpenItems,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { parseDate } from "@internationalized/date";
 import {
   createUnbookedCompany,
@@ -1369,14 +1368,14 @@ test("a caller without Edit on Journal Entries posts today, and not on a past da
     invoiceId,
     postingDate: POSTED
   });
-  expect(expectRefusal(refused).status).toBe(403);
+  expect(refused).toBeRefused({ status: 403 });
   // The refused post gives the claim back.
   expect((await datesOf(company, "salesInvoice", invoiceId)).status).toBe(
     "Draft"
   );
 
   const posted = await operations.postSalesInvoice(caller, { invoiceId });
-  expectOk(posted);
+  expect(posted).toBeOk();
   expect((await datesOf(company, "salesInvoice", invoiceId)).postingDate).toBe(
     company.today
   );

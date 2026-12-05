@@ -9,7 +9,6 @@
 // in the UPDATE's WHERE), so a write cannot land between a post's claim and
 // its read of the invoice.
 
-import { errorIn, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -186,11 +185,11 @@ test("adds, reprices and maps a Draft invoice's lines", async ({
     ]
   });
 
-  expect([errorIn(created), errorIn(updated), errorIn(mapped)]).toEqual([
-    null,
-    null,
-    null
-  ]);
+  expect(created).toBeOk();
+
+  expect(updated).toBeOk();
+
+  expect(mapped).toBeOk();
   const draft = (await linesOf(company)).filter(
     (line) => line.invoiceId === id("draft")
   );
@@ -260,7 +259,7 @@ test("refuses an update that names a Draft invoice for a posted invoice's line",
     { ...partLine(company, id("draft")), id: id("posted-line") }
   );
 
-  expect(expectRefusal(result).category).toBe("notFound");
+  expect(result).toBeRefused({ category: "notFound" });
   expect(await linesOf(company)).toEqual(before);
 });
 
@@ -302,7 +301,7 @@ test("waits for a post's claim in flight, then refuses the line write", async ({
     await waitUntilBlocked(company.db, claimerPid, writerPid, () => finished);
   });
 
-  expect(expectRefusal(await write).category).toBe("rule");
+  expect(await write).toBeRefused({ category: "rule" });
   expect(await linesOf(company)).toEqual(before);
 });
 

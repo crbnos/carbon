@@ -7,7 +7,6 @@
 // backflushed, and the operation is finished once it reaches its target.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -100,7 +99,7 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expect(expectOk(first)).toEqual({
+    expect(first).toBeOk({
       operationId: job.operationId,
       done: false,
       warning: null
@@ -115,8 +114,8 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expectOk(second);
-    expect(valueIn(second)?.done).toBe(true);
+    expect(second).toBeOk();
+    expect(second.unwrap().done).toBe(true);
     expect(await operation(f, job.operationId)).toEqual({
       status: "Done",
       produced: 2
@@ -142,7 +141,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
       produced: 0
@@ -165,7 +164,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await operation(f, job.operationId)).produced).toBe(0);
   });
 });

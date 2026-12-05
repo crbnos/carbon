@@ -5,7 +5,6 @@
 // A revenue recognition run from Draft to books and back: it moves deferred
 // revenue to sales, each month in its own period.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { seed, unwrap } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { createBillingCompany } from "@tests/helpers/project-billing";
@@ -229,7 +228,7 @@ test("a Draft whose schedule changed is refused until it is recalculated", async
   await f.setOctober(70);
 
   const stale = await postRevenueRecognitionRun(f.ctx, { runId: id });
-  expect(expectRefusal(stale)).toMatchObject({ category: "conflict" });
+  expect(stale).toBeRefused({ category: "conflict" });
   expect(await f.books()).toEqual({});
 
   expect(
@@ -255,10 +254,10 @@ test("a run posts once, and only a posted run is reversed", async ({
   );
 
   const draft = await reverseRevenueRecognitionRun(f.ctx, { runId: id });
-  expect(expectRefusal(draft)).toMatchObject({ category: "rule" });
+  expect(draft).toBeRefused({ category: "rule" });
 
   unwrap(await postRevenueRecognitionRun(f.ctx, { runId: id }));
   const again = await postRevenueRecognitionRun(f.ctx, { runId: id });
-  expect(expectRefusal(again)).toMatchObject({ category: "conflict" });
+  expect(again).toBeRefused({ category: "conflict" });
   expect(await f.books()).toEqual(POSTED);
 });

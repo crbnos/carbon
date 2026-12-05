@@ -10,7 +10,6 @@ import {
   upsertInspectionSample
 } from "@carbon/database/quality";
 import { idsWithLiveStockHistory } from "@carbon/database/receipt-serials";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -273,7 +272,7 @@ describe("goods-in inspection hold worst cases", () => {
         .execute()
     );
     try {
-      expect(expectRefusal(await reject()).category).toBe("validation");
+      expect(await reject()).toBeRefused({ category: "validation" });
       expect(await statusOf(lotId)).toBe("Pending");
       expect(await stripesAt(unitOf("j"))).toEqual({ "": 10 });
     } finally {
@@ -285,7 +284,7 @@ describe("goods-in inspection hold worst cases", () => {
       /held for inspection/
     );
 
-    expectOk(await reject());
+    expect(await reject()).toBeOk();
     expect(await statusOf(lotId)).toBe("Failed");
     expect(await stripesAt(unitOf("j"))).toEqual({ "": 0 });
   });
@@ -429,7 +428,7 @@ describe("goods-in inspection hold worst cases", () => {
       createNcr: false,
       reason: "Suspected counterfeit"
     });
-    expectOk(rejected);
+    expect(rejected).toBeOk();
     expect(await stripesAt(unitOf("e2"))).toEqual({ [projectId]: 0 });
   });
 
@@ -809,7 +808,7 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expectOk(opened);
+    expect(opened).toBeOk();
     const links = await f.db
       .selectFrom("nonConformanceItemTrackedEntity")
       .select("trackedEntityId")
@@ -822,7 +821,7 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(expectRefusal(again)).toMatchObject({
+    expect(again).toBeRefused({
       category: "rule",
       message: "This lot is already partly accepted. Its NCR decides the rest."
     });

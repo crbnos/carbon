@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -24,7 +23,7 @@ describe("setItemSourcing", () => {
     "refuses a call that sets none, or more than one, of the three fields",
     async (input) => {
       const result = await setItemSourcing(ctx(), input);
-      expect(expectRefusal(result)).toMatchObject({ category: "validation" });
+      expect(result).toBeRefused({ category: "validation" });
     }
   );
 });
@@ -40,7 +39,7 @@ describe("updateMaterial", () => {
       unitOfMeasureCode: "EA"
     });
 
-    expect(expectRefusal(result)).toMatchObject({ category: "validation" });
+    expect(result).toBeRefused({ category: "validation" });
   });
 });
 
@@ -53,6 +52,6 @@ describe("addItemPredecessor", () => {
       conversionFactor: 1
     });
 
-    expect(expectRefusal(result)).toMatchObject({ category: "rule" });
+    expect(result).toBeRefused({ category: "rule" });
   });
 });

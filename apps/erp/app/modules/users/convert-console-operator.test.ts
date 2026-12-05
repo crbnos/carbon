@@ -8,7 +8,6 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
-import { expectRefusal } from "@carbon/testing/result";
 import { describe, expect, it } from "vitest";
 import { convertConsoleOperatorPermission } from "./users.models";
 import { convertConsoleOperator } from "./users.server";
@@ -55,7 +54,7 @@ describe("convertConsoleOperator", () => {
       contextHolding(["users.operators"]),
       input
     );
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   // The route and the "Convert to Full User" item check the same constant.
@@ -69,7 +68,7 @@ describe("convertConsoleOperator", () => {
         contextHolding(pages.filter((page) => page !== missing)),
         input
       );
-      expect(expectRefusal(result).category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   });
 });

@@ -10,7 +10,6 @@
 // The run and the person are on two connections, as they are in production.
 
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
-import { expectOk } from "@carbon/testing/result";
 import {
   PlannedOrdersChangedError,
   type PlannedOrderSnapshot,
@@ -187,7 +186,7 @@ describe("an MRP run racing a person", () => {
           id,
           locationId: f.locationId
         });
-        expectOk(firmed);
+        expect(firmed).toBeOk();
         // planned from the first read: the order is still the run's
         return runWrite(f, {
           generated: [replanned(f)],
@@ -291,7 +290,7 @@ describe("an MRP run racing a person", () => {
       ),
       { id, locationId: f.locationId }
     );
-    expectOk(firmed);
+    expect(firmed).toBeOk();
 
     await expect(
       writePlanningActions(f.db, {

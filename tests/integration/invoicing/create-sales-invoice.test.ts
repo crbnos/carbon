@@ -5,7 +5,6 @@
 // A sales invoice made from an order or from one of its shipments bills what
 // no invoice bills yet, at the order's terms and the tax in force on its date.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { parseDate } from "@internationalized/date";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
@@ -306,7 +305,7 @@ test("a shipment's invoice bills what it shipped, and the order's then bills the
   const none = await createSalesInvoiceFromSalesOrder(as.system(), {
     salesOrderId: order.salesOrderId
   });
-  expect(expectRefusal(none)).toMatchObject({ category: "validation" });
+  expect(none).toBeRefused({ category: "validation" });
 });
 
 test("an order no invoice bills yet is billed whole, its freight included", async ({

@@ -11,7 +11,6 @@ import {
   createServiceContext,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -132,7 +131,7 @@ describe("planned order firm, edit and apply", () => {
       id,
       locationId: f.locationId
     });
-    expectOk(firmed);
+    expect(firmed).toBeOk();
     const afterFirm = await read(id);
     expect(afterFirm).toMatchObject({
       status: "Firm",
@@ -144,7 +143,7 @@ describe("planned order firm, edit and apply", () => {
       id,
       locationId: f.locationId
     });
-    expectOk(unfirmed);
+    expect(unfirmed).toBeOk();
     expect(await read(id)).toMatchObject({
       status: "Planned",
       firmedBy: null,
@@ -163,7 +162,7 @@ describe("planned order firm, edit and apply", () => {
       id: firm,
       locationId: f.locationId
     });
-    expectOk(unfirmed);
+    expect(unfirmed).toBeOk();
     expect(await read(firm)).toMatchObject({
       status: "Planned",
       splitIndex: 1
@@ -181,7 +180,7 @@ describe("planned order firm, edit and apply", () => {
       quantity: 12,
       dueDate: "2297-01-12"
     });
-    expectOk(result);
+    expect(result).toBeOk();
     expect(await read(id)).toMatchObject({
       status: "Firm",
       firmedBy: USER,
@@ -199,7 +198,7 @@ describe("planned order firm, edit and apply", () => {
       locationId: f.locationId,
       quantity: 12
     });
-    expectOk(bought);
+    expect(bought).toBeOk();
     expect(await read(buy)).toMatchObject({ quantity: 12, scrapQuantity: 0 });
   });
 
@@ -227,13 +226,13 @@ describe("planned order firm, edit and apply", () => {
       await unfirmPlannedOrder(service, elsewhere),
       await updatePlannedOrder(service, { ...elsewhere, quantity: 12 })
     ]) {
-      expect(expectRefusal(result)).toMatchObject({ category: "notFound" });
+      expect(result).toBeRefused({ category: "notFound" });
     }
     const applied = await applyPlanningActions(f.service, {
       planningActionIds: [foreignAction]
     });
     expect(applied.unwrap()).toMatchObject({ applied: [] });
-    expect(valueIn(applied)?.errors).toHaveLength(1);
+    expect(applied.unwrap().errors).toHaveLength(1);
 
     expect(await read(foreign, company)).toMatchObject({
       status: "Firm",
@@ -252,7 +251,7 @@ describe("planned order firm, edit and apply", () => {
       await unfirmPlannedOrder(service, elsewhere),
       await updatePlannedOrder(service, { ...elsewhere, quantity: 12 })
     ]) {
-      expect(expectRefusal(result)).toMatchObject({ category: "conflict" });
+      expect(result).toBeRefused({ category: "conflict" });
     }
     expect(await read(id)).toMatchObject({
       status: "Planned",
@@ -268,7 +267,7 @@ describe("planned order firm, edit and apply", () => {
       locationId: f.locationId,
       dueDate: "2297-01-10"
     });
-    expectOk(result);
+    expect(result).toBeOk();
     expect(await read(moved)).toMatchObject({
       dueDate: "2297-01-10",
       periodId: nextWeek.id
@@ -282,7 +281,7 @@ describe("planned order firm, edit and apply", () => {
       quantity: 15,
       dueDate: "2297-03-01"
     });
-    expect(expectRefusal(outside)).toMatchObject({
+    expect(outside).toBeRefused({
       category: "validation",
       message: "Pick a due date inside the planning horizon"
     });
@@ -316,7 +315,7 @@ describe("planned order firm, edit and apply", () => {
     const fromPurchasing = await dismissPurchasingPlanningActions(f.service, {
       planningActionIds: [actionId]
     });
-    expect(expectRefusal(fromPurchasing)).toMatchObject({
+    expect(fromPurchasing).toBeRefused({
       category: "conflict",
       message:
         "Nothing to dismiss — these actions changed since the page loaded"
@@ -326,13 +325,13 @@ describe("planned order firm, edit and apply", () => {
     const dismissed = await dismissProductionPlanningActions(f.service, {
       planningActionIds: [actionId]
     });
-    expectOk(dismissed);
+    expect(dismissed).toBeOk();
     expect(await actionStatus(actionId)).toBe("Dismissed");
 
     const reopened = await reopenProductionPlanningActions(f.service, {
       planningActionIds: [actionId]
     });
-    expectOk(reopened);
+    expect(reopened).toBeOk();
     expect(await actionStatus(actionId)).toBe("Open");
   });
 
@@ -343,7 +342,7 @@ describe("planned order firm, edit and apply", () => {
     const result = await applyPlanningActions(f.service, {
       planningActionIds: [actionId]
     });
-    expectOk(result);
+    expect(result).toBeOk();
     expect(result.unwrap()).toMatchObject({ applied: [actionId], errors: [] });
     expect(await read(id)).toMatchObject({
       status: "Firm",
@@ -361,7 +360,7 @@ describe("planned order firm, edit and apply", () => {
     const result = await applyPlanningActions(f.service, {
       planningActionIds: [actionId]
     });
-    expect(valueIn(result)?.applied).toEqual([]);
+    expect(result.unwrap().applied).toEqual([]);
     expect(await read(id)).toMatchObject({
       status: "Planned",
       dueDate: "2297-01-05",
@@ -378,7 +377,7 @@ describe("planned order firm, edit and apply", () => {
       planningActionIds: [actionId],
       type: "cancel"
     });
-    expectOk(result);
+    expect(result).toBeOk();
     expect(result.unwrap()).toMatchObject({
       success: true,
       applied: [actionId]
@@ -397,14 +396,14 @@ describe("planned order firm, edit and apply", () => {
       id,
       locationId: f.locationId
     });
-    expect(expectRefusal(firmed)).toMatchObject({ category: "rule" });
+    expect(firmed).toBeRefused({ category: "rule" });
 
     const actionId = await changeAction("Increase", id, { quantity: 15 });
     const applied = await applyPlanningActions(f.service, {
       planningActionIds: [actionId]
     });
     expect(applied.unwrap()).toMatchObject({ applied: [] });
-    expect(valueIn(applied)?.errors).toHaveLength(1);
+    expect(applied.unwrap().errors).toHaveLength(1);
     expect(await read(id)).toMatchObject({
       status: "Converted",
       quantity: 10
@@ -424,8 +423,8 @@ describe("planned order firm, edit and apply", () => {
     const result = await applyPlanningActions(f.service, {
       planningActionIds: [expedite, defer, increase, decrease]
     });
-    expect(valueIn(result)?.applied).toEqual([expedite, increase]);
-    expect(valueIn(result)?.errors).toHaveLength(2);
+    expect(result.unwrap().applied).toEqual([expedite, increase]);
+    expect(result.unwrap().errors).toHaveLength(2);
     expect(await read(id)).toMatchObject({
       status: "Firm",
       dueDate: "2297-01-03",
@@ -446,7 +445,7 @@ describe("planned order firm, edit and apply", () => {
       planningActionIds: [increase, cancel]
     });
     expect(result.unwrap()).toMatchObject({ errors: [] });
-    expect([...(valueIn(result)?.applied ?? [])].sort()).toEqual(
+    expect([...(result.unwrap().applied ?? [])].sort()).toEqual(
       [increase, cancel].sort()
     );
     expect(await read(id)).toBeUndefined();
@@ -463,7 +462,7 @@ describe("planned order firm, edit and apply", () => {
       planningActionIds: [increase]
     });
     expect(result.unwrap()).toMatchObject({ applied: [] });
-    expect(valueIn(result)?.errors).toHaveLength(1);
+    expect(result.unwrap().errors).toHaveLength(1);
     expect(await read(buy)).toMatchObject({
       status: "Planned",
       quantity: 10
@@ -540,14 +539,14 @@ describe("planned order firm, edit and apply", () => {
       id: make,
       locationId: f.locationId
     });
-    expect(expectRefusal(refused)).toMatchObject({ category: "forbidden" });
+    expect(refused).toBeRefused({ category: "forbidden" });
     expect(await read(make)).toMatchObject({ status: "Planned" });
 
     const allowed = await firmPlannedOrder(purchaser, {
       id: buy,
       locationId: f.locationId
     });
-    expectOk(allowed);
+    expect(allowed).toBeOk();
     expect(await read(buy)).toMatchObject({ status: "Firm" });
   });
 });
@@ -659,7 +658,7 @@ describe("a planned order change re-plans", () => {
       locationId: f.locationId,
       quantity: 8
     });
-    expectOk(edited);
+    expect(edited).toBeOk();
     expect(await newSupply(f.assemblyId)).toEqual([
       { type: "Make", periodId: planned.periodId, suggestedQuantity: 8 }
     ]);

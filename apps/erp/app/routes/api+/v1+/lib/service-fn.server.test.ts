@@ -15,7 +15,7 @@ const cancel = defineServiceFn({
   permission: { "production.jobs": "Edit" },
   async run(ctx, { jobId }) {
     if (jobId === "moved") {
-      return new ConflictRefusal("The job's status changed");
+      return new ConflictRefusal({ message: "The job's status changed" });
     }
     return { jobId, actor: ctx.actor.type, by: ctx.auditUserId };
   }

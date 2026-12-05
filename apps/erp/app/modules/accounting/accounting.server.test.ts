@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { claims, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -40,7 +39,7 @@ describe("saveJournalEntry", () => {
       postingDate: "2026-10-01",
       lines: [line(10, 0), line(5, 5)]
     });
-    expect(expectRefusal(result)).toMatchObject({
+    expect(result).toBeRefused({
       category: "validation",
       message: "Each line must have either a debit or credit amount"
     });
@@ -52,7 +51,7 @@ describe("saveJournalEntry", () => {
       postingDate: "2026-10-01",
       lines: [line(10, 0, "")]
     });
-    expect(expectRefusal(result)).toMatchObject({
+    expect(result).toBeRefused({
       message: "Each line must have an account"
     });
   });
@@ -80,7 +79,7 @@ describe("importChartOfAccounts", () => {
     "refuses a role without %s, before the import runs",
     async (page) => {
       const result = await importAs(accountingWithout(page));
-      expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   );
 
@@ -127,7 +126,7 @@ describe("reopenPeriod", () => {
       claims({ "accounting.accountingPeriods": ["view", "create", "update"] })
     );
     const result = await reopenPeriod(ctx, { periodId: "period-1" });
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -149,7 +148,7 @@ describe("reverseJournalEntry", () => {
       journalEntries(["view", "create"]),
       { id: "journal-1", data: {} }
     );
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("admits Edit on Journal Entries, which holds create and update", async () => {
@@ -165,7 +164,7 @@ describe("reverseJournalEntry", () => {
       id: "journal-1",
       data: {}
     });
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -176,7 +175,7 @@ describe("createFiscalYearPeriods", () => {
       const result = await createFiscalYearPeriods(context(), {
         fiscalYear
       });
-      expect(expectRefusal(result)).toMatchObject({ category: "validation" });
+      expect(result).toBeRefused({ category: "validation" });
     }
   );
 });

@@ -6,7 +6,6 @@
 // scans a kanban card with the pages of what the card makes: a Make card
 // creates its job as the system, and a Buy card writes a purchase order.
 
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -69,7 +68,7 @@ describe("a key's scan of a Make card", () => {
 
     for (const held of refused) {
       const result = await scanKanban(as.apiKey(held), { kanbanId });
-      expect(expectRefusal(result).category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
     expect(await madeBy(company)).toEqual({ jobs: [], lines: [] });
   });
@@ -78,13 +77,11 @@ describe("a key's scan of a Make card", () => {
     const kanbanId = await openCard(company);
 
     expect(
-      expectOk(
-        await scanKanban(
-          as.apiKey({ ...KANBANS, "production.jobs": ["create"] }),
-          { kanbanId }
-        )
+      await scanKanban(
+        as.apiKey({ ...KANBANS, "production.jobs": ["create"] }),
+        { kanbanId }
       )
-    ).toEqual(COLLISION);
+    ).toBeOk(COLLISION);
   });
 
   // The release runs as the system and moves the job to Ready, which the
@@ -99,8 +96,8 @@ describe("a key's scan of a Make card", () => {
         kanbanId
       });
 
-    expect(expectRefusal(await scan(["create"])).category).toBe("forbidden");
-    expect(expectOk(await scan(["create", "update"]))).toEqual(COLLISION);
+    expect(await scan(["create"])).toBeRefused({ category: "forbidden" });
+    expect(await scan(["create", "update"])).toBeOk(COLLISION);
   });
 
   test("finds no card of another company", async ({ as, otherCompany }) => {
@@ -108,7 +105,7 @@ describe("a key's scan of a Make card", () => {
 
     const result = await scanKanban(as.system(), { kanbanId });
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });
 
@@ -154,10 +151,10 @@ describe("a key's scan of a Buy card", () => {
         { kanbanId }
       );
 
-    expect(expectRefusal(await scan(["view"])).category).toBe("forbidden");
+    expect(await scan(["view"])).toBeRefused({ category: "forbidden" });
     expect((await madeBy(company)).lines).toEqual([]);
 
-    expect(expectOk(await scan(["view", "create"]))).toEqual({
+    expect(await scan(["view", "create"])).toBeOk({
       type: "purchaseOrder",
       purchaseOrderId
     });
@@ -207,7 +204,7 @@ describe("posting an inventory count", () => {
         as.employee({ "inventory.inventoryCount": "all" }),
         { inventoryCountId }
       );
-      expect(expectRefusal(result).category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
     }
     expect(await statusOf(ours)).toBe("Draft");
     expect(await statusOf(otherCompany)).toBe("Pending");

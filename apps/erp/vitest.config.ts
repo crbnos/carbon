@@ -30,6 +30,7 @@ export default defineConfig({
     // suite's time: the tests ran in 24 of its 400 seconds on CI. So files
     // share loaded modules, but for the ones in ISOLATED.
     environment: "../../packages/config/environment.ts",
+    setupFiles: ["./vitest-setup.ts"],
     projects: [
       {
         extends: true,

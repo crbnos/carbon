@@ -8,7 +8,6 @@
 
 import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { errorIn, expectOk } from "@carbon/testing/result";
 import { insertCompany, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestApiKeyClient } from "@tests/helpers/supabase";
@@ -142,7 +141,9 @@ test("two saves of different fields of one record both stand, and a null clears 
 
   const first = await save(company, ctx, { [company.field("color")]: "Red" });
   const second = await save(company, ctx, { [company.field("size")]: "L" });
-  expect([errorIn(first), errorIn(second)]).toEqual([null, null]);
+  expect(first).toBeOk();
+
+  expect(second).toBeOk();
   expect(await company.stored()).toEqual({
     [company.field("color")]: "Red",
     [company.field("size")]: "L",
@@ -150,7 +151,7 @@ test("two saves of different fields of one record both stand, and a null clears 
   });
 
   const cleared = await save(company, ctx, { [company.field("due")]: null });
-  expectOk(cleared);
+  expect(cleared).toBeOk();
   expect(await company.stored()).toEqual({
     [company.field("color")]: "Red",
     [company.field("size")]: "L"
@@ -254,7 +255,7 @@ test("a stored value sent back unchanged leaves alone a save made while it waite
     );
   });
 
-  expect(errorIn(await saving)).toBeNull();
+  expect(await saving).toBeOk();
   expect(await company.stored()).toEqual({
     [company.field("color")]: "Blue",
     [company.field("size")]: "L",

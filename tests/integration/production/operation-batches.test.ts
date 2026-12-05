@@ -12,7 +12,6 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { createClient } from "@supabase/supabase-js";
 import {
   type Company,
@@ -111,9 +110,9 @@ test("a batch is created from operations of one batchable process, and takes mor
     locationId: company.locationId,
     jobOperationIds: [first, second]
   });
-  expectOk(created);
-  const batchId = valueIn(created)?.batchId;
-  expect(valueIn(created)?.readableId).toMatch(/^BAT-/);
+  expect(created).toBeOk();
+  const batchId = created.unwrap().batchId;
+  expect(created.unwrap().readableId).toMatch(/^BAT-/);
   const batch = await db
     .selectFrom("jobOperationBatch")
     .select("status")
@@ -126,7 +125,7 @@ test("a batch is created from operations of one batchable process, and takes mor
     type: "add",
     jobOperationIds: [third]
   });
-  expect(expectOk(added)).toEqual({ batchId });
+  expect(added).toBeOk({ batchId });
   expect(await batchOf(company, [first, second, third])).toEqual({
     [first]: batchId,
     [second]: batchId,
@@ -151,8 +150,10 @@ test("a batch refuses an operation it cannot run, and changes nothing", async ({
     locationId: company.locationId,
     jobOperationIds: [first, second]
   });
-  expect(expectRefusal(refused).category).toBe("rule");
-  expect(expectRefusal(refused).message).toMatch(/not batchable/);
+  expect(refused).toBeRefused({ category: "rule" });
+  expect(refused).toBeRefused({
+    message: expect.stringMatching(/not batchable/)
+  });
   expect(await batchOf(company, [first, second])).toEqual({
     [first]: null,
     [second]: null
@@ -175,14 +176,14 @@ test("a batch refuses an operation it cannot run, and changes nothing", async ({
     locationId: company.locationId,
     jobOperationIds: [first, second]
   });
-  const batchId = valueIn(created)?.batchId;
+  const batchId = created.unwrap().batchId;
   const add = await updateBatch(ctx, {
     batchId: batchId!,
     type: "add",
     jobOperationIds: [third]
   });
-  expect(expectRefusal(add).category).toBe("rule");
-  expect(expectRefusal(add).message).toContain(third);
+  expect(add).toBeRefused({ category: "rule" });
+  expect(add).toBeRefused({ message: expect.stringContaining(third) });
   expect((await batchOf(company, [third]))[third]).toBeNull();
 });
 
@@ -263,7 +264,7 @@ test("an operation taken out of a batch leaves the others in it, and the last on
     type: "remove",
     jobOperationIds: [first]
   });
-  expectOk(removed);
+  expect(removed).toBeOk();
   expect(await readBatch(company, batchId)).toEqual({
     status: "Planned",
     workCenterId: null,
@@ -275,7 +276,7 @@ test("an operation taken out of a batch leaves the others in it, and the last on
     type: "remove",
     jobOperationIds: [second]
   });
-  expectOk(last);
+  expect(last).toBeOk();
   expect(await readBatch(company, batchId)).toBeNull();
   expect(await batchOf(company, [first, second])).toEqual({
     [first]: null,
@@ -296,7 +297,7 @@ test("a batch's work center is its operations', and clearing it clears theirs", 
     type: "update",
     workCenterId
   });
-  expectOk(assigned);
+  expect(assigned).toBeOk();
   expect(await readBatch(company, batchId)).toEqual({
     status: "Planned",
     workCenterId,
@@ -304,7 +305,7 @@ test("a batch's work center is its operations', and clearing it clears theirs", 
   });
 
   const cleared = await updateBatch(ctx, { batchId, type: "update" });
-  expectOk(cleared);
+  expect(cleared).toBeOk();
   expect(await readBatch(company, batchId)).toEqual({
     status: "Planned",
     workCenterId: null,
@@ -320,11 +321,11 @@ test("a released batch goes back to Planned, and a Planned one has nothing to go
   const { batchId } = await batchOfOperations(company, [first], "Active");
 
   const unreleased = await unreleaseBatch(as.system(), { batchId });
-  expect(expectOk(unreleased)).toEqual({ batchId });
+  expect(unreleased).toBeOk({ batchId });
   expect((await readBatch(company, batchId))?.status).toBe("Planned");
 
   const again = await unreleaseBatch(as.system(), { batchId });
-  expect(expectRefusal(again).category).toBe("rule");
+  expect(again).toBeRefused({ category: "rule" });
   expect((await readBatch(company, batchId))?.status).toBe("Planned");
 });
 
@@ -350,7 +351,7 @@ test.for(["add", "remove", "update", "dissolve", "unrelease"] as const)(
             workCenterId
           });
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await readBatch(company, batchId)).toEqual({
       status: "Active",
       workCenterId: null,
@@ -375,7 +376,7 @@ test("dissolving several batches names the one that has started, and skips the o
   const settled = await dissolveBatches(as.system(), {
     batchIds: [planned.batchId, started.batchId, done.batchId]
   });
-  const data = valueIn(settled);
+  const data = settled.unwrap();
 
   expect(data).toEqual({
     dissolved: 1,
@@ -399,7 +400,7 @@ test("a completed batch is not dissolved", async ({ company }) => {
     type: "dissolve"
   });
 
-  expect(expectRefusal(result).category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await readBatch(company, batchId)).toEqual({
     status: "Completed",
     workCenterId: null,
@@ -418,13 +419,13 @@ test("an operation already in a batch joins no other", async ({ company }) => {
     type: "add",
     jobOperationIds: [first]
   });
-  expect(expectRefusal(added).category).toBe("rule");
+  expect(added).toBeRefused({ category: "rule" });
 
   const created = await createBatch(ctx, {
     locationId: company.locationId,
     jobOperationIds: [first]
   });
-  expect(expectRefusal(created).category).toBe("rule");
+  expect(created).toBeRefused({ category: "rule" });
   expect(await batchOf(company, [first, second])).toEqual({
     [first]: one.batchId,
     [second]: other.batchId
@@ -462,7 +463,7 @@ test("another company's batch is not taken off the floor", async ({
 
   const result = await unreleaseBatch(as.system(), { batchId });
 
-  expect(expectRefusal(result)).toMatchObject({
+  expect(result).toBeRefused({
     category: "rule",
     message: "Batch not found"
   });

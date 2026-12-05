@@ -7,7 +7,6 @@
 // creator, who did not do the work.
 
 import type { Actor } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { pageClaims } from "@tests/helpers/page-claims";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
@@ -121,7 +120,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(touched).toEqual([]);
   });
 
@@ -133,7 +132,7 @@ describe("the API's shop-floor timer", () => {
     const result = await endOperationTimer(contextAs(actor, client), {
       productionEventId: "ev1"
     });
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(touched).toEqual([]);
   });
 
@@ -143,7 +142,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(touched).toContain("job");
     expect(touched).not.toContain("productionEvent");
   });
@@ -154,7 +153,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expectOk(result);
+    expect(result).toBeOk();
     expect(
       writes.filter((w) => w.table === "productionEvent" && w.op === "insert")
     ).toEqual([
@@ -188,7 +187,7 @@ describe("the API's shop-floor timer", () => {
       jobOperationId: "op1",
       type: "Labor"
     });
-    expectOk(result);
+    expect(result).toBeOk();
     const insert = writes.find(
       (w) => w.table === "productionEvent" && w.op === "insert"
     );

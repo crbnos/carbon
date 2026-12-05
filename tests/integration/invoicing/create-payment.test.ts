@@ -6,7 +6,6 @@
 // the invoice's currency, less any early-payment discount, and the same in
 // base at the invoice's own rate.
 
-import { expectOk } from "@carbon/testing/result";
 import { seed } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import {
@@ -42,7 +41,7 @@ async function payInvoices(
     bankAccount: f.account("bank"),
     seedInvoiceIds: invoiceIds
   });
-  expect(expectOk(result)).toEqual({
+  expect(result).toBeOk({
     id: expect.any(String),
     paymentId: "PAY-1",
     warning: null

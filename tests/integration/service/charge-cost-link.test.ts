@@ -7,7 +7,6 @@
 // journal for it: the reimbursement already did.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { seed } from "@tests/helpers/company";
 import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import {
@@ -141,11 +140,11 @@ describe("a charge's paid cost", () => {
     const listed = await getLinkableCostLines(ctx, {
       serviceJobId: job.id
     });
-    expectOk(listed);
-    expect(valueIn(listed)?.coverageAccount?.id).toBe(
+    expect(listed).toBeOk();
+    expect(listed.unwrap().coverageAccount?.id).toBe(
       f.account("cost-of-service")
     );
-    expect(valueIn(listed)?.lines).toEqual([
+    expect(listed.unwrap().lines).toEqual([
       expect.objectContaining({
         source: "reimbursement",
         id: reimbursement.lineId,
@@ -161,8 +160,8 @@ describe("a charge's paid cost", () => {
       serviceJobId: job.id,
       reimbursementLineId: reimbursement.lineId
     });
-    expectOk(saved);
-    const itemId = valueIn(saved)?.id as string;
+    expect(saved).toBeOk();
+    const itemId = saved.unwrap().id as string;
     const row = await f.db
       .selectFrom("serviceJobItem")
       .select(["unitCost", "reimbursementLineId", "purchaseInvoiceLineId"])
@@ -178,7 +177,7 @@ describe("a charge's paid cost", () => {
     // The Parts section names the document that paid it.
     const items = await getServiceJobItems(ctx, { jobId: job.id });
     expect(
-      valueIn(items)?.[0]?.reimbursementLine?.reimbursement?.reimbursementId
+      items.unwrap()[0]?.reimbursementLine?.reimbursement?.reimbursementId
     ).toBe(`${f.prefix}-REIMB`);
 
     // The line pays one charge: another job's charge is refused, and the
@@ -188,9 +187,9 @@ describe("a charge's paid cost", () => {
       serviceJobId: other.id,
       reimbursementLineId: reimbursement.lineId
     });
-    expect(expectRefusal(twice).message).toMatch(
-      /already pays a charge on SJ-/
-    );
+    expect(twice).toBeRefused({
+      message: expect.stringMatching(/already pays a charge on SJ-/)
+    });
 
     // The index holds the rule when two saves race past that check, and
     // the operation names it with the same message.
@@ -210,14 +209,14 @@ describe("a charge's paid cost", () => {
     const otherList = await getLinkableCostLines(ctx, {
       serviceJobId: other.id
     });
-    expect(valueIn(otherList)?.lines).toEqual([]);
+    expect(otherList.unwrap().lines).toEqual([]);
 
     // The charge itself still lists its line, and saving it again keeps it.
     const ownList = await getLinkableCostLines(ctx, {
       serviceJobId: job.id,
       serviceJobItemId: itemId
     });
-    expect(valueIn(ownList)?.lines.map((line) => line.id)).toEqual([
+    expect(ownList.unwrap().lines.map((line) => line.id)).toEqual([
       reimbursement.lineId
     ]);
     const resaved = await upsertServiceJobCharge(ctx, {
@@ -227,7 +226,7 @@ describe("a charge's paid cost", () => {
       serviceJobId: job.id,
       reimbursementLineId: reimbursement.lineId
     });
-    expectOk(resaved);
+    expect(resaved).toBeOk();
 
     // Unlinked, the charge has no cost again.
     const unlinked = await upsertServiceJobCharge(ctx, {
@@ -235,7 +234,7 @@ describe("a charge's paid cost", () => {
       id: itemId,
       serviceJobId: job.id
     });
-    expectOk(unlinked);
+    expect(unlinked).toBeOk();
     const after = await f.db
       .selectFrom("serviceJobItem")
       .select(["unitCost", "reimbursementLineId"])

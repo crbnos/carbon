@@ -5,7 +5,6 @@
 // Order, on the purchasing plan: the planner's suggested orders become planned
 // purchase orders, and what each of them answers leaves the plan.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import {
   type PlanningWeek,
@@ -265,7 +264,7 @@ test("when every order should have started already, nothing is placed", async ({
     place(company, [{ ...late.order, startDate: "2026-01-05" }])
   );
 
-  expect(expectRefusal(result).category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await purchaseOrders(company)).toEqual([]);
   expect(await planOf(company, late)).toEqual(STILL_PLANNED);
   expect(await supply(company)).toEqual([]);
@@ -365,7 +364,7 @@ test("a part whose purchasing is blocked is not ordered", async ({
     place(company, [suggestion.order])
   );
 
-  expect(expectRefusal(result).category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await purchaseOrders(company)).toEqual([]);
   expect(await planOf(company, suggestion)).toEqual(STILL_PLANNED);
 });
@@ -388,8 +387,8 @@ test("another company's part and location are refused", async ({
     items: [{ id: company.partId, orders: [order] }]
   });
 
-  expect(expectRefusal(theirPart).category).toBe("notFound");
-  expect(expectRefusal(theirLocation).category).toBe("notFound");
+  expect(theirPart).toBeRefused({ category: "notFound" });
+  expect(theirLocation).toBeRefused({ category: "notFound" });
   expect(await purchaseOrders(company)).toEqual([]);
   expect(await purchaseOrders(otherCompany)).toEqual([]);
 });

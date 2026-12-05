@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-import { expectRefusal } from "@carbon/testing/result";
 import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -82,7 +81,7 @@ describe("creating a fiscal year's periods", () => {
       { fiscalYear: 2026 }
     );
 
-    expect(expectRefusal(result)).toMatchObject({
+    expect(result).toBeRefused({
       category: "internal",
       cause: { message: "refused" }
     });

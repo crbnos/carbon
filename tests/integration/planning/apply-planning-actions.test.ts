@@ -6,7 +6,6 @@
 // and each action needs the page of what it changes (a job, a PO line, a
 // planned order). Planning edits only this location's Draft or Planned jobs.
 
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import {
@@ -155,7 +154,7 @@ describe("purchasing's Apply", () => {
     });
 
     const neither = await apply("production.materialPlanning");
-    expect(expectRefusal(neither).category).toBe("forbidden");
+    expect(neither).toBeRefused({ category: "forbidden" });
     expect(await state()).toEqual({
       order: [{ id: plannedOrderId }],
       line: { purchaseQuantity: 5 }
@@ -252,9 +251,9 @@ describe("purchasing's Apply", () => {
         )
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(result.unwrap()).toMatchObject({ success: false, applied: [] });
-    expect(valueIn(result)?.errors).toHaveLength(1);
+    expect(result.unwrap().errors).toHaveLength(1);
     expect(await actionStatus(company, defer)).toBe("Open");
   });
 });
@@ -310,9 +309,9 @@ describe("production's Apply", () => {
         planningActionIds: [a.deferJob, a.deferOrder]
       });
 
-    expect(expectRefusal(await apply("production.jobs")).category).toBe(
-      "forbidden"
-    );
+    expect(await apply("production.jobs")).toBeRefused({
+      category: "forbidden"
+    });
     expect(await actionStatus(company, a.deferOrder)).toBe("Open");
 
     const planner = await apply("production.materialPlanning");
@@ -347,7 +346,7 @@ describe("production's Apply", () => {
         )
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(result.unwrap()).toMatchObject({
       applied: [a.deferJob],
       errors: [expect.any(String)]
@@ -376,7 +375,7 @@ describe("production's Apply", () => {
         )
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(result.unwrap()).toMatchObject({
       applied: [a.deferOrder],
       errors: [expect.any(String)]
@@ -489,9 +488,9 @@ describe("planning's own edit of a job", () => {
     );
     const released = await edit(ctx, company, ready.jobId);
     const other = await edit(ctx, otherCompany, foreign.jobId);
-    expect(expectRefusal(elsewhere).category).toBe("conflict");
-    expect(expectRefusal(released).category).toBe("conflict");
-    expect(expectRefusal(other).category).toBe("notFound");
+    expect(elsewhere).toBeRefused({ category: "conflict" });
+    expect(released).toBeRefused({ category: "conflict" });
+    expect(other).toBeRefused({ category: "notFound" });
     for (const [f, id] of [
       [company, draft.jobId],
       [company, ready.jobId],
@@ -500,7 +499,7 @@ describe("planning's own edit of a job", () => {
       expect(await jobOf(f, id)).toMatchObject({ quantity: 4 });
     }
 
-    expect(expectOk(await edit(ctx, company, draft.jobId))).toEqual({
+    expect(await edit(ctx, company, draft.jobId)).toBeOk({
       id: draft.jobId,
       warning: null
     });
@@ -521,7 +520,7 @@ describe("planning's own edit of a job", () => {
       () => edit(as.employee(JOBS), company, jobId)
     );
 
-    expect(expectOk(result)).toEqual({
+    expect(result).toBeOk({
       id: jobId,
       warning: expect.any(String)
     });
@@ -557,7 +556,7 @@ describe("planning's own edit of a job", () => {
       jobId
     });
 
-    expect(expectRefusal(result).category).toBe("conflict");
+    expect(result).toBeRefused({ category: "conflict" });
     expect(await jobOf(company, jobId)).toMatchObject({ status: "Draft" });
   });
 });

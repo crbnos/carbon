@@ -7,7 +7,6 @@
 // the rate is locked once the estimate is sent.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import {
   type ServiceCompany,
@@ -60,7 +59,7 @@ describe("a service job's bill rate", () => {
       billingMethod: "Time and Materials",
       priority: "Medium"
     });
-    expectOk(created);
+    expect(created).toBeOk();
 
     const job = await f.db
       .selectFrom("serviceJob")
@@ -98,7 +97,7 @@ describe("a service job's bill rate", () => {
       field: "laborBillRate",
       value: "110"
     });
-    expectOk(changed);
+    expect(changed).toBeOk();
 
     const saved = await f.db
       .selectFrom("serviceJob")
@@ -128,8 +127,8 @@ describe("a service job's bill rate", () => {
       field: "laborBillRate",
       value: "110"
     });
-    expect(expectRefusal(refused).message).toBe(
-      "The bill rate is locked: the estimate was sent to the customer."
-    );
+    expect(refused).toBeRefused({
+      message: "The bill rate is locked: the estimate was sent to the customer."
+    });
   });
 });

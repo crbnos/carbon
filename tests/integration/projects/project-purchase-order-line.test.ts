@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -118,7 +117,7 @@ test("a task's G/L Account line is charged to the task at the typed price", asyn
     quantity: 2,
     unitPrice: 150
   });
-  expectOk(result);
+  expect(result).toBeOk();
 
   const line = await f.db
     .selectFrom("purchaseOrderLine")
@@ -163,7 +162,7 @@ test("a task's item line takes the item's type and is charged to the task", asyn
     quantity: 3,
     unitPrice: 42
   });
-  expectOk(result);
+  expect(result).toBeOk();
 
   const line = await f.db
     .selectFrom("purchaseOrderLine")
@@ -206,7 +205,7 @@ test("a task's Fixed Asset line builds the asset and charges the project nothing
     assetId: asset.id,
     unitPrice: 1000
   });
-  expectOk(result);
+  expect(result).toBeOk();
   const purchaseOrderId = result.unwrap()!.purchaseOrderId;
 
   const line = await f.db
@@ -291,7 +290,9 @@ test("a line needs a unit price", async ({ db }) => {
     itemId: "any",
     quantity: 1
   });
-  expect(expectRefusal(result).message).toMatch(/Unit price is required/);
+  expect(result).toBeRefused({
+    message: expect.stringMatching(/Unit price is required/)
+  });
 });
 
 test("Create PO Line takes the item's unit cost when the supplier has no part", async ({
@@ -336,7 +337,7 @@ test("Create PO Line takes the item's unit cost when the supplier has no part", 
     quantity: 2,
     purchaseOrderId: NEW_PURCHASE_ORDER
   });
-  expectOk(result);
+  expect(result).toBeOk();
 
   const line = await f.db
     .selectFrom("purchaseOrderLine")
@@ -368,7 +369,7 @@ test("a refused line leaves no empty purchase order behind", async ({ db }) => {
     assetId: "no-such-asset",
     unitPrice: 1000
   });
-  expect(expectRefusal(result).message).toBe("The fixed asset does not exist");
+  expect(result).toBeRefused({ message: "The fixed asset does not exist" });
 
   const after = await f.db
     .selectFrom("purchaseOrder")
@@ -403,7 +404,8 @@ for (const finalAssetElement of [false, true]) {
       unitPrice: 1000
     });
 
-    expect(valueIn(result)).toBeNull();
-    expect(expectRefusal(result).message).toMatch(/project builds this asset/);
+    expect(result).toBeRefused({
+      message: expect.stringMatching(/project builds this asset/)
+    });
   });
 }

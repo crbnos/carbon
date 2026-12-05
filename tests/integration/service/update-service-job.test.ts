@@ -7,7 +7,6 @@
 // return or on an asset, and the location of a job with issued parts.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import {
   type ServiceCompany,
@@ -109,19 +108,19 @@ describe("updating a service job's header", () => {
 
     // Another customer's contact and asset are refused.
     const contactRefused = await update("customerContactId", otherContact.id);
-    expect(expectRefusal(contactRefused)).toMatchObject({
+    expect(contactRefused).toBeRefused({
       category: "notFound",
       message:
         "The customer contact could not be found. It may have been deleted, or it belongs to another company."
     });
     const assetRefused = await update("customerAssetId", otherAsset.id);
-    expect(expectRefusal(assetRefused).message).toBe(
-      "The asset belongs to another customer"
-    );
+    expect(assetRefused).toBeRefused({
+      message: "The asset belongs to another customer"
+    });
 
     // No parts issued: the location changes.
     const moved = await update("locationId", otherLocationId);
-    expectOk(moved);
+    expect(moved).toBeOk();
 
     // A Part line pins the location.
     await f.db
@@ -138,9 +137,9 @@ describe("updating a service job's header", () => {
       })
       .execute();
     const pinned = await update("locationId", locationId);
-    expect(expectRefusal(pinned).message).toBe(
-      "Return the issued parts before changing the job's location."
-    );
+    expect(pinned).toBeRefused({
+      message: "Return the issued parts before changing the job's location."
+    });
 
     // A job from a return keeps its customer.
     const { lineId } = await f.addReturnLine({ itemId });
@@ -153,15 +152,15 @@ describe("updating a service job's header", () => {
       field: "customerId",
       value: otherCustomerId
     });
-    expect(expectRefusal(customerRefused).message).toBe(
-      "A job from a return or on a customer asset keeps its customer."
-    );
+    expect(customerRefused).toBeRefused({
+      message: "A job from a return or on a customer asset keeps its customer."
+    });
     const plain = await f.addJob({ locationId });
     const customerChanged = await updateServiceJob(ctx, {
       ids: [plain.id],
       field: "customerId",
       value: otherCustomerId
     });
-    expectOk(customerChanged);
+    expect(customerChanged).toBeOk();
   });
 });

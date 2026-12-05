@@ -8,7 +8,6 @@ import {
   verifyDownloadToken
 } from "@carbon/auth/download-token.server";
 import { getCompanyPrivateBucket } from "@carbon/files";
-import { expectRefusal } from "@carbon/testing/result";
 import { apiKey, testContext } from "@tests/helpers/test-context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDocumentDownloadUrl } from "~/modules/documents/documents.server";
@@ -177,7 +176,7 @@ describe("a caller without access is refused", () => {
         contextOf(key(others), { rows }),
         input
       );
-      expect(expectRefusal(result).category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   );
 
@@ -186,7 +185,7 @@ describe("a caller without access is refused", () => {
       contextOf(key(["documents"]), { rows: { document: [] } }),
       { documentId: "doc-1" }
     );
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 
   it("refuses another company's document although the caller's client returns it", async () => {
@@ -194,7 +193,7 @@ describe("a caller without access is refused", () => {
       contextOf(key(["documents"]), { rows }),
       { documentId: "doc-2" }
     );
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });
 
@@ -242,7 +241,7 @@ describe("the document link", () => {
       contextOf(key(["documents"]), { rows }),
       { documentId: "doc-3" }
     );
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });
 
@@ -329,7 +328,7 @@ describe("record file links", () => {
       itemId: "item-1",
       name: "../../item-2/secret.pdf"
     });
-    expect(expectRefusal(result).category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 
   it("refuses a file that is not there", async () => {
@@ -339,6 +338,6 @@ describe("record file links", () => {
       }),
       { jobId: "job-1", name: "missing.pdf" }
     );
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
   });
 });

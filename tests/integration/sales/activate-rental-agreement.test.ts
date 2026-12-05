@@ -6,7 +6,6 @@
 // billing periods, or changes nothing. A rental that is really a sale also
 // takes the unit off the register. Cancelling frees the units again.
 
-import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { operationContext } from "@tests/helpers/supabase";
@@ -229,7 +228,7 @@ test("an agreement with a unit at no rate stays a Draft, and none of its units a
 
   const result = await activateRentalAgreement(f.ctx, { id });
 
-  expect(expectRefusal(result)).toMatchObject({
+  expect(result).toBeRefused({
     category: "rule",
     message: expect.stringContaining("FA-2")
   });
@@ -249,7 +248,7 @@ test("activating cuts every month of the term from the start date's day, due in 
   const id = await f.agreement();
   unwrap(await f.addUnit(id, await f.unit("FA-1"), 1500));
 
-  expectOk(await activateRentalAgreement(f.ctx, { id }));
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeOk();
 
   expect(await f.state(id)).toEqual({
     status: "Active",
@@ -301,9 +300,7 @@ test("activating cuts every month of the term from the start date's day, due in 
   expect(journals).toEqual([]);
 
   // Active once: the periods are not cut again.
-  expect(
-    expectRefusal(await activateRentalAgreement(f.ctx, { id }))
-  ).toMatchObject({
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeRefused({
     category: "conflict"
   });
 });
@@ -315,9 +312,7 @@ test("an agreement with no unit is not activated", async ({
   const f = await fleet(company, client);
   const id = await f.agreement();
 
-  expect(
-    expectRefusal(await activateRentalAgreement(f.ctx, { id }))
-  ).toMatchObject({
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeRefused({
     category: "rule"
   });
   expect((await f.state(id)).status).toBe("Draft");
@@ -337,9 +332,7 @@ test("a unit taken out of service since it was added is not activated", async ({
     .where("id", "=", unit)
     .execute();
 
-  expect(
-    expectRefusal(await activateRentalAgreement(f.ctx, { id }))
-  ).toMatchObject({
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeRefused({
     category: "rule",
     message: expect.stringContaining("Repair")
   });
@@ -366,7 +359,7 @@ test("a rental that is a sale takes the unit off the register and books the sale
   const unit = await f.unit("FA-1");
   unwrap(await f.addUnit(id, unit, 1000, { fairValue: 1440 }));
 
-  expectOk(await activateRentalAgreement(f.ctx, { id }));
+  expect(await activateRentalAgreement(f.ctx, { id })).toBeOk();
 
   expect(await f.state(id)).toMatchObject({
     status: "Active",
@@ -440,8 +433,8 @@ test("a rental that is a sale takes the unit off the register and books the sale
 
   // Ending a sale early is a manual journal.
   expect(
-    errorIn(await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" }))
-  ).toMatchObject({ category: "rule" });
+    await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" })
+  ).toBeRefused({ category: "rule" });
 });
 
 test("one of two agreements that take the same unit at once gets it", async ({
@@ -485,7 +478,7 @@ test("cancelling drops the units that never left and their periods, so they can 
     periods: 0
   });
   expect(await f.fleetStatus(unit)).toBe("Available");
-  expect(errorIn(await f.addUnit(await f.agreement(), unit, 1500))).toBeNull();
+  expect(await f.addUnit(await f.agreement(), unit, 1500)).toBeOk();
 });
 
 test.for(["On Rent", "invoiced"] as const)(
@@ -513,8 +506,8 @@ test.for(["On Rent", "invoiced"] as const)(
     });
 
     expect(
-      errorIn(await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" }))
-    ).toMatchObject({ category: "rule" });
+      await setRentalAgreementStatus(f.ctx, { id, intent: "cancel" })
+    ).toBeRefused({ category: "rule" });
     expect(await f.state(id)).toMatchObject({ status: "Active", periods: 12 });
   }
 );

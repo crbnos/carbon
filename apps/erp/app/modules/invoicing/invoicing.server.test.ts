@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -97,7 +96,7 @@ describe("an invoice operation's gate", () => {
         lineId: "line-1",
         accountId: "acc-1"
       });
-      expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   });
 
@@ -118,7 +117,7 @@ describe("an invoice operation's gate", () => {
       field: "supplierReference"
     });
 
-    expect(expectRefusal(sales)).toMatchObject({ category: "forbidden" });
-    expect(expectRefusal(purchase)).toMatchObject({ category: "forbidden" });
+    expect(sales).toBeRefused({ category: "forbidden" });
+    expect(purchase).toBeRefused({ category: "forbidden" });
   });
 });

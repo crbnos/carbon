@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 
-import { expectRefusal } from "@carbon/testing/result";
 import { employee, testContext } from "@tests/helpers/test-context";
 import { insertModelUpload } from "~/modules/items/items.server";
 import { createJiraIssue, importCsvFile } from "~/modules/shared/shared.server";
@@ -28,7 +27,7 @@ describe("uploading a model", () => {
       ...upload,
       path: "company-2/models/model-1.step"
     });
-    expect(expectRefusal(result)).toMatchObject({
+    expect(result).toBeRefused({
       category: "validation",
       message: "Invalid model path"
     });
@@ -39,7 +38,7 @@ describe("uploading a model", () => {
       ...upload,
       path: "company-1/../company-2/models/model-1.step"
     });
-    expect(expectRefusal(result)).toMatchObject({ category: "validation" });
+    expect(result).toBeRefused({ category: "validation" });
   });
 });
 
@@ -56,7 +55,7 @@ describe("importing a CSV file", () => {
       as({ inventory: ["view", "create"] }),
       stockImport
     );
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("needs the table's own module", async () => {
@@ -64,7 +63,7 @@ describe("importing a CSV file", () => {
       ...stockImport,
       table: "part"
     });
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("refuses a file whose required fields are not mapped", async () => {
@@ -74,8 +73,10 @@ describe("importing a CSV file", () => {
       table: "part",
       columnMappings: { id: "", readableId: "Part Number", name: "Name" }
     });
-    expect(expectRefusal(result).category).toBe("validation");
-    expect(expectRefusal(result).message).toContain("ID is required");
+    expect(result).toBeRefused({ category: "validation" });
+    expect(result).toBeRefused({
+      message: expect.stringContaining("ID is required")
+    });
   });
 
   // A moved table still imports for the page that keeps writing it; reaching
@@ -90,7 +91,7 @@ describe("importing a CSV file", () => {
         ...stockImport,
         table
       });
-      expect(expectRefusal(result).category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
     }
   );
 
@@ -101,7 +102,7 @@ describe("importing a CSV file", () => {
         ...stockImport,
         table
       });
-      expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   );
 });
@@ -119,7 +120,7 @@ describe("creating a Jira issue for an action task", () => {
       ...task,
       entityType: "changeOrderActionTask"
     });
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("needs quality, not parts, for an issue's task", async () => {
@@ -127,7 +128,7 @@ describe("creating a Jira issue for an action task", () => {
       ...task,
       entityType: "nonConformanceActionTask"
     });
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -135,6 +136,6 @@ describe("creating a workflow", () => {
   it("is refused when the company's plan has no workflows", async () => {
     const ctx = as({ workflows: ["create"] });
     const result = await createWorkflow(ctx, { name: "Notify on release" });
-    expect(expectRefusal(result)).toMatchObject({ category: "entitlement" });
+    expect(result).toBeRefused({ category: "entitlement" });
   });
 });

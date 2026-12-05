@@ -15,7 +15,6 @@ import {
 import { pageClaims } from "@tests/helpers/page-claims";
 import { describe, expect, it } from "vitest";
 
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { nonOperatorPinResetPermission } from "./users.models";
 import {
   certifyItarEntity,
@@ -126,7 +125,7 @@ describe("operation guards", () => {
       }),
       { userIds: ["usr_1", "usr_admin"] }
     );
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
   });
 
   // An API key authenticates as the key, not a person: there is no signer.
@@ -152,7 +151,7 @@ describe("operation guards", () => {
       title: "CEO",
       complianceContact: "export@example.com"
     });
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -205,7 +204,7 @@ describe("API key scopes beyond the gate", () => {
         locationId: "loc_1"
       }
     );
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   // A read-only key must not write.
@@ -214,7 +213,7 @@ describe("API key scopes beyond the gate", () => {
       keyContext(usersScopes({ view: [COMPANY] })),
       { id: "grp_x", name: "Welders", selections: ["user_usr_1"] }
     );
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -251,7 +250,7 @@ describe("checks on a user's ties to the company", () => {
           }
         })
       ];
-      expect(expectOk(revocableInvites(ties, ["usr_1", "usr_2"]))).toEqual([
+      expect(revocableInvites(ties, ["usr_1", "usr_2"])).toBeOk([
         { userId: "usr_1", inviteId: "inv_1", revokedAt: null },
         { userId: "usr_2", inviteId: "inv_2", revokedAt: REVOKED }
       ]);
@@ -261,43 +260,44 @@ describe("checks on a user's ties to the company", () => {
       ["an id that names no one", [tie()], ["usr_1", "usr_9"]],
       ["a user with no tie here", [tie({ invite: null })], ["usr_1"]]
     ])("does not find %s", (_label, ties, ids) => {
-      const error = expectRefusal(revocableInvites(ties, ids));
-      expect(error?.category).toBe("notFound");
-      expect(error?.message).toBe("User not found");
+      expect(revocableInvites(ties, ids)).toBeRefused({
+        category: "notFound",
+        message: "User not found"
+      });
     });
 
     it("names every user it refuses", () => {
-      const error = expectRefusal(
-        revocableInvites(
-          [
-            tie({ isMember: true }),
-            tie({
-              userId: "usr_2",
-              email: "usr_2@example.com",
-              invite: {
-                id: "inv_2",
-                role: "employee",
-                acceptedAt: ACCEPTED,
-                revokedAt: REVOKED
-              }
-            }),
-            tie({
-              userId: "usr_3",
-              email: "usr_3@example.com",
-              invite: {
-                id: "inv_3",
-                role: "employee",
-                acceptedAt: ACCEPTED,
-                revokedAt: null
-              }
-            })
-          ],
-          ["usr_1", "usr_2", "usr_3"]
-        )
+      const refused = revocableInvites(
+        [
+          tie({ isMember: true }),
+          tie({
+            userId: "usr_2",
+            email: "usr_2@example.com",
+            invite: {
+              id: "inv_2",
+              role: "employee",
+              acceptedAt: ACCEPTED,
+              revokedAt: REVOKED
+            }
+          }),
+          tie({
+            userId: "usr_3",
+            email: "usr_3@example.com",
+            invite: {
+              id: "inv_3",
+              role: "employee",
+              acceptedAt: ACCEPTED,
+              revokedAt: null
+            }
+          })
+        ],
+        ["usr_1", "usr_2", "usr_3"]
       );
-      expect(error?.category).toBe("rule");
+      expect(refused).toBeRefused({ category: "rule" });
       for (const id of ["usr_1", "usr_2", "usr_3"]) {
-        expect(error?.message).toContain(`${id}@example.com`);
+        expect(refused).toBeRefused({
+          message: expect.stringContaining(`${id}@example.com`)
+        });
       }
     });
   });
@@ -337,21 +337,23 @@ describe("checks on a user's ties to the company", () => {
         "No invite record found for user"
       ]
     ])("does not find %s", (_label, ties, ids, message) => {
-      const error = expectRefusal(reinviteRevocations(ties, ids));
-      expect(error?.category).toBe("notFound");
-      expect(error?.message).toBe(message);
+      expect(reinviteRevocations(ties, ids)).toBeRefused({
+        category: "notFound",
+        message: message
+      });
     });
 
     it("refuses an active account", () => {
-      const error = expectRefusal(
+      expect(
         reinviteRevocations([tie({ isMember: true })], ["usr_1"])
-      );
-      expect(error?.category).toBe("rule");
-      expect(error?.message).toContain("usr_1@example.com");
+      ).toBeRefused({
+        category: "rule",
+        message: expect.stringContaining("usr_1@example.com")
+      });
     });
 
     it("refuses a contact whose customer account was deactivated", () => {
-      const error = expectRefusal(
+      expect(
         reinviteRevocations(
           [
             tie({
@@ -366,9 +368,10 @@ describe("checks on a user's ties to the company", () => {
           ],
           ["usr_1"]
         )
-      );
-      expect(error?.category).toBe("rule");
-      expect(error?.message).toContain("usr_1@example.com");
+      ).toBeRefused({
+        category: "rule",
+        message: expect.stringContaining("usr_1@example.com")
+      });
     });
   });
 
@@ -420,7 +423,7 @@ describe("portal invites from an API key", () => {
     "refuses a %s invite from a key with Create on Accounts alone",
     async (_label, invite) => {
       const result = await invite();
-      expect(expectRefusal(result).category).toBe("forbidden");
+      expect(result).toBeRefused({ category: "forbidden" });
     }
   );
 });

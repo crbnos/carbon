@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -166,7 +165,7 @@ test("a voided receipt is not voided again", async ({ as, company }) => {
 
   const again = await voidReceipt(ctx, { receiptId });
 
-  expect(expectRefusal(again).category).toBe("rule");
+  expect(again).toBeRefused({ category: "rule" });
   expect(await received(company, orderId)).toMatchObject({
     received: 0,
     onHand: 0

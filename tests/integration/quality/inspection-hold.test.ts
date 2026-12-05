@@ -7,7 +7,6 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { describeCause, reasonText } from "@carbon/utils/error-reason";
 import {
   createCompany,
@@ -505,14 +504,14 @@ describe("goods-in inspection hold", () => {
       ).storageUnitId;
     const before = await unitOfLine();
 
-    expect(expectRefusal(await setUnit(otherSiteUnit)).message).toMatch(
-      /receipt's location/
-    );
-    expect(expectRefusal(await setUnit("no-such-unit")).message).toMatch(
-      /could not be found/
-    );
+    expect(await setUnit(otherSiteUnit)).toBeRefused({
+      message: expect.stringMatching(/receipt's location/)
+    });
+    expect(await setUnit("no-such-unit")).toBeRefused({
+      message: expect.stringMatching(/could not be found/)
+    });
     expect(await unitOfLine()).toBe(before);
-    expectOk(await setUnit(inspectionUnit));
+    expect(await setUnit(inspectionUnit)).toBeOk();
     expect(await unitOfLine()).toBe(inspectionUnit);
   });
 

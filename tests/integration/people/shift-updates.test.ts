@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
@@ -70,11 +69,11 @@ describe("updating a shift", () => {
     const ctx = as.employee(PEOPLE);
 
     const saved = await updateShift(ctx, day(id, company.locationId));
-    expect(expectOk(saved)).toEqual({ id });
+    expect(saved).toBeOk({ id });
     expect(await notices(company)).toEqual([["shift", id]]);
 
     const moved = await updateShift(ctx, day(id, company.otherLocationId));
-    expectOk(moved);
+    expect(moved).toBeOk();
     expect(await shiftOf(company, id)).toEqual({
       name: "Day",
       locationId: company.otherLocationId
@@ -97,7 +96,7 @@ describe("updating a shift", () => {
       day(id, company.locationId)
     );
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await shiftOf(otherCompany, id)).toEqual({
       name: "Night",
       locationId: otherCompany.locationId

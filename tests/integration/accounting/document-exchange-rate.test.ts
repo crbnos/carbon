@@ -5,7 +5,6 @@
 // A document keeps its currency and that currency's rate together: whatever
 // changes the one stamps the other.
 
-import { expectOk } from "@carbon/testing/result";
 import type { callersOf } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -260,7 +259,7 @@ describe.for(DOCUMENTS)(
         `${company.prefix}-${table}`
       ]);
 
-      expectOk(result);
+      expect(result).toBeOk();
       expect(await currencyOf(company, table)).toEqual([["EUR", 0.8]]);
     });
 
@@ -278,7 +277,7 @@ describe.for(DOCUMENTS)(
         parties
       );
 
-      expectOk(result);
+      expect(result).toBeOk();
       expect(await currencyOf(company, table)).toEqual([["EUR", 0.8]]);
     });
   }

@@ -5,7 +5,6 @@
 // What
 // the published quality operations write, and refuse, read back from the rows.
 
-import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { clientRefusing } from "@tests/helpers/callers";
 import {
   type Company,
@@ -135,7 +134,7 @@ describe("opening an issue", () => {
         ...input,
         ...foreign
       });
-      expect(errorIn(result), JSON.stringify(foreign)).toMatchObject({
+      expect(result, JSON.stringify(foreign)).toBeRefused({
         category: "notFound"
       });
     }
@@ -166,13 +165,13 @@ describe("a closed issue", () => {
         .execute()
     );
 
-    expect(expectRefusal(await reopen()).category).toBe("rule");
+    expect(await reopen()).toBeRefused({ category: "rule" });
     expect(await issuesOf(company)).toMatchObject([{ status: "Closed" }]);
 
     await seed(company, (trx) =>
       trx.deleteFrom("itemLedger").where("documentId", "=", id).execute()
     );
-    expectOk(await reopen());
+    expect(await reopen()).toBeOk();
     expect(await issuesOf(company)).toMatchObject([{ status: "Registered" }]);
   });
 
@@ -189,7 +188,7 @@ describe("a closed issue", () => {
       value: "High"
     });
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await issuesOf(company)).map((row) => row.priority)).toEqual([
       "Low",
       "Low"
@@ -228,9 +227,9 @@ describe("a closed issue", () => {
         value: "Scrap"
       });
 
-    expect(expectRefusal(await scrap(closed)).category).toBe("rule");
-    expect(expectRefusal(await scrap(foreign)).category).toBe("notFound");
-    expect(expectRefusal(await scrap("no-such-row")).category).toBe("notFound");
+    expect(await scrap(closed)).toBeRefused({ category: "rule" });
+    expect(await scrap(foreign)).toBeRefused({ category: "notFound" });
+    expect(await scrap("no-such-row")).toBeRefused({ category: "notFound" });
     for (const f of [ours, otherCompany]) {
       expect(
         await f.db
@@ -284,7 +283,7 @@ describe("a quality document's tags", () => {
       }
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(await tagsOf(ours)).toEqual(["ISO 9001"]);
     expect(await tagsOf(otherCompany)).toEqual(["old"]);
   });
@@ -326,7 +325,7 @@ describe("a gauge's calibration status", () => {
       lastCalibrationDate: "2026-01-01",
       nextCalibrationDate: "2999-01-01"
     });
-    expectOk(created);
+    expect(created).toBeOk();
     const id = (created.unwrap() as { id: string }).id;
     expect(await gaugeOf(company, id)).toMatchObject({
       gaugeCalibrationStatus: "In-Calibration"
@@ -352,7 +351,7 @@ describe("a gauge's calibration status", () => {
       manufacturer: "Mitutoyo",
       gaugeCalibrationStatus: "In-Calibration"
     } as never);
-    expectOk(renamed);
+    expect(renamed).toBeOk();
     expect(await gaugeOf(company, id)).toEqual({
       gaugeCalibrationStatus: "Out-of-Calibration",
       manufacturer: "Mitutoyo"
@@ -383,7 +382,7 @@ describe("a gauge's calibration status", () => {
       manufacturer: "Mitutoyo"
     });
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect((await gaugeOf(otherCompany, id)).manufacturer).toBeNull();
   });
 });
@@ -412,7 +411,7 @@ describe("an issue workflow", () => {
       ...workflow,
       id: "ncw-chosen"
     } as never);
-    expectOk(created);
+    expect(created).toBeOk();
     const id = (created.unwrap() as { id: string }).id;
     expect(id).not.toBe("ncw-chosen");
 
@@ -421,7 +420,7 @@ describe("an issue workflow", () => {
       id,
       name: "Renamed"
     });
-    expect(expectOk(updated)).toEqual({ id });
+    expect(updated).toBeOk({ id });
     expect(await workflowsOf(company)).toEqual([{ id, name: "Renamed" }]);
   });
 
@@ -471,7 +470,7 @@ describe("an issue workflow", () => {
     ];
 
     for (const result of results) {
-      expect(expectRefusal(result).category).toBe("notFound");
+      expect(result).toBeRefused({ category: "notFound" });
     }
     expect(await workflowsOf(otherCompany)).toEqual([
       { id: foreign, name: "Theirs" }
@@ -532,7 +531,7 @@ describe("a risk", () => {
       as.apiKey({ "quality.risks": ["view"] }),
       risk
     );
-    expect(expectRefusal(viewer).category).toBe("forbidden");
+    expect(viewer).toBeRefused({ category: "forbidden" });
     expect(await risksOf(company)).toEqual([]);
 
     const creator = await quality.createRisk(
@@ -566,15 +565,15 @@ describe("a risk", () => {
 
     for (const reference of await references(otherCompany)) {
       const result = await quality.createRisk(ctx, { ...risk, ...reference });
-      expect(errorIn(result)?.category, JSON.stringify(reference)).toBe(
-        "notFound"
-      );
+      expect(result, JSON.stringify(reference)).toBeRefused({
+        category: "notFound"
+      });
     }
     expect(await risksOf(ours)).toEqual([]);
 
     for (const reference of await references(ours)) {
       const result = await quality.createRisk(ctx, { ...risk, ...reference });
-      expect(errorIn(result), JSON.stringify(reference)).toBeNull();
+      expect(result, JSON.stringify(reference)).toBeOk();
     }
   });
 
@@ -587,17 +586,17 @@ describe("a risk", () => {
     const assign = (assignee: string) =>
       quality.createRisk(ctx, { ...risk, assignee });
 
-    expect(
-      errorIn(await assign(await person(otherCompany, "theirs")))?.category
-    ).toBe("rule");
-    expect(
-      errorIn(await assign(await person(company, "gone", false)))?.category
-    ).toBe("rule");
+    expect(await assign(await person(otherCompany, "theirs"))).toBeRefused({
+      category: "rule"
+    });
+    expect(await assign(await person(company, "gone", false))).toBeRefused({
+      category: "rule"
+    });
     expect(await risksOf(company)).toEqual([]);
 
     const ada = await person(company, "ada");
     const recorded = await assign(ada);
-    expectOk(recorded);
+    expect(recorded).toBeOk();
     expect(
       receivedEvents({ companyId: company.companyId }).filter(
         ({ data }) => data.documentId === recorded.unwrap()!.id
@@ -650,7 +649,7 @@ describe("a risk", () => {
         ...sent
       });
 
-    expect(expectOk(await save({}))).toEqual({ id });
+    expect(await save({})).toBeOk({ id });
     expect(await risksOf(company)).toEqual([{ ...stored, title: "Renamed" }]);
 
     const changed = [
@@ -659,11 +658,11 @@ describe("a risk", () => {
       [{ sourceId: otherCompany.assemblyId }, "notFound"]
     ] as const;
     for (const [sent, category] of changed) {
-      expect(expectRefusal(await save(sent)).category).toBe(category);
+      expect(await save(sent)).toBeRefused({ category: category });
     }
     expect(await risksOf(company)).toEqual([{ ...stored, title: "Renamed" }]);
 
-    expectOk(await save({ assignee: undefined }));
+    expect(await save({ assignee: undefined })).toBeOk();
     expect(await risksOf(company)).toMatchObject([{ assignee: null }]);
   });
 
@@ -681,7 +680,7 @@ describe("a risk", () => {
       title: "Renamed"
     });
 
-    expect(expectRefusal(result)).toMatchObject({
+    expect(result).toBeRefused({
       category: "internal",
       cause: { message: "refused" }
     });

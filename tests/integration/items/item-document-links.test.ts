@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-import { errorIn, expectRefusal } from "@carbon/testing/result";
 import { expect, test } from "@tests/helpers/test";
 import { getItemDocumentDownloadUrl } from "~/modules/items/items.server";
 
@@ -23,16 +22,16 @@ test("an item's file link needs View on the item's page, and an item of the comp
     { "parts.tools": ["view"] }
   ];
   for (const held of others) {
-    expect(expectRefusal(await link(held, company.partId)).category).toBe(
-      "forbidden"
-    );
+    expect(await link(held, company.partId)).toBeRefused({
+      category: "forbidden"
+    });
   }
   const parts = { "parts.parts": ["view" as const] };
-  expect(expectRefusal(await link(parts, otherCompany.partId)).category).toBe(
-    "notFound"
-  );
+  expect(await link(parts, otherCompany.partId)).toBeRefused({
+    category: "notFound"
+  });
   // Past the gate, where a name that leaves the item's folder is refused.
-  expect(
-    errorIn(await link(parts, company.partId, "../../secret.pdf"))?.category
-  ).toBe("validation");
+  expect(await link(parts, company.partId, "../../secret.pdf")).toBeRefused({
+    category: "validation"
+  });
 });

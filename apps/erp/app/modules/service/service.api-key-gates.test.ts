@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { apiKey, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -55,7 +54,7 @@ describe("time operations gated on company membership", () => {
         input: unknown
       ) => Promise<{ isOk(): boolean; error: { category: string } }>
     )(as({ sales: ["view"] }), input);
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("lets a key with the module's update scope past the refusal", async () => {
@@ -73,7 +72,7 @@ describe("contract funding actions", () => {
       as({ sales: ["view", "update"] }),
       { id: "funding-1" }
     );
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("refuses a save to a caller with only view", async () => {
@@ -85,6 +84,6 @@ describe("contract funding actions", () => {
       fundedCost: 100,
       fundedFee: 0
     } as never);
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });

@@ -5,7 +5,6 @@
 // Returning a capitalized unit to inventory: the asset leaves the books at its
 // net book value, and the same serial comes back into stock worth that.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -274,7 +273,7 @@ test("an asset is returned once", async ({ company, client }) => {
   unwrap(await unit.returnToStock());
   const before = await unit.state();
 
-  expect(expectRefusal(await unit.returnToStock())).toMatchObject({
+  expect(await unit.returnToStock()).toBeRefused({
     category: "validation",
     message: expect.stringMatching(
       /is Disposed; only an Active or Fully Depreciated asset can be returned to inventory$/
@@ -322,7 +321,7 @@ test.for(["Pending", "On Rent"] as const)(
         .execute();
     });
 
-    expect(expectRefusal(await unit.returnToStock())).toMatchObject({
+    expect(await unit.returnToStock()).toBeRefused({
       message: expect.stringContaining("RA-1")
     });
     expect(await unit.state()).toEqual(CAPITALIZED(unit.bin));
@@ -340,7 +339,7 @@ test("a unit out of service is returned to service first", async ({
     .where("id", "=", unit.assetId)
     .execute();
 
-  expect(expectRefusal(await unit.returnToStock())).toMatchObject({
+  expect(await unit.returnToStock()).toBeRefused({
     category: "validation",
     message: expect.stringMatching(
       /is out of service; return it to service first$/
@@ -357,7 +356,7 @@ test("an asset depreciated below zero is not returned", async ({
     accumulatedDepreciation: 1000.01
   });
 
-  expect(expectRefusal(await unit.returnToStock())).toMatchObject({
+  expect(await unit.returnToStock()).toBeRefused({
     category: "validation",
     message: expect.stringMatching(/has a negative net book value$/)
   });

@@ -8,7 +8,6 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
 import { refreshReceiptInspectionStatuses } from "@carbon/jobs/backups";
-import { expectOk } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -255,7 +254,7 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expectOk(rejected);
+    expect(rejected).toBeOk();
     const issueId = rejected.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([]);
     expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
@@ -324,7 +323,7 @@ describe("Use As Is goes to Put Away", () => {
       acceptedQuantity: 6,
       createNcr: true
     });
-    expectOk(partial);
+    expect(partial).toBeOk();
     const issueId = partial.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([
       { from: unitOf("part"), to: shelf, quantity: 6 }
@@ -367,14 +366,14 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expectOk(rejected);
+    expect(rejected).toBeOk();
     const issueId = rejected.unwrap()!.issueId!;
     const other = await quality.rejectInspection(stackContext(), {
       id: second!.lotId,
       createNcr: false,
       reason: "Transit damage"
     });
-    expectOk(other);
+    expect(other).toBeOk();
     await seed(f, async (trx) => {
       await trx
         .insertInto("nonConformanceInspection")
@@ -678,7 +677,7 @@ describe("Use As Is goes to Put Away", () => {
       id: lot,
       createNcr: true
     });
-    expectOk(partial);
+    expect(partial).toBeOk();
     const issueId = partial.unwrap()!.issueId!;
     expect(await putAwayLines(receiptId)).toEqual([
       { from: unitOf("spl"), to: shelf, quantity: 1 }
@@ -737,7 +736,7 @@ describe("Use As Is goes to Put Away", () => {
       id: lot,
       createNcr: true
     });
-    expectOk(partial);
+    expect(partial).toBeOk();
     const issueId = partial.unwrap()!.issueId!;
     const row = await f.db
       .selectFrom("nonConformanceItem")
@@ -840,7 +839,7 @@ describe("Use As Is goes to Put Away", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expectOk(rejected);
+    expect(rejected).toBeOk();
 
     await sample(lot, { [unit]: "Passed" });
     const accepted = await dispositionInspection(f.db, {

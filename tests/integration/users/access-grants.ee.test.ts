@@ -17,7 +17,6 @@ import {
   writeAccessGrants
 } from "@carbon/ee/permissions.server";
 import { redis } from "@carbon/kv";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -225,7 +224,7 @@ describe("createApiKey", () => {
       name,
       grants: [{ module: "Users", page: "users.accounts", level: "Full" }]
     });
-    expect(expectRefusal(result).category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(await keysNamed(name)).toEqual([]);
   });
 
@@ -235,7 +234,7 @@ describe("createApiKey", () => {
       name,
       grants: [{ module: "Settings", page: null, level: "Full" }]
     });
-    expectOk(result);
+    expect(result).toBeOk();
     expect(await keysNamed(name)).toHaveLength(1);
   });
 });

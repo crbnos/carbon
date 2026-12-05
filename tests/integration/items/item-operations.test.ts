@@ -6,7 +6,6 @@
 // the published item operations write, and refuse, read back from the rows.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
@@ -96,7 +95,7 @@ describe("setting an item's group", () => {
       itemPostingGroupId: group
     });
 
-    expectOk(result);
+    expect(result).toBeOk();
     // The part keeps its cost; the assembly's new row costs nothing.
     expect(
       (await costsOf(company)).filter((row) => row.itemId !== company.serviceId)
@@ -118,7 +117,7 @@ describe("setting an item's group", () => {
       itemPostingGroupId: await seedPostingGroup(company)
     });
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await costsOf(otherCompany)).toEqual(before);
   });
 });
@@ -153,8 +152,8 @@ describe("activating an item", () => {
       active: true
     });
 
-    expect(expectRefusal(result).category).toBe("rule");
-    expect(expectRefusal(result).message).toContain(notice);
+    expect(result).toBeRefused({ category: "rule" });
+    expect(result).toBeRefused({ message: expect.stringContaining(notice) });
     expect((await itemOf(company, id)).active).toBe(false);
 
     // Only activating asks: an active one can be deactivated.
@@ -166,7 +165,7 @@ describe("activating an item", () => {
       ids: [active],
       active: false
     });
-    expectOk(deactivated);
+    expect(deactivated).toBeOk();
     expect((await itemOf(company, active)).active).toBe(false);
   });
 
@@ -225,7 +224,7 @@ describe("a part, tool or consumable", () => {
 
       const result = await save(ctx, id, "Gloves, large");
 
-      expectOk(result);
+      expect(result).toBeOk();
       expect(await itemOf(company, id)).toMatchObject({
         name: "Gloves, large",
         active: false
@@ -240,8 +239,8 @@ describe("a part, tool or consumable", () => {
       const first = await create(ctx, `${type}-1`);
       const second = await create(ctx, `${type}-1`);
 
-      expectOk(first);
-      expect(expectRefusal(second).category).toBe("conflict");
+      expect(first).toBeOk();
+      expect(second).toBeRefused({ category: "conflict" });
       expect(
         await company.db
           .selectFrom("item")
@@ -315,7 +314,7 @@ describe("a material whose ID is generated", () => {
       name: "Plate offcuts"
     });
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect((await itemOf(company, id)).name).toBe("Plate offcuts");
   });
 
@@ -334,7 +333,7 @@ describe("a material whose ID is generated", () => {
       name: "Plate offcuts"
     });
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await itemOf(company, id)).toEqual(stored);
   });
 });
@@ -436,7 +435,7 @@ describe("a configuration parameter", () => {
       sent
     );
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(await parametersOf(company)).toMatchObject([
       { id: idOf(created.unwrap()), label: "Overall width", createdBy: USER }
     ]);
@@ -455,8 +454,8 @@ describe("a configuration parameter", () => {
       name: "Size"
     });
 
-    expect(expectRefusal(saved).category).toBe("notFound");
-    expect(expectRefusal(group).category).toBe("notFound");
+    expect(saved).toBeRefused({ category: "notFound" });
+    expect(group).toBeRefused({ category: "notFound" });
     expect(await parametersOf(otherCompany)).toEqual([]);
     // Nothing of ours points at their item either.
     expect(
@@ -484,7 +483,7 @@ describe("a configuration parameter", () => {
       id,
       name: "Taken"
     });
-    expect(expectRefusal(otherItem)).toMatchObject({ category: "notFound" });
+    expect(otherItem).toBeRefused({ category: "notFound" });
     expect(await groupsOf(company)).toMatchObject([{ id, name: "Size" }]);
 
     const renamed = await items.upsertConfigurationParameterGroup(ctx, {
@@ -492,7 +491,7 @@ describe("a configuration parameter", () => {
       id,
       name: "Dimensions"
     });
-    expectOk(renamed);
+    expect(renamed).toBeOk();
     expect(await groupsOf(company)).toMatchObject([{ id, name: "Dimensions" }]);
   });
 });
@@ -521,11 +520,11 @@ describe("adding a predecessor", () => {
         itemId,
         predecessorItemId: company.partId
       });
-    expectOk(await add(replacement));
+    expect(await add(replacement)).toBeOk();
 
     const result = await add(company.assemblyId);
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await successorOf(company, company.partId)).toEqual([
       { successorItemId: replacement }
     ]);
@@ -542,7 +541,7 @@ describe("adding a predecessor", () => {
       predecessorItemId: otherCompany.partId
     });
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await successorOf(company, otherCompany.partId)).toEqual([]);
   });
 });
@@ -595,7 +594,7 @@ describe("an item's planning", () => {
         ...planning,
         ...sent
       });
-      expectOk(result);
+      expect(result).toBeOk();
       return (await planningOf(company))?.planningTimeFenceDays;
     };
 
@@ -650,7 +649,7 @@ describe("an item's planning", () => {
         responsibleEmployee: person
       });
 
-    expect(expectRefusal(await assign()).category).toBe("rule");
+    expect(await assign()).toBeRefused({ category: "rule" });
     expect((await planningOf(company))?.responsibleEmployee).toBeNull();
 
     await seed(company, (trx) =>
@@ -661,7 +660,7 @@ describe("an item's planning", () => {
         .where("companyId", "=", company.companyId)
         .execute()
     );
-    expectOk(await assign());
+    expect(await assign()).toBeOk();
     expect((await planningOf(company))?.responsibleEmployee).toBe(person);
   });
 
@@ -709,7 +708,7 @@ describe("updating an item", () => {
         readableId,
         name: "Renamed"
       });
-      expect(expectRefusal(refused).category).toBe("rule");
+      expect(refused).toBeRefused({ category: "rule" });
     }
     const wrongType = await items.updateItem(ctx, {
       ...part,
@@ -717,7 +716,7 @@ describe("updating an item", () => {
       type: "Tool",
       name: "Renamed"
     });
-    expect(expectRefusal(wrongType).category).toBe("rule");
+    expect(wrongType).toBeRefused({ category: "rule" });
     expect(await itemOf(company, company.partId)).toEqual(stored);
 
     const saved = await items.updateItem(ctx, {
@@ -726,7 +725,7 @@ describe("updating an item", () => {
       readableId: number,
       name: "Bracket, painted"
     });
-    expectOk(saved);
+    expect(saved).toBeOk();
     expect(await itemOf(company, company.partId)).toEqual({
       ...stored,
       name: "Bracket, painted"
@@ -740,7 +739,7 @@ describe("updating an item", () => {
       name: "Renamed"
     });
 
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect((await itemOf(otherCompany, otherCompany.partId)).name).toBe(
       "Bracket"
     );
@@ -760,8 +759,8 @@ describe("an item's cost", () => {
     const setCost = (itemId: string) =>
       items.updateItemCost(ctx, { itemId, cost: { unitCost: 12 } });
 
-    expectOk(await setCost(tool));
-    expect(expectRefusal(await setCost(company.partId))).toMatchObject({
+    expect(await setCost(tool)).toBeOk();
+    expect(await setCost(company.partId)).toBeRefused({
       category: "forbidden",
       status: 403
     });

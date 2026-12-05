@@ -6,7 +6,6 @@
 // document operations refuse, read back from the rows they would have written.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany, locationOf, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -201,7 +200,7 @@ describe("change notice stages", () => {
       status: "Engineering Complete"
     });
 
-    expect(expectRefusal(result)).toMatchObject({ category: "rule" });
+    expect(result).toBeRefused({ category: "rule" });
     expect(await noticeStatus(ids.draftNotice)).toBe("Draft");
   });
 
@@ -212,7 +211,7 @@ describe("change notice stages", () => {
       status: "Start"
     });
 
-    expect(expectRefusal(result)).toMatchObject({ category: "conflict" });
+    expect(result).toBeRefused({ category: "conflict" });
     expect(await noticeStatus(ids.startedNotice)).toBe("Start");
   });
 
@@ -222,7 +221,7 @@ describe("change notice stages", () => {
       fromStatus: "Implementation",
       status: "Done"
     });
-    expect(expectRefusal(release).category).toBe("conflict");
+    expect(release).toBeRefused({ category: "conflict" });
 
     const bare = await itemsService.updateChangeNoticeStatus(client, {
       id: ids.startedNotice,
@@ -244,7 +243,7 @@ describe("updates never write a status", () => {
       status: "Done"
     } as never);
 
-    expectOk(result);
+    expect(result).toBeOk();
     const row = await db
       .selectFrom("changeOrder")
       .select(["name", "status"])
@@ -260,7 +259,7 @@ describe("updates never write a status", () => {
       status: "Closed"
     } as never);
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect(await issueStatus(ids.openIssue)).toBe("Registered");
   });
 
@@ -270,7 +269,7 @@ describe("updates never write a status", () => {
       version: 0,
       status: "Active"
     } as never);
-    expectOk(created);
+    expect(created).toBeOk();
     const createdRow = await db
       .selectFrom("qualityDocument")
       .select("status")
@@ -285,7 +284,7 @@ describe("updates never write a status", () => {
       version: 2,
       status: "Active"
     } as never);
-    expectOk(updated);
+    expect(updated).toBeOk();
     const updatedRow = await db
       .selectFrom("qualityDocument")
       .select(["status", "version"])
@@ -302,7 +301,7 @@ describe("another company's records", () => {
       status: "Registered"
     });
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await issueStatus(ids.otherClosedIssue)).toBe("Closed");
   });
 
@@ -313,7 +312,7 @@ describe("another company's records", () => {
       id: ids.otherItem
     });
 
-    expect(expectRefusal(result).category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     const linked = await db
       .selectFrom("nonConformanceItem")
       .select("id")
@@ -336,7 +335,7 @@ describe("storage paths", () => {
       writeGroups: ["everyone"],
       path
     });
-    expect(expectRefusal(result).category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 
   test.each(foreign)("refuses an extraction of %s", async (storagePath) => {
@@ -345,7 +344,7 @@ describe("storage paths", () => {
       documentType: "purchaseInvoice",
       sourceDocument: "Purchase Invoice"
     });
-    expect(expectRefusal(result).category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     const rows = await db
       .selectFrom("documentExtraction")
       .select("id")
@@ -359,7 +358,7 @@ describe("storage paths", () => {
       inspectionDocumentId: `${prefix}-plan`,
       pdfUrl: `/file/preview/private/${path}`
     });
-    expect(expectRefusal(result).category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
   });
 });
 
@@ -372,7 +371,7 @@ describe("material taxonomy", () => {
       updatedBy: "system"
     });
 
-    expectOk(result);
+    expect(result).toBeOk();
     const row = await db
       .selectFrom("materialFinish")
       .select("companyId")

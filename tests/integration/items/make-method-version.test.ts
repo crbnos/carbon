@@ -8,7 +8,6 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { claimsFor } from "@carbon/database/access";
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import "~/modules/carbon.server";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
@@ -340,7 +339,7 @@ test("refuses to set Active a version other than the one copied", async ({
     version: 2
   });
 
-  expect(expectRefusal(result).category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
@@ -355,7 +354,7 @@ test("reports a failed copy as internal", async ({ company, client }) => {
       activeVersionId: source,
       version: 2
     });
-    expect(expectRefusal(result)).toMatchObject({
+    expect(result).toBeRefused({
       category: "internal",
       message: "Failed to create new version"
     });
@@ -631,7 +630,7 @@ test("is activated only by someone with Edit on the item type's page", async ({
     }),
     { id: draftId }
   );
-  expectOk(activated);
+  expect(activated).toBeOk();
   expect(await versions(company)).toMatchObject([
     { id: source, status: "Archived" },
     { id: draftId, status: "Active" }

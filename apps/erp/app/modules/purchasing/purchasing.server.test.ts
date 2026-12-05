@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expectRefusal } from "@carbon/testing/result";
 import { employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -22,7 +21,7 @@ describe("convertSupplierQuoteToOrder", () => {
       as({ "purchasing.supplierQuotes": "all" }),
       { id: "supplier-quote-1", selectedLines: {} }
     );
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -36,7 +35,7 @@ describe("finalizePurchasingRfqAndNotify", () => {
   // The posting writes the supplier quotes as the system: the gate is the only check.
   it("refuses a role without Supplier Quotes, before reading anything", async () => {
     const result = await finalize({ "purchasing.rfqs": "all" });
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("admits a role with RFQs Edit and Supplier Quotes Create", async () => {
@@ -52,7 +51,7 @@ describe("finalizePurchasingRfqAndNotify", () => {
       "purchasing.rfqs": ["view", "create", "delete"],
       "purchasing.supplierQuotes": "all"
     });
-    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });
 
@@ -78,7 +77,7 @@ describe("orderPlannedPurchases", () => {
         }
       ]
     });
-    expect(expectRefusal(result)).toMatchObject({
+    expect(result).toBeRefused({
       category: "validation",
       message: "Existing orders are changed from the Open Orders list"
     });

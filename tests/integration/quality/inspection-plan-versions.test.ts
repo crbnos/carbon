@@ -7,7 +7,6 @@
 // item's receipt assignment to it.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -444,7 +443,7 @@ test("renaming an Active version is refused and the name stays", async ({
     }
   );
 
-  expect(expectRefusal(result).category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   const plan = await db
     .selectFrom("inspectionDocument")
     .select("name")
@@ -482,7 +481,7 @@ test("the characteristics one save creates keep the order they were sent in", as
     }
   });
 
-  expectOk(result);
+  expect(result).toBeOk();
   const saved = await db
     .selectFrom("inspectionFeature")
     .select("label")
@@ -492,7 +491,7 @@ test("the characteristics one save creates keep the order they were sent in", as
     .orderBy("label")
     .execute();
   expect(saved.map((row) => row.label)).toEqual(["1", ...sent]);
-  expect(valueIn(result)?.features.map((row) => row.label)).toEqual([
+  expect(result.unwrap().features.map((row) => row.label)).toEqual([
     "1",
     ...sent
   ]);

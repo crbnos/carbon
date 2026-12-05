@@ -5,7 +5,6 @@
 // Get Method: one method's bill of materials and process are replaced by
 // another's, as much of them as its flags say.
 
-import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { copyMethod } from "~/modules/items/items.server";
@@ -240,7 +239,7 @@ test("a method takes another's lines in place of its own, without those of quant
     ...ALL_PARTS
   });
 
-  expect(expectOk(result)).toEqual({ targetId, notice: undefined });
+  expect(result).toBeOk({ targetId, notice: undefined });
   expect(await method(company, targetId)).toEqual({
     materials: [{ itemId: company.partId, quantity: 2, usedAt: "Press" }],
     operations: [pressOperation(methods)]
@@ -262,7 +261,7 @@ test("an item's active method is copied onto another item's", async ({
     ...ALL_PARTS
   });
 
-  expectOk(result);
+  expect(result).toBeOk();
   expect(await method(company, methods.targetId)).toEqual({
     materials: [{ itemId: company.partId, quantity: 2, usedAt: "Press" }],
     operations: [pressOperation(methods)]
@@ -290,7 +289,7 @@ test.for([
       [part]: false
     });
 
-    expectOk(result);
+    expect(result).toBeOk();
     expect((await method(company, targetId)).operations).toEqual([
       { ...pressOperation(methods), ...without }
     ]);
@@ -310,7 +309,7 @@ test("the bill of materials alone leaves the operations, and none of them uses t
     billOfProcess: false
   });
 
-  expectOk(result);
+  expect(result).toBeOk();
   expect(await method(company, targetId)).toEqual({
     materials: [{ itemId: company.partId, quantity: 2, usedAt: null }],
     operations: targetMethod(company).operations
@@ -331,7 +330,7 @@ test("the bill of process alone leaves the lines, used by none of the new operat
     billOfMaterial: false
   });
 
-  expectOk(result);
+  expect(result).toBeOk();
   expect(await method(company, targetId)).toEqual({
     materials: [{ itemId: company.serviceId, quantity: 9, usedAt: null }],
     operations: [pressOperation(methods)]
@@ -370,7 +369,7 @@ test("a released revision keeps its method while release control is enforced", a
       targetId,
       ...ALL_PARTS
     });
-    expect(expectRefusal(result).category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
   }
 
   expect(await method(company, methods.targetId)).toEqual(
@@ -431,7 +430,7 @@ test("a draft keeps its method once its change notice is being implemented, what
     ...ALL_PARTS
   });
 
-  expect(expectRefusal(result).category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await method(company, targetId)).toEqual(targetMethod(company));
 });
 
@@ -450,7 +449,7 @@ test("a method is not copied from another company", async ({
   });
 
   // The source is not among this company's make methods.
-  expect(expectRefusal(result)).toMatchObject({
+  expect(result).toBeRefused({
     message: "Failed to copy method",
     reason: { values: { text: "Failed to get make methods" } }
   });

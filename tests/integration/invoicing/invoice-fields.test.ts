@@ -6,7 +6,6 @@
 // invoice header's field names its own company's record, and is written on
 // its own company's invoice.
 
-import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -183,13 +182,13 @@ describe("an invoice header's field", () => {
         field,
         their.records[field]
       );
-      expect(errorIn(foreign)?.category, `${side} ${field}`).toBe("notFound");
+      expect(foreign, `${side} ${field}`).toBeRefused({ category: "notFound" });
     }
     expect(await rowsOf(company)).toEqual(before);
 
     for (const [side, field] of fields) {
       const own = await set(ctx, side, [our[side]], field, our.records[field]);
-      expect(errorIn(own), `${side} ${field}`).toBeNull();
+      expect(own, `${side} ${field}`).toBeOk();
       expect((await rowsOf(company))[our[side]]![field]).toBe(
         our.records[field]
       );
@@ -221,9 +220,9 @@ describe("an invoice header's field", () => {
         field,
         value
       );
-      expect(expectOk(reached), field).toEqual({ ids: [our[side]] });
+      expect(reached, field).toBeOk({ ids: [our[side]] });
       const none = await set(ctx, side, [their[side]], field, value);
-      expect(errorIn(none)?.category, field).toBe("notFound");
+      expect(none, field).toBeRefused({ category: "notFound" });
     }
     expect(await rowsOf(otherCompany)).toEqual(before);
   });
@@ -247,7 +246,7 @@ describe("an invoice header's field", () => {
         field!,
         value!
       );
-      expect(expectRefusal(result).category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
     }
     expect(await rowsOf(company)).toEqual(before);
   });
@@ -269,7 +268,7 @@ describe("an invoice header's field", () => {
         field,
         value
       );
-      expect(errorIn(result)?.category, field).toBe("validation");
+      expect(result, field).toBeRefused({ category: "validation" });
     }
     expect(await rowsOf(company)).toEqual(before);
   });

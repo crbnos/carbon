@@ -12,7 +12,6 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { errorIn } from "@carbon/testing/result";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import {
@@ -673,7 +672,7 @@ test("a post of a purchase invoice another post has claimed is refused and leave
   });
 
   expect({
-    refused: errorIn(result)?.category,
+    refused: result.isErr() ? result.error.category : undefined,
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     refused: "conflict",
@@ -695,7 +694,7 @@ test("a purchase invoice whose operation fails after the post has committed stay
   );
 
   expect({
-    failed: Boolean(errorIn(result)),
+    failed: result.isErr(),
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     failed: true,

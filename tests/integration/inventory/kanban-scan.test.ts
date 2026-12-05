@@ -4,7 +4,6 @@
 
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import {
   type Company,
   seed,
@@ -154,7 +153,7 @@ test("a kanban job that fails the release checks stays Draft and says why", asyn
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expectOk(scan);
+  expect(scan).toBeOk();
   const job = await kanbanJob(company, kanbanId);
   expect(job.status).toBe("Draft");
   expect(scan.unwrap()).toMatchObject({
@@ -174,7 +173,7 @@ test("a kanban job that passes the release checks is released", async ({
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expectOk(scan);
+  expect(scan).toBeOk();
   expect(messageOf(scan)).toBeNull();
   const job = await kanbanJob(company, kanbanId);
   expect(job.status).toBe("Ready");
@@ -195,7 +194,7 @@ test("a kanban job whose method could not be copied stays Draft and says so", as
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expectOk(scan);
+  expect(scan).toBeOk();
   const job = await kanbanJob(company, kanbanId);
   expect(job.status).toBe("Draft");
   expect(messageOf(scan)).toContain(job.jobId);
@@ -227,8 +226,7 @@ test("a scan into a storage unit that became non-nettable is refused", async ({
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expect(valueIn(scan)).toBeNull();
-  expect(expectRefusal(scan)).toMatchObject({
+  expect(scan).toBeRefused({
     category: "rule",
     message: expect.stringContaining("MRB Hold")
   });

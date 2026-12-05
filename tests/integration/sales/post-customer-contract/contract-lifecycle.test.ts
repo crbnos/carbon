@@ -14,7 +14,6 @@ import {
   planInvoiceSchedule
 } from "@carbon/database/contract-schedule";
 import { round } from "@carbon/database/precision";
-import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { CONTRACT_HOLD_ADJUSTMENT } from "@carbon/utils/contract-invoice-plan";
 import { insertCompany, locationOf, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
@@ -3332,7 +3331,7 @@ test("a schedule edit through a ref the schedule read returned changes that row,
     });
 
   const unedited = await read();
-  expectOk(unedited);
+  expect(unedited).toBeOk();
   const planned = unedited.unwrap()!.planned!;
   expect(planned.map((invoice) => invoice.invoiceDate)).toEqual([
     "2026-01-01",
@@ -3351,7 +3350,7 @@ test("a schedule edit through a ref the schedule read returned changes that row,
       ]
     }
   });
-  expect(expectOk(split)).toEqual({ customerContractId: contractId });
+  expect(split).toBeOk({ customerContractId: contractId });
   expect(
     (await plannedInvoices(contract.db, contract.companyId, contractId)).map(
       (i) => [i.invoiceDate, i.total]
@@ -3368,7 +3367,7 @@ test("a schedule edit through a ref the schedule read returned changes that row,
   const reset = await sales.resetContractSchedule(ctx, {
     customerContractId: contractId
   });
-  expectOk(reset);
+  expect(reset).toBeOk();
   expect(
     await plannedInvoices(contract.db, contract.companyId, contractId)
   ).toEqual([]);
@@ -3401,8 +3400,8 @@ test("a schedule edit keeps the posting's refusal: invalid for a contract that i
     customerContractId: `${contract.contractId}-missing`
   });
 
-  expect(expectRefusal(active)).toMatchObject({ category: "validation" });
-  expect(expectRefusal(missing)).toMatchObject({ category: "notFound" });
+  expect(active).toBeRefused({ category: "validation" });
+  expect(missing).toBeRefused({ category: "notFound" });
 });
 
 test("a schedule edit that would leave no invoice is refused, and one that leaves another goes through", async ({
@@ -3436,7 +3435,7 @@ test("a schedule edit that would leave no invoice is refused, and one that leave
     }
   ] as const) {
     const refused = await edit(single.contractId, emptying);
-    expect(expectRefusal(refused)).toMatchObject({ category: "validation" });
+    expect(refused).toBeRefused({ category: "validation" });
     expect(
       await plannedInvoices(contract.db, contract.companyId, single.contractId)
     ).toEqual([]);
@@ -3451,7 +3450,7 @@ test("a schedule edit that would leave no invoice is refused, and one that leave
     intent: "delete",
     customerContractInvoiceId: "planned:2026-01-01"
   });
-  expectOk(deleted);
+  expect(deleted).toBeOk();
   expect(
     (
       await plannedInvoices(contract.db, contract.companyId, two.contractId)
@@ -3515,7 +3514,7 @@ test("a contract line write that merged its other fields from a read is refused 
       description: "Seats"
     }
   );
-  expectOk(saved);
+  expect(saved).toBeOk();
   expect(await rate()).toBe(55);
 });
 
@@ -3565,8 +3564,7 @@ test("a contract line change that waits for a Confirm holding the contract is re
       "Lines can only be added or changed on a Draft contract — use Amend"
   };
   const saved = await change!;
-  expect(valueIn(saved)).toBeNull();
-  expect(expectRefusal(saved)).toMatchObject(notDraft);
+  expect(saved).toBeRefused(notDraft);
   const line = await contract.db
     .selectFrom("customerContractLine")
     .select(["rate", "itemId"])
@@ -3583,7 +3581,7 @@ test("a contract line change that waits for a Confirm holding the contract is re
     customerContractId: contract.contractId,
     rate: 55
   });
-  expect(expectRefusal(again)).toMatchObject(notDraft);
+  expect(again).toBeRefused(notDraft);
   const added = await sales.createContractLine(ctx, {
     customerContractId: contract.contractId,
     revenueType: "One-time",
@@ -3595,7 +3593,7 @@ test("a contract line change that waits for a Confirm holding the contract is re
     startDate: "2026-11-01",
     revenueMethod: "Daily"
   });
-  expect(expectRefusal(added)).toMatchObject(notDraft);
+  expect(added).toBeRefused(notDraft);
 });
 
 test("a new contract line that waits for a Confirm holding the contract is refused once the contract is Active", async ({
@@ -3661,8 +3659,7 @@ test("a new contract line that waits for a Confirm holding the contract is refus
   });
 
   const added = await add!;
-  expect(valueIn(added)).toBeNull();
-  expect(expectRefusal(added)).toMatchObject({
+  expect(added).toBeRefused({
     category: "rule",
     message:
       "Lines can only be added or changed on a Draft contract — use Amend"
@@ -3731,7 +3728,7 @@ test("an unedited Draft's planned schedule reads every line past the API's row c
     operationContext(contract, client, USER),
     { customerContractId: contractId }
   );
-  expectOk(schedule);
+  expect(schedule).toBeOk();
   expect(
     schedule
       .unwrap()!

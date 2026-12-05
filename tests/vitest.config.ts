@@ -167,6 +167,7 @@ export default defineConfig({
           include: ["integration/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...ALONE],
           ...database,
+          setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: DATABASE_WORKERS,
           sequence: { groupOrder: 1 }
         }
@@ -177,6 +178,7 @@ export default defineConfig({
           name: "integration alone",
           include: ALONE,
           ...database,
+          setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: 1,
           sequence: { groupOrder: 2 }
         }

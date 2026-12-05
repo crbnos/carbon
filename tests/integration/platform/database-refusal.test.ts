@@ -36,7 +36,10 @@ test("a write refused under row-level security names the field, the record and t
       // The premise: no column in what Postgres said.
       expect(error?.details).not.toContain("unitOfMeasureCode");
       return error
-        ? new InternalFailure("Failed to insert part", { cause: error })
+        ? new InternalFailure({
+            message: "Failed to insert part",
+            cause: error
+          })
         : { id };
     }
   });
