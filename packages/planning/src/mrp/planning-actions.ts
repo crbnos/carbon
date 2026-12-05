@@ -32,7 +32,11 @@
 // widen the fence on screen without a run. Nothing here reads the horizon.
 
 import type { Database } from "@carbon/database";
-import { getCompanyTimeZone } from "@carbon/database";
+import {
+  getCompanyTimeZone,
+  getPlanningWeekStartDay,
+  planningWeekIsoDay
+} from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
@@ -44,10 +48,10 @@ import type {
   PegPriorityRule
 } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils/datetime";
-import { parseDate, startOfWeek } from "@internationalized/date";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
+import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { toIsoDate } from "../scheduling/date-utils.ts";
 import {
   buildOpenSupplyOrders,
@@ -414,7 +418,11 @@ export async function generatePlanningActions(
 
   const timeZone = await getCompanyTimeZone(db, companyId);
   const todayDate = datetime.today(timeZone).toString();
-  const weekStart = startOfWeek(datetime.today(timeZone), "en-US").toString();
+  const weekStartDay = await getPlanningWeekStartDay(db, companyId);
+  const weekStart = startOfPlanningWeek(
+    datetime.today(timeZone),
+    weekStartDay
+  ).toString();
 
   const [settings, locations, periodRows] = await Promise.all([
     db
@@ -432,6 +440,12 @@ export async function generatePlanningActions(
       .select(["id", "startDate"])
       .where("periodType", "=", "Week")
       .where("startDate", ">=", weekStart)
+      // Other companies' weeks may start on the other day.
+      .where(
+        sql<number>`EXTRACT(ISODOW FROM "startDate")`,
+        "=",
+        planningWeekIsoDay(weekStartDay)
+      )
       .orderBy("startDate", "asc")
       .limit(WEEKS_TO_PLAN)
       .execute()

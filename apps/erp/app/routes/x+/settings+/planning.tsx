@@ -19,6 +19,7 @@ import {
   forecastConsumptionValidator,
   mrpScheduleValidator,
   planningHorizonValidator,
+  planningWeekStartDayValidator,
   rescheduleToleranceValidator,
   settingsToggle
 } from "~/modules/settings/settings.models";
@@ -30,7 +31,8 @@ import {
   PlanningHorizonCard,
   PlanningPurchaseOrderApprovalCard,
   RescheduleToleranceCard,
-  ResponsibleEmployeeCard
+  ResponsibleEmployeeCard,
+  WeekStartDayCard
 } from "~/modules/settings/ui/Planning";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -104,6 +106,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     skipApprovalForPlanningPurchaseOrders:
       companySettings.data.skipApprovalForPlanningPurchaseOrders ?? true,
     useCalendarWeeks: companySettings.data.useCalendarWeeks ?? false,
+    planningWeekStartDay: companySettings.data.planningWeekStartDay ?? "Sunday",
     locations: locations.data ?? [],
     itemGroups: itemGroups.data ?? [],
     responsibilities: responsibilities.data ?? []
@@ -156,6 +159,9 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
     "skipApprovalForPlanningPurchaseOrders"
   ),
   settingsToggle("setCalendarWeeks", "useCalendarWeeks"),
+  planningWeekStartDayValidator
+    .extend({ intent: z.literal("setWeekStartDay") })
+    .transform(({ planningWeekStartDay }) => ({ planningWeekStartDay })),
   rescheduleToleranceValidator
     .extend({ intent: z.literal("setTolerance") })
     .transform(({ days }) => ({ rescheduleToleranceDays: days })),
@@ -192,6 +198,7 @@ export default function PlanningSettingsRoute() {
     mrpRunTime,
     skipApprovalForPlanningPurchaseOrders,
     useCalendarWeeks,
+    planningWeekStartDay,
     locations,
     itemGroups,
     responsibilities
@@ -222,6 +229,7 @@ export default function PlanningSettingsRoute() {
           forwardPeriods={forecastConsumptionForwardPeriods}
         />
         <CalendarWeeksCard useCalendarWeeks={useCalendarWeeks} />
+        <WeekStartDayCard planningWeekStartDay={planningWeekStartDay} />
         <PlanningPurchaseOrderApprovalCard
           skipApprovalForPlanningPurchaseOrders={
             skipApprovalForPlanningPurchaseOrders

@@ -27,7 +27,9 @@ import {
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   journalReference,
+  planningWeekIsoDay,
   type Json
 } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
@@ -166,7 +168,7 @@ import {
   planBatchCompletion
 } from "@carbon/utils/batch-time-split";
 import { HOUR_MS } from "@carbon/utils/date";
-import { datetime } from "@carbon/utils/datetime";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import {
@@ -191,7 +193,6 @@ import {
 import {
   parseDate,
   parseDateTime,
-  startOfWeek,
   toCalendarDateTime
 } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -3784,9 +3785,12 @@ export async function runMRP(
  * planning pages list MRP's stored suggestions, so without a run they kept
  * the old ones until the next scheduled run. Every run is company-wide.
  * `reason` (what changed) is only logged. A failed run is logged and never
- * fails the change.
+ * fails the change; false tells the caller it did not run.
  */
-export async function replanAfterChange(ctx: ServiceContext, reason?: string) {
+export async function replanAfterChange(
+  ctx: ServiceContext,
+  reason?: string
+): Promise<boolean> {
   const mrp = await runMRP(ctx.asSystem.supabase, ctx.asSystem.pg, {
     type: "company",
     id: ctx.company.id,
@@ -3799,7 +3803,9 @@ export async function replanAfterChange(ctx: ServiceContext, reason?: string) {
       reason,
       error: mrp.error
     });
+    return false;
   }
+  return true;
 }
 
 /**
@@ -13167,6 +13173,7 @@ export async function convertPlannedOrdersForActions(
 
   return withTransaction(db, async (trx) => {
     const calendar = await readConversionCalendar(trx, {
+      companyId: args.companyId,
       periodIds: [...new Set(keys.map((key) => key.periodId))],
       asOf: args.asOf
     });
@@ -13366,15 +13373,23 @@ export async function convertPlannedOrdersForActions(
  */
 async function readConversionCalendar(
   db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
-  args: { periodIds: string[]; asOf?: string }
+  args: { companyId: string; periodIds: string[]; asOf?: string }
 ): Promise<ConversionCalendar> {
   if (args.periodIds.length === 0) {
     return { weeks: [], today: null, earlierWeekIds: [] };
   }
   const asOf = args.asOf;
+  const isoDay = planningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
   const rows = await db
     .selectFrom("period")
-    .select(["id", "startDate", "endDate"])
+    .select([
+      "id",
+      "startDate",
+      "endDate",
+      sql<boolean>`EXTRACT(ISODOW FROM "startDate") = ${isoDay}`.as("onGrid")
+    ])
     .where("periodType", "=", "Week")
     .where((eb) =>
       eb.or([
@@ -13392,11 +13407,15 @@ async function readConversionCalendar(
     startDate: String(row.startDate),
     endDate: String(row.endDate)
   }));
+  const onGrid = new Set(rows.filter((row) => row.onGrid).map((row) => row.id));
   const holdsToday = (week: ConversionWeek) =>
     !!asOf && week.startDate <= asOf && week.endDate >= asOf;
-  // one current week: a settled action's own if it holds today
+  // one current week: a settled action's own if it holds today, else the
+  // company's own week (`period` holds other companies' Sunday or Monday
+  // weeks beside it)
   const current =
     all.find((week) => holdsToday(week) && args.periodIds.includes(week.id)) ??
+    all.find((week) => holdsToday(week) && onGrid.has(week.id)) ??
     all.find(holdsToday);
   if (!current) {
     return {
@@ -13629,6 +13648,9 @@ export async function updatePlannedOrders(
         sql`(${edit.id}::text, ${edit.quantity ?? null}::numeric, ${edit.dueDate ?? null}::date)`
     )
   );
+  const isoDay = planningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
   const query = sql<{ id: string }>`
     UPDATE "plannedOrder" po
     SET "quantity" = COALESCE(v."quantity", po."quantity"),
@@ -13645,7 +13667,10 @@ export async function updatePlannedOrders(
             WHERE p."periodType" = 'Week'
               AND p."startDate" <= v."dueDate"
               AND p."endDate" >= v."dueDate"
-            ORDER BY p."startDate" DESC, p."id"
+            -- the company's own week first: other companies' weeks may
+            -- start on the other day
+            ORDER BY EXTRACT(ISODOW FROM p."startDate") = ${isoDay} DESC,
+              p."startDate" DESC, p."id"
             LIMIT 1
           )
         END,
@@ -32018,22 +32043,25 @@ export async function demandProjectionFormWeeks(
   ctx: ServiceContext,
   locationId: string
 ) {
-  const [companyToday, locationToday] = await Promise.all([
+  const [companyToday, locationToday, weekStartDay] = await Promise.all([
     getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id).then((tz) =>
       datetime.today(tz)
     ),
     getLocationTimeZone(ctx.asCaller.supabase, locationId, ctx.company.id).then(
       (tz) => datetime.today(tz)
-    )
+    ),
+    getPlanningWeekStartDay(ctx.asSystem.pg, ctx.company.id)
   ]);
   const sameWeek =
-    startOfWeek(companyToday, "en-US").compare(
-      startOfWeek(locationToday, "en-US")
+    startOfPlanningWeek(companyToday, weekStartDay).compare(
+      startOfPlanningWeek(locationToday, weekStartDay)
     ) === 0;
   return getOrCreatePeriods(
     ctx.asSystem.pg,
+    ctx.company.id,
     companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
-    DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1)
+    DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1),
+    weekStartDay
   );
 }
 

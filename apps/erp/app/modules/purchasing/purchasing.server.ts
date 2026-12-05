@@ -13,6 +13,7 @@ import {
   type Database,
   fetchAllByIds,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   type Json
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
@@ -4117,10 +4118,14 @@ export const orderPlannedPurchases = defineServiceFn({
       plannedOrderId?: string;
     }[] = [];
 
-    // Weeks are counted from the location's today, as the planning grid's are.
-    const asOf = datetime.today(
-      await getLocationTimeZone(client, locationId, companyId)
-    );
+    // Weeks are counted from the location's today, and start on the
+    // company's planning week start day, as the planning grid's are.
+    const [asOf, weekStartDay] = await Promise.all([
+      getLocationTimeZone(client, locationId, companyId).then((tz) =>
+        datetime.today(tz)
+      ),
+      getPlanningWeekStartDay(ctx.asSystem.pg, companyId)
+    ]);
     const today = asOf.toString();
     const refusedOrders: RefusedPlanningOrder[] = [];
     const invalidCountByItem = new Map<string, number>();
@@ -4421,7 +4426,11 @@ export const orderPlannedPurchases = defineServiceFn({
       // resize or cancel them.
       const ordersByWeek = new Map<string, OrderEntry[]>();
       for (const entry of ordersForSupplier) {
-        const week = planningPurchaseOrderWeek(entry.order.dueDate, asOf);
+        const week = planningPurchaseOrderWeek(
+          entry.order.dueDate,
+          asOf,
+          weekStartDay
+        );
         ordersByWeek.set(week, [...(ordersByWeek.get(week) ?? []), entry]);
       }
 
@@ -4429,7 +4438,8 @@ export const orderPlannedPurchases = defineServiceFn({
         let purchaseOrder = findPlanningPurchaseOrder(
           candidatePurchaseOrders,
           { supplierId, currencyCode, week },
-          asOf
+          asOf,
+          weekStartDay
         );
 
         if (purchaseOrder) {

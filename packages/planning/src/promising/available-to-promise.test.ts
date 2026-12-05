@@ -7,12 +7,13 @@ import {
   type DatedQuantity,
   earliestWeekWithStock,
   freeStockByWeek,
+  weekIndexOf,
   weekStarts
 } from "./available-to-promise.ts";
 
 // 2026-11-10 is a Tuesday; its week starts on Sunday 2026-11-08.
 const TODAY = "2026-11-10";
-const WEEKS = weekStarts(TODAY, "2026-12-01"); // 4 weeks: Nov 8, 15, 22, 29
+const WEEKS = weekStarts(TODAY, "2026-12-01", "Sunday"); // 4 weeks: Nov 8, 15, 22, 29
 
 function free(args: {
   onHand: number;
@@ -36,6 +37,34 @@ describe("weekStarts", () => {
       "2026-11-22",
       "2026-11-29"
     ]);
+  });
+
+  it("lists every Monday when planning weeks start on Monday", () => {
+    expect(weekStarts(TODAY, "2026-12-01", "Monday")).toEqual([
+      "2026-11-09",
+      "2026-11-16",
+      "2026-11-23",
+      "2026-11-30"
+    ]);
+  });
+});
+
+describe("weekIndexOf", () => {
+  it.each([
+    ["Sunday", "2026-11-15", 1],
+    ["Sunday", "2026-12-05", 3],
+    ["Sunday", "2026-12-06", null],
+    ["Monday", "2026-11-15", 0],
+    ["Monday", "2026-11-16", 1],
+    ["Monday", "2026-12-06", 3],
+    ["Monday", "2026-12-07", null]
+  ] as const)("with %s weeks puts %s in week %s", (startDay, date, index) => {
+    const weeks = weekStarts(TODAY, "2026-12-01", startDay);
+    expect(weekIndexOf(weeks, date, TODAY)).toBe(index);
+  });
+
+  it("counts a past date in the first week", () => {
+    expect(weekIndexOf(WEEKS, "2026-10-01", TODAY)).toBe(0);
   });
 });
 

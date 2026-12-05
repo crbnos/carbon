@@ -1081,7 +1081,9 @@ const planningScreens: AnyOfGate = {
  *
  * @remarks
  * The weeks the planning screens show, from the week of the location's today,
- * earliest first. A week runs Sunday to Saturday. It adds the weeks missing
+ * earliest first. A week runs Sunday to Saturday, or Monday to Sunday when the
+ * company's planning weeks start on Monday (`settings_updatePlanningSettings`
+ * `planningWeekStartDay`). It adds the weeks missing
  * from the calendar, as each planning screen does when it opens, so it is a
  * write. Pass the ids, in this order, as `periods` to
  * `production_getProductionPlanning`, `production_getProductionProjections`,

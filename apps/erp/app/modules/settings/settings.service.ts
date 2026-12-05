@@ -21,11 +21,13 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
-import type { Database, Json } from "@carbon/database";
+import type { Database, Json, WeekStartDay } from "@carbon/database";
 import {
   activeJobStatuses,
   fetchAllFromTable,
-  getCompanyTimeZone
+  getCompanyTimeZone,
+  PERIOD_LOCK_KEY,
+  planningWeekIsoDay
 } from "@carbon/database";
 import { ownersOf } from "@carbon/database/access";
 import { ACCOUNT_DEFAULT_COLUMNS } from "@carbon/database/account-import";
@@ -4200,6 +4202,78 @@ export async function saveCompanySettingsIn(
     .returning("id")
     .executeTakeFirst();
   return row !== undefined;
+}
+
+/**
+ * Sets the day the company's planning weeks start on, and moves its demand
+ * projections onto the new weeks. Each projection on a week of the old start
+ * day moves to the new week that shares six of its seven days: a day later
+ * for Monday, a day earlier for Sunday. Without the move the entered forecast
+ * would sit on weeks the planning screens and MRP no longer read. Run it in a
+ * transaction (`ctx.transaction`). False when the day did not change.
+ */
+export async function setPlanningWeekStartDay(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; startDay: WeekStartDay }
+): Promise<boolean> {
+  const { companyId, userId, startDay } = args;
+  const current = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!current || current.planningWeekStartDay === startDay) return false;
+
+  await db
+    .updateTable("companySettings")
+    .set({ planningWeekStartDay: startDay })
+    .where("id", "=", companyId)
+    .execute();
+
+  const shift = startDay === "Monday" ? 1 : -1;
+  const oldDay = planningWeekIsoDay(current.planningWeekStartDay);
+
+  // `period` is shared by every company with no unique key on a week: missing
+  // weeks are inserted under the lock every period writer takes.
+  await sql`SELECT pg_advisory_xact_lock(${PERIOD_LOCK_KEY}::bigint)`.execute(
+    db
+  );
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT
+      p."startDate" + ${shift}::int,
+      p."endDate" + ${shift}::int,
+      'Week'::"periodType"
+    FROM "demandProjection" dp
+    JOIN "period" p ON p."id" = dp."periodId"
+    WHERE dp."companyId" = ${companyId}
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = p."startDate" + ${shift}::int
+      )
+  `.execute(db);
+  await sql`
+    UPDATE "demandProjection" dp
+    SET "periodId" = (
+          SELECT t."id" FROM "period" t
+          WHERE t."periodType" = 'Week'
+            AND t."startDate" = p."startDate" + ${shift}::int
+          ORDER BY t."id"
+          LIMIT 1
+        ),
+        "updatedBy" = ${userId},
+        "updatedAt" = ${datetime.timestamp()}
+    FROM "period" p
+    WHERE p."id" = dp."periodId"
+      AND dp."companyId" = ${companyId}
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+  return true;
 }
 
 const timekeepingLogger = getLogger("erp", "settings", "time");

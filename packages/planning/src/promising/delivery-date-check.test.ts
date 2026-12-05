@@ -39,7 +39,7 @@ function base(
 
 /** Free stock per week up to the fence, from on-hand and dated demand. */
 function stock(onHand: number, demand: { date: string; quantity: number }[]) {
-  const weeks = weekStarts(TODAY, FENCE);
+  const weeks = weekStarts(TODAY, FENCE, "Sunday");
   return {
     weeks,
     free: freeStockByWeek({
@@ -57,7 +57,7 @@ function stockWithSupply(
   onHand: number,
   supply: { date: string; quantity: number }[]
 ) {
-  const weeks = weekStarts(TODAY, FENCE);
+  const weeks = weekStarts(TODAY, FENCE, "Sunday");
   const flows = { onHand, supply, demand: [], weeks, todayIso: TODAY };
   return {
     weeks,
@@ -263,7 +263,7 @@ describe("decideDeliveryDate", () => {
   });
 
   it("offers the day the goods arrive, not the first day of their week", () => {
-    const weeks = weekStarts(TODAY, FENCE);
+    const weeks = weekStarts(TODAY, FENCE, "Sunday");
     const supply = [{ date: "2026-11-26", quantity: 50 }];
     expect(
       decideDeliveryDate(
@@ -352,6 +352,7 @@ describe("buildDecisionInputs", () => {
     buildDecisionInputs({
       lines,
       todayByLocation: new Map([[LOCATION, TODAY]]),
+      weekStartDay: "Sunday",
       leadTimes: new Map([["BOLT", { own: 26, cumulative: 26 }]]),
       canMake: new Set(),
       supplyAndDemand: new Map([[`BOLT:${LOCATION}`, flows]]),

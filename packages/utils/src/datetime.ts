@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { WeekStartDay } from "@carbon/database";
 import {
   CalendarDate,
   getDayOfWeek,
@@ -23,6 +24,19 @@ function weekNumber(date: CalendarDate): number {
   return (
     Math.floor(thursday.compare(new CalendarDate(thursday.year, 1, 1)) / 7) + 1
   );
+}
+
+/**
+ * The first day of the planning week holding `date`: the Sunday on or before
+ * it, or the Monday when the company's planning weeks start on Monday (ISO
+ * 8601 weeks). Pure calendar arithmetic, so it holds in the browser and on the
+ * server alike.
+ */
+export function startOfPlanningWeek(
+  date: CalendarDate,
+  startDay: WeekStartDay
+): CalendarDate {
+  return startOfWeek(date, startDay === "Monday" ? "en-GB" : "en-US");
 }
 
 /**

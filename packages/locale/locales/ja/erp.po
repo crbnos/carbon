@@ -11090,6 +11090,9 @@ msgstr "所要量予測 = 処理中の受注、進行中の製造指図、およ
 msgid "Demand Forecasts"
 msgstr "所要量予測"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr ""
+
 msgid "Demand projection"
 msgstr "所要量計画"
 
@@ -23862,6 +23865,12 @@ msgstr "計画タイムフェンス（日数）"
 msgid "Planning time fence days"
 msgstr "計画タイムフェンス（日数）"
 
+msgid "Planning Week"
+msgstr ""
+
+msgid "Planning week start updated"
+msgstr ""
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "計画の発注提案数量の下限。仕入先部品レコードにある仕入先のMOQとは別。"
 
@@ -32005,6 +32014,9 @@ msgstr "このオペレーションをスケジュール通りに完了させる
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "得意先からこのRFQを受け取った日付。デフォルトは今日です。"
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr ""
+
 msgid "The deadline to send your quote to the customer."
 msgstr "見積を得意先に送信する期限。"
 
@@ -36084,6 +36096,9 @@ msgstr "週の番号付けは「設定」→「会社」で行います。"
 
 msgid "Weeks Open"
 msgstr "開いている週数"
+
+msgid "Weeks start on"
+msgstr ""
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "週は月曜日に始まります。第1週は、その年の最初の木曜日を含む週です。そのため、1つの週が分割されることはありません。例えば、2027年1月1日（金）は2026年の第53週に含まれます。"
