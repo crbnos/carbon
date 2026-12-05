@@ -9,6 +9,7 @@
 // saves them through the system handle, not through RLS.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { pageClaims } from "@tests/helpers/page-claims";
@@ -180,7 +181,7 @@ describe("a settings operation", () => {
       }
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect((await theirLocation()).requiresStaffing).toBe(false);
   });
 
@@ -189,7 +190,7 @@ describe("a settings operation", () => {
       defaultResponsibleEmployee: ids.user
     });
 
-    expect(result.error).toMatchObject({
+    expect(expectRefusal(result)).toMatchObject({
       category: "rule",
       message: "Choose an employee of this company"
     });
@@ -204,7 +205,7 @@ describe("a settings operation", () => {
     });
 
     // Written as the system, for this company's locations only.
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect((await theirLocation()).responsibleEmployee).toBe(ids.user);
   });
 
@@ -220,7 +221,7 @@ describe("a settings operation", () => {
       parentCompanyId: ids.theirs
     });
 
-    expect(result.error).toMatchObject({
+    expect(expectRefusal(result)).toMatchObject({
       category: "notFound",
       message: "Parent company not found"
     });
@@ -234,7 +235,7 @@ describe("a caller with one settings page only", () => {
       { kanbanOutput: "label" }
     );
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     const row = await db
       .selectFrom("companySettings")
       .select("kanbanOutput")
@@ -249,7 +250,7 @@ describe("a caller with one settings page only", () => {
       { accountsPayableBillingAddress: { name: "Acme" } }
     );
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     const row = await db
       .selectFrom("companyAccountsPayableBillingAddress")
       .select(["name", "updatedBy"])
@@ -264,7 +265,7 @@ describe("a caller with one settings page only", () => {
       { suggestionNotificationGroup: [ids.user] }
     );
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     const row = await db
       .selectFrom("company")
       .select("suggestionNotificationGroup")
@@ -281,7 +282,7 @@ describe("a caller with one settings page only", () => {
       }
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect((await locationOf(ids.ourLocation)).responsibleEmployee).toBeNull();
   });
 });

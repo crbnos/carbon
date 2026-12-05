@@ -5,6 +5,7 @@
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
 //
+import { expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -70,11 +71,11 @@ describe("a change notice an approval rule gates", () => {
     };
 
     const submitted = await advance();
-    expect(submitted.data).toMatchObject({ approvalRequested: true });
+    expect(submitted.unwrap()).toMatchObject({ approvalRequested: true });
     expect(await state()).toEqual(waiting);
 
     const again = await advance();
-    expect(again.error?.category).toBe("conflict");
+    expect(expectRefusal(again).category).toBe("conflict");
     expect(await state()).toEqual(waiting);
   });
 
@@ -87,7 +88,7 @@ describe("a change notice an approval rule gates", () => {
       status: "Implementation"
     });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(expectRefusal(result).category).toBe("conflict");
     expect(await state()).toEqual({
       notice: { status: "Implementation" },
       requests: []

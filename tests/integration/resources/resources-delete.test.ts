@@ -8,6 +8,7 @@
 // lands while the delete runs.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -101,7 +102,7 @@ describe("deleteProcess", () => {
 
     const result = await resources.deleteProcess(ctx(), { processId });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(expectRefusal(result).category).toBe("conflict");
     expect(await exists("process", processId)).toBe(true);
     expect(await exists("procedure", procedureId)).toBe(true);
   });
@@ -120,7 +121,7 @@ describe("deleteProcess", () => {
 
     const result = await resources.deleteProcess(ctx(), { processId });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await exists("process", processId)).toBe(false);
     expect(await exists("workCenter", workCenterId)).toBe(true);
   });
@@ -147,7 +148,7 @@ describe("deleteProcess", () => {
       await other.query("COMMIT");
 
       const result = await pending;
-      expect(result.error?.category).toBe("conflict");
+      expect(expectRefusal(result).category).toBe("conflict");
       expect(await exists("process", processId)).toBe(true);
       expect(await exists("workCenter", workCenterId)).toBe(true);
     } finally {

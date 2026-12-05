@@ -214,7 +214,10 @@ describe("Carbon API v1 spec and response shaping", () => {
 
     expect(err.status).toBe(500);
     expect(err.message).toBe("Something went wrong");
-    expect(err.toJSON().data).toEqual({ category: "internal" });
+    expect(err.toJSON().data).toEqual({
+      category: "internal",
+      code: "Internal"
+    });
   });
 
   it("sends a refusal's reason and the field it names", async () => {
@@ -233,6 +236,7 @@ describe("Carbon API v1 spec and response shaping", () => {
     expect(err.status).toBe(409);
     expect(err.toJSON().data).toEqual({
       category: "conflict",
+      code: "Conflict",
       title: 'A record with this "code" already exists.',
       reason: { code: "duplicate", values: { columns: '"code"', value: "EA" } },
       fields: ["code"],

@@ -6,6 +6,7 @@
 // document operations refuse, read back from the rows they would have written.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany, locationOf, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -200,7 +201,7 @@ describe("change notice stages", () => {
       status: "Engineering Complete"
     });
 
-    expect(result.error).toMatchObject({ category: "rule" });
+    expect(expectRefusal(result)).toMatchObject({ category: "rule" });
     expect(await noticeStatus(ids.draftNotice)).toBe("Draft");
   });
 
@@ -211,7 +212,7 @@ describe("change notice stages", () => {
       status: "Start"
     });
 
-    expect(result.error).toMatchObject({ category: "conflict" });
+    expect(expectRefusal(result)).toMatchObject({ category: "conflict" });
     expect(await noticeStatus(ids.startedNotice)).toBe("Start");
   });
 
@@ -221,7 +222,7 @@ describe("change notice stages", () => {
       fromStatus: "Implementation",
       status: "Done"
     });
-    expect(release.error?.category).toBe("conflict");
+    expect(expectRefusal(release).category).toBe("conflict");
 
     const bare = await itemsService.updateChangeNoticeStatus(client, {
       id: ids.startedNotice,
@@ -243,7 +244,7 @@ describe("updates never write a status", () => {
       status: "Done"
     } as never);
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     const row = await db
       .selectFrom("changeOrder")
       .select(["name", "status"])
@@ -259,7 +260,7 @@ describe("updates never write a status", () => {
       status: "Closed"
     } as never);
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await issueStatus(ids.openIssue)).toBe("Registered");
   });
 
@@ -269,7 +270,7 @@ describe("updates never write a status", () => {
       version: 0,
       status: "Active"
     } as never);
-    expect(created.error).toBeNull();
+    expectOk(created);
     const createdRow = await db
       .selectFrom("qualityDocument")
       .select("status")
@@ -284,7 +285,7 @@ describe("updates never write a status", () => {
       version: 2,
       status: "Active"
     } as never);
-    expect(updated.error).toBeNull();
+    expectOk(updated);
     const updatedRow = await db
       .selectFrom("qualityDocument")
       .select(["status", "version"])
@@ -301,7 +302,7 @@ describe("another company's records", () => {
       status: "Registered"
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(await issueStatus(ids.otherClosedIssue)).toBe("Closed");
   });
 
@@ -312,7 +313,7 @@ describe("another company's records", () => {
       id: ids.otherItem
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     const linked = await db
       .selectFrom("nonConformanceItem")
       .select("id")
@@ -335,7 +336,7 @@ describe("storage paths", () => {
       writeGroups: ["everyone"],
       path
     });
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
   });
 
   test.each(foreign)("refuses an extraction of %s", async (storagePath) => {
@@ -344,7 +345,7 @@ describe("storage paths", () => {
       documentType: "purchaseInvoice",
       sourceDocument: "Purchase Invoice"
     });
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
     const rows = await db
       .selectFrom("documentExtraction")
       .select("id")
@@ -358,7 +359,7 @@ describe("storage paths", () => {
       inspectionDocumentId: `${prefix}-plan`,
       pdfUrl: `/file/preview/private/${path}`
     });
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
   });
 });
 
@@ -371,7 +372,7 @@ describe("material taxonomy", () => {
       updatedBy: "system"
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     const row = await db
       .selectFrom("materialFinish")
       .select("companyId")

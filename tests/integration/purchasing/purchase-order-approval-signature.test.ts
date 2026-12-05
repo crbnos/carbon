@@ -8,6 +8,7 @@
 // prints that file whatever they change it to later. A company can refuse to
 // approve a purchase order without one.
 
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
@@ -71,7 +72,7 @@ test("an approver with no signature cannot approve where the company requires on
 }) => {
   const order = await waitingOrder(db, { required: true, signature: null });
 
-  expect((await order.approve()).error).toMatchObject({
+  expect(expectRefusal(await order.approve())).toMatchObject({
     category: "validation"
   });
   expect(await order.state()).toEqual(WAITING);
@@ -85,7 +86,7 @@ test("the approval keeps the signature the approver had on file", async ({
     signature: "first.png"
   });
 
-  expect((await order.approve()).error).toBeNull();
+  expectOk(await order.approve());
   await db
     .updateTable("user")
     .set({ signaturePath: `${order.approver}/second.png` })
@@ -107,13 +108,13 @@ test("another person's signature counts as none", async ({ db }) => {
   const required = await waitingOrder(db, { required: true, ...theirs });
   const optional = await waitingOrder(db, { required: false, ...theirs });
 
-  expect((await required.approve()).error).toMatchObject({
+  expect(expectRefusal(await required.approve())).toMatchObject({
     category: "validation"
   });
   expect(await required.state()).toEqual(WAITING);
 
   // Where none is required the order is approved, without their signature.
-  expect((await optional.approve()).error).toBeNull();
+  expectOk(await optional.approve());
   expect(await optional.state()).toEqual({
     order: "To Receive and Invoice",
     request: {

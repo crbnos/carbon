@@ -10,9 +10,13 @@ import {
   rowRule
 } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  type ServiceContext
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  InternalFailure,
+  isServiceError,
+  RuleRefusal,
+  type ServiceError
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
 import { error } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
@@ -302,7 +306,7 @@ async function requireCompanyPermission(
   client: SupabaseClient<Database>,
   companyId: string,
   permission: string
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const gate = await client.rpc("assert_company_access", {
     p_company_id: companyId,
     p_permission: permission
@@ -321,7 +325,7 @@ async function requireItemPagePermission(
   companyId: string,
   itemIds: string[],
   action: Action
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   if (itemIds.length === 0) return { error: null };
   const items = await client
     .from("item")
@@ -345,11 +349,11 @@ async function requireItemPagePermission(
 
 /** A refusal thrown inside a transaction, which rolls it back. Its message is
  *  written for the person. */
-class RuleRefusal extends Error {}
+class ThrownRefusal extends Error {}
 
 // A thrown Kysely/Postgres error in the { message, code } shape services
 // return. The code is the SQLSTATE (23505 for a taken revision label).
-function writeError(error: unknown): ServiceError {
+function writeError(error: unknown): WriteFailure {
   const code =
     error && typeof error === "object" && "code" in error
       ? String((error as { code: unknown }).code)
@@ -360,15 +364,15 @@ function writeError(error: unknown): ServiceError {
 
 /**
  * The service error of a failed transaction, logged as `failure`: a
- * {@link RuleRefusal} is a rule refusal (a warning), anything else a write
+ * {@link ThrownRefusal} is a rule refusal (a warning), anything else a write
  * failure.
  */
 function transactionError(
   error: unknown,
   failure: string,
   context: Record<string, unknown>
-): ServiceError {
-  if (error instanceof RuleRefusal) {
+): WriteFailure {
+  if (error instanceof ThrownRefusal) {
     logger.warning(failure, { ...context, error });
     return ruleError(error.message);
   }
@@ -582,7 +586,7 @@ export async function createRevision(
     active?: boolean;
   }
 ): Promise<
-  { data: { id: string }; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }; error: null } | { data: null; error: WriteFailure }
 > {
   const { item, revision, createdBy, active = true } = args;
   const companyId = item.companyId;
@@ -623,7 +627,7 @@ export async function createRevision(
           .where("companyId", "=", companyId)
           .executeTakeFirst();
         if (source?.readableId !== item.readableId) {
-          throw new RuleRefusal(
+          throw new ThrownRefusal(
             `Material ${item.readableId} was renamed. Send the call again`
           );
         }
@@ -764,7 +768,7 @@ export async function deleteConfigurationParameterGroup(
   db: Kysely<KyselyDatabase>,
   args: { id: string; companyId: string }
 ): Promise<
-  { data: { id: string }[]; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }[]; error: null } | { data: null; error: WriteFailure }
 > {
   const { id, companyId } = args;
   // Kysely bypasses RLS: the group's DELETE policy asks for delete on the page
@@ -802,10 +806,10 @@ export async function deleteConfigurationParameterGroup(
         .forUpdate()
         .executeTakeFirst();
       if (!group) {
-        throw new RuleRefusal("Configuration parameter group not found");
+        throw new ThrownRefusal("Configuration parameter group not found");
       }
       if (group.isUngrouped) {
-        throw new RuleRefusal("The Ungrouped group cannot be deleted");
+        throw new ThrownRefusal("The Ungrouped group cannot be deleted");
       }
 
       const parameters = await trx
@@ -824,7 +828,7 @@ export async function deleteConfigurationParameterGroup(
           .where("isUngrouped", "=", true)
           .executeTakeFirst();
         if (!ungrouped) {
-          throw new RuleRefusal(
+          throw new ThrownRefusal(
             "The item has no Ungrouped group to move this group's parameters to"
           );
         }
@@ -885,7 +889,7 @@ export async function deleteItem(
   db: Kysely<KyselyDatabase>,
   id: string,
   companyId: string
-): Promise<{ data: null; error: ServiceError | null }> {
+): Promise<{ data: null; error: WriteFailure | null }> {
   // The item DELETE policy asks for delete on the page of the item's type.
   const permitted = await requireItemPagePermission(
     client,
@@ -2904,7 +2908,7 @@ export async function requireItemConfigurationGroup(
     itemId: string;
     companyId: string;
   }
-): Promise<{ data: null; error: ServiceError | null }> {
+): Promise<{ data: null; error: WriteFailure | null }> {
   if (args.groupId == null) return { data: null, error: null };
   const group = await client
     .from("configurationParameterGroup")
@@ -3471,7 +3475,7 @@ function shelfLifeSetupOf(item: {
  * Writes the items' shelf-life policy (one setup for all of them) inside the
  * caller's transaction, with the rules of {@link upsertItemShelfLife}. The
  * setup is checked for every item before the one write. Throws
- * {@link RuleRefusal} for a trigger process that is not on an item's recipe.
+ * {@link ThrownRefusal} for a trigger process that is not on an item's recipe.
  */
 async function writeItemShelfLife(
   trx: KyselyTx,
@@ -3516,7 +3520,7 @@ async function writeItemShelfLife(
       .execute();
     const allowed = new Set(pluckUnique(onRecipe, (row) => row.itemId));
     if (itemIds.some((itemId) => !allowed.has(itemId))) {
-      throw new RuleRefusal(
+      throw new ThrownRefusal(
         "Shelf-life trigger process must be one of the operations on this item's recipe"
       );
     }
@@ -3549,7 +3553,7 @@ async function writeItemShelfLife(
 /**
  * Sets the items' default storage unit at its location inside the caller's
  * transaction, as {@link upsertItemDefaultPickMethod} does: no storage unit
- * leaves the pick methods alone. Throws {@link RuleRefusal} for a storage unit
+ * leaves the pick methods alone. Throws {@link ThrownRefusal} for a storage unit
  * that is not the company's.
  */
 async function writeItemDefaultPickMethod(
@@ -3572,7 +3576,7 @@ async function writeItemDefaultPickMethod(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (!storageUnit) {
-    throw new RuleRefusal(`Storage unit ${storageUnitId} not found`);
+    throw new ThrownRefusal(`Storage unit ${storageUnitId} not found`);
   }
 
   await trx
@@ -3605,7 +3609,7 @@ async function writeItemDefaultPickMethod(
  * Writes the items' group (posting group) and unit cost inside the caller's
  * transaction; a field left out of `cost` is left alone. The item insert
  * trigger creates each item's itemCost row, so this updates it. Throws
- * {@link RuleRefusal} for a group that is not the company's (its foreign key
+ * {@link ThrownRefusal} for a group that is not the company's (its foreign key
  * checks only that it exists, and Kysely bypasses RLS) and for an item whose
  * cost row is missing, naming it `label`.
  */
@@ -3631,7 +3635,9 @@ async function writeItemCost(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!group) {
-      throw new RuleRefusal(`Item group ${cost.itemPostingGroupId} not found`);
+      throw new ThrownRefusal(
+        `Item group ${cost.itemPostingGroupId} not found`
+      );
     }
   }
 
@@ -3642,7 +3648,7 @@ async function writeItemCost(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (Number(updated.numUpdatedRows) !== itemIds.length) {
-    throw new RuleRefusal(`Item cost for ${args.label} not found`);
+    throw new ThrownRefusal(`Item cost for ${args.label} not found`);
   }
 }
 
@@ -3847,7 +3853,7 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
     .execute();
 }
 
-type ServiceError = PostgrestError | { message: string; code?: string };
+type WriteFailure = PostgrestError | { message: string; code?: string };
 
 /**
  * Resolves the typed item (part, material, tool, consumable, service) an
@@ -3866,7 +3872,7 @@ async function resolveTypedItem(
   }
 ): Promise<
   | { data: { readableId: string; itemIds: string[] }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const byId = await client
     .from("item")
@@ -3915,7 +3921,7 @@ async function resolveTypedItemRevision(
   }
 ): Promise<
   | { data: { id: string; readableId: string }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const item = await resolveTypedItem(client, args);
   if (item.error) return item;
@@ -3953,7 +3959,7 @@ async function updateTypedItem(
   }
 ): Promise<
   | { data: { id: string; readableId: string }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const resolved = await resolveTypedItemRevision(client, args);
   if (resolved.error) return resolved;
@@ -4031,7 +4037,7 @@ export async function insertTypedItem(
   type: "Part" | "Tool" | "Consumable",
   item: NewTypedItem
 ): Promise<
-  { data: { id: string }; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }; error: null } | { data: null; error: WriteFailure }
 > {
   const { companyId, createdBy } = item;
   // Kysely bypasses RLS: the item INSERT policy asks for create on the page
@@ -4951,7 +4957,7 @@ export async function createMakeMethodVersion(
       };
       error: null;
     }
-  | { data: null; error: ServiceError | ServerFnError }
+  | { data: null; error: WriteFailure | ServerFnError }
 > {
   const { copyFromId, version, companyId, createdBy } = args;
 
@@ -5988,7 +5994,7 @@ async function materialIdsAreGenerated(
   client: SupabaseClient<Database>,
   companyId: string
 ): Promise<
-  { data: boolean; error: null } | { data: null; error: ServiceError }
+  { data: boolean; error: null } | { data: null; error: WriteFailure }
 > {
   const settings = await client
     .from("companySettings")
@@ -6005,7 +6011,7 @@ async function getMaterialPropertyValues(
   companyId: string
 ): Promise<
   | { data: MaterialPropertyValues; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const material = await client
     .from("material")
@@ -6028,7 +6034,7 @@ async function getMaterialPropertyLookups(
   values: MaterialPropertyValues
 ): Promise<
   | { data: MaterialPropertyLookups; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const visible = `companyId.eq.${companyId},companyId.is.null`;
   const none = { data: null, error: null };
@@ -6111,7 +6117,7 @@ async function planMaterialPropertyChanges(
   }
 ): Promise<
   | { data: MaterialPropertyPlan; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const { next, changed } = resolveMaterialProperties(
     args.current,
@@ -6165,7 +6171,7 @@ export async function planNewMaterial(
     Record<MaterialPropertyField, string | null>
   >
 ): Promise<
-  { data: NewMaterialPlan; error: null } | { data: null; error: ServiceError }
+  { data: NewMaterialPlan; error: null } | { data: null; error: WriteFailure }
 > {
   const generatedIds = await materialIdsAreGenerated(
     client,
@@ -6227,7 +6233,7 @@ export async function lockMaterialReadableIds(
 async function requireMaterialUpdatable(
   client: SupabaseClient<Database>,
   args: { readableId: string; companyId: string; updatedBy: string }
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const probe = await client
     .from("material")
     .update({ updatedBy: args.updatedBy, updatedAt: datetime.timestamp() })
@@ -6253,7 +6259,7 @@ async function writeMaterialIdentity(
   const newReadableId = args.newReadableId ?? readableId;
   const renamed = newReadableId !== readableId;
   if (!newReadableId) {
-    throw new RuleRefusal("Material ID cannot be empty");
+    throw new ThrownRefusal("Material ID cannot be empty");
   }
   if (!renamed && args.name === undefined && !Object.keys(changes).length) {
     return readableId;
@@ -6272,7 +6278,7 @@ async function writeMaterialIdentity(
       .where("type", "=", "Material")
       .executeTakeFirst();
     if (taken) {
-      throw new RuleRefusal(`Material ${newReadableId} already exists`);
+      throw new ThrownRefusal(`Material ${newReadableId} already exists`);
     }
   }
 
@@ -6283,7 +6289,7 @@ async function writeMaterialIdentity(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (Number(material.numUpdatedRows) !== 1) {
-    throw new RuleRefusal(`Material ${readableId} not found`);
+    throw new ThrownRefusal(`Material ${readableId} not found`);
   }
 
   if (renamed || args.name !== undefined) {
@@ -6313,7 +6319,7 @@ async function getNewMaterialSizes(
     sizes: string[];
   }
 ): Promise<
-  { data: string[]; error: null } | { data: null; error: ServiceError }
+  { data: string[]; error: null } | { data: null; error: WriteFailure }
 > {
   const existing = await client
     .from("item")
@@ -6544,7 +6550,7 @@ export async function insertMaterial(
   }
 ): Promise<{
   data: { id: string } | null;
-  error: ServiceError | null;
+  error: WriteFailure | null;
 }> {
   const { companyId, createdBy } = material;
   const { readableId, name } = plan;
@@ -6571,7 +6577,7 @@ export async function insertMaterial(
         .where("type", "=", "Material")
         .executeTakeFirst();
       if (taken) {
-        throw new RuleRefusal(`Material ${readableId} already exists`);
+        throw new ThrownRefusal(`Material ${readableId} already exists`);
       }
 
       const items = await trx
@@ -8174,7 +8180,7 @@ async function discardChangeNoticeDrafts(
   db: Kysely<KyselyDatabase>,
   drafts: ChangeNoticeDraft[],
   companyId: string
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const { itemIds, makeMethodIds } = changeNoticeDraftIds(drafts);
   if (itemIds.length === 0 && makeMethodIds.length === 0) {
     return { error: null };
@@ -8477,7 +8483,7 @@ export async function updateChangeNoticeAffectedItemChangeType(
         .returning("id")
         .execute();
       if (swapped.length === 0) {
-        throw new RuleRefusal(changeNoticeUpdatedElsewhere);
+        throw new ThrownRefusal(changeNoticeUpdatedElsewhere);
       }
       await deleteChangeNoticeDrafts(trx, [previous], companyId);
     });
@@ -12506,8 +12512,8 @@ export async function syncMakeMethod(
 // ── Service function helpers ────────────────────────────────────────────────
 
 /** The write's result, with the release lock's warning when release control only warns. */
-export function withLockNotice<T>(lock: LockCheck, result: T | CarbonError) {
-  if (result instanceof CarbonError || !lock.warn) return result;
+export function withLockNotice<T>(lock: LockCheck, result: T | ServiceError) {
+  if (isServiceError(result) || !lock.warn) return result;
   return Object.assign({}, result, { notice: lock.message });
 }
 
@@ -12518,12 +12524,12 @@ export function changeNoticeRefusal(
   fallback: string
 ) {
   if (error?.message === changeNoticeUpdatedElsewhere) {
-    return ctx.error("conflict", error.message);
+    return new ConflictRefusal(error.message);
   }
   if (error?.code === SERVICE_RULE_ERROR_CODE) {
-    return ctx.error("rule", error.message);
+    return new RuleRefusal(error.message);
   }
-  return ctx.error("internal", fallback, error);
+  return new InternalFailure(fallback, { cause: error });
 }
 
 /**
@@ -12547,7 +12553,9 @@ export async function reorderMethodRows(
     )
     .eq("companyId", companyId);
   if (rows.error) {
-    return ctx.error("internal", "Failed to update sort order", rows.error);
+    return new InternalFailure("Failed to update sort order", {
+      cause: rows.error
+    });
   }
   const [makeMethodId, ...others] = pluckUnique(
     rows.data,
@@ -12558,7 +12566,7 @@ export async function reorderMethodRows(
     others.length > 0 ||
     rows.data.length !== updates.length
   ) {
-    return ctx.error("rule", "The rows must belong to one make method");
+    return new RuleRefusal("The rows must belong to one make method");
   }
 
   const lock = await checkRevisionLock(ctx.asCaller.supabase, {
@@ -12566,7 +12574,7 @@ export async function reorderMethodRows(
     id: makeMethodId,
     companyId
   });
-  if (!lock.ok) return ctx.error("rule", lock.message);
+  if (!lock.ok) return new RuleRefusal(lock.message);
 
   await updateSortOrder(ctx.asSystem.pg, {
     table,
@@ -12606,7 +12614,7 @@ export async function jobCreationRefusal(
     quoteId?: string | null;
     quoteLineId?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const owned = await productionPostings.requireOwnRecords(ctx, [
     ["item", job.itemId, "item"],
     ["location", job.locationId, "location"],
@@ -12627,7 +12635,7 @@ export async function jobCreationRefusal(
     { itemId: job.itemId, companyId: ctx.company.id }
   );
   if (unreleasedIssue) {
-    return ctx.error("rule", `${unreleasedIssue} A job cannot be made for it.`);
+    return new RuleRefusal(`${unreleasedIssue} A job cannot be made for it.`);
   }
 
   if (job.fixedAssetClassId || job.fixedAssetId) {
@@ -12641,7 +12649,7 @@ export async function jobCreationRefusal(
       ...job,
       itemTrackingType: item.data?.itemTrackingType
     });
-    if (itemError) return ctx.error("rule", itemError);
+    if (itemError) return new RuleRefusal(itemError);
   }
   return null;
 }
@@ -12657,7 +12665,7 @@ export async function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
     id: targetId,
     companyId: ctx.company.id
   });
-  return lock.ok ? null : ctx.error("rule", lock.message);
+  return lock.ok ? null : new RuleRefusal(lock.message);
 }
 
 // Demand projection

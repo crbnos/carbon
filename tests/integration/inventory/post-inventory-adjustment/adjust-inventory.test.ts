@@ -6,6 +6,7 @@
 // MCP caller reaches the operation, not the page. Runs against the local stack
 // (SUPABASE_DB_URL and its PostgREST); skipped without one.
 
+import { expectOk } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -66,7 +67,7 @@ test("an increase of a batch item with only a batch number starts a lot with tha
       readableId: "B-100"
     }
   );
-  expect(result.error).toBeNull();
+  expectOk(result);
 
   const rows = await db
     .selectFrom("itemLedger as il")
@@ -118,7 +119,7 @@ test("an adjustment sets the stock of the owner it names", async ({
       projectId: project.projectId
     }
   );
-  expect(result.error).toBeNull();
+  expectOk(result);
 
   const stock = await project.db
     .selectFrom("itemStockQuantities")

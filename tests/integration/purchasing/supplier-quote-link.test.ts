@@ -6,6 +6,7 @@
 // supplier answers a quote through its share link: the ids come from the
 // link's visitor, and every write runs as the system.
 
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -93,7 +94,7 @@ describe("answering a supplier quote through its link", () => {
 
     const result = await answer(as.system(), id, [lineId]);
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await pricesOf(company)).toEqual([
       {
         supplierQuoteId: id,
@@ -114,12 +115,12 @@ describe("answering a supplier quote through its link", () => {
 
     for (const lineId of [other.lineId, foreign.lineId]) {
       const result = await answer(as.system(), own.id, [own.lineId, lineId]);
-      expect(result.error?.category).toBe("validation");
+      expect(expectRefusal(result).category).toBe("validation");
     }
     const foreignQuote = await answer(as.system(), foreign.id, [
       foreign.lineId
     ]);
-    expect(foreignQuote.error?.category).toBe("notFound");
+    expect(expectRefusal(foreignQuote).category).toBe("notFound");
     expect(await pricesOf(company)).toEqual([]);
     expect(await pricesOf(otherCompany)).toEqual([]);
   });
@@ -177,15 +178,17 @@ describe("reopening a purchase order", () => {
         { purchaseOrderId, status: "Draft" }
       );
 
-    expect((await reopen(id, ["view", "update"])).error?.category).toBe(
+    expect(expectRefusal(await reopen(id, ["view", "update"])).category).toBe(
       "forbidden"
     );
     expect(await statusOf(company)).toBe("To Receive");
 
     const full = ["view", "create", "update", "delete"] as const;
-    expect((await reopen(foreign, [...full])).error?.category).toBe("notFound");
+    expect(expectRefusal(await reopen(foreign, [...full])).category).toBe(
+      "notFound"
+    );
     expect(await statusOf(otherCompany)).toBe("To Receive");
-    expect((await reopen(id, [...full])).error).toBeNull();
+    expectOk(await reopen(id, [...full]));
     expect(await statusOf(company)).toBe("Draft");
   });
 
@@ -197,7 +200,7 @@ describe("reopening a purchase order", () => {
       { purchaseOrderId, status: "Draft", createRevision: true }
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(await statusOf(company)).toBe("Needs Approval");
   });
 });

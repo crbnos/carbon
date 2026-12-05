@@ -85,6 +85,19 @@ export function unwrapResponseType(type: Type, reader: TypeReader): Type {
       continue;
     }
 
+    // A better-result `Result` (`Ok<T, E> | Err<T, E>`), as a service
+    // function gives: the `Ok`'s value, read as `data` is below.
+    if (current.isUnionType()) {
+      const ok = current
+        .getTypes()
+        .find((member) => member.getSymbol()?.name === "Ok");
+      const value = ok?.getProperty("value");
+      if (value) {
+        current = stripNullish(checker.getTypeOfSymbolAtLocation(value, at));
+        continue;
+      }
+    }
+
     // `{ data: T | null; error: ... }` — the shape services hand-roll.
     const data = current.getProperty("data");
     if (data && current.getProperty("error")) {

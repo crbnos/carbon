@@ -12,6 +12,7 @@ import {
 } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { ExpandedClaims } from "@carbon/database/access";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   createCompany,
@@ -200,8 +201,8 @@ describe("published production operations hold their routes' checks", () => {
       mrp
     );
 
-    expect(inventory.error?.category).toBe("forbidden");
-    expect(planner.error).toBeNull();
+    expect(expectRefusal(inventory).category).toBe("forbidden");
+    expectOk(planner);
   });
 
   test("reorders a method's steps only with Edit on the item's page, on a Draft method", async () => {
@@ -220,8 +221,8 @@ describe("published production operations hold their routes' checks", () => {
       { operationId, updates }
     );
 
-    expect(productionOnly.error?.category).toBe("forbidden");
-    expect(partsEditor.error?.category).toBe("rule");
+    expect(expectRefusal(productionOnly).category).toBe("forbidden");
+    expect(expectRefusal(partsEditor).category).toBe("rule");
     expect(await stepOrders()).toEqual([1, 2]);
   });
 
@@ -243,10 +244,10 @@ describe("published production operations hold their routes' checks", () => {
       input
     );
 
-    expect(productionOnly.error?.category).toBe("forbidden");
-    expect(quotesOnly.error?.category).toBe("forbidden");
+    expect(expectRefusal(productionOnly).category).toBe("forbidden");
+    expect(expectRefusal(quotesOnly).category).toBe("forbidden");
     // Past the gate, the reorder refuses a step that is on no quote operation.
-    expect(both.error?.category).toBe("internal");
+    expect(expectRefusal(both).category).toBe("internal");
   });
 
   test("saves a job's method onto an item only with Edit on the item's page and Jobs, outside the revision lock", async () => {
@@ -268,10 +269,10 @@ describe("published production operations hold their routes' checks", () => {
       input
     );
 
-    expect(productionOnly.error?.category).toBe("forbidden");
-    expect(partsOnly.error?.category).toBe("forbidden");
-    expect(released.error?.category).toBe("rule");
-    expect(subAssembly.error?.category).toBe("rule");
+    expect(expectRefusal(productionOnly).category).toBe("forbidden");
+    expect(expectRefusal(partsOnly).category).toBe("forbidden");
+    expect(expectRefusal(released).category).toBe("rule");
+    expect(expectRefusal(subAssembly).category).toBe("rule");
   });
 
   test("creates a job only as Draft or Planned", async () => {
@@ -281,7 +282,7 @@ describe("published production operations hold their routes' checks", () => {
       locationId: f.locationId,
       status: "Completed"
     } as never);
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
     expect(await jobsOfItem(f.assemblyId)).toBe(1);
   });
 
@@ -318,9 +319,9 @@ describe("published production operations hold their routes' checks", () => {
       ]
     });
 
-    expect(single.error?.category).toBe("rule");
-    expect(bulk.error?.category).toBe("rule");
-    expect(planned.error?.message).toContain(`${f.prefix}-CO`);
+    expect(expectRefusal(single).category).toBe("rule");
+    expect(expectRefusal(bulk).category).toBe("rule");
+    expect(expectRefusal(planned).message).toContain(`${f.prefix}-CO`);
     expect(await jobsOfItem(heldItemId)).toBe(0);
   });
 
@@ -361,8 +362,8 @@ describe("published production operations hold their routes' checks", () => {
       orderId: salesOrderId
     });
 
-    expect(result.error?.category).toBe("rule");
-    expect(result.error?.message).toContain(`${f.prefix}-CO`);
+    expect(expectRefusal(result).category).toBe("rule");
+    expect(expectRefusal(result).message).toContain(`${f.prefix}-CO`);
     expect(await jobsOfItem(heldItemId)).toBe(0);
   });
 
@@ -430,7 +431,7 @@ describe("published production operations hold their routes' checks", () => {
     ]);
 
     for (const result of results) {
-      expect(result.error).toMatchObject({
+      expect(expectRefusal(result)).toMatchObject({
         category: "rule",
         message: JOB_LOCKED_MESSAGE
       });

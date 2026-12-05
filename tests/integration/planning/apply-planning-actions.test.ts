@@ -6,6 +6,7 @@
 // and each action needs the page of what it changes (a job, a PO line, a
 // planned order). Planning edits only this location's Draft or Planned jobs.
 
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import {
@@ -154,7 +155,7 @@ describe("purchasing's Apply", () => {
     });
 
     const neither = await apply("production.materialPlanning");
-    expect(neither.error?.category).toBe("forbidden");
+    expect(expectRefusal(neither).category).toBe("forbidden");
     expect(await state()).toEqual({
       order: [{ id: plannedOrderId }],
       line: { purchaseQuantity: 5 }
@@ -162,7 +163,7 @@ describe("purchasing's Apply", () => {
 
     // Only Purchase Orders: the line moves, the planned order is refused.
     const ordersOnly = await apply("purchasing.purchaseOrders");
-    expect(ordersOnly.data).toMatchObject({
+    expect(ordersOnly.unwrap()).toMatchObject({
       applied: [increase],
       errors: [expect.stringContaining(cancel)]
     });
@@ -203,7 +204,7 @@ describe("purchasing's Apply", () => {
       { planningActionIds: [cancel, increase], type: "apply" }
     );
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       applied: [cancel],
       errors: [expect.stringContaining(increase)]
     });
@@ -251,9 +252,9 @@ describe("purchasing's Apply", () => {
         )
     );
 
-    expect(result.error).toBeNull();
-    expect(result.data).toMatchObject({ success: false, applied: [] });
-    expect(result.data?.errors).toHaveLength(1);
+    expectOk(result);
+    expect(result.unwrap()).toMatchObject({ success: false, applied: [] });
+    expect(valueIn(result)?.errors).toHaveLength(1);
     expect(await actionStatus(company, defer)).toBe("Open");
   });
 });
@@ -309,11 +310,13 @@ describe("production's Apply", () => {
         planningActionIds: [a.deferJob, a.deferOrder]
       });
 
-    expect((await apply("production.jobs")).error?.category).toBe("forbidden");
+    expect(expectRefusal(await apply("production.jobs")).category).toBe(
+      "forbidden"
+    );
     expect(await actionStatus(company, a.deferOrder)).toBe("Open");
 
     const planner = await apply("production.materialPlanning");
-    expect(planner.data).toMatchObject({
+    expect(planner.unwrap()).toMatchObject({
       applied: [a.deferOrder],
       errors: [expect.stringContaining(a.deferJob)]
     });
@@ -344,8 +347,8 @@ describe("production's Apply", () => {
         )
     );
 
-    expect(result.error).toBeNull();
-    expect(result.data).toMatchObject({
+    expectOk(result);
+    expect(result.unwrap()).toMatchObject({
       applied: [a.deferJob],
       errors: [expect.any(String)]
     });
@@ -373,8 +376,8 @@ describe("production's Apply", () => {
         )
     );
 
-    expect(result.error).toBeNull();
-    expect(result.data).toMatchObject({
+    expectOk(result);
+    expect(result.unwrap()).toMatchObject({
       applied: [a.deferOrder],
       errors: [expect.any(String)]
     });
@@ -400,7 +403,7 @@ describe("production's Apply", () => {
       { planningActionIds: [increase, increase] }
     );
 
-    expect(result.data).toEqual({
+    expect(result.unwrap()).toEqual({
       applied: [],
       requiresManualAction: [{ id: increase, jobId }],
       warnings: [],
@@ -430,7 +433,7 @@ describe("production's Apply", () => {
       { planningActionIds: [their.deferJob, their.deferOrder] }
     );
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       applied: [],
       errors: [expect.any(String), expect.any(String)]
     });
@@ -439,10 +442,10 @@ describe("production's Apply", () => {
       as.employee({ production: "all" }, NO_REPLAN),
       { planningActionIds: ["no-such-action"] }
     );
-    expect(foreign.data).toMatchObject({
+    expect(foreign.unwrap()).toMatchObject({
       applied: [],
       errors: [their.deferJob, their.deferOrder].map((id) =>
-        missing.data!.errors[0]!.replace("no-such-action", id)
+        missing.unwrap()!.errors[0]!.replace("no-such-action", id)
       )
     });
     expect(await jobOf(company, our.jobId)).toMatchObject({ status: "Draft" });
@@ -486,9 +489,9 @@ describe("planning's own edit of a job", () => {
     );
     const released = await edit(ctx, company, ready.jobId);
     const other = await edit(ctx, otherCompany, foreign.jobId);
-    expect(elsewhere.error?.category).toBe("conflict");
-    expect(released.error?.category).toBe("conflict");
-    expect(other.error?.category).toBe("notFound");
+    expect(expectRefusal(elsewhere).category).toBe("conflict");
+    expect(expectRefusal(released).category).toBe("conflict");
+    expect(expectRefusal(other).category).toBe("notFound");
     for (const [f, id] of [
       [company, draft.jobId],
       [company, ready.jobId],
@@ -497,9 +500,9 @@ describe("planning's own edit of a job", () => {
       expect(await jobOf(f, id)).toMatchObject({ quantity: 4 });
     }
 
-    expect(await edit(ctx, company, draft.jobId)).toEqual({
-      data: { id: draft.jobId, warning: null },
-      error: null
+    expect(expectOk(await edit(ctx, company, draft.jobId))).toEqual({
+      id: draft.jobId,
+      warning: null
     });
     expect(await jobOf(company, draft.jobId)).toMatchObject({ quantity: 5 });
   });
@@ -518,9 +521,9 @@ describe("planning's own edit of a job", () => {
       () => edit(as.employee(JOBS), company, jobId)
     );
 
-    expect(result).toEqual({
-      data: { id: jobId, warning: expect.any(String) },
-      error: null
+    expect(expectOk(result)).toEqual({
+      id: jobId,
+      warning: expect.any(String)
     });
     expect(await jobOf(company, jobId)).toMatchObject({ quantity: 5 });
   });
@@ -554,7 +557,7 @@ describe("planning's own edit of a job", () => {
       jobId
     });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(expectRefusal(result).category).toBe("conflict");
     expect(await jobOf(company, jobId)).toMatchObject({ status: "Draft" });
   });
 });

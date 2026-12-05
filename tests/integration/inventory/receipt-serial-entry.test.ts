@@ -191,11 +191,12 @@ describe("a receipt line's serial boxes", () => {
     const receipt = await draftReceipt(company);
     await fillBoxes(ctx, receipt, ["SN-1", "SN-2"]);
 
-    const { error } = await setReceiptLineSerial(ctx, {
+    const settled = await setReceiptLineSerial(ctx, {
       ...receipt,
       index: 1,
       serialNumber: "SN-1"
     });
+    const error = settled.isErr() ? settled.error : null;
 
     expect(error?.category).toBe("conflict");
     expect(await serialsOf(company, receipt)).toEqual([[0, "SN-1"]]);
@@ -213,11 +214,12 @@ describe("a receipt line's serial boxes", () => {
 
     const receipt = await draftReceipt(company);
     await fillBoxes(ctx, receipt, ["SN-2"]);
-    const { error } = await setReceiptLineSerial(ctx, {
+    const settled = await setReceiptLineSerial(ctx, {
       ...receipt,
       index: 0,
       serialNumber: "SN-1"
     });
+    const error = settled.isErr() ? settled.error : null;
 
     expect(error?.category).toBe("conflict");
     expect(await serialsOf(company, receipt)).toEqual([]);
@@ -237,7 +239,8 @@ describe("posting a receipt of serial units", () => {
     const receipt = await draftReceipt(company);
     await fillBoxes(ctx, receipt, ["SN-0", "SN-1"]);
 
-    const { error } = await postReceipt(ctx, { receiptId: receipt.receiptId });
+    const settled = await postReceipt(ctx, { receiptId: receipt.receiptId });
+    const error = settled.isErr() ? settled.error : null;
 
     expect(error?.category).toBe("rule");
     expect(await statusAndStock(company, receipt)).toEqual({

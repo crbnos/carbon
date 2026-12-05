@@ -6,6 +6,7 @@
 // route always did, so it may only reach a unit of the job it names, and only
 // while the job is open.
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -114,10 +115,7 @@ describe("updateJobBatchNumber", () => {
       value: "  SN-7 "
     });
 
-    expect(result).toEqual({
-      data: { id: unit, readableId: "SN-7" },
-      error: null
-    });
+    expect(expectOk(result)).toEqual({ id: unit, readableId: "SN-7" });
     expect(await numberOf(unit)).toBe("SN-7");
   });
 
@@ -142,7 +140,7 @@ describe("updateJobBatchNumber", () => {
       value: "SN-8"
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(await numberOf(unit)).toBe("SN-3");
   });
 
@@ -163,7 +161,7 @@ describe("updateJobBatchNumber", () => {
       value: "SN-9"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(await numberOf(unit)).toBe("SN-4");
   });
 });

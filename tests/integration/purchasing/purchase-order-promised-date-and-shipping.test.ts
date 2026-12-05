@@ -12,6 +12,7 @@ import {
   getPostgresClient,
   type KyselyDatabase
 } from "@carbon/database/client";
+import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { createBuyer, type Buyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
 import { PostgresDriver, sql } from "kysely";
@@ -38,7 +39,7 @@ test("the promised date rule refuses an order with no date", async ({ db }) => {
     { purchaseOrderId: f.ids.order }
   );
 
-  expect(result.error?.message).toContain("promised date");
+  expect(expectRefusal(result).message).toContain("promised date");
   expect((await f.order())?.status).toBe("Draft");
 });
 
@@ -55,7 +56,7 @@ test("one promised date on the order passes the rule", async ({ db }) => {
     { purchaseOrderId: f.ids.order }
   );
 
-  expect(result.error).toBeNull();
+  expectOk(result);
   expect((await f.order())?.status).toBe("Needs Approval");
 });
 
@@ -78,7 +79,7 @@ test("the rule refuses an approval when the date was cleared", async ({
     }
   );
 
-  expect(result.error?.message).toContain("promised date");
+  expect(expectRefusal(result).message).toContain("promised date");
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 });
@@ -104,7 +105,7 @@ test("a released order saves shipping details until it locks", async ({
       f.contextAs("system", f.companyId, pg),
       { ...shipping, id: f.ids.order }
     );
-    expect(saved.error).toBeNull();
+    expectOk(saved);
 
     const delivery = await f.db
       .selectFrom("purchaseOrderDelivery")
@@ -125,7 +126,7 @@ test("a released order saves shipping details until it locks", async ({
         f.contextAs("system", f.companyId, pg),
         { ...shipping, id: f.ids.order, trackingNumber: "T-2" }
       );
-      expect(refused.error, status).toMatchObject({
+      expect(errorIn(refused), status).toMatchObject({
         category: "rule",
         message:
           status === "Needs Approval"

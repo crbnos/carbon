@@ -6,6 +6,7 @@
 // part's own thumbnail so the render shows is a part edit.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -101,7 +102,7 @@ describe("regenerateModelThumbnail", () => {
     const part = await createModelledPart(db, true);
     const result = await regenerate(part, []);
 
-    expect(result.error?.category).toBe("forbidden");
+    expect(expectRefusal(result).category).toBe("forbidden");
     expect(await partThumbnail(part)).toBe(ownThumbnail(part));
     expect(await renders(part.modelUploadId)).toEqual([]);
   });
@@ -113,7 +114,7 @@ describe("regenerateModelThumbnail", () => {
     const part = await createModelledPart(db, true);
     const result = await regenerate(part, [part.companyId]);
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await partThumbnail(part)).toBeNull();
     expect(await renders(part.modelUploadId)).toEqual([
       expect.objectContaining({
@@ -129,7 +130,7 @@ describe("regenerateModelThumbnail", () => {
     const part = await createModelledPart(db, false);
     const result = await regenerate(part, []);
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await renders(part.modelUploadId)).toHaveLength(1);
   });
 
@@ -142,7 +143,7 @@ describe("regenerateModelThumbnail", () => {
       other.modelUploadId
     );
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(await partThumbnail(other)).toBe(ownThumbnail(other));
     expect(await renders(other.modelUploadId)).toEqual([]);
   });

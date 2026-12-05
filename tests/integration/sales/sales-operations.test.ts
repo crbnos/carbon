@@ -8,6 +8,7 @@
 // rules are a commercial feature: what they hold back, and what a digital
 // quote's link may still do.
 
+import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -210,7 +211,7 @@ describe("converting an RFQ a sales rule fires on", () => {
       acknowledged: true
     });
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       violations: [{ ruleId, severity: "error" }],
       ruleNames: { [ruleId]: "No parts" }
     });
@@ -223,14 +224,17 @@ describe("converting an RFQ a sales rule fires on", () => {
     const convert = (acknowledged: boolean) =>
       sales.convertSalesRfq(as.employee(SALES), { id, acknowledged });
 
-    expect((await convert(false)).data).toMatchObject({
+    expect((await convert(false)).unwrap()).toMatchObject({
       violations: [{ ruleId, severity: "warn" }]
     });
     expect(await quotesOf(company)).toEqual([]);
 
     const converted = await convert(true);
     expect(await quotesOf(company)).toEqual([
-      { id: (converted.data as { quoteId: string }).quoteId, status: "Draft" }
+      {
+        id: (converted.unwrap() as { quoteId: string }).quoteId,
+        status: "Draft"
+      }
     ]);
   });
 
@@ -244,7 +248,7 @@ describe("converting an RFQ a sales rule fires on", () => {
       { id, acknowledged: true }
     );
 
-    expect(result.data).toMatchObject({
+    expect(result.unwrap()).toMatchObject({
       violations: [{ ruleId: "__evaluation-error__", severity: "error" }]
     });
     expect(await quotesOf(company)).toEqual([]);
@@ -268,7 +272,7 @@ describe("a document's status", () => {
     const ctx = as.employee(SALES);
 
     const sent = await setQuote(ctx, id, "Sent");
-    expect(sent.error).toMatchObject({
+    expect(expectRefusal(sent)).toMatchObject({
       category: "rule",
       message: "Not to this country"
     });
@@ -281,10 +285,10 @@ describe("a document's status", () => {
       salesOrderId: orderId,
       status: "To Ship and Invoice"
     });
-    expect(confirmed.error?.category).toBe("rule");
+    expect(expectRefusal(confirmed).category).toBe("rule");
     expect(await ordersOf(company)).toEqual([{ status: "Draft" }]);
 
-    expect((await setQuote(ctx, id, "Lost")).error).toBeNull();
+    expectOk(await setQuote(ctx, id, "Lost"));
     expect(await quotesOf(company)).toEqual([{ id, status: "Lost" }]);
   });
 
@@ -295,7 +299,7 @@ describe("a document's status", () => {
 
     const result = await setQuote(as.employee(SALES), id, "Sent");
 
-    expect(result.data).toEqual({ quoteId: id, status: "Sent" });
+    expect(result.unwrap()).toEqual({ quoteId: id, status: "Sent" });
     expect(await quotesOf(company)).toEqual([{ id, status: "Sent" }]);
   });
 
@@ -307,7 +311,7 @@ describe("a document's status", () => {
 
     const lost = await setQuote(as.employee(SALES), id, "Lost");
 
-    expect(lost.error).toMatchObject({
+    expect(expectRefusal(lost)).toMatchObject({
       category: "rule",
       message: "An Ordered quote cannot move to Lost. It can move to Draft."
     });
@@ -328,7 +332,7 @@ describe("a document's status", () => {
     ];
 
     for (const result of results) {
-      expect(result.error?.category).toBe("notFound");
+      expect(expectRefusal(result).category).toBe("notFound");
     }
     expect(await quotesOf(otherCompany)).toEqual([{ id, status: "Draft" }]);
     expect(await ordersOf(otherCompany)).toEqual([{ status: "Draft" }]);
@@ -366,13 +370,13 @@ describe("accepting a digital quote", () => {
   }) => {
     const sent = await quote(company, "Sent");
 
-    expect((await accept(as.system(), sent)).error).toBeNull();
+    expect(errorIn(await accept(as.system(), sent))).toBeNull();
     expect(await ordersOf(company)).toHaveLength(1);
     expect(await quotesOf(company)).toEqual([
       { id: sent.id, status: "Ordered" }
     ]);
 
-    expect((await accept(as.system(), sent)).error?.category).toBe("rule");
+    expect(errorIn(await accept(as.system(), sent))?.category).toBe("rule");
     expect(await ordersOf(company)).toHaveLength(1);
   });
 
@@ -384,12 +388,12 @@ describe("accepting a digital quote", () => {
     const sent = await quote(company, "Sent");
     const foreign = await quote(otherCompany, "Sent");
 
-    expect((await accept(as.system(), sent, 0)).error?.category).toBe("rule");
-    expect((await accept(as.system(), foreign)).error?.category).toBe(
+    expect(errorIn(await accept(as.system(), sent, 0))?.category).toBe("rule");
+    expect(errorIn(await accept(as.system(), foreign))?.category).toBe(
       "notFound"
     );
     await ruleAgainstParts(company, "error");
-    expect((await accept(as.system(), sent)).error?.category).toBe("rule");
+    expect(errorIn(await accept(as.system(), sent))?.category).toBe("rule");
 
     expect(await ordersOf(company)).toEqual([]);
     expect(await ordersOf(otherCompany)).toEqual([]);

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expectRefusal } from "@carbon/testing/result";
 import { employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,7 +22,7 @@ describe("convertSupplierQuoteToOrder", () => {
       as({ "purchasing.supplierQuotes": "all" }),
       { id: "supplier-quote-1", selectedLines: {} }
     );
-    expect(result.error).toMatchObject({ category: "forbidden" });
+    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
   });
 });
 
@@ -35,7 +36,7 @@ describe("finalizePurchasingRfqAndNotify", () => {
   // The posting writes the supplier quotes as the system: the gate is the only check.
   it("refuses a role without Supplier Quotes, before reading anything", async () => {
     const result = await finalize({ "purchasing.rfqs": "all" });
-    expect(result.error).toMatchObject({ category: "forbidden" });
+    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
   });
 
   it("admits a role with RFQs Edit and Supplier Quotes Create", async () => {
@@ -43,7 +44,7 @@ describe("finalizePurchasingRfqAndNotify", () => {
       "purchasing.rfqs": ["view", "create", "update"],
       "purchasing.supplierQuotes": ["view", "create"]
     });
-    expect(result.error?.category).not.toBe("forbidden");
+    expect(result.isErr() && result.error.category).not.toBe("forbidden");
   });
 
   it("refuses a role that may create RFQs but not edit them", async () => {
@@ -51,7 +52,7 @@ describe("finalizePurchasingRfqAndNotify", () => {
       "purchasing.rfqs": ["view", "create", "delete"],
       "purchasing.supplierQuotes": "all"
     });
-    expect(result.error).toMatchObject({ category: "forbidden" });
+    expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
   });
 });
 
@@ -77,7 +78,7 @@ describe("orderPlannedPurchases", () => {
         }
       ]
     });
-    expect(result.error).toMatchObject({
+    expect(expectRefusal(result)).toMatchObject({
       category: "validation",
       message: "Existing orders are changed from the Open Orders list"
     });

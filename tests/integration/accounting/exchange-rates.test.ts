@@ -5,6 +5,7 @@
 // The rate every foreign document stamps: units of the currency per one unit
 // of the company's base currency.
 
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import {
   type Company,
   insertCompany,
@@ -148,10 +149,7 @@ describe("overrideExchangeRate", () => {
       { currencyCode: "EUR", rate: 0.75 }
     );
 
-    expect(result).toEqual({
-      data: { currencyCode: "EUR", rate: 0.75 },
-      error: null
-    });
+    expect(expectOk(result)).toEqual({ currencyCode: "EUR", rate: 0.75 });
     expect(await overridesOf(company)).toEqual([
       {
         currencyCode: "EUR",
@@ -185,7 +183,7 @@ describe("overrideExchangeRate", () => {
       rate: 2
     });
 
-    expect(result.error).toMatchObject({ category: "rule" });
+    expect(expectRefusal(result)).toMatchObject({ category: "rule" });
     expect(await overridesOf(company)).toEqual([]);
   });
 });
@@ -203,7 +201,7 @@ test("a reset removes this company's pin of that currency only", async ({
     currencyCode: "EUR"
   });
 
-  expect(result).toEqual({ data: { currencyCode: "EUR" }, error: null });
+  expect(expectOk(result)).toEqual({ currencyCode: "EUR" });
   expect(
     (await overridesOf(company)).map((row) => [row.currencyCode, row.rate])
   ).toEqual([["GBP", 0.7]]);
@@ -253,10 +251,7 @@ describe("updateCurrency", () => {
       displayedRate
     });
 
-    expect(result).toEqual({
-      data: { currencyId: currency.currencyId },
-      error: null
-    });
+    expect(expectOk(result)).toEqual({ currencyId: currency.currencyId });
     expect((await overridesOf(company)).map((row) => row.rate)).toEqual([
       pinned
     ]);
@@ -313,7 +308,7 @@ describe("updateCurrency", () => {
       displayedRate: 0.8
     });
 
-    expect(result.error).toMatchObject({ category: "notFound" });
+    expect(expectRefusal(result)).toMatchObject({ category: "notFound" });
     expect(await overridesOf(company)).toEqual([]);
     expect((await overridesOf(otherCompany)).map((row) => row.rate)).toEqual([
       0.8

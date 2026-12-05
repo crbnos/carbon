@@ -6,6 +6,7 @@
 // the job and schedule board operations write, and refuse, read back from the
 // rows, and whether the scheduler is told.
 
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
@@ -92,7 +93,7 @@ describe("pausing and reopening a job", () => {
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
-      expect(result).toEqual({ data: { jobId, status: to }, error: null });
+      expect(expectOk(result)).toEqual({ jobId, status: to });
       expect((await jobOf(company, jobId)).status).toBe(to);
     });
   }
@@ -107,7 +108,7 @@ describe("pausing and reopening a job", () => {
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
-      expect(result.error?.category).toBe("rule");
+      expect(expectRefusal(result).category).toBe("rule");
       expect((await jobOf(company, jobId)).status).toBe(status);
     });
   }
@@ -125,7 +126,7 @@ describe("pausing and reopening a job", () => {
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
-      expect(result.error?.category).toBe("notFound");
+      expect(expectRefusal(result).category).toBe("notFound");
       expect((await jobOf(otherCompany, jobId)).status).toBe(status);
     });
   }
@@ -150,7 +151,7 @@ describe("pausing and reopening a job", () => {
       jobId
     });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(expectRefusal(result).category).toBe("conflict");
     expect((await jobOf(company, jobId)).status).toBe("Cancelled");
   });
 
@@ -169,7 +170,7 @@ describe("pausing and reopening a job", () => {
 
     const result = await production.resumeJob(as.employee(JOBS), { jobId });
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect((await jobOf(company, jobId)).status).toBe("Paused");
   });
 
@@ -206,7 +207,7 @@ describe("pausing and reopening a job", () => {
 
     const result = await production.resumeJob(as.employee(JOBS), { jobId });
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect((await jobOf(company, jobId)).status).toBe("Paused");
   });
 });
@@ -225,7 +226,7 @@ describe("completing a job", () => {
 
     const result = await complete(as.employee(JOBS), jobId);
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(await jobOf(otherCompany, jobId)).toMatchObject({
       status: "In Progress",
       quantityComplete: 0
@@ -243,10 +244,7 @@ describe("completing a job", () => {
       jobId
     );
 
-    expect(result).toEqual({
-      data: { jobId, warning: expect.any(String) },
-      error: null
-    });
+    expect(expectOk(result)).toEqual({ jobId, warning: expect.any(String) });
     expect(await jobOf(company, jobId)).toMatchObject({
       status: "Completed",
       quantityComplete: 4
@@ -310,8 +308,8 @@ describe("recording a production quantity", () => {
       "Production"
     );
 
-    expect(onLocked.error?.category).toBe("rule");
-    expect(onForeign.error?.category).toBe("notFound");
+    expect(expectRefusal(onLocked).category).toBe("rule");
+    expect(expectRefusal(onForeign).category).toBe("notFound");
     expect(await recorded(company)).toEqual([]);
   });
 
@@ -321,7 +319,7 @@ describe("recording a production quantity", () => {
     const ctx = as.employee(JOBS);
 
     for (const type of ["Production", "Scrap"] as const) {
-      expect((await record(ctx, company, operationId, type)).error).toBeNull();
+      expectOk(await record(ctx, company, operationId, type));
     }
 
     expect(await recorded(company)).toEqual([
@@ -378,10 +376,7 @@ describe("a job's material", () => {
       as.employee(CREATE),
       await material(company, draft.jobId)
     );
-    expect(planned).toEqual({
-      data: { id: `${company.prefix}-new` },
-      error: null
-    });
+    expect(expectOk(planned)).toEqual({ id: `${company.prefix}-new` });
     // Not 3 for each of 4 assemblies: the release works that out.
     expect(
       (await materialsOf(company, draft.jobId))[0]?.estimatedQuantity
@@ -398,7 +393,7 @@ describe("a job's material", () => {
       as.employee(CREATE),
       await material(company, ready.jobId)
     );
-    expect(released.error).toBeNull();
+    expectOk(released);
     expect(await materialsOf(company, ready.jobId)).toEqual([
       { id: `${company.prefix}-new`, quantity: 3, estimatedQuantity: 12 }
     ]);
@@ -422,8 +417,8 @@ describe("a job's material", () => {
       itemId: company.partId
     });
 
-    expect(otherMethod.error?.category).toBe("notFound");
-    expect(foreignJob.error?.category).toBe("notFound");
+    expect(expectRefusal(otherMethod).category).toBe("notFound");
+    expect(expectRefusal(foreignJob).category).toBe("notFound");
     expect(await materialsOf(company, jobId)).toEqual([]);
     expect(await materialsOf(company, other.jobId)).toEqual([]);
     expect(await materialsOf(otherCompany, foreign.jobId)).toEqual([]);
@@ -438,7 +433,7 @@ describe("a job's material", () => {
       id: materialId
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(
       await company.db
         .selectFrom("jobMaterial")
@@ -463,16 +458,17 @@ describe("pinning an operation's need-by date", () => {
         dueDate: "2026-11-02"
       });
 
-    expect((await pin(their.operationId)).error?.category).toBe("notFound");
+    expect(expectRefusal(await pin(their.operationId)).category).toBe(
+      "notFound"
+    );
     expect(await operationOf(otherCompany, their.operationId)).toMatchObject({
       dueDate: null,
       manuallyScheduled: false
     });
     expect(await scheduleNotices(company)).toBe(0);
 
-    expect(await pin(our.operationId)).toEqual({
-      data: { id: our.operationId },
-      error: null
+    expect(expectOk(await pin(our.operationId))).toEqual({
+      id: our.operationId
     });
     expect(await operationOf(company, our.operationId)).toMatchObject({
       dueDate: "2026-11-02",
@@ -532,7 +528,7 @@ describe("a card on the operations board", () => {
     });
 
     const result = await move(ctx, workCenterId, operationId);
-    expect(result).toEqual({ data: { workCenterChanged: true }, error: null });
+    expect(expectOk(result)).toEqual({ workCenterChanged: true });
     expect(await operationOf(company, operationId)).toMatchObject({
       workCenterId,
       priority: -3.5
@@ -540,7 +536,7 @@ describe("a card on the operations board", () => {
     expect(await scheduleNotices(company)).toBe(1);
 
     const again = await move(ctx, workCenterId, operationId);
-    expect(again.data).toEqual({ workCenterChanged: false });
+    expect(again.unwrap()).toEqual({ workCenterChanged: false });
     expect(await scheduleNotices(company)).toBe(1);
   });
 
@@ -617,7 +613,7 @@ describe("a card on the operations board", () => {
         b.operationId
       );
 
-      expect(result.error?.category).toBe("rule");
+      expect(expectRefusal(result).category).toBe("rule");
       expect(await operationOf(company, b.operationId)).toEqual(before);
       expect(await scheduleNotices(company)).toBe(0);
     });
@@ -642,7 +638,7 @@ describe("a card on the operations board", () => {
     const missing = await move(ctx, our.workCenterId, "no-such-operation");
 
     for (const result of [foreignCenter, foreignOperation, missing]) {
-      expect(result.error?.category).toBe("rule");
+      expect(expectRefusal(result).category).toBe("rule");
     }
     expect(await operationOf(otherCompany, their.operationId)).toEqual(before);
   });
@@ -672,7 +668,7 @@ describe("a card on the dates board", () => {
     });
 
     const dated = await move(ctx, company, jobId);
-    expect(dated).toEqual({ data: { id: jobId }, error: null });
+    expect(expectOk(dated)).toEqual({ id: jobId });
     expect(await jobOf(company, jobId)).toMatchObject({
       dueDate: "2026-10-20",
       priority: -2,
@@ -697,7 +693,7 @@ describe("a card on the dates board", () => {
       move(as.employee(PRIORITIES), company, jobId)
     );
 
-    expect(moved).toEqual({ data: { id: jobId }, error: null });
+    expect(expectOk(moved)).toEqual({ id: jobId });
     expect(await jobOf(company, jobId)).toMatchObject({
       dueDate: "2026-10-20"
     });
@@ -730,7 +726,7 @@ describe("a card on the dates board", () => {
     ];
 
     for (const result of results) {
-      expect(result.error?.category).toBe("conflict");
+      expect(expectRefusal(result).category).toBe("conflict");
     }
     expect([
       await jobOf(company, locked.jobId),
@@ -785,7 +781,7 @@ describe("a batch's priority", () => {
       production.reprioritizeBatch(ctx, { batchId, priority });
 
     const result = await set(3);
-    expect(result).toMatchObject({ data: { batchId }, error: null });
+    expect(expectOk(result)).toMatchObject({ batchId });
     expect((await operationOf(company, operationId)).priority).toBe(3);
 
     await seed(company, (trx) =>
@@ -795,7 +791,7 @@ describe("a batch's priority", () => {
         .where("id", "=", operationId)
         .execute()
     );
-    expect((await set(5)).error?.category).toBe("rule");
+    expect(expectRefusal(await set(5)).category).toBe("rule");
     expect((await operationOf(company, operationId)).priority).toBe(3);
   });
 
@@ -808,7 +804,7 @@ describe("a batch's priority", () => {
       priority: 3
     });
 
-    expect(result.error).toMatchObject({
+    expect(expectRefusal(result)).toMatchObject({
       category: "rule",
       message: "Batch unavailable"
     });
@@ -830,7 +826,7 @@ describe("setting jobs' deadlines", () => {
         ids,
         dueDate: "2026-11-02"
       });
-      expect(result.error).toBeNull();
+      expectOk(result);
       return scheduleNotices(company);
     };
 

@@ -8,6 +8,7 @@
 // draft RFQ per set of suppliers, in one transaction.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { pageClaims } from "@tests/helpers/page-claims";
 import { type Buyer, createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
@@ -67,8 +68,8 @@ test("Request Quote makes one draft RFQ per supplier", async ({ db }) => {
     }
   );
 
-  expect(result.error).toBeNull();
-  expect(result.data?.rfqs).toHaveLength(2);
+  expectOk(result);
+  expect(valueIn(result)?.rfqs).toHaveLength(2);
 
   const rows = await db
     .selectFrom("purchasingRfq")
@@ -145,7 +146,7 @@ test("Request Quote rounds the quantity and keeps a service at EA, 1:1", async (
       ]
     }
   );
-  expect(result.error).toBeNull();
+  expectOk(result);
 
   const lines = await db
     .selectFrom("purchasingRfqLine")
@@ -199,7 +200,7 @@ test("Request Quote refuses another company's location", async ({ db }) => {
     }
   );
 
-  expect(result.error).toMatchObject({
+  expect(expectRefusal(result)).toMatchObject({
     category: "validation",
     message: "Item, supplier or location not found"
   });
@@ -292,8 +293,8 @@ test("Request Quote reads the parts to buy from the real method tree", async ({
     }
   );
 
-  expect(result.error).toBeNull();
-  expect(result.data?.rows).toMatchObject([
+  expectOk(result);
+  expect(valueIn(result)?.rows).toMatchObject([
     {
       itemId: part,
       quantity: 3,
@@ -328,7 +329,7 @@ test("Request Quote refuses another company's supplier and creates nothing", asy
     }
   );
 
-  expect(result.error).toMatchObject({
+  expect(expectRefusal(result)).toMatchObject({
     category: "validation",
     message: "Item, supplier or location not found"
   });
@@ -372,5 +373,5 @@ test("Request Quote rows need the item's page as well as purchasing", async ({
   const result = await purchasing.getRequestQuoteRows(buyerOnly, {
     itemId: buyer.ids.item
   });
-  expect(result.error).toMatchObject({ category: "forbidden" });
+  expect(expectRefusal(result)).toMatchObject({ category: "forbidden" });
 });

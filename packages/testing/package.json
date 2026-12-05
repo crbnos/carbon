@@ -9,6 +9,7 @@
     "./app-image": "./src/app-image.ts",
     "./areas": "./src/areas.ts",
     "./helpers": "./src/helpers.ts",
+    "./result": "./src/result.ts",
     "./results-table": "./src/results-table.ts"
   },
   "scripts": {

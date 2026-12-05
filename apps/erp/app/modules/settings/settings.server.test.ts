@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expectRefusal } from "@carbon/testing/result";
 import { apiKey, employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -20,7 +21,7 @@ describe("a settings operation", () => {
       testContext({ actor: employee({ settings: "all" }) }),
       {}
     );
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
   });
 
   it.each([
@@ -31,7 +32,7 @@ describe("a settings operation", () => {
       testContext({ actor: employee(held) }),
       { requireSupplierContactEmail: true }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(expectRefusal(result).category).toBe("forbidden");
   });
 
   // Row-level security updates a custom field only with Edit on Custom Fields.
@@ -40,7 +41,7 @@ describe("a settings operation", () => {
       testContext({ actor: employee({ settings: ["view", "create"] }) }),
       { id: "field-1", name: "Hue" }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(expectRefusal(result).category).toBe("forbidden");
   });
 
   it("refuses custom fields of more than 100 records in one call", async () => {
@@ -52,7 +53,7 @@ describe("a settings operation", () => {
         customFields: { color: "Red" }
       }
     );
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
   });
 });
 
@@ -62,7 +63,7 @@ describe("people settings", () => {
       testContext({ actor: employee({ settings: "all" }) }),
       { consoleEnabled: true }
     );
-    expect(result.error?.category).toBe("entitlement");
+    expect(expectRefusal(result).category).toBe("entitlement");
   });
 
   it("generates a console PIN for a person only, never for an API key", () => {

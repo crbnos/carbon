@@ -9,6 +9,7 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { expectOk } from "@carbon/testing/result";
 import { datetime } from "@carbon/utils/datetime";
 import { endOfMonth } from "@internationalized/date";
 import { type Insertable, sql, type Transaction } from "kysely";
@@ -371,9 +372,18 @@ export async function createCompany(db: Db) {
   };
 }
 
-export function unwrap<T>(result: { data: T | null; error: Error | null }): T {
+/** The data of a building block's `{ data, error }`, or a service function's
+ *  value: throws its error, or fails naming the refusal. */
+export function unwrap<R extends { isOk(): boolean }>(
+  result: R
+): R extends { value: infer T } ? T : never;
+export function unwrap<T>(result: { data: T | null; error: Error | null }): T;
+export function unwrap(
+  result: { isOk(): boolean } | { data: unknown; error: Error | null }
+): unknown {
+  if ("isOk" in result) return expectOk(result);
   if (result.error) throw result.error;
-  return result.data as T;
+  return result.data;
 }
 
 /** Gives the company a cutover on the first day of the current month and an

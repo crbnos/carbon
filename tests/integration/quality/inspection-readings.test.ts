@@ -5,6 +5,7 @@
 // Recording what an inspector measured: each reading is judged against its
 // feature, and the readings of a unit decide its sample.
 
+import { expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { inspectionLot, readLot } from "@tests/helpers/inspection-lot";
 import { backendPid } from "@tests/helpers/row-lock-race";
@@ -194,7 +195,7 @@ test("a value that is not a number is refused, and makes no sample", async ({
     bore(lot, "10.0.2", { position: 0 })
   );
 
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await readLot(company, lot.lotId)).toEqual(UNTOUCHED);
 });
 
@@ -215,7 +216,7 @@ test("a reading of one lot is not recorded on another lot's sample", async ({
     bore(lot, "99", { sampleId })
   );
 
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await readLot(company, lot.lotId)).toEqual(UNTOUCHED);
   expect(await readLot(company, other.lotId)).toEqual(before);
 });
@@ -237,7 +238,7 @@ test.for(["Passed", "Failed", "Partial", "Cancelled"] as const)(
       bore(lot, "10", { position: 0 })
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(await readLot(company, lot.lotId)).toEqual({ status, samples: [] });
   }
 );
@@ -270,7 +271,7 @@ test("a sample whose unit was completed from its verdict keeps its readings", as
     bore(lot, "99", { sampleId })
   );
 
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await readLot(company, lot.lotId)).toEqual(before);
 });
 
@@ -291,8 +292,8 @@ test("another company's lot and feature are refused", async ({
     bore({ ...lot, boreId: theirs.boreId }, "10", { position: 0 })
   );
 
-  expect(onTheirLot.error?.category).toBe("rule");
-  expect(ofTheirFeature.error?.category).toBe("rule");
+  expect(expectRefusal(onTheirLot).category).toBe("rule");
+  expect(expectRefusal(ofTheirFeature).category).toBe("rule");
   expect(await readLot(company, lot.lotId)).toEqual(UNTOUCHED);
   expect(await readLot(otherCompany, theirs.lotId)).toEqual(UNTOUCHED);
 });
@@ -306,7 +307,7 @@ test("a feature of another lot's plan is refused", async ({ as, company }) => {
     bore({ ...lot, boreId: other.boreId }, "10", { position: 0 })
   );
 
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await readLot(company, lot.lotId)).toEqual(UNTOUCHED);
 });
 

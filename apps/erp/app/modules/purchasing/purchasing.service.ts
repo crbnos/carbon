@@ -10,9 +10,15 @@ import {
 } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  type ServiceContext
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import {
   fetchAllByIds,
@@ -2743,7 +2749,7 @@ export async function purchaseOrderFundsGate(
     intent: PurchaseOrderFundsIntent;
     purchaseOrderLineIds?: (string | null | undefined)[];
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const ids = (
     Array.isArray(purchaseOrderIds) ? purchaseOrderIds : [purchaseOrderIds]
   ).filter((id): id is string => Boolean(id));
@@ -2757,11 +2763,9 @@ export async function purchaseOrderFundsGate(
       .eq("companyId", ctx.company.id)
       .in("id", lineIds);
     if (lines.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the purchase order lines",
-        lines.error
-      );
+      return new InternalFailure("Failed to read the purchase order lines", {
+        cause: lines.error
+      });
     }
     for (const line of lines.data ?? []) ids.push(line.purchaseOrderId);
   }
@@ -2773,13 +2777,11 @@ export async function purchaseOrderFundsGate(
     intent
   );
   if (funds.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the purchase order",
-      funds.error
-    );
+    return new InternalFailure("Failed to read the purchase order", {
+      cause: funds.error
+    });
   }
-  return funds.data ? ctx.error("rule", funds.data) : null;
+  return funds.data ? new RuleRefusal(funds.data) : null;
 }
 
 /**
@@ -2847,7 +2849,7 @@ export async function withPurchaseOrderEditLock<T>(
   ctx: ServiceContext,
   purchaseOrderIds: string[],
   run: () => Promise<T>
-): Promise<T | CarbonError> {
+): Promise<T | ServiceError> {
   class EditLockBusy extends Error {}
   const keys = [...new Set(purchaseOrderIds)].map(
     (id) => `purchase-order-edit:${ctx.company.id}:${id}`
@@ -2870,8 +2872,7 @@ export async function withPurchaseOrderEditLock<T>(
     });
   } catch (error) {
     if (error instanceof EditLockBusy) {
-      return ctx.error(
-        "conflict",
+      return new ConflictRefusal(
         "Another change to this purchase order is being saved. Try again in a moment."
       );
     }
@@ -2930,7 +2931,7 @@ export async function amendPurchaseOrder<T>(
   purchaseOrderId: string,
   write: () => Promise<T>,
   options: AmendPurchaseOrderOptions = {}
-): Promise<T | CarbonError> {
+): Promise<T | ServiceError> {
   return withPurchaseOrderEditLock(ctx, [purchaseOrderId], () =>
     amendLockedPurchaseOrder(ctx, purchaseOrderId, write, options)
   );
@@ -2949,7 +2950,7 @@ async function amendLockedPurchaseOrder<T>(
     restatesStatus = false,
     setsPartNumberDisplay = false
   }: AmendPurchaseOrderOptions = {}
-): Promise<T | CarbonError> {
+): Promise<T | ServiceError> {
   const gate = await getPurchaseOrderEditRefusal(
     ctx.asCaller.supabase,
     ctx.company.id,
@@ -2957,17 +2958,15 @@ async function amendLockedPurchaseOrder<T>(
     { supplierId, currencyCode }
   );
   if (gate.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the purchase order",
-      gate.error
-    );
+    return new InternalFailure("Failed to read the purchase order", {
+      cause: gate.error
+    });
   }
-  if (!gate.data) return ctx.error("notFound", "Purchase order not found");
-  if (gate.data.refusal) return ctx.error("rule", gate.data.refusal);
+  if (!gate.data) return new NotFoundRefusal("Purchase order not found");
+  if (gate.data.refusal) return new RuleRefusal(gate.data.refusal);
   if (setsPartNumberDisplay) {
     const refusal = purchaseOrderPartNumberRefusal(gate.data.status);
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal(refusal);
   }
   if (line) {
     const lineRefusal =
@@ -2975,7 +2974,7 @@ async function amendLockedPurchaseOrder<T>(
         ? purchaseOrderLineDeleteRefusal(gate.data.status)
         : null) ??
       purchaseOrderLineAmendRefusal(line, line.purchaseQuantity, line.edit);
-    if (lineRefusal) return ctx.error("rule", lineRefusal);
+    if (lineRefusal) return new RuleRefusal(lineRefusal);
     // A date the edit changes follows the same rule as the date routes. A
     // date the edit leaves out is not a change.
     for (const [field, value] of Object.entries(line.dates ?? {})) {
@@ -2986,7 +2985,7 @@ async function amendLockedPurchaseOrder<T>(
         status: gate.data.status,
         receivedComplete: line.receivedComplete ?? false
       });
-      if (dateRefusal) return ctx.error("rule", dateRefusal);
+      if (dateRefusal) return new RuleRefusal(dateRefusal);
     }
   }
 
@@ -3002,12 +3001,14 @@ async function amendLockedPurchaseOrder<T>(
         ])
       ).get(purchaseOrderId);
     } catch (error) {
-      return ctx.error("internal", "Failed to read the purchase order", error);
+      return new InternalFailure("Failed to read the purchase order", {
+        cause: error
+      });
     }
   }
 
   const result = await write();
-  if (result instanceof CarbonError) return result;
+  if (isServiceError(result)) return result;
 
   if (settles) {
     try {
@@ -3064,13 +3065,13 @@ async function amendLockedPurchaseOrder<T>(
 export async function unreleasedChangeOrderRefusal(
   ctx: ServiceContext,
   itemId: string | null | undefined
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (!itemId) return null;
   const issue = await getUnreleasedChangeOrderIssue(ctx.asSystem.supabase, {
     itemId,
     companyId: ctx.company.id
   });
-  return issue ? ctx.error("rule", `${issue} It cannot be purchased.`) : null;
+  return issue ? new RuleRefusal(`${issue} It cannot be purchased.`) : null;
 }
 
 /**
@@ -3083,7 +3084,7 @@ export async function unreleasedChangeOrderRefusal(
 export async function lineOperationJob(
   ctx: ServiceContext,
   line: { jobId?: string | null; jobOperationId?: string | null }
-): Promise<string | null | CarbonError> {
+): Promise<string | null | ServiceError> {
   if (!line.jobOperationId) return line.jobId ?? null;
   const operation = await ctx.asSystem.supabase
     .from("jobOperation")
@@ -3092,16 +3093,13 @@ export async function lineOperationJob(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (operation.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the job operation",
-      operation.error
-    );
+    return new InternalFailure("Failed to read the job operation", {
+      cause: operation.error
+    });
   }
-  if (!operation.data) return ctx.error("notFound", "Job operation not found");
+  if (!operation.data) return new NotFoundRefusal("Job operation not found");
   if (line.jobId && line.jobId !== operation.data.jobId) {
-    return ctx.error(
-      "validation",
+    return new ValidationRefusal(
       "The operation is not an operation of the line's job"
     );
   }
@@ -9209,14 +9207,16 @@ export async function statusesOf(
     | "purchasingRfq"
     | "supplierQuote",
   ids: string[]
-): Promise<(string | null)[] | CarbonError> {
+): Promise<(string | null)[] | ServiceError> {
   const rows = await ctx.asCaller.supabase
     .from(table as "purchaseOrder")
     .select("status")
     .in("id", ids)
     .eq("companyId", ctx.company.id);
   if (rows.error) {
-    return ctx.error("internal", "Failed to read the records", rows.error);
+    return new InternalFailure("Failed to read the records", {
+      cause: rows.error
+    });
   }
   return rows.data.map((row) => row.status);
 }
@@ -9231,7 +9231,7 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   ctx: ServiceContext,
   purchaseOrderId: string,
   receiptPromisedDate: string | undefined
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (receiptPromisedDate === undefined) return null;
   const [statuses, stored] = await Promise.all([
     statusesOf(ctx, "purchaseOrder", [purchaseOrderId]),
@@ -9242,13 +9242,11 @@ export async function purchaseOrderPromisedDateChangeRefusal(
       .eq("companyId", ctx.company.id)
       .maybeSingle()
   ]);
-  if (statuses instanceof CarbonError) return statuses;
+  if (isServiceError(statuses)) return statuses;
   if (stored.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the purchase order delivery",
-      stored.error
-    );
+    return new InternalFailure("Failed to read the purchase order delivery", {
+      cause: stored.error
+    });
   }
   if (
     (stored.data?.receiptPromisedDate ?? null) === (receiptPromisedDate || null)
@@ -9258,7 +9256,7 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   const refusal = statuses
     .map(purchaseOrderPromisedDateRefusal)
     .find((message) => message !== null);
-  return refusal ? ctx.error("rule", refusal) : null;
+  return refusal ? new RuleRefusal(refusal) : null;
 }
 
 /**
@@ -9273,7 +9271,7 @@ export async function supplierQuoteLink(
     supplierId: string | null;
     expirationDate: string | null;
   }
-): Promise<string | CarbonError> {
+): Promise<string | ServiceError> {
   const client = ctx.asSystem.supabase;
   const link = await upsertExternalLink(client, {
     id: quote.externalLinkId ?? undefined,
@@ -9284,7 +9282,9 @@ export async function supplierQuoteLink(
     companyId: ctx.company.id
   });
   if (link.error || !link.data) {
-    return ctx.error("internal", "Failed to create the share link", link.error);
+    return new InternalFailure("Failed to create the share link", {
+      cause: link.error
+    });
   }
   if (quote.externalLinkId !== link.data.id) {
     await client
@@ -9315,9 +9315,11 @@ export async function sharedSupplierQuote(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (quote.error) {
-    return ctx.error("internal", "Failed to read the quote", quote.error);
+    return new InternalFailure("Failed to read the quote", {
+      cause: quote.error
+    });
   }
-  if (!quote.data) return ctx.error("notFound", "Quote not found");
+  if (!quote.data) return new NotFoundRefusal("Quote not found");
   return quote.data;
 }
 
@@ -9328,10 +9330,10 @@ export function refusedBy(
   ctx: ServiceContext,
   err: unknown,
   fallback: string
-): CarbonError {
+): ServiceError {
   return err instanceof Error && !isDataLayerError(err)
-    ? ctx.error("rule", err.message, err)
-    : ctx.error("internal", fallback, err);
+    ? new RuleRefusal(err.message, { cause: err })
+    : new InternalFailure(fallback, { cause: err });
 }
 
 // ── Leases (lessee) ─────────────────────────────────────────────────────────
@@ -9341,10 +9343,10 @@ export function refusedBy(
 async function leaseNotFound(
   ctx: ServiceContext,
   leaseId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const lease = await getLease(ctx.asCaller.supabase, leaseId, ctx.company.id);
   return lease.error || lease.data?.companyId !== ctx.company.id
-    ? ctx.error("notFound", "Lease not found", lease.error)
+    ? new NotFoundRefusal("Lease not found", { cause: lease.error })
     : null;
 }
 
@@ -9354,7 +9356,7 @@ export async function postLease(
   ctx: ServiceContext,
   input: z.input<typeof postLeaseInput>,
   fallback: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const missing = await leaseNotFound(ctx, input.leaseId);
   if (missing) return missing;
   const result = await invokePosting(
@@ -9390,7 +9392,7 @@ export async function writeClassificationOverride(
       reason: string;
     } | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const [lease, line] = await Promise.all([
@@ -9409,20 +9411,15 @@ export async function writeClassificationOverride(
       .maybeSingle()
   ]);
   if (lease.error || line.error) {
-    return ctx.error(
-      "internal",
-      "Leased asset not found",
-      lease.error ?? line.error
-    );
+    return new InternalFailure("Leased asset not found", {
+      cause: lease.error ?? line.error
+    });
   }
   if (!lease.data || !line.data) {
-    return ctx.error("notFound", "Leased asset not found");
+    return new NotFoundRefusal("Leased asset not found");
   }
   const fixed = () =>
-    ctx.error(
-      "rule",
-      "The classification is fixed once the lease is activated"
-    );
+    new RuleRefusal("The classification is fixed once the lease is activated");
   if (lease.data.status !== "Draft") return fixed();
 
   // Activation stamps `lesseeClassification`, so an unstamped asset is one
@@ -9443,12 +9440,11 @@ export async function writeClassificationOverride(
     .select("id")
     .maybeSingle();
   if (update.error) {
-    return ctx.error(
-      "internal",
+    return new InternalFailure(
       override
         ? "Failed to override the classification"
         : "Failed to remove the classification override",
-      update.error
+      { cause: update.error }
     );
   }
   if (!update.data) return fixed();
@@ -10532,7 +10528,7 @@ type PurchaseOrderRow = NonNullable<
 export async function attachPurchaseOrderPdf(
   ctx: ServiceContext,
   { purchaseOrder, locale }: { purchaseOrder: PurchaseOrderRow; locale: string }
-): Promise<{ fileName: string; path: string; size: number } | CarbonError> {
+): Promise<{ fileName: string; path: string; size: number } | ServiceError> {
   const companyId = ctx.company.id;
   const purchaseOrderId = purchaseOrder.id!;
   let pdf: Awaited<ReturnType<typeof renderPurchaseOrderPdf>>;
@@ -10544,7 +10540,7 @@ export async function attachPurchaseOrderPdf(
       locale
     });
   } catch (err) {
-    return ctx.error("internal", "Failed to generate PDF", err);
+    return new InternalFailure("Failed to generate PDF", { cause: err });
   }
 
   const fileName = storedDocumentPdfName(
@@ -10560,7 +10556,9 @@ export async function attachPurchaseOrderPdf(
       upsert: true
     });
   if (upload.error) {
-    return ctx.error("internal", "Failed to upload file", upload.error);
+    return new InternalFailure("Failed to upload file", {
+      cause: upload.error
+    });
   }
 
   const size = kilobytes(pdf.body);
@@ -10576,7 +10574,9 @@ export async function attachPurchaseOrderPdf(
     companyId
   });
   if (document.error) {
-    return ctx.error("internal", "Failed to create document", document.error);
+    return new InternalFailure("Failed to create document", {
+      cause: document.error
+    });
   }
   return { fileName, path, size };
 }
@@ -10724,7 +10724,7 @@ export async function releaseApprovedPurchaseOrder(
     purchaseOrder: purchaseOrder.data,
     locale: locale ?? "en-US"
   });
-  if (pdf instanceof CarbonError) {
+  if (isServiceError(pdf)) {
     logger.error("Failed to generate PDF after approval", { error: pdf.cause });
   } else if (notification === "Email" && supplierContact) {
     try {
@@ -10808,8 +10808,7 @@ export function worklistChange(
       Reopened: "reopen",
       Assigned: "assign"
     }[verb];
-    return ctx.error(
-      "conflict",
+    return new ConflictRefusal(
       `Nothing to ${what} — these actions changed since the page loaded`
     );
   }

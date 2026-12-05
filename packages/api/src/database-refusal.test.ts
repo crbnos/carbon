@@ -10,7 +10,12 @@ import {
   withCallerValues,
   withConstraintColumns
 } from "./database-refusal";
-import { createServiceContext, defineServiceFn } from "./service-fn.server";
+import { InternalFailure } from "./refusal";
+import {
+  createServiceContext,
+  defineServiceFn,
+  toResult
+} from "./service-fn.server";
 
 // Shapes copied from what PostgREST and node-postgres return.
 const duplicateId = {
@@ -147,14 +152,12 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error(
-          "internal",
-          "Failed to insert job operation",
-          duplicateId
-        );
+        return new InternalFailure("Failed to insert job operation", {
+          cause: duplicateId
+        });
       }
     });
-    const { error } = await create(ctx, {});
+    const { error } = toResult(await create(ctx, {}));
     expect(error).toMatchObject({
       category: "conflict",
       status: 409,
@@ -171,7 +174,7 @@ describe("a service function's database refusal", () => {
         throw Object.assign(new Error("fk"), missingProcedure);
       }
     });
-    const { error } = await create(ctx, {});
+    const { error } = toResult(await create(ctx, {}));
     expect(error).toMatchObject({ category: "conflict", status: 409 });
   });
 
@@ -180,10 +183,10 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error("internal", "Failed", new Error("timeout"));
+        return new InternalFailure("Failed", { cause: new Error("timeout") });
       }
     });
-    const { error } = await create(ctx, {});
+    const { error } = toResult(await create(ctx, {}));
     expect(error).toMatchObject({ category: "internal", message: "Failed" });
   });
 
@@ -196,10 +199,12 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error("internal", missingTable.message, missingTable);
+        return new InternalFailure(missingTable.message, {
+          cause: missingTable
+        });
       }
     });
-    const { error } = await read(ctx, {});
+    const { error } = toResult(await read(ctx, {}));
     expect(error).toMatchObject({
       category: "internal",
       message: "Something went wrong"
@@ -215,14 +220,13 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error(
-          "internal",
+        return new InternalFailure(
           `Failed to apply planning actions: ${missingTable.message}`,
-          missingTable
+          { cause: missingTable }
         );
       }
     });
-    const { error } = await apply(ctx, {});
+    const { error } = toResult(await apply(ctx, {}));
     expect(error).toMatchObject({
       category: "internal",
       message: "Failed to apply planning actions"
@@ -234,10 +238,10 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error("internal", duplicateId.message, duplicateId);
+        return new InternalFailure(duplicateId.message, { cause: duplicateId });
       }
     });
-    const { error } = await create(ctx, {});
+    const { error } = toResult(await create(ctx, {}));
     expect(error?.category).toBe("conflict");
     expect(error?.message).not.toContain("duplicate key value");
   });

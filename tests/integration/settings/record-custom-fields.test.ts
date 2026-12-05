@@ -8,6 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { errorIn, expectOk } from "@carbon/testing/result";
 import { insertCompany, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestApiKeyClient } from "@tests/helpers/supabase";
@@ -141,7 +142,7 @@ test("two saves of different fields of one record both stand, and a null clears 
 
   const first = await save(company, ctx, { [company.field("color")]: "Red" });
   const second = await save(company, ctx, { [company.field("size")]: "L" });
-  expect([first.error, second.error]).toEqual([null, null]);
+  expect([errorIn(first), errorIn(second)]).toEqual([null, null]);
   expect(await company.stored()).toEqual({
     [company.field("color")]: "Red",
     [company.field("size")]: "L",
@@ -149,7 +150,7 @@ test("two saves of different fields of one record both stand, and a null clears 
   });
 
   const cleared = await save(company, ctx, { [company.field("due")]: null });
-  expect(cleared.error).toBeNull();
+  expectOk(cleared);
   expect(await company.stored()).toEqual({
     [company.field("color")]: "Red",
     [company.field("size")]: "L"
@@ -166,7 +167,7 @@ test("two saves that wait on one record both stand", async ({
   const company = await createCompany(db);
   const holder = await connect();
   const ctx = contextOf(company, await company.keyWith("Edit"), client);
-  const started: Promise<unknown>[] = [];
+  const started: ReturnType<typeof save>[] = [];
   await holder.transaction().execute(async (trx) => {
     await sql`SELECT 1 FROM "customer" WHERE "id" = ${company.customerId} FOR UPDATE`.execute(
       trx
@@ -196,8 +197,10 @@ test("two saves that wait on one record both stand", async ({
       { timeout: 15_000, interval: 25 }
     );
   });
-  const results = (await Promise.all(started)) as { error: unknown }[];
-  expect(results.map((result) => result.error)).toEqual([null, null]);
+  const results = await Promise.all(started);
+  expect(
+    results.map((result) => (result.isErr() ? result.error : null))
+  ).toEqual([null, null]);
   expect(await company.stored()).toEqual({
     [company.field("color")]: "Red",
     [company.field("size")]: "L",
@@ -223,7 +226,7 @@ test("a stored value sent back unchanged leaves alone a save made while it waite
           WHERE "id" = ${company.customerId} AND "companyId" = ${company.companyId}`;
   await merge({ [tone]: "Blue" }).execute(db);
 
-  let saving!: Promise<{ error: unknown }>;
+  let saving!: ReturnType<typeof save>;
   await holder.transaction().execute(async (trx) => {
     // Another save sets Red and holds the record until this one waits.
     await merge({ [tone]: "Red" }).execute(trx);
@@ -251,7 +254,7 @@ test("a stored value sent back unchanged leaves alone a save made while it waite
     );
   });
 
-  expect((await saving).error).toBeNull();
+  expect(errorIn(await saving)).toBeNull();
   expect(await company.stored()).toEqual({
     [company.field("color")]: "Blue",
     [company.field("size")]: "L",

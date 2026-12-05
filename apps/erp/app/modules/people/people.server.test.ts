@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expectRefusal } from "@carbon/testing/result";
 import { employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { updateShift } from "~/modules/people/people.server";
@@ -54,6 +55,6 @@ describe("updateShift", () => {
         sunday: false
       }
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(expectRefusal(result).category).toBe("forbidden");
   });
 });

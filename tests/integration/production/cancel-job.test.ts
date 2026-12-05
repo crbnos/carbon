@@ -11,6 +11,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { errorIn, expectOk, valueIn } from "@carbon/testing/result";
 import { createClient } from "@supabase/supabase-js";
 import {
   type Company,
@@ -184,10 +185,7 @@ test("a cancel sets Cancelled, returns the picked material, then closes the pick
     jobId: picked.jobId
   });
 
-  expect(result).toEqual({
-    data: { jobId: picked.jobId, warning: null },
-    error: null
-  });
+  expect(expectOk(result)).toEqual({ jobId: picked.jobId, warning: null });
   expect(await job(company, picked.jobId)).toEqual({
     status: "Cancelled",
     assignee: null
@@ -215,8 +213,8 @@ test("a cancel whose material cannot be returned stays Cancelled and says so", a
     { jobId: picked.jobId }
   );
 
-  expect(result.error).toBeNull();
-  expect(result.data?.warning).toEqual(expect.any(String));
+  expectOk(result);
+  expect(valueIn(result)?.warning).toEqual(expect.any(String));
   expect((await job(company, picked.jobId)).status).toBe("Cancelled");
   expect(await onHand(company, picked.linesideId)).toBe(1);
   expect(await pick(company, picked)).toEqual({
@@ -233,10 +231,11 @@ test("a job that has left fromStatuses is refused, and none of its material is r
   await stockPart(company, 10);
   const picked = await pickedJob(company);
 
-  const { error } = await cancelJob(cancelContext(company), {
+  const settled = await cancelJob(cancelContext(company), {
     jobId: picked.jobId,
     fromStatuses: ["Draft", "Planned"]
   });
+  const error = errorIn(settled);
 
   expect(error?.category).toBe("conflict");
   expect((await job(company, picked.jobId)).status).toBe("Ready");
@@ -263,9 +262,10 @@ test("a Completed job is not cancelled, and its picks stay where they are", asyn
       .execute()
   );
 
-  const { error } = await cancelJob(cancelContext(company), {
+  const settled = await cancelJob(cancelContext(company), {
     jobId: picked.jobId
   });
+  const error = errorIn(settled);
 
   expect(error?.category).toBe("conflict");
   expect((await job(company, picked.jobId)).status).toBe("Completed");
@@ -280,9 +280,10 @@ test("another company's job is not found, and nothing of it changes", async ({
   await stockPart(otherCompany, 10);
   const picked = await pickedJob(otherCompany);
 
-  const { error } = await cancelJob(cancelContext(company), {
+  const settled = await cancelJob(cancelContext(company), {
     jobId: picked.jobId
   });
+  const error = errorIn(settled);
 
   expect(error?.category).toBe("notFound");
   expect((await job(otherCompany, picked.jobId)).status).toBe("Ready");

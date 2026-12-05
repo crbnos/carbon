@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expectRefusal } from "@carbon/testing/result";
 import { employee, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { moveScheduleJob } from "~/modules/production/production.server";
@@ -25,7 +26,7 @@ describe("moveScheduleJob", () => {
       testContext({ actor: employee(held) }),
       { id: "j1", locationId: "loc1", columnId, priority: -2 }
     );
-    expect(result.error?.category).toBe(category);
+    expect(expectRefusal(result).category).toBe(category);
   });
 });
 

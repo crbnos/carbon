@@ -9,6 +9,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -230,8 +231,8 @@ describe("a calibration record operation", () => {
   test("records the gauge's latest calibration on the gauge", async () => {
     const created = await createGaugeCalibrationRecord(ctx(), calibration);
 
-    expect(created.error).toBeNull();
-    expect(await record(created.data!.id)).toEqual({
+    expectOk(created);
+    expect(await record(created.unwrap()!.id)).toEqual({
       inspectionStatus: "Pass",
       requiresRepair: false,
       dateCalibrated: "2400-01-15"
@@ -252,7 +253,7 @@ describe("a calibration record operation", () => {
       ...calibration,
       dateCalibrated: "2400-02-01"
     });
-    const id = created.data!.id;
+    const id = created.unwrap()!.id;
     // The save holds the fixture's one connection while it waits, so the
     // other save and the check that it waits each need their own.
     const other = await connect();
@@ -291,7 +292,7 @@ describe("a calibration record operation", () => {
       release();
       await repair;
 
-      expect((await saving).error).toBeNull();
+      expectOk(await saving);
       expect(await record(id)).toEqual({
         inspectionStatus: "Fail",
         requiresRepair: true,
@@ -323,12 +324,12 @@ describe("a calibration record operation", () => {
       dateCalibrated: "2402-03-01",
       requiresRepair: true,
       inspectionStatus: "Pass",
-      id: saved.data!.id
+      id: saved.unwrap()!.id
     });
 
-    expect(created.error?.category).toBe("validation");
-    expect(updated.error?.category).toBe("validation");
-    expect(await record(saved.data!.id)).toEqual({
+    expect(expectRefusal(created).category).toBe("validation");
+    expect(expectRefusal(updated).category).toBe("validation");
+    expect(await record(saved.unwrap()!.id)).toEqual({
       inspectionStatus: "Pass",
       requiresRepair: false,
       dateCalibrated: "2402-02-01"
@@ -350,7 +351,7 @@ describe("a calibration record operation", () => {
       id: ids.theirRecord
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(await record(ids.theirRecord)).toEqual({
       inspectionStatus: "Pass",
       requiresRepair: false,
@@ -364,7 +365,7 @@ describe("a calibration record operation", () => {
       gaugeId: ids.theirGauge
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     const records = await db
       .selectFrom("gaugeCalibrationRecord")
       .select("id")
@@ -388,7 +389,7 @@ describe("a calibration record operation", () => {
       id
     });
 
-    expect(result).toEqual({ data: { id }, error: null });
+    expect(expectOk(result)).toEqual({ id });
     expect(await record(id)).toEqual({
       inspectionStatus: "Pass",
       requiresRepair: false,
@@ -411,7 +412,7 @@ describe("correcting the calibration a gauge shows", () => {
       dateCalibrated: "2410-06-01",
       requiresRepair: true
     });
-    expect([may.error, june.error]).toEqual([null, null]);
+    expect([errorIn(may), errorIn(june)]).toEqual([null, null]);
     expect(await gauge(ids.earlierGauge)).toEqual({
       gaugeCalibrationStatus: "Out-of-Calibration",
       lastCalibrationDate: "2410-06-01",
@@ -421,10 +422,10 @@ describe("correcting the calibration a gauge shows", () => {
     const corrected = await updateGaugeCalibrationRecord(ctx(), {
       ...on,
       dateCalibrated: "2410-04-01",
-      id: june.data!.id
+      id: june.unwrap()!.id
     });
 
-    expect(corrected.error).toBeNull();
+    expectOk(corrected);
     // The May Pass is now the latest; the June Fail moved before it.
     expect(await gauge(ids.earlierGauge)).toEqual({
       gaugeCalibrationStatus: "In-Calibration",
@@ -445,16 +446,16 @@ describe("correcting the calibration a gauge shows", () => {
       dateCalibrated: "2411-04-01",
       requiresAdjustment: true
     });
-    expect([march.error, april.error]).toEqual([null, null]);
+    expect([errorIn(march), errorIn(april)]).toEqual([null, null]);
 
     const moved = await updateGaugeCalibrationRecord(ctx(), {
       ...calibration,
       gaugeId: ids.toGauge,
       dateCalibrated: "2411-04-01",
-      id: april.data!.id
+      id: april.unwrap()!.id
     });
 
-    expect(moved.error).toBeNull();
+    expectOk(moved);
     expect(await gauge(ids.fromGauge)).toEqual({
       gaugeCalibrationStatus: "In-Calibration",
       lastCalibrationDate: "2411-03-01",
@@ -470,10 +471,10 @@ describe("correcting the calibration a gauge shows", () => {
       ...calibration,
       gaugeId: ids.toGauge,
       dateCalibrated: "2411-03-01",
-      id: march.data!.id
+      id: march.unwrap()!.id
     });
 
-    expect(last.error).toBeNull();
+    expectOk(last);
     expect(await gauge(ids.fromGauge)).toEqual({
       gaugeCalibrationStatus: "Pending",
       lastCalibrationDate: null,
@@ -544,13 +545,13 @@ describe("correcting the calibration a gauge shows", () => {
         ...calibration,
         gaugeId: ids.raceToGauge,
         dateCalibrated: "2412-06-01",
-        id: june.data!.id
+        id: june.unwrap()!.id
       });
       await waitUntilBlockedBy(monitor, pid);
       release();
       await recording;
 
-      expect((await moving).error).toBeNull();
+      expectOk(await moving);
       expect(await gauge(ids.raceGauge)).toEqual({
         gaugeCalibrationStatus: "Out-of-Calibration",
         lastCalibrationDate: "2412-05-01",
@@ -595,7 +596,7 @@ describe("a calibration record's supplier and approver", () => {
         ...fields
       });
 
-      expect(result.error?.category).toBe(category);
+      expect(expectRefusal(result).category).toBe(category);
       expect(await saved("2413-01-01")).toEqual([]);
       expect(await gauge(ids.referenceGauge)).toEqual({
         gaugeCalibrationStatus: "Pending",
@@ -612,22 +613,22 @@ describe("a calibration record's supplier and approver", () => {
       supplierId: ids.ourSupplier,
       approvedBy: ids.user
     });
-    expect(created.error).toBeNull();
+    expectOk(created);
 
     const supplier = await updateGaugeCalibrationRecord(ctx(), {
       ...on,
       dateCalibrated: "2413-02-01",
       supplierId: ids.theirSupplier,
-      id: created.data!.id
+      id: created.unwrap()!.id
     });
     const approver = await updateGaugeCalibrationRecord(ctx(), {
       ...on,
       dateCalibrated: "2413-02-01",
       approvedBy: ids.outsider,
-      id: created.data!.id
+      id: created.unwrap()!.id
     });
 
-    expect([supplier.error?.category, approver.error?.category]).toEqual([
+    expect([errorIn(supplier)?.category, errorIn(approver)?.category]).toEqual([
       "notFound",
       "validation"
     ]);
@@ -648,8 +649,8 @@ describe("a calibration record's supplier and approver", () => {
       measurementStandard: "NIST",
       notes: "Checked against block 3"
     });
-    expect(created.error).toBeNull();
-    const id = created.data!.id;
+    expectOk(created);
+    const id = created.unwrap()!.id;
     const fields = () =>
       db
         .selectFrom("gaugeCalibrationRecord")
@@ -670,7 +671,7 @@ describe("a calibration record's supplier and approver", () => {
       id
     });
 
-    expect(updated.error).toBeNull();
+    expectOk(updated);
     expect(await fields()).toEqual({
       supplierId: null,
       approvedBy: null,
@@ -712,6 +713,6 @@ describe("a calibration record's supplier and approver", () => {
       id
     });
 
-    expect(result).toEqual({ data: { id }, error: null });
+    expect(expectOk(result)).toEqual({ id });
   });
 });

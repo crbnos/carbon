@@ -2,7 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
+import {
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { z } from "zod";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
@@ -49,7 +54,9 @@ export const createShift = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to create shift", created.error);
+      return new InternalFailure("Failed to create shift", {
+        cause: created.error
+      });
     }
     // A new location shift adds hours to every work center that runs all of
     // the location's shifts.
@@ -85,7 +92,9 @@ export const updateShift = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return ctx.error("internal", "Failed to update shift", previous.error);
+      return new InternalFailure("Failed to update shift", {
+        cause: previous.error
+      });
     }
     const updated = await service.upsertShift(ctx.asCaller.supabase, {
       ...shift,
@@ -93,9 +102,11 @@ export const updateShift = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update shift", updated.error);
+      return new InternalFailure("Failed to update shift", {
+        cause: updated.error
+      });
     }
-    if (!updated.data) return ctx.error("notFound", "Shift not found");
+    if (!updated.data) return new NotFoundRefusal("Shift not found");
     // A shift moved to another location also changes the hours of the
     // stations it leaves behind, which the shift-scoped notice cannot see.
     const moved =
@@ -142,7 +153,9 @@ export const updatePersonJob = defineServiceFn({
       }
     );
     if (updated.error) {
-      return ctx.error("internal", "Failed to update job", updated.error);
+      return new InternalFailure("Failed to update job", {
+        cause: updated.error
+      });
     }
     await notifyScheduleInputsChanged(
       ctx.company.id,
@@ -212,7 +225,9 @@ export const addPersonTimeCardEntry = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error) {
-      return ctx.error("internal", "Failed to add entry", created.error);
+      return new InternalFailure("Failed to add entry", {
+        cause: created.error
+      });
     }
     return { id: created.data.id };
   }
@@ -236,7 +251,9 @@ export const updatePersonTimeCardEntry = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update entry", updated.error);
+      return new InternalFailure("Failed to update entry", {
+        cause: updated.error
+      });
     }
     return { id: entry.entryId };
   }
@@ -252,7 +269,9 @@ export const deletePersonTimeCardEntry = defineServiceFn({
       entryId
     );
     if (deleted.error) {
-      return ctx.error("internal", "Failed to delete entry", deleted.error);
+      return new InternalFailure("Failed to delete entry", {
+        cause: deleted.error
+      });
     }
     return { id: entryId };
   }
@@ -371,7 +390,7 @@ export const deleteHoliday = defineServiceFn({
         input.holidayId as never
       )
     );
-    if (deleted instanceof CarbonError) return deleted;
+    if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -394,7 +413,7 @@ export const deleteShift = defineServiceFn({
       ctx,
       await service.deleteShift(ctx.asCaller.supabase, input.shiftId as never)
     );
-    if (deleted instanceof CarbonError) return deleted;
+    if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "shift",
@@ -1010,7 +1029,7 @@ export const createHoliday = defineServiceFn({
         payload(ctx, input).forCreate() as never
       )
     );
-    if (saved instanceof CarbonError) return saved;
+    if (isServiceError(saved)) return saved;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -1049,7 +1068,7 @@ export const updateHoliday = defineServiceFn({
         payload(ctx, input).forUpdate() as never
       )
     );
-    if (saved instanceof CarbonError) return saved;
+    if (isServiceError(saved)) return saved;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",

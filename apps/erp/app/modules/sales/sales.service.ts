@@ -5,10 +5,16 @@
 import { openai } from "@ai-sdk/openai";
 import { InvalidInputError, NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError
+} from "@carbon/api/refusal";
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { unwrap } from "@carbon/api/service-tools.server";
 import type { Database, Json, Tables } from "@carbon/database";
 import { fetchAllFromTable, getCompanyTimeZone } from "@carbon/database";
@@ -9355,9 +9361,9 @@ export async function refuseReturnLine(
       customerAssetId?: string;
     };
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (isServiceReturnLine(line.returnType) && line.quantity !== 1) {
-    return ctx.error("rule", SERVICE_RETURN_LINE_QUANTITY_MESSAGE);
+    return new RuleRefusal(SERVICE_RETURN_LINE_QUANTITY_MESSAGE);
   }
   if (
     line.customerAssetId &&
@@ -9369,8 +9375,7 @@ export async function refuseReturnLine(
         companyId: ctx.company.id
       })))
   ) {
-    return ctx.error(
-      "rule",
+    return new RuleRefusal(
       "The asset must be a unit of the line's item that belongs to the return order's customer"
     );
   }
@@ -9992,14 +9997,14 @@ export function rentalContactError(
   context: Record<string, unknown>
 ) {
   if (error.code?.startsWith("RENTAL_")) {
-    return ctx.error("rule", error.message ?? "", error);
+    return new RuleRefusal(error.message ?? "", { cause: error });
   }
   logger.error("rental agreement contact write failed", {
     companyId: ctx.company.id,
     ...context,
     error
   });
-  return ctx.error("internal", "Failed to update contacts", error);
+  return new InternalFailure("Failed to update contacts", { cause: error });
 }
 
 /** The agreement's other contacts (the primary contact is
@@ -11681,10 +11686,10 @@ export function contractLineWriteResult<
   S extends { data: unknown; error: { code: string; message: string } | null }
 >(ctx: ServiceContext, saved: S) {
   if (saved.error?.code === CONTRACT_LINE_CHANGED) {
-    return ctx.error("conflict", saved.error.message);
+    return new ConflictRefusal(saved.error.message);
   }
   if (saved.error?.code.startsWith("CONTRACT_")) {
-    return ctx.error("rule", saved.error.message);
+    return new RuleRefusal(saved.error.message);
   }
   return unwrap(ctx, saved);
 }
@@ -15220,21 +15225,18 @@ export function updatedDocuments(
   { field, documents }: { field: string; documents: string }
 ) {
   if (field === "customerId" && classify(update.error)?.kind === "noMatch") {
-    return ctx.error(
-      "notFound",
+    return new NotFoundRefusal(
       "The customer could not be found. It may have been deleted, or it belongs to another company.",
-      update.error
+      { cause: update.error }
     );
   }
   if (update.error) {
-    return ctx.error(
-      "internal",
-      `Failed to update the ${documents}`,
-      update.error
-    );
+    return new InternalFailure(`Failed to update the ${documents}`, {
+      cause: update.error
+    });
   }
   if (!update.data || update.data.length === 0) {
-    return ctx.error("notFound", `None of the ${documents} was found`);
+    return new NotFoundRefusal(`None of the ${documents} was found`);
   }
   return { ids: update.data.map((row) => row.id) };
 }
@@ -15336,7 +15338,7 @@ export async function placeDroppedFile(
     ) => PromiseLike<{ error: { message: string } | null }>;
     lineName: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asCaller.supabase;
   const companyId = ctx.company.id;
   const fileName = args.documentPath.split("/").pop();
@@ -15349,7 +15351,7 @@ export async function placeDroppedFile(
         `${companyId}/${args.documentFolder}/${fileName}`
       );
     return move.error
-      ? ctx.error("internal", "Failed to move file", move.error)
+      ? new InternalFailure("Failed to move file", { cause: move.error })
       : null;
   }
 
@@ -15364,13 +15366,17 @@ export async function placeDroppedFile(
     .company(companyId)
     .download(args.documentPath);
   if (!raw.data) {
-    return ctx.error("internal", "Failed to read model file", raw.error);
+    return new InternalFailure("Failed to read model file", {
+      cause: raw.error
+    });
   }
   const staged = await client.storage
     .from(TEMP_STAGING_BUCKET)
     .upload(newPath, raw.data, { upsert: true });
   if (staged.error) {
-    return ctx.error("internal", "Failed to stage model file", staged.error);
+    return new InternalFailure("Failed to stage model file", {
+      cause: staged.error
+    });
   }
 
   const recordCreate = await client.from("modelUpload").insert({
@@ -15382,19 +15388,15 @@ export async function placeDroppedFile(
     createdBy: ctx.auditUserId
   });
   if (recordCreate.error) {
-    return ctx.error(
-      "internal",
-      "Failed to insert model record",
-      recordCreate.error
-    );
+    return new InternalFailure("Failed to insert model record", {
+      cause: recordCreate.error
+    });
   }
   const recordUpdate = await args.setModel(modelId);
   if (recordUpdate.error) {
-    return ctx.error(
-      "internal",
-      `Failed to update ${args.lineName} with model`,
-      recordUpdate.error
-    );
+    return new InternalFailure(`Failed to update ${args.lineName} with model`, {
+      cause: recordUpdate.error
+    });
   }
 
   await storage(client).company(companyId).remove([args.documentPath]);
@@ -15419,10 +15421,10 @@ export async function attachDocumentPdf(
   }
 ): Promise<
   | { file: ArrayBuffer; fileName: string; documentFilePath: string }
-  | CarbonError
+  | ServiceError
 > {
   if (args.pdf.headers.get("content-type") !== "application/pdf") {
-    return ctx.error("internal", "Failed to generate PDF");
+    return new InternalFailure("Failed to generate PDF");
   }
   const companyId = ctx.company.id;
   const file = await args.pdf.arrayBuffer();
@@ -15437,11 +15439,9 @@ export async function attachDocumentPdf(
       upsert: true
     });
   if (upload.error) {
-    return ctx.error(
-      "internal",
-      "Failed to upload PDF to storage",
-      upload.error
-    );
+    return new InternalFailure("Failed to upload PDF to storage", {
+      cause: upload.error
+    });
   }
 
   const document = await upsertDocument(ctx.asSystem.supabase, {
@@ -15456,11 +15456,9 @@ export async function attachDocumentPdf(
     companyId
   });
   if (document.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create document record",
-      document.error
-    );
+    return new InternalFailure("Failed to create document record", {
+      cause: document.error
+    });
   }
   return { file, fileName, documentFilePath };
 }
@@ -15533,7 +15531,9 @@ export async function attachSalesOrderPdf(
 ) {
   const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
   if (!order.data?.salesOrderId || !order.data.opportunityId) {
-    return ctx.error("internal", "Failed to get sales order", order.error);
+    return new InternalFailure("Failed to get sales order", {
+      cause: order.error
+    });
   }
   return attachDocumentPdf(ctx, {
     pdf: await renderSalesOrderPdf(ctx.asCaller.supabase, {
@@ -15647,9 +15647,9 @@ export async function unlockedQuote(ctx: ServiceContext, quoteId: string) {
   // RLS needs to read the quote; an unread status would pass as unlocked.
   const quote = await getQuote(ctx.asSystem.supabase, quoteId);
   if (quote.error || !quote.data) {
-    return ctx.error("internal", "Failed to load quote", quote.error);
+    return new InternalFailure("Failed to load quote", { cause: quote.error });
   }
-  if (isQuoteLocked(quote.data.status)) return ctx.error("rule", quoteLocked);
+  if (isQuoteLocked(quote.data.status)) return new RuleRefusal(quoteLocked);
   return quote.data;
 }
 
@@ -15803,7 +15803,7 @@ export function convertingLineIds(
 export async function createQuoteLineForFile(
   ctx: ServiceContext,
   { quoteId, fileName }: { quoteId: string; fileName: string }
-): Promise<{ lineId: string; partId: string } | CarbonError> {
+): Promise<{ lineId: string; partId: string } | ServiceError> {
   const serviceRole = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -15858,7 +15858,7 @@ export async function createQuoteLineForFile(
     createdBy: userId
   });
   if (part.error || !part.data?.id) {
-    return ctx.error("internal", "Failed to create part", part.error);
+    return new InternalFailure("Failed to create part", { cause: part.error });
   }
   const partId = part.data.id;
 
@@ -15878,7 +15878,9 @@ export async function createQuoteLineForFile(
     createdBy: userId
   });
   if (line.error || !line.data) {
-    return ctx.error("internal", "Failed to create quote line.", line.error);
+    return new InternalFailure("Failed to create quote line.", {
+      cause: line.error
+    });
   }
 
   const method = await upsertQuoteLineMethod(serviceRole, ctx.asSystem.pg, {
@@ -15890,11 +15892,9 @@ export async function createQuoteLineForFile(
     userId
   });
   if (method.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create quote line method.",
-      method.error
-    );
+    return new InternalFailure("Failed to create quote line method.", {
+      cause: method.error
+    });
   }
   return { lineId: line.data.id, partId };
 }
@@ -15911,11 +15911,11 @@ export async function sentQuote(ctx: ServiceContext, quoteId: string) {
     .eq("id", quoteId)
     .eq("companyId", ctx.company.id)
     .single();
-  if (quote.error) return ctx.error("notFound", "Quote not found", quote.error);
+  if (quote.error)
+    return new NotFoundRefusal("Quote not found", { cause: quote.error });
   // Without this a replayed link creates duplicate orders, or flips an
   // ordered quote back to Lost.
-  if (quote.data.status !== "Sent")
-    return ctx.error("rule", digitalQuoteClosed);
+  if (quote.data.status !== "Sent") return new RuleRefusal(digitalQuoteClosed);
   return quote.data;
 }
 
@@ -16012,7 +16012,7 @@ export async function advancingStatusRefusal(
   ctx: ServiceContext,
   documentType: "quote" | "salesOrder",
   documentId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const gate = await salesDocumentGate(ctx, {
     documentType,
     documentId,
@@ -16020,8 +16020,7 @@ export async function advancingStatusRefusal(
   });
   if (!gate.blocked) return null;
   const errors = gate.blocked.violations.filter((v) => v.severity === "error");
-  return ctx.error(
-    "rule",
+  return new RuleRefusal(
     errors.map((v) => v.message).join("; ") || "A sales rule blocks this status"
   );
 }
@@ -16062,9 +16061,11 @@ export async function unlockedSalesOrder(
   // Read as the system: an unread status would pass as unlocked.
   const order = await getSalesOrder(ctx.asSystem.supabase, salesOrderId);
   if (order.error || !order.data) {
-    return ctx.error("internal", "Failed to load sales order", order.error);
+    return new InternalFailure("Failed to load sales order", {
+      cause: order.error
+    });
   }
-  if (isSalesOrderLocked(order.data.status)) return ctx.error("rule", message);
+  if (isSalesOrderLocked(order.data.status)) return new RuleRefusal(message);
   return null;
 }
 
@@ -16908,7 +16909,7 @@ export async function linkIssueToReturnLine(
     quantityReceived: number;
     disposition: "Scrap" | "Rework";
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const serviceRole = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -16925,11 +16926,9 @@ export async function linkIssueToReturnLine(
       createdBy: userId
     });
   if (lineLink.error) {
-    return ctx.error(
-      "internal",
-      "Failed to link the Issue to the RMA",
-      lineLink.error
-    );
+    return new InternalFailure("Failed to link the Issue to the RMA", {
+      cause: lineLink.error
+    });
   }
 
   let entityRows: { id: string; quantity: number }[] = [];
@@ -16945,10 +16944,9 @@ export async function linkIssueToReturnLine(
         }))
       );
     if (entityLinks.error) {
-      return ctx.error(
-        "internal",
+      return new InternalFailure(
         "Failed to link the returned entities to the Issue",
-        entityLinks.error
+        { cause: entityLinks.error }
       );
     }
     const quantities = await serviceRole
@@ -16957,10 +16955,9 @@ export async function linkIssueToReturnLine(
       .in("id", args.entityIds)
       .eq("companyId", companyId);
     if (quantities.error) {
-      return ctx.error(
-        "internal",
+      return new InternalFailure(
         "Failed to read the returned entities for the Issue",
-        quantities.error
+        { cause: quantities.error }
       );
     }
     entityRows = quantities.data.map((entity) => ({
@@ -17007,7 +17004,9 @@ export async function linkIssueToReturnLine(
     });
     return null;
   } catch (err) {
-    return ctx.error("internal", "Failed to set the Issue's item", err);
+    return new InternalFailure("Failed to set the Issue's item", {
+      cause: err
+    });
   }
 }
 
@@ -17047,7 +17046,7 @@ export async function refuseUnlessQuoteMethodRows(
     quoteMakeMethodId?: string;
     quoteOperationId?: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const { quoteLineId } = args;
   const refusals = await Promise.all([
     refuseUnlessOwned(ctx, "quoteLine", {
@@ -17073,7 +17072,7 @@ export async function refuseUnlessQuoteMethodRows(
 // --- Contracts --------------------------------------------------------------
 
 export const forbidden = (ctx: ServiceContext) =>
-  ctx.error("forbidden", "You do not have permission to do this");
+  new ForbiddenRefusal("You do not have permission to do this");
 
 /** Today in the company's timezone: the date a contract or rental acts on. */
 export async function companyToday(ctx: ServiceContext) {
@@ -17110,7 +17109,9 @@ export async function ownRentalAgreement(ctx: ServiceContext, id: string) {
     ctx.company.id
   );
   if (agreement.error || agreement.data?.companyId !== ctx.company.id) {
-    return ctx.error("notFound", "Rental agreement not found", agreement.error);
+    return new NotFoundRefusal("Rental agreement not found", {
+      cause: agreement.error
+    });
   }
   return agreement.data;
 }
@@ -18095,12 +18096,14 @@ export async function earlyRentalInvoice<T>(
     });
   } catch (err) {
     if (err instanceof RentalEarlyInvoiceRefusal) {
-      return ctx.error("rule", err.message);
+      return new RuleRefusal(err.message);
     }
     if (err instanceof RentalCreditMemoForbidden) {
-      return ctx.error("forbidden", err.message);
+      return new ForbiddenRefusal(err.message);
     }
-    return ctx.error("internal", "Failed to invoice the rental agreement", err);
+    return new InternalFailure("Failed to invoice the rental agreement", {
+      cause: err
+    });
   }
 }
 
@@ -26347,8 +26350,7 @@ export function salesRulesEntitlementRefusal(
   err: unknown
 ) {
   if (!(err instanceof EntitlementError)) throw err;
-  return ctx.error(
-    "entitlement",
+  return new EntitlementRefusal(
     defaultUpgradeMessage(resolveRequirement({ feature: "SALES_RULES" }))
   );
 }

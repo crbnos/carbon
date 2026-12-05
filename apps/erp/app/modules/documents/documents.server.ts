@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { ForbiddenRefusal, InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn, refusalOf } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
@@ -48,7 +49,9 @@ export const regenerateModelThumbnail = defineServiceFn({
       .eq("companyId", companyId)
       .not("thumbnailPath", "is", null);
     if (owned.error) {
-      return ctx.error("internal", "Failed to read the parts", owned.error);
+      return new InternalFailure("Failed to read the parts", {
+        cause: owned.error
+      });
     }
     if (owned.data.length > 0) {
       // Each item needs its own type's page: Tools for a tool.
@@ -56,8 +59,7 @@ export const regenerateModelThumbnail = defineServiceFn({
         ids: owned.data.map((item) => item.id)
       });
       if (refused?.category === "forbidden") {
-        return ctx.error(
-          "forbidden",
+        return new ForbiddenRefusal(
           "Replacing an item's thumbnail needs permission to update the item"
         );
       }
@@ -68,11 +70,9 @@ export const regenerateModelThumbnail = defineServiceFn({
         .eq("modelUploadId", modelUploadId)
         .eq("companyId", companyId);
       if (cleared.error) {
-        return ctx.error(
-          "internal",
-          "Failed to clear the part's thumbnail",
-          cleared.error
-        );
+        return new InternalFailure("Failed to clear the part's thumbnail", {
+          cause: cleared.error
+        });
       }
     }
 
@@ -167,11 +167,9 @@ export const cancelModelOptimize = defineServiceFn({
       .in("optimizeStatus", ["Queued", "Processing"])
       .select("id");
     if (cancelled.error) {
-      return ctx.error(
-        "internal",
-        "Failed to cancel the optimisation",
-        cancelled.error
-      );
+      return new InternalFailure("Failed to cancel the optimisation", {
+        cause: cancelled.error
+      });
     }
 
     // The optimise job id is `optimize-<modelUploadId>`, so no run lookup.
@@ -227,11 +225,9 @@ export const recordDocumentDownload = defineServiceFn({
         userId: ctx.auditUserId
       });
     if (recorded.error) {
-      return ctx.error(
-        "internal",
-        "Failed to record the download",
-        recorded.error
-      );
+      return new InternalFailure("Failed to record the download", {
+        cause: recorded.error
+      });
     }
     return { documentId };
   }

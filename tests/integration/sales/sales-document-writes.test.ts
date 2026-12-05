@@ -6,6 +6,7 @@
 // quote, order or return order takes references to its own company's records
 // only, as a sales rule takes its own items.
 
+import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -190,7 +191,9 @@ describe("a sales document's field", () => {
         field,
         their.records[record]
       );
-      expect(foreign.error?.category, `${document} ${field}`).toBe("notFound");
+      expect(errorIn(foreign)?.category, `${document} ${field}`).toBe(
+        "notFound"
+      );
     }
     for (const [document, field, record] of FIELDS) {
       const own = await set(
@@ -200,7 +203,7 @@ describe("a sales document's field", () => {
         field,
         our.records[record]
       );
-      expect(own.error, `${document} ${field}`).toBeNull();
+      expect(errorIn(own), `${document} ${field}`).toBeNull();
       expect((await rowsOf(company, document))[0]![field]).toBe(
         our.records[record]
       );
@@ -232,7 +235,7 @@ describe("a sales document's field", () => {
       otherCompany.customerId
     );
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(await rowsOf(company, "quote")).toEqual(before);
   });
 
@@ -250,7 +253,7 @@ describe("a sales document's field", () => {
           "customerId",
           value
         );
-        expect(result.error?.category, document).toBe("validation");
+        expect(errorIn(result)?.category, document).toBe("validation");
       }
       expect(await rowsOf(company, document)).toEqual(before);
     }
@@ -273,7 +276,7 @@ describe("a sales document's field", () => {
         "customerReference",
         "PO-1"
       );
-      expect(both).toEqual({ data: { ids: [our[document]] }, error: null });
+      expect(expectOk(both)).toEqual({ ids: [our[document]] });
       const none = await set(
         ctx,
         document,
@@ -281,7 +284,7 @@ describe("a sales document's field", () => {
         "customerReference",
         "PO-1"
       );
-      expect(none.error?.category).toBe("notFound");
+      expect(expectRefusal(none).category).toBe("notFound");
       expect(await rowsOf(otherCompany, document)).toMatchObject([
         { customerReference: null }
       ]);
@@ -368,7 +371,7 @@ describe("a sales rule", () => {
         await sales.assignSalesRule(ctx, { ruleId, itemId }),
         await sales.unassignSalesRule(ctx, { ruleId, itemId })
       ]) {
-        expect(result.error?.category).toBe("notFound");
+        expect(expectRefusal(result).category).toBe("notFound");
       }
     }
     expect([await stateOf(company), await stateOf(otherCompany)]).toEqual(
@@ -393,8 +396,8 @@ describe("a sales rule", () => {
       itemId: company.partId
     });
 
-    expect(pinned.error?.category).toBe("notFound");
-    expect(unpinned.error?.category).toBe("notFound");
+    expect(expectRefusal(pinned).category).toBe("notFound");
+    expect(expectRefusal(unpinned).category).toBe("notFound");
     expect((await stateOf(company)).pins).toEqual([]);
   });
 
@@ -415,7 +418,7 @@ describe("a sales rule", () => {
       await sales.assignSalesRule(ctx, { ruleId, itemId: company.assemblyId }),
       await sales.unassignSalesRule(ctx, { ruleId, itemId: company.partId })
     ]) {
-      expect(result.error?.category).toBe("entitlement");
+      expect(expectRefusal(result).category).toBe("entitlement");
     }
     expect(await stateOf(company)).toEqual(before);
   });
