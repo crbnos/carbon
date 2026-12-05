@@ -45,6 +45,7 @@ import {
   type AnyPostgresClient,
   type Database,
   getLocationOwnTimeZone,
+  getPlanningWeekStartDay,
   isKysely,
   type Json,
   PERIOD_LOCK_KEY,
@@ -205,7 +206,7 @@ import { credit, debit } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
-import { datetime } from "@carbon/utils/datetime";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
 import { settleQuantity } from "@carbon/utils/entity-drain";
 import { getReadableIdWithRevision } from "@carbon/utils/items";
 import {
@@ -225,8 +226,7 @@ import {
   type CalendarDate,
   endOfMonth,
   parseDate,
-  startOfMonth,
-  startOfWeek
+  startOfMonth
 } from "@internationalized/date";
 import type {
   PostgrestResponse,
@@ -1447,7 +1447,12 @@ export async function getPlanningWeeks(
   const today = datetime.today(
     await getLocationTimeZone(client, locationId, companyId)
   );
-  const periods = await getOrCreatePeriods(db, today, PLANNING_WEEKS);
+  const periods = await getOrCreatePeriods(
+    db,
+    companyId,
+    today,
+    PLANNING_WEEKS
+  );
   // Without `periodType`, which is always "Week" here.
   return periods.map(({ id, startDate, endDate }) => ({
     id,
@@ -1456,12 +1461,21 @@ export async function getPlanningWeeks(
   }));
 }
 
+/**
+ * `weeksToProject` weekly periods from the planning week of `today`, created
+ * when missing, oldest first. A week starts on the company's planning week
+ * start day (`getPlanningWeekStartDay`).
+ */
 export async function getOrCreatePeriods(
   db: Kysely<KyselyDatabase>,
+  companyId: string,
   today: CalendarDate,
   weeksToProject: number
 ) {
-  const start = startOfWeek(today, "en-US");
+  const start = startOfPlanningWeek(
+    today,
+    await getPlanningWeekStartDay(db, companyId)
+  );
 
   // Generate weekly date ranges
   const ranges: { startDate: string; endDate: string }[] = [];

@@ -145,9 +145,9 @@ export async function runTier12(ctx: Ctx): Promise<void> {
   }
 
   // ── 4. demandProjection → /x/production/projections ─────────────────────────
-  // getOrCreatePeriods(today, WEEKS_TO_PROJECT) keys periods on startDate +
-  // periodType = 'Week' with a Sunday start (startOfWeek(..., "en-US")), so the
-  // ranges are derived the same way here. `period` has no companyId, so the wipe
+  // getOrCreatePeriods keys periods on startDate + periodType = 'Week' with the
+  // company's planning week start, Sunday by default, so the ranges are derived
+  // the same way here. `period` has no companyId, so the wipe
   // leaves it alone — look up first, insert only what is missing, chronologically.
   ctx.log("period — weekly planning horizon");
   const weekRanges = weekRangesFrom(ctx.anchor, WEEKS_TO_PROJECT);

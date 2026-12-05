@@ -6,7 +6,7 @@ import type { Database } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
 import * as lifecycle from "@carbon/database/lifecycle";
 import { groupBy } from "@carbon/utils/object";
-import { parseDate } from "@internationalized/date";
+import { getDayOfWeek, parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -1488,7 +1488,8 @@ export const scrapReasonValidator = z.object({
 export const demandProjectionValidator = z.object({
   itemId: z.string().min(1, { message: "Item is required" }),
   locationId: z.string().min(1, { message: "Location is required" }),
-  // The start date (YYYY-MM-DD, a Sunday) of each week column, in order.
+  // The start date (YYYY-MM-DD) of each week column, in order: a Sunday, or a
+  // Monday when the company's planning weeks start on Monday.
   weekStarts: z.array(z.string()).optional(),
   ...Object.fromEntries(
     Array.from({ length: 52 }, (_, i) => [
@@ -1554,8 +1555,13 @@ export function demandProjectionRows(
   if (outside.length > 0) {
     const first = formWeeks[0]?.startDate;
     const last = formWeeks[formWeeks.length - 1]?.startDate;
+    // The form weeks all start on the company's planning week start day.
+    const startDay =
+      first && getDayOfWeek(parseDate(first), "en-GB") === 0
+        ? "Monday"
+        : "Sunday";
     return {
-      refusal: `A week starts on a Sunday from ${first} to ${last}: ${outside.join(", ")} is not one`
+      refusal: `A week starts on a ${startDay} from ${first} to ${last}: ${outside.join(", ")} is not one`
     };
   }
   const repeated = Object.entries(
