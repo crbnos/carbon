@@ -457,7 +457,7 @@ async function handleViewSubmission(
       priority:
         values.severity_block?.severity?.selected_option?.value || "Medium"
     });
-    if (created.error) {
+    if (created.isErr()) {
       logger.error("Error creating Issue", { error: created.error });
       return failed;
     }

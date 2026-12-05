@@ -3,7 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { rowRule } from "@carbon/api/permissions";
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import type { Database } from "@carbon/database";
 import {
@@ -98,8 +108,7 @@ export const createDepreciationRun = defineServiceFn({
       ? monthEndOf(input.periodEnd)
       : getNextPeriodEnd(lastPeriodEnd);
     if (lastPeriodEnd && periodEnd <= lastPeriodEnd) {
-      return ctx.error(
-        "rule",
+      return new RuleRefusal(
         "The period must end after the last depreciation run"
       );
     }
@@ -109,7 +118,7 @@ export const createDepreciationRun = defineServiceFn({
       companyId,
       periodEnd
     );
-    if (futureError) return ctx.error("rule", futureError);
+    if (futureError) return new RuleRefusal(futureError);
 
     const existing = await client
       .from("depreciationRun")
@@ -117,8 +126,7 @@ export const createDepreciationRun = defineServiceFn({
       .eq("periodEnd", periodEnd)
       .eq("companyId", companyId);
     if (existing.data && existing.data.length > 0) {
-      return ctx.error(
-        "conflict",
+      return new ConflictRefusal(
         "A depreciation run already exists for this period"
       );
     }
@@ -157,11 +165,13 @@ export const postDepreciationRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (run.error) {
-      return ctx.error("internal", "Failed to get depreciation run", run.error);
+      return new InternalFailure("Failed to get depreciation run", {
+        cause: run.error
+      });
     }
-    if (!run.data) return ctx.error("notFound", "Depreciation run not found");
+    if (!run.data) return new NotFoundRefusal("Depreciation run not found");
     if (run.data.status !== "Draft") {
-      return ctx.error("conflict", "Run is not in Draft status");
+      return new ConflictRefusal("Run is not in Draft status");
     }
     const { periodEnd, depreciationRunId: readableId } = run.data;
 
@@ -170,7 +180,7 @@ export const postDepreciationRun = defineServiceFn({
       companyId,
       periodEnd
     );
-    if (futureError) return ctx.error("rule", futureError);
+    if (futureError) return new RuleRefusal(futureError);
 
     const [settings, accountDefaults] = await Promise.all([
       client
@@ -226,7 +236,9 @@ export const postDepreciationRun = defineServiceFn({
         .eq("active", true)
     ]);
     if (lines.error || !lines.data) {
-      return ctx.error("internal", "Failed to fetch run lines", lines.error);
+      return new InternalFailure("Failed to fetch run lines", {
+        cause: lines.error
+      });
     }
 
     // A line from before per-month lines has no periodEnd: it is the run's.
@@ -242,15 +254,12 @@ export const postDepreciationRun = defineServiceFn({
       runId: depreciationRunId
     });
     if (!proposal.data) {
-      return ctx.error(
-        "internal",
-        "Failed to calculate depreciation",
-        proposal.error
-      );
+      return new InternalFailure("Failed to calculate depreciation", {
+        cause: proposal.error
+      });
     }
     if (proposal.data.laterPostedRunId) {
-      return ctx.error(
-        "rule",
+      return new RuleRefusal(
         `${proposal.data.laterPostedRunId} is already posted for a later period and includes these months; delete ${readableId}`
       );
     }
@@ -260,8 +269,7 @@ export const postDepreciationRun = defineServiceFn({
         proposal.data.lines
       )
     ) {
-      return ctx.error(
-        "conflict",
+      return new ConflictRefusal(
         `Depreciation run ${readableId} is out of date with the fixed assets; recalculate it before posting`
       );
     }
@@ -278,11 +286,9 @@ export const postDepreciationRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get accounting period",
-        periods.error
-      );
+      return new InternalFailure("Failed to get accounting period", {
+        cause: periods.error
+      });
     }
 
     for (const line of lines.data) {
@@ -291,8 +297,7 @@ export const postDepreciationRun = defineServiceFn({
         !assetClass?.depreciationExpenseAccountId ||
         !assetClass?.accumulatedDepreciationAccountId
       ) {
-        return ctx.error(
-          "rule",
+        return new RuleRefusal(
           `Asset ${line.fixedAsset?.fixedAssetId ?? line.fixedAssetId} is missing depreciation account configuration`
         );
       }
@@ -318,7 +323,7 @@ export const postDepreciationRun = defineServiceFn({
       });
     } catch (err) {
       return err instanceof service.RunOutOfDateError
-        ? ctx.error("conflict", err.message, err)
+        ? new ConflictRefusal(err.message, { cause: err })
         : service.refusal(ctx, err, "Failed to post depreciation run");
     }
 
@@ -352,11 +357,13 @@ export const recalculateDepreciationRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (run.error) {
-      return ctx.error("internal", "Failed to get depreciation run", run.error);
+      return new InternalFailure("Failed to get depreciation run", {
+        cause: run.error
+      });
     }
-    if (!run.data) return ctx.error("notFound", "Depreciation run not found");
+    if (!run.data) return new NotFoundRefusal("Depreciation run not found");
     if (run.data.status !== "Draft") {
-      return ctx.error("conflict", "Run is not in Draft status");
+      return new ConflictRefusal("Run is not in Draft status");
     }
     const readableId = run.data.depreciationRunId;
 
@@ -367,15 +374,12 @@ export const recalculateDepreciationRun = defineServiceFn({
       runId: depreciationRunId
     });
     if (!proposal.data) {
-      return ctx.error(
-        "internal",
-        "Failed to calculate depreciation",
-        proposal.error
-      );
+      return new InternalFailure("Failed to calculate depreciation", {
+        cause: proposal.error
+      });
     }
     if (proposal.data.laterPostedRunId) {
-      return ctx.error(
-        "rule",
+      return new RuleRefusal(
         `${proposal.data.laterPostedRunId} is already posted for a later period and includes these months; delete ${readableId}`
       );
     }
@@ -398,11 +402,9 @@ export const recalculateDepreciationRun = defineServiceFn({
         deleted: result.deleted
       };
     } catch (err) {
-      return ctx.error(
-        "internal",
-        "Failed to recalculate depreciation run",
-        err
-      );
+      return new InternalFailure("Failed to recalculate depreciation run", {
+        cause: err
+      });
     }
   }
 });
@@ -432,17 +434,15 @@ export const repeatDepreciationRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (sourceRun.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load source run",
-        sourceRun.error
-      );
+      return new InternalFailure("Failed to load source run", {
+        cause: sourceRun.error
+      });
     }
     if (!sourceRun.data) {
-      return ctx.error("notFound", "Depreciation run not found");
+      return new NotFoundRefusal("Depreciation run not found");
     }
     if (sourceRun.data.status !== "Posted") {
-      return ctx.error("rule", "Only posted runs can be repeated");
+      return new RuleRefusal("Only posted runs can be repeated");
     }
     const { periodEnd } = sourceRun.data;
 
@@ -454,22 +454,18 @@ export const repeatDepreciationRun = defineServiceFn({
       periodEnd
     });
     if (!proposal.data) {
-      return ctx.error(
-        "internal",
-        "Failed to calculate depreciation",
-        proposal.error
-      );
+      return new InternalFailure("Failed to calculate depreciation", {
+        cause: proposal.error
+      });
     }
     if (proposal.data.laterPostedRunId) {
-      return ctx.error(
-        "rule",
+      return new RuleRefusal(
         `${proposal.data.laterPostedRunId} is already posted for a later period and includes these months`
       );
     }
     const { lines } = proposal.data;
     if (lines.length === 0) {
-      return ctx.error(
-        "rule",
+      return new RuleRefusal(
         "Every active asset is already covered for this period, or has nothing to depreciate"
       );
     }
@@ -481,11 +477,9 @@ export const repeatDepreciationRun = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create repeat depreciation run",
-        created.error
-      );
+      return new InternalFailure("Failed to create repeat depreciation run", {
+        cause: created.error
+      });
     }
     return { id: created.data.id, readableId: created.data.depreciationRunId };
   }
@@ -522,11 +516,9 @@ export const reverseDepreciationRun = defineServiceFn({
         .order("id")
     );
     if (lines.error || !lines.data) {
-      return ctx.error(
-        "internal",
-        "Failed to load depreciation run",
-        lines.error
-      );
+      return new InternalFailure("Failed to load depreciation run", {
+        cause: lines.error
+      });
     }
 
     // Each journal reverses on its own date, or today when that period is
@@ -546,11 +538,9 @@ export const reverseDepreciationRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get accounting period",
-        periods.error
-      );
+      return new InternalFailure("Failed to get accounting period", {
+        cause: periods.error
+      });
     }
 
     try {
@@ -564,8 +554,10 @@ export const reverseDepreciationRun = defineServiceFn({
     } catch (err) {
       return err instanceof service.RunReversalError ||
         err instanceof MoveRefusedError
-        ? ctx.error("rule", err.message, err)
-        : ctx.error("internal", "Failed to reverse depreciation run", err);
+        ? new RuleRefusal(err.message, { cause: err })
+        : new InternalFailure("Failed to reverse depreciation run", {
+            cause: err
+          });
     }
   }
 });
@@ -652,11 +644,11 @@ export const postRevenueRecognitionRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (run.error) {
-      return ctx.error("internal", "Failed to get the run", run.error);
+      return new InternalFailure("Failed to get the run", { cause: run.error });
     }
-    if (!run.data) return ctx.error("notFound", "Run not found");
+    if (!run.data) return new NotFoundRefusal("Run not found");
     if (run.data.status !== "Draft") {
-      return ctx.error("conflict", "Run is not in Draft status");
+      return new ConflictRefusal("Run is not in Draft status");
     }
 
     const futureError = await service.futureRunPeriodError(
@@ -664,7 +656,7 @@ export const postRevenueRecognitionRun = defineServiceFn({
       companyId,
       run.data.periodEnd
     );
-    if (futureError) return ctx.error("rule", futureError);
+    if (futureError) return new RuleRefusal(futureError);
 
     // Each row posts in the period of the month it was scheduled for (the
     // run's own period when that month is Closed).
@@ -688,11 +680,9 @@ export const postRevenueRecognitionRun = defineServiceFn({
         .eq("active", true)
     ]);
     if (scheduledLines.error || !scheduledLines.data) {
-      return ctx.error(
-        "internal",
-        "Failed to load revenue recognition run",
-        scheduledLines.error
-      );
+      return new InternalFailure("Failed to load revenue recognition run", {
+        cause: scheduledLines.error
+      });
     }
 
     // Accounting → Periods owns the periods this may create: resolved as
@@ -708,11 +698,9 @@ export const postRevenueRecognitionRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get accounting period",
-        periods.error
-      );
+      return new InternalFailure("Failed to get accounting period", {
+        cause: periods.error
+      });
     }
 
     const dimensionId = (entityType: string) =>
@@ -735,7 +723,7 @@ export const postRevenueRecognitionRun = defineServiceFn({
       });
     } catch (err) {
       return err instanceof service.RunOutOfDateError
-        ? ctx.error("conflict", err.message, err)
+        ? new ConflictRefusal(err.message, { cause: err })
         : service.refusal(ctx, err, "Failed to post revenue recognition run");
     }
 
@@ -765,15 +753,13 @@ export const repeatRevenueRecognitionRun = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (sourceRun.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load source run",
-        sourceRun.error
-      );
+      return new InternalFailure("Failed to load source run", {
+        cause: sourceRun.error
+      });
     }
-    if (!sourceRun.data) return ctx.error("notFound", "Run not found");
+    if (!sourceRun.data) return new NotFoundRefusal("Run not found");
     if (sourceRun.data.status !== "Posted") {
-      return ctx.error("rule", "Only posted runs can be repeated");
+      return new RuleRefusal("Only posted runs can be repeated");
     }
     return service.proposeRunAt(
       ctx,
@@ -812,11 +798,9 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
       .eq("runId", runId)
       .eq("companyId", companyId);
     if (lines.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load revenue recognition run",
-        lines.error
-      );
+      return new InternalFailure("Failed to load revenue recognition run", {
+        cause: lines.error
+      });
     }
 
     // Each journal reverses on its own date, or today when that period is
@@ -835,11 +819,9 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get accounting period",
-        periods.error
-      );
+      return new InternalFailure("Failed to get accounting period", {
+        cause: periods.error
+      });
     }
 
     try {
@@ -860,12 +842,10 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
     } catch (err) {
       return err instanceof service.RunReversalError ||
         err instanceof MoveRefusedError
-        ? ctx.error("rule", err.message, err)
-        : ctx.error(
-            "internal",
-            "Failed to reverse revenue recognition run",
-            err
-          );
+        ? new RuleRefusal(err.message, { cause: err })
+        : new InternalFailure("Failed to reverse revenue recognition run", {
+            cause: err
+          });
     }
   }
 });
@@ -939,9 +919,9 @@ export const deleteRevenueRecognitionRun = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (run.error) {
-      return ctx.error("internal", "Failed to get the run", run.error);
+      return new InternalFailure("Failed to get the run", { cause: run.error });
     }
-    if (!run.data) return ctx.error("notFound", "Run not found");
+    if (!run.data) return new NotFoundRefusal("Run not found");
 
     try {
       await service.deleteRevenueRecognitionRun(ctx.asSystem.pg, {
@@ -1037,15 +1017,13 @@ export const updateBurdenSettings = defineServiceFn({
           companyId,
           error: update.error
         });
-        return ctx.error(
-          "internal",
-          "Failed to save the burden settings",
-          update.error
-        );
+        return new InternalFailure("Failed to save the burden settings", {
+          cause: update.error
+        });
       }
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return ctx.error("entitlement", "Upgrade to use indirect rates");
+      return new EntitlementRefusal("Upgrade to use indirect rates");
     }
     return { success: true, message: "Burden settings saved" };
   }
@@ -1071,17 +1049,17 @@ export const computePeriodBurden = defineServiceFn({
         ctx.asCaller.supabase,
         { companyId, userId: ctx.auditUserId, accountingPeriodId: periodId }
       );
-      if (result.error) return ctx.error("rule", result.error.message);
+      if (result.error) return new RuleRefusal(result.error.message);
     } catch (e) {
       if (e instanceof EntitlementError) {
-        return ctx.error("entitlement", e.message);
+        return new EntitlementRefusal(e.message);
       }
       periodCloseLogger.error("Failed to compute burden", {
         companyId,
         periodId,
         error: e
       });
-      return ctx.error("internal", "Failed to compute burden", e);
+      return new InternalFailure("Failed to compute burden", { cause: e });
     }
     return { periodId, burdenComputed: true as const };
   }
@@ -1108,18 +1086,18 @@ export const closePeriodEarnedValue = defineServiceFn({
         ctx.asCaller.supabase,
         { companyId, userId: ctx.auditUserId, accountingPeriodId: periodId }
       );
-      if (result.error) return ctx.error("rule", result.error.message);
+      if (result.error) return new RuleRefusal(result.error.message);
       return { periodId, ...result.data };
     } catch (e) {
       if (e instanceof EntitlementError) {
-        return ctx.error("entitlement", e.message);
+        return new EntitlementRefusal(e.message);
       }
       periodCloseLogger.error("Failed to close earned value", {
         companyId,
         periodId,
         error: e
       });
-      return ctx.error("internal", "Failed to close earned value", e);
+      return new InternalFailure("Failed to close earned value", { cause: e });
     }
   }
 });
@@ -1243,9 +1221,11 @@ export const createRunForPeriod = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (period.error) {
-      return ctx.error("internal", "Failed to load the period", period.error);
+      return new InternalFailure("Failed to load the period", {
+        cause: period.error
+      });
     }
-    if (!period.data) return ctx.error("notFound", "Period not found");
+    if (!period.data) return new NotFoundRefusal("Period not found");
     const periodEnd = period.data.endDate;
 
     if (run !== "Depreciation") {
@@ -1258,7 +1238,7 @@ export const createRunForPeriod = defineServiceFn({
       ctx.company.id,
       periodEnd
     );
-    if (futureError) return ctx.error("rule", futureError);
+    if (futureError) return new RuleRefusal(futureError);
 
     // One Draft per period: recalculate it rather than make another.
     const existingDraft = await client
@@ -1270,10 +1250,9 @@ export const createRunForPeriod = defineServiceFn({
       .limit(1)
       .maybeSingle();
     if (existingDraft.data) {
-      return ctx.error(
-        "conflict",
+      return new ConflictRefusal(
         `${existingDraft.data.depreciationRunId} is already a draft for this period. Recalculate it instead.`,
-        { draftRunId: existingDraft.data.id }
+        { cause: { draftRunId: existingDraft.data.id } }
       );
     }
 
@@ -1353,11 +1332,9 @@ export const createJournalEntry = defineServiceFn({
       type: "journalEntry"
     });
     if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create journal entry",
-        created.error
-      );
+      return new InternalFailure("Failed to create journal entry", {
+        cause: created.error
+      });
     }
     return { id: String(created.data.id) };
   }
@@ -1391,7 +1368,7 @@ export const copyJournalEntry = defineServiceFn({
       userId: ctx.auditUserId,
       postingDate
     });
-    if (!copy) return ctx.error("notFound", "Journal entry not found");
+    if (!copy) return new NotFoundRefusal("Journal entry not found");
     return copy;
   }
 });
@@ -1432,18 +1409,17 @@ export const saveJournalEntry = defineServiceFn({
   permission: { "accounting.journalEntries": "Edit" },
   async run(ctx, { journalEntryId, postingDate, description, lines, post }) {
     if (!postingDate) {
-      return ctx.error("validation", "Posting date is required");
+      return new ValidationRefusal("Posting date is required");
     }
     for (const line of lines) {
       if (!line.accountId) {
-        return ctx.error("validation", "Each line must have an account");
+        return new ValidationRefusal("Each line must have an account");
       }
       if (
         (line.debit <= 0 && line.credit <= 0) ||
         (line.debit > 0 && line.credit > 0)
       ) {
-        return ctx.error(
-          "validation",
+        return new ValidationRefusal(
           "Each line must have either a debit or credit amount"
         );
       }
@@ -1512,7 +1488,9 @@ export const takeFixedAssetOutOfService = defineServiceFn({
       companyId
     );
     if (refused) {
-      return ctx.error(refused.category, refused.message, refused.cause);
+      return refusal(refused.category, refused.message, {
+        cause: refused.cause
+      });
     }
 
     const result = await service.setFixedAssetOutOfService(client, {
@@ -1523,11 +1501,9 @@ export const takeFixedAssetOutOfService = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to take the asset out of service",
-        result.error
-      );
+      return new InternalFailure("Failed to take the asset out of service", {
+        cause: result.error
+      });
     }
     return { fixedAssetId };
   }
@@ -1555,11 +1531,9 @@ export const returnFixedAssetToService = defineServiceFn({
       }
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to return the asset to service",
-        result.error
-      );
+      return new InternalFailure("Failed to return the asset to service", {
+        cause: result.error
+      });
     }
     return { fixedAssetId };
   }
@@ -1593,11 +1567,12 @@ export const purchaseFixedAsset = defineServiceFn({
       getUserDefaults(client, ctx.auditUserId, companyId)
     ]);
     if (asset.error || !asset.data) {
-      return ctx.error("notFound", "Failed to get fixed asset", asset.error);
+      return new NotFoundRefusal("Failed to get fixed asset", {
+        cause: asset.error
+      });
     }
     if (!PURCHASABLE_ASSET_STATUSES.includes(asset.data.status)) {
-      return ctx.error(
-        "rule",
+      return new RuleRefusal(
         "Only a Draft or Under Construction asset can be purchased"
       );
     }
@@ -1615,11 +1590,9 @@ export const purchaseFixedAsset = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (order.error || !order.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create purchase order",
-        order.error
-      );
+      return new InternalFailure("Failed to create purchase order", {
+        cause: order.error
+      });
     }
     const purchaseOrderId = order.data.id;
 
@@ -1660,10 +1633,9 @@ export const purchaseFixedAsset = defineServiceFn({
         .delete()
         .eq("id", purchaseOrderId)
         .eq("companyId", companyId);
-      return ctx.error(
-        "internal",
+      return new InternalFailure(
         "Failed to add the asset to the purchase order",
-        { line: line.error, cleanup: removed.error }
+        { cause: { line: line.error, cleanup: removed.error } }
       );
     }
     return { purchaseOrderId };
@@ -1694,10 +1666,12 @@ export const sellFixedAsset = defineServiceFn({
       getUserDefaults(client, ctx.auditUserId, companyId)
     ]);
     if (asset.error || !asset.data) {
-      return ctx.error("notFound", "Failed to get fixed asset", asset.error);
+      return new NotFoundRefusal("Failed to get fixed asset", {
+        cause: asset.error
+      });
     }
     if (!fixedAssetStatus.is("sellable", asset.data.status)) {
-      return ctx.error("rule", "Only active assets can be sold");
+      return new RuleRefusal("Only active assets can be sold");
     }
 
     const order = await insertSalesOrder(client, {
@@ -1709,7 +1683,9 @@ export const sellFixedAsset = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (order.error || !order.data) {
-      return ctx.error("internal", "Failed to create sales order", order.error);
+      return new InternalFailure("Failed to create sales order", {
+        cause: order.error
+      });
     }
     const salesOrderId = order.data.id;
 
@@ -1743,11 +1719,9 @@ export const sellFixedAsset = defineServiceFn({
         .delete()
         .eq("id", salesOrderId)
         .eq("companyId", companyId);
-      return ctx.error(
-        "internal",
-        "Failed to add the asset to the sales order",
-        { line: line.error, cleanup: removed.error }
-      );
+      return new InternalFailure("Failed to add the asset to the sales order", {
+        cause: { line: line.error, cleanup: removed.error }
+      });
     }
     return { salesOrderId };
   }
@@ -1791,11 +1765,10 @@ export const disposeFixedAsset = defineServiceFn({
         .eq("active", true)
     ]);
     if (asset.error || !asset.data.fixedAssetClass) {
-      return ctx.error("notFound", "Failed to get asset", asset.error);
+      return new NotFoundRefusal("Failed to get asset", { cause: asset.error });
     }
     if (!fixedAssetStatus.next(asset.data.status).includes("Disposed")) {
-      return ctx.error(
-        "rule",
+      return new RuleRefusal(
         "Only Active or Fully Depreciated assets can be disposed"
       );
     }
@@ -1810,11 +1783,9 @@ export const disposeFixedAsset = defineServiceFn({
       "accounting"
     );
     if (period.error || !period.data) {
-      return ctx.error(
-        "internal",
-        "Failed to get accounting period",
-        period.error
-      );
+      return new InternalFailure("Failed to get accounting period", {
+        cause: period.error
+      });
     }
 
     const dimensionId = (entityType: string) =>
@@ -1899,21 +1870,19 @@ export const registerFixedAsset = defineServiceFn({
         .eq("active", true)
     ]);
     if (asset.error || !asset.data?.fixedAssetClass) {
-      return ctx.error("notFound", "Failed to get fixed asset", asset.error);
+      return new NotFoundRefusal("Failed to get fixed asset", {
+        cause: asset.error
+      });
     }
     if (defaults.error) {
-      return ctx.error(
-        "internal",
-        "Failed to get the default accounts",
-        defaults.error
-      );
+      return new InternalFailure("Failed to get the default accounts", {
+        cause: defaults.error
+      });
     }
     if (dimensions.error) {
-      return ctx.error(
-        "internal",
-        "Failed to resolve dimensions",
-        dimensions.error
-      );
+      return new InternalFailure("Failed to resolve dimensions", {
+        cause: dimensions.error
+      });
     }
 
     const assetClass = asset.data.fixedAssetClass;
@@ -1997,7 +1966,7 @@ export const overrideExchangeRate = defineServiceFn({
       .eq("id", ctx.company.id)
       .single();
     if (company.data?.baseCurrencyCode === currencyCode) {
-      return ctx.error("rule", "The base currency's exchange rate is always 1");
+      return new RuleRefusal("The base currency's exchange rate is always 1");
     }
 
     const result = await service.upsertExchangeRateOverride(client, {
@@ -2008,11 +1977,9 @@ export const overrideExchangeRate = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update exchange rate",
-        result.error
-      );
+      return new InternalFailure("Failed to update exchange rate", {
+        cause: result.error
+      });
     }
     return { currencyCode, rate };
   }
@@ -2039,11 +2006,9 @@ export const resetExchangeRate = defineServiceFn({
       currencyCode
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to reset exchange rate",
-        result.error
-      );
+      return new InternalFailure("Failed to reset exchange rate", {
+        cause: result.error
+      });
     }
     return { currencyCode };
   }
@@ -2089,11 +2054,9 @@ export const updateCurrency = defineServiceFn({
         companyId
       );
       if (current.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the current exchange rate",
-          current.error
-        );
+        return new InternalFailure("Failed to read the current exchange rate", {
+          cause: current.error
+        });
       }
       const resolved = current.data.find((r) => r.currencyCode === input.code);
       if (
@@ -2120,9 +2083,9 @@ export const updateCurrency = defineServiceFn({
           overrideRate
         }
       );
-      if (!saved) return ctx.error("notFound", "Currency not found");
+      if (!saved) return new NotFoundRefusal("Currency not found");
     } catch (err) {
-      return ctx.error("internal", "Failed to update currency", err);
+      return new InternalFailure("Failed to update currency", { cause: err });
     }
     return { currencyId: input.currencyId };
   }
@@ -2162,14 +2125,12 @@ export const moveAccount = defineServiceFn({
         .select("id, parentId, isGroup, class, incomeBalance, accountType")
         .eq("companyGroupId", ctx.company.groupId);
       if (accounts.error) {
-        return ctx.error(
-          "internal",
-          "Failed to get parent account",
-          accounts.error
-        );
+        return new InternalFailure("Failed to get parent account", {
+          cause: accounts.error
+        });
       }
       const refused = accountMoveRefusal(accounts.data, accountId, parentId);
-      if (refused) return ctx.error("rule", refused);
+      if (refused) return new RuleRefusal(refused);
       const parent = accounts.data.find((a) => a.id === parentId);
       const moved = accounts.data.find((a) => a.id === accountId);
       update = {
@@ -2192,7 +2153,9 @@ export const moveAccount = defineServiceFn({
       .select("id")
       .single();
     if (result.error) {
-      return ctx.error("internal", "Failed to move account", result.error);
+      return new InternalFailure("Failed to move account", {
+        cause: result.error
+      });
     }
     return { accountId };
   }
@@ -2285,7 +2248,7 @@ export const setCutoverItemCost = defineServiceFn({
       itemId: input.itemId,
       unitCost: input.unitCost
     });
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal(refusal);
     return { itemId: input.itemId };
   }
 });
@@ -3246,7 +3209,7 @@ export const createFiscalYearPeriods = defineServiceFn({
         ctx.asSystem.supabase
       )
     );
-    if (created instanceof CarbonError) return created;
+    if (isServiceError(created)) return created;
     return { ids: created.map((period) => period.id) };
   }
 });
@@ -5201,7 +5164,9 @@ export const createTaxCode = defineServiceFn({
       customFields
     });
     if (result.error || !result.data) {
-      return ctx.error("internal", "Failed to create tax code", result.error);
+      return new InternalFailure("Failed to create tax code", {
+        cause: result.error
+      });
     }
     return result.data;
   }
@@ -5231,7 +5196,9 @@ export const updateTaxCode = defineServiceFn({
       customFields
     });
     if (result.error || !result.data) {
-      return ctx.error("internal", "Failed to update tax code", result.error);
+      return new InternalFailure("Failed to update tax code", {
+        cause: result.error
+      });
     }
     return result.data;
   }
@@ -5261,7 +5228,7 @@ export const deleteTaxCode = defineServiceFn({
         userId: ctx.auditUserId
       }
     );
-    if (result.error !== null) return ctx.error("rule", result.error);
+    if (result.error !== null) return new RuleRefusal(result.error);
     return result.data;
   }
 });
@@ -5321,8 +5288,10 @@ export const resolveLineTaxes = defineServiceFn({
       input
     );
     if (result.error) {
-      return ctx.error("internal", "Failed to resolve the line's tax", {
-        message: result.error
+      return new InternalFailure("Failed to resolve the line's tax", {
+        cause: {
+          message: result.error
+        }
       });
     }
     return result.data;

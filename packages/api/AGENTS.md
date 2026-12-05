@@ -34,7 +34,10 @@ cd tests && pnpm exec vitest list integration/platform
 
 - Service function — one operation: input schema, permission rule and body. Routes, the REST API and the MCP server all call the same one.
 - Gate — the permission check `defineServiceFn` runs before the body. The rules are in `packages/api/src/permissions.ts`; they are evaluated by `admits` in `@carbon/database/access`, as a route's gate is.
-- Refusal — a returned `CarbonError`. `ctx.transaction` rolls back on a returned refusal, not only on a throw.
+- Refusal — a returned `ServiceError` (`src/refusal.ts`): a better-result tagged error with a `category` (the HTTP status) and a `_tag` (sent as `code`). `run` returns it bare (`new RuleRefusal("…")`) or in an `Err`. `ctx.transaction` rolls back on a returned refusal, not only on a throw.
+- Reading a result — an operation and `ctx.transaction` give a better-result `Result`: `if (r.isErr()) return r.error;`, then `r.value`. `toResult` sends it to a route as `{ data, error }`, the error with its `code`.
+- Named refusal — when a caller branches on one refusal: `class PeriodClosed extends Refusal("PeriodClosed", "rule") {}`. Match its `_tag`, never its message.
+- Testing a result — `expectOk(result)` and `expectRefusal(result)` (`@carbon/testing/result`). Never `toEqual` a `Result` or a refusal: both are iterable for `Result.gen`, and vitest iterating one panics.
 - Query result — `run` may return a `@carbon/database/postgrest` query's `Result` (queried through `ctx.db`): its `Ok` is the data, and its `DatabaseError` becomes the refusal `unwrap` gives for the same PostgREST error (`settleQuery`, `serviceRefusal`).
 - Internal error — a failure that is not the caller's. Its message is withheld and logged. A database refusal the caller can fix (a duplicate, a missing reference) goes out as that refusal instead (`databaseRefusal`).
 - Posting — an ERP write that `@carbon/jobs`, `@carbon/ee` or the MES needs but cannot import. The contract is here; the ERP registers the implementations with `registerPostings`. A new caller adds its posting to `PostingContract`, and the ERP fails to typecheck until it implements it.

@@ -36,9 +36,14 @@ import { openai } from "@ai-sdk/openai";
 import { NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  type ServiceContext
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
 import {
   loadTrackedEntityStripes,
   trackedEntityStripe
@@ -1801,7 +1806,7 @@ async function supplierRefusal(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   id: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const supplier = await db
     .selectFrom("supplier")
     .select("id")
@@ -1809,8 +1814,7 @@ async function supplierRefusal(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (supplier) return null;
-  return new CarbonError(
-    "notFound",
+  return new NotFoundRefusal(
     "The supplier could not be found. It may have been deleted, or it belongs to another company."
   );
 }
@@ -1823,7 +1827,7 @@ async function approverRefusal(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   id: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const employee = await db
     .selectFrom("employee")
     .select("id")
@@ -1832,8 +1836,7 @@ async function approverRefusal(
     .where("active", "=", true)
     .executeTakeFirst();
   if (employee) return null;
-  return new CarbonError(
-    "validation",
+  return new ValidationRefusal(
     "Approved By must be an active employee of this company"
   );
 }
@@ -2053,7 +2056,7 @@ export async function saveGaugeCalibrationRecord(
     newId?: string;
     record: GaugeCalibrationRecordFields;
   }
-): Promise<CarbonError | { id: string }> {
+): Promise<ServiceError | { id: string }> {
   const { record } = args;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -2066,7 +2069,7 @@ export async function saveGaugeCalibrationRecord(
       ? await lockStoredCalibration(db, companyId, args.id)
       : undefined;
     if (args.id && !stored) {
-      return ctx.error("notFound", "Calibration record not found");
+      return new NotFoundRefusal("Calibration record not found");
     }
     const decided = calibrationFlags({
       requiresAction: record.requiresAction ?? stored?.requiresAction,
@@ -2078,7 +2081,7 @@ export async function saveGaugeCalibrationRecord(
       ...decided,
       inspectionStatus: record.inspectionStatus
     });
-    if (contradiction) return ctx.error("validation", contradiction);
+    if (contradiction) return new ValidationRefusal(contradiction);
     if (record.supplierId && record.supplierId !== stored?.supplierId) {
       const refused = await supplierRefusal(db, companyId, record.supplierId);
       if (refused) return refused;
@@ -2092,7 +2095,7 @@ export async function saveGaugeCalibrationRecord(
       stored?.gaugeId ?? record.gaugeId
     ]);
     const gauge = gauges.find((row) => row.id === record.gaugeId);
-    if (!gauge) return ctx.error("notFound", "Gauge not found");
+    if (!gauge) return new NotFoundRefusal("Gauge not found");
 
     const id = await writeCalibrationRecord(db, {
       companyId,
@@ -2116,8 +2119,8 @@ export async function saveGaugeCalibrationRecord(
     }
     return { id };
   });
-  if (saved.error) return saved.error;
-  return saved.data;
+  if (saved.isErr()) return saved.error;
+  return saved.value;
 }
 
 export async function upsertGaugeType(
@@ -2506,7 +2509,7 @@ export async function refuseUnlessAllOwned(
   table: CompanyScopedTable,
   ids: readonly (string | null | undefined)[],
   name: string = table
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const wanted = pluckUnique(ids, (id) => id || null);
   if (wanted.length === 0) return null;
   // Every table in the union has `id` and `companyId`; the cast only narrows
@@ -2517,13 +2520,12 @@ export async function refuseUnlessAllOwned(
     .eq("companyId", ctx.company.id)
     .in("id", wanted);
   if (error) {
-    return ctx.error("internal", `Failed to read the ${name}s`, error);
+    return new InternalFailure(`Failed to read the ${name}s`, { cause: error });
   }
   const found = new Set(data.map((row) => row.id));
   const missing = wanted.filter((id) => !found.has(id));
   if (missing.length === 0) return null;
-  return ctx.error(
-    "notFound",
+  return new NotFoundRefusal(
     `${name.charAt(0).toUpperCase()}${name.slice(1)} ${missing.join(", ")} could not be found. It may have been deleted, or it belongs to another company.`
   );
 }
@@ -2554,7 +2556,7 @@ export async function riskReferenceRefusal(
     source: (typeof riskSource)[number];
     sourceId?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const table = riskSourceTable[risk.source];
   const [item, source] = await Promise.all([
     risk.itemId ? refuseUnlessOwned(ctx, "item", { id: risk.itemId }) : null,
@@ -3834,11 +3836,10 @@ export async function inspectionDocumentLockRefusal(
     .where("companyId", "=", ctx.company.id)
     .executeTakeFirst();
   if (!plan) {
-    return ctx.error("notFound", "The inspection plan could not be found");
+    return new NotFoundRefusal("The inspection plan could not be found");
   }
   if (plan.status !== "Draft") {
-    return ctx.error(
-      "rule",
+    return new RuleRefusal(
       `This inspection plan version is ${plan.status}. Make a new version to change it.`
     );
   }
@@ -3855,10 +3856,7 @@ export async function inspectionDocumentWriteRefusal(
 ) {
   return (
     (await inspectionDocumentLockRefusal(ctx, id)) ??
-    ctx.error(
-      "conflict",
-      "The inspection plan changed. Reload it and try again."
-    )
+    new ConflictRefusal("The inspection plan changed. Reload it and try again.")
   );
 }
 
@@ -7130,7 +7128,7 @@ export async function attachJobOperationToIssue(
     jobId: string;
     jobOperationId: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
   // The Issues Edit gate includes the Create level for inserting the link.
@@ -7144,20 +7142,18 @@ export async function attachJobOperationToIssue(
     .eq("job.companyId", companyId)
     .maybeSingle();
   if (visible.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load the job operation",
-      visible.error
-    );
+    return new InternalFailure("Failed to load the job operation", {
+      cause: visible.error
+    });
   }
-  if (!visible.data) return ctx.error("notFound", "Job operation not found");
+  if (!visible.data) return new NotFoundRefusal("Job operation not found");
 
   return withTransaction(ctx.asSystem.pg, async (trx) => {
     const { status } = await lockIssueDispositions(trx, {
       companyId,
       nonConformanceId
     });
-    if (isIssueLocked(status)) return ctx.error("rule", issueLocked);
+    if (isIssueLocked(status)) return new RuleRefusal(issueLocked);
     const operation = await trx
       .selectFrom("jobOperation as op")
       .innerJoin("job", (join) =>
@@ -7171,7 +7167,7 @@ export async function attachJobOperationToIssue(
       .where("op.companyId", "=", companyId)
       .forShare()
       .executeTakeFirst();
-    if (!operation) return ctx.error("notFound", "Job operation not found");
+    if (!operation) return new NotFoundRefusal("Job operation not found");
 
     const existing = await trx
       .selectFrom("nonConformanceJobOperation")
@@ -7471,7 +7467,7 @@ export async function activateQualityDocuments(
         })
       : ({ status: "not-required" } as const);
   if (opened.status === "failed") {
-    return ctx.error("internal", "Failed to submit for approval");
+    return new InternalFailure("Failed to submit for approval");
   }
 
   const awaitingApproval = new Set(
@@ -7521,11 +7517,9 @@ export async function activateQualityDocuments(
       .eq("companyId", companyId)
       .in("status", qualityDocumentStatus.from("Active"));
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the document",
-        update.error
-      );
+      return new InternalFailure("Failed to update the document", {
+        cause: update.error
+      });
     }
   }
   return { ids, awaitingApproval: [...awaitingApproval] };
@@ -7627,18 +7621,17 @@ export async function scarTask(
     link.data.companyId !== ctx.company.id ||
     link.data.documentType !== "Non-Conformance Supplier"
   ) {
-    return ctx.error("notFound", "Could not find id");
+    return new NotFoundRefusal("Could not find id");
   }
   const issue = await getIssueFromExternalLink(
     serviceRole,
     link.data.documentId
   );
   if (!issue.data || issue.data.companyId !== ctx.company.id) {
-    return ctx.error("notFound", "Could not find the issue");
+    return new NotFoundRefusal("Could not find the issue");
   }
   if (issue.data.nonConformance?.status === "Closed") {
-    return ctx.error(
-      "rule",
+    return new RuleRefusal(
       "Issue has been closed already. Unable to make changes"
     );
   }
@@ -7649,7 +7642,7 @@ export async function scarTask(
     issue.data.supplierId
   );
   if (!tasks.data?.some((task) => task.id === taskId)) {
-    return ctx.error("notFound", "Invalid task id");
+    return new NotFoundRefusal("Invalid task id");
   }
   return taskId;
 }
@@ -8076,7 +8069,7 @@ export async function openInspectionNcr(
     quantity: number | null;
     trackedEntityIds: string[] | null;
   }
-): Promise<{ issueId: string } | CarbonError> {
+): Promise<{ issueId: string } | ServiceError> {
   const { id, nonConformanceTypeId, reason } = args;
   const client = ctx.asCaller.supabase;
   const serviceRole = ctx.asSystem.supabase;
@@ -8093,10 +8086,9 @@ export async function openInspectionNcr(
       getIssueTypesList(client, companyId)
     ]);
   if (inspection.error || !inspection.data) {
-    return ctx.error(
-      "internal",
+    return new InternalFailure(
       `${args.outcome}, but failed to load it for NCR`,
-      inspection.error
+      { cause: inspection.error }
     );
   }
   // The inspection view embeds joins its generated type does not carry.
@@ -8108,8 +8100,7 @@ export async function openInspectionNcr(
     receiptLotIssueType(issueTypes.data);
   const locationId = lotLocationId ?? userDefaults.data?.locationId ?? null;
   if (!issueType || !locationId) {
-    return ctx.error(
-      "rule",
+    return new RuleRefusal(
       `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
     );
   }
@@ -8156,11 +8147,9 @@ export async function openInspectionNcr(
     createdBy: userId
   });
   if (created.error || !created.data) {
-    return ctx.error(
-      "internal",
-      `${args.outcome}, but failed to create NCR`,
-      created.error
-    );
+    return new InternalFailure(`${args.outcome}, but failed to create NCR`, {
+      cause: created.error
+    });
   }
   const { id: issueId, nonConformanceId } = created.data;
   const removeOpenedIssue = async () => {
@@ -8183,7 +8172,7 @@ export async function openInspectionNcr(
   };
   const abandon = async (message: string, cause: unknown) => {
     await removeOpenedIssue();
-    return ctx.error("internal", message, cause);
+    return new InternalFailure(message, { cause: cause });
   };
 
   // Every tracked entity in the lot: the sampled ones plus the un-sampled
@@ -8345,7 +8334,7 @@ export async function openInspectionNcr(
   } catch (err) {
     if (err instanceof LotHasNcrError) {
       await removeOpenedIssue();
-      return ctx.error("conflict", err.message);
+      return new ConflictRefusal(err.message);
     }
     return abandon(
       `${args.outcome}, but failed to link the NCR to the lot`,

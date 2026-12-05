@@ -18,10 +18,15 @@ import {
   submitTimesheetWeekInput
 } from "@carbon/api/postings";
 import type { PostProjectBurdenResult } from "@carbon/api/postings.server";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import {
   assertEntitiesInStripes,
   loadDemandStripes,
@@ -307,11 +312,11 @@ const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Closed"];
 export function refuseWithout(
   ctx: ServiceContext,
   required: PageGate
-): CarbonError | null {
+): ServiceError | null {
   const keyRefused = refuseKeyWithout(ctx, required);
   if (keyRefused) return keyRefused;
   if (ctx.can(required)) return null;
-  return ctx.error("forbidden", "You do not have permission to do this");
+  return new ForbiddenRefusal("You do not have permission to do this");
 }
 
 // --- Projects ----------------------------------------------------------------
@@ -10702,24 +10707,26 @@ export async function deletePlanLineInChangeRequest(
 export async function planLineWriteRefusal(
   ctx: ServiceContext,
   args: { projectId: string; changeRequestId: string | null }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const project = await getProject(
     ctx.asCaller.supabase,
     ctx.company.id,
     args.projectId
   );
   if (project.error || !project.data) {
-    return ctx.error("internal", "Failed to load the project", project.error);
+    return new InternalFailure("Failed to load the project", {
+      cause: project.error
+    });
   }
   if (project.data.status === "Closed") {
-    return ctx.error("rule", "A Closed project cannot change");
+    return new RuleRefusal("A Closed project cannot change");
   }
   const locked = await requireProjectPlanEditable(ctx.asCaller.supabase, {
     projectId: args.projectId,
     companyId: ctx.company.id,
     changeRequestId: args.changeRequestId
   });
-  return locked ? ctx.error("rule", locked) : null;
+  return locked ? new RuleRefusal(locked) : null;
 }
 
 /**
@@ -10735,7 +10742,7 @@ export async function stagePlanLineChange(
     | { id: string; remove: true }
   ),
   fallback: string
-): Promise<{ id: string } | CarbonError> {
+): Promise<{ id: string } | ServiceError> {
   const write = {
     companyId: ctx.company.id,
     userId: ctx.auditUserId,
@@ -10760,13 +10767,11 @@ export async function stagePlanLineChange(
     });
   } catch (err) {
     if (err instanceof ProjectChangeRequestError) {
-      return ctx.error("rule", err.message);
+      return new RuleRefusal(err.message);
     }
-    return ctx.error(
-      "internal",
-      err instanceof Error ? err.message : fallback,
-      err
-    );
+    return new InternalFailure(err instanceof Error ? err.message : fallback, {
+      cause: err
+    });
   }
 }
 
@@ -11921,7 +11926,7 @@ export async function createProjectJob(
     /** The CLIN whose part the job builds. */
     customerContractLineId?: string | null;
   }
-): Promise<CarbonError | { jobId: string }> {
+): Promise<ServiceError | { jobId: string }> {
   const { projectId, elementId } = args;
   const companyId = ctx.company.id;
   const serviceRole = ctx.asSystem.supabase;
@@ -11934,7 +11939,9 @@ export async function createProjectJob(
     .eq("companyId", companyId)
     .maybeSingle();
   if (item.error || !item.data) {
-    return ctx.error("notFound", "The part could not be found", item.error);
+    return new NotFoundRefusal("The part could not be found", {
+      cause: item.error
+    });
   }
 
   const target = await getJobChargeTarget(db, {
@@ -11942,11 +11949,10 @@ export async function createProjectJob(
     projectId,
     projectElementId: elementId
   });
-  if (!target) return ctx.error("notFound", "The project does not exist");
+  if (!target) return new NotFoundRefusal("The project does not exist");
   const isCapital = target.costTreatment === "Capitalize";
   if (isCapital && !target.fixedAssetId) {
-    return ctx.error(
-      "rule",
+    return new RuleRefusal(
       "Release the project first: its assets under construction are created on release"
     );
   }
@@ -11970,7 +11976,7 @@ export async function createProjectJob(
     projectElementId: elementId,
     consumeToProject
   });
-  if (chargeError) return ctx.error("validation", chargeError.message);
+  if (chargeError) return new ValidationRefusal(chargeError.message);
 
   // Build adds the plan line the job reports to. The service role: making a
   // job needs no right to edit the plan, but a locked plan still refuses.
@@ -11982,7 +11988,7 @@ export async function createProjectJob(
       companyId,
       changeRequestId: null
     });
-    if (locked) return ctx.error("rule", locked);
+    if (locked) return new RuleRefusal(locked);
     const cost = await serviceRole
       .from("itemCost")
       .select("unitCost")
@@ -12005,11 +12011,9 @@ export async function createProjectJob(
       createdBy: ctx.auditUserId
     });
     if (line.error || !line.data) {
-      return ctx.error(
-        "internal",
-        "Failed to add the plan line for the job",
-        line.error
-      );
+      return new InternalFailure("Failed to add the plan line for the job", {
+        cause: line.error
+      });
     }
     materialId = line.data.id;
     addedMaterialId = line.data.id;
@@ -12051,7 +12055,9 @@ export async function createProjectJob(
         });
       }
     }
-    return ctx.error("internal", "Failed to create the job", job.error);
+    return new InternalFailure("Failed to create the job", {
+      cause: job.error
+    });
   }
 
   const stamp = await serviceRole
@@ -13328,9 +13334,11 @@ export async function requireOpenProject(
     projectId
   );
   if (project.error || !project.data) {
-    return ctx.error("notFound", "Failed to load the project", project.error);
+    return new NotFoundRefusal("Failed to load the project", {
+      cause: project.error
+    });
   }
-  if (project.data.status === "Closed") return ctx.error("rule", closedMessage);
+  if (project.data.status === "Closed") return new RuleRefusal(closedMessage);
   return project.data;
 }
 
@@ -15820,7 +15828,7 @@ export function refuseContractBilling(
     ctx.can({ "projects.approvals": level }) && ctx.can(CONTRACT_READ_GATE);
   return allowed
     ? null
-    : ctx.error("forbidden", "You do not have permission to do this");
+    : new ForbiddenRefusal("You do not have permission to do this");
 }
 
 // Peg transfer plan

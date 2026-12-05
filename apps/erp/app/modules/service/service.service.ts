@@ -12,10 +12,14 @@ import {
   type PostServiceJobResult,
   postServiceJobInput
 } from "@carbon/api/postings";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
@@ -524,11 +528,13 @@ export async function editableServiceJob(ctx: ServiceContext, jobId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error) {
-    return ctx.error("internal", "Failed to load the service job", job.error);
+    return new InternalFailure("Failed to load the service job", {
+      cause: job.error
+    });
   }
-  if (!job.data) return ctx.error("notFound", "Service job not found");
+  if (!job.data) return new NotFoundRefusal("Service job not found");
   if (isServiceJobLocked(job.data.status)) {
-    return ctx.error("rule", SERVICE_JOB_LOCKED);
+    return new RuleRefusal(SERVICE_JOB_LOCKED);
   }
   return job.data;
 }
@@ -692,9 +698,7 @@ export async function refuseUnlessEmployee(
     ctx.company.id,
     employeeId
   );
-  return active
-    ? null
-    : ctx.error("rule", "Choose an employee of this company");
+  return active ? null : new RuleRefusal("Choose an employee of this company");
 }
 
 /**
@@ -713,11 +717,13 @@ export async function refuseUnlessServiceItem(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (item.error) {
-    return ctx.error("internal", "Failed to load the item", item.error);
+    return new InternalFailure("Failed to load the item", {
+      cause: item.error
+    });
   }
-  if (!item.data) return ctx.error("notFound", "Item not found");
+  if (!item.data) return new NotFoundRefusal("Item not found");
   if (item.data.type !== "Service") {
-    return ctx.error("rule", `${what} must be a Service item`);
+    return new RuleRefusal(`${what} must be a Service item`);
   }
   return null;
 }
@@ -737,17 +743,15 @@ export async function refuseWithoutLaborCostRate(ctx: ServiceContext) {
     .eq("id", ctx.company.id)
     .maybeSingle();
   if (settings.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load the company settings",
-      settings.error
-    );
+    return new InternalFailure("Failed to load the company settings", {
+      cause: settings.error
+    });
   }
   if (
     settings.data?.serviceLaborCostRate === null ||
     settings.data?.serviceLaborCostRate === undefined
   ) {
-    return ctx.error("rule", SERVICE_LABOR_COST_RATE_MISSING);
+    return new RuleRefusal(SERVICE_LABOR_COST_RATE_MISSING);
   }
   return null;
 }
@@ -769,9 +773,11 @@ export async function companyCustomerAsset(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (asset.error) {
-    return ctx.error("internal", "Failed to load the asset", asset.error);
+    return new InternalFailure("Failed to load the asset", {
+      cause: asset.error
+    });
   }
-  if (!asset.data) return ctx.error("notFound", "Customer asset not found");
+  if (!asset.data) return new NotFoundRefusal("Customer asset not found");
   return asset.data;
 }
 
@@ -889,7 +895,7 @@ export async function serviceJobFieldRefusal(
   }[],
   field: (typeof serviceJobUpdateFields)[number],
   value: string | null | undefined
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const text = value?.trim() ? value : null;
   const customerIds = [...new Set(jobs.map((job) => job.customerId))];
 
@@ -902,8 +908,7 @@ export async function serviceJobFieldRefusal(
             (job.salesReturnOrderLineId || job.customerAssetId)
         )
       ) {
-        return ctx.error(
-          "rule",
+        return new RuleRefusal(
           "A job from a return or on a customer asset keeps its customer."
         );
       }
@@ -927,7 +932,7 @@ export async function serviceJobFieldRefusal(
       const asset = await companyCustomerAsset(ctx, text);
       if (asset instanceof Error) return asset;
       if (customerIds.some((customerId) => customerId !== asset.customerId)) {
-        return ctx.error("rule", "The asset belongs to another customer");
+        return new RuleRefusal("The asset belongs to another customer");
       }
       return null;
     }
@@ -942,15 +947,12 @@ export async function serviceJobFieldRefusal(
         .eq("companyId", ctx.company.id)
         .eq("lineType", "Part");
       if (parts.error) {
-        return ctx.error(
-          "internal",
-          "Failed to load the job's parts",
-          parts.error
-        );
+        return new InternalFailure("Failed to load the job's parts", {
+          cause: parts.error
+        });
       }
       if ((parts.count ?? 0) > 0) {
-        return ctx.error(
-          "rule",
+        return new RuleRefusal(
           "Return the issued parts before changing the job's location."
         );
       }
@@ -961,11 +963,11 @@ export async function serviceJobFieldRefusal(
         (job) =>
           job.estimateStatus === "Sent" || job.estimateStatus === "Accepted"
       )
-        ? ctx.error("rule", SERVICE_JOB_BILL_RATE_LOCKED)
+        ? new RuleRefusal(SERVICE_JOB_BILL_RATE_LOCKED)
         : null;
     case "fixedPrice":
       return jobs.some((job) => job.billingMethod !== "Fixed Price")
-        ? ctx.error("rule", "Only a Fixed Price job has a fixed price.")
+        ? new RuleRefusal("Only a Fixed Price job has a fixed price.")
         : null;
     default:
       return null;
@@ -992,15 +994,15 @@ export async function serviceJobFieldValues(
   ctx: ServiceContext,
   field: (typeof serviceJobUpdateFields)[number],
   value: string | null | undefined
-): Promise<ServiceJobHeaderUpdate | CarbonError> {
+): Promise<ServiceJobHeaderUpdate | ServiceError> {
   const text = value?.trim() ? value : null;
   const required = REQUIRED_FIELD_LABELS[field];
   if (required && !text) {
-    return ctx.error("validation", `${required} is required`);
+    return new ValidationRefusal(`${required} is required`);
   }
   const refuseUnlessOneOf = (values: readonly string[]) =>
     text && !values.includes(text)
-      ? ctx.error("validation", `${required ?? field} is not valid`)
+      ? new ValidationRefusal(`${required ?? field} is not valid`)
       : null;
 
   switch (field) {
@@ -1060,7 +1062,7 @@ export async function serviceJobFieldValues(
       );
     case "dueDate":
       return text && !/^\d{4}-\d{2}-\d{2}$/.test(text)
-        ? ctx.error("validation", "Enter a date")
+        ? new ValidationRefusal("Enter a date")
         : { dueDate: text };
     case "laborBillRate":
     case "fixedPrice": {
@@ -1071,8 +1073,7 @@ export async function serviceJobFieldValues(
       }
       const amount = Number(text);
       if (!Number.isFinite(amount) || amount < 0) {
-        return ctx.error(
-          "validation",
+        return new ValidationRefusal(
           field === "laborBillRate"
             ? "The bill rate must be a number of 0 or more"
             : "The fixed price must be a number of 0 or more"
@@ -1091,7 +1092,7 @@ export async function serviceJobFieldValues(
         try {
           document = JSON.parse(text) as Json;
         } catch {
-          return ctx.error("validation", "The notes are not valid");
+          return new ValidationRefusal("The notes are not valid");
         }
       }
       return field === "findings"
@@ -1103,7 +1104,7 @@ export async function serviceJobFieldValues(
       if (text === "true" || text === "false") {
         return { repairable: text === "true" };
       }
-      return ctx.error("validation", "Repairable must be true or false");
+      return new ValidationRefusal("Repairable must be true or false");
   }
 }
 
@@ -1780,12 +1781,11 @@ export async function chargeCost(
       reimbursementLineId: string | null;
       purchaseInvoiceLineId: string | null;
     }
-  | CarbonError
+  | ServiceError
 > {
   const { reimbursementLineId, purchaseInvoiceLineId } = charge;
   if (reimbursementLineId && purchaseInvoiceLineId) {
-    return ctx.error(
-      "validation",
+    return new ValidationRefusal(
       "A charge is paid by one line: a reimbursement line or a supplier invoice line"
     );
   }
@@ -1803,11 +1803,12 @@ export async function chargeCost(
     purchaseInvoiceLineId
   });
   if (line.error) {
-    return ctx.error("internal", "Failed to load the cost line", line.error);
+    return new InternalFailure("Failed to load the cost line", {
+      cause: line.error
+    });
   }
   if (!line.data) {
-    return ctx.error(
-      "notFound",
+    return new NotFoundRefusal(
       "Cost line not found. Link a line of a posted reimbursement or supplier invoice."
     );
   }
@@ -1818,12 +1819,13 @@ export async function chargeCost(
     charge.id
   );
   if (paid.error) {
-    return ctx.error("internal", "Failed to load the cost line", paid.error);
+    return new InternalFailure("Failed to load the cost line", {
+      cause: paid.error
+    });
   }
   const other = paid.data[0];
   if (other) {
-    return ctx.error(
-      "rule",
+    return new RuleRefusal(
       other.serviceJobId
         ? `This line already pays a charge on ${other.serviceJobId}`
         : CHARGE_COST_LINE_TAKEN
@@ -3168,7 +3170,7 @@ export function serviceInvoiceLineTaxes(
 export async function fileServiceJobEstimatePdf(
   ctx: ServiceContext,
   args: { jobId: string; serviceJobId: string; pdf: Buffer }
-): Promise<{ fileName: string } | CarbonError> {
+): Promise<{ fileName: string } | ServiceError> {
   const companyId = ctx.company.id;
   const fileName = stripSpecialCharacters(
     `${args.serviceJobId} - Estimate - ${datetime.timestamp().slice(0, -5)}.pdf`
@@ -3181,11 +3183,9 @@ export async function fileServiceJobEstimatePdf(
       upsert: true
     });
   if (upload.error) {
-    return ctx.error(
-      "internal",
-      "Failed to file the estimate PDF",
-      upload.error
-    );
+    return new InternalFailure("Failed to file the estimate PDF", {
+      cause: upload.error
+    });
   }
   return { fileName };
 }

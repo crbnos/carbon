@@ -10,14 +10,19 @@ import { createClient } from "@supabase/supabase-js";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { anyOfRule, rowRule } from "./permissions";
+import type { NotFoundRefusal } from "./refusal";
+import {
+  ConflictRefusal,
+  InternalFailure,
+  isServiceError,
+  RuleRefusal
+} from "./refusal";
 import {
   type Actor,
-  CarbonError,
   createServiceContext,
   dataOrThrow,
   defineServiceFn,
   originOf,
-  type Result,
   type RouteResult,
   toPublicResult,
   toResult
@@ -52,21 +57,21 @@ describe("defineServiceFn", () => {
     input: z.object({ by: z.number().default(2) }),
     permission: { "production.jobs": "View" },
     async run(ctx, { by }) {
-      if (by === 0) return ctx.error("rule", "Cannot divide by zero");
+      if (by === 0) return new RuleRefusal("Cannot divide by zero");
       if (by < 0) throw new Error("negative");
       return { result: 10 / by };
     }
   });
 
   it("returns the value as data, with the input's defaults applied", async () => {
-    await expect(divide(ctx, {})).resolves.toEqual({
+    expect(toResult(await divide(ctx, {}))).toEqual({
       data: { result: 5 },
       error: null
     });
   });
 
   it("returns a refusal as the error, with its category and status", async () => {
-    const { data, error } = await divide(ctx, { by: 0 });
+    const { data, error } = toResult(await divide(ctx, { by: 0 }));
     expect(data).toBeNull();
     expect(error).toMatchObject({
       category: "rule",
@@ -76,7 +81,7 @@ describe("defineServiceFn", () => {
   });
 
   it("turns a throw into an internal error and withholds its message", async () => {
-    const { error } = await divide(ctx, { by: -1 });
+    const { error } = toResult(await divide(ctx, { by: -1 }));
     expect(error).toMatchObject({
       category: "internal",
       message: "Something went wrong"
@@ -84,7 +89,7 @@ describe("defineServiceFn", () => {
   });
 
   it("refuses input the schema rejects without running", async () => {
-    const { error } = await divide(ctx, { by: "two" as never });
+    const { error } = toResult(await divide(ctx, { by: "two" as never }));
     expect(error?.category).toBe("validation");
   });
 
@@ -130,36 +135,37 @@ describe("the gate", () => {
   });
 
   it("refuses a caller without the permission, before running", async () => {
-    const { error } = await outer(contextWith({}, user()), {});
+    const { error } = toResult(await outer(contextWith({}, user()), {}));
     expect(error).toMatchObject({ category: "forbidden", status: 403 });
   });
 
   it("refuses a system-only function to every caller but the system", async () => {
-    const asUser = await inner(contextWith({}, user(productionView)), {});
+    const asUser = toResult(
+      await inner(contextWith({}, user(productionView)), {})
+    );
     expect(asUser.error?.category).toBe("forbidden");
-    const asSystem = await inner(
-      contextWith({}, { type: "system", onBehalfOf: "user-1" }),
-      {}
+    const asSystem = toResult(
+      await inner(contextWith({}, { type: "system", onBehalfOf: "user-1" }), {})
     );
     expect(asSystem.data).toBe("inner");
   });
 
   it("does not check a call made from inside another service function", async () => {
-    const { data } = await outerOfAccounting(
-      contextWith({}, user(productionView)),
-      {}
+    const { data } = toResult(
+      await outerOfAccounting(contextWith({}, user(productionView)), {})
     );
-    expect(data).toEqual({ data: "deleted", error: null });
+    expect(data).toBe("deleted");
   });
 
   it("still refuses a nested system-only call to every caller but the system", async () => {
-    const asUser = await outer(contextWith({}, user(productionView)), {});
-    expect(asUser.data?.error?.category).toBe("forbidden");
-    const asSystem = await outer(
-      contextWith({}, { type: "system", onBehalfOf: "user-1" }),
-      {}
+    const asUser = toResult(
+      await outer(contextWith({}, user(productionView)), {})
     );
-    expect(asSystem.data).toEqual({ data: "inner", error: null });
+    expect(asUser.error?.category).toBe("forbidden");
+    const asSystem = toResult(
+      await outer(contextWith({}, { type: "system", onBehalfOf: "user-1" }), {})
+    );
+    expect(asSystem.data).toBe("inner");
   });
 
   it("refuses a portal account an employee read, whatever it holds", async () => {
@@ -176,9 +182,9 @@ describe("the gate", () => {
       userId: "user-1",
       permissions: productionView
     };
-    expect((await open(contextWith({}, customer), {})).error?.category).toBe(
-      "forbidden"
-    );
+    expect(
+      toResult(await open(contextWith({}, customer), {})).error?.category
+    ).toBe("forbidden");
   });
 
   it("admits any employee of the company to an employee read, grants or none", async () => {
@@ -190,14 +196,14 @@ describe("the gate", () => {
       }
     });
     // The role is the user's role in this company: membership is proven.
-    expect((await open(contextWith({}, user()), {})).data).toBe("ok");
-    expect((await open(contextWith({}, user(productionView)), {})).data).toBe(
-      "ok"
-    );
+    expect(toResult(await open(contextWith({}, user()), {})).data).toBe("ok");
+    expect(
+      toResult(await open(contextWith({}, user(productionView)), {})).data
+    ).toBe("ok");
     const noRole: Actor = { ...user(productionView), role: null } as Actor;
-    expect((await open(contextWith({}, noRole), {})).error?.category).toBe(
-      "forbidden"
-    );
+    expect(
+      toResult(await open(contextWith({}, noRole), {})).error?.category
+    ).toBe("forbidden");
   });
 
   it("requires an API key to hold some grant for an employee read", async () => {
@@ -213,12 +219,12 @@ describe("the gate", () => {
       createdBy: "user-1",
       permissions
     });
-    expect((await open(contextWith({}, key()), {})).error?.category).toBe(
-      "forbidden"
-    );
-    expect((await open(contextWith({}, key(productionView)), {})).data).toBe(
-      "ok"
-    );
+    expect(
+      toResult(await open(contextWith({}, key()), {})).error?.category
+    ).toBe("forbidden");
+    expect(
+      toResult(await open(contextWith({}, key(productionView)), {})).data
+    ).toBe("ok");
   });
 
   it("checks a keyed permission against the value sent", async () => {
@@ -236,8 +242,8 @@ describe("the gate", () => {
       }
     });
     const ctx = contextWith({}, user(productionView));
-    expect((await post(ctx, { kind: "read" })).data).toBe("user");
-    expect((await post(ctx, { kind: "write" })).error?.category).toBe(
+    expect(toResult(await post(ctx, { kind: "read" })).data).toBe("user");
+    expect(toResult(await post(ctx, { kind: "write" })).error?.category).toBe(
       "forbidden"
     );
   });
@@ -256,9 +262,11 @@ describe("the gate", () => {
         return "ran";
       }
     });
-    const { error } = await post(contextWith({}, user(productionView)), {
-      kind: "constructor"
-    });
+    const { error } = toResult(
+      await post(contextWith({}, user(productionView)), {
+        kind: "constructor"
+      })
+    );
     expect(error).toMatchObject({
       category: "validation",
       message: "Invalid input — kind: expected one of read"
@@ -304,9 +312,11 @@ describe("the gate on a row rule", () => {
         return "ran";
       }
     });
-    const { error } = await setCosts(contextWith(noDatabase, user), {
-      ids: []
-    });
+    const { error } = toResult(
+      await setCosts(contextWith(noDatabase, user), {
+        ids: []
+      })
+    );
     expect(error?.category).toBe("validation");
   });
 
@@ -315,7 +325,7 @@ describe("the gate on a row rule", () => {
       type: "system",
       onBehalfOf: "user-1"
     });
-    expect((await setCost(system, { itemId: "i1" })).data).toBe("ran");
+    expect(toResult(await setCost(system, { itemId: "i1" })).data).toBe("ran");
     const outer = defineServiceFn({
       input: z.object({}),
       permission: { "parts.tools": "View" },
@@ -323,10 +333,9 @@ describe("the gate on a row rule", () => {
         return setCost(ctx, { itemId: "i1" });
       }
     });
-    expect((await outer(contextWith(noDatabase, user), {})).data).toEqual({
-      data: "ran",
-      error: null
-    });
+    expect(toResult(await outer(contextWith(noDatabase, user), {})).data).toBe(
+      "ran"
+    );
   });
 
   it("passes an anyOf rule on any one page", async () => {
@@ -337,11 +346,11 @@ describe("the gate on a row rule", () => {
         return "ran";
       }
     });
-    expect((await list(contextWith({}, user), {})).data).toBe("ran");
+    expect(toResult(await list(contextWith({}, user), {})).data).toBe("ran");
     const viewer: Actor = { ...user, permissions: productionView };
-    expect((await list(contextWith({}, viewer), {})).error?.category).toBe(
-      "forbidden"
-    );
+    expect(
+      toResult(await list(contextWith({}, viewer), {})).error?.category
+    ).toBe("forbidden");
   });
 });
 
@@ -358,7 +367,7 @@ describe("ctx.can", () => {
 
 describe("toResult", () => {
   it("types the error by the categories the function returns", () => {
-    type Sent = RouteResult<Result<number, CarbonError<"notFound" | "rule">>>;
+    type Sent = RouteResult<QueryResult<number, NotFoundRefusal | RuleRefusal>>;
     expectTypeOf<
       Extract<Sent, { data: null }>["error"]["category"]
     >().toEqualTypeOf<"notFound" | "rule">();
@@ -366,15 +375,20 @@ describe("toResult", () => {
 
   it("sends an error as its category, message and status only", () => {
     const cause = new Error("duplicate key");
-    const error = new CarbonError("conflict", "Job unavailable", cause);
-    expect(toResult({ data: null, error })).toEqual({
+    const error = new ConflictRefusal("Job unavailable", { cause: cause });
+    expect(toResult(QueryResult.err(error))).toEqual({
       data: null,
-      error: { category: "conflict", message: "Job unavailable", status: 409 }
+      error: {
+        category: "conflict",
+        message: "Job unavailable",
+        status: 409,
+        code: "Conflict"
+      }
     });
   });
 
   it("passes a value through", () => {
-    expect(toResult({ data: 1, error: null })).toEqual({
+    expect(toResult(QueryResult.ok(1))).toEqual({
       data: 1,
       error: null
     });
@@ -383,31 +397,34 @@ describe("toResult", () => {
 
 describe("toPublicResult", () => {
   it("sends an internal error as a generic message, without its cause's text", () => {
-    const error = new CarbonError("internal", "Failed to update the task", {
-      code: "P0001",
-      message: 'relation "nonConformanceActionTask" is locked'
+    const error = new InternalFailure("Failed to update the task", {
+      cause: {
+        code: "P0001",
+        message: 'relation "nonConformanceActionTask" is locked'
+      }
     });
-    expect(toPublicResult({ data: null, error })).toEqual({
+    expect(toPublicResult(QueryResult.err(error))).toEqual({
       data: null,
       error: {
         category: "internal",
         message: "Something went wrong",
-        status: 500
+        status: 500,
+        code: "Internal"
       }
     });
   });
 
   it("keeps a refusal's own message", () => {
-    const error = new CarbonError(
-      "rule",
+    const error = new RuleRefusal(
       "Issue has been closed already. Unable to make changes"
     );
-    expect(toPublicResult({ data: null, error })).toEqual({
+    expect(toPublicResult(QueryResult.err(error))).toEqual({
       data: null,
       error: {
         category: "rule",
         message: "Issue has been closed already. Unable to make changes",
-        status: 422
+        status: 422,
+        code: "Rule"
       }
     });
   });
@@ -419,11 +436,9 @@ describe("an internal failure's reason", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error(
-          "internal",
-          "Failed to update the purchase order",
-          cause
-        );
+        return new InternalFailure("Failed to update the purchase order", {
+          cause: cause
+        });
       }
     });
 
@@ -432,12 +447,13 @@ describe("an internal failure's reason", () => {
       code: "23505",
       details: 'Key ("readableId")=(PO-1) already exists.'
     });
-    const { error } = await update(ctx, {});
-    expect(toResult({ data: null, error })).toEqual({
+    const { error } = toResult(await update(ctx, {}));
+    expect({ data: null, error }).toEqual({
       data: null,
       error: {
         category: "conflict",
         status: 409,
+        code: "Conflict",
         message:
           'Failed to update the purchase order: A record with this "readableId" already exists.',
         title: "Failed to update the purchase order",
@@ -451,12 +467,13 @@ describe("an internal failure's reason", () => {
       code: "P0001",
       message: "Accounting period is closed"
     });
-    const { error } = await update(ctx, {});
-    expect(toResult({ data: null, error })).toEqual({
+    const { error } = toResult(await update(ctx, {}));
+    expect({ data: null, error }).toEqual({
       data: null,
       error: {
         category: "rule",
         status: 422,
+        code: "Rule",
         message:
           "Failed to update the purchase order: Accounting period is closed",
         title: "Failed to update the purchase order",
@@ -473,7 +490,7 @@ describe("an internal failure's reason", () => {
         throw new Error("boom");
       }
     });
-    const { error } = await crash(ctx, {});
+    const { error } = toResult(await crash(ctx, {}));
     expect(error).toMatchObject({
       category: "internal",
       message: "Something went wrong",
@@ -537,10 +554,10 @@ describe("a body that returns a query's Result", () => {
 
   it("gives an Ok's value as the data", async () => {
     const read = returning(QueryResult.ok({ id: "u1" }));
-    expectTypeOf<Awaited<ReturnType<typeof read>>["data"]>().toEqualTypeOf<{
-      id: string;
-    } | null>();
-    await expect(read(ctx, {})).resolves.toEqual({
+    expectTypeOf<
+      RouteResult<Awaited<ReturnType<typeof read>>>["data"]
+    >().toEqualTypeOf<{ id: string } | null>();
+    expect(toResult(await read(ctx, {}))).toEqual({
       data: { id: "u1" },
       error: null
     });
@@ -592,8 +609,11 @@ describe("a body that returns a query's Result", () => {
       });
       const before = await unwrapping(error.cause)(ctx, {});
       const after = await returning(QueryResult.err(error))(ctx, {});
-      expect(after).toEqual(before);
-      expect(after.error).toBeInstanceOf(CarbonError);
+      expect(toResult(after)).toEqual(toResult(before));
+      expect(after.isErr() && after.error.cause).toBe(
+        before.isErr() && before.error.cause
+      );
+      expect(after.isErr() && isServiceError(after.error)).toBe(true);
     }
   );
 
@@ -602,8 +622,8 @@ describe("a body that returns a query's Result", () => {
   it("refuses a request that got no answer as unavailable", async () => {
     const failure = { code: "", message: "TypeError: fetch failed" };
     const error = toDatabaseError(failure, { from: "postgrest", status: 0 });
-    const { error: refusal } = await returning(QueryResult.err(error))(ctx, {});
-    expect(refusal).toMatchObject({
+    const result = await returning(QueryResult.err(error))(ctx, {});
+    expect(result.isErr() && result.error).toMatchObject({
       category: "unavailable",
       status: 503,
       message:
@@ -641,7 +661,7 @@ describe("a body whose Kysely query throws", () => {
     const before = await throwing(driverError)(ctx, {});
     const after = await throwing(toDatabaseError(driverError))(ctx, {});
     expect(toResult(after)).toEqual(toResult(before));
-    expect(after.error).toBeInstanceOf(CarbonError);
+    expect(after.isErr() && isServiceError(after.error)).toBe(true);
   });
 
   it("refuses a thrown RAISE in its words, as the same error returned", async () => {
@@ -655,12 +675,13 @@ describe("a body whose Kysely query throws", () => {
       error: {
         category: "rule",
         status: 422,
+        code: "Rule",
         message: "Close the period first",
         title: "Close the period first",
         reason: { code: "raw", values: { text: "Close the period first" } }
       }
     });
-    expect(thrown.error?.cause).toBe(raise);
+    expect(thrown.isErr() && thrown.error.cause).toBe(raise);
   });
 });
 
@@ -723,16 +744,16 @@ describe("the request's origin", () => {
     });
 
   it("reaches the body, and a service function the body calls", async () => {
-    await expect(echo(withOrigin(), {})).resolves.toEqual({
+    expect(toResult(await echo(withOrigin(), {}))).toEqual({
       data: origin,
       error: null
     });
-    const nested = await outer(withOrigin(), {});
-    expect(nested.data?.data).toEqual(origin);
+    const nested = toResult(await outer(withOrigin(), {}));
+    expect(nested.data).toEqual(origin);
   });
 
   it("is empty for a context no request made", async () => {
-    await expect(echo(ctx, {})).resolves.toEqual({ data: {}, error: null });
+    expect(toResult(await echo(ctx, {}))).toEqual({ data: {}, error: null });
   });
 });
 

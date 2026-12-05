@@ -303,10 +303,10 @@ export const postings: Postings = {
       input,
       async (ctx, raw) => {
         const result = await quality.rejectInspection(ctx, raw);
-        if (result.error) {
+        if (result.isErr()) {
           throw new ServerFnError(result.error.message, result.error.status);
         }
-        return result.data;
+        return result.value;
       },
       {
         as: postingPermissions["reject-inspection"],

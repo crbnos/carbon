@@ -156,10 +156,17 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       ctx ? getCurrenciesList(ctx, {}) : null
     ]);
   // The amounts still render without them: padded, at CLDR's decimals.
-  if (companySettings?.error || currencies?.error) {
+  const settings = companySettings?.isOk() ? companySettings.value : null;
+  const currencyList = currencies?.isOk() ? currencies.value : null;
+  const displayError = companySettings?.isErr()
+    ? companySettings.error
+    : currencies?.isErr()
+      ? currencies.error
+      : null;
+  if (displayError) {
     logger.error("Failed to read a supplier quote's amount display settings", {
       supplierQuoteId: quote.data.id,
-      error: companySettings?.error ?? currencies?.error
+      error: displayError
     });
   }
 
@@ -246,13 +253,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         prices: quoteLinePrices.data ?? []
       }),
       thumbnails: thumbnails,
-      companySettings: companySettings?.data
-        ? {
-            showCurrencyTrailingZeros:
-              companySettings.data.showCurrencyTrailingZeros
-          }
+      companySettings: settings
+        ? { showCurrencyTrailingZeros: settings.showCurrencyTrailingZeros }
         : null,
-      currencies: currencies?.data ?? [],
+      currencies: currencyList ?? [],
       files: Object.fromEntries(
         (quoteLines.data ?? []).flatMap((line) =>
           line.id && line.itemId

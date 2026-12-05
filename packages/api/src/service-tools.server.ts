@@ -10,8 +10,8 @@
 import { classify } from "@carbon/database/database-error";
 import { failSpan, withSpan } from "@carbon/logger/span";
 import { ServerFnError, toServerFnError } from "./errors";
+import { isServiceError, refusal, type ServiceError } from "./refusal";
 import {
-  CarbonError,
   type ErrorCategory,
   type ServiceContext,
   serviceRefusal
@@ -173,21 +173,20 @@ const STATUS_CATEGORIES: Record<number, ErrorCategory> = {
 };
 
 /**
- * A server function's refusal as a `CarbonError`: its status picks the
+ * A server function's refusal as a `ServiceError`: its status picks the
  * category. A message at 500 is a body's authored refusal (a plain throw,
  * which `toServerFnError` keeps): the caller's to fix. Our own failures (a
  * programming error, a thrown 5xx, the data layer, a server failure) arrive
  * with none and are `internal`, with `fallback` as the message.
  */
 export function serverFnRefusal(
-  ctx: ServiceContext,
   error: { status: number; message: string },
   fallback = "The operation could not be completed."
-): CarbonError {
+): ServiceError {
   const { status, message } = error;
   const category =
     STATUS_CATEGORIES[status] ?? (message ? "validation" : "internal");
-  return ctx.error(category, message || fallback, error);
+  return refusal(category, message || fallback, { cause: error });
 }
 
 /**
@@ -196,17 +195,14 @@ export function serverFnRefusal(
  * throw: its failure is an `error` in what it returns, a failed element of a
  * list of results, or `{ ok: false }`.
  */
-function read(
-  ctx: ServiceContext,
-  result: unknown,
-  paginates = false
-): unknown {
+function read(result: unknown, paginates = false): unknown {
   if (!isRecord(result)) return result;
 
+  if (isServiceError(result.error)) return result.error;
   if (result.error instanceof ServerFnError) {
-    return serverFnRefusal(ctx, result.error);
+    return serverFnRefusal(result.error);
   }
-  if (result.error) return serviceRefusal(ctx, result.error);
+  if (result.error) return serviceRefusal(result.error);
 
   if ("data" in result) {
     return paginates
@@ -235,16 +231,16 @@ type DataOf<R> = R extends { data: infer D }
 export function unwrap<R extends Envelope>(
   ctx: ServiceContext,
   result: R
-): DataOf<R> | CarbonError;
+): DataOf<R> | ServiceError;
 export function unwrap<R extends Envelope[]>(
   ctx: ServiceContext,
   ...results: R
-): { [K in keyof R]: DataOf<R[K]> } | CarbonError;
-export function unwrap(ctx: ServiceContext, ...results: Envelope[]): unknown {
+): { [K in keyof R]: DataOf<R[K]> } | ServiceError;
+export function unwrap(_ctx: ServiceContext, ...results: Envelope[]): unknown {
   const values: unknown[] = [];
   for (const result of results) {
-    const value = read(ctx, result);
-    if (value instanceof CarbonError) return value;
+    const value = read(result);
+    if (isServiceError(value)) return value;
     values.push(value);
   }
   return results.length === 1 ? values[0] : values;
@@ -252,12 +248,12 @@ export function unwrap(ctx: ServiceContext, ...results: Envelope[]): unknown {
 
 /** A paged list's `{ data, count, error }`: its rows and total, or its refusal. */
 export function paged<R extends Envelope>(
-  ctx: ServiceContext,
+  _ctx: ServiceContext,
   result: R
-): { rows: DataOf<R>; count: number | null } | CarbonError {
-  return read(ctx, result, true) as
+): { rows: DataOf<R>; count: number | null } | ServiceError {
+  return read(result, true) as
     | { rows: DataOf<R>; count: number | null }
-    | CarbonError;
+    | ServiceError;
 }
 
 /**
@@ -273,9 +269,9 @@ export async function run<R>(
   name: string,
   body: () => Promise<R>,
   defaultStatus = 500
-): Promise<R | CarbonError> {
+): Promise<R | ServiceError> {
   const out = await attempt(ctx, name, body, defaultStatus);
-  return out.error ? (read(ctx, out) as CarbonError) : out.data;
+  return out.error ? (read(out) as ServiceError) : out.data;
 }
 
 /**

@@ -2,11 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type {
-  Actor,
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import { refusal, type ServiceError } from "@carbon/api/refusal";
+import type { Actor } from "@carbon/api/service-fn.server";
 import type { Result } from "@carbon/auth";
 import { error, getClaims, success } from "@carbon/auth";
 import {
@@ -111,19 +108,18 @@ export type AccessWriteError = {
  * read) — a refusal in hand always maps to an error.
  */
 export function grantWriteRefusal(
-  ctx: Pick<ServiceContext, "error">,
   write: AccessWriteError
-): Promise<CarbonError>;
+): Promise<ServiceError>;
 export function grantWriteRefusal(
-  ctx: Pick<ServiceContext, "error">,
   write: Promise<{ error: AccessWriteError | null }> | AccessWriteError | null
-): Promise<CarbonError | null>;
+): Promise<ServiceError | null>;
 export async function grantWriteRefusal(
-  ctx: Pick<ServiceContext, "error">,
   write: Promise<{ error: AccessWriteError | null }> | AccessWriteError | null
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const error = write instanceof Promise ? (await write).error : write;
-  return error ? ctx.error(error.code, error.message, error.cause) : null;
+  return error
+    ? refusal(error.code, error.message, { cause: error.cause })
+    : null;
 }
 
 /**

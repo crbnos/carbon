@@ -24,8 +24,15 @@ import {
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  type ServiceError
+} from "@carbon/api/refusal";
+import {
   type Actor,
-  type CarbonError,
   createServiceContext,
   NO_ORIGIN,
   readRowRequirement,
@@ -1093,7 +1100,7 @@ export function fillOperationStandards<T extends OperationStandards>(
 export async function withOperationStandards<T extends OperationStandards>(
   ctx: ServiceContext,
   operation: T
-): Promise<(T & FilledStandards) | CarbonError> {
+): Promise<(T & FilledStandards) | ServiceError> {
   const db = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const [process, workCenters, supplierProcess] = await Promise.all([
@@ -1128,9 +1135,11 @@ export async function withOperationStandards<T extends OperationStandards>(
   ]);
   const failed = process.error ?? workCenters.error ?? supplierProcess?.error;
   if (failed) {
-    return ctx.error("internal", "Failed to read the process defaults", failed);
+    return new InternalFailure("Failed to read the process defaults", {
+      cause: failed
+    });
   }
-  if (!process.data) return ctx.error("notFound", "Process not found");
+  if (!process.data) return new NotFoundRefusal("Process not found");
 
   const centers = (workCenters.data ?? []).map((row) =>
     "workCenter" in row
@@ -1138,7 +1147,7 @@ export async function withOperationStandards<T extends OperationStandards>(
       : (row as WorkCenterStandards)
   );
   if (operation.workCenterId && centers.length === 0) {
-    return ctx.error("notFound", "Work center not found");
+    return new NotFoundRefusal("Work center not found");
   }
   return fillOperationStandards(operation, {
     processStandardFactor: process.data.defaultStandardFactor,
@@ -1178,13 +1187,11 @@ export async function setOperationWorkInstruction(
     .select("id")
     .maybeSingle();
   if (updated.error) {
-    return ctx.error(
-      "internal",
-      "Failed to save the work instruction",
-      updated.error
-    );
+    return new InternalFailure("Failed to save the work instruction", {
+      cause: updated.error
+    });
   }
-  if (!updated.data) return ctx.error("notFound", "Operation not found");
+  if (!updated.data) return new NotFoundRefusal("Operation not found");
   return { id: updated.data.id };
 }
 
@@ -1643,7 +1650,7 @@ export async function refuseUnlessOwned(
   ctx: ServiceContext,
   table: CompanyScopedTable,
   match: { id: string } & Record<string, string>
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   try {
     await requireCompanyRecord(
       ctx.asSystem.supabase,
@@ -1654,7 +1661,7 @@ export async function refuseUnlessOwned(
     return null;
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;
-    return ctx.error(
+    return refusal(
       thrown.status === 404 ? "notFound" : "internal",
       await thrown.text()
     );
@@ -1672,15 +1679,14 @@ export async function refuseUnlessOwned(
 export function refuseKeyWithout(
   ctx: ServiceContext,
   required: PageGate | AnyOfGate
-): CarbonError | null {
+): ServiceError | null {
   if (ctx.actor.type !== "apiKey" || ctx.can(required)) return null;
   const named = (gate: PageGate) =>
     Object.entries(gate)
       .map(([page, level]) => `${page}: ${level}`)
       .join(", ");
   const gates = "anyOf" in required ? required.anyOf : [required];
-  return ctx.error(
-    "forbidden",
+  return new ForbiddenRefusal(
     `This API key needs ${
       gates.length === 1
         ? named(gates[0]!)
@@ -2156,7 +2162,7 @@ export async function editableActionTask(
   ctx: ServiceContext,
   entityType: SyncedEntityType,
   actionId: string
-): Promise<ActionTaskWithParent | CarbonError> {
+): Promise<ActionTaskWithParent | ServiceError> {
   const client = ctx.asCaller.supabase;
   const task = await getActionTaskWithParent(
     client,
@@ -2171,11 +2177,11 @@ export async function editableActionTask(
       actionId,
       ctx.company.id
     );
-    return refusal ? ctx.error("rule", refusal) : task;
+    return refusal ? new RuleRefusal(refusal) : task;
   }
   if (entityType !== "changeOrderActionTask") return task;
 
-  const notFound = ctx.error("notFound", "Could not find change notice");
+  const notFound = new NotFoundRefusal("Could not find change notice");
   if (!task.parentId) return notFound;
   const notice = await client
     .from("changeOrder")
@@ -2185,7 +2191,7 @@ export async function editableActionTask(
     .maybeSingle();
   if (notice.error || !notice.data) return notFound;
   if (!canEditChangeNoticeWorkflow(notice.data.status)) {
-    return ctx.error("rule", changeNoticeLockedMessage(notice.data.status));
+    return new RuleRefusal(changeNoticeLockedMessage(notice.data.status));
   }
   return task;
 }
@@ -11920,8 +11926,8 @@ export function fromServerFn(
   ctx: ServiceContext,
   error: { status: number; message: string },
   fallback: string
-): CarbonError {
-  return serverFnRefusal(ctx, error, fallback);
+): ServiceError {
+  return serverFnRefusal(error, fallback);
 }
 const createDocumentLogger = getLogger("erp", "shared", "create");
 
