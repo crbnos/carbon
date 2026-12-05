@@ -674,7 +674,7 @@ export function SortableListItemPanel({
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+          transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
           className="flex w-full flex-col overflow-hidden"
         >
           <div className="w-full p-2">{children}</div>

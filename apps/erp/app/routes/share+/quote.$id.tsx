@@ -1752,8 +1752,8 @@ export const ErrorMessage = ({
             transition={{
               delay: 0.5,
               type: "spring",
-              stiffness: 200,
-              damping: 10
+              duration: 0.3,
+              bounce: 0
             }}
           >
             <span className="text-2xl font-semibold text-muted-foreground">

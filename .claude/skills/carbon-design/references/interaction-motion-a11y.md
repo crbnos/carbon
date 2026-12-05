@@ -38,7 +38,7 @@ Motion is sparse and functional (framer-motion in ~43 files; no page transitions
 
 - **Durations:** 150–200ms default (`duration-150`, `duration-200`); 75ms for press; ≤300ms for panels. Nothing slow.
 - **Easing:** `ease-out`; sidebar/panels ease-out-quint `cubic-bezier(0.23,1,0.32,1)`.
-- **Transitions are property-scoped:** `transition-colors`, `transition-transform`, `transition-opacity`, `transition-[background-color,color,transform,box-shadow]`. Never `transition-all` in new code.
+- **Transitions are property-scoped:** `transition-colors`, `transition-transform`, `transition-opacity`, `transition-[background-color,color,scale,box-shadow]`. Never `transition-all` in new code.
 - **Press, not hover:** `active:scale-[0.96]` (Button has it). No `hover:scale-*`.
 - **Enter/exit:** overlays animate via primitives (`animate-in fade-in zoom-in-95`) — don't add your own. `AnimatePresence initial={false}` so nothing animates on page load.
 - **Icon swaps:** scale 0.25 → 1, opacity 0 → 1, blur 4px → 0, spring `bounce: 0`, `duration: 0.3`, `AnimatePresence mode="wait" initial={false}` (`apps/mes/app/components/JobOperation/components/Controls.tsx`).
