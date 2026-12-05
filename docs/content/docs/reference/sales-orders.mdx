@@ -73,7 +73,7 @@ A promised date on or after today plus the total lead time always passes, and a 
 | **Stock** | Free stock, then total lead time | Total lead time | The item's own lead time |
 | **Capacity** | Free stock, then the shop's schedule for the shortfall if you make the item | The shop's schedule | The item's own lead time |
 
-Free stock is counted week by week, with weeks starting on Sunday. It is the stock on hand plus open purchase orders and jobs, minus what other sales orders and jobs need. Stock that a later order needs never counts as free, so a new promise can't take it. When a week has enough free stock, the earliest date is the day that week's last supply arrives, or the start of the week if nothing arrives in it.
+Free stock is counted week by week, with weeks starting on Sunday. It is the stock on hand plus open purchase orders and jobs, minus what other sales orders and jobs need. Stock that a later order needs never counts as free, so a new promise can't take it. When a week has enough free stock, the earliest date is the day that week's last supply arrives, or the start of the week if nothing arrives in it. The item's **Planning** tab charts this free stock week by week as **Available to promise**.
 
 The shop's schedule simulates a job for the line on the item's routing, placed after the jobs already in the queue. An item with no routing uses its total lead time instead.
 

@@ -5694,6 +5694,9 @@ msgstr "Business 플랜에서 사용 가능"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "가용 또는 보류 상태의 시리얼 및 배치입니다. 가용 상태의 항목은 검사 처리가 끝날 때까지 보류 상태가 됩니다."
 
+msgid "Available to promise"
+msgstr "가용 약속량"
+
 msgid "Avatar style"
 msgstr "아바타 스타일"
 
@@ -14617,6 +14620,9 @@ msgstr "이중 승인 강제 활성화"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised}까지의 가용 재고는 {free}뿐입니다."
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "새 수주를 약속할 수 있는 주별 가용 재고 — 점선 계단선."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "기존 시스템 동결, 신규 거래 없음"
@@ -30993,8 +30999,8 @@ msgstr "공급 / 소요량"
 msgid "Supply & Demand"
 msgstr "공급 & 소요량"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "공급 및 소요량 차트({weeks}주): 예상 재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks}주 공급·소요량 차트: 예상 현재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다. 이번 주 가용 약속량은 {free}입니다."
 
 msgid "Supply and demand chart: no data."
 msgstr "공급 및 소요량 차트: 데이터가 없습니다."

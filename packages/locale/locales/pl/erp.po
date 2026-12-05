@@ -5694,6 +5694,9 @@ msgstr "Dostępne w planie Business"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Dostępne lub wstrzymane numery seryjne i partie produkcyjne. Dostępne zostaną wstrzymane do czasu rozstrzygnięcia kontroli."
 
+msgid "Available to promise"
+msgstr "Dostępny do realizacji"
+
 msgid "Avatar style"
 msgstr "Styl awatara"
 
@@ -14617,6 +14620,9 @@ msgstr "Zasada czterech oczu włączona"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Wolny zapas na {promised} to tylko {free}."
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "Wolny zapas w każdym tygodniu, w którym można by obiecać nowe zamówienie sprzedaży — przerywana linia krokowa."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Zamroź stary system, brak nowych transakcji"
@@ -30993,8 +30999,8 @@ msgstr "Pokrycie / Zapotrzebowanie"
 msgid "Supply & Demand"
 msgstr "Pokrycie i zapotrzebowanie"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany stan na magazynie zaczyna się od {start}, kończy na {end}, najniższy {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany zapas na stanie zaczyna się od {start}, kończy na {end}, najniżej {lowest}; {free} dostępne do realizacji w tym tygodniu."
 
 msgid "Supply and demand chart: no data."
 msgstr "Wykres pokrycia i zapotrzebowania: brak danych."

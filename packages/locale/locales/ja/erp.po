@@ -5694,6 +5694,9 @@ msgstr "ビジネスプランで利用可能"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "利用可能または保留中のシリアル番号とバッチ。利用可能なものは、検査の処分が決まるまで保留中になります。"
 
+msgid "Available to promise"
+msgstr "約束可能数（ATP）"
+
 msgid "Avatar style"
 msgstr "アバターのスタイル"
 
@@ -14617,6 +14620,9 @@ msgstr "四眼チェック制御を有効化"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} までの空き在庫は {free} のみです。"
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "新規の受注に約束できる、週ごとの利用可能在庫（破線のステップ線）。"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "古いシステムをフリーズし、新しいトランザクションを禁止"
@@ -30993,8 +30999,8 @@ msgstr "供給 / 所要量"
 msgid "Supply & Demand"
 msgstr "供給と所要量"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "需給グラフ（{weeks} 週間）: 予測在庫は {start} から始まり {end} で終わります。最低値は {lowest} です。"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} 週間の供給と所要量のチャート：手持在庫の予測は {start} で始まり、{end} で終わり、最低は {lowest} です。今週の約束可能数は {free} です。"
 
 msgid "Supply and demand chart: no data."
 msgstr "需給グラフ: データがありません。"

@@ -5694,6 +5694,9 @@ msgstr "在商业计划中可用"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "可用或搁置状态的序列号与生产批次。可用项在检验处置前将转为搁置。"
 
+msgid "Available to promise"
+msgstr "可用承诺量"
+
 msgid "Avatar style"
 msgstr "头像风格"
 
@@ -14617,6 +14620,9 @@ msgstr "四眼原则强制执行已启用"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "截至 {promised} 的可用库存仅为 {free}。"
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "每周可用于承诺新销售订单的可用库存，即虚线阶梯线。"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "冻结旧系统，禁止新交易"
@@ -30993,8 +30999,8 @@ msgstr "供应/需求"
 msgid "Supply & Demand"
 msgstr "供应与需求"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} 周供需图表：预计库存起始为 {start}，结束为 {end}，最低为 {lowest}。"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "供需图，覆盖 {weeks} 周：预计现有库存从 {start} 开始，到 {end} 结束，最低为 {lowest}；本周可用承诺量为 {free}。"
 
 msgid "Supply and demand chart: no data."
 msgstr "供需图表：暂无数据。"

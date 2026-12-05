@@ -5694,6 +5694,9 @@ msgstr "बिज़नेस प्लान पर उपलब्ध"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "उपलब्ध या होल्ड पर सीरियल और बैच। उपलब्ध वाले निरीक्षण का निपटारा होने तक होल्ड पर चले जाते हैं।"
 
+msgid "Available to promise"
+msgstr "वादे हेतु उपलब्ध"
+
 msgid "Avatar style"
 msgstr "अवतार शैली"
 
@@ -14617,6 +14620,9 @@ msgstr "चार-आंखें प्रवर्तन सक्षम क�
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} तक मुक्त स्टॉक केवल {free} है।"
+
+msgid "Free stock each week that a new sales order could be promised — the dashed step line."
+msgstr "हर सप्ताह का वह मुक्त स्टॉक जो किसी नए विक्रय आदेश को देने योग्य हो — बिंदीदार चरण रेखा।"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "पुरानी प्रणाली को फ्रीज करें, कोई नया लेनदेन नहीं"
@@ -30993,8 +30999,8 @@ msgstr "आपूर्ति / मांग"
 msgid "Supply & Demand"
 msgstr "आपूर्ति और मांग"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} सप्ताहों पर आपूर्ति और मांग चार्ट: अनुमानित हाथ में स्टॉक {start} से शुरू होकर {end} पर समाप्त, न्यूनतम {lowest}।"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} सप्ताह का आपूर्ति और मांग चार्ट: हाथ में अनुमानित स्टॉक {start} से शुरू होकर {end} पर समाप्त होता है, सबसे कम {lowest}; इस सप्ताह {free} वादे हेतु उपलब्ध।"
 
 msgid "Supply and demand chart: no data."
 msgstr "आपूर्ति और मांग चार्ट: कोई डेटा नहीं।"
