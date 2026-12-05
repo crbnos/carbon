@@ -17,6 +17,7 @@ import {
   seed,
   USER
 } from "@tests/helpers/company";
+import { addPart } from "@tests/helpers/method";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -42,7 +43,7 @@ let sourceMethodId: string;
 let targetMethodId: string;
 const quoteId = () => `${f.prefix}-quote`;
 
-test.beforeAll(async ({ db }) => {
+test.beforeEach(async ({ db }) => {
   f = await createCompany(db);
   toolId = `${f.prefix}-tool`;
   const targetItemId = `${f.prefix}-target`;
@@ -238,7 +239,7 @@ async function stepLinks(
   const { rows: parts } = await sql<{
     step: string;
     itemId: string;
-    quantity: number;
+    quantity: number | null;
     atOperation: boolean;
   }>`
     SELECT step."name" AS "step", m."itemId", link."quantity"::float AS "quantity",
@@ -248,6 +249,7 @@ async function stepLinks(
     JOIN ${table("OperationStep")} step ON step."id" = ${column("link", "*OperationStepId")}
     JOIN ${table("Operation")} op ON op."id" = step."operationId"
     WHERE ${sql.ref(`m.${scope}`)} = ${value} AND ${sql.ref(`op.${scope}`)} = ${value}
+      AND m."companyId" = ${f.companyId} AND op."companyId" = ${f.companyId}
   `.execute(f.db);
   const { rows: tools } = await sql<{ step: string; toolId: string }>`
     SELECT step."name" AS "step", tool."toolId"
@@ -256,6 +258,7 @@ async function stepLinks(
     JOIN ${table("OperationStep")} step ON step."id" = ${column("link", "*OperationStepId")}
     JOIN ${table("Operation")} op ON op."id" = step."operationId"
     WHERE op."id" = tool."operationId" AND ${sql.ref(`op.${scope}`)} = ${value}
+      AND op."companyId" = ${f.companyId} AND tool."companyId" = ${f.companyId}
   `.execute(f.db);
   return { parts, tools };
 }
@@ -283,9 +286,19 @@ async function quoteMakeMethodOf(line: "a" | "b") {
       .selectFrom("quoteMakeMethod")
       .select("id")
       .where("quoteLineId", "=", `${quoteId()}-${line}`)
+      .where("companyId", "=", f.companyId)
       .where("parentMaterialId", "is", null)
       .executeTakeFirstOrThrow()
   ).id;
+}
+
+async function copyToQuoteLine(line: "a" | "b") {
+  await getMethod(context(), {
+    type: "itemToQuoteLine",
+    sourceId: f.assemblyId,
+    targetId: `${quoteId()}:${quoteId()}-${line}`,
+    parts: ALL_PARTS
+  });
 }
 
 test("the source method links its part and tool to the step", async () => {
@@ -348,12 +361,7 @@ test("a job saved back to an item keeps them", async () => {
 });
 
 test("a method copied to a quote line, and on from it, keeps them", async () => {
-  await getMethod(context(), {
-    type: "itemToQuoteLine",
-    sourceId: f.assemblyId,
-    targetId: `${quoteId()}:${quoteId()}-a`,
-    parts: ALL_PARTS
-  });
+  await copyToQuoteLine("a");
   expect(await quoteLineLinks("a")).toEqual(kept());
 
   await getMethod(context(), {
@@ -399,6 +407,8 @@ test("a method copied to a quote line, and on from it, keeps them", async () => 
 });
 
 test("a copied quote keeps them on its lines", async () => {
+  await copyToQuoteLine("a");
+  await copyToQuoteLine("b");
   const result = await getMethod(context(), {
     type: "quoteToQuote",
     sourceId: quoteId(),
@@ -416,3 +426,101 @@ test("a copied quote keeps them on its lines", async () => {
     expect(await stepLinks("quote", "quoteLineId", line.id)).toEqual(kept());
   }
 });
+
+test.for([
+  { label: "split", sourceQuantity: 1, expectedQuantity: 2 },
+  { label: "full-line", sourceQuantity: null, expectedQuantity: null }
+])(
+  "a quote converted to a job preserves $label step quantities in the successor's units",
+  async ({ sourceQuantity, expectedQuantity }) => {
+    const successorId = await addPart(f, "successor");
+    await seed(f, async (trx) => {
+      const material = await trx
+        .selectFrom("methodMaterial")
+        .select(["id", "methodOperationId"])
+        .where("makeMethodId", "=", sourceMethodId)
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow();
+      const secondStep = await trx
+        .insertInto("methodOperationStep")
+        .values({
+          operationId: material.methodOperationId!,
+          name: "Fit the second bracket",
+          type: "Task",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .updateTable("methodMaterialStep")
+        .set({ quantity: sourceQuantity })
+        .where("methodMaterialId", "=", material.id)
+        .execute();
+      await trx
+        .insertInto("methodMaterialStep")
+        .values({
+          methodMaterialId: material.id,
+          methodOperationStepId: secondStep.id,
+          quantity: sourceQuantity
+        })
+        .execute();
+    });
+    await copyToQuoteLine("a");
+
+    const { jobId } = await createJob(f, "superseded");
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("itemSupersession")
+        .values({
+          itemId: f.partId,
+          successorItemId: successorId,
+          supersessionMode: "Prefer New",
+          successorEffectivityDate: "2027-03-01",
+          conversionFactor: 2,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("job")
+        .set({ startDate: "2027-03-01" })
+        .where("id", "=", jobId)
+        .where("companyId", "=", f.companyId)
+        .execute();
+    });
+
+    await getMethod(context(), {
+      type: "quoteLineToJob",
+      sourceId: `${quoteId()}:${quoteId()}-a`,
+      targetId: jobId,
+      parts: ALL_PARTS
+    });
+
+    // Two old units become four successor units; each split step takes two.
+    const materials = await f.db
+      .selectFrom("jobMaterial")
+      .select(["itemId", "quantity", "substitutionFactor"])
+      .where("jobId", "=", jobId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    expect(materials).toEqual([
+      { itemId: successorId, quantity: 4, substitutionFactor: 2 }
+    ]);
+    const { parts } = await stepLinks("job", "jobId", jobId);
+    expect(parts.sort((a, b) => a.step.localeCompare(b.step))).toEqual([
+      {
+        step: "Fit the bracket",
+        itemId: successorId,
+        quantity: expectedQuantity,
+        atOperation: true
+      },
+      {
+        step: "Fit the second bracket",
+        itemId: successorId,
+        quantity: expectedQuantity,
+        atOperation: true
+      }
+    ]);
+  }
+);

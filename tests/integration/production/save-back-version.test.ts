@@ -16,9 +16,12 @@ import {
   seed,
   USER
 } from "@tests/helpers/company";
+import type { Db } from "@tests/helpers/database";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import { createMakeMethodVersion } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 
@@ -108,13 +111,13 @@ async function addRouting(
     .execute();
 }
 
-const context = () =>
+const context = (db: Db = f.db) =>
   createServiceContext({
     actor: SYSTEM,
     company: { id: f.companyId, groupId: f.groupId },
     caller: client,
     system: () => client,
-    pg: () => f.db,
+    pg: () => db,
     kv: () => {
       throw new Error("No operation here reads the cache");
     }
@@ -426,4 +429,155 @@ test("a sub-assembly with no make method left fails the save-back only when its 
     operations: [],
     materials: [{ itemId: f.partId, quantity: 4, atOwnOperation: false }]
   });
+});
+
+test("concurrent saves replace an empty method with one complete routing and BOM", async ({
+  connect
+}) => {
+  const { jobId } = await createJob(f, "concurrent-save");
+  const target = await f.db
+    .insertInto("makeMethod")
+    .values({
+      itemId: f.assemblyId,
+      version: 101,
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const holder = await connect();
+  const writers = await Promise.all([connect(), connect()]);
+  const pids = await Promise.all(writers.map(backendPid));
+  const saves: Promise<unknown>[] = [];
+
+  try {
+    await holder.transaction().execute(async (trx) => {
+      // Both saves start before either can insert into the empty target.
+      await trx
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("id", "=", target.id)
+        .where("companyId", "=", f.companyId)
+        .forUpdate()
+        .execute();
+      saves.push(
+        ...writers.map((db) =>
+          getMethod(context(db), {
+            type: "jobToItem",
+            sourceId: jobId,
+            targetId: target.id,
+            parts: ALL_PARTS
+          })
+        )
+      );
+      void Promise.allSettled(saves);
+      await vi.waitUntil(
+        async () => {
+          const { rows } = await sql<{ count: number }>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE pid = ANY(${pids}) AND wait_event_type = 'Lock'
+          `.execute(trx);
+          return rows[0]?.count === writers.length;
+        },
+        { timeout: 15_000, interval: 20 }
+      );
+    });
+    await Promise.all(saves);
+    expect(await contents(target.id)).toEqual({
+      operations: ["Assemble"],
+      materials: [{ itemId: f.partId, quantity: 2, atOwnOperation: true }]
+    });
+  } finally {
+    await Promise.allSettled(saves);
+  }
+});
+
+test("a save keeps material quantities and step splits from the same source snapshot", async ({
+  connect
+}) => {
+  const { jobId, operationId, materialId } = await createJob(
+    f,
+    "snapshot-save"
+  );
+  const step = await f.db
+    .insertInto("jobOperationStep")
+    .values({
+      operationId,
+      name: "Fit the bracket",
+      type: "Task",
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await f.db
+    .insertInto("jobMaterialStep")
+    .values({
+      jobMaterialId: materialId,
+      jobOperationStepId: step.id,
+      quantity: 1
+    })
+    .execute();
+  const target = await f.db
+    .insertInto("makeMethod")
+    .values({
+      itemId: f.assemblyId,
+      version: 102,
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const holder = await connect();
+  const writer = await connect();
+  const holderPid = await backendPid(holder);
+  const writerPid = await backendPid(writer);
+  let save: Promise<unknown> | undefined;
+
+  try {
+    await holder.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("id", "=", target.id)
+        .where("companyId", "=", f.companyId)
+        .forUpdate()
+        .execute();
+      save = getMethod(context(writer), {
+        type: "jobToItem",
+        sourceId: jobId,
+        targetId: target.id,
+        parts: ALL_PARTS
+      });
+      void Promise.allSettled([save]);
+      await waitUntilBlocked(trx, holderPid, writerPid);
+
+      // Editing the source during a save must not splice the new step split
+      // onto a BOM quantity the save already read.
+      await f.db.transaction().execute(async (edit) => {
+        await edit
+          .updateTable("jobMaterial")
+          .set({ quantity: 6, estimatedQuantity: 6 })
+          .where("id", "=", materialId)
+          .where("companyId", "=", f.companyId)
+          .execute();
+        await edit
+          .updateTable("jobMaterialStep")
+          .set({ quantity: 3 })
+          .where("jobMaterialId", "=", materialId)
+          .where("jobOperationStepId", "=", step.id)
+          .execute();
+      });
+    });
+    await save;
+    const { rows } = await sql<{ quantity: number; stepQuantity: number }>`
+      SELECT m."quantity"::float AS quantity, s."quantity"::float AS "stepQuantity"
+      FROM "methodMaterial" m
+      JOIN "methodMaterialStep" s ON s."methodMaterialId" = m.id
+      WHERE m."makeMethodId" = ${target.id} AND m."companyId" = ${f.companyId}
+    `.execute(f.db);
+    expect(rows).toEqual([{ quantity: 2, stepQuantity: 1 }]);
+  } finally {
+    if (save) await Promise.allSettled([save]);
+  }
 });
