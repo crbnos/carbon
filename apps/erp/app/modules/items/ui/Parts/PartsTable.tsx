@@ -741,6 +741,10 @@ const PartsTable = memo((props: PartsTableProps) => {
             label: "Parts with Methods"
           },
           {
+            table: "supplierPart" as const,
+            label: t`Supplier Parts`
+          },
+          {
             table: "supplierPartPrice" as const,
             label: t`Supplier Price Breaks`
           },

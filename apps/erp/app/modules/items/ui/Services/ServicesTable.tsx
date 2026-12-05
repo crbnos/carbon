@@ -574,6 +574,10 @@ const ServicesTable = memo((props: ServicesTableProps) => {
           {
             table: "service" as const,
             label: t`Services`
+          },
+          {
+            table: "supplierPart" as const,
+            label: t`Supplier Parts`
           }
         ]}
         primaryAction={
