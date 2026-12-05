@@ -142,10 +142,13 @@ export const setItemTrackingType = defineServiceFn({
 });
 
 /**
- * Change items' name, description, manufacturer part number or unit of measure.
+ * Change items' name, description, manufacturer part number, unit of measure
+ * or whether each is a kit of loose parts.
  *
  * @remarks
- * A field left out is unchanged; every item gets the same value.
+ * A field left out is unchanged; every item gets the same value. A
+ * `looseKit` item pulled into a job is scrapped by the parts inside it, not
+ * whole (`getScrappableParts`).
  *
  * @mcp
  */
@@ -155,7 +158,13 @@ export const setItemFields = defineServiceFn({
     name: z.string().optional().describe(itemNameNote),
     description: z.string().optional().describe(itemDescriptionNote),
     mpn: z.string().optional(),
-    unitOfMeasureCode: z.string().optional()
+    unitOfMeasureCode: z.string().optional(),
+    looseKit: z
+      .boolean()
+      .optional()
+      .describe(
+        "A kit: a container of loose parts whose parts are scrapped and replaced one by one at an operation."
+      )
   }),
   permission: service.itemRule("Edit", { id: "ids" }),
 
@@ -667,7 +676,7 @@ export const createPart = defineServiceFn({
  * `id` is the item id or the part number. A full replace: an optional field
  * left out is cleared (`upsertPart`), including the default storage unit and
  * shelf life. It never changes whether the part is active: `setItemActive`
- * does.
+ * does. `looseKit` left out stays as stored.
  *
  * @mcp
  */
@@ -1948,7 +1957,8 @@ export const createRevision = defineServiceFn({
       mpn: z.string().nullable(),
       replenishmentSystem: z.enum(["Buy", "Make", "Buy and Make"]),
       sourcingType: z.enum(["Specified", "Drop Ship", "Ship from Inventory"]),
-      thumbnailPath: z.string().nullable()
+      thumbnailPath: z.string().nullable(),
+      looseKit: z.boolean().optional()
     }),
     revision: z.string(),
     active: z.boolean().optional()

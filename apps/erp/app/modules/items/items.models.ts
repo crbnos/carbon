@@ -1001,7 +1001,14 @@ export const partFields = itemValidator.merge(
     id: z.string().min(1, { message: "Part ID is required" }).max(255),
     revision: z.string().min(1, { message: "Revision is required" }),
     modelUploadId: zfd.text(z.string().optional()),
-    lotSize: zfd.numeric(z.number().min(0).optional())
+    lotSize: zfd.numeric(z.number().min(0).optional()),
+    // Not a Make to Order kit line (`jobMaterial.kit`).
+    looseKit: zfd
+      .checkbox()
+      .optional()
+      .describe(
+        "A kit: a container of loose parts whose parts are scrapped and replaced one by one at an operation, whatever shelf it sits on."
+      )
   })
 );
 

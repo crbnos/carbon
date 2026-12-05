@@ -1883,6 +1883,9 @@ msgstr "Wyjście ukończonego zlecenia produkcyjnego, przyjęte do zapasów w rz
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Materiał eksploatacyjny to przedmiot fizyczny używany do wykonania części, który może być używany w wielu zleceniach produkcyjnych"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Pojemnik luźnych części, odpisywanych jako braki pojedynczo"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Numer pozycji linii umowy na linii umowy: 4 cyfry, takie jak 0001. Faktura rozliczeniowa projektu pokazuje oddzielną kwotę na CLIN."
 
@@ -18226,6 +18229,9 @@ msgstr "Zajrzyj w przód (tygodnie)"
 
 msgid "Look back (weeks)"
 msgstr "Zajrzyj wstecz (tygodnie)"
+
+msgid "Loose Kit"
+msgstr "Zestaw luzem"
 
 msgid "Loss on Disposal"
 msgstr "Strata na likwidacji"
