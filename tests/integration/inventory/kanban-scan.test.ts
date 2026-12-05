@@ -4,6 +4,7 @@
 
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import {
   type Company,
   seed,
@@ -130,7 +131,7 @@ async function strictKanban(
 }
 
 const messageOf = (scan: Awaited<ReturnType<typeof scanKanban>>) =>
-  scan.data?.type === "job" ? scan.data.message : undefined;
+  scan.isOk() && scan.value.type === "job" ? scan.value.message : undefined;
 
 async function kanbanJob(company: Company, kanbanId: string) {
   const kanban = await company.db
@@ -153,10 +154,10 @@ test("a kanban job that fails the release checks stays Draft and says why", asyn
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expect(scan.error).toBeNull();
+  expectOk(scan);
   const job = await kanbanJob(company, kanbanId);
   expect(job.status).toBe("Draft");
-  expect(scan.data).toMatchObject({
+  expect(scan.unwrap()).toMatchObject({
     type: "job",
     jobId: job.id,
     operationId: null
@@ -173,11 +174,11 @@ test("a kanban job that passes the release checks is released", async ({
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expect(scan.error).toBeNull();
+  expectOk(scan);
   expect(messageOf(scan)).toBeNull();
   const job = await kanbanJob(company, kanbanId);
   expect(job.status).toBe("Ready");
-  expect(scan.data).toMatchObject({ operationId: expect.any(String) });
+  expect(scan.unwrap()).toMatchObject({ operationId: expect.any(String) });
 });
 
 test("a kanban job whose method could not be copied stays Draft and says so", async ({
@@ -194,7 +195,7 @@ test("a kanban job whose method could not be copied stays Draft and says so", as
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expect(scan.error).toBeNull();
+  expectOk(scan);
   const job = await kanbanJob(company, kanbanId);
   expect(job.status).toBe("Draft");
   expect(messageOf(scan)).toContain(job.jobId);
@@ -226,8 +227,8 @@ test("a scan into a storage unit that became non-nettable is refused", async ({
 
   const scan = await scanKanban(context(company), { kanbanId });
 
-  expect(scan.data).toBeNull();
-  expect(scan.error).toMatchObject({
+  expect(valueIn(scan)).toBeNull();
+  expect(expectRefusal(scan)).toMatchObject({
     category: "rule",
     message: expect.stringContaining("MRB Hold")
   });

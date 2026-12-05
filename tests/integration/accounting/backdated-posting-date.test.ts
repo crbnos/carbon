@@ -9,6 +9,7 @@ import {
   getCutoverOpenItems,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { parseDate } from "@internationalized/date";
 import {
   createUnbookedCompany,
@@ -1368,14 +1369,14 @@ test("a caller without Edit on Journal Entries posts today, and not on a past da
     invoiceId,
     postingDate: POSTED
   });
-  expect(refused.error?.status).toBe(403);
+  expect(expectRefusal(refused).status).toBe(403);
   // The refused post gives the claim back.
   expect((await datesOf(company, "salesInvoice", invoiceId)).status).toBe(
     "Draft"
   );
 
   const posted = await operations.postSalesInvoice(caller, { invoiceId });
-  expect(posted.error).toBeNull();
+  expectOk(posted);
   expect((await datesOf(company, "salesInvoice", invoiceId)).postingDate).toBe(
     company.today
   );
@@ -1405,7 +1406,9 @@ test("each operation passes its posting date to the posting", async ({
     }),
     await operations.postMemo(caller, { memoId: memo, postingDate: POSTED })
   ];
-  expect(results.map((result) => result.error)).toEqual([null, null, null]);
+  expect(
+    results.map((result) => (result.isErr() ? result.error : null))
+  ).toEqual([null, null, null]);
   expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual([
     POSTED,
     POSTED,

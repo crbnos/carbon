@@ -5,6 +5,7 @@
 // A change notice's drafts go with it. A new part another draft's bill of
 // material uses goes only when that draft does.
 
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import type { callersOf } from "@tests/helpers/callers";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
@@ -42,7 +43,7 @@ async function noticeWithNewPart(
   ) => {
     const { id: affectedId } = unwrap(
       await items.addChangeNoticeAffectedItem(as.system(), input)
-    );
+    )!;
     return db
       .selectFrom("changeOrderAffectedItem")
       .select(["id", "newItemId", "draftMakeMethodId"])
@@ -133,7 +134,7 @@ test.for(["Version", "Revision"] as const)(
       changeNoticeId: id
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await left()).toEqual({
       notice: 0,
       affected: 0,
@@ -154,7 +155,7 @@ test.for(["Version", "Revision"] as const)(
       id: newPart.id
     });
 
-    expect(result.error?.category).toBe("conflict");
+    expect(expectRefusal(result).category).toBe("conflict");
     expect(await left()).toEqual(before);
   }
 );
@@ -194,12 +195,12 @@ test.for(["Version", "Replacement Part"] as const)(
         changeType
       });
 
-    expect((await change()).error?.category).toBe("conflict");
+    expect(expectRefusal(await change()).category).toBe("conflict");
     expect({ left: await left(), affected: await affected() }).toEqual(before);
 
     // The refusal leaves nothing in the way once the draft is free.
     unwrap(await items.deleteMethodMaterial(as.system(), { id: use.id }));
-    expect((await change()).error).toBeNull();
+    expectOk(await change());
     expect((await affected()).changeType).toBe(changeType);
   }
 );
@@ -271,7 +272,7 @@ test("a new part removed from its change notice can be added again", async ({
     }
   });
 
-  expect(result.error).toBeNull();
+  expectOk(result);
 });
 
 test("a switch is refused when the item has another draft of the type it read", async ({
@@ -329,7 +330,7 @@ test("a switch is refused when the item has another draft of the type it read", 
   });
   const result = await stale.switching;
 
-  expect(result.error?.category).toBe("conflict");
+  expect(expectRefusal(result).category).toBe("conflict");
   expect(
     await company.db
       .selectFrom("changeOrderAffectedItem")

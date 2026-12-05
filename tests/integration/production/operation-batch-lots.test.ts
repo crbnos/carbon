@@ -5,6 +5,7 @@
 // The lots of an operation batch: one pick of a material for all its jobs, the
 // output lot each job gets when the run is completed, and their merge into one.
 
+import { errorIn, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { lotsOf, seedLot, trackedActivities } from "@tests/helpers/lot-stock";
@@ -317,7 +318,7 @@ describe("merging a batch's output lots", () => {
 
     const again = await merge();
 
-    expect(again.error?.category).toBe("rule");
+    expect(expectRefusal(again).category).toBe("rule");
     expect(await outputs(company)).toEqual(before);
   });
 
@@ -328,10 +329,11 @@ describe("merging a batch's output lots", () => {
     const batch = await createActiveBatch(company);
     const before = await outputs(company);
 
-    const { error } = await mergeBatchOutputs(as.system(), {
+    const settled = await mergeBatchOutputs(as.system(), {
       batchId: batch.batchId,
       itemId: company.assemblyId
     });
+    const error = errorIn(settled);
 
     expect(error?.category).toBe("rule");
     expect(await outputs(company)).toEqual(before);

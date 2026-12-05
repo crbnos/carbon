@@ -7,6 +7,7 @@
 //
 import { createHash } from "node:crypto";
 import { redis } from "@carbon/kv";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { keyCaller } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
@@ -60,7 +61,7 @@ describe("requiring two-factor authentication", () => {
         as.employee({ "settings.security": "all" }),
         { requireMfa }
       );
-      expect(result.error).toBeNull();
+      expectOk(result);
       return receivedEvents({ companyId: company.companyId }).map(
         ({ data }) => data.to
       );
@@ -112,12 +113,12 @@ describe("revoking an API key", () => {
     const their = await seedKey(otherCompany);
 
     const foreign = await revokeApiKey(ctx, { id: their.id });
-    expect(foreign.error?.category).toBe("notFound");
+    expect(expectRefusal(foreign).category).toBe("notFound");
     expect(await keysOf(otherCompany, their.id)).toEqual([{ id: their.id }]);
     expect(del).not.toHaveBeenCalled();
 
     const result = await revokeApiKey(ctx, { id: our.id });
-    expect(result).toEqual({ data: { id: our.id }, error: null });
+    expect(expectOk(result)).toEqual({ id: our.id });
     expect(await keysOf(company, our.id)).toEqual([]);
     expect(del.mock.calls.flat().join()).toContain(our.keyHash);
   });

@@ -4,6 +4,7 @@
 
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -107,7 +108,7 @@ describe("a saved view", () => {
       type: "Private"
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     const first = (await views()).find((view) => view.id === ids.first);
     expect(first).toMatchObject({ createdBy: ids.owner, updatedBy: ids.other });
   });
@@ -120,7 +121,7 @@ describe("a saved view", () => {
       ]
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await views()).toEqual([
       expect.objectContaining({
         id: ids.first,
@@ -146,7 +147,7 @@ describe("a saved view", () => {
       ]
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(await views()).toEqual(before);
   });
 });

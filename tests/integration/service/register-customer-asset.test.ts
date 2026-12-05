@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectRefusal } from "@carbon/testing/result";
 import {
   type ServiceCompany,
   createServiceCompany
@@ -48,7 +49,7 @@ test("a customer of another company cannot own a registered asset", async ({
     customerId: otherCompany.customerId
   });
 
-  expect(result.error?.category).toBe("notFound");
+  expect(expectRefusal(result).category).toBe("notFound");
   const rows = await db
     .selectFrom("customerAsset")
     .select("id")

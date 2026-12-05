@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expectRefusal, valueIn } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
@@ -109,8 +110,8 @@ for (const { status, intent, receivedComplete } of refusals) {
       { lineId, purchaseOrderId, intent }
     );
 
-    expect(result.data).toBeNull();
-    expect(result.error).toMatchObject({
+    expect(valueIn(result)).toBeNull();
+    expect(expectRefusal(result)).toMatchObject({
       category: "rule",
       message:
         "Receiving can only be closed or reopened on a released purchase order"

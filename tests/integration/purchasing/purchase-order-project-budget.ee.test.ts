@@ -7,6 +7,7 @@
 // Finalizing a purchase order checks its project lines against the project's
 // budget: the only budget gate an API caller meets.
 
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { seed } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { createBuyer } from "@tests/helpers/purchasing";
@@ -107,8 +108,8 @@ test("finalizing an order that takes a Block project over its budget is refused"
 
   const result = await f.finalize();
 
-  expect(result.data).toBeNull();
-  expect(result.error).toMatchObject({
+  expect(valueIn(result)).toBeNull();
+  expect(expectRefusal(result)).toMatchObject({
     category: "rule",
     message: expect.stringContaining("TP-1")
   });
@@ -125,13 +126,10 @@ test("a planned order's own saved commitment is left out of its check", async ({
     budget: 100
   });
 
-  expect(await f.finalize()).toEqual({
-    data: {
-      purchaseOrderId: f.ids.order,
-      needsApproval: true,
-      budgetWarning: null
-    },
-    error: null
+  expect(expectOk(await f.finalize())).toEqual({
+    purchaseOrderId: f.ids.order,
+    needsApproval: true,
+    budgetWarning: null
   });
   expect(await f.order()).toEqual({ status: "Needs Approval" });
 });
@@ -141,13 +139,10 @@ test("finalizing an order that takes a Warn project over its budget goes on and 
 }) => {
   const f = await planProjectOrder(db, { budgetControl: "Warn", budget: 99 });
 
-  expect(await f.finalize()).toEqual({
-    data: {
-      purchaseOrderId: f.ids.order,
-      needsApproval: true,
-      budgetWarning: expect.stringContaining("TP-1")
-    },
-    error: null
+  expect(expectOk(await f.finalize())).toEqual({
+    purchaseOrderId: f.ids.order,
+    needsApproval: true,
+    budgetWarning: expect.stringContaining("TP-1")
   });
   expect(await f.order()).toEqual({ status: "Needs Approval" });
 });

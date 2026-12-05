@@ -5,6 +5,7 @@
 // Matching pairs the seller's and the buyer's side of one intercompany trade.
 // Each side then names the other's journal line, which eliminations read.
 
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { insertCompany, newCompany, seed, USER } from "@tests/helpers/company";
 import { type Db, withoutTriggers } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
@@ -134,7 +135,7 @@ test("the two sides of a trade are matched, each to the other's journal line, on
 
   const result = await runIntercompanyMatching(group.ctx, {});
 
-  expect(result.error).toBeNull();
+  expectOk(result);
   const matched = new Map([
     [sale, ["Matched", purchase]],
     [purchase, ["Matched", sale]]
@@ -146,7 +147,7 @@ test("the two sides of a trade are matched, each to the other's journal line, on
     amount: 300.015
   });
   const again = await runIntercompanyMatching(group.ctx, {});
-  expect(again.error).toBeNull();
+  expectOk(again);
   expect(await tradesOf(db, group)).toEqual(
     new Map([...matched, [later, ["Unmatched", null]]])
   );
@@ -166,7 +167,7 @@ test.for([
 
     const result = await runIntercompanyMatching(group.ctx, {});
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await tradesOf(db, group)).toEqual(
       new Map(lines.map((line) => [line, ["Unmatched", null]]))
     );
@@ -188,7 +189,7 @@ test("two sales of one amount are matched to one purchase each", async ({
 
   const result = await runIntercompanyMatching(group.ctx, {});
 
-  expect(result.error).toBeNull();
+  expectOk(result);
   const trades = await tradesOf(db, group);
   for (const sale of sales) {
     const [status, purchase] = trades.get(sale)!;
@@ -208,7 +209,7 @@ test("a purchase is matched to one of two sales of its amount, and the other sal
 
   const result = await runIntercompanyMatching(group.ctx, {});
 
-  expect(result.error).toBeNull();
+  expectOk(result);
   const statuses = [...(await tradesOf(db, group)).values()].map(
     ([status]) => status
   );
@@ -227,7 +228,7 @@ test("another group's trades are neither matched nor matchable from here", async
   const unmatched = new Map(lines.map((line) => [line, ["Unmatched", null]]));
 
   const own = await runIntercompanyMatching(group.ctx, {});
-  expect(own.error).toBeNull();
+  expectOk(own);
   expect(await tradesOf(db, other)).toEqual(unmatched);
 
   // Asked for the other group by someone who works in neither of its companies.
@@ -239,7 +240,7 @@ test("another group's trades are neither matched nor matchable from here", async
     }),
     {}
   );
-  expect(foreign.error).toMatchObject({
+  expect(expectRefusal(foreign)).toMatchObject({
     category: "rule",
     message: "Insufficient permissions to match intercompany transactions"
   });

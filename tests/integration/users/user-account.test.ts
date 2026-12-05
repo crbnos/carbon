@@ -5,6 +5,7 @@
 // There
 // is no file storage here: each delete sent to it is recorded.
 
+import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, seed } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
@@ -99,7 +100,7 @@ describe("changing one's own avatar", () => {
         }
       );
 
-      expect(result.error === null).toBe(removed !== null);
+      expect(errorIn(result) === null).toBe(removed !== null);
       expect(deleted).toEqual((removed ?? []).map(own));
       expect(await avatar()).toEqual({
         avatarUrl: own(removed === null ? previous : next)
@@ -168,7 +169,7 @@ describe("an attribute's value", () => {
         as.employee(held, { userId }),
         value(id, other)
       );
-      expect(refused.error?.category).toBe("forbidden");
+      expect(expectRefusal(refused).category).toBe("forbidden");
     }
     expect(await valuesOf(company, id)).toEqual([]);
 
@@ -176,7 +177,7 @@ describe("an attribute's value", () => {
       as.employee({ "people.attributes": ["update"] }, { userId }),
       value(id, other)
     );
-    expect(changed.error).toBeNull();
+    expectOk(changed);
     expect(await valuesOf(company, id)).toEqual([
       { userId: other, valueText: "Blue" }
     ]);
@@ -193,7 +194,7 @@ describe("an attribute's value", () => {
     const managed = await attribute(otherCompany, false);
 
     const own = await upsertAttributeValue(ctx, value(selfManaged, userId));
-    expect(own.error).toBeNull();
+    expectOk(own);
     expect(await valuesOf(company, selfManaged)).toEqual([
       { userId, valueText: "Blue" }
     ]);
@@ -220,7 +221,7 @@ describe("an attribute's value", () => {
       })
     ];
     for (const result of results) {
-      expect(result.error?.category).toBe("forbidden");
+      expect(expectRefusal(result).category).toBe("forbidden");
     }
     expect(await valuesOf(company, managed)).toEqual([
       { userId, valueText: "Kept" }

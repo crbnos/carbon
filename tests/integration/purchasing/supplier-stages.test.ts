@@ -7,6 +7,7 @@
 // Supplier stages: who
 // reads them, and what deleting one leaves behind.
 
+import { expectOk } from "@carbon/testing/result";
 import { testId } from "@tests/helpers/database";
 import { type Buyer, createBuyer } from "@tests/helpers/purchasing";
 import { expect, test } from "@tests/helpers/test";
@@ -147,7 +148,7 @@ test("renaming a stage keeps its color, and null clears it", async ({ db }) => {
       name: "Trial"
     }
   );
-  expect(renamed.error).toBeNull();
+  expectOk(renamed);
   expect(await colorOf()).toBe("green");
 
   const cleared = await purchasing.updateSupplierStage(
@@ -158,6 +159,6 @@ test("renaming a stage keeps its color, and null clears it", async ({ db }) => {
       color: null
     }
   );
-  expect(cleared.error).toBeNull();
+  expectOk(cleared);
   expect(await colorOf()).toBeNull();
 });

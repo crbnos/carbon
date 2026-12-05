@@ -5,6 +5,7 @@
 // Make, on the production plan: the planner's suggested orders become planned
 // jobs, and what each of them answers leaves the plan.
 
+import { expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, unwrap } from "@tests/helpers/company";
 import { setMethod } from "@tests/helpers/method";
 import {
@@ -228,7 +229,7 @@ test("an order with no start is late when its due date leaves too little lead ti
     place(company, [{ ...late.order, startDate: null }])
   );
 
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await jobs(company)).toEqual([]);
   expect(await planOf(company, late)).toEqual(STILL_PLANNED);
   expect(await supply(company)).toEqual([]);
@@ -253,7 +254,7 @@ test.for(["manufacturingBlocked", "requiresConfiguration"] as const)(
       place(company, [suggestion.order])
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(await jobs(company)).toEqual([]);
     expect(await planOf(company, suggestion)).toEqual(STILL_PLANNED);
   }
@@ -277,8 +278,8 @@ test("another company's part and location are refused", async ({
     items: [{ id: company.assemblyId, orders: [order] }]
   });
 
-  expect(theirPart.error?.category).toBe("notFound");
-  expect(theirLocation.error?.category).toBe("notFound");
+  expect(expectRefusal(theirPart).category).toBe("notFound");
+  expect(expectRefusal(theirLocation).category).toBe("notFound");
   expect(await jobs(company)).toEqual([]);
   expect(await jobs(otherCompany)).toEqual([]);
 });

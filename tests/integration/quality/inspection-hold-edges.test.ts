@@ -5,6 +5,12 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection as dispositionWithReason } from "@carbon/database/quality";
 import {
+  errorIn,
+  expectOk,
+  expectRefusal,
+  valueIn
+} from "@carbon/testing/result";
+import {
   createCompany,
   type Company,
   seed,
@@ -621,7 +627,7 @@ describe("goods-in inspection hold edges", () => {
       id: lot,
       createNcr: true
     });
-    expect(partial.error?.message).toMatch(/issue type/);
+    expect(expectRefusal(partial).message).toMatch(/issue type/);
     expect(await statusOf(lot)).toBe("In Progress");
   });
 
@@ -636,17 +642,17 @@ describe("goods-in inspection hold edges", () => {
         reason: "Suspected counterfeit"
       });
     const first = await reject();
-    expect(first.error).toBeNull();
+    expectOk(first);
     const second = await reject();
-    expect(second.error).toBeNull();
-    expect(second.data?.issueId).toBe(first.data?.issueId);
+    expectOk(second);
+    expect(valueIn(second)?.issueId).toBe(valueIn(first)?.issueId);
     expect(
       await f.db
         .selectFrom("nonConformanceInspection")
         .select("nonConformanceId")
         .where("inspectionId", "=", lotId)
         .execute()
-    ).toEqual([{ nonConformanceId: first.data!.issueId }]);
+    ).toEqual([{ nonConformanceId: first.unwrap()!.issueId }]);
   });
 
   test("Use As Is on a lot counted short restores only what the reject wrote off", async () => {
@@ -673,8 +679,8 @@ describe("goods-in inspection hold edges", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejected.error).toBeNull();
-    const issueId = rejected.data!.issueId!;
+    expectOk(rejected);
+    const issueId = rejected.unwrap()!.issueId!;
     expect(await untrackedAt(unitOf("short"))).toBe(0);
 
     await seed(f, (trx) =>
@@ -734,8 +740,8 @@ describe("goods-in inspection hold edges", () => {
         createNcr: true
       })
     );
-    expect(partial.error).toBeNull();
-    return { ...received, issueId: partial.data!.issueId! };
+    expectOk(partial);
+    return { ...received, issueId: partial.unwrap()!.issueId! };
   };
 
   test("a receipt void refuses an untracked Partial lot", async () => {
@@ -835,14 +841,14 @@ describe("goods-in inspection hold edges", () => {
       createNcr: true,
       reason: "Transit damage"
     });
-    expect(rejectedA.error).toBeNull();
+    expectOk(rejectedA);
     const rejectedB = await quality.rejectInspection(ctx, {
       id: b.lotId,
       createNcr: false,
       reason: "Transit damage"
     });
-    expect(rejectedB.error).toBeNull();
-    const issueId = rejectedA.data!.issueId!;
+    expectOk(rejectedB);
+    const issueId = rejectedA.unwrap()!.issueId!;
     await seed(f, async (trx) => {
       await trx
         .insertInto("nonConformanceInspection")
@@ -967,7 +973,7 @@ describe("goods-in inspection hold edges", () => {
       acceptedQuantity: 2,
       createNcr: true
     });
-    expect(partial.error?.message).toMatch(/in the held storage unit/);
+    expect(expectRefusal(partial).message).toMatch(/in the held storage unit/);
     expect(await statusOf(first.lotId)).toBe("Pending");
     expect(await untrackedAt(unitOf("partshare"))).toBe(14);
   });
@@ -1070,7 +1076,7 @@ describe("goods-in inspection hold edges", () => {
         createNcr: true
       })
     );
-    expect(partial.error).toBeNull();
+    expectOk(partial);
     await expect(
       f.db
         .insertInto("itemLedger")
@@ -1122,7 +1128,7 @@ describe("goods-in inspection hold edges", () => {
         createNcr: true
       })
     );
-    expect(partial.error).toBeNull();
+    expectOk(partial);
     const lot = await f.db
       .selectFrom("inspection")
       .select("storageUnitId")
@@ -1130,7 +1136,7 @@ describe("goods-in inspection hold edges", () => {
       .executeTakeFirstOrThrow();
     expect(lot.storageUnitId).toBeNull();
 
-    const issueId = partial.data!.issueId!;
+    const issueId = partial.unwrap()!.issueId!;
     await seed(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
@@ -1192,8 +1198,8 @@ describe("goods-in inspection hold edges", () => {
         createNcr: true
       })
     );
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expectOk(partial);
+    const issueId = partial.unwrap()!.issueId!;
     await seed(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
@@ -1234,7 +1240,7 @@ describe("goods-in inspection hold edges", () => {
       acceptedQuantity: 2,
       createNcr: true
     });
-    expect(partial.error?.message).toMatch(/in the held storage unit/);
+    expect(expectRefusal(partial).message).toMatch(/in the held storage unit/);
     expect(await statusOf(legacy.lotId)).toBe("Pending");
     expect(await untrackedAt(unitOf("legmove"))).toBe(3);
   });
@@ -1259,7 +1265,7 @@ describe("goods-in inspection hold edges", () => {
         createNcr: true
       })
     );
-    expect(partial.error?.message).toMatch(/in the held storage unit/);
+    expect(expectRefusal(partial).message).toMatch(/in the held storage unit/);
     expect(await untrackedAt(unitOf("leg"))).toBe(12);
   });
 
@@ -1284,8 +1290,8 @@ describe("goods-in inspection hold edges", () => {
       trackedEntityIds: units,
       jobOperationId
     });
-    expect(created.error).toBeNull();
-    return created.data!.id;
+    expectOk(created);
+    return created.unwrap()!.id;
   };
   const scrapAndClose = async (issueId: string) => {
     await seed(f, (trx) =>
@@ -1410,13 +1416,13 @@ describe("goods-in inspection hold edges", () => {
       type: "items",
       associationId: itemRow.id
     });
-    expect(removed.error?.message).toContain("closed issue");
+    expect(expectRefusal(removed).message).toContain("closed issue");
     expect(
-      (
+      errorIn(
         await quality.deleteIssue(stackContext(), {
           nonConformanceId: issueId
         })
-      ).error
+      )
     ).toMatchObject({ cause: { code: "CARBON_NOT_APPLIED" } });
     expect(
       await f.db
@@ -1683,18 +1689,18 @@ describe("goods-in inspection hold edges", () => {
       field: "receivedQuantity",
       value: "-5"
     });
-    expect(negative.error).toMatchObject({
+    expect(expectRefusal(negative)).toMatchObject({
       category: "validation",
       message: "Received quantity cannot be negative"
     });
     expect(
-      (
+      errorIn(
         await inventory.updateReceiptLines(ctx, {
           ids,
           field: "receivedQuantity",
           value: "3"
         })
-      ).error
+      )
     ).toBeNull();
     expect(
       await f.db
@@ -1711,13 +1717,13 @@ describe("goods-in inspection hold edges", () => {
       .where("companyId", "=", f.companyId)
       .execute();
     expect(
-      (
+      errorIn(
         await inventory.updateReceiptLines(ctx, {
           ids,
           field: "receivedQuantity",
           value: "-5"
         })
-      ).error
+      )
     ).toBeNull();
   });
 
@@ -1842,7 +1848,7 @@ describe("goods-in inspection hold edges", () => {
         createNcr: false,
         reason: "Transit damage"
       });
-    expect((await reject()).error).toBeNull();
+    expectOk(await reject());
     expect(await statusOf(lotId)).toBe("Failed");
     await seed(f, (trx) =>
       trx
@@ -1860,7 +1866,7 @@ describe("goods-in inspection hold edges", () => {
         })
         .execute()
     );
-    expect((await reject()).error).toBeNull();
+    expectOk(await reject());
     expect(await untrackedAt(unitOf("again"))).toBe(5);
   });
 
@@ -1873,8 +1879,8 @@ describe("goods-in inspection hold edges", () => {
         createNcr: false,
         reason
       });
-    expect((await reject("Transit damage")).error).toBeNull();
-    expect((await reject("A later guess")).error).toBeNull();
+    expectOk(await reject("Transit damage"));
+    expectOk(await reject("A later guess"));
     const lot = await f.db
       .selectFrom("inspection")
       .select("notes")
@@ -2211,7 +2217,7 @@ describe("goods-in inspection hold edges", () => {
         id: result.created.id,
         status: "Released"
       });
-      expect(released.error?.message).toMatch(/To storage unit/);
+      expect(expectRefusal(released).message).toMatch(/To storage unit/);
       const line = await f.db
         .selectFrom("stockTransferLine")
         .select(["id", "itemId", "fromStorageUnitId", "quantity"])
@@ -2226,7 +2232,7 @@ describe("goods-in inspection hold edges", () => {
         requiresBatchTracking: false,
         requiresSerialTracking: false
       });
-      expect(edited.error?.message).toMatch(/Only its To storage unit/);
+      expect(expectRefusal(edited).message).toMatch(/Only its To storage unit/);
       const toSaved = await inventory.updateStockTransferLine(stackContext(), {
         id: line.id,
         stockTransferId: result.created.id,
@@ -2237,7 +2243,7 @@ describe("goods-in inspection hold edges", () => {
         requiresBatchTracking: true,
         requiresSerialTracking: true
       });
-      expect(toSaved.error).toBeNull();
+      expectOk(toSaved);
       const saved = await f.db
         .selectFrom("stockTransferLine")
         .select([
@@ -2260,7 +2266,9 @@ describe("goods-in inspection hold edges", () => {
           value: shelf
         }
       );
-      expect(movedFrom.error?.message).toMatch(/Only its To storage unit/);
+      expect(expectRefusal(movedFrom).message).toMatch(
+        /Only its To storage unit/
+      );
     } finally {
       if (rule.length > 0) {
         await f.db.insertInto("pickMethod").values(rule).execute();
@@ -2461,7 +2469,7 @@ describe("goods-in inspection hold edges", () => {
       acceptedQuantity: 6,
       createNcr: true
     });
-    expect(partial.error?.message).toMatch(/only lot on its NCR/);
+    expect(expectRefusal(partial).message).toMatch(/only lot on its NCR/);
     expect(await statusOf(open.lotId)).toBe("Pending");
   });
 
@@ -2487,7 +2495,7 @@ describe("goods-in inspection hold edges", () => {
       acceptedQuantity: 6,
       createNcr: true
     });
-    expect(partial.error?.message).toMatch(/already closed/);
+    expect(expectRefusal(partial).message).toMatch(/already closed/);
     expect(await statusOf(open.lotId)).toBe("Pending");
   });
 
@@ -2602,7 +2610,7 @@ describe("goods-in inspection hold edges", () => {
     const picked = await inventory.pickAllStockTransferLines(stackContext(), {
       stockTransferId: transferId
     });
-    expect(picked.error?.message).toMatch(/held for inspection/);
+    expect(expectRefusal(picked).message).toMatch(/held for inspection/);
   });
 
   test("a return shipment takes no stock an open lot holds", async () => {

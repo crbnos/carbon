@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
+import { expectRefusal } from "@carbon/testing/result";
 import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
@@ -46,7 +47,7 @@ describe("creating a fiscal year's periods", () => {
     expect(periods.map((period) => period.periodNumber)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
     ]);
-    expect([...first.data!.ids].sort()).toEqual(
+    expect([...first.unwrap()!.ids].sort()).toEqual(
       periods.map((period) => period.id).sort()
     );
 
@@ -58,7 +59,7 @@ describe("creating a fiscal year's periods", () => {
         .execute()
     );
     const second = await create();
-    expect([...second.data!.ids].sort()).toEqual(
+    expect([...second.unwrap()!.ids].sort()).toEqual(
       (await periodsOf(company))
         .filter((period) => period.periodNumber! > 10)
         .map((period) => period.id)
@@ -81,7 +82,7 @@ describe("creating a fiscal year's periods", () => {
       { fiscalYear: 2026 }
     );
 
-    expect(result.error).toMatchObject({
+    expect(expectRefusal(result)).toMatchObject({
       category: "internal",
       cause: { message: "refused" }
     });

@@ -10,6 +10,7 @@ import {
   upsertInspectionSample
 } from "@carbon/database/quality";
 import { idsWithLiveStockHistory } from "@carbon/database/receipt-serials";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -272,7 +273,7 @@ describe("goods-in inspection hold worst cases", () => {
         .execute()
     );
     try {
-      expect((await reject()).error).not.toBeNull();
+      expect(expectRefusal(await reject()).category).toBe("validation");
       expect(await statusOf(lotId)).toBe("Pending");
       expect(await stripesAt(unitOf("j"))).toEqual({ "": 10 });
     } finally {
@@ -284,7 +285,7 @@ describe("goods-in inspection hold worst cases", () => {
       /held for inspection/
     );
 
-    expect((await reject()).error).toBeNull();
+    expectOk(await reject());
     expect(await statusOf(lotId)).toBe("Failed");
     expect(await stripesAt(unitOf("j"))).toEqual({ "": 0 });
   });
@@ -428,7 +429,7 @@ describe("goods-in inspection hold worst cases", () => {
       createNcr: false,
       reason: "Suspected counterfeit"
     });
-    expect(rejected.error).toBeNull();
+    expectOk(rejected);
     expect(await stripesAt(unitOf("e2"))).toEqual({ [projectId]: 0 });
   });
 
@@ -808,11 +809,11 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(opened.error).toBeNull();
+    expectOk(opened);
     const links = await f.db
       .selectFrom("nonConformanceItemTrackedEntity")
       .select("trackedEntityId")
-      .where("nonConformanceId", "=", opened.data!.issueId!)
+      .where("nonConformanceId", "=", opened.unwrap()!.issueId!)
       .execute();
     expect(links).toEqual([{ trackedEntityId: failedUnit }]);
     expect(await statusOf(lot)).toBe("Partial");
@@ -821,7 +822,7 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(again.error).toMatchObject({
+    expect(expectRefusal(again)).toMatchObject({
       category: "rule",
       message: "This lot is already partly accepted. Its NCR decides the rest."
     });

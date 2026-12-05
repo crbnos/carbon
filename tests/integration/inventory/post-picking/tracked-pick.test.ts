@@ -247,12 +247,13 @@ describe("a lot on a picking list", () => {
   }) => {
     const pick = await pickableLot(company, { needed: 9, onShelf: 8 });
 
-    const { error } = await pickPickingListLineEntity(as.system(), {
+    const settled = await pickPickingListLineEntity(as.system(), {
       ...pick.line,
       trackedEntityId: pick.lotId,
       fromStorageUnitId: pick.shelf,
       quantity: 9
     });
+    const error = settled.isErr() ? settled.error : null;
 
     expect(error).toMatchObject({
       category: "validation",

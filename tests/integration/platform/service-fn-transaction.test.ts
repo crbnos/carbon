@@ -3,11 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
+import { ConflictRefusal, RuleRefusal } from "@carbon/api/refusal";
 import {
   createServiceContext,
   defineServiceFn
 } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import {
+  errorIn,
+  expectOk,
+  expectRefusal,
+  valueIn
+} from "@carbon/testing/result";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -40,7 +47,7 @@ const writeThenRefuse = defineServiceFn({
     await sql`INSERT INTO service_fn_tx_probe (id) VALUES (${id})`.execute(
       ctx.asSystem.pg
     );
-    return refuse ? ctx.error("rule", "Refused after writing") : { id };
+    return refuse ? new RuleRefusal("Refused after writing") : { id };
   }
 });
 
@@ -69,8 +76,8 @@ describe("ctx.transaction with a composed service function", () => {
     const result = await contextOn(db).transaction((tx) =>
       writeThenRefuse(tx, { id, refuse: true })
     );
-    expect(result.data).toBeNull();
-    expect(result.error).toMatchObject({
+    expect(valueIn(result)).toBeNull();
+    expect(expectRefusal(result)).toMatchObject({
       category: "rule",
       message: "Refused after writing"
     });
@@ -82,7 +89,7 @@ describe("ctx.transaction with a composed service function", () => {
     const result = await contextOn(db).transaction((tx) =>
       writeThenRefuse(tx, { id, refuse: false })
     );
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await written(id)).toBe(1);
   });
 
@@ -94,9 +101,9 @@ describe("ctx.transaction with a composed service function", () => {
       const joined = await tx.transaction((same) =>
         writeThenRefuse(same, { id: inner, refuse: true })
       );
-      return joined.error ?? joined.data;
+      return errorIn(joined) ?? joined.unwrap();
     });
-    expect(result.error).toMatchObject({ category: "rule" });
+    expect(expectRefusal(result)).toMatchObject({ category: "rule" });
     expect(await written(outer)).toBe(0);
     expect(await written(inner)).toBe(0);
   });
@@ -116,9 +123,12 @@ describe("ctx.transaction with a composed service function", () => {
     const id = crypto.randomUUID();
     const result = await contextOn(db).transaction(async (tx) => {
       await writeThenRefuse(tx, { id, refuse: false });
-      return tx.error("conflict", "Job unavailable");
+      return new ConflictRefusal("Job unavailable");
     });
-    expect(result.error).toMatchObject({ category: "conflict", status: 409 });
+    expect(expectRefusal(result)).toMatchObject({
+      category: "conflict",
+      status: 409
+    });
     expect(await written(id)).toBe(0);
   });
 
@@ -127,7 +137,7 @@ describe("ctx.transaction with a composed service function", () => {
     const result = await contextOn(db).transaction((tx) =>
       tx.transaction((same) => writeThenRefuse(same, { id, refuse: false }))
     );
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await written(id)).toBe(1);
   });
 
@@ -140,6 +150,6 @@ describe("ctx.transaction with a composed service function", () => {
 
   test("keeps the request's origin for its body", async () => {
     const result = await contextOn(db).transaction(async (tx) => tx.origin);
-    expect(result.data).toEqual(origin);
+    expect(result.unwrap()).toEqual(origin);
   });
 });

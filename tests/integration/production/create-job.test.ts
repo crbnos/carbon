@@ -5,6 +5,7 @@
 // Creating a job copies the item's method onto it, all the way down the made
 // sub-assemblies, sized for the job's quantity.
 
+import { errorIn, expectRefusal, valueIn } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { addPart, jobMethodsOf, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
@@ -52,10 +53,9 @@ test("a job takes the item's active method, and each made part's under it, sized
     uses: [{ itemId: company.partId, quantity: 9 }]
   });
 
-  const { data, error } = await createJob(
-    as.system(),
-    jobFor(company, tableId)
-  );
+  const settled = await createJob(as.system(), jobFor(company, tableId));
+  const data = valueIn(settled);
+  const error = errorIn(settled);
 
   expect(error).toBeNull();
   expect(await jobMethodsOf(company, data!.jobId)).toEqual([
@@ -134,10 +134,9 @@ test("a job starts its item's lead time before it is due, with the scrap its ite
       .execute()
   );
 
-  const { data, error } = await createJob(
-    as.system(),
-    jobFor(company, tableId)
-  );
+  const settled = await createJob(as.system(), jobFor(company, tableId));
+  const data = valueIn(settled);
+  const error = errorIn(settled);
 
   expect(error).toBeNull();
   expect(
@@ -206,10 +205,9 @@ test("a job takes the steps, parameters and tools of the operations it copies", 
       .execute();
   });
 
-  const { data, error } = await createJob(
-    as.system(),
-    jobFor(company, tableId)
-  );
+  const settled = await createJob(as.system(), jobFor(company, tableId));
+  const data = valueIn(settled);
+  const error = errorIn(settled);
 
   expect(error).toBeNull();
   const assemble = await db
@@ -260,7 +258,7 @@ test("a job is not created for another company's item", async ({
     jobFor(company, otherCompany.assemblyId)
   );
 
-  expect(result.error).toMatchObject({
+  expect(expectRefusal(result)).toMatchObject({
     category: "notFound",
     message:
       "The item could not be found. It may have been deleted, or it belongs to another company."

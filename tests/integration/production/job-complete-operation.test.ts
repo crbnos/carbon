@@ -7,6 +7,7 @@
 // backflushed, and the operation is finished once it reaches its target.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -99,9 +100,10 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expect(first).toEqual({
-      data: { operationId: job.operationId, done: false, warning: null },
-      error: null
+    expect(expectOk(first)).toEqual({
+      operationId: job.operationId,
+      done: false,
+      warning: null
     });
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
@@ -113,8 +115,8 @@ describe("completeOperation", () => {
       operationId: job.operationId,
       quantity: 1
     });
-    expect(second.error).toBeNull();
-    expect(second.data?.done).toBe(true);
+    expectOk(second);
+    expect(valueIn(second)?.done).toBe(true);
     expect(await operation(f, job.operationId)).toEqual({
       status: "Done",
       produced: 2
@@ -140,7 +142,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
       produced: 0
@@ -163,7 +165,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect((await operation(f, job.operationId)).produced).toBe(0);
   });
 });

@@ -7,6 +7,7 @@
 // accounting/tax.test.ts; here, what each write reads to decide, and from
 // which company.
 
+import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import {} from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
@@ -232,7 +233,7 @@ describe("a purchase invoice line", () => {
       line(company, invoiceId)
     );
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await linesOf(company)).toMatchObject([
       {
         taxCodeId: code("standard"),
@@ -259,7 +260,7 @@ describe("a purchase invoice line", () => {
       }
     );
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await linesOf(company)).toMatchObject([
       {
         taxCodeId: code("standard"),
@@ -289,11 +290,14 @@ describe("a purchase invoice line", () => {
       { taxCodeId: code("reverse"), supplierTaxAmount: 40 }
     ]) {
       // Refused as it is decided, before the database sees the line.
-      const { error } = await create(sent);
+      const settled = await create(sent);
+      const error = errorIn(settled);
       expect(error?.category, JSON.stringify(sent)).toBe("validation");
     }
     await assign(company, code("reverse"));
-    expect((await create({ supplierTaxAmount: 40 })).error).toMatchObject({
+    expect(
+      expectRefusal(await create({ supplierTaxAmount: 40 }))
+    ).toMatchObject({
       category: "validation",
       message: expect.stringMatching(
         /^This line has a Reverse Charge tax code and a tax amount of 40\./
@@ -301,7 +305,7 @@ describe("a purchase invoice line", () => {
     });
     expect(await linesOf(company)).toEqual([]);
 
-    expect((await create({ taxCodeId: code("reverse") })).error).toBeNull();
+    expect(errorIn(await create({ taxCodeId: code("reverse") }))).toBeNull();
     expect(await linesOf(company)).toMatchObject([
       { taxCodeId: code("reverse"), taxPercent: 0, supplierTaxAmount: 0 }
     ]);
@@ -319,7 +323,7 @@ describe("a purchase invoice line", () => {
         as.employee(INVOICING),
         { id, invoiceId, invoiceLineType: "Part", ...sent }
       );
-      expect(result.error).toBeNull();
+      expectOk(result);
       return linesOf(company);
     };
     const tax = {
@@ -358,13 +362,13 @@ describe("a purchase invoice line", () => {
         supplierTaxAmount
       });
 
-    expect((await update(17)).error).toMatchObject({
+    expect(expectRefusal(await update(17))).toMatchObject({
       category: "validation",
       message: expect.stringMatching(/^The tax code has no rate in force on /)
     });
     expect(await linesOf(company)).toMatchObject([{ description: null }]);
 
-    expect((await update(16.5)).error).toBeNull();
+    expectOk(await update(16.5));
     expect(await linesOf(company)).toMatchObject([
       {
         description: "Renamed",
@@ -398,7 +402,7 @@ describe("a purchase invoice line", () => {
         ...sent
       });
 
-    expect((await update({ taxPercent: 0.0825 })).error).toBeNull();
+    expectOk(await update({ taxPercent: 0.0825 }));
     expect(await linesOf(company)).toMatchObject([
       { taxCodeId: null, taxPercent: 0, supplierTaxAmount: 0 }
     ]);
@@ -410,7 +414,9 @@ describe("a purchase invoice line", () => {
         .where("id", "=", id)
         .execute()
     );
-    expect((await update({ supplierTaxAmount: 40 })).error).toMatchObject({
+    expect(
+      expectRefusal(await update({ supplierTaxAmount: 40 }))
+    ).toMatchObject({
       category: "validation",
       message: expect.stringMatching(
         /^This line has a Reverse Charge tax code and a tax amount of 40\./
@@ -473,8 +479,8 @@ describe("a purchase order's lines", () => {
     });
     const otherCompany = await create({ taxCodeId: foreign("standard") });
 
-    expect(charged.error?.category).toBe("validation");
-    expect(otherCompany.error?.category).toBe("validation");
+    expect(expectRefusal(charged).category).toBe("validation");
+    expect(expectRefusal(otherCompany).category).toBe("validation");
     expect(
       await company.db
         .selectFrom("purchaseOrderLine")
@@ -670,7 +676,7 @@ describe("a sales invoice line", () => {
         }
       );
 
-      expect(result.error).toBeNull();
+      expectOk(result);
       expect(await salesLinesOf(company)).toMatchObject([
         {
           taxCodeId: expected[0] && code(expected[0]),
@@ -697,7 +703,7 @@ describe("a sales invoice line", () => {
       }
     );
 
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
     expect(await salesLinesOf(company)).toEqual([]);
   });
 
@@ -725,18 +731,18 @@ describe("a sales invoice line", () => {
         ...sent
       });
 
-    expect((await update(current, { taxPercent: 0.2 })).error).toBeNull();
+    expectOk(await update(current, { taxPercent: 0.2 }));
     const changed = await update(expired, {
       taxCodeId: code("expired"),
       taxPercent: 0.1
     });
-    expect(changed.error?.message).toContain(DATE);
+    expect(expectRefusal(changed).message).toContain(DATE);
     const unchanged = await update(expired, {
       taxCodeId: code("expired"),
       taxPercent: 0.0825,
       quantity: 3
     });
-    expect(unchanged.error).toBeNull();
+    expectOk(unchanged);
 
     expect(await salesLinesOf(company)).toMatchObject([
       { id: current, taxCodeId: code("standard"), taxPercent: 0.0825 },
@@ -1073,7 +1079,7 @@ describe("a rental agreement's charge", () => {
     const ctx = as.employee({ sales: "all" });
 
     const coded = await sales.createRentalAgreementCharge(ctx, charge(lineId));
-    expect(coded.error).toBeNull();
+    expectOk(coded);
     expect(await chargesOf(company)).toEqual([
       { taxCodeId: code("standard"), taxPercent: 0.0825 }
     ]);
@@ -1082,7 +1088,7 @@ describe("a rental agreement's charge", () => {
       ctx,
       charge(lineId, "")
     );
-    expect(empty.error).toBeNull();
+    expectOk(empty);
     expect(await chargesOf(company)).toContainEqual({
       taxCodeId: null,
       taxPercent: 0.05
@@ -1101,7 +1107,7 @@ describe("a rental agreement's charge", () => {
       charge(lineId)
     );
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect(await chargesOf(otherCompany)).toEqual([]);
   });
 });
