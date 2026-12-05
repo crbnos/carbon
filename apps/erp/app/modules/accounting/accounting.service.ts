@@ -14,8 +14,13 @@ import {
   resolvePermissions,
   rowRule
 } from "@carbon/api/permissions";
+import {
+  ConflictRefusal,
+  InternalFailure,
+  RuleRefusal,
+  type ServiceError
+} from "@carbon/api/refusal";
 import type {
-  CarbonError,
   ErrorCategory,
   ServiceContext
 } from "@carbon/api/service-fn.server";
@@ -13505,11 +13510,11 @@ export function refusal(
   ctx: ServiceContext,
   err: unknown,
   fallback: string
-): CarbonError {
+): ServiceError {
   const message = (err as { message?: unknown } | null)?.message;
   return typeof message === "string" && message !== "" && !isDataLayerError(err)
-    ? ctx.error("rule", message, err)
-    : ctx.error("internal", fallback, err);
+    ? new RuleRefusal(message, { cause: err })
+    : new InternalFailure(fallback, { cause: err });
 }
 
 // ── Depreciation runs ───────────────────────────────────────────────────────
@@ -13549,7 +13554,7 @@ export async function proposeRunAt(
     ctx.company.id,
     periodEnd
   );
-  if (futureError) return ctx.error("rule", futureError);
+  if (futureError) return new RuleRefusal(futureError);
 
   // A period can have more than one run of a type (a second picks up rows
   // that fell due after the first posted), but only one Draft at a time.
@@ -13562,10 +13567,9 @@ export async function proposeRunAt(
     .eq("status", "Draft")
     .maybeSingle();
   if (existingDraft.data) {
-    return ctx.error(
-      "conflict",
+    return new ConflictRefusal(
       `${existingDraft.data.runId} is already a draft for this period. Recalculate it instead.`,
-      { draftRunId: existingDraft.data.id }
+      { cause: { draftRunId: existingDraft.data.id } }
     );
   }
 
@@ -13583,7 +13587,7 @@ export async function proposeRunAt(
     return fromServerFn(ctx, proposal.error, "Failed to create the run");
   }
   if (!proposal.data) {
-    return ctx.error("rule", "Nothing to post for this period");
+    return new RuleRefusal("Nothing to post for this period");
   }
   return { id: proposal.data.id, readableId: proposal.data.runId, type };
 }

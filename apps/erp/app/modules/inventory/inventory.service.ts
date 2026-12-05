@@ -15,7 +15,6 @@ import {
   postPickingInput
 } from "@carbon/api/postings";
 import {
-  type CarbonError,
   ERROR_STATUS,
   type ErrorCategory,
   type ServiceContext
@@ -365,6 +364,14 @@ import type {
   TrackedEntity
 } from "./types";
 
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
 import { textToRichTextDoc } from "@carbon/utils/tiptap";
 import {
   type ActivityStepRecord,
@@ -4639,7 +4646,7 @@ export async function refuseLinesideKitRack(
     workCenterId?: string | null;
     parentId?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (!unit.kitRack) return null;
   let lineside = Boolean(unit.workCenterId);
   if (!lineside && unit.parentId) {
@@ -4648,16 +4655,14 @@ export async function refuseLinesideKitRack(
       unit.parentId
     );
     if (inherited.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save storage unit",
-        inherited.error
-      );
+      return new InternalFailure("Failed to save storage unit", {
+        cause: inherited.error
+      });
     }
     lineside = Boolean(inherited.data);
   }
   return lineside
-    ? ctx.error("rule", "A kit rack cannot be assigned to a work center")
+    ? new RuleRefusal("A kit rack cannot be assigned to a work center")
     : null;
 }
 
@@ -4669,7 +4674,7 @@ export async function refuseLinesideKitRack(
 export async function refuseNonNettableKanbanUnits(
   ctx: ServiceContext,
   storageUnitIds: (string | null | undefined)[]
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const ids = storageUnitIds.filter((id): id is string => !!id);
   if (ids.length === 0) return null;
   const { data, error } = await ctx.asCaller.supabase
@@ -4679,12 +4684,13 @@ export async function refuseNonNettableKanbanUnits(
     .eq("companyId", ctx.company.id)
     .eq("effectiveNettable", false);
   if (error) {
-    return ctx.error("internal", "Failed to check the storage units", error);
+    return new InternalFailure("Failed to check the storage units", {
+      cause: error
+    });
   }
   const unit = data?.[0];
   if (!unit) return null;
-  return ctx.error(
-    "rule",
+  return new RuleRefusal(
     `${unit.name} is non-nettable. A kanban cannot replenish into or from a non-nettable storage unit.`
   );
 }
@@ -8693,11 +8699,11 @@ export function serverFnFailure(
   ctx: ServiceContext,
   error: ServerFnError | null,
   message: string
-): CarbonError {
-  return ctx.error(
+): ServiceError {
+  return refusal(
     (error && CATEGORY_BY_STATUS[error.status]) || "internal",
     message,
-    error
+    { cause: error }
   );
 }
 
@@ -8709,10 +8715,10 @@ export function postingFailure(
   ctx: ServiceContext,
   error: ServerFnError,
   message: string
-): CarbonError {
+): ServiceError {
   return error.status < 500
     ? serverFnFailure(ctx, error, error.message)
-    : ctx.error("internal", message, error);
+    : new InternalFailure(message, { cause: error });
 }
 
 /**
@@ -8722,7 +8728,7 @@ export function postingFailure(
 export function inventoryCountPostingFailure(
   ctx: ServiceContext,
   error: ServerFnError
-): { invalidLineIds: string[]; message: string } | CarbonError {
+): { invalidLineIds: string[]; message: string } | ServiceError {
   const message = getErrorMessage(error, "Failed to post inventory count");
   const invalidLineIds = error.body.invalidLineIds;
   if (Array.isArray(invalidLineIds)) {
@@ -9016,15 +9022,12 @@ export async function receiptLineOf(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (line.error) {
-    return ctx.error(
-      "internal",
-      "Failed to verify the receipt line",
-      line.error
-    );
+    return new InternalFailure("Failed to verify the receipt line", {
+      cause: line.error
+    });
   }
   if (!line.data) {
-    return ctx.error(
-      "notFound",
+    return new NotFoundRefusal(
       "The receipt line could not be found. It may have been deleted, or it belongs to another company."
     );
   }
@@ -9055,13 +9058,12 @@ export async function returnReceiptLineOf(
       .maybeSingle()
   ]);
   if (!receipt.data || receipt.data.sourceDocument !== "Sales Return Order") {
-    return ctx.error(
-      "validation",
+    return new ValidationRefusal(
       "Return tracking requires a sales-return receipt"
     );
   }
   if (!line.data?.lineId) {
-    return ctx.error("validation", "Receipt line not found");
+    return new ValidationRefusal("Receipt line not found");
   }
   return {
     returnOrderId: receipt.data.sourceDocumentId,
@@ -9166,24 +9168,22 @@ export async function stockTransferLineOf(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (line.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load stock transfer line",
-      line.error
-    );
+    return new InternalFailure("Failed to load stock transfer line", {
+      cause: line.error
+    });
   }
   if (!line.data) {
-    return ctx.error("notFound", "Stock transfer line not found");
+    return new NotFoundRefusal("Stock transfer line not found");
   }
   // An unpick is how a wrong pick is undone, also after the last pick
   // completed the transfer: the posting reopens it.
   if (forPick && line.data.stockTransfer?.status === "Completed") {
-    return ctx.error("rule", "Cannot pick from a completed stock transfer.");
+    return new RuleRefusal("Cannot pick from a completed stock transfer.");
   }
   // Release runs the storage rules, so a Draft is not picked. Unpicking stays
   // open: a transfer reopened to Draft can still put its stock back.
   if (forPick && line.data.stockTransfer?.status === "Draft") {
-    return ctx.error("rule", STOCK_TRANSFER_NOT_RELEASED);
+    return new RuleRefusal(STOCK_TRANSFER_NOT_RELEASED);
   }
   return line.data;
 }
@@ -9985,17 +9985,15 @@ export async function unlockedWarehouseTransfer(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (transfer.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load warehouse transfer",
-      transfer.error
-    );
+    return new InternalFailure("Failed to load warehouse transfer", {
+      cause: transfer.error
+    });
   }
   if (!transfer.data) {
-    return ctx.error("notFound", WAREHOUSE_TRANSFER_NOT_FOUND);
+    return new NotFoundRefusal(WAREHOUSE_TRANSFER_NOT_FOUND);
   }
   if (isWarehouseTransferLocked(transfer.data.status)) {
-    return ctx.error("rule", WAREHOUSE_TRANSFER_LOCKED);
+    return new RuleRefusal(WAREHOUSE_TRANSFER_LOCKED);
   }
   return transfer.data;
 }
@@ -10068,14 +10066,14 @@ export async function refuseTrackedAdjustment(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (item.error) {
-    return ctx.error("internal", "Failed to load item", item.error);
+    return new InternalFailure("Failed to load item", { cause: item.error });
   }
-  if (!item.data) return ctx.error("notFound", "Item not found");
+  if (!item.data) return new NotFoundRefusal("Item not found");
   const refusal = trackedAdjustmentRefusal(
     item.data.itemTrackingType,
     adjustment
   );
-  return refusal ? ctx.error("validation", refusal) : null;
+  return refusal ? new ValidationRefusal(refusal) : null;
 }
 
 export const STOCK_TRANSFER_NOT_RELEASED =
@@ -10096,17 +10094,15 @@ export async function unlockedStockTransfer(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (transfer.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load stock transfer",
-      transfer.error
-    );
+    return new InternalFailure("Failed to load stock transfer", {
+      cause: transfer.error
+    });
   }
   if (!transfer.data) {
-    return ctx.error("notFound", "The stock transfer could not be found");
+    return new NotFoundRefusal("The stock transfer could not be found");
   }
   if (isStockTransferLocked(transfer.data.status)) {
-    return ctx.error("rule", STOCK_TRANSFER_LOCKED);
+    return new RuleRefusal(STOCK_TRANSFER_LOCKED);
   }
   return transfer.data;
 }
@@ -10124,15 +10120,12 @@ export async function warehouseTransferLineOf(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (line.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load warehouse transfer line",
-      line.error
-    );
+    return new InternalFailure("Failed to load warehouse transfer line", {
+      cause: line.error
+    });
   }
   if (!line.data) {
-    return ctx.error(
-      "notFound",
+    return new NotFoundRefusal(
       "The warehouse transfer line could not be found"
     );
   }
@@ -10146,15 +10139,13 @@ export async function warehouseTransferLineOf(
  * whose message is not theirs to read, logged as the cause.
  */
 export function pickRefusal(ctx: ServiceContext, error: unknown) {
-  if (typeof error === "string") return ctx.error("rule", error);
+  if (typeof error === "string") return new RuleRefusal(error);
   if (error instanceof ServerFnError && error.status < 500) {
-    return ctx.error(
-      CATEGORY_BY_STATUS[error.status] ?? "rule",
-      error.message,
-      error
-    );
+    return refusal(CATEGORY_BY_STATUS[error.status] ?? "rule", error.message, {
+      cause: error
+    });
   }
-  return ctx.error("internal", "Failed to pick line", error);
+  return new InternalFailure("Failed to pick line", { cause: error });
 }
 export type LineageDirection = "up" | "down" | "both";
 

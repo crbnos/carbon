@@ -6,11 +6,14 @@ import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
 import { NotFoundError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
-import type {
-  Actor,
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
@@ -4152,9 +4155,9 @@ export function sentFields<T extends object>(fields: T): Partial<T> {
 export function nothingSent(
   ctx: ServiceContext,
   input: object
-): CarbonError | null {
+): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? ctx.error("validation", "Send at least one setting to change")
+    ? new ValidationRefusal("Send at least one setting to change")
     : null;
 }
 
@@ -4168,7 +4171,7 @@ export async function saveCompanySettings(
   ctx: ServiceContext,
   fields: CompanySettingsUpdate,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const changes = sentFields(fields);
   if (Object.keys(changes).length === 0) return null;
   const { error } = await requireAffected(
@@ -4178,7 +4181,7 @@ export async function saveCompanySettings(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? ctx.error("internal", failure, error) : null;
+  return error ? new InternalFailure(failure, { cause: error }) : null;
 }
 
 /**
@@ -4217,7 +4220,7 @@ export async function dcaaTimekeepingRefusal(
     certificationTextExempt?: string | null;
     certificationTextNonExempt?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asCaller.supabase;
   const companyId = ctx.company.id;
   const current = await client
@@ -4232,11 +4235,9 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return ctx.error(
-      "internal",
-      "Failed to read the timekeeping settings",
-      current.error
-    );
+    return new InternalFailure("Failed to read the timekeeping settings", {
+      cause: current.error
+    });
   }
 
   const exempt =
@@ -4244,8 +4245,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return ctx.error(
-      "validation",
+    return new ValidationRefusal(
       "DCAA mode needs the certification text for exempt staff"
     );
   }
@@ -4254,8 +4254,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return ctx.error(
-      "validation",
+    return new ValidationRefusal(
       "DCAA mode needs the certification text for non-exempt staff"
     );
   }
@@ -4274,10 +4273,9 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return ctx.error(
-      "internal",
+    return new InternalFailure(
       "Failed to check the projects' cost objectives",
-      missing.error
+      { cause: missing.error }
     );
   }
   const count = missing.count ?? 0;
@@ -4289,8 +4287,7 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return ctx.error(
-      "rule",
+    return new RuleRefusal(
       `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
@@ -4319,14 +4316,13 @@ const BASE_CURRENCY_BLOCKER_MESSAGES: Record<
 export async function refuseBaseCurrencyChange(
   ctx: ServiceContext,
   companyId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const blockers = await getBaseCurrencyChangeBlockers(
     ctx.asSystem.pg,
     companyId
   );
   if (blockers.length === 0) return null;
-  return ctx.error(
-    "rule",
+  return new RuleRefusal(
     `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
@@ -4336,9 +4332,8 @@ export async function refuseBaseCurrencyChange(
 /** Multi-company management: Carbon staff, and the companies the `multi-company-management` flag turns it on for. */
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
-): Promise<CarbonError | null> {
-  const refused = ctx.error(
-    "forbidden",
+): Promise<ServiceError | null> {
+  const refused = new ForbiddenRefusal(
     "Managing companies is not available to this account"
   );
   if (ctx.actor.type !== "user") return refused;
@@ -4363,7 +4358,7 @@ export async function createHeadquarters(
   ctx: ServiceContext,
   companyId: string,
   location: Omit<z.output<typeof companyValidator>, "baseCurrencyCode">
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asSystem.supabase;
 
   // Controlled environments (ITAR/CUI, NIST 800-171 3.3.1) capture audit from
@@ -4385,11 +4380,9 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return ctx.error(
-      "internal",
-      "Failed to create headquarters location",
-      headquarters.error
-    );
+    return new InternalFailure("Failed to create headquarters location", {
+      cause: headquarters.error
+    });
   }
 
   // No claims clear: the cache holds one field per company, and a company
@@ -4400,11 +4393,9 @@ export async function createHeadquarters(
     locationId: headquarters.data.id
   });
   if (job.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create employee job record",
-      job.error
-    );
+    return new InternalFailure("Failed to create employee job record", {
+      cause: job.error
+    });
   }
   return null;
 }
@@ -4448,7 +4439,7 @@ export async function saveIntegrationMetadata(
   active: boolean,
   metadata: Record<string, unknown>,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const update = await upsertCompanyIntegration(ctx.asCaller.supabase, {
     id: integrationId,
     active,
@@ -4456,7 +4447,8 @@ export async function saveIntegrationMetadata(
     companyId: ctx.company.id,
     updatedBy: ctx.auditUserId
   });
-  if (update.error) return ctx.error("internal", failure, update.error);
+  if (update.error)
+    return new InternalFailure(failure, { cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }

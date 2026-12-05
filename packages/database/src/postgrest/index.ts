@@ -28,7 +28,16 @@ import type { Fields, RelationName, RowOf } from "./select.ts";
 
 // The Result a query gives, from the one copy of better-result the app has:
 // `instanceof Ok` and `instanceof Err` hold across packages.
-export { Err, Ok, Result } from "better-result";
+export {
+  Err,
+  type InferErr,
+  type InferOk,
+  isTaggedError,
+  Ok,
+  Result,
+  TaggedError,
+  type TaggedErrorClass
+} from "better-result";
 export {
   type Classification,
   classify,

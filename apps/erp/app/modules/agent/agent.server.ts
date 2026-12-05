@@ -2,7 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RateLimitedRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { Ratelimit, redis } from "@carbon/kv";
 import { z } from "zod";
@@ -26,7 +34,9 @@ export const createAgentThread = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (created.error) {
-      return ctx.error("internal", "Failed to create the chat", created.error);
+      return new InternalFailure("Failed to create the chat", {
+        cause: created.error
+      });
     }
     return { threadId: created.data.id };
   }
@@ -47,7 +57,9 @@ export const deleteAgentThread = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (deleted.error) {
-      return ctx.error("internal", "Failed to delete the chat", deleted.error);
+      return new InternalFailure("Failed to delete the chat", {
+        cause: deleted.error
+      });
     }
     return { threadId };
   }
@@ -78,14 +90,13 @@ export const startAgentTurn = defineServiceFn({
     const allowed = await companyHasFeature(client, companyId, {
       feature: "AI_AGENT"
     });
-    if (!allowed) return ctx.error("entitlement", "Upgrade required");
+    if (!allowed) return new EntitlementRefusal("Upgrade required");
 
     const { success } = await agentRatelimit.limit(
       `agent:${companyId}:${userId}`
     );
     if (!success) {
-      return ctx.error(
-        "rateLimited",
+      return new RateLimitedRefusal(
         "Rate limit exceeded. Please wait a moment."
       );
     }
@@ -98,13 +109,11 @@ export const startAgentTurn = defineServiceFn({
       userId
     });
     if (thread.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the conversation",
-        thread.error
-      );
+      return new InternalFailure("Failed to load the conversation", {
+        cause: thread.error
+      });
     }
-    if (!thread.data) return ctx.error("notFound", "Conversation not found");
+    if (!thread.data) return new NotFoundRefusal("Conversation not found");
 
     const saveQuestion = async (question: string) => {
       try {
@@ -117,7 +126,9 @@ export const startAgentTurn = defineServiceFn({
         });
         return null;
       } catch (error) {
-        return ctx.error("internal", "Failed to save your message", error);
+        return new InternalFailure("Failed to save your message", {
+          cause: error
+        });
       }
     };
     const loadHistory = async () => {
@@ -126,11 +137,9 @@ export const startAgentTurn = defineServiceFn({
         companyId
       });
       if (history.error) {
-        return ctx.error(
-          "internal",
-          "Failed to load the conversation",
-          history.error
-        );
+        return new InternalFailure("Failed to load the conversation", {
+          cause: history.error
+        });
       }
       return history.data;
     };
@@ -142,7 +151,7 @@ export const startAgentTurn = defineServiceFn({
       isNewQuestion = true;
     }
     let history = await loadHistory();
-    if (history instanceof CarbonError) return history;
+    if (isServiceError(history)) return history;
 
     if (trigger === "regenerate-message") {
       const last = history.at(-1);
@@ -157,9 +166,9 @@ export const startAgentTurn = defineServiceFn({
         if (failed) return failed;
         isNewQuestion = true;
         history = await loadHistory();
-        if (history instanceof CarbonError) return history;
+        if (isServiceError(history)) return history;
       } else if (pending === null) {
-        return ctx.error("conflict", "There is no question to answer");
+        return new ConflictRefusal("There is no question to answer");
       }
     }
 

@@ -68,7 +68,7 @@ export async function action(args: ActionFunctionArgs) {
           rejectedBy: form.digitalQuoteRejectedBy,
           rejectedByEmail: form.digitalQuoteRejectedByEmail
         });
-  if (result.error) return { success: false, message: result.error.message };
+  if (result.isErr()) return { success: false, message: result.error.message };
   return {
     success: true,
     message: form.type === "accept" ? "Quote accepted!" : "Quote rejected!"
