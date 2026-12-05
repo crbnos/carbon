@@ -10016,8 +10016,9 @@ function isTrackedItem(itemTrackingType: string | null | undefined) {
  * units of a Serial or Batch item names the serial or lot it takes, and any
  * other item names none. A scrap of a Serial or Batch item that names none
  * takes stock with no serial or lot, which such an item can hold from before
- * it was tracked. The posting refuses an unscrap that names none: it would
- * add stock with no serial or lot.
+ * it was tracked, so it sends no number either: the number would be ignored.
+ * The posting refuses an unscrap that names none: it would add stock with no
+ * serial or lot.
  */
 function trackedAdjustmentRefusal(
   itemTrackingType: string | null | undefined,
@@ -10025,6 +10026,7 @@ function trackedAdjustmentRefusal(
     adjustmentType: string;
     quantity: number;
     trackedEntityId?: string | null;
+    readableId?: string | null;
     storageUnitId?: string | null;
     originalStorageUnitId?: string | null;
   }
@@ -10038,6 +10040,9 @@ function trackedAdjustmentRefusal(
       : null;
   }
   if (adjustment.trackedEntityId) return null;
+  if (adjustment.adjustmentType === "Scrap" && adjustment.readableId?.trim()) {
+    return "Name the serial or lot to scrap by its row: send trackedEntityId";
+  }
   if (
     adjustment.originalStorageUnitId &&
     adjustment.originalStorageUnitId !== adjustment.storageUnitId
@@ -10060,6 +10065,7 @@ export async function refuseTrackedAdjustment(
     adjustmentType: string;
     quantity: number;
     trackedEntityId?: string;
+    readableId?: string;
     storageUnitId?: string;
     originalStorageUnitId?: string;
   }
@@ -25598,6 +25604,7 @@ async function planInventoryAdjustment(
     adjustmentType,
     quantity,
     trackedEntityId: requestedTrackedEntityId,
+    readableId,
     storageUnitId,
     originalStorageUnitId
   });
@@ -25919,6 +25926,17 @@ export async function postInventoryAdjustment(
         : trackingQuery.forShare()
     ).executeTakeFirstOrThrow();
     plan.item.itemTrackingType = tracking.itemTrackingType;
+    // The plan checked the type it read before this lock; a change since
+    // (Batch to Serial) must not let a serial take two units.
+    const lockedRefusal = trackedAdjustmentRefusal(tracking.itemTrackingType, {
+      adjustmentType,
+      quantity: plan.quantity,
+      trackedEntityId,
+      readableId: plan.readableId,
+      storageUnitId: plan.storageUnitId,
+      originalStorageUnitId: plan.originalStorageUnitId
+    });
+    if (lockedRefusal) throw new InvalidInputError(lockedRefusal);
 
     if (adjustmentType === "Scrap") return postScrap(trx, plan);
     if (adjustmentType === "Unscrap") return postUnscrap(trx, plan);
@@ -34147,6 +34165,14 @@ export async function issueMaterial(
             .forUpdate()
             .executeTakeFirst();
           if (!material) throw new NotFoundError("Job material not found");
+          // The tracking check read the line's item before this lock; a Get
+          // Method that repointed the line since would issue another item.
+          if (issuedItem && material.itemId !== issuedItem.id) {
+            throw new ServerFnError(
+              "The material changed while it was being issued. Issue it again.",
+              409
+            );
+          }
 
           let storageUnitId: string | null | undefined;
           // Prioritize material.storageUnitId if available

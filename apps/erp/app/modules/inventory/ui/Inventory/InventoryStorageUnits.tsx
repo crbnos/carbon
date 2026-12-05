@@ -991,31 +991,34 @@ const InventoryStorageUnits = ({
                 )}
                 {(isBatch || isSerial) && (
                   <>
-                    {/* A scrap of stock with no number names no unit; the
-                        new id would be refused as an unknown unit. */}
+                    {/* A scrap of stock with no number names no unit and
+                        takes no number: a numbered unit is scrapped from its
+                        own row. */}
                     {(selectedTrackedEntityId ||
                       adjustmentType !== "Scrap") && (
-                      <Hidden name="trackedEntityId" />
+                      <>
+                        <Hidden name="trackedEntityId" />
+                        <Input
+                          name="readableId"
+                          label={isSerial ? t`Serial Number` : t`Batch Number`}
+                          isRequired={adjustmentNeedsNumber({
+                            adjustmentType,
+                            unit: selectedTrackedEntityId
+                              ? {
+                                  quantity: selectedQuantity,
+                                  readableId: selectedReadableId
+                                }
+                              : null,
+                            quantity
+                          })}
+                          termId={
+                            isSerial
+                              ? "inventory-adjustment-serial-number"
+                              : "inventory-adjustment-batch-number"
+                          }
+                        />
+                      </>
                     )}
-                    <Input
-                      name="readableId"
-                      label={isSerial ? t`Serial Number` : t`Batch Number`}
-                      isRequired={adjustmentNeedsNumber({
-                        adjustmentType,
-                        unit: selectedTrackedEntityId
-                          ? {
-                              quantity: selectedQuantity,
-                              readableId: selectedReadableId
-                            }
-                          : null,
-                        quantity
-                      })}
-                      termId={
-                        isSerial
-                          ? "inventory-adjustment-serial-number"
-                          : "inventory-adjustment-batch-number"
-                      }
-                    />
                     {showExpirationField && (
                       <DatePicker
                         name="expirationDate"

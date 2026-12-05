@@ -3809,10 +3809,11 @@ export const postInventoryCount = defineServiceFn({
  * with that quantity, even when a lot with that number exists; a decrease
  * takes the one numbered `readableId` in `storageUnitId` (with no number,
  * stock with no number in the unit, else the unit's only serial or lot); a
- * scrap takes stock with no number in the unit; a move to another storage
- * unit (`originalStorageUnitId`) needs `trackedEntityId`; an unscrap without
- * it is refused, since it would add stock with no number. An increase that
- * creates a serial or lot, or raises one that has no number, needs
+ * scrap takes stock with no number in the unit, and sends no `readableId`
+ * (a numbered serial or lot is scrapped by its `trackedEntityId`); a move to
+ * another storage unit (`originalStorageUnitId`) needs `trackedEntityId`; an
+ * unscrap without it is refused, since it would add stock with no number. An
+ * increase that creates a serial or lot, or raises one that has no number, needs
  * `readableId`, and a blank `readableId` for an existing serial or lot is
  * refused. A `trackedEntityId` that names no serial or lot is a new one, as the
  * page sends: an increase creates it, a decrease is taken as above, and a

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import type { Transaction } from "kysely";
 import { sql } from "kysely";
 import { vi } from "vitest";
 import type { Connect } from "./database";
@@ -74,5 +75,60 @@ export async function raceBehindRowLock<T>(
     return await Promise.all(started);
   } finally {
     await Promise.allSettled(started);
+  }
+}
+
+/** Runs `post` on its own connection while another connection's transaction
+ *  has made `write` and not committed, so the post reads what was there
+ *  before. The write commits once the post waits on a lock it holds; returns
+ *  the post's result. */
+export async function postWhileWriteHeld<T>(
+  connect: Connect,
+  write: (trx: Transaction<KyselyDatabase>) => Promise<unknown>,
+  post: (db: Db) => Promise<T>
+): Promise<T> {
+  const holder = await connect();
+  const poster = await connect();
+  const monitor = await connect();
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let written!: () => void;
+  const writing = new Promise<void>((resolve) => {
+    written = resolve;
+  });
+  let holding: Promise<void> | undefined;
+  let posting: Promise<T> | undefined;
+  try {
+    const holderPid = await backendPid(holder);
+    const posterPid = await backendPid(poster);
+    holding = holder.transaction().execute(async (trx) => {
+      await write(trx);
+      written();
+      await released;
+    });
+    void holding.catch(() => {});
+    await Promise.race([writing, holding]);
+
+    const pending = post(poster);
+    posting = pending;
+    let finished = false;
+    void pending.then(
+      () => {
+        finished = true;
+      },
+      () => {
+        finished = true;
+      }
+    );
+    await waitUntilBlocked(monitor, holderPid, posterPid, () => finished);
+    release();
+    await holding;
+    return await pending;
+  } finally {
+    release();
+    await holding?.catch(() => {});
+    await posting?.catch(() => {});
   }
 }
