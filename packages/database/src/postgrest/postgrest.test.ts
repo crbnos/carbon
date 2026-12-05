@@ -233,15 +233,21 @@ describe(".all()", () => {
     expect(sent).toHaveLength(2);
   });
 
-  it("stops at 1000 pages when the server ignores the range", async () => {
-    const page = Array.from({ length: 1000 }, (_, i) => ({ id: `u${i}` }));
-    const { db, sent } = postgrest({ body: page });
+  // Every page is full, or paging would stop: a million rows go through the
+  // client, which takes about 6 s on a CI runner.
+  it(
+    "stops at 1000 pages when the server ignores the range",
+    { timeout: 30_000 },
+    async () => {
+      const page = Array.from({ length: 1000 }, (_, i) => ({ id: `u${i}` }));
+      const { db, sent } = postgrest({ body: page });
 
-    const result = await db.from("unitOfMeasure").select("id").all();
+      const result = await db.from("unitOfMeasure").select("id").all();
 
-    expect(result.isErr() && result.error.code).toBe("CARBON_TOO_MANY_PAGES");
-    expect(sent).toHaveLength(1000);
-  });
+      expect(result.isErr() && result.error.code).toBe("CARBON_TOO_MANY_PAGES");
+      expect(sent).toHaveLength(1000);
+    }
+  );
 
   it("is only offered on a list", () => {
     const { db } = postgrest();
