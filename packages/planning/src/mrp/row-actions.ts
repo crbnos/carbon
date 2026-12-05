@@ -10,7 +10,7 @@
 // open orders are matched to dated requirements chronologically; a date gap
 // STRICTLY greater than companySettings.rescheduleToleranceDays fires
 // Expedite/Defer; exactly ONE action is emitted per target document
-// (Cancel → Expedite/Defer → Increase/Decrease).
+// (Cancel → Expedite/Defer → Past Due → Increase/Decrease).
 
 import type { Database } from "@carbon/database";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
@@ -314,6 +314,7 @@ const CHANGE_PRECEDENCE: Partial<Record<PlanningActionType, number>> = {
   Cancel: 0,
   Expedite: 1,
   Defer: 1,
+  "Past Due": 1,
   Increase: 2,
   Decrease: 2
 };

@@ -308,6 +308,8 @@ export function firstNeedPeriodByOrder(
  *                                          the due date and needed the first
  *                                          need's week start, each no earlier
  *                                          than today
+ *   overdue, still required, no action above → Past Due: the planner chases
+ *                                          it on the order; never applied
  *   leftover quantity (no date action)  → Decrease, to what the order will
  *                                          hold (`quantityAfterApply`)
  */
@@ -404,6 +406,27 @@ export function deriveChangeActions(
         });
         continue;
       }
+    }
+
+    // An overdue order that is still required: frozen, so MRP cannot pull it
+    // in, and nothing above fired. The planner chases it on the order, so it
+    // always requires manual action. A planned order is never frozen and gets
+    // an Expedite instead.
+    const daysOverdue = -daysBetween(order.dueDate, todayDate);
+    if (!isPlannedOrder && daysOverdue > 0) {
+      const period = periodFor(order.dueDate);
+      actions.push({
+        ...target,
+        type: "Past Due",
+        periodId: period.id,
+        suggestedQuantity: order.quantity,
+        suggestedDate: order.dueDate,
+        horizonDate: order.dueDate,
+        isASAP: true,
+        requiresManualAction: true,
+        reason: `Due ${daysOverdue} days ago and still required`
+      });
+      continue;
     }
 
     // Round at the compare: `consumed` is a running float sum, so the raw

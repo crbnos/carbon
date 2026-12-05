@@ -1439,7 +1439,7 @@ export const terms = {
   },
   "planning-action": {
     term: msg`Planning action`,
-    definition: msg`A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it.`,
+    definition: msg`A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it.`,
     href: "/docs/reference/planning#planning-actions"
   },
   "reschedule-tolerance": {

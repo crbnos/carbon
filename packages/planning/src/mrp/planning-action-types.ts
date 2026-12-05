@@ -14,6 +14,9 @@ export type PlanningActionType =
   | "Cancel"
   | "Increase"
   | "Decrease"
+  // an overdue open order that is still required: never applied from
+  // planning, reviewed on the order
+  | "Past Due"
   | "Release"
   | "Transfer"
   | "Borrow";

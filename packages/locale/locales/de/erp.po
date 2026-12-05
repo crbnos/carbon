@@ -2594,8 +2594,8 @@ msgstr "Eine gespeicherte Buchung eines Arbeitsplatzes oder Werkers für den zei
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Ein SubCLIN: die 4 Ziffern seiner übergeordneten CLIN auf demselben Vertrag, plus 2 Buchstaben oder Ziffern, wie z. B. 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Ein Vorschlag, den MRP nach jedem Lauf erstellt: Neue Deckung bestellen oder eigenfertigen, oder eine offene Bestellposition, einen Fertigungsauftrag oder einen geplanten Auftrag beschleunigen, verschieben, erhöhen, verringern oder abbrechen. Wenden Sie ihn auf der Planungsseite an, verwerfen Sie ihn oder weisen Sie ihn zu."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Ein Vorschlag, den MRP nach jedem Lauf erstellt: Bestellung oder Eigenfertigung neuer Deckung; Vorziehen, Verschieben, Erhöhen, Verringern oder Abbrechen einer offenen Bestellposition, eines Fertigungsauftrags oder eines geplanten Auftrags; Überfällig für einen überfälligen Auftrag, der noch benötigt wird; Freigeben eines geplanten Dokuments; Umlagerung oder Leihe von Bestand zwischen Verantwortlichen. Wenden Sie ihn auf der Planungsseite an, verwerfen Sie ihn oder weisen Sie ihn zu."
 
 msgid "A supplier contact and location are optional"
 msgstr "Ein Lieferantenkontakt und ein Standort sind optional"
@@ -17027,6 +17027,9 @@ msgstr "Fertigungsauftrag · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Fertigungsauftrag {0} für {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "Fertigungsauftrag {target} war fällig am {date} und wird weiterhin benötigt"
+
 msgid "Job cancelled"
 msgstr "Fertigungsauftrag storniert"
 
@@ -23179,6 +23182,9 @@ msgstr "Passkeys sind deaktiviert"
 msgid "Past due"
 msgstr "Überfällig"
 
+msgid "Past Due"
+msgstr "Überfällig"
+
 msgid "Past end date"
 msgstr "Nach dem Enddatum"
 
@@ -24795,6 +24801,9 @@ msgstr "bestellung"
 
 msgid "Purchase Order"
 msgstr "Bestellung"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Bestellung {target} war fällig am {date} und wird weiterhin benötigt"
 
 msgid "Purchase Order Amount"
 msgstr "Bestellmenge"

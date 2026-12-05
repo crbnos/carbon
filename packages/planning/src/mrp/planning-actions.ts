@@ -9,6 +9,8 @@
 //   Expedite / Defer      — move an existing open PO line / job (date)
 //   Increase / Decrease   — change an existing order's quantity
 //   Cancel                — an existing order has no remaining requirement
+//   Past Due              — an existing order is overdue and still required;
+//                           reviewed on the order, never applied from planning
 //   Transfer              — move common stock a project segment needs into
 //                           the project (from the common segment's true surplus),
 //                           or a planning group member's permanent excess to a
