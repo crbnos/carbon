@@ -16799,6 +16799,8 @@ export async function copyMethodCorrections(
   const operationIdMap = new Map(
     operations.map((operation, i) => [operation.id, operationIds[i]!])
   );
+  // Source correction step id -> copy, for the correction lines' step links.
+  let stepMap: Record<string, string> = {};
   if (operations.length > 0) {
     const operationRows = operations.map(
       ({
@@ -16840,6 +16842,20 @@ export async function copyMethodCorrections(
         .where("operationId", "in", sourceOperationIds)
         .execute()
     ]);
+    const toolSteps = groupBy(
+      tools.length === 0
+        ? []
+        : await trx
+            .selectFrom("methodOperationToolStep")
+            .select(["methodOperationToolId", "methodOperationStepId"])
+            .where(
+              "methodOperationToolId",
+              "in",
+              tools.map((tool) => tool.id)
+            )
+            .execute(),
+      (link) => link.methodOperationToolId
+    );
     const children = newOperationChildren();
     children.steps.push(
       ...steps.map(
@@ -16869,7 +16885,9 @@ export async function copyMethodCorrections(
           companyId,
           createdBy: userId
         },
-        sourceStepIds: null
+        sourceStepIds: (toolSteps[tool.id] ?? []).map(
+          (link) => link.methodOperationStepId
+        )
       }))
     );
     children.parameters.push(
@@ -16881,7 +16899,7 @@ export async function copyMethodCorrections(
         createdBy: userId
       }))
     );
-    await insertOperationChildren(
+    stepMap = await insertOperationChildren(
       trx,
       "method",
       "methodOperationStepSlide",
@@ -16898,19 +16916,24 @@ export async function copyMethodCorrections(
     .where("companyId", "=", companyId)
     .execute();
   if (materials.length > 0) {
+    const materialIds = await newIds(trx, "mmat", materials.length);
     await trx
       .insertInto("methodMaterial")
       .values(
         materials.map(
-          ({
-            id: _id,
-            createdAt: _createdAt,
-            updatedAt: _updatedAt,
-            updatedBy: _updatedBy,
-            productionQuantity: _productionQuantity,
-            ...material
-          }) => ({
+          (
+            {
+              id: _id,
+              createdAt: _createdAt,
+              updatedAt: _updatedAt,
+              updatedBy: _updatedBy,
+              productionQuantity: _productionQuantity,
+              ...material
+            },
+            i
+          ) => ({
             ...material,
+            id: materialIds[i]!,
             makeMethodId: targetMakeMethodId,
             methodCorrectionId: correctionIdMap.get(
               material.methodCorrectionId!
@@ -16923,6 +16946,16 @@ export async function copyMethodCorrections(
         ) as never
       )
       .execute();
+    // A correction line can be used at a routing step or a correction step.
+    await copyMaterialStepLinks(trx, {
+      source: "method",
+      target: "method",
+      materialIdMap: Object.fromEntries(
+        materials.map((material, i) => [material.id, materialIds[i]!])
+      ),
+      stepMap: { ...args.stepIdMap, ...stepMap },
+      companyId
+    });
   }
 
   const triggers = await trx
@@ -17594,6 +17627,830 @@ function remapStepLinks(
   });
 }
 
+/**
+ * Copies the part ↔ step links of copied BOM lines: each source line's links,
+ * with their quantity, remapped onto its copy (`materialIdMap`) and the copied
+ * steps (`stepMap`). A link whose line or step was not copied is dropped, and
+ * so is one whose copies landed in different make methods.
+ * For copies whose source steps are copied once; a method tree that can copy
+ * a step twice remaps per node, as itemToJob does.
+ */
+async function copyMaterialStepLinks(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    source: "method" | "job" | "quote";
+    target: "method" | "job" | "quote";
+    materialIdMap: Record<string, string>;
+    stepMap: Record<string, string>;
+    companyId: string;
+  }
+) {
+  const { source, target, materialIdMap, stepMap, companyId } = args;
+  const sourceIds = Object.keys(materialIdMap);
+  if (sourceIds.length === 0 || Object.keys(stepMap).length === 0) return;
+
+  const materialColumn = sql.ref(`${source}MaterialId`);
+  const links: { materialId: string; stepId: string; quantity: unknown }[] = [];
+  for (const ids of chunked(sourceIds)) {
+    const { rows } = await sql<{
+      materialId: string;
+      stepId: string;
+      quantity: unknown;
+    }>`
+      SELECT ${materialColumn} AS "materialId",
+        ${sql.ref(`${source}OperationStepId`)} AS "stepId", "quantity"
+      FROM ${sql.table(`${source}MaterialStep`)}
+      WHERE ${materialColumn} IN (
+        SELECT "id" FROM ${sql.table(`${source}Material`)}
+        WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
+      )
+    `.execute(trx);
+    for (const link of rows) {
+      const stepId = stepMap[link.stepId];
+      if (!stepId) continue;
+      links.push({
+        materialId: materialIdMap[link.materialId]!,
+        stepId,
+        quantity: link.quantity
+      });
+    }
+  }
+
+  const level = sql.ref(
+    target === "method" ? "makeMethodId" : `${target}MakeMethodId`
+  );
+  // Quote-to-job supersession changes the material's units. Convert each
+  // split share by the same factor; NULL still means the full BOM quantity.
+  const quantity =
+    source === "quote" && target === "job"
+      ? sql`v."quantity" * COALESCE(m."substitutionFactor", 1)`
+      : sql`v."quantity"`;
+  for (const chunk of chunked(links)) {
+    await sql`
+      INSERT INTO ${sql.table(`${target}MaterialStep`)}
+        (${sql.ref(`${target}MaterialId`)}, ${sql.ref(`${target}OperationStepId`)}, "quantity")
+      SELECT v."materialId", v."stepId", ${quantity}
+      FROM (VALUES ${sql.join(
+        chunk.map(
+          (link) =>
+            sql`(${link.materialId}::text, ${link.stepId}::text, ${link.quantity}::numeric)`
+        )
+      )}) AS v("materialId", "stepId", "quantity")
+      JOIN ${sql.table(`${target}Material`)} AS m ON m."id" = v."materialId"
+      JOIN ${sql.table(`${target}OperationStep`)} AS s ON s."id" = v."stepId"
+      JOIN ${sql.table(`${target}Operation`)} AS o ON o."id" = s."operationId"
+      WHERE o.${level} = m.${level}
+        AND m."companyId" = ${companyId} AND o."companyId" = ${companyId}
+    `.execute(trx);
+  }
+}
+
+/**
+ * Points BOM lines copied before their operations at the copies of the
+ * operations that consume them (`operationIdMap`), then copies their part ↔
+ * step links. The source lines' operations are read by the lines' ids.
+ */
+async function linkCopiedMaterials(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    source: "method" | "job" | "quote";
+    target: "method" | "job" | "quote";
+    materialIdMap: Record<string, string>;
+    operationIdMap: Record<string, string>;
+    stepMap: Record<string, string>;
+    companyId: string;
+  }
+) {
+  const { source, target, materialIdMap, operationIdMap, companyId } = args;
+  const operationColumn = sql.ref(`${source}OperationId`);
+  for (const ids of chunked(Object.keys(materialIdMap))) {
+    const { rows } = await sql<{ id: string; operationId: string }>`
+      SELECT "id", ${operationColumn} AS "operationId"
+      FROM ${sql.table(`${source}Material`)}
+      WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
+        AND ${operationColumn} IS NOT NULL
+    `.execute(trx);
+    const pairs = rows.flatMap(({ id, operationId }) =>
+      operationIdMap[operationId]
+        ? [
+            sql`(${materialIdMap[id]}::text, ${operationIdMap[operationId]}::text)`
+          ]
+        : []
+    );
+    if (pairs.length === 0) continue;
+    await sql`
+      UPDATE ${sql.table(`${target}Material`)} AS t
+      SET ${sql.ref(`${target}OperationId`)} = v."operationId"
+      FROM (VALUES ${sql.join(pairs)}) AS v("materialId", "operationId")
+      WHERE t."id" = v."materialId" AND t."companyId" = ${companyId}
+    `.execute(trx);
+  }
+  await copyMaterialStepLinks(trx, args);
+}
+
+/**
+ * Writes a job's or quote's BOM lines back onto make methods once its
+ * operations are copied: each line keeps the copied operation that consumes
+ * it (`operationIdMap`), when that operation was written to the line's own
+ * make method, and its part ↔ step links (`stepMap`). `sourceId` is the job
+ * or quote line the row was read from.
+ */
+async function insertSavedBackMaterials(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    source: "job" | "quote";
+    lines: (Database["public"]["Tables"]["methodMaterial"]["Insert"] & {
+      sourceId: string;
+    })[];
+    operationIdMap: Record<string, { id: string; makeMethodId: string }>;
+    stepMap: Record<string, string>;
+    companyId: string;
+  }
+) {
+  const { source, lines, operationIdMap, stepMap, companyId } = args;
+  if (lines.length === 0) return;
+
+  const operationBySource: Record<string, string | null> = {};
+  const sourceIds = Object.keys(operationIdMap).length
+    ? lines.map((line) => line.sourceId)
+    : [];
+  for (const ids of chunked(sourceIds)) {
+    const { rows } = await sql<{ id: string; operationId: string | null }>`
+      SELECT "id", ${sql.ref(`${source}OperationId`)} AS "operationId"
+      FROM ${sql.table(`${source}Material`)}
+      WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
+    `.execute(trx);
+    for (const row of rows) operationBySource[row.id] = row.operationId;
+  }
+
+  const ids = await newIds(trx, "mmat", lines.length);
+  const rows = lines.map(({ sourceId, ...row }, i) => {
+    const sourceOperationId = operationBySource[sourceId];
+    const operation = sourceOperationId
+      ? operationIdMap[sourceOperationId]
+      : undefined;
+    return {
+      ...row,
+      id: ids[i]!,
+      methodOperationId:
+        operation && operation.makeMethodId === row.makeMethodId
+          ? operation.id
+          : null
+    };
+  });
+  for (const chunk of chunked(rows)) {
+    await trx.insertInto("methodMaterial").values(chunk).execute();
+  }
+  await copyMaterialStepLinks(trx, {
+    source,
+    target: "method",
+    materialIdMap: Object.fromEntries(
+      lines.map((line, i) => [line.sourceId, ids[i]!])
+    ),
+    stepMap,
+    companyId
+  });
+}
+
+type SaveBackNode<N> = {
+  data: {
+    itemId: string;
+    itemReadableId: string;
+    methodType: string;
+    isRoot: boolean;
+  };
+  children: N[];
+};
+
+/**
+ * Where a job or quote saved back to an item writes each of its make method
+ * levels (job or quote make method id -> item make method id): the root into
+ * the target, a sub-assembly into its item's active method. Operations and BOM
+ * lines are both placed by level, so they land in the same method whichever
+ * version the job or quote was made from.
+ */
+async function saveBackTargets<N extends SaveBackNode<N>>(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    tree: N;
+    level: (node: N) => string;
+    rootTarget: string;
+    companyId: string;
+  }
+) {
+  const levels: N[] = [];
+  const walk = (node: N) => {
+    if (node.data.methodType === "Make to Order") levels.push(node);
+    node.children.forEach(walk);
+  };
+  walk(args.tree);
+
+  const active = await many(
+    db,
+    "activeMakeMethods",
+    {
+      itemId: [...new Set(levels.map((node) => node.data.itemId))],
+      companyId: args.companyId
+    },
+    { columns: ["id", "itemId"] }
+  );
+  if (active.error) throw new Error("Failed to get make methods");
+  const byItemId: Record<string, string> = {};
+  for (const m of active.data ?? []) {
+    if (m.itemId && m.id) byItemId[m.itemId] = m.id;
+  }
+
+  const byLevel = new Map<
+    string,
+    { itemReadableId: string; target?: string }
+  >();
+  for (const node of levels) {
+    byLevel.set(args.level(node), {
+      itemReadableId: node.data.itemReadableId,
+      target: node.data.isRoot ? args.rootTarget : byItemId[node.data.itemId]
+    });
+  }
+  return {
+    byItemId,
+    levels: [...byLevel.keys()],
+    // A level with nothing to save needs no method: an item that is not
+    // made, a Material say, has none.
+    methods: [
+      ...new Set([...byLevel.values()].flatMap(({ target }) => target ?? []))
+    ],
+    of(level: string) {
+      const entry = byLevel.get(level);
+      if (!entry?.target) {
+        throw new NotFoundError(
+          `${entry?.itemReadableId ?? level} has no make method that is not archived`
+        );
+      }
+      return entry.target;
+    }
+  };
+}
+
+type SaveBackType =
+  | "jobToItem"
+  | "jobMakeMethodToItem"
+  | "quoteLineToItem"
+  | "quoteMakeMethodToItem";
+
+type SaveBackTree = {
+  data: Pick<
+    JobMethodTreeItem["data"],
+    | "itemId"
+    | "itemReadableId"
+    | "itemType"
+    | "methodType"
+    | "methodMaterialId"
+    | "isRoot"
+    | "kit"
+    | "order"
+    | "quantity"
+    | "unitOfMeasureCode"
+    | "storageUnitId"
+  > & { sourceLevelId: string };
+  children: SaveBackTree[];
+};
+
+function saveBackTree(
+  node: JobMethodTreeItem | QuoteMethodTreeItem
+): SaveBackTree {
+  return {
+    data: {
+      ...node.data,
+      sourceLevelId:
+        "jobMaterialMakeMethodId" in node.data
+          ? node.data.jobMaterialMakeMethodId
+          : node.data.quoteMaterialMakeMethodId
+    },
+    children: node.children.map(saveBackTree)
+  };
+}
+
+const saveBackOperationColumns = [
+  "id",
+  "processId",
+  "procedureId",
+  "assemblyInstructionId",
+  "inspectionDocumentId",
+  "workCenterId",
+  "description",
+  "setupTime",
+  "setupUnit",
+  "laborTime",
+  "laborUnit",
+  "machineTime",
+  "machineUnit",
+  "order",
+  "operationOrder",
+  "operationType",
+  "operationMinimumCost",
+  "operationLeadTime",
+  "operationUnitCost",
+  "operationSupplierProcessId",
+  "tags"
+] as const;
+
+const saveBackStepColumns = [
+  "id",
+  "name",
+  "type",
+  "description",
+  "required",
+  "sortOrder",
+  "unitOfMeasureCode",
+  "minValue",
+  "maxValue",
+  "listValues",
+  "photoCaptures",
+  "fileTypes"
+] as const;
+
+type SaveBackOperation = Pick<
+  Tables["jobOperation"]["Row"],
+  (typeof saveBackOperationColumns)[number]
+> & {
+  workInstruction?: NonNullable<Json>;
+  tools?: {
+    toolId: string;
+    quantity: number;
+    links?: (
+      | { jobOperationStepId: string }
+      | { quoteOperationStepId: string }
+    )[];
+  }[];
+  parameters?: Pick<Tables["jobOperationParameter"]["Row"], "key" | "value">[];
+  steps?: (Pick<
+    Tables["jobOperationStep"]["Row"],
+    (typeof saveBackStepColumns)[number]
+  > & { assemblyInstructionStepId?: string | null })[];
+};
+
+/** Project only the requested routing data, then normalize the two sources. */
+async function readSaveBackOperations(
+  trx: Transaction<KyselyDatabase>,
+  source: "job" | "quote",
+  levels: string[],
+  companyId: string,
+  parts: z.output<typeof partsValidator>
+) {
+  if (!parts.billOfProcess || levels.length === 0) return [];
+  const columns = [
+    ...saveBackOperationColumns,
+    ...(parts.workInstructions ? ["workInstruction" as const] : [])
+  ];
+  const embed: rows.Embed = {
+    ...(parts.tools
+      ? {
+          tools: {
+            table: `${source}OperationTool`,
+            on: "operationId",
+            columns: ["toolId", "quantity"],
+            ...(parts.steps
+              ? {
+                  embed: {
+                    links: {
+                      table: `${source}OperationToolStep`,
+                      on: `${source}OperationToolId`,
+                      columns: [`${source}OperationStepId`]
+                    }
+                  }
+                }
+              : {})
+          }
+        }
+      : {}),
+    ...(parts.parameters
+      ? {
+          parameters: {
+            table: `${source}OperationParameter`,
+            on: "operationId",
+            columns: ["key", "value"]
+          }
+        }
+      : {}),
+    ...(parts.steps
+      ? {
+          steps: {
+            table: `${source}OperationStep`,
+            on: "operationId",
+            columns: [
+              ...saveBackStepColumns,
+              ...(source === "job" ? ["assemblyInstructionStepId"] : [])
+            ]
+          }
+        }
+      : {})
+  };
+  const result =
+    source === "job"
+      ? await many<
+          "jobOperation",
+          SaveBackOperation & { jobMakeMethodId: string }
+        >(
+          trx,
+          "jobOperation",
+          { jobMakeMethodId: levels, companyId },
+          { columns: [...columns, "jobMakeMethodId"], embed }
+        )
+      : await many<
+          "quoteOperation",
+          SaveBackOperation & { quoteMakeMethodId: string }
+        >(
+          trx,
+          "quoteOperation",
+          { quoteMakeMethodId: levels, companyId },
+          { columns: [...columns, "quoteMakeMethodId"], embed }
+        );
+  if (result.error) throw new Error("Failed to get source operations");
+  return result.data.map((operation) => ({
+    ...operation,
+    sourceLevelId:
+      "jobMakeMethodId" in operation
+        ? operation.jobMakeMethodId
+        : operation.quoteMakeMethodId
+  }));
+}
+
+/** Read the source graph on the save's snapshot; the adapters only resolve IDs. */
+async function readSaveBackSource(
+  trx: Transaction<KyselyDatabase>,
+  type: SaveBackType,
+  sourceId: string,
+  companyId: string,
+  parts: z.output<typeof partsValidator>
+) {
+  if (type === "jobToItem" || type === "jobMakeMethodToItem") {
+    const method = await single(
+      trx,
+      "jobMakeMethod",
+      {
+        ...(type === "jobToItem"
+          ? { jobId: sourceId, parentMaterialId: isNull }
+          : { id: sourceId }),
+        companyId
+      },
+      { columns: ["id", "itemId", "jobId", "parentMaterialId"] }
+    );
+    if (method.error) throw new Error("Failed to get job make method");
+    const tree = await getJobMethodTree(
+      trx,
+      method.data.id,
+      method.data.parentMaterialId
+    );
+    if (tree.error || !tree.data[0])
+      throw new NotFoundError("Job method tree not found");
+    let locationId: string | null = null;
+    if (parts.billOfMaterial) {
+      const job = await single(
+        trx,
+        "job",
+        { id: method.data.jobId, companyId },
+        {
+          columns: ["locationId"]
+        }
+      );
+      if (job.error) throw new Error("Failed to get job");
+      locationId = job.data.locationId;
+    }
+    return {
+      source: "job" as const,
+      tree: saveBackTree(tree.data[0]),
+      itemId: method.data.itemId,
+      locationId
+    };
+  }
+
+  const [quoteId, quoteLineId] = sourceId.split(":");
+  if (type === "quoteLineToItem" && (!quoteId || !quoteLineId)) {
+    throw new Error("Invalid sourceId");
+  }
+  const method = await single(
+    trx,
+    "quoteMakeMethod",
+    {
+      ...(type === "quoteLineToItem"
+        ? { quoteLineId, parentMaterialId: isNull }
+        : { id: sourceId }),
+      companyId
+    },
+    { columns: ["id", "itemId", "quoteId", "parentMaterialId"] }
+  );
+  if (method.error) throw new Error("Failed to get quote make method");
+  const tree = await getQuoteMethodTree(
+    trx,
+    method.data.id,
+    method.data.parentMaterialId
+  );
+  if (tree.error || !tree.data[0])
+    throw new NotFoundError("Quote method tree not found");
+  let locationId: string | null = null;
+  if (parts.billOfMaterial && type === "quoteLineToItem") {
+    const quote = await single(
+      trx,
+      "quote",
+      { id: method.data.quoteId, companyId },
+      {
+        columns: ["locationId"]
+      }
+    );
+    if (quote.error) throw new Error("Failed to get quote");
+    locationId = quote.data.locationId;
+  }
+  return {
+    source: "quote" as const,
+    tree: saveBackTree(tree.data[0]),
+    itemId: method.data.itemId,
+    locationId
+  };
+}
+
+/**
+ * A save replaces a whole graph. All reads share one snapshot, and all writes
+ * roll back together. No external effects run here, so a serialization failure
+ * can retry the whole save. An enclosing transaction owns its isolation/retry.
+ */
+async function saveBackMethod(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    type: SaveBackType;
+    sourceId: string;
+    targetId: string;
+    companyId: string;
+    userId: string;
+    parts: z.output<typeof partsValidator>;
+  }
+) {
+  const save = async (trx: Transaction<KyselyDatabase>) => {
+    const { companyId, userId, parts } = args;
+    const target = await trx
+      .selectFrom("makeMethod")
+      .innerJoin("itemReplenishment", (join) =>
+        join
+          .onRef("itemReplenishment.itemId", "=", "makeMethod.itemId")
+          .onRef("itemReplenishment.companyId", "=", "makeMethod.companyId")
+      )
+      .select([
+        "makeMethod.id",
+        "makeMethod.itemId",
+        "itemReplenishment.requiresConfiguration"
+      ])
+      .where("makeMethod.id", "=", args.targetId)
+      .where("makeMethod.companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!target) throw new NotFoundError("Make method not found");
+    if (target.requiresConfiguration)
+      throw new Error("Cannot override method of configured item");
+    const source = await readSaveBackSource(
+      trx,
+      args.type,
+      args.sourceId,
+      companyId,
+      parts
+    );
+    const targets = await saveBackTargets(trx, {
+      tree: source.tree,
+      level: (node) => node.data.sourceLevelId,
+      rootTarget: target.id,
+      companyId
+    });
+    const operations = await readSaveBackOperations(
+      trx,
+      source.source,
+      targets.levels,
+      companyId,
+      parts
+    );
+    const materialInserts: Parameters<
+      typeof insertSavedBackMaterials
+    >[1]["lines"] = [];
+    if (parts.billOfMaterial) {
+      const collect = (node: SaveBackTree) => {
+        for (const child of node.children) {
+          if (!isZeroQuantity(child.data.quantity)) {
+            materialInserts.push({
+              sourceId: child.data.methodMaterialId,
+              makeMethodId: targets.of(node.data.sourceLevelId),
+              materialMakeMethodId: targets.byItemId[child.data.itemId],
+              itemId:
+                child.data.itemId === source.itemId
+                  ? target.itemId
+                  : child.data.itemId,
+              itemType: child.data.itemType,
+              kit: child.data.kit,
+              methodType: child.data.methodType,
+              order: child.data.order,
+              quantity: child.data.quantity,
+              unitOfMeasureCode: child.data.unitOfMeasureCode,
+              storageUnitIds: source.locationId
+                ? { [source.locationId]: child.data.storageUnitId || null }
+                : {},
+              companyId,
+              createdBy: userId,
+              customFields: {}
+            });
+          }
+          collect(child);
+        }
+      };
+      collect(source.tree);
+    }
+    const operationInserts = operations.map((operation) => ({
+      makeMethodId: targets.of(operation.sourceLevelId),
+      processId: operation.processId,
+      procedureId: operation.procedureId,
+      assemblyInstructionId: operation.assemblyInstructionId,
+      inspectionDocumentId: operation.inspectionDocumentId,
+      // Whole-job save-back preserves the supplier choice, while a saved
+      // subassembly or quote preserves its work center (existing behavior).
+      workCenterId: args.type === "jobToItem" ? null : operation.workCenterId,
+      operationSupplierProcessId:
+        args.type === "jobToItem" ? operation.operationSupplierProcessId : null,
+      description: operation.description ?? "",
+      setupTime: operation.setupTime ?? 0,
+      setupUnit: operation.setupUnit ?? "Total Minutes",
+      laborTime: operation.laborTime ?? 0,
+      laborUnit: operation.laborUnit ?? "Minutes/Piece",
+      machineTime: operation.machineTime ?? 0,
+      machineUnit: operation.machineUnit ?? "Minutes/Piece",
+      order: operation.order ?? 1,
+      operationOrder: operation.operationOrder ?? "After Previous",
+      operationType: operation.operationType ?? "Process",
+      operationMinimumCost: operation.operationMinimumCost ?? 0,
+      operationLeadTime: operation.operationLeadTime ?? 0,
+      operationUnitCost: operation.operationUnitCost ?? 0,
+      tags: operation.tags ?? [],
+      workInstruction: toJson(
+        parts.workInstructions ? operation.workInstruction : {}
+      ),
+      companyId,
+      createdBy: userId,
+      customFields: {}
+    }));
+
+    if (
+      targets.methods.length > 0 &&
+      (parts.billOfMaterial || parts.billOfProcess)
+    ) {
+      await trx
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("id", "in", targets.methods)
+        .where("companyId", "=", companyId)
+        .orderBy("id")
+        .forNoKeyUpdate()
+        .execute();
+      // Version the parent even when its children are empty: a competing
+      // snapshot must retry, rather than append a second replacement graph.
+      await trx
+        .updateTable("makeMethod")
+        .set({ updatedAt: datetime.timestamp(), updatedBy: userId })
+        .where("id", "in", targets.methods)
+        .where("companyId", "=", companyId)
+        .execute();
+      if (parts.billOfMaterial) {
+        await trx
+          .deleteFrom("methodMaterial")
+          .where("makeMethodId", "in", targets.methods)
+          .where("companyId", "=", companyId)
+          .where("methodCorrectionId", "is", null)
+          .execute();
+      }
+      if (parts.billOfProcess) {
+        await trx
+          .deleteFrom("methodOperation")
+          .where("makeMethodId", "in", targets.methods)
+          .where("companyId", "=", companyId)
+          .where("methodCorrectionId", "is", null)
+          .execute();
+      }
+    }
+
+    const ids = await newIds(trx, "mop", operationInserts.length);
+    for (const chunk of chunked(
+      operationInserts.map((row, i) => ({ ...row, id: ids[i]! }))
+    )) {
+      await trx.insertInto("methodOperation").values(chunk).execute();
+    }
+    const children = newOperationChildren();
+    const operationIdMap: Parameters<
+      typeof insertSavedBackMaterials
+    >[1]["operationIdMap"] = {};
+    operations.forEach((operation, index) => {
+      const operationId = ids[index]!;
+      operationIdMap[operation.id] = {
+        id: operationId,
+        makeMethodId: operationInserts[index]!.makeMethodId
+      };
+      children.tools.push(
+        ...(operation.tools ?? []).map((tool) => ({
+          row: {
+            toolId: tool.toolId,
+            quantity: tool.quantity,
+            operationId,
+            companyId,
+            createdBy: userId
+          },
+          sourceStepIds: (tool.links ?? []).map((link) =>
+            "jobOperationStepId" in link
+              ? link.jobOperationStepId
+              : link.quoteOperationStepId
+          )
+        }))
+      );
+      if (operation.procedureId) return;
+      children.parameters.push(
+        ...(operation.parameters ?? []).map((param) => ({
+          operationId,
+          key: param.key,
+          value: param.value,
+          companyId,
+          createdBy: userId
+        }))
+      );
+      // Job steps materialized from instructions/inspections do not belong on
+      // the template. Quotes retain their existing inspection-step behavior.
+      if (
+        operation.assemblyInstructionId ||
+        (source.source === "job" && operation.inspectionDocumentId)
+      )
+        return;
+      children.steps.push(
+        ...(operation.steps ?? []).map(({ id, ...step }) => ({
+          sourceStepId: id,
+          row: {
+            ...step,
+            description: toTiptapDoc(step.description),
+            operationId,
+            companyId,
+            createdBy: userId
+          }
+        }))
+      );
+    });
+    const stepMap = await insertOperationChildren(
+      trx,
+      "method",
+      `${source.source}OperationStepSlide`,
+      children,
+      companyId,
+      userId
+    );
+    if (parts.billOfMaterial) {
+      await insertSavedBackMaterials(trx, {
+        source: source.source,
+        lines: materialInserts,
+        operationIdMap,
+        stepMap,
+        companyId
+      });
+    }
+  };
+
+  if (db.isTransaction) return withTransaction(db, save);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await db
+        .transaction()
+        .setIsolationLevel("repeatable read")
+        .execute(save);
+    } catch (error) {
+      const retryable =
+        error instanceof Error &&
+        "code" in error &&
+        (error.code === "40001" || error.code === "40P01");
+      if (!retryable || attempt >= 2) throw error;
+    }
+  }
+}
+
+/** Quote BOM lines with their part ↔ step links, already remapped onto the
+ *  quote's steps (`__stepLinks`, never a column). */
+async function insertQuoteMaterials(
+  trx: Transaction<KyselyDatabase>,
+  lines: (Database["public"]["Tables"]["quoteMaterial"]["Insert"] & {
+    id: string;
+    __stepLinks?: { stepId: string; quantity: number | null }[];
+  })[]
+) {
+  const links = lines.flatMap(({ id, __stepLinks }) =>
+    (__stepLinks ?? []).map((link) => ({
+      quoteMaterialId: id,
+      quoteOperationStepId: link.stepId,
+      quantity: link.quantity
+    }))
+  );
+  const rows = lines.map(({ __stepLinks: _links, ...row }) => row);
+  for (const chunk of chunked(rows)) {
+    await trx.insertInto("quoteMaterial").values(chunk).execute();
+  }
+  for (const chunk of chunked(links)) {
+    await trx.insertInto("quoteMaterialStep").values(chunk).execute();
+  }
+}
+
 // A BOM line whose quantity is explicitly 0 contributes nothing, so it is
 // dropped whenever a method is instantiated or copied. `null`/`undefined` is
 // NOT treated as zero — those fall back to a quantity of 1 elsewhere in this
@@ -17807,14 +18664,7 @@ export async function getMethod(
             : Promise.resolve({ data: [], error: null }),
         () =>
           parts.billOfProcess
-            ? many<
-                "methodOperation",
-                Tables["methodOperation"]["Row"] & {
-                  methodOperationTool: Tables["methodOperationTool"]["Row"][];
-                  methodOperationParameter: Tables["methodOperationParameter"]["Row"][];
-                  methodOperationStep: Tables["methodOperationStep"]["Row"][];
-                }
-              >(
+            ? many<"methodOperation", MethodOperationRow>(
                 db,
                 "methodOperation",
                 {
@@ -17826,7 +18676,13 @@ export async function getMethod(
                   embed: {
                     methodOperationTool: {
                       table: "methodOperationTool",
-                      on: "operationId"
+                      on: "operationId",
+                      embed: {
+                        methodOperationToolStep: {
+                          table: "methodOperationToolStep",
+                          on: "methodOperationToolId"
+                        }
+                      }
                     },
                     methodOperationParameter: {
                       table: "methodOperationParameter",
@@ -17879,6 +18735,8 @@ export async function getMethod(
         // Operations first, so each copied BOM line can point at the copied
         // operation that consumes it, not at the source method's operation.
         const operationIdMap = new Map<string, string>();
+        // Source step id -> copy, for the BOM lines' step links.
+        let stepMap: Record<string, string> = {};
         if (
           parts.billOfProcess &&
           sourceOperations.data &&
@@ -17939,15 +18797,18 @@ export async function getMethod(
               methodOperationTool.length > 0
             ) {
               operationChildren.tools.push(
-                ...methodOperationTool
-                  .map((tool) => ({
+                ...methodOperationTool.map((tool) => ({
+                  row: {
                     toolId: tool.toolId,
                     quantity: tool.quantity,
                     operationId,
                     companyId,
                     createdBy: userId
-                  }))
-                  .map((row) => ({ row, sourceStepIds: null }))
+                  },
+                  sourceStepIds: tool.methodOperationToolStep.map(
+                    (link) => link.methodOperationStepId
+                  )
+                }))
               );
             }
 
@@ -17996,7 +18857,7 @@ export async function getMethod(
               }
             }
           }
-          await insertOperationChildren(
+          stepMap = await insertOperationChildren(
             trx,
             "method",
             "methodOperationStepSlide",
@@ -18018,13 +18879,14 @@ export async function getMethod(
             []) as Database["public"]["Tables"]["methodMaterial"]["Row"][]
         ).filter((material) => !isZeroQuantity(material.quantity));
         if (parts.billOfMaterial && materialsToCopy.length > 0) {
+          const materialIds = await newIds(trx, "mmat", materialsToCopy.length);
           await trx
             .insertInto("methodMaterial")
             .values(
-              materialsToCopy.map((material) => ({
+              materialsToCopy.map((material, i) => ({
                 ...material,
                 productionQuantity: undefined,
-                id: undefined, // Let the database generate a new ID
+                id: materialIds[i]!,
                 makeMethodId: targetMakeMethod.data.id!,
                 // Without the bill of process the source's operations were not
                 // copied, so no operation on the target is known to consume it.
@@ -18035,6 +18897,18 @@ export async function getMethod(
               }))
             )
             .execute();
+          await copyMaterialStepLinks(trx, {
+            source: "method",
+            target: "method",
+            materialIdMap: Object.fromEntries(
+              materialsToCopy.map((material, i) => [
+                material.id,
+                materialIds[i]!
+              ])
+            ),
+            stepMap,
+            companyId
+          });
         }
       });
 
@@ -20356,6 +21230,9 @@ export async function getMethod(
 
           let methodOperationsToQuoteOperations: Record<string, string> = {};
 
+          // This node's method step id -> quote step id, for its part ↔ step links.
+          let methodStepsToQuoteSteps: Record<string, string> = {};
+
           const nodeLevelConfigurationKey = `${
             node.data.materialMakeMethodId
           }:${node.data.isRoot ? "undefined" : node.data.methodMaterialId}`;
@@ -20563,15 +21440,18 @@ export async function getMethod(
                     methodOperationTool.length > 0
                   ) {
                     operationChildren.tools.push(
-                      ...methodOperationTool
-                        .map((tool) => ({
+                      ...methodOperationTool.map((tool) => ({
+                        row: {
                           toolId: tool.toolId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
                           createdBy: userId
-                        }))
-                        .map((row) => ({ row, sourceStepIds: null }))
+                        },
+                        sourceStepIds: tool.methodOperationToolStep.map(
+                          (link) => link.methodOperationStepId
+                        )
+                      }))
                     );
                   }
 
@@ -20644,7 +21524,7 @@ export async function getMethod(
                   }
                 }
               }
-              await insertOperationChildren(
+              methodStepsToQuoteSteps = await insertOperationChildren(
                 trx,
                 "quote",
                 "methodOperationStepSlide",
@@ -20761,7 +21641,13 @@ export async function getMethod(
                 unitCost: unitCost ?? 0,
                 companyId,
                 createdBy: userId,
-                customFields: {}
+                customFields: {},
+                __stepLinks: remapStepLinks(
+                  child.data.methodOperationStepIds as Parameters<
+                    typeof remapStepLinks
+                  >[0],
+                  methodStepsToQuoteSteps
+                )
               };
             };
 
@@ -20834,10 +21720,7 @@ export async function getMethod(
                 id: nanoid()
               }));
 
-              await trx
-                .insertInto("quoteMaterial")
-                .values(madeMaterialsWithIds)
-                .execute();
+              await insertQuoteMaterials(trx, madeMaterialsWithIds);
 
               const newMakeMethodIds = madeChildren.map(() => nanoid());
               await renameMakeMethods(trx, {
@@ -20886,7 +21769,9 @@ export async function getMethod(
               }
             }
 
-            deferredQuoteMaterials.push(...pickedOrBoughtMaterials);
+            deferredQuoteMaterials.push(
+              ...pickedOrBoughtMaterials.map((m) => ({ ...m, id: nanoid() }))
+            );
           } // end if (parts.billOfMaterial)
         }
 
@@ -20905,12 +21790,11 @@ export async function getMethod(
         logTree(methodTree);
 
         const treeOperations = await readOperationsForTree(trx, methodTree);
-        const deferredQuoteMaterials: Database["public"]["Tables"]["quoteMaterial"]["Insert"][] =
-          [];
+        const deferredQuoteMaterials: Parameters<
+          typeof insertQuoteMaterials
+        >[1] = [];
         await traverseMethod(methodTree, quoteMakeMethod.data!.id);
-        for (const chunk of chunked(deferredQuoteMaterials)) {
-          await trx.insertInto("quoteMaterial").values(chunk).execute();
-        }
+        await insertQuoteMaterials(trx, deferredQuoteMaterials);
       });
 
       await calculateQuoteLinePrices(
@@ -21112,6 +21996,9 @@ export async function getMethod(
 
           let methodOperationsToQuoteOperations: Record<string, string> = {};
 
+          // This node's method step id -> quote step id, for its part ↔ step links.
+          let methodStepsToQuoteSteps: Record<string, string> = {};
+
           if (parts.billOfProcess) {
             if (quoteOperationInserts?.length > 0) {
               const operationRows = quoteOperationInserts;
@@ -21148,15 +22035,18 @@ export async function getMethod(
                     methodOperationTool.length > 0
                   ) {
                     operationChildren.tools.push(
-                      ...methodOperationTool
-                        .map((tool) => ({
+                      ...methodOperationTool.map((tool) => ({
+                        row: {
                           toolId: tool.toolId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
                           createdBy: userId
-                        }))
-                        .map((row) => ({ row, sourceStepIds: null }))
+                        },
+                        sourceStepIds: tool.methodOperationToolStep.map(
+                          (link) => link.methodOperationStepId
+                        )
+                      }))
                     );
                   }
 
@@ -21211,7 +22101,7 @@ export async function getMethod(
                   }
                 }
               }
-              await insertOperationChildren(
+              methodStepsToQuoteSteps = await insertOperationChildren(
                 trx,
                 "quote",
                 "methodOperationStepSlide",
@@ -21254,7 +22144,13 @@ export async function getMethod(
               unitCost: child.data.unitCost ?? 0,
               companyId,
               createdBy: userId,
-              customFields: {}
+              customFields: {},
+              __stepLinks: remapStepLinks(
+                child.data.methodOperationStepIds as Parameters<
+                  typeof remapStepLinks
+                >[0],
+                methodStepsToQuoteSteps
+              )
             });
 
             // A zero-quantity BOM line is removed from the method. Filtering the
@@ -21283,10 +22179,7 @@ export async function getMethod(
                 id: nanoid()
               }));
 
-              await trx
-                .insertInto("quoteMaterial")
-                .values(madeMaterialsWithIds)
-                .execute();
+              await insertQuoteMaterials(trx, madeMaterialsWithIds);
 
               const newMakeMethodIds = madeChildren.map(() => nanoid());
               await renameMakeMethods(trx, {
@@ -21325,718 +22218,36 @@ export async function getMethod(
               }
             }
 
-            deferredQuoteMaterials.push(...pickedOrBoughtMaterials);
+            deferredQuoteMaterials.push(
+              ...pickedOrBoughtMaterials.map((m) => ({ ...m, id: nanoid() }))
+            );
           } // end if (parts.billOfMaterial)
         }
 
         const treeOperations = await readOperationsForTree(trx, methodTree);
-        const deferredQuoteMaterials: Database["public"]["Tables"]["quoteMaterial"]["Insert"][] =
-          [];
+        const deferredQuoteMaterials: Parameters<
+          typeof insertQuoteMaterials
+        >[1] = [];
         await traverseMethod(methodTree, quoteMakeMethod.data.id);
-        for (const chunk of chunked(deferredQuoteMaterials)) {
-          await trx.insertInto("quoteMaterial").values(chunk).execute();
-        }
+        await insertQuoteMaterials(trx, deferredQuoteMaterials);
       });
       break;
     }
-    case "jobMakeMethodToItem": {
-      const jobMakeMethodId = sourceId;
-      const makeMethodId = targetId;
-
-      const [makeMethod, jobMakeMethod] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () => single(db, "jobMakeMethod", { id: jobMakeMethodId, companyId })
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (jobMakeMethod.error) {
-        throw new Error("Failed to get job make method");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [job, jobOperations, itemReplenishment] = await inOrder([
-        () => single(db, "job", { id: jobMakeMethod.data.jobId, companyId }),
-        () =>
-          many<
-            "jobOperationsWithMakeMethods",
-            Views["jobOperationsWithMakeMethods"]["Row"] & {
-              jobOperationTool: Tables["jobOperationTool"]["Row"][];
-              jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
-              jobOperationStep: Tables["jobOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "jobOperationsWithMakeMethods",
-            { jobId: jobMakeMethod.data.jobId, companyId },
-            {
-              embed: {
-                jobOperationTool: {
-                  table: "jobOperationTool",
-                  on: "operationId"
-                },
-                jobOperationParameter: {
-                  table: "jobOperationParameter",
-                  on: "operationId"
-                },
-                jobOperationStep: {
-                  table: "jobOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (jobOperations.error) {
-        throw new Error("Failed to get job operations");
-      }
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      const [jobMethodTrees] = await inOrder([
-        () =>
-          getJobMethodTree(
-            db,
-            jobMakeMethodId,
-            jobMakeMethod.data.parentMaterialId
-          )
-      ]);
-
-      if (jobMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      if (jobMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
-      if (!jobMethodTree) throw new NotFoundError("Job method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-        if (node.data.itemId && node.data.methodType === "Make to Order") {
-          madeItemIds.push(node.data.itemId);
-        }
+    case "jobMakeMethodToItem":
+    case "jobToItem":
+    case "quoteLineToItem":
+    case "quoteMakeMethodToItem": {
+      await saveBackMethod(db, {
+        type,
+        sourceId,
+        targetId,
+        companyId,
+        userId,
+        parts
       });
-
-      const makeMethods = await many(db, "makeMethod", {
-        itemId: madeItemIds
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        makeMethodByItemId[m.itemId] = m.id;
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        traverseJobMethod(jobMethodTree!, (node: JobMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-          }
-
-          node.children.forEach((child) => {
-            // A zero-quantity BOM line is dropped from the saved method.
-            if (isZeroQuantity(child.data.quantity)) return;
-            materialInserts.push({
-              makeMethodId: makeMethodByItemId[node.data.itemId]!,
-              materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-              itemId: child.data.itemId,
-              itemType: child.data.itemType,
-              kit: child.data.kit,
-              methodType: child.data.methodType,
-              order: child.data.order,
-              quantity: child.data.quantity,
-              unitOfMeasureCode: child.data.unitOfMeasureCode,
-              storageUnitIds: job.data?.locationId
-                ? {
-                    [job.data.locationId]: child.data.storageUnitId || null
-                  }
-                : {},
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-        });
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[jobMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[jobMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === jobMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          jobOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              jobOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  jobOperationTool,
-                  jobOperationParameter,
-                  jobOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(jobOperationTool) &&
-                  jobOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...jobOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(jobOperationParameter) &&
-                    jobOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...jobOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops and inspection ops inherit their steps from
-                    // the linked instruction/document — never copy materialized
-                    // steps back onto a template.
-                    !operation.assemblyInstructionId &&
-                    !operation.inspectionDocumentId &&
-                    Array.isArray(jobOperationStep) &&
-                    jobOperationStep.length > 0
-                  ) {
-                    // The method step's columns: a job step also carries its
-                    // job-only non-conformance links.
-                    const stepRows = jobOperationStep.map((step) => ({
-                      operationId,
-                      name: step.name,
-                      type: step.type,
-                      description: toTiptapDoc(step.description),
-                      required: step.required,
-                      sortOrder: step.sortOrder,
-                      unitOfMeasureCode: step.unitOfMeasureCode,
-                      minValue: step.minValue,
-                      maxValue: step.maxValue,
-                      listValues: step.listValues,
-                      photoCaptures: step.photoCaptures,
-                      fileTypes: step.fileTypes,
-                      assemblyInstructionStepId: step.assemblyInstructionStepId,
-                      companyId,
-                      createdBy: userId
-                    }));
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          jobOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "jobOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
       break;
     }
-    case "jobToItem": {
-      const jobId = sourceId;
-      if (!jobId) {
-        throw new Error("Invalid sourceId");
-      }
-      const makeMethodId = targetId;
 
-      const [makeMethod, jobMakeMethod, jobOperations, job] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () =>
-          single(db, "jobMakeMethod", {
-            jobId,
-            parentMaterialId: isNull,
-            companyId
-          }),
-        () =>
-          many<
-            "jobOperationsWithMakeMethods",
-            Views["jobOperationsWithMakeMethods"]["Row"] & {
-              jobOperationTool: Tables["jobOperationTool"]["Row"][];
-              jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
-              jobOperationStep: Tables["jobOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "jobOperationsWithMakeMethods",
-            { jobId, companyId },
-            {
-              embed: {
-                jobOperationTool: {
-                  table: "jobOperationTool",
-                  on: "operationId"
-                },
-                jobOperationParameter: {
-                  table: "jobOperationParameter",
-                  on: "operationId"
-                },
-                jobOperationStep: {
-                  table: "jobOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
-        () => single(db, "job", { id: jobId, companyId })
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (jobMakeMethod.error) {
-        throw new Error("Failed to get job make method");
-      }
-
-      if (jobOperations.error) {
-        throw new Error("Failed to get job operations");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [jobMethodTrees, itemReplenishment] = await inOrder([
-        () => getJobMethodTree(db, jobMakeMethod.data.id),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      if (jobMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
-      if (!jobMethodTree) throw new NotFoundError("Method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-        if (node.data.itemId && node.data.methodType === "Make to Order") {
-          madeItemIds.push(node.data.itemId);
-        }
-      });
-
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-          }
-
-          node.children.forEach((child) => {
-            // A zero-quantity BOM line is dropped from the saved method.
-            if (isZeroQuantity(child.data.quantity)) return;
-            materialInserts.push({
-              makeMethodId: makeMethodByItemId[node.data.itemId]!,
-              materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-              itemId: child.data.itemId,
-              itemType: child.data.itemType,
-              kit: child.data.kit,
-              methodType: child.data.methodType,
-              order: child.data.order,
-              quantity: child.data.quantity,
-              unitOfMeasureCode: child.data.unitOfMeasureCode,
-              storageUnitIds: job.data?.locationId
-                ? {
-                    [job.data.locationId]: child.data.storageUnitId || null
-                  }
-                : {},
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-        });
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[jobMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[jobMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === jobMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          jobOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              // workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              operationSupplierProcessId: op.operationSupplierProcessId,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              jobOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  jobOperationTool,
-                  jobOperationParameter,
-                  jobOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(jobOperationTool) &&
-                  jobOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...jobOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(jobOperationParameter) &&
-                    jobOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...jobOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops and inspection ops inherit their steps from
-                    // the linked instruction/document — never copy materialized
-                    // steps back onto a template.
-                    !operation.assemblyInstructionId &&
-                    !operation.inspectionDocumentId &&
-                    Array.isArray(jobOperationStep) &&
-                    jobOperationStep.length > 0
-                  ) {
-                    const stepRows = jobOperationStep.map((step) => ({
-                      operationId,
-                      name: step.name,
-                      type: step.type,
-                      description: toTiptapDoc(step.description),
-                      required: step.required,
-                      sortOrder: step.sortOrder,
-                      unitOfMeasureCode: step.unitOfMeasureCode,
-                      minValue: step.minValue,
-                      maxValue: step.maxValue,
-                      listValues: step.listValues,
-                      photoCaptures: step.photoCaptures,
-                      fileTypes: step.fileTypes,
-                      assemblyInstructionStepId: step.assemblyInstructionStepId,
-                      companyId,
-                      createdBy: userId
-                    }));
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          jobOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "jobOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
-      break;
-    }
     case "jobToJob": {
       const sourceJobId = sourceId;
       const targetJobId = targetId;
@@ -22848,14 +23059,7 @@ export async function getMethod(
             : Promise.resolve({ data: [], error: null }),
         () =>
           parts.billOfProcess
-            ? many<
-                "methodOperation",
-                Tables["methodOperation"]["Row"] & {
-                  methodOperationTool: Tables["methodOperationTool"]["Row"][];
-                  methodOperationParameter: Tables["methodOperationParameter"]["Row"][];
-                  methodOperationStep: Tables["methodOperationStep"]["Row"][];
-                }
-              >(
+            ? many<"methodOperation", MethodOperationRow>(
                 db,
                 "methodOperation",
                 {
@@ -22867,7 +23071,13 @@ export async function getMethod(
                   embed: {
                     methodOperationTool: {
                       table: "methodOperationTool",
-                      on: "operationId"
+                      on: "operationId",
+                      embed: {
+                        methodOperationToolStep: {
+                          table: "methodOperationToolStep",
+                          on: "methodOperationToolId"
+                        }
+                      }
                     },
                     methodOperationParameter: {
                       table: "methodOperationParameter",
@@ -22995,15 +23205,18 @@ export async function getMethod(
               methodOperationTool.length > 0
             ) {
               operationChildren.tools.push(
-                ...methodOperationTool
-                  .map((tool) => ({
+                ...methodOperationTool.map((tool) => ({
+                  row: {
                     toolId: tool.toolId,
                     quantity: tool.quantity,
                     operationId,
                     companyId,
                     createdBy: userId
-                  }))
-                  .map((row) => ({ row, sourceStepIds: null }))
+                  },
+                  sourceStepIds: tool.methodOperationToolStep.map(
+                    (link) => link.methodOperationStepId
+                  )
+                }))
               );
             }
 
@@ -23069,13 +23282,18 @@ export async function getMethod(
         ).filter((material) => !isZeroQuantity(material.quantity));
         const materialIdMap = new Map<string, string>();
         if (parts.billOfMaterial && materialsToCopy.length > 0) {
-          const materialIds = await trx
+          // Made before the insert: RETURNING has no order to pair them by.
+          const materialIds = await newIds(trx, "mmat", materialsToCopy.length);
+          materialsToCopy.forEach((material, i) => {
+            materialIdMap.set(material.id, materialIds[i]!);
+          });
+          await trx
             .insertInto("methodMaterial")
             .values(
-              materialsToCopy.map((material) => ({
+              materialsToCopy.map((material, i) => ({
                 ...material,
                 productionQuantity: undefined,
-                id: undefined, // Let the database generate a new ID
+                id: materialIds[i]!,
                 makeMethodId: targetMakeMethod.data.id,
                 // Without the bill of process the source's operations were not
                 // copied, so no operation on the target is known to consume it.
@@ -23085,11 +23303,13 @@ export async function getMethod(
                 createdBy: userId
               }))
             )
-            .returning(["id"])
             .execute();
-          materialsToCopy.forEach((material, index) => {
-            const id = materialIds[index]?.id;
-            if (id) materialIdMap.set(material.id, id);
+          await copyMaterialStepLinks(trx, {
+            source: "method",
+            target: "method",
+            materialIdMap: Object.fromEntries(materialIdMap),
+            stepMap: routingStepIdMap,
+            companyId
           });
         }
 
@@ -23285,696 +23505,7 @@ export async function getMethod(
       });
       break;
     }
-    case "quoteLineToItem": {
-      const [quoteId, quoteLineId] = (sourceId as string).split(":");
-      if (!quoteId || !quoteLineId) {
-        throw new Error("Invalid sourceId");
-      }
-      const makeMethodId = targetId;
 
-      const [makeMethod, quoteMakeMethod, quoteOperations] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () =>
-          single(db, "quoteMakeMethod", {
-            quoteLineId,
-            parentMaterialId: isNull,
-            companyId
-          }),
-        () =>
-          many<
-            "quoteOperationsWithMakeMethods",
-            Views["quoteOperationsWithMakeMethods"]["Row"] & {
-              quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
-              quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
-              quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "quoteOperationsWithMakeMethods",
-            { quoteLineId, companyId },
-            {
-              embed: {
-                quoteOperationTool: {
-                  table: "quoteOperationTool",
-                  on: "operationId"
-                },
-                quoteOperationParameter: {
-                  table: "quoteOperationParameter",
-                  on: "operationId"
-                },
-                quoteOperationStep: {
-                  table: "quoteOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          )
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (quoteMakeMethod.error) {
-        throw new Error("Failed to get quote make method");
-      }
-
-      if (quoteOperations.error) {
-        throw new Error("Failed to get quote operations");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [quote, quoteMethodTrees, itemReplenishment] = await inOrder([
-        () => single(db, "quote", { id: quoteId, companyId }),
-        () => getQuoteMethodTree(db, quoteMakeMethod.data.id),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (quoteMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
-      if (!quoteMethodTree) throw new NotFoundError("Method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      await traverseQuoteMethod(
-        quoteMethodTree,
-        (node: QuoteMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            madeItemIds.push(node.data.itemId);
-          }
-        }
-      );
-
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        await traverseQuoteMethod(
-          quoteMethodTree,
-          (node: QuoteMethodTreeItem) => {
-            if (node.data.itemId && node.data.methodType === "Make to Order") {
-              makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-            }
-
-            node.children.forEach((child) => {
-              // A zero-quantity BOM line is dropped from the saved method.
-              if (isZeroQuantity(child.data.quantity)) return;
-              materialInserts.push({
-                makeMethodId: makeMethodByItemId[node.data.itemId]!,
-                materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-                itemId: child.data.itemId,
-                itemType: child.data.itemType,
-                kit: child.data.kit,
-                methodType: child.data.methodType,
-                order: child.data.order,
-                quantity: child.data.quantity,
-                storageUnitIds: quote.data?.locationId
-                  ? // @ts-ignore: storageUnitIds is a dynamic object with location keys
-                    {
-                      [quote.data.locationId]: child.data.storageUnitId || null
-                    }
-                  : {},
-                unitOfMeasureCode: child.data.unitOfMeasureCode,
-                companyId,
-                createdBy: userId,
-                customFields: {}
-              });
-            });
-          }
-        );
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[quoteMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[quoteMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === quoteMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          quoteOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              quoteOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  quoteOperationTool,
-                  quoteOperationParameter,
-                  quoteOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(quoteOperationTool) &&
-                  quoteOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(quoteOperationParameter) &&
-                    quoteOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...quoteOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops inherit steps from the linked instruction —
-                    // never copy (possibly stale) quote steps alongside it.
-                    !operation.assemblyInstructionId &&
-                    Array.isArray(quoteOperationStep) &&
-                    quoteOperationStep.length > 0
-                  ) {
-                    const stepRows = quoteOperationStep.map(
-                      ({ id: _id, ...attribute }) => ({
-                        ...attribute,
-                        description: toTiptapDoc(attribute.description),
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      })
-                    );
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          quoteOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "quoteOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
-      break;
-    }
-    case "quoteMakeMethodToItem": {
-      const quoteMakeMethodId = sourceId;
-      const makeMethodId = targetId;
-
-      const [makeMethod, quoteMakeMethod] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () =>
-          single(db, "quoteMakeMethod", { id: quoteMakeMethodId, companyId })
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (quoteMakeMethod.error) {
-        throw new Error("Failed to get quote make method");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [quoteOperations, itemReplenishment] = await inOrder([
-        () =>
-          many<
-            "quoteOperationsWithMakeMethods",
-            Views["quoteOperationsWithMakeMethods"]["Row"] & {
-              quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
-              quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
-              quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "quoteOperationsWithMakeMethods",
-            { quoteLineId: quoteMakeMethod.data.quoteLineId, companyId },
-            {
-              embed: {
-                quoteOperationTool: {
-                  table: "quoteOperationTool",
-                  on: "operationId"
-                },
-                quoteOperationParameter: {
-                  table: "quoteOperationParameter",
-                  on: "operationId"
-                },
-                quoteOperationStep: {
-                  table: "quoteOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (quoteOperations.error) {
-        throw new Error("Failed to get quote operations");
-      }
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      const [quoteMethodTrees] = await inOrder([
-        () =>
-          getQuoteMethodTree(
-            db,
-            quoteMakeMethodId,
-            quoteMakeMethod.data.parentMaterialId
-          )
-      ]);
-
-      if (quoteMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      if (quoteMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
-      if (!quoteMethodTree)
-        throw new NotFoundError("Job method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      // Awaited: the walk is async, and without it only the root had been
-      // visited when the make methods below were read, so a sub-assembly
-      // inside this one had no make method to save its materials under.
-      await traverseQuoteMethod(
-        quoteMethodTree,
-        (node: QuoteMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            madeItemIds.push(node.data.itemId);
-          }
-        }
-      );
-
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        await traverseQuoteMethod(
-          quoteMethodTree!,
-          (node: QuoteMethodTreeItem) => {
-            if (node.data.itemId && node.data.methodType === "Make to Order") {
-              makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-            }
-
-            node.children.forEach((child) => {
-              // A zero-quantity BOM line is dropped from the saved method.
-              if (isZeroQuantity(child.data.quantity)) return;
-              materialInserts.push({
-                makeMethodId: makeMethodByItemId[node.data.itemId]!,
-                materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-                itemId: child.data.itemId,
-                kit: child.data.kit,
-                itemType: child.data.itemType,
-                methodType: child.data.methodType,
-                order: child.data.order,
-                quantity: child.data.quantity,
-                unitOfMeasureCode: child.data.unitOfMeasureCode,
-                companyId,
-                createdBy: userId,
-                customFields: {}
-              });
-            });
-          }
-        );
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[quoteMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  // A job or quote saved back to the item replaces its routing and BOM,
-                  // not its corrections.
-                  .where("methodCorrectionId", "is", null)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[quoteMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === quoteMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          quoteOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              quoteOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  quoteOperationTool,
-                  quoteOperationParameter,
-                  quoteOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(quoteOperationTool) &&
-                  quoteOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(quoteOperationParameter) &&
-                    quoteOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...quoteOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops inherit steps from the linked instruction —
-                    // never copy (possibly stale) quote steps alongside it.
-                    !operation.assemblyInstructionId &&
-                    Array.isArray(quoteOperationStep) &&
-                    quoteOperationStep.length > 0
-                  ) {
-                    const stepRows = quoteOperationStep.map(
-                      ({ id: _id, ...attribute }) => ({
-                        ...attribute,
-                        description: toTiptapDoc(attribute.description),
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      })
-                    );
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          quoteOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "quoteOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
-      break;
-    }
     case "quoteLineToJob": {
       const jobId = targetId;
       if (!jobId) {
@@ -24450,15 +23981,18 @@ export async function getMethod(
                   quoteOperationTool.length > 0
                 ) {
                   operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
+                    ...quoteOperationTool.map((tool) => ({
+                      row: {
                         toolId: tool.toolId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
                         createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
+                      },
+                      sourceStepIds: tool.quoteOperationToolStep.map(
+                        (link) => link.quoteOperationStepId
+                      )
+                    }))
                   );
                 }
 
@@ -24527,7 +24061,7 @@ export async function getMethod(
                 }
               }
             }
-            await insertOperationChildren(
+            const stepMap = await insertOperationChildren(
               trx,
               "job",
               "quoteOperationStepSlide",
@@ -24535,6 +24069,21 @@ export async function getMethod(
               companyId,
               userId
             );
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "job",
+              materialIdMap: quoteMaterialIdToJobMaterialId,
+              operationIdMap: Object.fromEntries(
+                (quoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
           // Quotes carry no corrections: take them from the item's make
           // method, mapped onto the quote's steps by name.
@@ -24602,7 +24151,9 @@ export async function getMethod(
           many<
             "quoteOperation",
             Tables["quoteOperation"]["Row"] & {
-              quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
+              quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+                quoteOperationToolStep: { quoteOperationStepId: string }[];
+              })[];
               quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
               quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
             }
@@ -24614,7 +24165,14 @@ export async function getMethod(
               embed: {
                 quoteOperationTool: {
                   table: "quoteOperationTool",
-                  on: "operationId"
+                  on: "operationId",
+                  embed: {
+                    quoteOperationToolStep: {
+                      table: "quoteOperationToolStep",
+                      on: "quoteOperationToolId",
+                      columns: ["quoteOperationStepId"]
+                    }
+                  }
                 },
                 quoteOperationParameter: {
                   table: "quoteOperationParameter",
@@ -24864,15 +24422,18 @@ export async function getMethod(
                   quoteOperationTool.length > 0
                 ) {
                   operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
+                    ...quoteOperationTool.map((tool) => ({
+                      row: {
                         toolId: tool.toolId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
                         createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
+                      },
+                      sourceStepIds: tool.quoteOperationToolStep.map(
+                        (link) => link.quoteOperationStepId
+                      )
+                    }))
                   );
                 }
 
@@ -24917,7 +24478,7 @@ export async function getMethod(
                 }
               }
             }
-            await insertOperationChildren(
+            const stepMap = await insertOperationChildren(
               trx,
               "quote",
               "quoteOperationStepSlide",
@@ -24925,6 +24486,21 @@ export async function getMethod(
               companyId,
               userId
             );
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "quote",
+              materialIdMap: quoteMaterialIdToQuoteMaterialId,
+              operationIdMap: Object.fromEntries(
+                (sourceQuoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
         } // end if (parts.billOfProcess)
       });
@@ -25205,7 +24781,9 @@ export async function getMethod(
             many<
               "quoteOperation",
               Tables["quoteOperation"]["Row"] & {
-                quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
+                quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+                  quoteOperationToolStep: { quoteOperationStepId: string }[];
+                })[];
                 quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
                 quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
               }
@@ -25217,7 +24795,14 @@ export async function getMethod(
                 embed: {
                   quoteOperationTool: {
                     table: "quoteOperationTool",
-                    on: "operationId"
+                    on: "operationId",
+                    embed: {
+                      quoteOperationToolStep: {
+                        table: "quoteOperationToolStep",
+                        on: "quoteOperationToolId",
+                        columns: ["quoteOperationStepId"]
+                      }
+                    }
                   },
                   quoteOperationParameter: {
                     table: "quoteOperationParameter",
@@ -25423,15 +25008,18 @@ export async function getMethod(
                   quoteOperationTool.length > 0
                 ) {
                   operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
+                    ...quoteOperationTool.map((tool) => ({
+                      row: {
                         toolId: tool.toolId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
                         createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
+                      },
+                      sourceStepIds: tool.quoteOperationToolStep.map(
+                        (link) => link.quoteOperationStepId
+                      )
+                    }))
                   );
                 }
 
@@ -25474,7 +25062,7 @@ export async function getMethod(
                 }
               }
             }
-            await insertOperationChildren(
+            const stepMap = await insertOperationChildren(
               trx,
               "quote",
               "quoteOperationStepSlide",
@@ -25482,6 +25070,21 @@ export async function getMethod(
               companyId,
               userId
             );
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "quote",
+              materialIdMap: quoteMaterialIdToQuoteMaterialId,
+              operationIdMap: Object.fromEntries(
+                (sourceQuoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
         }
       });
@@ -26086,8 +25689,6 @@ function getMethodTreeArrayToTree(items: Method[]): MethodTreeItem[] {
 
 type Tables = Database["public"]["Tables"];
 
-type Views = Database["public"]["Views"];
-
 /** A method operation with its tools (and their step links), parameters and steps. */
 type MethodOperationRow = Tables["methodOperation"]["Row"] & {
   methodOperationTool: (Tables["methodOperationTool"]["Row"] & {
@@ -26136,15 +25737,27 @@ function readMethodOperations(
   );
 }
 
-/** A quote operation with its tools, parameters and steps. */
+/** A quote operation with its tools (and their step links), parameters and steps. */
 type QuoteOperationWithDetails = Tables["quoteOperation"]["Row"] & {
-  quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
+  quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+    quoteOperationToolStep: { quoteOperationStepId: string }[];
+  })[];
   quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
   quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
 };
 
 const quoteOperationDetails = {
-  quoteOperationTool: { table: "quoteOperationTool", on: "operationId" },
+  quoteOperationTool: {
+    table: "quoteOperationTool",
+    on: "operationId",
+    embed: {
+      quoteOperationToolStep: {
+        table: "quoteOperationToolStep",
+        on: "quoteOperationToolId",
+        columns: ["quoteOperationStepId"]
+      }
+    }
+  },
   quoteOperationParameter: {
     table: "quoteOperationParameter",
     on: "operationId"
@@ -26403,12 +26016,6 @@ async function insertProcedureDataForJobOperation(
     .execute();
 }
 
-type TreeOperation = Tables["methodOperation"]["Row"] & {
-  methodOperationTool: Tables["methodOperationTool"]["Row"][];
-  methodOperationParameter: Tables["methodOperationParameter"]["Row"][];
-  methodOperationStep: Tables["methodOperationStep"]["Row"][];
-};
-
 /** Every node's method operations, read in one query instead of one per node. */
 async function readOperationsForTree(
   trx: Transaction<KyselyDatabase>,
@@ -26421,7 +26028,7 @@ async function readOperationsForTree(
     node.children.forEach(walk);
   };
   walk(root);
-  const operations = await many<"methodOperation", TreeOperation>(
+  const operations = await many<"methodOperation", MethodOperationRow>(
     trx,
     "methodOperation",
     { makeMethodId: [...makeMethodIds], methodCorrectionId: isNull },
@@ -26429,7 +26036,13 @@ async function readOperationsForTree(
       embed: {
         methodOperationTool: {
           table: "methodOperationTool",
-          on: "operationId"
+          on: "operationId",
+          embed: {
+            methodOperationToolStep: {
+              table: "methodOperationToolStep",
+              on: "methodOperationToolId"
+            }
+          }
         },
         methodOperationParameter: {
           table: "methodOperationParameter",
@@ -26442,7 +26055,7 @@ async function readOperationsForTree(
       }
     }
   );
-  const byMakeMethodId = new Map<string, TreeOperation[]>();
+  const byMakeMethodId = new Map<string, MethodOperationRow[]>();
   for (const operation of operations.data) {
     const list = byMakeMethodId.get(operation.makeMethodId);
     if (list) list.push(operation);
