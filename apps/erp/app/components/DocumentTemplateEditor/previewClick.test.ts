@@ -671,6 +671,37 @@ describe("a click near a text it did not print", () => {
   });
 });
 
+describe("a click on a value a document prints as recorded", () => {
+  it("says the value cannot change, and its label still opens", () => {
+    const texts: PrintedText[] = [
+      {
+        scope: "recordIdentification",
+        key: "item",
+        text: "Item",
+        kind: "field"
+      }
+    ];
+    const lines = [line("Item", ["SAT-1000 Smallsat Bus", 30])];
+    const open = (run: number) =>
+      resolveClick(
+        { lines, at: { line: 0, run }, top: 0.3, pageNumber: 1, file: "a.pdf" },
+        "productionRecord",
+        texts
+      );
+    expect(open(0)).toEqual({
+      scope: "recordIdentification",
+      key: "item",
+      exact: true
+    });
+    expect(open(1)).toEqual({
+      scope: "recordIdentification",
+      key: "item",
+      exact: false,
+      recordedValue: true
+    });
+  });
+});
+
 describe("findFooterText", () => {
   const footer: PrintedText[] = [
     { scope: "document", key: "page", text: "Page", kind: "text" },

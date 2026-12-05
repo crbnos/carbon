@@ -58,6 +58,7 @@ import {
   LuCircleStop,
   LuClipboardList,
   LuClock,
+  LuFileCheck,
   LuFolderKanban,
   LuList,
   LuLoaderCircle,
@@ -141,6 +142,8 @@ const JobHeader = () => {
         return t`Production Events`;
       case "quantities":
         return t`Production Quantities`;
+      case "record":
+        return t`Production Record`;
       default:
         return t`Job`;
     }
@@ -212,6 +215,8 @@ const JobHeader = () => {
       return "events";
     if (location.pathname.includes(path.to.jobProductionQuantities(jobId)))
       return "quantities";
+    if (location.pathname.includes(path.to.jobProductionRecord(jobId)))
+      return "record";
     if (location.pathname.includes(path.to.jobDag(jobId))) return "dag";
     return "details";
   };
@@ -489,12 +494,14 @@ const JobHeader = () => {
                       </DropdownMenuRadioItem>
                     ))}
                     <DropdownMenuSeparator />
-                    {["events", "quantities", "step-records"].map((i) => (
-                      <DropdownMenuRadioItem value={i} key={i}>
-                        <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
-                        {getExplorerLabel(i)}
-                      </DropdownMenuRadioItem>
-                    ))}
+                    {["events", "quantities", "step-records", "record"].map(
+                      (i) => (
+                        <DropdownMenuRadioItem value={i} key={i}>
+                          <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
+                          {getExplorerLabel(i)}
+                        </DropdownMenuRadioItem>
+                      )
+                    )}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -699,6 +706,8 @@ function getExplorerMenuIcon(type: string) {
       return <LuClock />;
     case "quantities":
       return <LuSquareSigma />;
+    case "record":
+      return <LuFileCheck />;
     default:
       return <LuCirclePlay />;
   }
@@ -718,6 +727,8 @@ const getExplorePath = (jobId: string, type: string) => {
       return path.to.jobProductionEvents(jobId);
     case "quantities":
       return path.to.jobProductionQuantities(jobId);
+    case "record":
+      return path.to.jobProductionRecord(jobId);
     default:
       return path.to.jobDetails(jobId);
   }
