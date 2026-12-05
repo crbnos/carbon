@@ -15,7 +15,7 @@ import {
   USER
 } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
-import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import { postWhileWriteHeld } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { postInventoryAdjustment as postInventoryAdjustmentBody } from "~/modules/inventory/inventory.service";
@@ -106,65 +106,25 @@ describe("a batch or serial unit's number", () => {
     return { itemId, unitId, adjustUnit, unit };
   }
 
-  /** Runs `adjustment` on its own connection while another transaction has
-   *  cleared the unit's number and not committed, so the adjustment reads its
-   *  quantities while the unit still has a number. Commits once the
-   *  adjustment waits on the unit's lock. */
-  async function whileNumberIsCleared<R>(
+  /** Runs `adjustment` while another transaction has cleared the unit's
+   *  number and not committed, so the adjustment reads its quantities while
+   *  the unit still has a number. */
+  const whileNumberIsCleared = <R>(
     connect: Connect,
     unitId: string,
     adjustment: (db: Company["db"]) => Promise<R>
-  ): Promise<R> {
-    const holder = await connect();
-    const adjuster = await connect();
-    const monitor = await connect();
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let cleared!: () => void;
-    const clearing = new Promise<void>((resolve) => {
-      cleared = resolve;
-    });
-    let holding: Promise<void> | undefined;
-    let adjusting: Promise<R> | undefined;
-    try {
-      const holderPid = await backendPid(holder);
-      const adjusterPid = await backendPid(adjuster);
-      holding = holder.transaction().execute(async (trx) => {
-        await trx
+  ) =>
+    postWhileWriteHeld(
+      connect,
+      (trx) =>
+        trx
           .updateTable("trackedEntity")
           .set({ readableId: null })
           .where("id", "=", unitId)
           .where("companyId", "=", f.companyId)
-          .execute();
-        cleared();
-        await released;
-      });
-      void holding.catch(() => {});
-      await Promise.race([clearing, holding]);
-
-      const pending = adjustment(adjuster);
-      adjusting = pending;
-      let finished = false;
-      void pending.then(
-        () => {
-          finished = true;
-        },
-        () => {
-          finished = true;
-        }
-      );
-      await waitUntilBlocked(monitor, holderPid, adjusterPid, () => finished);
-      release();
-      await holding;
-      return await pending;
-    } finally {
-      release();
-      await holding?.catch(() => {});
-      await adjusting?.catch(() => {});
-    }
-  }
+          .execute(),
+      adjustment
+    );
 
   test("a stocked unit keeps its number on every adjustment", async () => {
     const { adjustUnit, unit } = await batchUnit("blank");
@@ -297,6 +257,46 @@ describe("a batch or serial unit's number", () => {
       quantity: 5,
       status: "Scrapped"
     });
+  });
+
+  test("an increase is checked against the tracking type it reads under the item's lock", async ({
+    connect
+  }) => {
+    const itemId = await batchItem("becomes-serial");
+
+    // The plan reads Batch; the item becomes Serial before the posting locks it.
+    const increase = await postWhileWriteHeld(
+      connect,
+      (trx) =>
+        trx
+          .updateTable("item")
+          .set({ itemTrackingType: "Serial" })
+          .where("id", "=", itemId)
+          .where("companyId", "=", f.companyId)
+          .execute(),
+      (db) =>
+        adjust(
+          {
+            adjustmentType: "Positive Adjmt.",
+            itemId,
+            locationId: f.locationId,
+            readableId: "SN-2",
+            quantity: 2
+          },
+          db
+        )
+    );
+
+    expect(increase.error?.message).toBe(
+      "Serial items can only have a quantity of 1"
+    );
+    const rows = await f.db
+      .selectFrom("itemLedger")
+      .select("id")
+      .where("itemId", "=", itemId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    expect(rows).toEqual([]);
   });
 
   test("an unscrap that names no unit adds no stock with no number", async () => {

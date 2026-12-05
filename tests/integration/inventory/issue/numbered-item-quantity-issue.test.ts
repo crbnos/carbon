@@ -16,6 +16,7 @@ import {
   USER
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
+import { postWhileWriteHeld } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
@@ -141,6 +142,42 @@ describe("a quantity-only issue of a batch item", () => {
       expect(await ledger()).toEqual([["Positive Adjmt.", 20]]);
     });
   }
+
+  // The issue reads the line's item before it locks the line: a Get Method
+  // that repoints the line to a batch item in between must not issue it.
+  test("a job material issue whose line moves to a batch item meanwhile is refused", async ({
+    connect
+  }) => {
+    const job = await createJob(f, "repointed");
+    const result = await postWhileWriteHeld(
+      connect,
+      (trx) =>
+        trx
+          .updateTable("jobMaterial")
+          .set({ itemId: batchItemId, description: "Batch part" })
+          .where("id", "=", job.materialId)
+          .where("companyId", "=", f.companyId)
+          .execute(),
+      (db) =>
+        invokePosting(
+          handlesOf({ ...f.ctx, db }),
+          "issue",
+          {
+            type: "partToOperation",
+            id: job.operationId,
+            itemId: f.partId,
+            materialId: job.materialId,
+            quantity: 1,
+            adjustmentType: "Negative Adjmt."
+          },
+          issue
+        )
+    );
+
+    expect(result.error?.status).toBe(409);
+    expect(await quantityIssued(job.materialId)).toBe(0);
+    expect(await ledger()).toEqual([["Positive Adjmt.", 20]]);
+  });
 
   test("a maintenance spare-part issue is refused", async () => {
     const result = await invokePosting(

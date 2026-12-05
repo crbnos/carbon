@@ -372,6 +372,49 @@ describe("an adjustment read against its item", () => {
     ]);
   });
 
+  // A scrap that names no lot takes stock with no number; a number sent with
+  // it would be ignored, and stock with no number scrapped in its place.
+  test("refuses a scrap of a batch item that names a number but no lot", async () => {
+    const itemId = await item("scrap-number", "Batch");
+    const id = await lot(
+      itemId,
+      { locationId: f.locationId, storageUnitId: binA },
+      6
+    );
+    await seed(f, (trx) =>
+      trx
+        .insertInto("itemLedger")
+        .values({
+          itemId,
+          quantity: 3,
+          locationId: f.locationId,
+          storageUnitId: binA,
+          entryType: "Positive Adjmt.",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+
+    const result = await adjust({
+      adjustmentType: "Scrap",
+      itemId,
+      locationId: f.locationId,
+      storageUnitId: binA,
+      readableId: "LOT-1",
+      scrapReasonId,
+      quantity: 1
+    });
+
+    expect(result.error?.message).toBe(
+      "Name the serial or lot to scrap by its row: send trackedEntityId"
+    );
+    expect(await ledger(itemId)).toEqual([
+      [id, 6],
+      [null, 3]
+    ]);
+  });
+
   // Given a new id, the move found no stock of that id to move and answered
   // success with no ledger row.
   test("refuses a move of a batch item to another storage unit that names no lot", async () => {
