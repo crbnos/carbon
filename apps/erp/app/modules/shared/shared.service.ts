@@ -207,7 +207,7 @@ import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
 import type { PrinterRoute } from "@carbon/printing";
 import { credit, debit } from "@carbon/utils/accounting";
-import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
+import { chunkArray, indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
@@ -600,7 +600,7 @@ const METHOD_IMPORT_NOTES = [
 type OptionFetcher = (
   client: SupabaseClient<Database>,
   companyId: string
-) => Promise<{ data: { id: string; name: string }[] | null }>;
+) => Promise<{ data: { id: string; name: string }[] | null; error?: unknown }>;
 
 type ImportFieldDefinition = {
   label: string;
@@ -662,6 +662,14 @@ export async function getCsvImportFields(
       )
     )
   );
+  // A failed read would list no options, which reads as "none exist".
+  const failed = [...fetched.values()].find((result) => result.error);
+  if (failed) {
+    return {
+      data: null,
+      error: failed.error ?? new Error("Failed to read the import's options")
+    };
+  }
 
   const schemaFields = importSchemas[table].shape as Record<
     string,
@@ -669,39 +677,42 @@ export async function getCsvImportFields(
   >;
 
   return {
-    table,
-    notes: [
-      ...(fields.some(([key]) => key === "id")
-        ? [
-            "Unique ID (`id`) is the key rows are matched on: use a stable value such as the part number, so sending a row again updates it.",
-            "Every row needs its required fields, updates included. Beyond those, an update writes only the cells a row holds: an empty cell or a missing column keeps the saved value, and cannot clear it."
-          ]
-        : []),
-      "Headers may be field keys or labels. On a new record, a blank optional cell takes the default.",
-      ...(METHOD_IMPORT_TABLES.has(table) ? METHOD_IMPORT_NOTES : [])
-    ],
-    fields: fields.map(([key, field]) => {
-      const enumData = field.enumData;
-      // Company data is listed by the label the import matches first (a
-      // name, or an employee's email); its id is accepted too.
-      const fetchedOptions = enumData?.fetcher
-        ? (fetched.get(enumData.fetcher)?.data ?? []).map(fetchedImportOption)
-        : undefined;
-      const fallback = field.default ?? enumDefault(enumData);
-      return {
-        key,
-        label: field.label,
-        required: field.required,
-        type: field.type,
-        default:
-          fetchedOptions?.find((option) => option.value === fallback)?.label ??
-          fallback,
-        description: enumData?.description ?? schemaFields[key]?.description,
-        options: fetchedOptions
-          ? fetchedOptions.map((option) => option.label)
-          : enumData?.options
-      };
-    })
+    data: {
+      table,
+      notes: [
+        ...(fields.some(([key]) => key === "id")
+          ? [
+              "Unique ID (`id`) is the key rows are matched on: use a stable value such as the part number, so sending a row again updates it.",
+              "Every row needs its required fields, updates included. Beyond those, an update writes only the cells a row holds: an empty cell or a missing column keeps the saved value, and cannot clear it."
+            ]
+          : []),
+        "Headers may be field keys or labels. On a new record, a blank optional cell takes the default.",
+        ...(METHOD_IMPORT_TABLES.has(table) ? METHOD_IMPORT_NOTES : [])
+      ],
+      fields: fields.map(([key, field]) => {
+        const enumData = field.enumData;
+        // Company data is listed by the label the import matches first (a
+        // name, or an employee's email); its id is accepted too.
+        const fetchedOptions = enumData?.fetcher
+          ? (fetched.get(enumData.fetcher)?.data ?? []).map(fetchedImportOption)
+          : undefined;
+        const fallback = field.default ?? enumDefault(enumData);
+        return {
+          key,
+          label: field.label,
+          required: field.required,
+          type: field.type,
+          default:
+            fetchedOptions?.find((option) => option.value === fallback)
+              ?.label ?? fallback,
+          description: enumData?.description ?? schemaFields[key]?.description,
+          options: fetchedOptions
+            ? fetchedOptions.map((option) => option.label)
+            : enumData?.options
+        };
+      })
+    },
+    error: null
   };
 }
 
@@ -778,23 +789,34 @@ export async function importCsvText(
       );
     }
   }
-  const optionsByField = Object.fromEntries(
-    await Promise.all(
-      fields.flatMap(([key, field]) => {
-        const fetch = field.enumData?.fetcher
-          ? fetches.get(field.enumData.fetcher)
-          : undefined;
-        return fetch
-          ? [
-              fetch.then(
-                ({ data }) =>
-                  [key, (data ?? []).map(fetchedImportOption)] as const
-              )
-            ]
-          : [];
-      })
-    )
+  // A failed read would leave no options, and every value would be refused
+  // as matching none.
+  const optionsRead = await Promise.all(
+    fields.flatMap(([key, field]) => {
+      const fetch = field.enumData?.fetcher
+        ? fetches.get(field.enumData.fetcher)
+        : undefined;
+      return fetch
+        ? [
+            fetch.then(({ data, error }) => {
+              if (error) throw error;
+              return [key, (data ?? []).map(fetchedImportOption)] as const;
+            })
+          ]
+        : [];
+    })
+  ).then(
+    (entries) => ({ entries, error: null }),
+    (error: unknown) => ({ entries: [], error })
   );
+  if (optionsRead.error) {
+    return ctx.error(
+      "internal",
+      "Failed to read the import's options",
+      optionsRead.error
+    );
+  }
+  const optionsByField = Object.fromEntries(optionsRead.entries);
   const rows = parseCsv<Record<string, string>>(args.csv).rows;
   const byOption = enumMappingsForCsv(
     args.table,
@@ -876,14 +898,22 @@ async function csvIdMatches(
             .flatMap((field) => field.values)
         )
       ];
-      const { data, error } = await client
-        .from("externalIntegrationMapping")
-        .select("externalId, entityId")
-        .eq("companyId", companyId)
-        .eq("integration", "csv")
-        .eq("entityType", entityType)
-        .in("externalId", values);
-      if (error) throw error;
+      // A bounded `.in()` list per request.
+      const data = (
+        await Promise.all(
+          chunkArray(values, 100).map(async (chunk) => {
+            const { data: rows, error } = await client
+              .from("externalIntegrationMapping")
+              .select("externalId, entityId")
+              .eq("companyId", companyId)
+              .eq("integration", "csv")
+              .eq("entityType", entityType)
+              .in("externalId", chunk);
+            if (error) throw error;
+            return rows ?? [];
+          })
+        )
+      ).flat();
       return [
         entityType,
         new Map(
@@ -6458,6 +6488,9 @@ export type KeyedUpdate = {
 /**
  * Updates `rows` of `table`, one statement per chunk and scoped by company.
  * Each row names itself by `keys` and writes only the columns in its `set`.
+ *
+ * @returns The keys of the rows it wrote (`keyedRowId`): a row deleted after
+ * it was read is not among them.
  */
 export async function updateRowsByKey(
   trx: Kysely<KyselyDatabase>,
@@ -6469,9 +6502,10 @@ export async function updateRowsByKey(
     columns: ColumnType[];
     rows: KeyedUpdate[];
   }
-): Promise<void> {
+): Promise<Set<string>> {
   const { table, companyId, userId, keys, columns, rows } = args;
-  if (rows.length === 0) return;
+  const written = new Set<string>();
+  if (rows.length === 0) return written;
   const now = datetime.timestamp();
   const cast = (value: unknown, type: ColumnType["type"]) =>
     sql`${value ?? null}::${sql.raw(type)}`;
@@ -6498,17 +6532,28 @@ export async function updateRowsByKey(
     const matches = keys.map(
       (k, i) => sql`t.${sql.ref(k.name)} = v.${sql.ref(`k${i}`)}`
     );
-    await sql`
+    const updated = await sql<Record<string, string>>`
       UPDATE ${sql.table(table)} AS t SET
         ${sql.join(assignments)},
         "updatedAt" = ${now},
         "updatedBy" = ${userId}
       FROM (VALUES ${sql.join(values)}) AS v(${sql.join(valueNames)})
       WHERE ${sql.join(matches, sql` AND `)} AND t."companyId" = ${companyId}
+      RETURNING ${sql.join(keys.map((k) => sql`t.${sql.ref(k.name)}`))}
     `.execute(trx);
+    for (const row of updated.rows) {
+      written.add(keyedRowId(keys.map((k) => String(row[k.name]))));
+    }
     return [];
   });
+  return written;
 }
+
+/** The reason for a row whose record was deleted between the read and the write. */
+const ROW_GONE = "The record changed while importing; nothing was written";
+
+/** A keyed row's identity, as `updateRowsByKey` reports the rows it wrote. */
+export const keyedRowId = (values: string[]) => values.join("\u0000");
 
 // Shared pieces of the imports that attach data to an item that already
 // exists (supplier price breaks, sale prices, planning, customer part
@@ -6590,7 +6635,13 @@ export function resolveImportItem(
   if (!readableId) return { error: "Missing required Part Number" };
   const revision = cell(record.revision) || "0";
 
-  const candidates = index.get(itemKey(readableId, revision)) ?? [];
+  // The key joins the two cells with a space, so "A" rev "B 1" and "A B" rev
+  // "1" share one: compare the cells themselves.
+  const candidates = (index.get(itemKey(readableId, revision)) ?? []).filter(
+    (candidate) =>
+      candidate.readableId === readableId &&
+      (candidate.revision || "0") === revision
+  );
   if (candidates.length === 0) {
     return { error: `Item ${readableId} rev ${revision} not found` };
   }
@@ -7238,8 +7289,9 @@ export type AgentImportReport = {
 
 // The importer's reasons for a required value that is empty: "Missing
 // required Part Number", "Name is required", "Op 10: Process is required",
-// "Invalid contact (missing required fields)".
-const MISSING_VALUE = /missing required|\b(is|are) required$/i;
+// "Invalid contact (missing required fields)", "PART row is missing Part
+// Number".
+const MISSING_VALUE = /missing required|\b(is|are) required$|\bis missing\b/i;
 
 // Revisions that name an existing record rather than set one: a blank one
 // means revision 0 of the item referred to.
@@ -7736,7 +7788,8 @@ export async function importItemSalePrices(
   const pricedItemIds = new Set(priced.map((p) => p.itemId));
 
   const seenItemIds = new Set<string>();
-  const updates: Array<{ itemId: string; unitSalePrice: number }> = [];
+  const updates: Array<{ itemId: string; unitSalePrice: number; row: number }> =
+    [];
   for (const [row, record] of rows) {
     const decision = classifySalePriceRow({
       record,
@@ -7749,7 +7802,7 @@ export async function importItemSalePrices(
       continue;
     }
     seenItemIds.add(decision.itemId);
-    updates.push(decision);
+    updates.push({ ...decision, row });
   }
 
   importCsvTableLogger.info("Planned the item sale price import", {
@@ -7760,7 +7813,7 @@ export async function importItemSalePrices(
   if (updates.length === 0) return;
 
   await inTransaction(db, async (trx) => {
-    await updateRowsByKey(trx, {
+    const written = await updateRowsByKey(trx, {
       table: "itemUnitSalePrice",
       companyId,
       userId,
@@ -7771,7 +7824,10 @@ export async function importItemSalePrices(
         set: { unitSalePrice }
       }))
     });
-    summary.updated += updates.length;
+    for (const update of updates) {
+      if (written.has(keyedRowId([update.itemId]))) summary.updated += 1;
+      else summary.errors.push({ row: update.row, reason: ROW_GONE });
+    }
   });
 }
 
@@ -8053,7 +8109,9 @@ export async function importItemPlanning(
   );
 
   const seenKeys = new Set<string>();
-  const updates: Array<Extract<PlanningRowDecision, { action: "update" }>> = [];
+  const updates: Array<
+    Extract<PlanningRowDecision, { action: "update" }> & { row: number }
+  > = [];
   for (const [row, record] of rows) {
     const decision = classifyPlanningRow({
       record,
@@ -8069,7 +8127,7 @@ export async function importItemPlanning(
       continue;
     }
     seenKeys.add(planningKey(decision.itemId, decision.locationId));
-    updates.push(decision);
+    updates.push({ ...decision, row });
   }
 
   importCsvTableLogger.info("Planned the item planning import", {
@@ -8080,7 +8138,7 @@ export async function importItemPlanning(
   if (updates.length === 0) return;
 
   await inTransaction(db, async (trx) => {
-    await updateRowsByKey(trx, {
+    const written = await updateRowsByKey(trx, {
       table: "itemPlanning",
       companyId,
       userId,
@@ -8094,7 +8152,13 @@ export async function importItemPlanning(
         set: update
       }))
     });
-    summary.updated += updates.length;
+    for (const update of updates) {
+      if (written.has(keyedRowId([update.itemId, update.locationId]))) {
+        summary.updated += 1;
+      } else {
+        summary.errors.push({ row: update.row, reason: ROW_GONE });
+      }
+    }
   });
 }
 
@@ -8460,7 +8524,9 @@ export async function importPartnerLocations(
 
   const seenKeys = new Set<string>();
   const writes: Array<
-    Extract<PartnerLocationRowDecision, { action: "insert" | "update" }>
+    Extract<PartnerLocationRowDecision, { action: "insert" | "update" }> & {
+      row: number;
+    }
   > = [];
   for (const [row, record] of rows) {
     const decision = classifyPartnerLocationRow({
@@ -8478,7 +8544,7 @@ export async function importPartnerLocations(
       continue;
     }
     seenKeys.add(decision.key);
-    writes.push(decision);
+    writes.push({ ...decision, row });
   }
 
   importCsvTableLogger.info("Planned the partner location import", {
@@ -8499,14 +8565,21 @@ export async function importPartnerLocations(
               )
             )
           : write.address;
-        if (Object.keys(address).length > 0) {
-          await trx
-            .updateTable("address")
-            .set(address)
-            .where("id", "=", write.addressId)
-            .where("companyId", "=", companyId)
-            .execute();
+        // Keeping saved values, a row whose address cells are all blank
+        // changes nothing.
+        if (Object.keys(address).length === 0) {
+          summary.skipped.push({
+            row: write.row,
+            reason: "No address values to update"
+          });
+          continue;
         }
+        await trx
+          .updateTable("address")
+          .set(address)
+          .where("id", "=", write.addressId)
+          .where("companyId", "=", companyId)
+          .execute();
         summary.updated += 1;
         continue;
       }
@@ -9597,20 +9670,48 @@ async function writePartnerExtensions(
   }
 }
 
+type TaxRecord = {
+  entityId: string;
+  taxId: string | null | undefined;
+  /** A CSV sets a tax code but never clears one. */
+  taxCodeId?: string | null;
+  /** Leave a saved Tax ID as it is (keepSavedValues and a blank Tax ID). */
+  keepTaxId?: boolean;
+};
+
+/**
+ * One tax record per partner, in file order: a later row's Tax ID replaces an
+ * earlier one unless it keeps the saved one, and a later tax code replaces an
+ * earlier one unless it is blank. Two rows for one partner would otherwise
+ * be written in no set order, and one statement cannot write a row twice.
+ */
+export function mergeTaxRecords(records: TaxRecord[]): TaxRecord[] {
+  const merged = new Map<string, TaxRecord>();
+  for (const record of records) {
+    const earlier = merged.get(record.entityId);
+    merged.set(
+      record.entityId,
+      earlier
+        ? {
+            entityId: record.entityId,
+            taxId: record.keepTaxId ? earlier.taxId : record.taxId,
+            keepTaxId: Boolean(record.keepTaxId && earlier.keepTaxId),
+            taxCodeId: record.taxCodeId || earlier.taxCodeId
+          }
+        : record
+    );
+  }
+  return [...merged.values()];
+}
+
 async function upsertTaxIdentifiers(
   trx: Kysely<KyselyDatabase>,
   table: "customerTax" | "supplierTax",
-  records: Array<{
-    entityId: string;
-    taxId: string | null | undefined;
-    /** A CSV sets a tax code but never clears one. */
-    taxCodeId?: string | null;
-    /** Leave a saved Tax ID as it is (keepSavedValues and a blank Tax ID). */
-    keepTaxId?: boolean;
-  }>,
+  fileRecords: TaxRecord[],
   cId: string,
   userId: string
 ): Promise<void> {
+  const records = mergeTaxRecords(fileRecords);
   if (records.length === 0) return;
 
   const now = datetime.timestamp();
@@ -9810,7 +9911,13 @@ async function importCsvRows(
     for (const [key, value] of Object.entries(columnMappings)) {
       if (key in enumMappings) {
         const enumMapping = enumMappings[key];
-        const csvValue = row[value];
+        // The inline preflight matches the trimmed cell; the wizard maps the
+        // cell as the file has it. Either key finds the mapping.
+        const cellValue = row[value];
+        const csvValue =
+          cellValue !== undefined && !(cellValue in enumMapping!)
+            ? cellValue.trim()
+            : cellValue;
         if (csvValue! in enumMapping!) {
           record[key] = enumMapping![csvValue!]!;
         } else {
@@ -9851,8 +9958,8 @@ async function importCsvRows(
       new Set(
         Object.keys(record).filter(
           (key) =>
-            record[key] !== undefined &&
-            record[key] !== "" &&
+            // A cell of spaces is blank, as `cell` and `numberCell` read it.
+            (record[key] ?? "").trim() !== "" &&
             !defaultedByRow[rowIndex]!.has(key)
         )
       )
@@ -10712,7 +10819,11 @@ async function importCsvRows(
                   updatedAt: datetime.timestamp(),
                   updatedBy: userId
                 },
-                rowIndex
+                rowIndex,
+                // A service's method follows its replenishment system.
+                table === "service"
+                  ? { defaultMethodType: "replenishmentSystem" }
+                  : {}
               )
             });
 
@@ -11387,6 +11498,23 @@ async function importCsvRows(
             summary.errors.push({ row: rowIndex, reason: processes.error });
             continue;
           }
+          // A row that writes nothing is reported, never dropped.
+          if (!isWorkCenterValid(rest)) {
+            summary.errors.push({
+              row: rowIndex,
+              reason: rest.name?.trim()
+                ? "Location is required"
+                : "Name is required"
+            });
+            continue;
+          }
+          if (workCenterIds.has(id)) {
+            summary.skipped.push({
+              row: rowIndex,
+              reason: "Duplicate row in file — skipped"
+            });
+            continue;
+          }
           if (externalIdMap.has(id!)) {
             const existingEntityId = externalIdMap.get(id!)!;
             if (isWorkCenterValid(rest) && !workCenterIds.has(id)) {
@@ -11544,6 +11672,25 @@ async function importCsvRows(
 
         for (const [rowIndex, record] of mappedRecords.entries()) {
           const { id, ...rest } = record;
+          // A row that writes nothing is reported, never dropped.
+          if (!isProcessValid(rest)) {
+            summary.errors.push({
+              row: rowIndex,
+              reason: !rest.name?.trim()
+                ? "Name is required"
+                : !rest.processType?.trim()
+                  ? "Process Type is required"
+                  : `Process Type "${rest.processType}" is not one of ${validProcessTypes.join(", ")}`
+            });
+            continue;
+          }
+          if (processIds.has(id)) {
+            summary.skipped.push({
+              row: rowIndex,
+              reason: "Duplicate row in file — skipped"
+            });
+            continue;
+          }
           if (externalIdMap.has(id!)) {
             const existingEntityId = externalIdMap.get(id!)!;
             if (isProcessValid(rest) && !processIds.has(id)) {
@@ -11999,11 +12146,34 @@ async function importCsvRows(
     case "bom":
     case "operations":
     case "partWithMethod": {
+      // A part whose PART row was refused is not imported at all: its BOM
+      // and BOP rows would otherwise change its method.
+      const accepted = new Set(acceptedRows.map(([row]) => row));
+      const refusedParts = new Set(
+        mappedRecords.flatMap((record, row) =>
+          !accepted.has(row) &&
+          normalizeRowType(record.rowType, table) === "PART"
+            ? [key(text(record.readableId), text(record.revision))]
+            : []
+        )
+      );
+      const methodRows = acceptedRows.filter(([row, record]) => {
+        const parent =
+          normalizeRowType(record.rowType, table) === "PART"
+            ? null
+            : key(text(record.parentId), text(record.parentRevision));
+        if (!parent || !refusedParts.has(parent)) return true;
+        summary.errors.push({
+          row,
+          reason: `Part ${text(record.parentId)}: its PART row was refused, so its rows are not imported`
+        });
+        return false;
+      });
       // Only the rows whose references passed the company check; each
       // keeps its file row number.
       await importMethods(db, {
         table,
-        rows: acceptedRows,
+        rows: methodRows,
         companyId,
         userId,
         summary,

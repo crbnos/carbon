@@ -419,12 +419,20 @@ export const getCsvImportFields = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { table }) {
-    return service.getCsvImportFields(
+    const listed = await service.getCsvImportFields(
       ctx.asCaller.supabase,
       ctx.company.id,
       table,
       ctx.asSystem.supabase
     );
+    if (listed.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the import's options",
+        listed.error
+      );
+    }
+    return listed.data;
   }
 });
 

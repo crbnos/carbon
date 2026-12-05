@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { latestPartnerExtensions } from "./shared.service";
+import { latestPartnerExtensions, mergeTaxRecords } from "./shared.service";
 
 describe("latestPartnerExtensions", () => {
   const rows = [
@@ -38,5 +38,31 @@ describe("latestPartnerExtensions", () => {
   it("takes other columns from the last row that filled them", () => {
     const [first] = latestPartnerExtensions(rows, false);
     expect(first?.ext.paymentTermId).toBe("net30");
+  });
+});
+
+describe("mergeTaxRecords", () => {
+  it("keeps one record per partner: the last Tax ID set and the last tax code set", () => {
+    expect(
+      mergeTaxRecords([
+        { entityId: "p1", taxId: "DE123", taxCodeId: "tc_a", keepTaxId: false },
+        { entityId: "p2", taxId: null, keepTaxId: true },
+        { entityId: "p1", taxId: null, taxCodeId: "tc_b", keepTaxId: true }
+      ])
+    ).toEqual([
+      { entityId: "p1", taxId: "DE123", taxCodeId: "tc_b", keepTaxId: false },
+      { entityId: "p2", taxId: null, keepTaxId: true }
+    ]);
+  });
+
+  it("keeps the saved Tax ID only when no row for the partner sets one", () => {
+    expect(
+      mergeTaxRecords([
+        { entityId: "p1", taxId: null, taxCodeId: "tc_a", keepTaxId: true },
+        { entityId: "p1", taxId: null, taxCodeId: null, keepTaxId: true }
+      ])
+    ).toEqual([
+      { entityId: "p1", taxId: null, taxCodeId: "tc_a", keepTaxId: true }
+    ]);
   });
 });

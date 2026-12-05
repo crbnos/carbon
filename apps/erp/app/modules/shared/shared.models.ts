@@ -4,6 +4,7 @@
 
 import { Constants, type Database } from "@carbon/database";
 import { type PageId, pageOfTable } from "@carbon/database/access";
+import { fetchAll } from "@carbon/database/fetch-all";
 import type {
   BuyPriceBreak,
   CurrencyRate,
@@ -921,12 +922,20 @@ const supplierFetcher = async (
   client: SupabaseClient<Database>,
   companyId: string
 ) => {
-  const { data, error } = await client
-    .from("supplier")
-    .select("id, name, readableId")
-    .eq("companyId", companyId)
-    .order("name");
-  if (error) return { data: null, error };
+  // Every page: a company may have more partners than one response holds.
+  const { data, error } = await fetchAll<{
+    id: string;
+    name: string;
+    readableId: string | null;
+  }>(() =>
+    client
+      .from("supplier")
+      .select("id, name, readableId")
+      .eq("companyId", companyId)
+      .order("name")
+      .order("id")
+  );
+  if (error || !data) return { data: null, error };
   // Return name and readableId as separate fields. FieldMappings chooses
   // the display label per the showSupplierReadableId company setting and
   // auto-matches on BOTH name and readableId — so a CSV that references
@@ -948,12 +957,20 @@ const customerFetcher = async (
   client: SupabaseClient<Database>,
   companyId: string
 ) => {
-  const { data, error } = await client
-    .from("customer")
-    .select("id, name, readableId")
-    .eq("companyId", companyId)
-    .order("name");
-  if (error) return { data: null, error };
+  // Every page: a company may have more partners than one response holds.
+  const { data, error } = await fetchAll<{
+    id: string;
+    name: string;
+    readableId: string | null;
+  }>(() =>
+    client
+      .from("customer")
+      .select("id, name, readableId")
+      .eq("companyId", companyId)
+      .order("name")
+      .order("id")
+  );
+  if (error || !data) return { data: null, error };
   return {
     data: data.map((c) => ({
       id: c.id,
@@ -4630,8 +4647,9 @@ export function columnMappingsFromHeaders(
   const unknownHeaders: string[] = [];
   const ambiguousHeaders: Record<string, string[]> = {};
   for (const header of headers) {
-    const keys =
-      header in fields ? [header] : byLabel.get(header.toLowerCase());
+    const keys = Object.hasOwn(fields, header)
+      ? [header]
+      : byLabel.get(header.toLowerCase());
     if (!keys) {
       unknownHeaders.push(header);
     } else if (keys.length > 1) {

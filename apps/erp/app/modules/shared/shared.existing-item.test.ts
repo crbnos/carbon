@@ -47,6 +47,18 @@ describe("resolveImportItem", () => {
     ).toEqual({ error: "Item BRK-100 rev C not found" });
   });
 
+  it("does not take an item whose part number and revision only join to the same key", () => {
+    const spaced = buildItemIndex([
+      { id: "ab-1", readableId: "A B", revision: "1", type: "Part" }
+    ]);
+    expect(
+      resolveImportItem(spaced, { readableId: "A", revision: "B 1" }, ALL)
+    ).toEqual({ error: "Item A rev B 1 not found" });
+    expect(
+      resolveImportItem(spaced, { readableId: "A B", revision: "1" }, ALL)
+    ).toMatchObject({ itemId: "ab-1" });
+  });
+
   it("refuses a key that names items of more than one accepted type", () => {
     expect(resolveImportItem(index, { readableId: "KIT-7" }, ALL)).toEqual({
       error: "Part number KIT-7 rev 0 matches more than one item: Part, Tool"

@@ -20,10 +20,11 @@ describe("splitRefusedRows", () => {
         { row: 3, reason: "Invalid contact (missing required fields)" },
         { row: 4, reason: 'Supplier "Acme" was not found in this company' },
         { row: 5, reason: "Item BRK-100 rev C not found" },
-        { row: 6, reason: "Unit Price must be a number greater than 0" }
+        { row: 6, reason: "Unit Price must be a number greater than 0" },
+        { row: 7, reason: "PART row is missing Part Number" }
       ]
     });
-    expect(report.missing.map((issue) => issue.row)).toEqual([0, 1, 2, 3]);
+    expect(report.missing.map((issue) => issue.row)).toEqual([0, 1, 2, 3, 7]);
     expect(report.mismatched.map((issue) => issue.row)).toEqual([4, 5, 6]);
     expect(report).toMatchObject({ inserted: 2, updated: 0, defaults: [] });
     expect(report).not.toHaveProperty("errors");
