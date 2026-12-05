@@ -7024,22 +7024,18 @@ export const updateBatchPropertyOrder = defineServiceFn({
   permission: itemRule("Edit", { id: "itemId" }),
   async run(ctx, input) {
     const ids = new Set(input.updates.map((update) => update.id));
-    const properties = await ctx.asSystem.supabase
-      .from("batchProperty")
+    // The item's properties read whole, not `.in(ids)`: `updates` is the
+    // caller's list, of any length.
+    const properties = await ctx.asSystem.pg
+      .selectFrom("batchProperty")
       .select("id")
-      .in("id", [...ids])
-      .eq("itemId", input.itemId)
-      .eq("companyId", ctx.company.id);
-    if (properties.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update sort order",
-        properties.error
-      );
-    }
+      .where("itemId", "=", input.itemId)
+      .where("companyId", "=", ctx.company.id)
+      .execute();
+    const owned = new Set(properties.map((property) => property.id));
     if (
       ids.size !== input.updates.length ||
-      properties.data.length !== ids.size
+      [...ids].some((id) => !owned.has(id))
     ) {
       return ctx.error(
         "rule",
