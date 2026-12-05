@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getSalesOrderLineTotal } from "@carbon/documents/utils";
+import {
+  getSalesOrderLinePartNumber,
+  getSalesOrderLineTotal
+} from "@carbon/documents/utils";
 import {
   Badge,
   Button,
@@ -420,7 +423,7 @@ function LineItems({
               title={
                 line.salesOrderLineType === "Fixed Asset"
                   ? line.assetReadableId || t`Fixed Asset`
-                  : line.itemReadableId
+                  : getSalesOrderLinePartNumber(line)
               }
               value={
                 <Money
@@ -458,11 +461,14 @@ function LineItems({
         if (!line.id) return null;
 
         const isMade = line.methodType === "Make to Order";
-        const title =
-          line.salesOrderLineType === "Fixed Asset"
-            ? (line as any).assetReadableId || "Fixed Asset"
-            : line.itemReadableId;
-        const description = distinctItemText(title, line.description);
+        const isFixedAsset = line.salesOrderLineType === "Fixed Asset";
+        const title = isFixedAsset
+          ? (line as any).assetReadableId || "Fixed Asset"
+          : getSalesOrderLinePartNumber(line);
+        const description = distinctItemText(
+          isFixedAsset ? title : line.itemReadableId,
+          line.description
+        );
         const lineName = title ?? "";
 
         const isService = line.salesOrderLineType === "Service";
